@@ -1,0 +1,160 @@
+{
+  "name": "dsh-rust-port",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "convert": "node tools/convert.mjs",
+    "test": "npm run test:runtime && npm run test:ui",
+    "verify:windows": "node tools/verify.mjs",
+    "inventory": "node tools/inventory.mjs",
+    "build:ui": "vite build app --config app/vite.config.mjs",
+    "prebuild:desktop": "node tools/prepare-windows-cli.mjs --if-windows",
+    "build:desktop": "npm run build:ui && cargo build --locked --manifest-path desktop/Cargo.toml",
+    "predesktop": "node tools/prepare-windows-cli.mjs --if-windows",
+    "desktop": "npm run build:ui && cargo run --locked --manifest-path desktop/Cargo.toml",
+    "port:first": "node tools/port-tree.mjs --first-pass",
+    "port:all": "node tools/port-tree.mjs",
+    "task": "node tools/task.mjs",
+    "test:ui": "vitest run --config tools/ui-test/vitest.config.mjs",
+    "test:runtime": "node --test tools/port.test.mjs",
+    "port:gaps": "node tools/port-gaps.mjs",
+    "port:status": "node tools/port-completion.mjs",
+    "port:scope": "node tools/ship-scope.mjs",
+    "postinstall": "node tools/prepare-spreadsheet.mjs && node tools/prepare-office-resources.mjs && node tools/ripgrep-resources.mjs"
+  },
+  "dependencies": {
+    "@fortune-sheet/core": "1.0.4",
+    "@lexical/history": "0.49.0",
+    "@lexical/plain-text": "0.49.0",
+    "@lexical/text": "0.49.0",
+    "@lexical/utils": "0.49.0",
+    "@shikijs/langs": "4.4.3",
+    "@tanstack/virtual-core": "3.17.8",
+    "@tauri-apps/api": "2.13.0",
+    "@types/mdast": "4.0.4",
+    "big.js": "7.0.1",
+    "clsx": "2.1.1",
+    "dompurify": "3.4.16",
+    "exceljs": "4.4.0",
+    "fast-xml-parser": "5.11.1",
+    "fflate": "0.8.3",
+    "fuzzysort": "4.0.2",
+    "immer": "10.2.0",
+    "katex": "0.18.7",
+    "lexical": "0.49.0",
+    "mdast-util-from-markdown": "2.1.0",
+    "mdast-util-gfm": "3.1.0",
+    "mdast-util-math": "3.0.0",
+    "micromark-core-commonmark": "2.0.3",
+    "micromark-extension-gfm": "3.0.0",
+    "micromark-extension-math": "3.1.0",
+    "micromark-factory-space": "2.0.1",
+    "micromark-util-character": "2.1.1",
+    "micromark-util-classify-character": "2.0.1",
+    "micromark-util-decode-string": "2.0.1",
+    "micromark-util-sanitize-uri": "2.0.1",
+    "micromark-util-symbol": "2.0.1",
+    "micromark-util-types": "2.0.2",
+    "mime": "4.1.1",
+    "papaparse": "5.7.0",
+    "pdfjs-dist": "6.3.289",
+    "picomatch": "4.0.7",
+    "shiki": "4.4.3",
+    "simple-icons": "16.31.0",
+    "svelte": "5.60.2",
+    "typescript": "6.0.3",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "yaml": "2.9.0",
+    "zod": "4.6.6",
+    "zustand": "4.5.7"
+  },
+  "devDependencies": {
+    "@eslint-community/regexpp": "4.12.2",
+    "@img/sharp-libvips-dev": "1.3.4",
+    "@jridgewell/gen-mapping": "0.3.13",
+    "@standard-schema/spec": "1.1.0",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@types/node": "22.20.1",
+    "@types/react": "19.3.2",
+    "commander": "15.0.0",
+    "csstype": "3.2.3",
+    "jsdom": "31.0.1",
+    "koffi": "3.1.1",
+    "lightningcss": "1.33.0",
+    "postcss": "8.5.34",
+    "postcss-value-parser": "4.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "semver": "7.8.5",
+    "sharp": "0.35.5",
+    "spreadsheet-rolldown": "npm:rolldown@1.1.1",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  },
+  "optionalDependencies": {
+    "@deepseek-ai/libreoffice-kit-win32-arm64": "0.2.4",
+    "@deepseek-ai/libreoffice-kit-win32-x64": "0.2.4",
+    "@img/sharp-libvips-win32-arm64": "1.3.4",
+    "@img/sharp-libvips-win32-ia32": "1.3.4",
+    "@img/sharp-libvips-win32-x64": "1.3.4",
+    "@vscode/ripgrep-win32-arm64": "1.18.0",
+    "@vscode/ripgrep-win32-ia32": "1.18.0",
+    "@vscode/ripgrep-win32-x64": "1.18.0"
+  },
+  "overrides": {
+    "@preact/signals-core": "1.14.4",
+    "@shikijs/vscode-textmate": "10.0.2",
+    "@ungap/structured-clone": "1.3.3",
+    "hast-util-to-html": "9.0.5",
+    "markdown-table": "3.0.4",
+    "mdast-util-find-and-replace": "3.0.2",
+    "mdast-util-gfm-autolink-literal": "2.0.1",
+    "mdast-util-gfm-strikethrough": "2.0.0",
+    "mdast-util-gfm-table": "2.0.0",
+    "mdast-util-gfm-task-list-item": "2.0.0",
+    "mdast-util-to-hast": "13.2.1",
+    "mdast-util-to-markdown": "2.1.2",
+    "micromark": "4.0.2",
+    "stringify-entities": "4.0.4",
+    "unist-util-visit": "5.1.0",
+    "unist-util-visit-parents": "6.0.2",
+    "vfile-message": "4.0.3",
+    "minimatch@3.1.5": {
+      "brace-expansion": "1.1.21"
+    },
+    "readable-stream@3.6.2": {
+      "string_decoder": "1.3.0"
+    },
+    "minimatch@5.1.9": {
+      "brace-expansion": "2.1.7"
+    },
+    "exceljs@4.4.0": {
+      "jszip": "3.10.1"
+    },
+    "chainsaw@0.1.0": {
+      "traverse": "0.3.9"
+    },
+    "fstream@1.0.12": {
+      "rimraf": "2.6.3"
+    },
+    "fast-xml-parser@5.11.1": {
+      "@nodable/entities": "3.0.0",
+      "fast-xml-builder": {
+        ".": "1.2.0",
+        "path-expression-matcher": "1.5.0",
+        "xml-naming": "0.1.0"
+      },
+      "is-unsafe": "2.0.2",
+      "strnum": "2.4.2",
+      "xml-naming": "0.3.0"
+    },
+    "graceful-fs": "4.2.11",
+    "spreadsheet-rolldown": {
+      "@rolldown/pluginutils": "1.0.1",
+      "@napi-rs/wasm-runtime": "1.1.5",
+      "@emnapi/runtime": "1.11.0",
+      "@tybys/wasm-util": "0.10.2",
+      "tslib": "2.8.1"
+    }
+  }
+}

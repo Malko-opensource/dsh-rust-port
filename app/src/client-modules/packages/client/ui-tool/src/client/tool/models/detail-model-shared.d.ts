@@ -1,0 +1,11 @@
+import type { TranslateNS } from "../../../../../ui-slots/src/client/index.js";
+import type { ToolDetailItem, ToolDetailsModel } from "../../../../../../../../client-type-fragments/packages/client/ui-tool/src/client/tool/components/ToolDetails.js";
+export type DetailTranslate = TranslateNS<'conversation'>;
+export type DetailItem = ToolDetailItem;
+export declare function detailRecord(value: unknown): value is Record<string, unknown>;
+export declare function nonempty(value: unknown): value is string;
+export declare function detailJson(text: string): unknown;
+export declare function detailBadge(status: string, t: DetailTranslate): NonNullable<DetailItem['badge']>;
+export declare function detailLabel(key: string, t: DetailTranslate): string;
+export declare function inspectionItems(value: unknown, t: DetailTranslate, depth?: number): DetailItem[];
+export declare function detailList(items: readonly DetailItem[], summary: string, t: DetailTranslate): ToolDetailsModel;

@@ -1,0 +1,1 @@
+export const DEFAULT_TERMINAL_MAX_LINES = 16;

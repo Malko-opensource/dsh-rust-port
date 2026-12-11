@@ -1,0 +1,40 @@
+import type { OfficeKitPriority, OfficeKitGeneration } from "../../../../../../../gateway/declarations/packages/document/office-kit/src/types.js";
+import type { RemoteResult } from "../../../../../../../gateway/declarations/packages/api/remotes/src/client/index.js";
+import type { WorkspaceFileStat } from "../../../../../../../gateway/declarations/packages/api/workspace-files/src/types.js";
+import type { DocumentFileBytes, SessionFile } from "../../../../../../../client-modules/packages/client/ui-sidebar-documentpreview/src/client/rpc.js";
+export type OfficeFileBytes = DocumentFileBytes & {
+    readonly missingFonts: readonly string[];
+    readonly generation: OfficeKitGeneration;
+};
+export type ReadOfficeDocument = (file: SessionFile, signal: AbortSignal) => Promise<RemoteResult<OfficeFileBytes>>;
+export type ReadOfficeBytes = (file: SessionFile, signal: AbortSignal, priority: OfficeKitPriority) => ReturnType<ReadOfficeDocument>;
+type Result = Awaited<ReturnType<ReadOfficeDocument>>;
+type Stat = (file: SessionFile, signal: AbortSignal) => Promise<RemoteResult<WorkspaceFileStat>>;
+export declare class OfficePreviewCache {
+    private readonly stat;
+    private readonly convert;
+    private readonly maxEntries;
+    private readonly maxBytes;
+    private readonly maxPending;
+    private readonly maxReaders;
+    private readonly currentGeneration;
+    private readonly busy;
+    private readonly ready;
+    private readonly pending;
+    private bytes;
+    private readers;
+    private generation;
+    private generationQuery;
+    private acceptedQuery;
+    private readonly superseded;
+    private readonly lifetime;
+    private readonly tasks;
+    private readonly reads;
+    constructor(stat: Stat, convert: ReadOfficeBytes, maxEntries: number, maxBytes: number, maxPending: number, maxReaders: number, currentGeneration: (signal: AbortSignal) => Promise<RemoteResult<OfficeKitGeneration>>, busy: () => Error);
+    read(file: SessionFile, signal: AbortSignal, priority?: OfficeKitPriority): Promise<Result>;
+    private lookup;
+    private lookupGeneration;
+    dispose(): Promise<void>;
+    private retain;
+}
+export {};

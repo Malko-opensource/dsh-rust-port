@@ -1,0 +1,10 @@
+node_modules/
+runtime/target/
+verification/windows/
+desktop/target/
+desktop/gen/
+app/dist/
+first-pass/
+.DS_Store
+**/target/
+inventory/replay/*.vitest.json

@@ -1,0 +1,18 @@
+{
+  "revision": "841f76d3c51966375ebed9b25512ebce4ac02079",
+  "files": [
+    {
+      "path": "packages/api/workspace-controller/src/default-workspace.ts",
+      "gitBlob": "de7112aa2876da5f527ead0cbe0e8823f899d035",
+      "source": "upstream/default-workspace.ts",
+      "target": "runtime/src/default_workspace.rs"
+    },
+    {
+      "path": "packages/api/remote-access/src/snapshot.ts",
+      "gitBlob": "ad3a490205a2294afbd0083a76d68b67fcfbc99c",
+      "source": "upstream/remote-access-snapshot.ts",
+      "target": "runtime/src/remote_access_snapshot.rs"
+    }
+  ],
+  "inventoryHash": "401fcfe7cfbb5a8e9390329ef08bb2f3c949482f1073ec806c494aa3fc08286f"
+}

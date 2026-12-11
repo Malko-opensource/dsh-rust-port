@@ -1,0 +1,1 @@
+export type { ApprovalRequestId, CordisDynamicPackageId, CordisDynamicPluginId, CordisDynamicPluginRunId, CordisDynamicRunMode, DynamicCordisInventoryRow, DynamicCordisPackage, DynamicCordisRequestResolved, DynamicCordisRetracted, DynamicCordisRunRequest, } from "../../../../../../gateway/declarations/packages/api/remotes/src/client/index.js";

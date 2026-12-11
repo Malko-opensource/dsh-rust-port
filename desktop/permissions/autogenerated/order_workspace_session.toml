@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-order-workspace-session"
+description = "Enables the order_workspace_session command without any pre-configured scope."
+commands.allow = ["order_workspace_session"]
+
+[[permission]]
+identifier = "deny-order-workspace-session"
+description = "Denies the order_workspace_session command without any pre-configured scope."
+commands.deny = ["order_workspace_session"]
