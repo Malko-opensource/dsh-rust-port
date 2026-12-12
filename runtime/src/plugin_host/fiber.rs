@@ -59,6 +59,20 @@ pub(super) struct Bound {
     pub id: u64,
     pub value: Arc<AnyValue>,
     pub bridge: Option<Arc<dyn ServiceBridge>>,
+    /// The providing fiber.
+    pub owner: Weak<Fiber>,
+}
+
+impl Bound {
+    /// Cordis strict `get` (reflect.ts `_getImpl`): a service whose provider
+    /// is unloading, failed or disposed is not served, even while its
+    /// provision effect still waits behind an asynchronous disposer.
+    pub(super) fn live(&self) -> bool {
+        self.owner.upgrade().is_some_and(|fiber| {
+            matches!(fiber.state(), FiberState::Active | FiberState::Loading)
+                && !fiber.deferring.load(std::sync::atomic::Ordering::SeqCst)
+        })
+    }
 }
 
 fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
@@ -86,6 +100,12 @@ pub struct Fiber {
     error: Mutex<Option<String>>,
     config: Mutex<Option<Value>>,
     effects: Mutex<Vec<(u64, Disposer)>>,
+    /// Activation work deferred by `apply` (ask 23): the fiber stays
+    /// `Loading`, and its services stay unserved, until it settles.
+    deferred: Mutex<Vec<BoxFuture<'static, Result<(), String>>>>,
+    pub(super) deferring: std::sync::atomic::AtomicBool,
+    /// Wakes a deferred activation when the fiber unloads first.
+    abandon: tokio::sync::Notify,
 }
 
 impl Fiber {
@@ -105,6 +125,9 @@ impl Fiber {
             error: Mutex::default(),
             config: Mutex::default(),
             effects: Mutex::default(),
+            deferred: Mutex::default(),
+            deferring: Default::default(),
+            abandon: tokio::sync::Notify::new(),
         })
     }
 
@@ -135,6 +158,9 @@ impl Fiber {
             error: Mutex::default(),
             config: Mutex::default(),
             effects: Mutex::default(),
+            deferred: Mutex::default(),
+            deferring: Default::default(),
+            abandon: tokio::sync::Notify::new(),
         })
     }
 
@@ -253,8 +279,46 @@ impl Fiber {
                 catch_unwind(AssertUnwindSafe(|| plugin.apply(ctx, config)))
                     .unwrap_or_else(|panic| Err(format!("apply panicked: {}", panic_text(&*panic))))
             });
+        let deferred: Vec<_> = std::mem::take(&mut *self.deferred.lock().unwrap());
         match result {
-            Ok(()) => *self.state.lock().unwrap() = FiberState::Active,
+            Ok(()) if deferred.is_empty() => *self.state.lock().unwrap() = FiberState::Active,
+            Ok(()) => {
+                // Async activation (ask 23): stay `Loading` until the
+                // deferred work resolves; a failure fails and unloads.
+                use std::sync::atomic::Ordering;
+                self.deferring.store(true, Ordering::SeqCst);
+                let (fiber, owner) = (self.clone(), ctx.clone());
+                let activation = async move {
+                    let run = async {
+                        for work in deferred {
+                            work.await?;
+                        }
+                        Ok(())
+                    };
+                    // An unload abandons the activation (cordis drops the
+                    // pending apply's outcome on a disposed fiber).
+                    let outcome = tokio::select! {
+                        outcome = run => outcome,
+                        _ = fiber.abandon.notified() => Ok(()),
+                    };
+                    fiber.deferring.store(false, Ordering::SeqCst);
+                    if fiber.state() != FiberState::Loading {
+                        return;
+                    }
+                    match outcome {
+                        Ok(()) => *fiber.state.lock().unwrap() = FiberState::Active,
+                        Err(error) => {
+                            owner.warn(format!("activation failed: {error}"));
+                            *fiber.error.lock().unwrap() = Some(error);
+                            fiber.unload(&owner.root);
+                            *fiber.state.lock().unwrap() = FiberState::Failed;
+                        }
+                    }
+                    owner.root.refresh();
+                };
+                ctx.root
+                    .spawn_cleanup(self.ancestry(), Box::pin(activation));
+            }
             Err(error) => {
                 ctx.warn(format!("activation failed: {error}"));
                 *self.error.lock().unwrap() = Some(error);
@@ -264,34 +328,62 @@ impl Fiber {
         }
     }
 
+    /// Queue activation work (`Context::defer_activation`); only while
+    /// this fiber's `apply` runs.
+    pub(super) fn defer(&self, work: BoxFuture<'static, Result<(), String>>) -> Result<(), String> {
+        if self.state() != FiberState::Loading {
+            return Err("defer_activation is only available while the plugin applies".into());
+        }
+        self.deferred.lock().unwrap().push(work);
+        Ok(())
+    }
+
     /// Run every effect disposer, newest first; asynchronous ones are
     /// started here and joined by [`Root::settle`]. A panicking disposer is
     /// reported and the rest still run. Bindings are released afterwards.
-    pub(super) fn unload(&self, root: &Arc<Root>) {
+    pub(super) fn unload(self: &Arc<Self>, root: &Arc<Root>) {
         if self.plugin.is_some() {
             *self.state.lock().unwrap() = FiberState::Unloading;
         }
+        if self.deferring.load(std::sync::atomic::Ordering::SeqCst) {
+            self.abandon.notify_one();
+        }
         loop {
             let next = self.effects.lock().unwrap().pop();
-            let Some((_, dispose)) = next else { break };
+            let Some((id, dispose)) = next else { break };
             if let Disposer::Async(first) = dispose {
-                // Ask 34: older effects (listeners, hooks) stay in place
-                // until this asynchronous disposer settles, as cordis
-                // awaits each disposer before the next.
-                let rest: Vec<Disposer> = {
-                    let mut effects = self.effects.lock().unwrap();
-                    effects
-                        .drain(..)
-                        .rev()
-                        .map(|(_, dispose)| dispose)
-                        .collect()
-                };
+                // Ask 34: cordis awaits each disposer before the next. The
+                // disposer starts now, while the older effects (listeners,
+                // hooks) are still registered, so its synchronous part can
+                // still remove them; whatever remains is disposed after it
+                // settles. Effects added later (a restart) are not touched.
                 let label = self.label();
+                let started = catch_unwind(AssertUnwindSafe(first));
+                let (fiber, owner) = (self.clone(), root.clone());
                 let chain = async move {
-                    settle_async(&label, first).await;
-                    for dispose in rest {
-                        match dispose {
-                            Disposer::Sync(dispose) => {
+                    match started {
+                        Ok(future) => {
+                            if let Err(error) = crate::plugin_host::Invocation::spawn(future).await
+                            {
+                                eprintln!("dsh: [{label}] asynchronous disposer failed: {error}");
+                            }
+                        }
+                        Err(panic) => eprintln!(
+                            "dsh: [{label}] effect disposer panicked: {}",
+                            panic_text(&*panic)
+                        ),
+                    }
+                    loop {
+                        let next = {
+                            let mut effects = fiber.effects.lock().unwrap();
+                            effects
+                                .iter()
+                                .rposition(|(effect, _)| *effect < id)
+                                .map(|index| effects.remove(index).1)
+                        };
+                        match next {
+                            None => break,
+                            Some(Disposer::Sync(dispose)) => {
                                 if let Err(panic) = catch_unwind(AssertUnwindSafe(dispose)) {
                                     eprintln!(
                                         "dsh: [{label}] effect disposer panicked: {}",
@@ -299,9 +391,10 @@ impl Fiber {
                                     );
                                 }
                             }
-                            Disposer::Async(dispose) => settle_async(&label, dispose).await,
+                            Some(Disposer::Async(dispose)) => settle_async(&label, dispose).await,
                         }
                     }
+                    drop(owner);
                 };
                 root.spawn_cleanup(self.ancestry(), Box::pin(chain));
                 break;

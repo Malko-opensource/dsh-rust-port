@@ -108,7 +108,8 @@ mod message_owner_tests {
     #[test]
     fn archived_codec_finishes_all_rows_before_checking_their_producers() {
         let root = tempfile::tempdir().unwrap();
-        let top = r#"{"id":"archive-owner","version":4,"createdAt":0}"#;
+        // `isSeeded` is required in SQLite Session metadata (session-persistence-sqlite codec.ts).
+        let top = r#"{"id":"archive-owner","version":4,"createdAt":0,"isSeeded":false}"#;
         let header = sqlite_header(top).unwrap();
         let malformed_owner =
             r#"{"type":"agent/inbox/spliced","seq":0,"time":1,"data":{"inserted":[{"source":{}}]}}"#;

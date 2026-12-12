@@ -153,8 +153,10 @@ async fn active_recorded_run(dir: &Path) -> Result<Option<String>, Failure> {
             path.display()
         )));
     }
-    let _ = std::fs::remove_file(&path);
-    Ok(None)
+    match std::fs::remove_file(&path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(Failure::Other(super::io_message(&error, "rm", &path))),
+        _ => Ok(None),
+    }
 }
 
 /// Direct dependencies in pnpm's fields (`directDependencies`).

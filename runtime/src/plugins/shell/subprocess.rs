@@ -1699,6 +1699,11 @@ fn exit_outcome(status: std::process::ExitStatus) -> Outcome {
             };
         }
     }
+    // libuv reports `GetExitCodeProcess`'s DWORD unsigned (`decodeUint32`).
+    #[cfg(windows)]
+    if let Some(code) = status.code() {
+        return job_exit_outcome(code as u32);
+    }
     Outcome {
         exit_code: status.code().map(i64::from),
         signal: None,
@@ -2219,6 +2224,8 @@ mod tests {
         assert_eq!(job_exit_outcome(0xC000_0005).exit_code, Some(3_221_225_477));
         assert_eq!(job_exit_outcome(u32::MAX).exit_code, Some(4_294_967_295));
         assert_eq!(job_exit_outcome(1).exit_code, Some(1));
+        // The std fallback's `ExitStatus::code()` is the same DWORD as an i32.
+        assert_eq!(job_exit_outcome(-1_073_741_819_i32 as u32).exit_code, Some(3_221_225_477));
     }
 
     #[test]

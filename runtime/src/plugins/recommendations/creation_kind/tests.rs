@@ -7,6 +7,7 @@ use crate::plugin_host::{Root, RootFacts};
 use crate::plugins::plugin_manager::operations::tests::{fixture, Fixture};
 use crate::plugins::plugin_manager::profile::ProfileFacts;
 use crate::plugins::plugin_manager::service::Config;
+use std::collections::HashMap;
 use std::fs;
 
 struct Log {
@@ -14,6 +15,8 @@ struct Log {
     header: Value,
     ctx: Context,
     events: Mutex<Vec<Arc<Value>>>,
+    /// Appends fail while set.
+    broken: std::sync::atomic::AtomicBool,
 }
 
 impl AgentHandle for Log {
@@ -30,6 +33,9 @@ impl AgentHandle for Log {
         self.ctx.clone()
     }
     fn append(&self, kind: &str, data: Value, _: Option<Vec<u64>>, _: bool) -> Result<u64, String> {
+        if self.broken.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err("the session log is closed".into());
+        }
         let mut events = self.events.lock().unwrap();
         let seq = events.len() as u64;
         events.push(Arc::new(json!({"seq": seq, "type": kind, "data": data})));
@@ -55,6 +61,7 @@ impl AgentHandle for Log {
 /// Writes a valid page package into the Creator's working directory.
 struct FakeCreator {
     requests: Mutex<Vec<(String, String)>>,
+    children: Mutex<Vec<String>>,
     ready: bool,
     hold: Option<watch::Receiver<bool>>,
 }
@@ -63,6 +70,7 @@ impl Creator for FakeCreator {
     fn start(&self, request: CreatorRequest) -> BoxFuture<'static, Result<CreatorRun, String>> {
         let prompt: Value = serde_json::from_str(request.prompt[0]["text"].as_str().unwrap()).unwrap();
         self.requests.lock().unwrap().push((request.cwd.clone(), prompt.to_string()));
+        self.children.lock().unwrap().push(request.child_id.clone());
         let name = prompt["packageName"].as_str().unwrap().to_owned();
         let dir = std::path::PathBuf::from(&request.cwd);
         fs::write(dir.join("package.json"), json!({"name": name, "version": "1.0.0", "dsh": {"bundle": {"patch": "./cordis.patch.yml"}}}).to_string()).unwrap();
@@ -88,6 +96,9 @@ impl Creator for FakeCreator {
 const ADD: &str = "spec=\"$2\"\nname=$(sed -n 's/.*\"name\":\"\\([^\"]*\\)\".*/\\1/p' \"$spec/package.json\")\nmkdir -p \"node_modules/$name\"\ncp -R \"$spec\"/. \"node_modules/$name\"/\nprintf '{\"name\":\"dsh-profile-test\",\"dependencies\":{\"%s\":\"file:%s\"},\"dsh\":{\"profile\":{\"bundles\":[]}}}' \"$name\" \"$spec\" > package.json\n";
 
 struct Harness {
+    log: Arc<Log>,
+    live: Arc<Mutex<HashMap<String, AgentRef>>>,
+    ctx: Context,
     f: Fixture,
     agent: AgentRef,
     pages: Arc<PersonalizedPages>,
@@ -103,15 +114,17 @@ fn harness(ready: bool, hold: Option<watch::Receiver<bool>>) -> Harness {
     ctx.provide("sessionProjections", SessionProjections::new(), None).unwrap();
     crate::plugins::action_cards::plugin(crate::plugins::action_cards::PACKAGE).unwrap().apply(&ctx, json!({})).unwrap();
     let cards = ctx.get::<ActionCards>("actionCards").unwrap();
-    let creator = Arc::new(FakeCreator { requests: Mutex::default(), ready, hold });
+    let creator = Arc::new(FakeCreator { requests: Mutex::default(), children: Mutex::default(), ready, hold });
     ctx.provide(CREATOR, Arc::new(CreatorService(creator.clone())), None).unwrap();
     let profile = ProfileFacts { name: "test".into(), dir: f.dir.clone(), patch_path: f.dir.join("cordis.patch.yml"), started_bundles: vec![], cwd: f.cwd.clone(), home: f.dir.parent().unwrap().parent().unwrap().to_path_buf(), ..Default::default() };
     let manager = PluginManager::with_package_manager(&ctx, profile, Config::default(), f.manager.clone()).unwrap();
     let workspace = f.dir.parent().unwrap().join("work");
     fs::create_dir_all(&workspace).unwrap();
-    let agent: AgentRef = Arc::new(Log { id: "s1".into(), header: json!({"cwd": workspace.to_string_lossy()}), ctx: ctx.clone(), events: Mutex::default() });
-    let root = agent.clone();
-    let live = Box::new(move |id: &str| (id == "s1").then(|| root.clone()));
+    let root_log = Arc::new(Log { id: "s1".into(), header: json!({"cwd": workspace.to_string_lossy()}), ctx: ctx.clone(), events: Mutex::default(), broken: Default::default() });
+    let agent: AgentRef = root_log.clone();
+    let agents: Arc<Mutex<HashMap<String, AgentRef>>> = Arc::new(Mutex::new(HashMap::from([("s1".to_owned(), agent.clone())])));
+    let lookup = agents.clone();
+    let live = Box::new(move |id: &str| lookup.lock().unwrap().get(id).cloned());
     let pages = start_with(&ctx, cards.clone(), manager, f.dir.clone(), f.cwd.clone(), live).unwrap();
     // The answer that offers the card.
     agent
@@ -122,14 +135,14 @@ fn harness(ready: bool, hold: Option<watch::Receiver<bool>>) -> Harness {
             false,
         )
         .unwrap();
-    Harness { f, agent, pages, creator, cards }
+    Harness { log: root_log, live: agents, ctx, f, agent, pages, creator, cards }
 }
 
 fn proposal(h: &Harness) -> Value {
     h.cards.view(&h.agent)["proposals"]["card"].clone()
 }
 
-async fn act(h: &Harness, verb: &str, payload: Option<Value>) -> Value {
+async fn act(h: &Harness, verb: &str, payload: Option<Value>) -> Result<Value, String> {
     h.pages.clone().decide(h.agent.clone(), proposal(h), verb.into(), payload).await
 }
 
@@ -150,8 +163,8 @@ async fn settled(h: &Harness) {
 #[tokio::test]
 async fn creates_validates_and_installs_a_page_then_undoes_and_restores_it() {
     let h = harness(true, None);
-    assert_eq!(act(&h, "create", Some(json!({"slot": "nowhere"}))).await, json!({"status": "refused", "reason": "invalid-location"}));
-    assert_eq!(act(&h, "create", Some(json!({"slot": "sidebar-left"}))).await, json!({"status": "accepted"}));
+    assert_eq!(act(&h, "create", Some(json!({"slot": "nowhere"}))).await.unwrap(), json!({"status": "refused", "reason": "invalid-location"}));
+    assert_eq!(act(&h, "create", Some(json!({"slot": "sidebar-left"}))).await.unwrap(), json!({"status": "accepted"}));
     settled(&h).await;
     let installed = decision(&h);
     assert_eq!(installed["phase"], "installed", "{installed}");
@@ -168,9 +181,9 @@ async fn creates_validates_and_installs_a_page_then_undoes_and_restores_it() {
     // The profile keeps its own copy, which Restore reinstalls.
     let copy = h.f.dir.join("created-plugins").join(name.strip_prefix(RESERVED_PREFIX).unwrap());
     assert!(copy.join("index.js").exists());
-    assert_eq!(act(&h, "create", Some(json!({"slot": "page"}))).await["decision"]["phase"], "installed");
+    assert_eq!(act(&h, "create", Some(json!({"slot": "page"}))).await.unwrap()["decision"]["phase"], "installed");
     h.f.on("remove", "printf '%s' '{\"name\":\"dsh-profile-test\",\"dependencies\":{},\"dsh\":{\"profile\":{\"bundles\":[]}}}' > package.json\n");
-    let undone = act(&h, "undo", None).await;
+    let undone = act(&h, "undo", None).await.unwrap();
     // Without HMR the removal is saved for the next start, so the card keeps its phase and reports the outcome.
     assert_eq!(undone["decision"]["phase"], "installed", "{undone}");
     assert_eq!(undone["decision"]["data"]["application"], "restart-required");
@@ -179,7 +192,7 @@ async fn creates_validates_and_installs_a_page_then_undoes_and_restores_it() {
 #[tokio::test]
 async fn does_not_install_an_unfinished_creation_and_records_failed() {
     let h = harness(false, None);
-    act(&h, "create", Some(json!({"slot": "page"}))).await;
+    act(&h, "create", Some(json!({"slot": "page"}))).await.unwrap();
     settled(&h).await;
     assert_eq!(decision(&h)["phase"], "failed");
     assert!(h.f.calls().iter().all(|c| !c.starts_with("add")));
@@ -189,12 +202,12 @@ async fn does_not_install_an_unfinished_creation_and_records_failed() {
 async fn cancels_generation_and_permits_a_fresh_retry() {
     let (release, hold) = watch::channel(false);
     let h = harness(true, Some(hold));
-    act(&h, "create", Some(json!({"slot": "page"}))).await;
-    assert_eq!(act(&h, "cancel", None).await, json!({"status": "accepted"}));
+    act(&h, "create", Some(json!({"slot": "page"}))).await.unwrap();
+    assert_eq!(act(&h, "cancel", None).await.unwrap(), json!({"status": "accepted"}));
     settled(&h).await;
     assert_eq!(decision(&h)["phase"], "cancelled");
     let _ = release.send(true);
-    assert_eq!(act(&h, "create", Some(json!({"slot": "page"}))).await, json!({"status": "accepted"}));
+    assert_eq!(act(&h, "create", Some(json!({"slot": "page"}))).await.unwrap(), json!({"status": "accepted"}));
     settled(&h).await;
     assert_eq!(decision(&h)["phase"], "installed");
 }
@@ -202,7 +215,7 @@ async fn cancels_generation_and_permits_a_fresh_retry() {
 #[tokio::test]
 async fn recovers_a_lost_creation_as_interrupted_and_an_installed_one_as_installed() {
     let h = harness(true, None);
-    h.pages.record(&h.agent, &PageCard { card_id: "card".into(), phase: "creating".into(), slot: "page".into(), custom_location: None, bundle_name: Some(format!("{RESERVED_PREFIX}gone")), application: None });
+    h.pages.record(&h.agent, &PageCard { card_id: "card".into(), phase: "creating".into(), slot: "page".into(), custom_location: None, bundle_name: Some(format!("{RESERVED_PREFIX}gone")), application: None }).unwrap();
     h.pages.recover(&h.agent).unwrap();
     assert_eq!(decision(&h)["phase"], "interrupted");
     let kind = Kind(h.pages.clone());
@@ -211,4 +224,102 @@ async fn recovers_a_lost_creation_as_interrupted_and_an_installed_one_as_install
         Some(json!({"slot": "page", "customLocation": "right of the chat"}))
     );
     assert_eq!(kind.validate(&json!({"slot": "page", "initialContent": 1})), None);
+}
+
+fn log(h: &Harness) -> &Log {
+    &h.log
+}
+
+#[tokio::test]
+async fn a_failed_decision_append_rejects_the_action_and_starts_nothing() {
+    let h = harness(true, None);
+    log(&h).broken.store(true, std::sync::atomic::Ordering::SeqCst);
+    let rejected = act(&h, "create", Some(json!({"slot": "page"}))).await;
+    assert_eq!(rejected, Err("the session log is closed".to_owned()));
+    assert!(h.pages.jobs.lock().unwrap().is_empty());
+    assert!(h.creator.requests.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_undo_whose_listing_fails_rejects_and_keeps_the_decision() {
+    let h = harness(true, None);
+    act(&h, "create", Some(json!({"slot": "page"}))).await.unwrap();
+    settled(&h).await;
+    assert_eq!(decision(&h)["phase"], "installed");
+    let before = decision(&h);
+    fs::write(h.f.dir.join("package.json"), "{ broken").unwrap();
+    assert!(act(&h, "undo", None).await.is_err());
+    assert_eq!(decision(&h), before);
+}
+
+#[tokio::test]
+async fn creates_the_creator_workspace_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let h = harness(true, None);
+    act(&h, "create", Some(json!({"slot": "page"}))).await.unwrap();
+    settled(&h).await;
+    let (cwd, _) = h.creator.requests.lock().unwrap()[0].clone();
+    assert_eq!(fs::metadata(&cwd).unwrap().permissions().mode() & 0o777, 0o700);
+}
+
+#[tokio::test]
+async fn unloading_waits_for_an_in_flight_undo() {
+    let h = harness(true, None);
+    act(&h, "create", Some(json!({"slot": "page"}))).await.unwrap();
+    settled(&h).await;
+    h.f.on("remove", "sleep 1\nprintf '%s' '{\"name\":\"dsh-profile-test\",\"dependencies\":{},\"dsh\":{\"profile\":{\"bundles\":[]}}}' > package.json\n");
+    let kind = Kind(h.pages.clone());
+    let undo = tokio::spawn(kind.act(h.agent.clone(), proposal(&h), "undo".into(), None));
+    for _ in 0..200 {
+        if h.f.calls().iter().any(|c| c.starts_with("remove")) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    // Unloading ends the undo's wait for the removal (the original's race
+    // with `stopped`); the drain then waits until the action has released
+    // its tracking before it completes.
+    h.pages.drain().await;
+    assert!(h.pages.operations.try_write().is_ok(), "no action is tracked once the drain completed");
+    assert_eq!(undo.await.unwrap(), Ok(json!({"status": "unconfirmed", "reason": "closing"})));
+}
+
+#[tokio::test]
+async fn the_creator_guard_allows_only_listing_under_a_running_creator() {
+    use crate::plugin_host::registries::tools::ToolExecution;
+    let (release, hold) = watch::channel(false);
+    let h = harness(true, Some(hold));
+    act(&h, "create", Some(json!({"slot": "page"}))).await.unwrap();
+    for _ in 0..200 {
+        if !h.creator.children.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let child_id = h.creator.children.lock().unwrap()[0].clone();
+    let child: AgentRef = Arc::new(Log { id: child_id.clone(), header: json!({"origin": "subagent", "parentSession": "s1"}), ctx: h.ctx.clone(), events: Mutex::default(), broken: Default::default() });
+    let grandchild: AgentRef = Arc::new(Log { id: "g".into(), header: json!({"origin": "subagent", "parentSession": child_id}), ctx: h.ctx.clone(), events: Mutex::default(), broken: Default::default() });
+    h.live.lock().unwrap().insert(child_id.clone(), child.clone());
+    h.live.lock().unwrap().insert("g".into(), grandchild.clone());
+    let exec = |agent: &AgentRef, name: &str, arguments: Value| ToolExecution {
+        agent: Some(agent.clone()),
+        parent: None,
+        root_call_id: "c".into(),
+        turn: 1,
+        step: 1,
+        call_id: "c".into(),
+        name: name.into(),
+        arguments,
+        call_seq: 0,
+        signal: watch::channel(false).1,
+    };
+    let denial = Some("Generate the new bundle files only. The caller installs them after validation.".to_owned());
+    assert_eq!(h.pages.guard(&exec(&child, "plugin_manager", json!({"action": "install_bundle", "target": "x"}))), denial);
+    assert_eq!(h.pages.guard(&exec(&grandchild, "plugin_manager", json!({"action": "set_bundle"}))), denial);
+    assert_eq!(h.pages.guard(&exec(&child, "plugin_manager", json!({"action": "list_bundles", "limit": 5}))), None);
+    assert_eq!(h.pages.guard(&exec(&child, "read", json!({}))), None);
+    assert_eq!(h.pages.guard(&exec(&h.agent, "plugin_manager", json!({"action": "install_bundle"}))), None);
+    let _ = release.send(true);
+    settled(&h).await;
+    assert_eq!(h.pages.guard(&exec(&child, "plugin_manager", json!({"action": "install_bundle"}))), None);
 }

@@ -100,6 +100,17 @@ struct Shared {
     stopped: std::sync::Mutex<bool>,
     stopped_cv: std::sync::Condvar,
     stopped_notify: tokio::sync::Notify,
+    /// Futures started by `request_async` that have not finished.
+    tasks: tokio::sync::watch::Sender<usize>,
+}
+
+/// Counts one `request_async` future while it lives.
+struct TaskGuard(Arc<Shared>);
+
+impl Drop for TaskGuard {
+    fn drop(&mut self) {
+        self.0.tasks.send_modify(|count| *count -= 1);
+    }
 }
 
 impl Shared {
@@ -156,6 +167,7 @@ pub fn mailbox(name: impl Into<String>) -> (Mailbox, MailboxLoop) {
         stopped: std::sync::Mutex::new(false),
         stopped_cv: std::sync::Condvar::new(),
         stopped_notify: tokio::sync::Notify::new(),
+        tasks: tokio::sync::watch::channel(0).0,
     });
     (
         Mailbox {
@@ -240,6 +252,7 @@ impl Mailbox {
     {
         let (answer, receiver) = oneshot::channel();
         let name = self.shared.name.clone();
+        let shared = self.shared.clone();
         let posted = self.enqueue(Box::new(move |cx: &HostCx| {
             let panicked = |payload: Box<dyn Any + Send>| MailboxError::Panicked {
                 mailbox: name.clone(),
@@ -266,8 +279,11 @@ impl Mailbox {
                     let answer = Arc::new(std::sync::Mutex::new(Some(answer)));
                     let task_answer = answer.clone();
                     let task_name = name.clone();
+                    shared.tasks.send_modify(|count| *count += 1);
+                    let guard = TaskGuard(shared.clone());
                     let spawned = std::panic::catch_unwind(AssertUnwindSafe(|| {
                         tokio::task::spawn_local(async move {
+                            let _guard = guard;
                             let outcome = future.await;
                             if let Some(answer) = task_answer.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
                                 let _ = answer.send(outcome.map_err(|payload| MailboxError::Panicked {
@@ -294,6 +310,14 @@ impl Mailbox {
                 Err(error) => ReplyState::Failed(Some(error)),
             },
         }
+    }
+
+    /// Wait (async) until every future started by [`Mailbox::request_async`]
+    /// has finished (or was dropped). The launcher joins them after root
+    /// disposal, so none outlives the runtime (spine7 review).
+    pub async fn tasks_settled(&self) {
+        let mut tasks = self.shared.tasks.subscribe();
+        let _ = tasks.wait_for(|count| *count == 0).await;
     }
 
     /// Wait (async) until the loop has stopped: after [`Mailbox::shutdown`]
@@ -609,6 +633,44 @@ mod tests {
             assert_eq!(*record.borrow(), vec![2]);
         });
     }
+
+    /// spine7 review: the launcher can join request_async futures; a
+    /// pending one holds `tasks_settled` until it ends.
+    #[test]
+    fn tasks_settled_waits_for_running_async_requests() {
+        host(|| async {
+            let (mailbox, lane) = mailbox("tasks");
+            let running = tokio::task::spawn_local(lane.run(HostCx::new(None)));
+            let (release, released) = oneshot::channel::<()>();
+            let finished = Rc::new(std::cell::Cell::new(false));
+            let flag = Arc::new(AtomicFlag::default());
+            let done = flag.clone();
+            let reply = mailbox.request_async(move |_| async move {
+                released.await.unwrap();
+                done.0.store(true, std::sync::atomic::Ordering::SeqCst);
+            });
+            mailbox.shutdown();
+            mailbox.stopped().await;
+            let settled = {
+                let mailbox = mailbox.clone();
+                let finished = finished.clone();
+                tokio::task::spawn_local(async move {
+                    mailbox.tasks_settled().await;
+                    finished.set(true);
+                })
+            };
+            tokio::task::yield_now().await;
+            assert!(!finished.get(), "settled while a request_async future runs");
+            release.send(()).unwrap();
+            settled.await.unwrap();
+            assert!(flag.0.load(std::sync::atomic::Ordering::SeqCst));
+            assert_eq!(reply.await, Ok(()));
+            running.await.unwrap();
+        });
+    }
+
+    #[derive(Default)]
+    struct AtomicFlag(std::sync::atomic::AtomicBool);
 
     #[test]
     fn an_async_request_runs_a_local_future_and_answers_when_it_ends() {

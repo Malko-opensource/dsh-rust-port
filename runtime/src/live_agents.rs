@@ -140,6 +140,35 @@ impl LiveAgent {
             drop(view);
             self.output.set_running(status == "running");
             self.activity_changed.send_replace(());
+            if let Some(signals) = self.signals() {
+                signals.publish(crate::session_events::SessionSignal::Status {
+                    id: self.jobs.id().clone(),
+                    running: status == "running",
+                });
+            }
+        }
+    }
+
+    fn signals(&self) -> Option<&Arc<crate::session_events::SessionSignals>> {
+        self.session.as_ref().and_then(|session| session.signals())
+    }
+
+    /// `agent/assistant-stream`: fold and deliver one frame with the live cursor it was observed at.
+    fn publish_assistant(&self, frame: &AssistantFrame) {
+        if let (Some(session), Some(signals)) = (self.session.as_ref(), self.signals()) {
+            if let Ok(cursor) = session.live_cursor() {
+                signals.publish_assistant(session.id(), frame, cursor);
+            }
+        }
+    }
+
+    /// `agent/error` with the failure's rendered chain.
+    pub(crate) fn publish_error(&self, message: String) {
+        if let Some(signals) = self.signals() {
+            signals.publish(crate::session_events::SessionSignal::Error {
+                id: self.jobs.id().clone(),
+                message,
+            });
         }
     }
 
@@ -284,6 +313,7 @@ impl LiveAgent {
                     self.output.committed(session.flush_with_cursor().await.map_err(AttemptFailure::Settlement)?);
                     match self.assistant_attempts.run(session, turn, substep, provider, stream, |frame| {
                         self.output.accept(&frame);
+                        self.publish_assistant(&frame);
                         emit(frame);
                     }).await {
                         Ok(settlement) => return Ok(settlement),
@@ -294,6 +324,7 @@ impl LiveAgent {
                 Err(failure) => {
                     self.assistant_attempts.reject_before_transport(session, step.position, failure.clone(), |frame| {
                         self.output.accept(&frame);
+                        self.publish_assistant(&frame);
                         emit(frame);
                     }).await?;
                     failure
@@ -417,6 +448,10 @@ impl LiveAgents {
         }
     }
 
+    fn signals(&self) -> Option<&Arc<crate::session_events::SessionSignals>> {
+        self.sessions.as_ref().and_then(|sessions| sessions.signals())
+    }
+
     pub(crate) fn delegation_depth(&self, id: &WireText) -> Option<u64> {
         let agent = self.state.lock().unwrap().agents.get(id).cloned()?;
         let depth = agent.view.lock().unwrap().delegation_depth;
@@ -515,6 +550,15 @@ impl LiveAgents {
         });
         state.agents.insert(session_id.clone(), agent.clone());
         self.activity_changed.send_replace(());
+        drop(state);
+        if let Some(signals) = self.signals() {
+            // `summaryFor(agent.session)` is read now, as the original's
+            // synchronous listener does; a new Agent is not running yet.
+            let session = self.sessions.as_ref().and_then(|sessions| {
+                sessions.agent_session(&session_id, agent.session.as_ref(), Some(false))
+            });
+            signals.publish(crate::session_events::SessionSignal::AgentCreated { id: session_id.clone(), session });
+        }
         Ok(agent)
     }
 
@@ -538,14 +582,30 @@ impl LiveAgents {
         drop(agent.inbox_driver.lock().await);
         drop(agent.request_state.lock().await);
         agent.jobs.dispose().await;
+        // The original's order: close the stored handle, detach the Agent
+        // (`agent/disposed` still sees the registered Session, with the Agent
+        // gone), then detach the Session (`session/disposed`).
         let result = match (self.sessions.as_ref(), agent.session.as_ref()) {
-            (Some(sessions), Some(session)) => sessions.dispose(session).await,
+            (Some(sessions), Some(session)) => sessions.close_writer(session).await,
             _ => Ok(()),
         };
         let mut state = self.state.lock().unwrap();
         if is_current(&state) {
             state.agents.shift_remove(key);
             self.activity_changed.send_replace(());
+            drop(state);
+            if let Some(signals) = self.signals() {
+                let session = self
+                    .sessions
+                    .as_ref()
+                    .and_then(|sessions| sessions.agent_session(key, agent.session.as_ref(), None));
+                signals.publish(crate::session_events::SessionSignal::AgentDisposed { id: key.clone(), session });
+            }
+        } else {
+            drop(state);
+        }
+        if let (Some(sessions), Some(session)) = (self.sessions.as_ref(), agent.session.as_ref()) {
+            sessions.release(session);
         }
         result
     }

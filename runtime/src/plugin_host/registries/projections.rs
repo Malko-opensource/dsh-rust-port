@@ -27,6 +27,13 @@ pub trait ProjectionDefinition: Send + Sync + 'static {
     fn init(&self, header: &Value, inherited_event_count: u64) -> Self::State;
     /// Previous state plus one committed event.
     fn apply(&self, state: &mut Self::State, event: &Value);
+    /// [`Self::apply`] for a unit whose fold can throw (ask 25: the
+    /// original's inbox splice rejects an invalid splice). On `Err` the
+    /// state must be left as it was before the event.
+    fn try_apply(&self, state: &mut Self::State, event: &Value) -> Result<(), String> {
+        self.apply(state, event);
+        Ok(())
+    }
 }
 
 struct Registration {
@@ -93,7 +100,9 @@ impl SessionProjections {
         }
         let service = Arc::downgrade(self);
         ctx.effect(move || {
-            let Some(service) = service.upgrade() else { return };
+            let Some(service) = service.upgrade() else {
+                return;
+            };
             let mut registrations = service.registrations.lock().unwrap();
             let released = registrations.get_mut(key).is_some_and(|registration| {
                 registration.users -= 1;
@@ -137,7 +146,22 @@ impl<P: ProjectionDefinition> Clone for ProjectionHandle<P> {
 
 impl<P: ProjectionDefinition> ProjectionHandle<P> {
     /// The state at the agent's current committed end (`handle.stateOf`).
+    /// A failing fold (see [`ProjectionDefinition::try_apply`]) yields the
+    /// state before the failing event; [`Self::try_state_of`] reports it.
     pub fn state_of(&self, agent: &dyn AgentHandle) -> P::State {
+        self.fold(agent).0
+    }
+
+    /// `handle.stateOf` with the fold's failure (ask 25): the failing event
+    /// is not consumed, so every later read fails the same way.
+    pub fn try_state_of(&self, agent: &dyn AgentHandle) -> Result<P::State, String> {
+        match self.fold(agent) {
+            (state, None) => Ok(state),
+            (_, Some(error)) => Err(error),
+        }
+    }
+
+    fn fold(&self, agent: &dyn AgentHandle) -> (P::State, Option<String>) {
         crate::debug_assert_host_thread!();
         let definition = &*self.definition;
         let key = (agent.id(), definition.key());
@@ -160,11 +184,15 @@ impl<P: ProjectionDefinition> ProjectionHandle<P> {
             .state
             .downcast_mut::<P::State>()
             .expect("projection cell state type");
+        let mut failure = None;
         for event in &events {
-            definition.apply(state, event);
+            if let Err(error) = definition.try_apply(state, event) {
+                failure = Some(error);
+                break;
+            }
+            cell.cursor += 1;
         }
-        cell.cursor += events.len() as u64;
-        state.clone()
+        (state.clone(), failure)
     }
 }
 
@@ -205,7 +233,13 @@ mod tests {
         fn context(&self) -> Context {
             unreachable!()
         }
-        fn append(&self, kind: &str, _: Value, _: Option<Vec<u64>>, _: bool) -> Result<u64, String> {
+        fn append(
+            &self,
+            kind: &str,
+            _: Value,
+            _: Option<Vec<u64>>,
+            _: bool,
+        ) -> Result<u64, String> {
             let mut events = self.0.lock().unwrap();
             let seq = events.len();
             events.push(Arc::new(serde_json::json!({"type": kind, "seq": seq})));
@@ -244,5 +278,47 @@ mod tests {
         assert_eq!(handle.state_of(&log), 2);
         service.forget("s");
         assert_eq!(handle.state_of(&log), 2);
+    }
+
+    struct Strict;
+    impl ProjectionDefinition for Strict {
+        type State = u64;
+        fn key(&self) -> &'static str {
+            "strict"
+        }
+        fn state_version(&self) -> u32 {
+            1
+        }
+        fn init(&self, _header: &Value, _inherited: u64) -> u64 {
+            0
+        }
+        fn apply(&self, _state: &mut u64, _event: &Value) {}
+        fn try_apply(&self, state: &mut u64, event: &Value) -> Result<(), String> {
+            if event["type"] == "bad" {
+                return Err("invalid splice".into());
+            }
+            *state += 1;
+            Ok(())
+        }
+    }
+
+    /// Ask 25: a failing fold is reported and the failing event is not
+    /// consumed.
+    #[test]
+    fn a_failing_fold_reports_and_stops_at_the_event() {
+        let handle = ProjectionHandle {
+            service: SessionProjections::new(),
+            definition: Arc::new(Strict),
+        };
+        let log = Log(Mutex::default());
+        log.append("ok", Value::Null, None, false).unwrap();
+        log.append("bad", Value::Null, None, false).unwrap();
+        log.append("ok", Value::Null, None, false).unwrap();
+        assert_eq!(handle.try_state_of(&log).unwrap_err(), "invalid splice");
+        assert_eq!(handle.state_of(&log), 1);
+        assert!(
+            handle.try_state_of(&log).is_err(),
+            "the failing event was consumed"
+        );
     }
 }

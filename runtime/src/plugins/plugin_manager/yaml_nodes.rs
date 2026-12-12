@@ -8,8 +8,9 @@ use yaml_rust2::scanner::{Marker, TScalarStyle};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Node {
     Scalar { value: String, plain: bool, anchored: bool, tagged: bool },
-    Seq { anchored: bool, items: Vec<Node> },
-    Map { anchored: bool, pairs: Vec<(Node, Node)> },
+    /// `tagged`: the collection carries an explicit tag (`!!map`, `!custom`, ...).
+    Seq { anchored: bool, tagged: bool, items: Vec<Node> },
+    Map { anchored: bool, tagged: bool, pairs: Vec<(Node, Node)> },
     Alias,
 }
 
@@ -27,8 +28,8 @@ impl Node {
         match self {
             Node::Alias => true,
             Node::Scalar { anchored, .. } => *anchored,
-            Node::Seq { anchored, items } => *anchored || items.iter().any(Node::has_anchor_or_alias),
-            Node::Map { anchored, pairs } => {
+            Node::Seq { anchored, items, .. } => *anchored || items.iter().any(Node::has_anchor_or_alias),
+            Node::Map { anchored, pairs, .. } => {
                 *anchored || pairs.iter().any(|(k, v)| k.has_anchor_or_alias() || v.has_anchor_or_alias())
             }
         }
@@ -56,14 +57,24 @@ fn regex_core_number(value: &str) -> bool {
     NUMBER.is_match(value)
 }
 
+/// Whether a node's tag is outside the YAML 1.2 core schema (`!!map`,
+/// `!!seq`, `!!str`, `!!int`, `!!float`, `!!bool`, `!!null`), which the
+/// `yaml` package reports as an unresolved tag.
+fn custom(tag: &Option<yaml_rust2::parser::Tag>) -> bool {
+    tag.as_ref().is_some_and(|tag| {
+        !(tag.handle == "tag:yaml.org,2002:" && matches!(tag.suffix.as_str(), "map" | "seq" | "str" | "int" | "float" | "bool" | "null"))
+    })
+}
+
 /// Map pairs are collected as a flat list, then folded into (key, value).
 struct FlatMap {
     anchored: bool,
+    tagged: bool,
     nodes: Vec<Node>,
 }
 
 enum Frame {
-    Seq(bool, Vec<Node>),
+    Seq(bool, bool, Vec<Node>),
     Map(FlatMap),
 }
 
@@ -76,7 +87,7 @@ struct Receiver {
 impl Receiver {
     fn add(&mut self, node: Node) {
         match self.frames.last_mut() {
-            Some(Frame::Seq(_, items)) => items.push(node),
+            Some(Frame::Seq(_, _, items)) => items.push(node),
             Some(Frame::Map(map)) => map.nodes.push(node),
             None => {
                 if self.root.is_none() {
@@ -95,13 +106,13 @@ impl MarkedEventReceiver for Receiver {
                 value,
                 plain: style == TScalarStyle::Plain,
                 anchored: anchor > 0,
-                tagged: tag.is_some(),
+                tagged: custom(&tag),
             }),
-            Event::SequenceStart(anchor, _) => self.frames.push(Frame::Seq(anchor > 0, Vec::new())),
-            Event::MappingStart(anchor, _) => self.frames.push(Frame::Map(FlatMap { anchored: anchor > 0, nodes: Vec::new() })),
+            Event::SequenceStart(anchor, tag) => self.frames.push(Frame::Seq(anchor > 0, custom(&tag), Vec::new())),
+            Event::MappingStart(anchor, tag) => self.frames.push(Frame::Map(FlatMap { anchored: anchor > 0, tagged: custom(&tag), nodes: Vec::new() })),
             Event::SequenceEnd => {
-                if let Some(Frame::Seq(anchored, items)) = self.frames.pop() {
-                    self.add(Node::Seq { anchored, items });
+                if let Some(Frame::Seq(anchored, tagged, items)) = self.frames.pop() {
+                    self.add(Node::Seq { anchored, tagged, items });
                 }
             }
             Event::MappingEnd => {
@@ -112,7 +123,7 @@ impl MarkedEventReceiver for Receiver {
                         let value = nodes.next().unwrap_or(Node::Scalar { value: String::new(), plain: true, anchored: false, tagged: false });
                         pairs.push((key, value));
                     }
-                    self.add(Node::Map { anchored: map.anchored, pairs });
+                    self.add(Node::Map { anchored: map.anchored, tagged: map.tagged, pairs });
                 }
             }
             _ => {}

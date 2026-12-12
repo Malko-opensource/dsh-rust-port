@@ -99,6 +99,80 @@ impl SessionPersistence {
             .ok_or_else(|| "session persistence cannot open JSONL sessions".to_owned())
     }
 
+    /// `SessionPersistence.stat` (ask 8): the stored Session's
+    /// `{header, formatStatus, revision, sizeBytes, location}`, or `None`
+    /// when no log is stored under `id`.
+    pub fn stat(&self, id: &str) -> Result<Option<Value>, String> {
+        crate::debug_assert_host_thread!();
+        let id = WireText::from(id);
+        let Some((_, path)) = self.store.find_jsonl(&id)? else {
+            return Ok(None);
+        };
+        let Some(header) = self.store.header_for_id(&id)? else {
+            return Ok(None);
+        };
+        let identity = match std::fs::metadata(&path) {
+            Ok(identity) => identity,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.to_string()),
+        };
+        let revision = {
+            use std::os::unix::fs::MetadataExt;
+            let ns =
+                |seconds: i64, nanos: i64| i128::from(seconds) * 1_000_000_000 + i128::from(nanos);
+            let file = format!(
+                "{}:{}:{}:{}:{}",
+                identity.dev(),
+                identity.ino(),
+                identity.size(),
+                ns(identity.mtime(), identity.mtime_nsec()),
+                ns(identity.ctime(), identity.ctime_nsec()),
+            );
+            file
+        };
+        let format_status = if header.stored_version == crate::session_files::CURRENT {
+            "current"
+        } else {
+            "migration-required"
+        };
+        Ok(Some(serde_json::json!({
+            "header": header,
+            "formatStatus": format_status,
+            "revision": revision,
+            "sizeBytes": identity.len(),
+            "location": { "kind": "jsonl", "path": path.to_string_lossy() },
+        })))
+    }
+
+    /// `open(id, 'read')` then `read(from, count)` (ask 8): the stored
+    /// header and the durable events whose `seq` is in `[from, from+count)`.
+    /// A live writer's buffered tail is not included; flush first.
+    pub fn read_events(
+        &self,
+        id: &str,
+        from: u64,
+        count: u64,
+    ) -> Result<(Value, Vec<Value>), String> {
+        crate::debug_assert_host_thread!();
+        let wire = WireText::from(id);
+        let header = self
+            .store
+            .header_for_id(&wire)?
+            .ok_or_else(|| format!("session \"{id}\" was not found"))?;
+        let snapshot = self.store.read_history(&header)?;
+        let end = from.saturating_add(count);
+        let mut events = Vec::new();
+        for row in snapshot.stored_range(0, snapshot.event_count())? {
+            let event: Value = serde_json::from_str(&row).map_err(|error| error.to_string())?;
+            match event.get("seq").and_then(Value::as_u64) {
+                Some(seq) if seq >= from && seq < end => events.push(event),
+                _ => {}
+            }
+        }
+        let header = serde_json::to_value(&header).map_err(|error| error.to_string())?;
+        Ok((header, events))
+    }
+
     pub async fn dispose(&self, session: &Arc<BufferedSessionEvents>) -> Result<(), String> {
         crate::debug_assert_host_thread!();
         self.live.dispose(session).await

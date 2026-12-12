@@ -113,6 +113,7 @@ pub struct BufferedSessionEvents {
     pub(super) owner: WireText,
     live_log: Mutex<Option<Replay>>,
     pub(super) tool_results: Option<super::tool_results::ToolResults>,
+    pub(super) signals: Option<std::sync::Arc<crate::session_events::SessionSignals>>,
     writer: BufferedSessionWriter,
 }
 
@@ -293,6 +294,7 @@ impl BufferedSessionEvents {
             owner,
             live_log: Mutex::new(Some(log)),
             tool_results: None,
+            signals: None,
             writer: BufferedSessionWriter::spawn(
                 Backend::Jsonl(writer), Duration::from_millis(BATCH_DELAY_MS), MAX_EVENTS,
             )?,
@@ -670,11 +672,37 @@ impl BufferedSessionEvents {
         let rows = events.iter()
             .map(|event| serde_json::from_str(event).map_err(|error| error.to_string()))
             .collect::<Result<Vec<_>, _>>()?;
+        let activity = self.signals.as_ref().map(|_| user_activity(&rows));
+        let before = log.len();
         log.publish(rows)?;
+        if let (Some(signals), Some(activity)) = (&self.signals, activity) {
+            // The committed events travel with the signal, so a consumer that
+            // polls after a dispose or a rebind still sees exactly these.
+            let events = log.snapshot().event_wires().skip(before).map(ToOwned::to_owned).collect();
+            signals.publish(crate::session_events::SessionSignal::Published {
+                id: self.owner.clone(), count: log.len(), activity, events,
+            });
+        }
         if let Err(error) = self.writer.enqueue_live(events) {
             eprintln!("SQLite persistence failed for {}: {error}", String::from_utf16_lossy(&self.owner.0));
         }
         Ok(())
+    }
+
+    /// Read the live log under its lock (the original's in-memory Session observation).
+    pub(crate) fn observe<R>(&self, read: impl FnOnce(&crate::session_history::Snapshot) -> R) -> Result<R, String> {
+        let log = self.live_log.lock().unwrap();
+        Ok(read(log.as_ref().ok_or(HANDLE_CLOSED)?.snapshot()))
+    }
+
+    pub(crate) fn signals(&self) -> Option<&std::sync::Arc<crate::session_events::SessionSignals>> {
+        self.signals.as_ref()
+    }
+
+    /// Last live seq, or -1 for an empty log.
+    pub(crate) fn live_cursor(&self) -> Result<i64, String> {
+        let log = self.live_log.lock().unwrap();
+        Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.len() as i64 - 1)
     }
 
     pub(crate) async fn flush_with_cursor(&self) -> Result<i64, String> {
@@ -721,6 +749,21 @@ impl SessionJobJournal for BufferedSessionEvents {
         }
         BufferedSessionEvents::append(self, vec![entry.session_input()?]).map(|_| ())
     }
+}
+
+/// Times of `user/message` events whose source kind is `user` (`api-session/activity`).
+fn user_activity(rows: &[crate::session_history::Fields]) -> Vec<f64> {
+    use crate::session_history::{get, Fields};
+    rows.iter()
+        .filter(|row| get::<String>(row, "type").as_deref() == Some("user/message"))
+        .filter(|row| {
+            get::<Fields>(row, "data")
+                .and_then(|data| get::<Fields>(&data, "source"))
+                .and_then(|source| get::<String>(&source, "kind"))
+                .as_deref() == Some("user")
+        })
+        .filter_map(|row| get::<f64>(row, "time"))
+        .collect()
 }
 
 fn cancelled(cancellation: Option<&WriteCancellation>) -> bool {
@@ -861,6 +904,7 @@ impl SqliteSessionWriter {
             owner,
             live_log: Mutex::new(Some(log)),
             tool_results: None,
+            signals: None,
             writer: self.buffered()?,
         })
     }
@@ -884,6 +928,7 @@ impl PendingSqliteSession {
             owner,
             live_log: Mutex::new(Some(Replay::default())),
             tool_results: None,
+            signals: None,
             writer: self.buffered()?,
         })
     }

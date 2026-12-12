@@ -11,13 +11,13 @@
     "thread_id": "ThreadId reentrancy checks (switch to host_thread::Holder)"
   },
   "totals": {
-    "thread": 64,
+    "thread": 62,
     "blocking": 71,
     "runtime": 4,
     "block_on": 5,
-    "send_sync": 35,
+    "send_sync": 36,
     "thread_id": 36,
-    "all": 215
+    "all": 214
   },
   "files": {
     "desktop/src/backend.rs": {
@@ -154,7 +154,7 @@
       "send_sync": 1
     },
     "runtime/src/plugin_host/registries/llm.rs": {
-      "send_sync": 2
+      "send_sync": 3
     },
     "runtime/src/plugin_host/registries/mod.rs": {
       "send_sync": 1
@@ -197,7 +197,7 @@
       "blocking": 1
     },
     "runtime/src/plugins/mcp/manager.rs": {
-      "thread": 3,
+      "thread": 1,
       "runtime": 1,
       "block_on": 1
     },

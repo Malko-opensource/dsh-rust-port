@@ -10,6 +10,7 @@
 use super::context::{Context, Scope};
 use super::expr;
 use super::fiber::{Fiber, FiberState, Plugin};
+use super::BoxFuture;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -313,6 +314,20 @@ impl Plugin for Group {
 /// and recomposes in place (app-boot `recomposeProfile`): an entry whose
 /// own options and enablement are unchanged keeps its fiber; a changed one
 /// restarts; a new one starts; a removed or newly disabled one stops.
+/// Changed rows held back until their old fibers settle.
+#[derive(Default)]
+struct Deferral {
+    stopped: Vec<Arc<Fiber>>,
+    pending: Vec<Pending>,
+}
+
+struct Pending {
+    ctx: Context,
+    row: Value,
+    tree: String,
+    at: usize,
+}
+
 pub struct LiveLoader {
     ctx: Context,
     catalog: Arc<dyn Catalog>,
@@ -357,11 +372,71 @@ impl LiveLoader {
     /// that must end active.
     pub fn recompose(&self, rows: &[Value], required: &[String]) -> Recomposed {
         crate::debug_assert_host_thread!();
+        let (report, _) = self.walk(rows, None);
+        self.finish(report, required)
+    }
+
+    /// [`LiveLoader::recompose`] in the original's order (spine7 review):
+    /// a changed row's replacement mounts only after the old fiber's
+    /// asynchronous disposers settled (cordis `Fiber.restart`, awaited by
+    /// `Entry.update`), and it resolves only after the rows the new tree
+    /// dropped finished disposing (`recomposeProfile` awaits
+    /// `loader.await()`).
+    pub fn recompose_settled(
+        self: &Arc<Self>,
+        rows: Vec<Value>,
+        required: Vec<String>,
+    ) -> BoxFuture<'static, Recomposed> {
+        let this = self.clone();
+        Box::pin(async move {
+            crate::debug_assert_host_thread!();
+            let mut deferral = Deferral::default();
+            let (mut report, removed) = this.walk(&rows, Some(&mut deferral));
+            for fiber in deferral.stopped.iter().chain(&removed) {
+                this.ctx.root().settle_scope(fiber.id).await;
+            }
+            // Mount the changed rows where they stood, last first so the
+            // earlier positions stay valid.
+            for pending in deferral.pending.into_iter().rev() {
+                let mut mounted = MountReport::default();
+                mount_tree(
+                    &pending.ctx,
+                    std::slice::from_ref(&pending.row),
+                    this.catalog.as_ref(),
+                    this.base_url.as_deref(),
+                    &mut mounted,
+                    &pending.tree,
+                );
+                report.errors.extend(mounted.errors);
+                report.unsupported.extend(mounted.unsupported);
+                let at = pending.at.min(report.entries.len());
+                report.entries.splice(at..at, mounted.entries);
+            }
+            this.finish(report, &required)
+        })
+    }
+
+    /// Reconcile `rows` against the mounted entries and stop what the new
+    /// tree no longer carries; the report and the fibers stopped for that.
+    fn walk(
+        &self,
+        rows: &[Value],
+        deferral: Option<&mut Deferral>,
+    ) -> (MountReport, Vec<Arc<Fiber>>) {
         let old: Vec<MountedEntry> = self.entries();
         let mut report = MountReport::default();
         let mut kept: Vec<String> = Vec::new();
-        self.reconcile(&self.ctx, rows, &old, &mut kept, &mut report, "include");
+        self.reconcile(
+            &self.ctx,
+            rows,
+            &old,
+            &mut kept,
+            &mut report,
+            "include",
+            deferral,
+        );
         // Whatever the new tree no longer carries stops.
+        let mut removed = Vec::new();
         for entry in &old {
             if kept.contains(&entry.id) {
                 continue;
@@ -369,9 +444,14 @@ impl LiveLoader {
             if let Some(fiber) = &entry.fiber {
                 if fiber.state() != FiberState::Disposed {
                     fiber.stop(&self.ctx);
+                    removed.push(fiber.clone());
                 }
             }
         }
+        (report, removed)
+    }
+
+    fn finish(&self, report: MountReport, required: &[String]) -> Recomposed {
         let mut warnings = Vec::new();
         for id in required {
             match report.entries.iter().find(|entry| &entry.id == id) {
@@ -393,20 +473,24 @@ impl LiveLoader {
         }
     }
 
-    /// Stop an old entry and every entry of its subtree.
-    fn stop_subtree(&self, old: &[MountedEntry], entry_id: &str) {
+    /// Stop an old entry and every entry of its subtree; the fibers
+    /// stopped.
+    fn stop_subtree(&self, old: &[MountedEntry], entry_id: &str) -> Vec<Arc<Fiber>> {
+        let mut stopped = Vec::new();
         for entry in old {
             if entry.id == entry_id || entry.tree_entry_id.as_deref() == Some(entry_id) {
                 if entry.id != entry_id {
-                    self.stop_subtree(old, &entry.id);
+                    stopped.extend(self.stop_subtree(old, &entry.id));
                 }
                 if let Some(fiber) = &entry.fiber {
                     if fiber.state() != FiberState::Disposed {
                         fiber.stop(&self.ctx);
+                        stopped.push(fiber.clone());
                     }
                 }
             }
         }
+        stopped
     }
 
     fn reconcile(
@@ -417,6 +501,7 @@ impl LiveLoader {
         kept: &mut Vec<String>,
         report: &mut MountReport,
         tree: &str,
+        mut deferral: Option<&mut Deferral>,
     ) {
         let base_url = self.base_url.as_deref();
         for row in rows {
@@ -448,7 +533,15 @@ impl LiveLoader {
                         Some(fiber) => ctx.for_fiber(fiber.clone()),
                         None => ctx.clone(),
                     };
-                    self.reconcile(&child, &children_of(map), old, kept, report, &entry_id);
+                    self.reconcile(
+                        &child,
+                        &children_of(map),
+                        old,
+                        kept,
+                        report,
+                        &entry_id,
+                        deferral.as_deref_mut(),
+                    );
                 } else if group {
                     record_disabled(&children_of(map), base_url, report, &entry_id);
                 }
@@ -457,7 +550,19 @@ impl LiveLoader {
             // Changed or new: the previous fiber (and its subtree) stops
             // before the row mounts again.
             if previous.is_some() {
-                self.stop_subtree(old, &entry_id);
+                let stopped = self.stop_subtree(old, &entry_id);
+                if let Some(deferral) = deferral.as_deref_mut() {
+                    // Cordis Fiber.restart: the reload waits for the old
+                    // fiber's disposal (fiber.ts:790-795).
+                    deferral.stopped.extend(stopped);
+                    deferral.pending.push(Pending {
+                        ctx: ctx.clone(),
+                        row: row.clone(),
+                        tree: tree.to_owned(),
+                        at: report.entries.len(),
+                    });
+                    continue;
+                }
             }
             mount_tree(
                 ctx,
@@ -505,6 +610,221 @@ mod tests {
             platform: "darwin",
             resolve_package: Box::new(|_| None),
         })
+    }
+
+    type Log = Arc<Mutex<Vec<String>>>;
+    struct Slow(Log, tokio::sync::watch::Receiver<bool>);
+    impl Plugin for Slow {
+        fn name(&self) -> &str {
+            "slow"
+        }
+        fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
+            let (log, mut gate) = (self.0.clone(), self.1.clone());
+            log.lock().unwrap().push(format!("apply {config}"));
+            ctx.effect_async(move || {
+                Box::pin(async move {
+                    let _ = gate.wait_for(|open| *open).await;
+                    log.lock().unwrap().push(format!("disposed {config}"));
+                })
+            })
+            .map(drop)
+        }
+    }
+    struct SlowCatalog(Log, tokio::sync::watch::Receiver<bool>);
+    impl Catalog for SlowCatalog {
+        fn resolve(&self, _ctx: &Context, _name: &str) -> Result<Arc<dyn Plugin>, String> {
+            Ok(Arc::new(Slow(self.0.clone(), self.1.clone())))
+        }
+    }
+
+    /// spine7 review: a changed row's replacement mounts after the old
+    /// fiber's asynchronous disposers settle (cordis Fiber.restart), and the
+    /// recomposition resolves after removed rows finished disposing.
+    #[tokio::test]
+    async fn recompose_settled_waits_for_the_old_fibers() {
+        let ctx = root();
+        let log: Log = Arc::default();
+        let (release, gate) = tokio::sync::watch::channel(false);
+        let rows = vec![
+            json!({"id": "s", "name": "slow", "config": 1}),
+            json!({"id": "r", "name": "slow", "config": 9}),
+        ];
+        let (loader, _) =
+            LiveLoader::mount(&ctx, &rows, Arc::new(SlowCatalog(log.clone(), gate)), None);
+        let done = tokio::spawn(loader.recompose_settled(
+            vec![json!({"id": "s", "name": "slow", "config": 2})],
+            vec![],
+        ));
+        for _ in 0..5 {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(
+            *log.lock().unwrap(),
+            vec!["apply 1", "apply 9"],
+            "mounted before the old fiber settled"
+        );
+        assert!(!done.is_finished());
+        release.send_replace(true);
+        let outcome = done.await.unwrap();
+        assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
+        let log = log.lock().unwrap().clone();
+        assert_eq!(log.len(), 5, "{log:?}");
+        assert_eq!(log[4], "apply 2", "{log:?}");
+        let entries = loader.entries();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].phase(), Some("active"));
+    }
+
+    struct ReleasesFirst(Arc<std::sync::atomic::AtomicUsize>);
+    impl Plugin for ReleasesFirst {
+        fn name(&self) -> &str {
+            "releases-first"
+        }
+        fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
+            let released = self.0.clone();
+            let listener = ctx.effect(move || {
+                released.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            })?;
+            ctx.effect_async(move || {
+                // The synchronous part releases an older effect itself (the
+                // SDK server's release_listeners).
+                listener.dispose();
+                Box::pin(async {})
+            })?;
+            Ok(())
+        }
+    }
+
+    /// Ask 34 follow-up: an asynchronous disposer starts while the older
+    /// effects are still registered, so its synchronous part can dispose
+    /// them at unload, before it settles.
+    #[tokio::test]
+    async fn an_async_disposer_can_release_older_effects_at_unload() {
+        let ctx = root();
+        let released = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let fiber = ctx
+            .plugin(
+                Arc::new(ReleasesFirst(released.clone())),
+                Value::Null,
+                Scope::default(),
+            )
+            .unwrap();
+        fiber.stop(&ctx);
+        assert_eq!(
+            released.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "not released at unload"
+        );
+        ctx.root().settle().await;
+        assert_eq!(released.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    struct SlowProvider(tokio::sync::watch::Receiver<bool>);
+    impl Plugin for SlowProvider {
+        fn name(&self) -> &str {
+            "slow-provider"
+        }
+        fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
+            ctx.provide("svc", Arc::new(()), None)?;
+            let mut gate = self.0.clone();
+            ctx.effect_async(move || {
+                Box::pin(async move {
+                    let _ = gate.wait_for(|open| *open).await;
+                })
+            })?;
+            Ok(())
+        }
+    }
+
+    /// Cordis strict `get` (reflect.ts _getImpl): an unloading provider's
+    /// service is not served, although its provision waits behind an
+    /// asynchronous disposer (ask 34).
+    #[tokio::test]
+    async fn an_unloading_provider_is_not_served() {
+        let ctx = root();
+        let (release, gate) = tokio::sync::watch::channel(false);
+        let provider = ctx
+            .plugin(Arc::new(SlowProvider(gate)), Value::Null, Scope::default())
+            .unwrap();
+        assert!(ctx.get::<()>("svc").is_some());
+        provider.stop(&ctx);
+        assert!(ctx.get::<()>("svc").is_none(), "served while unloading");
+        release.send_replace(true);
+        ctx.root().settle().await;
+        assert!(ctx.get::<()>("svc").is_none());
+    }
+
+    struct Deferred(tokio::sync::watch::Receiver<Option<bool>>);
+    impl Plugin for Deferred {
+        fn name(&self) -> &str {
+            "deferred"
+        }
+        fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
+            ctx.provide("svc", Arc::new(()), None)?;
+            let mut gate = self.0.clone();
+            ctx.defer_activation(Box::pin(async move {
+                let _ = gate.wait_for(|outcome| outcome.is_some()).await;
+                let ok = gate.borrow().unwrap();
+                if ok {
+                    Ok(())
+                } else {
+                    Err("connect failed".to_owned())
+                }
+            }))
+        }
+    }
+    struct Dependent;
+    impl Plugin for Dependent {
+        fn name(&self) -> &str {
+            "dependent"
+        }
+        fn inject(&self) -> crate::plugin_host::fiber::Inject {
+            crate::plugin_host::fiber::Inject::required(&["svc"])
+        }
+        fn apply(&self, _ctx: &Context, _config: Value) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    /// Ask 23: a deferred activation keeps the fiber `Loading` and its
+    /// service unserved (dependents pending) until the work resolves; a
+    /// failure fails and unloads it.
+    #[tokio::test]
+    async fn deferred_activation_holds_the_fiber_loading() {
+        for ok in [true, false] {
+            let ctx = root();
+            let (release, gate) = tokio::sync::watch::channel(None);
+            let provider = ctx
+                .plugin(Arc::new(Deferred(gate)), Value::Null, Scope::default())
+                .unwrap();
+            let dependent = ctx
+                .plugin(Arc::new(Dependent), Value::Null, Scope::default())
+                .unwrap();
+            assert_eq!(provider.state(), FiberState::Loading);
+            assert_eq!(dependent.state(), FiberState::Pending);
+            assert!(ctx.get::<()>("svc").is_none(), "served while activating");
+            release.send_replace(Some(ok));
+            ctx.root().settle().await;
+            if ok {
+                assert_eq!(provider.state(), FiberState::Active);
+                assert_eq!(dependent.state(), FiberState::Active);
+                assert!(ctx.get::<()>("svc").is_some());
+            } else {
+                assert_eq!(provider.state(), FiberState::Failed);
+                assert_eq!(provider.error().as_deref(), Some("connect failed"));
+                assert_eq!(dependent.state(), FiberState::Pending);
+            }
+        }
+        // Disposing a fiber mid-activation abandons the work: settle()
+        // returns although the gate never opens.
+        let ctx = root();
+        let (_hold, gate) = tokio::sync::watch::channel(None);
+        let provider = ctx
+            .plugin(Arc::new(Deferred(gate)), Value::Null, Scope::default())
+            .unwrap();
+        provider.stop(&ctx);
+        ctx.root().settle().await;
+        assert_ne!(provider.state(), FiberState::Active);
     }
 
     /// Asks 51/53: entries record every row (disabled ones with their
