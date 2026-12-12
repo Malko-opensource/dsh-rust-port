@@ -11,13 +11,13 @@
     "thread_id": "ThreadId reentrancy checks (switch to host_thread::Holder)"
   },
   "totals": {
-    "thread": 63,
+    "thread": 64,
     "blocking": 71,
     "runtime": 4,
     "block_on": 5,
     "send_sync": 35,
     "thread_id": 36,
-    "all": 214
+    "all": 215
   },
   "files": {
     "desktop/src/backend.rs": {
@@ -236,6 +236,9 @@
       "blocking": 2
     },
     "runtime/src/sdk_cli/js_host.rs": {
+      "thread": 1
+    },
+    "runtime/src/sdk_cli/server.rs": {
       "thread": 1
     },
     "runtime/src/session_fork.rs": {

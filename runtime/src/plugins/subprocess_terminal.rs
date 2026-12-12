@@ -12,7 +12,7 @@
 //!   not used. `inputWaiting` is always false (the original's macOS inspector also reports false; its Linux syscall
 //!   scan is not ported).
 //! - Output is polled (1 to 16 ms back-off) rather than event driven.
-//! - Windows (ConPTY) is not implemented yet: `spawn_terminal` fails with `subprocess: terminals are unavailable`.
+//! - Windows uses ConPTY (`subprocess_terminal_windows.rs`), type-checked only; see its own differences.
 //! - There is no host-exit force kill (`terminateForHostExit`).
 use crate::plugin_host::registries::Signal;
 use crate::plugin_host::BoxFuture;
@@ -390,7 +390,16 @@ fn is_executable_file(path: &std::path::Path) -> bool {
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+#[path = "subprocess_terminal_windows.rs"]
+mod windows;
+
+#[cfg(windows)]
+fn spawn_local(spec: TerminalSpawnSpec) -> Result<Arc<dyn TerminalHandle>, TerminalError> {
+    windows::spawn(spec).map(|handle| handle as Arc<dyn TerminalHandle>)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn spawn_local(_spec: TerminalSpawnSpec) -> Result<Arc<dyn TerminalHandle>, TerminalError> {
     Err(TerminalError::named(
         "SubprocessError",
@@ -705,7 +714,8 @@ mod unix {
             .iter()
             .find(|(key, _)| key == "PATH")
             .map(|(_, value)| value.as_str())
-            .unwrap_or("/usr/bin:/bin");
+            // The libc default search path when PATH is unset (`_PATH_DEFPATH` on macOS, glibc's `/bin:/usr/bin`).
+            .unwrap_or(if cfg!(target_os = "linux") { "/bin:/usr/bin" } else { "/usr/bin:/bin" });
         path.split(':')
             .filter_map(|directory| {
                 let directory = if directory.is_empty() { "." } else { directory };
@@ -738,7 +748,15 @@ mod unix {
             };
             checked(&what, value)?;
         }
-        let cwd = checked("options.cwd", &spec.cwd)?;
+        // unixTerminal.js: `cwd = opt.cwd || process.cwd()`, and the child's `PWD` is that directory.
+        let cwd_text = if spec.cwd.is_empty() {
+            std::env::current_dir()
+                .map(|dir| dir.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        } else {
+            spec.cwd.clone()
+        };
+        let cwd = checked("options.cwd", &cwd_text)?;
         let extras: Vec<(String, Option<String>)> = spec
             .env
             .iter()
@@ -757,6 +775,8 @@ mod unix {
         };
         env.retain(|(key, _)| key != "TERM");
         env.push(("TERM".into(), spec.terminal_type.clone()));
+        env.retain(|(key, _)| key != "PWD");
+        env.push(("PWD".into(), cwd_text.clone()));
         let c_env: Vec<CString> = env
             .iter()
             .filter_map(|(key, value)| CString::new(format!("{key}={value}")).ok())
@@ -776,6 +796,11 @@ mod unix {
             ws_xpixel: 0,
             ws_ypixel: 0,
         };
+        // `/bin/sh <file> args...` for a script without a shebang; slot 1 is filled in the child.
+        let sh_path = CString::new("/bin/sh").unwrap();
+        let mut sh_argv: Vec<*const libc::c_char> = vec![sh_path.as_ptr(), std::ptr::null()];
+        sh_argv.extend(c_argv.iter().skip(1).map(|arg| arg.as_ptr()));
+        sh_argv.push(std::ptr::null());
         let chdir_failed: &[u8] = b"chdir(2) failed.: ";
         let exec_failed: &[u8] = b"execvp(3) failed.: ";
         // Prepared before the fork: the child may only call async-signal-safe functions (no allocation, no
@@ -810,25 +835,70 @@ mod unix {
                 let report = |prefix: &[u8]| {
                     let errno = *errno_location();
                     libc::write(2, prefix.as_ptr().cast(), prefix.len());
-                    let text = errors
-                        .iter()
-                        .find(|(code, _)| *code == errno)
-                        .map_or(&b"Unknown error"[..], |(_, text)| text.as_bytes());
-                    libc::write(2, text.as_ptr().cast(), text.len());
+                    match errors.iter().find(|(code, _)| *code == errno) {
+                        Some((_, text)) => {
+                            libc::write(2, text.as_ptr().cast(), text.len());
+                        }
+                        None => {
+                            // strerror's "Unknown error: N", formatted without allocating.
+                            let label = b"Unknown error: ";
+                            libc::write(2, label.as_ptr().cast(), label.len());
+                            let mut digits = [0u8; 12];
+                            let mut at = digits.len();
+                            let negative = errno < 0;
+                            let mut value = (errno as i64).unsigned_abs();
+                            loop {
+                                at -= 1;
+                                digits[at] = b'0' + (value % 10) as u8;
+                                value /= 10;
+                                if value == 0 {
+                                    break;
+                                }
+                            }
+                            if negative {
+                                at -= 1;
+                                digits[at] = b'-';
+                            }
+                            libc::write(2, digits[at..].as_ptr().cast(), digits.len() - at);
+                        }
+                    }
                     libc::write(2, b"\n".as_ptr().cast(), 1);
                 };
-                if libc::chdir(cwd.as_ptr()) != 0 {
-                    report(chdir_failed);
+                // macOS: node-pty's spawn-helper exits 1 without a message when chdir or execvp fails; Linux: the
+                // forked child prints perror text first.
+                let silent = cfg!(any(target_os = "macos", target_os = "ios"));
+                if *cwd.as_ptr() != 0 && libc::chdir(cwd.as_ptr()) != 0 {
+                    if !silent {
+                        report(chdir_failed);
+                    }
                     libc::_exit(1);
                 }
+                // execvp: try each PATH candidate; EACCES is remembered and reported if nothing runs; a file the
+                // kernel cannot execute (ENOEXEC) is run by /bin/sh.
+                let mut denied = false;
                 for candidate in &candidates {
                     libc::execve(candidate.as_ptr(), argv_ptrs.as_ptr(), env_ptrs.as_ptr());
                     let errno = *errno_location();
-                    if errno != libc::ENOENT && errno != libc::ENOTDIR && errno != libc::EACCES {
+                    if errno == libc::ENOEXEC {
+                        sh_argv[1] = candidate.as_ptr();
+                        libc::execve(sh_path.as_ptr(), sh_argv.as_ptr(), env_ptrs.as_ptr());
+                        break;
+                    }
+                    if errno == libc::EACCES {
+                        denied = true;
+                    } else if !matches!(
+                        errno,
+                        libc::ENOENT | libc::ENOTDIR | libc::ESTALE | libc::ENODEV | libc::ETIMEDOUT
+                    ) {
                         break;
                     }
                 }
-                report(exec_failed);
+                if denied && *errno_location() != libc::ENOEXEC {
+                    *errno_location() = libc::EACCES;
+                }
+                if !silent {
+                    report(exec_failed);
+                }
                 libc::_exit(1);
             }
         }
@@ -840,7 +910,8 @@ mod unix {
             if let Some(shell) = &shell {
                 shell.dispose();
             }
-            return Err(TerminalError::error(format!("forkpty(3) failed.: {fork_error}")));
+            let _ = fork_error;
+            return Err(TerminalError::error("forkpty(3) failed."));
         }
         // node-pty fails the spawn when the master cannot be made non-blocking.
         let configured = unsafe {
@@ -859,7 +930,8 @@ mod unix {
             if let Some(shell) = &shell {
                 shell.dispose();
             }
-            return Err(TerminalError::error(format!("Could not set the pty master non-blocking: {error}")));
+            let _ = error;
+            return Err(TerminalError::error("Could not set master fd to nonblocking."));
         }
         let (tx, rx) = mpsc::channel(64);
         let terminal = Arc::new_cyclic(|me| UnixTerminal {
@@ -955,8 +1027,9 @@ mod unix {
     unsafe fn close_inherited_fds(limit: i32) {
         #[cfg(target_os = "linux")]
         {
-            // close_range(3, ~0, 0) on Linux 5.9+; the loop covers older kernels.
-            if libc::syscall(libc::SYS_close_range, 3u32, u32::MAX, 0u32) == 0 {
+            // node-pty: close_range(3, ~0U, CLOSE_RANGE_CLOEXEC) on Linux 5.9+ (4 = CLOSE_RANGE_CLOEXEC); the loop
+            // covers older kernels (node-pty's own fallback stops at the first unused descriptor above 15).
+            if libc::syscall(libc::SYS_close_range, 3u32, u32::MAX, 4u32) == 0 {
                 return;
             }
         }
@@ -1547,6 +1620,21 @@ mod tests {
         });
     }
 
+    /// `PWD` is the terminal's directory (unixTerminal.js `env.PWD = cwd`), and an empty cwd is the host's.
+    #[test]
+    fn pwd_is_the_terminal_directory() {
+        runtime().block_on(async {
+            let dir = std::env::temp_dir().to_string_lossy().into_owned();
+            let handle = LocalTerminals.spawn_terminal(spec(&["/bin/sh", "-c", "printf '<%s>' \"$PWD\""])).await.unwrap();
+            assert_eq!(read_all(&handle).await, format!("<{dir}>"));
+            let mut here = spec(&["/bin/sh", "-c", "printf '<%s>' \"$PWD\"; pwd -P"]);
+            here.cwd = String::new();
+            let handle = LocalTerminals.spawn_terminal(here).await.unwrap();
+            let current = std::env::current_dir().unwrap().to_string_lossy().into_owned();
+            assert!(read_all(&handle).await.starts_with(&format!("<{current}>")));
+        });
+    }
+
     /// The shell receives only the slave on 0, 1 and 2: descriptors the host holds without close-on-exec stay out.
     #[test]
     fn the_shell_inherits_no_descriptor_above_stderr() {
@@ -1588,8 +1676,37 @@ mod tests {
         runtime().block_on(async {
             let handle = LocalTerminals.spawn_terminal(spec(&["dsh-no-such-program-x", "-i"])).await.unwrap();
             let text = read_all(&handle).await;
-            assert!(text.starts_with("execvp(3) failed.: "), "{text:?}");
+            // node-pty: the macOS spawn-helper exits 1 silently; the Linux fork child prints perror text.
+            if cfg!(target_os = "macos") {
+                assert_eq!(text, "");
+            } else {
+                assert_eq!(text, "execvp(3) failed.: No such file or directory\r\n");
+            }
             assert_eq!(handle.done().await.unwrap().exit_code, Some(1));
+            let mut missing_dir = spec(&["/bin/sh", "-c", "echo ran"]);
+            missing_dir.cwd = "/dsh-no-such-directory-x".into();
+            let handle = LocalTerminals.spawn_terminal(missing_dir).await.unwrap();
+            let text = read_all(&handle).await;
+            if cfg!(target_os = "macos") {
+                assert_eq!(text, "");
+            } else {
+                assert_eq!(text, "chdir(2) failed.: No such file or directory\r\n");
+            }
+            assert_eq!(handle.done().await.unwrap().exit_code, Some(1));
+            // execvp runs a file without a shebang through /bin/sh (ENOEXEC).
+            let dir = std::env::temp_dir().join(format!("dsh-noexec-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let script = dir.join("plain-script");
+            std::fs::write(&script, "echo from-plain-script \"$1\"\n").unwrap();
+            std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+            let handle = LocalTerminals
+                .spawn_terminal(spec(&[script.to_str().unwrap(), "arg-one"]))
+                .await
+                .unwrap();
+            let text = read_all(&handle).await;
+            assert_eq!(text, "from-plain-script arg-one\r\n");
+            assert_eq!(handle.done().await.unwrap().exit_code, Some(0));
+            let _ = std::fs::remove_dir_all(&dir);
             let empty = LocalTerminals.spawn_terminal(spec(&[""])).await.err().unwrap();
             assert_eq!(empty.message, "subprocess-local: terminal argv must contain a program");
         });

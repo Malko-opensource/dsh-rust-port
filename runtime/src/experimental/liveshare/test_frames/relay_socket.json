@@ -873,5 +873,224 @@
    "upgrade": "websocket",
    "version": "13"
   }
+ },
+ {
+  "name": "too many fragments",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "manyFragments",
+    16385
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "error",
+    "Too many message fragments"
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03f0"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "many fragments under the cap",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "manyFragments",
+    16384
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03e8"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "protocol error half-closes",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "frame",
+    "8300"
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "expectEnd",
+    2000
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "error",
+    "Invalid WebSocket frame: invalid opcode 3"
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03ea"
+   ],
+   [
+    -1,
+    true,
+    false,
+    "ended"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "ping while closing is not answered",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "ping",
+    "z"
+   ],
+   [
+    "delay",
+    200
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ],
+   [
+    "end"
+   ]
+  ],
+  "onOpen": [
+   [
+    "close",
+    1000,
+    "bye"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03e8627965"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
  }
 ]

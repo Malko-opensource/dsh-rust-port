@@ -162,12 +162,12 @@ impl Handler {
                 return ToolOutcome::failure(error.message.clone(), Some(ToolErrorInfo { name: error.name.into(), code: error.code.into(), reason: None }))
             }
             Err(EscalationFailure::Aborted) => {
-                return ToolOutcome::failure("This operation was aborted", Some(ToolErrorInfo { name: "AbortError".into(), code: "ABORT_ERR".into(), reason: None }))
+                return ToolOutcome::failure("This operation was aborted", Some(ToolErrorInfo { name: "AbortError".into(), code: crate::plugin_host::registries::tools::TOOL_ABORTED.into(), reason: None }))
             }
             Err(EscalationFailure::Approval(message)) => return ToolOutcome::failure(message, None),
         }
         if *call.signal.borrow() {
-            return ToolOutcome::failure("This operation was aborted", Some(ToolErrorInfo { name: "AbortError".into(), code: "ABORT_ERR".into(), reason: None }));
+            return ToolOutcome::failure("This operation was aborted", Some(ToolErrorInfo { name: "AbortError".into(), code: crate::plugin_host::registries::tools::TOOL_ABORTED.into(), reason: None }));
         }
         match execute(&manager, &args).await {
             Ok(text) => ToolOutcome::success(vec![json!({"type": "text", "text": text})], Value::String(text)),

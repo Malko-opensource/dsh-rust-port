@@ -245,6 +245,8 @@ struct Recording {
     loaded: Mutex<Option<Vec<String>>>,
     warnings: Vec<String>,
     fail: Mutex<Option<String>>,
+    /// Modules the next recomposition loads.
+    loads: Mutex<Vec<String>>,
 }
 
 impl Recomposer for Recording {
@@ -265,6 +267,10 @@ impl Recomposer for Recording {
     fn recompose(&self, prepared: Prepared, _required: Vec<String>) -> BoxFuture<'static, Result<Recomposition, String>> {
         let texts = *prepared.0.downcast::<Vec<Option<String>>>().unwrap();
         self.recomposed.lock().unwrap().push(texts);
+        let loads = std::mem::take(&mut *self.loads.lock().unwrap());
+        if let Some(loaded) = self.loaded.lock().unwrap().as_mut() {
+            loaded.extend(loads);
+        }
         let result = match self.fail.lock().unwrap().clone() {
             Some(error) => Err(error),
             None => Ok(Recomposition { warnings: self.warnings.clone(), restart_reason: None }),
@@ -339,7 +345,7 @@ async fn profile_fixture(overlays: &[&str], recording: Recording, edit: impl FnO
         Some(profile.clone()),
         Some(recording.clone()),
     );
-    let watches = h.hmr.watch_profile().await.unwrap();
+    let watches = h.hmr.watch_profile().unwrap();
     ProfileFixture { _home: home_dir, home, dir, profile, recording, h, watches }
 }
 
@@ -502,7 +508,7 @@ async fn watches_a_home_patch_also_named_by_repeated_or_linked_directory_overlay
         started_bundles: json!([]),
     };
     let h = harness(&dir, json!({ "root": [], "interval": 3_600_000 }), Some(profile), Some(Arc::new(Recording::default())));
-    let watches = h.hmr.watch_profile().await.unwrap();
+    let watches = h.hmr.watch_profile().unwrap();
     // The profile patch, the home patch once, and the manifest.
     assert_eq!(watches.len(), 3);
 }
@@ -860,13 +866,63 @@ async fn await_write_finish_absorbs_events_until_the_size_holds_for_the_threshol
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     eventually(|| calls.load(Ordering::SeqCst) == 2, "stabilized change").await;
     assert!(start.elapsed() >= Duration::from_millis(3500));
-    // A pending write whose file disappears is never emitted and absorbs later events.
+    // A removal cancels a pending change and reports the unlink at once
+    // (chokidar `_remove`); a later creation starts a new wait.
     watch.emit(FileEvent::Change);
     std::fs::remove_file(&filename).unwrap();
-    tokio::time::sleep(Duration::from_secs(5)).await;
+    watch.emit(FileEvent::Unlink);
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    std::fs::write(&filename, "back").unwrap();
     watch.emit(FileEvent::Add);
+    tokio::time::sleep(Duration::from_millis(1000)).await;
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    eventually(|| calls.load(Ordering::SeqCst) == 4, "restored file").await;
+    // A removal of a file whose addition is still pending emits nothing.
+    std::fs::remove_file(&filename).unwrap();
+    std::fs::write(&filename, "again").unwrap();
+    watch.emit(FileEvent::Add);
+    std::fs::remove_file(&filename).unwrap();
+    watch.emit(FileEvent::Unlink);
     tokio::time::sleep(Duration::from_secs(5)).await;
-    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
+    watch.close(false).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn observes_a_config_deleted_while_its_write_settles_and_restored_later() {
+    let dir = tempdir("hmr-awf-restore-");
+    let filename = dir.path().join("plugins.yml");
+    std::fs::write(&filename, "first").unwrap();
+    let observed: Lines = Arc::default();
+    let (warn, _) = warn_sink();
+    let refresh = reading_refresh(filename.clone(), observed.clone());
+    let watch = ExactWatch::start(&filename, WatchOptions::default(), refresh, warn, Arc::default()).unwrap();
+    // The write starts a stability wait; the file is gone before it settles.
+    std::fs::write(&filename, "second!").unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    std::fs::remove_file(&filename).unwrap();
+    eventually(|| seen(&observed, "missing"), "removal during a pending write").await;
+    std::fs::write(&filename, "restored-content").unwrap();
+    eventually(|| seen(&observed, "restored-content"), "restored config").await;
+    watch.close(false).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn observes_an_atomic_replace_while_a_write_settles() {
+    let dir = tempdir("hmr-awf-atomic-");
+    let filename = dir.path().join("plugins.yml");
+    std::fs::write(&filename, "first").unwrap();
+    let observed: Lines = Arc::default();
+    let (warn, _) = warn_sink();
+    let refresh = reading_refresh(filename.clone(), observed.clone());
+    let watch = ExactWatch::start(&filename, WatchOptions::default(), refresh, warn, Arc::default()).unwrap();
+    std::fs::write(&filename, "second!").unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let tmp = dir.path().join("plugins.yml.tmp");
+    std::fs::write(&tmp, "replaced-atomically").unwrap();
+    std::fs::rename(&tmp, &filename).unwrap();
+    eventually(|| seen(&observed, "replaced-atomically"), "atomic replace").await;
+    assert!(!seen(&observed, "missing"));
     watch.close(false).await;
 }
 
@@ -969,4 +1025,206 @@ async fn announces_changed_files_below_module_roots_after_the_debounce() {
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(*h.changes.lock().unwrap(), [path_to_file_url(&real.join("src/a.ts"))]);
     h.hmr.close().await;
+}
+
+// ---- the transaction follows its async context (coordination.spec.ts:103, watch-config.ts:100) ----
+
+#[derive(Default)]
+struct Ready(Mutex<Option<Box<dyn FnOnce() + Send>>>);
+
+impl AppReady for Ready {
+    fn on_ready(&self, listener: Box<dyn FnOnce() + Send>) -> Box<dyn FnOnce() + Send> {
+        *self.0.lock().unwrap() = Some(listener);
+        Box::new(|| {})
+    }
+}
+
+struct Projection(Value);
+
+impl ServiceBridge for Projection {
+    fn project(&self) -> Option<Value> {
+        Some(self.0.clone())
+    }
+}
+
+#[tokio::test]
+async fn disposes_the_plugin_from_inside_its_own_transaction_through_the_fiber() {
+    use crate::plugin_host::{context::Scope, Root, RootFacts};
+    let home_dir = tempdir("hmr-fiber-");
+    let home = std::fs::canonicalize(home_dir.path()).unwrap();
+    let dir = home.join("profiles/test");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("package.json"), r#"{"dsh":{"profile":{"bundles":[]}}}"#).unwrap();
+    let patch = dir.join("cordis.patch.yml");
+    std::fs::write(&patch, "- id: probe\n  config: { value: initial }\n").unwrap();
+    let ctx = Root::new(RootFacts {
+        home: home.clone(),
+        cwd: home.to_string_lossy().into_owned(),
+        env: HashMap::new(),
+        platform: "darwin",
+        resolve_package: Box::new(|_| None),
+    });
+    ctx.provide("loader", Arc::new(()), None).unwrap();
+    let recomposer: Arc<dyn Recomposer> = Arc::new(Recording::default());
+    ctx.provide(RECOMPOSER_SERVICE, Arc::new(RecomposerService(recomposer)), None).unwrap();
+    let facts = json!({
+        "dir": dir, "patchPath": patch, "home": home, "overlayPaths": [], "startedBundles": [],
+    });
+    ctx.provide("profileContext", Arc::new(()), Some(Arc::new(Projection(facts)))).unwrap();
+    let ready = Arc::new(Ready::default());
+    ctx.provide(APP_READY_SERVICE, Arc::new(AppReadyService(ready.clone())), None).unwrap();
+    let config = json!({ "root": [], "awaitWriteFinish": false, "interval": 20 });
+    let fiber = ctx.plugin(Arc::new(HmrPlugin), config, Scope::default()).unwrap();
+    let mut hmr = None;
+    for _ in 0..200 {
+        hmr = ctx.get::<Hmr>(SERVICE);
+        if hmr.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let hmr = hmr.expect("hmr was not provided").as_ref().clone();
+    let commit = ready.0.lock().unwrap().take().unwrap();
+    commit();
+    drain(&hmr).await.unwrap();
+    let (owner, unloading) = (ctx.clone(), fiber.clone());
+    let edited = patch.clone();
+    let inside = hmr.run_exclusive(move || async move {
+        // A profile edit arrives while this operation holds the queue, so its
+        // refresh is running and waits behind the operation.
+        std::fs::write(&edited, "- id: probe\n  config: { value: during-the-transaction }\n").unwrap();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        unloading.stop_and_settle(&owner).await;
+        Ok::<(), String>(())
+    });
+    let outcome = tokio::time::timeout(Duration::from_secs(10), inside).await;
+    assert!(outcome.is_ok(), "disposing from inside the transaction waited on itself");
+    outcome.unwrap().unwrap();
+    assert!(ctx.get::<Hmr>(SERVICE).is_none());
+    assert_eq!(drain(&hmr).await.unwrap_err(), "HMR is disposed");
+}
+
+#[tokio::test]
+async fn rejects_a_continuation_of_the_operation_as_nested() {
+    let dir = tempdir("hmr-coord-");
+    let h = harness(dir.path(), json!({ "root": [] }), None, None);
+    let hmr = h.hmr.clone();
+    let nested = h
+        .hmr
+        .run_exclusive(move || async move {
+            let continuation = crate::plugin_host::Invocation::spawn(async move {
+                hmr.run_exclusive(|| async { Ok::<(), String>(()) }).await
+            });
+            Ok::<_, String>(continuation.await.unwrap())
+        })
+        .await
+        .unwrap();
+    assert_eq!(nested.unwrap_err(), "HMR transactions cannot be nested");
+}
+
+#[tokio::test]
+async fn records_modules_the_recomposition_loads() {
+    let recording = Recording { loaded: Mutex::new(Some(vec![])), ..Recording::default() };
+    let f = profile_fixture(&[], recording, |_| {}).await;
+    f.started().await;
+    let module = f.dir.join("node_modules/fresh/index.mjs");
+    std::fs::create_dir_all(module.parent().unwrap()).unwrap();
+    std::fs::write(&module, "export default 1\n").unwrap();
+    let url = path_to_file_url(&std::fs::canonicalize(&module).unwrap());
+    f.recording.loads.lock().unwrap().push(url);
+    assert_eq!(reconcile(&f.h.hmr, vec![]).await.unwrap(), ProfileReconciliation::default());
+    // Recorded after the recomposition, so unchanged since: not stale.
+    assert_eq!(reconcile(&f.h.hmr, vec![]).await.unwrap(), ProfileReconciliation::default());
+}
+
+#[cfg(unix)]
+#[tokio::test(start_paused = true)]
+async fn announces_a_module_replaced_with_the_same_size_and_time() {
+    let dir = tempdir("hmr-modules-ino-");
+    let real = std::fs::canonicalize(dir.path()).unwrap();
+    let file = real.join("a.ts");
+    let stamp = |path: &Path| {
+        let time = std::time::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
+        let times = std::fs::FileTimes::new().set_modified(time).set_accessed(time);
+        std::fs::File::options().write(true).open(path).unwrap().set_times(times).unwrap();
+    };
+    std::fs::write(&file, "one").unwrap();
+    stamp(&file);
+    let h = harness(&real, json!({ "root": ["."], "debounce": 0, "ignored": [] }), None, None);
+    h.hmr.watch_modules().await.unwrap();
+    let tmp = real.join("a.ts.new");
+    std::fs::write(&tmp, "two").unwrap();
+    stamp(&tmp);
+    std::fs::rename(&tmp, &file).unwrap();
+    eventually(|| !h.changes.lock().unwrap().is_empty(), "inode change").await;
+    assert_eq!(*h.changes.lock().unwrap(), [path_to_file_url(&file)]);
+    h.hmr.close().await;
+}
+
+// ---- the Recomposer over the live Loader (spine ask 51) ----
+
+struct ProbeCatalog;
+
+struct Probe;
+
+impl Plugin for Probe {
+    fn name(&self) -> &str {
+        "probe"
+    }
+    fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
+        let value = config["value"].as_str().unwrap_or_default().to_owned();
+        ctx.provide("profileProbe", Arc::new(value), None)?;
+        Ok(())
+    }
+}
+
+impl crate::plugin_host::loader::Catalog for ProbeCatalog {
+    fn resolve(&self, _ctx: &Context, name: &str) -> Result<Arc<dyn Plugin>, String> {
+        match name {
+            "probe" => Ok(Arc::new(Probe)),
+            other => Err(format!("package {other} has no runtime in this build")),
+        }
+    }
+}
+
+#[tokio::test]
+async fn applies_profile_changes_to_the_live_loader() {
+    use crate::plugin_host::loader::LiveLoader;
+    use crate::plugin_host::{Root, RootFacts};
+    let f = profile_fixture(&[], Recording::default(), |_| {}).await;
+    let ctx = Root::new(RootFacts {
+        home: f.home.clone(),
+        cwd: f.home.to_string_lossy().into_owned(),
+        env: HashMap::new(),
+        platform: "darwin",
+        resolve_package: Box::new(|_| None),
+    });
+    let rows = |value: &str| vec![json!({ "id": "probe", "name": "probe", "config": { "value": value } })];
+    let (loader, _) = LiveLoader::mount(&ctx, &rows("initial"), Arc::new(ProbeCatalog), None);
+    let probe = || ctx.get::<String>("profileProbe").map(|value| value.as_ref().clone());
+    assert_eq!(probe().as_deref(), Some("initial"));
+    let current: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(rows("initial")));
+    let compose: live::ComposeRows = {
+        let current = current.clone();
+        Arc::new(move |_profile: &ProfileFacts| Ok(current.lock().unwrap().clone()))
+    };
+    let recomposer: Arc<dyn Recomposer> = Arc::new(live::LiveRecomposer::native(loader.clone(), compose));
+    let h = harness(&f.dir, json!({ "root": [] }), Some(f.profile.clone()), Some(recomposer));
+    *current.lock().unwrap() = rows("edited");
+    let result = reconcile(&h.hmr, vec![]).await.unwrap();
+    assert_eq!(result, ProfileReconciliation::default());
+    assert_eq!(probe().as_deref(), Some("edited"));
+    // A required entry the profile no longer starts is a warning; rows without
+    // a runtime are reported too.
+    *current.lock().unwrap() = vec![json!({ "id": "other", "name": "missing-package" })];
+    let result = reconcile(&h.hmr, vec!["include:probe".into()]).await.unwrap();
+    assert_eq!(probe(), None);
+    assert_eq!(result.restart_reason, None);
+    assert_eq!(
+        result.warnings,
+        [
+            "not started: other (missing-package): package missing-package has no runtime in this build".to_owned(),
+            "include:probe is not in the profile".to_owned(),
+        ]
+    );
 }

@@ -147,3 +147,27 @@ fn a_marker_follows_its_line_until_trimmed() {
     terminal.write("\u{1b}[?1049h");
     assert_eq!(terminal.register_marker(0), None);
 }
+
+/// Host replies replayed against @xterm/headless 6 (record/replies.mjs, Node 24.22.3).
+#[test]
+fn host_replies_match_the_original() {
+    let corpus: serde_json::Value = serde_json::from_str(include_str!("replies_corpus.json")).unwrap();
+    for case in corpus["cases"].as_array().unwrap() {
+        let mut terminal = super::Terminal::new(10, 4, 0);
+        terminal.enable_replies();
+        let writes: Vec<String> = match &case["write"] {
+            serde_json::Value::String(text) => vec![text.clone()],
+            other => other.as_array().unwrap().iter().map(|w| w.as_str().unwrap().to_string()).collect(),
+        };
+        let mut replies = Vec::new();
+        for write in &writes {
+            terminal.write(write);
+            replies.extend(terminal.take_replies());
+        }
+        let want: Vec<String> = case["replies"].as_array().unwrap().iter().map(|r| r.as_str().unwrap().to_string()).collect();
+        assert_eq!(replies, want, "{:?}", case["write"]);
+    }
+    let mut silent = super::Terminal::new(10, 4, 0);
+    silent.write("\x1b[6n");
+    assert!(silent.take_replies().is_empty(), "replies stay off unless enabled");
+}

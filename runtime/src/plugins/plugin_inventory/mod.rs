@@ -3,11 +3,10 @@
 //! the `pluginInventory/list` Remote, and `readPluginInventory(ctx)` that the
 //! plugin manager reads.
 //!
-//! The port's `loader` service is opaque and the native loader keeps no
-//! entry list (disabled rows are not mounted at all), so the entries come
-//! from a [`LoaderEntries`] source provided under [`LOADER_ENTRIES`]. Until
-//! the spine provides one (spine ask in the plugin-manager report), the
-//! inventory lists no entries.
+//! The entries come from the profile's `LiveLoader` (service
+//! [`LIVE_LOADER`], spine ask 53), which records every row including
+//! disabled ones; a [`LoaderEntries`] source under [`LOADER_ENTRIES`]
+//! takes precedence (tests, other hosts).
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::{Context, ServiceBridge};
 use serde_json::{json, Map, Value};
@@ -53,16 +52,48 @@ pub trait LoaderEntries: Send + Sync {
 /// The service value provided under [`LOADER_ENTRIES`].
 pub struct LoaderEntriesService(pub Arc<dyn LoaderEntries>);
 
-/// The current entries, or none when no source is provided.
-pub fn loader_entries(ctx: &Context) -> Vec<LoaderEntry> {
-    ctx.get::<LoaderEntriesService>(LOADER_ENTRIES).map(|service| service.0.entries()).unwrap_or_default()
+/// Service name of the live profile Loader (`plugin_host::loader::LiveLoader`).
+pub const LIVE_LOADER: &str = "liveLoader";
+
+/// One `LiveLoader` entry as the inventory reads it. A fiber that reached
+/// `disposed` has no `uid` (`fiber.uid === null`).
+fn from_mounted(entry: crate::plugin_host::loader::MountedEntry) -> LoaderEntry {
+    let phase = entry.phase();
+    let fiber = entry.fiber.as_ref().map(|fiber| EntryFiber {
+        uid: (fiber.state() != crate::plugin_host::FiberState::Disposed).then_some(fiber.id),
+        phase,
+        error: (phase == Some("failed")).then(|| fiber.error()).flatten(),
+    });
+    LoaderEntry {
+        id: entry.id,
+        options: entry.options,
+        enabled: entry.enabled,
+        fiber,
+        base_url: entry.base_url,
+        tree_entry_id: entry.tree_entry_id,
+    }
 }
 
-/// Package display metadata for a module at a base URL (`pluginPackages.metaOf`).
-fn meta_of(name: &str, base_url: &str) -> Option<Value> {
-    let path = base_url.strip_prefix("file://").map(|p| p.to_owned())?;
-    let dir = std::path::Path::new(&path).parent()?.to_path_buf();
-    crate::package_resources::profile_plugin_meta(name, &dir)
+/// The current entries (`ctx.loader.entries()`): an explicit
+/// [`LoaderEntriesService`], else the profile's `LiveLoader`, else none.
+/// Read on every call, so entries mounted after this plugin are seen.
+pub fn loader_entries(ctx: &Context) -> Vec<LoaderEntry> {
+    if let Some(service) = ctx.get::<LoaderEntriesService>(LOADER_ENTRIES) {
+        return service.0.entries();
+    }
+    ctx.get::<crate::plugin_host::loader::LiveLoader>(LIVE_LOADER)
+        .map(|loader| loader.entries().into_iter().map(from_mounted).collect())
+        .unwrap_or_default()
+}
+
+/// Package display metadata for a module at a base URL (`pluginPackages.metaOf`);
+/// none without the `pluginPackages` resolution, as in the original.
+fn meta_of(ctx: &Context, name: &str, base_url: &str) -> Option<Value> {
+    if !ctx.has("pluginPackages") {
+        return None;
+    }
+    let path = url::Url::parse(base_url).ok()?.to_file_path().ok()?;
+    crate::package_resources::profile_plugin_meta(name, path.parent()?)
 }
 
 /// The agent-preset roster's per-preset compositions
@@ -103,7 +134,7 @@ pub async fn read_plugin_inventory(ctx: &Context) -> Result<Value, String> {
                     let state = object.shift_remove("fiberState");
                     object.insert("fiberPhase".into(), fiber_phase(state.as_ref()));
                     let name = object.get("moduleName").and_then(Value::as_str).unwrap_or_default().to_owned();
-                    if let Some(meta) = base.as_deref().and_then(|base| meta_of(&name, base)) {
+                    if let Some(meta) = base.as_deref().and_then(|base| meta_of(ctx, &name, base)) {
                         object.insert("meta".into(), meta);
                     }
                 }
@@ -139,7 +170,7 @@ pub fn read_entries(ctx: &Context) -> Value {
             }
         }
         let name = entry.options.get("name").and_then(Value::as_str).unwrap_or_default();
-        if let Some(meta) = entry.base_url.as_deref().and_then(|base| meta_of(name, base)) {
+        if let Some(meta) = entry.base_url.as_deref().and_then(|base| meta_of(ctx, name, base)) {
             out.insert("meta".into(), meta);
         }
         entries.push(Value::Object(out));

@@ -14,7 +14,7 @@ use std::rc::Rc;
 use tokio::sync::mpsc;
 
 use super::gateway_worker::{CloseEvent, ConnId, Flow, GatewayIo, GatewayWorker, Uncaught};
-use super::relay_socket::{RelaySocket, SocketEvent, CLOSED};
+use super::relay_socket::{RelaySocket, SocketEvent, CLOSED, CONNECTING, OPEN};
 use crate::experimental::liveshare_protocol::JsJson;
 
 /// What the host sends the worker (`child.send(command)`, or the IPC channel closing).
@@ -39,7 +39,10 @@ pub enum GatewayOutput {
     Crash(Uncaught),
 }
 
-/// Milliseconds on `Date.now()`'s scale from a monotonic clock.
+/// Milliseconds on `Date.now()`'s scale from a monotonic clock. Known difference: the worker
+/// uses this one clock for its timers (Node's loop time) and for its `Date.now()` reads
+/// (`openedAt`, the 30 s stability check, `elapsedMs`), so a wall-clock step does not move those
+/// reads as it would in Node.
 #[derive(Clone, Copy)]
 pub struct Clock {
     start_ms: u64,
@@ -66,40 +69,48 @@ impl Clock {
 
 struct LiveIo {
     client: reqwest::Client,
+    clock: Clock,
     sockets: HashMap<ConnId, RelaySocket>,
-    events: mpsc::UnboundedSender<(ConnId, SocketEvent)>,
+    /// Socket events with the time each one happened.
+    events: mpsc::UnboundedSender<(ConnId, SocketEvent, u64)>,
+    /// Sockets whose `open` the worker has handled: `ws` makes `readyState` OPEN and emits
+    /// `open` in the same tick, so the worker never sees OPEN before its `open`.
+    opened: std::collections::HashSet<ConnId>,
     output: Rc<RefCell<dyn FnMut(GatewayOutput)>>,
 }
 
 impl GatewayIo for LiveIo {
     fn dial(&mut self, conn: ConnId, url: &url::Url, headers: &[(String, String)]) {
         let events = self.events.clone();
+        let clock = self.clock;
         let sink = Box::new(move |event| {
-            let _ = events.send((conn, event));
+            let _ = events.send((conn, event, clock.now()));
         });
         let socket = RelaySocket::connect(&self.client, url, headers, sink);
         self.sockets.insert(conn, socket);
     }
     fn ready_state(&self, conn: ConnId) -> u16 {
-        self.sockets
-            .get(&conn)
-            .map_or(CLOSED, RelaySocket::ready_state)
+        match self.sockets.get(&conn).map(RelaySocket::ready_state) {
+            None => CLOSED,
+            Some(OPEN) if !self.opened.contains(&conn) => CONNECTING,
+            Some(state) => state,
+        }
     }
     fn send(&mut self, conn: ConnId, text: String) {
         if let Some(socket) = self.sockets.get(&conn) {
             // Frames are held JSON text; the wire carries UTF-8, as `ws` encodes a JS string.
             let wire = crate::experimental::liveshare_protocol::js_string::well_formed(&text);
-            socket.send(wire);
+            let _ = socket.send(wire);
         }
     }
     fn ping(&mut self, conn: ConnId) {
         if let Some(socket) = self.sockets.get(&conn) {
-            socket.ping(Vec::new());
+            let _ = socket.ping(Vec::new());
         }
     }
     fn close(&mut self, conn: ConnId, code: u16, reason: &str) -> Option<CloseEvent> {
         if let Some(socket) = self.sockets.get(&conn) {
-            socket.close(Some(code), reason);
+            let _ = socket.close(Some(code), reason);
         }
         None
     }
@@ -131,8 +142,10 @@ pub async fn run_gateway(
     let (events_tx, mut events) = mpsc::unbounded_channel();
     let mut io = LiveIo {
         client,
+        clock,
         sockets: HashMap::new(),
         events: events_tx,
+        opened: std::collections::HashSet::new(),
         output: output.clone(),
     };
     let mut worker = GatewayWorker::start(&mut io, clock.now() as f64);
@@ -154,8 +167,10 @@ pub async fn run_gateway(
                     (Ok(_), Some(GatewayInput::Disconnect) | None) => worker.disconnect(&mut io),
                 }
             }
-            Some((conn, event)) = events.recv() => {
-                match worker.advance_to(&mut io, clock.now()) {
+            Some((conn, event, at)) = events.recv() => {
+                // Node handles the event in the poll phase it arrived in: only the timers due
+                // by then run first; later ones wait for the next turn of this loop.
+                match worker.advance_to(&mut io, at) {
                     Ok(Flow::Continue) => deliver(&mut worker, &mut io, conn, event),
                     other => other,
                 }
@@ -187,7 +202,10 @@ fn deliver(
     event: SocketEvent,
 ) -> Result<Flow, Uncaught> {
     match event {
-        SocketEvent::Open => worker.on_open(io, conn),
+        SocketEvent::Open => {
+            io.opened.insert(conn);
+            worker.on_open(io, conn)
+        }
         SocketEvent::Message { data, .. } => worker.on_message(io, conn, &data)?,
         SocketEvent::Pong(_) => worker.on_pong(conn),
         SocketEvent::Error(message) => worker.on_error(io, conn, &message)?,
@@ -199,6 +217,7 @@ fn deliver(
             // A closed `ws` socket emits nothing more.
             worker.forget(conn);
             io.sockets.remove(&conn);
+            io.opened.remove(&conn);
         }
     }
     Ok(Flow::Continue)

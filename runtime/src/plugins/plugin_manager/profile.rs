@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 pub type Row = Map<String, Value>;
 
 /// The parts of `profileContext` the manager reads (`ProfileContext`).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct ProfileFacts {
     pub name: String,
     pub dir: PathBuf,
@@ -25,14 +25,39 @@ pub struct ProfileFacts {
     pub started_bundles: Vec<String>,
     pub cwd: String,
     pub home: PathBuf,
+    /// Command-line `--patch` overlays (`overlayPaths`).
+    pub overlay_paths: Vec<PathBuf>,
+    /// `DSH_TELEMETRY_DISABLED` as the launcher read it (`telemetryDisabledEnv`).
+    pub telemetry_disabled_env: Option<String>,
 }
 
 impl ProfileFacts {
-    /// The facts of a profile directory.
+    /// The facts of a profile directory. `startedBundles` are the layers that
+    /// actually load now: selected names that are unreadable, not bundles,
+    /// for another platform or incompatible are skipped, as at startup.
     pub fn at(name: &str, dir: PathBuf, home: PathBuf, cwd: String) -> Self {
-        let started_bundles = read_manifest(&dir).map(|manifest| bundle_selection(&manifest)).unwrap_or_default();
-        Self { name: name.into(), patch_path: dir.join("cordis.patch.yml"), dir, started_bundles, cwd, home }
+        let started_bundles = started_layers(&dir);
+        Self {
+            name: name.into(),
+            patch_path: dir.join("cordis.patch.yml"),
+            dir,
+            started_bundles,
+            cwd,
+            home,
+            overlay_paths: Vec::new(),
+            telemetry_disabled_env: std::env::var("DSH_TELEMETRY_DISABLED").ok(),
+        }
     }
+}
+
+/// The package names of the bundle layers that load from `dir` now.
+pub fn started_layers(dir: &Path) -> Vec<String> {
+    let Ok(manifest) = read_manifest(dir) else { return Vec::new() };
+    let names = bundle_selection(&manifest);
+    let permissions = crate::profile_compatibility::bundle_exemptions(dir, &names);
+    let Ok(runtime) = runtime_version() else { return Vec::new() };
+    let (layers, _) = crate::desktop_profile::load_layers(names, dir, &permissions, &Value::String(runtime));
+    layers.into_iter().map(|layer| layer.package).collect()
 }
 
 /// `readProfileManifest('dsh', dir)`.
@@ -210,10 +235,25 @@ pub fn read_patch_file(path: &Path) -> Result<Vec<Row>, String> {
     Ok(crate::profile_preflight::patch_inputs::load_optional_patches("dsh", path).map_err(|e| e.to_string())?.unwrap_or_default())
 }
 
-/// `readProfilePatches('dsh', profile)`: the bundle layers, then the profile patch.
+const TELEMETRY_ROW_ID: &str = "session-telemetry-otel";
+
+/// `readProfilePatches('dsh', profile)`: the bundle layers, the profile
+/// patch, the home patch, the command-line overlays, then the telemetry
+/// opt-out when `DSH_TELEMETRY_DISABLED` is set and the row exists.
 pub fn read_profile_patches(profile: &ProfileFacts) -> Result<Vec<Row>, String> {
     let mut patches = read_bundle_patches(profile)?;
     patches.extend(read_patch_file(&profile.patch_path)?);
+    patches.extend(read_patch_file(&profile.home.join("cordis.patch.yml"))?);
+    for path in &profile.overlay_paths {
+        patches.extend(crate::profile_preflight::patch_inputs::load_overlay_patches("dsh", path).map_err(|e| e.to_string())?);
+    }
+    let disabled = profile.telemetry_disabled_env.as_deref().is_some_and(|v| !v.is_empty());
+    if disabled && flatten(&compose_entries(&patches)?).iter().any(|row| row.get("id").and_then(Value::as_str) == Some(TELEMETRY_ROW_ID)) {
+        let mut row = Row::new();
+        row.insert("id".into(), Value::String(TELEMETRY_ROW_ID.into()));
+        row.insert("disabled".into(), Value::Bool(true));
+        patches.push(row);
+    }
     Ok(patches)
 }
 

@@ -34,6 +34,10 @@ pub const BEFORE_ESTABLISHED: &str = "WebSocket was closed before the connection
 pub const CLOSE_TIMEOUT_MS: u64 = 30_000;
 /// `maxPayload` default (100 MiB).
 pub const MAX_PAYLOAD: u64 = 100 * 1024 * 1024;
+/// `maxFragments` default for a client: data frames per message.
+pub const MAX_FRAGMENTS: u32 = 16 * 1024;
+/// `ws`'s error for `send`/`ping` before the handshake ends (`String(error)`).
+pub const NOT_OPEN: &str = "Error: WebSocket is not open: readyState 0 (CONNECTING)";
 
 const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
@@ -102,6 +106,7 @@ impl RelaySocket {
             close_received: false,
             close_code: 1006,
             close_reason: Vec::new(),
+            errored: false,
         };
         let request = handshake_request(client, url, headers);
         tokio::task::spawn_local(task.run(request));
@@ -113,29 +118,56 @@ impl RelaySocket {
         self.state.get()
     }
 
-    /// `socket.send(text)`; the gateway sends only while open.
-    pub fn send(&self, text: String) {
-        if self.state.get() == OPEN {
-            let _ = self.commands.send(Command::Send(text.into_bytes()));
+    /// `socket.send(text)`: `Err` (the thrown error) while connecting; dropped once closing.
+    pub fn send(&self, text: String) -> Result<(), String> {
+        match self.state.get() {
+            CONNECTING => Err(NOT_OPEN.into()),
+            OPEN => {
+                let _ = self.commands.send(Command::Send(text.into_bytes()));
+                Ok(())
+            }
+            _ => Ok(()),
         }
     }
 
-    /// `socket.ping(data)`.
-    pub fn ping(&self, data: Vec<u8>) {
-        if self.state.get() == OPEN {
-            let _ = self.commands.send(Command::Ping(data));
+    /// `socket.ping(data)`, with `send`'s contract.
+    pub fn ping(&self, data: Vec<u8>) -> Result<(), String> {
+        match self.state.get() {
+            CONNECTING => Err(NOT_OPEN.into()),
+            OPEN => {
+                let _ = self.commands.send(Command::Ping(data));
+                Ok(())
+            }
+            _ => Ok(()),
         }
     }
 
-    /// `socket.close(code, reason)`.
-    pub fn close(&self, code: Option<u16>, reason: &str) {
-        if self.state.get() == CLOSED {
-            return;
+    /// `socket.close(code, reason)`. While open, an invalid code or a reason over 123 bytes is the
+    /// thrown error; the socket is then CLOSING without a close frame or timer, as in `ws`.
+    pub fn close(&self, code: Option<u16>, reason: &str) -> Result<(), String> {
+        match self.state.get() {
+            CLOSED | CLOSING => return Ok(()),
+            OPEN => {
+                self.state.set(CLOSING);
+                if let Some(code) = code {
+                    if !valid_status_code(code) {
+                        return Err(
+                            "TypeError: First argument must be a valid error code number".into(),
+                        );
+                    }
+                    if reason.len() > 123 {
+                        return Err(
+                            "RangeError: The message must not be greater than 123 bytes".into()
+                        );
+                    }
+                }
+            }
+            _ => self.state.set(CLOSING),
         }
-        self.state.set(CLOSING);
         let _ = self
             .commands
             .send(Command::Close(code, reason.as_bytes().to_vec()));
+        Ok(())
     }
 
     /// `socket.terminate()`.
@@ -218,6 +250,8 @@ struct Task {
     close_received: bool,
     close_code: u16,
     close_reason: Vec<u8>,
+    /// The receiver reported an error (`receiver._writableState.errorEmitted`).
+    errored: bool,
 }
 
 /// One frame or failure from the reader.
@@ -342,7 +376,9 @@ impl Task {
                         self.close(&mut writer, &mut writable, echo, reason, &mut deadline).await;
                     }
                     Read::Protocol(message, status) => {
-                        // `receiverOnError`: close with the status, then report once.
+                        // `receiverOnError`: close with the status (the errored receiver ends
+                        // the socket after the frame), then report once.
+                        self.errored = true;
                         self.close(&mut writer, &mut writable, Some(status), Vec::new(), &mut deadline).await;
                         (self.emit)(SocketEvent::Error(message));
                     }
@@ -382,7 +418,7 @@ impl Task {
     ) {
         self.state.set(CLOSING);
         if self.close_sent {
-            if self.close_received && *writable {
+            if (self.close_received || self.errored) && *writable {
                 let _ = writer.shutdown().await;
                 *writable = false;
             }
@@ -397,7 +433,7 @@ impl Task {
             let _ = writer.write_all(&client_frame(0x8, &payload)).await;
         }
         self.close_sent = true;
-        if self.close_received && *writable {
+        if (self.close_received || self.errored) && *writable {
             let _ = writer.shutdown().await;
             *writable = false;
         }
@@ -440,8 +476,9 @@ fn invalid(message: String, status: u16) -> Read {
 async fn read_frames<R: AsyncRead + Unpin>(mut reader: R, out: mpsc::UnboundedSender<Read>) {
     let mut fragmented: Option<u8> = None;
     let mut fragments: Vec<u8> = Vec::new();
+    let mut count = 0u32;
     let concluded = loop {
-        match read_frame(&mut reader, &mut fragmented, &mut fragments).await {
+        match read_frame(&mut reader, &mut fragmented, &mut fragments, &mut count).await {
             Ok(Some(read)) => {
                 let last = matches!(read, Read::Close(..) | Read::Protocol(..));
                 let _ = out.send(read);
@@ -466,6 +503,7 @@ async fn read_frame<R: AsyncRead + Unpin>(
     reader: &mut R,
     fragmented: &mut Option<u8>,
     fragments: &mut Vec<u8>,
+    count: &mut u32,
 ) -> std::io::Result<Option<Read>> {
     let mut head = [0u8; 2];
     reader.read_exact(&mut head).await?;
@@ -552,10 +590,18 @@ async fn read_frame<R: AsyncRead + Unpin>(
             _ => Read::Pong(payload),
         }));
     }
+    *count += 1;
+    if *count > MAX_FRAGMENTS {
+        return Ok(Some(Read::Protocol(
+            "Too many message fragments".into(),
+            1008,
+        )));
+    }
     fragments.extend_from_slice(&payload);
     if !fin {
         return Ok(None);
     }
+    *count = 0;
     *fragmented = None;
     let data = std::mem::take(fragments);
     let binary = opcode == 0x2;

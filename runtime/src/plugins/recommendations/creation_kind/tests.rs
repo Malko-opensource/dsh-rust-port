@@ -105,7 +105,7 @@ fn harness(ready: bool, hold: Option<watch::Receiver<bool>>) -> Harness {
     let cards = ctx.get::<ActionCards>("actionCards").unwrap();
     let creator = Arc::new(FakeCreator { requests: Mutex::default(), ready, hold });
     ctx.provide(CREATOR, Arc::new(CreatorService(creator.clone())), None).unwrap();
-    let profile = ProfileFacts { name: "test".into(), dir: f.dir.clone(), patch_path: f.dir.join("cordis.patch.yml"), started_bundles: vec![], cwd: f.cwd.clone(), home: f.dir.clone() };
+    let profile = ProfileFacts { name: "test".into(), dir: f.dir.clone(), patch_path: f.dir.join("cordis.patch.yml"), started_bundles: vec![], cwd: f.cwd.clone(), home: f.dir.parent().unwrap().parent().unwrap().to_path_buf(), ..Default::default() };
     let manager = PluginManager::with_package_manager(&ctx, profile, Config::default(), f.manager.clone()).unwrap();
     let workspace = f.dir.parent().unwrap().join("work");
     fs::create_dir_all(&workspace).unwrap();

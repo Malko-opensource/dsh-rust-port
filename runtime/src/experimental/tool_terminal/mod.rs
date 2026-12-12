@@ -444,10 +444,13 @@ pub struct Call {
 }
 
 /// A thrown tool error: its message (`toolErrorResult` renders `Error: <message>`) and `{ name, code }` info.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ToolError {
     pub message: String,
     pub info: Option<(String, String)>,
+    /// An `Error` named `AbortError` without `HarnessError` identity: after caller cancellation the pipeline
+    /// reports it as `{ name: 'AbortError', code: 'ABORTED' }` (`isUnclassifiedCancellation`).
+    pub unclassified_abort: bool,
 }
 
 impl ToolError {
@@ -455,18 +458,21 @@ impl ToolError {
         Self {
             message: format!("invalid arguments: {}", violations.join("; ")),
             info: Some(("ToolArgsError".into(), "INVALID_ARGS".into())),
+            ..Default::default()
         }
     }
     fn unavailable(message: &str) -> Self {
         Self {
             message: message.into(),
             info: Some(("ToolContextUnavailableError".into(), "TOOL_CONTEXT_UNAVAILABLE".into())),
+            ..Default::default()
         }
     }
     fn aborted() -> Self {
         Self {
             message: "terminal send aborted".into(),
             info: Some(("AbortError".into(), "ABORTED".into())),
+            ..Default::default()
         }
     }
 }
@@ -474,6 +480,7 @@ impl ToolError {
 impl From<Failure> for ToolError {
     fn from(failure: Failure) -> Self {
         Self {
+            unclassified_abort: failure.name == "AbortError" && failure.code.is_none(),
             info: failure.code.map(|code| (failure.name, code)),
             message: failure.message,
         }
@@ -522,12 +529,14 @@ pub async fn execute(
         .ok_or_else(|| ToolError {
             message: format!("Unknown tool: {}", call.name),
             info: None,
+            ..Default::default()
         })?;
     // JSON `null` is a non-object argument value (the fs helper reads `null` as omitted arguments).
     if call.arguments.is_null() {
         return Err(ToolError {
             message: "invalid arguments: \"arguments\" must be an object".into(),
             info: Some(("ToolArgsError".into(), "INVALID_ARGS".into())),
+            ..Default::default()
         });
     }
     let args =
@@ -535,6 +544,7 @@ pub async fn execute(
             .map_err(|failure| ToolError {
                 message: failure.message,
                 info: Some(("ToolArgsError".into(), "INVALID_ARGS".into())),
+                ..Default::default()
             })?;
     let max = config.max_result_bytes;
     match call.name.as_str() {
@@ -644,7 +654,7 @@ pub async fn execute(
                     })
                     .map_err(|message| ToolError {
                         message,
-                        info: None,
+                        ..Default::default()
                     })?;
                 let text = format!("started background job {job_id}");
                 return Ok((text, json!({ "kind": "background", "jobId": job_id })));
@@ -705,6 +715,7 @@ pub async fn execute(
         other => Err(ToolError {
             message: format!("Unknown tool: {other}"),
             info: None,
+            ..Default::default()
         }),
     }
 }
@@ -732,6 +743,7 @@ impl ToolHandler for TerminalTool {
         let services = self.services.clone();
         let config = self.config;
         Box::pin(async move {
+            let cancelled = call.signal.clone();
             let call = Call {
                 // ToolInvocation carries no rootCallId; a top-level call is its own root.
                 root_call_id: call.call_id.clone(),
@@ -745,7 +757,13 @@ impl ToolHandler for TerminalTool {
                 Ok((text, value)) => ToolOutcome::success(vec![json!({ "type": "text", "text": text })], value),
                 Err(error) => ToolOutcome::failure(
                     error.message,
-                    error.info.map(|(name, code)| ToolErrorInfo {
+                    error
+                        .info
+                        .or_else(|| {
+                            (error.unclassified_abort && *cancelled.borrow())
+                                .then(|| ("AbortError".to_string(), "ABORTED".to_string()))
+                        })
+                        .map(|(name, code)| ToolErrorInfo {
                         name,
                         code,
                         ..ToolErrorInfo::default()

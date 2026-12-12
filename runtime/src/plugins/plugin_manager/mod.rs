@@ -53,8 +53,11 @@ impl Plugin for ManagerPlugin {
     }
     fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
         let config = service::Config::from_value(&config)?;
-        let profile = profile_facts(ctx)?;
-        let manager = service::PluginManager::new(ctx, profile, config)?;
+        let (profile, package_manager) = profile_facts(ctx)?;
+        let manager = match package_manager {
+            Some(package_manager) => service::PluginManager::with_package_manager(ctx, profile, config, package_manager)?,
+            None => service::PluginManager::new(ctx, profile, config)?,
+        };
         remote::provide(ctx, manager.clone())?;
         plugin_reference::install(ctx, Arc::new(reference_reader(ctx, &manager)))?;
         let disposing = manager.clone();
@@ -87,8 +90,10 @@ fn reference_reader(ctx: &Context, manager: &Arc<service::PluginManager>) -> plu
     }
 }
 
-/// The profile facts from the `profileContext` projection (name, home, cwd).
-fn profile_facts(ctx: &Context) -> Result<profile::ProfileFacts, String> {
+/// The profile facts from the `profileContext` projection: name, home and
+/// cwd, and, when the launcher projects them, `dir`, `startedBundles`,
+/// `overlayPaths`, `telemetryDisabledEnv` and `packageManager`.
+fn profile_facts(ctx: &Context) -> Result<(profile::ProfileFacts, Option<operations::PackageManager>), String> {
     let projected = ctx.bridge("profileContext").and_then(|bridge| bridge.project()).ok_or("the profileContext service is unavailable")?;
     let name = projected["name"].as_str().ok_or("profileContext has no name")?.to_owned();
     let home = std::path::PathBuf::from(projected["home"].as_str().ok_or("profileContext has no home")?);
@@ -97,7 +102,25 @@ fn profile_facts(ctx: &Context) -> Result<profile::ProfileFacts, String> {
         Some(dir) => std::path::PathBuf::from(dir),
         None => crate::plugin_cli::profile_dir(&home, &name)?,
     };
-    Ok(profile::ProfileFacts::at(&name, dir, home, cwd))
+    let strings = |key: &str| projected.get(key).and_then(Value::as_array).map(|items| items.iter().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>());
+    let mut facts = profile::ProfileFacts::at(&name, dir, home, cwd);
+    if let Some(started) = strings("startedBundles") {
+        facts.started_bundles = started;
+    }
+    if let Some(overlays) = strings("overlayPaths") {
+        facts.overlay_paths = overlays.into_iter().map(std::path::PathBuf::from).collect();
+    }
+    if let Some(env) = projected.get("telemetryDisabledEnv") {
+        facts.telemetry_disabled_env = env.as_str().map(str::to_owned);
+    }
+    let manager = projected.get("packageManager").and_then(|pm| {
+        Some(operations::PackageManager {
+            command: pm.get("command")?.as_str()?.to_owned(),
+            args: pm.get("args").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect()).unwrap_or_default(),
+            env: pm.get("env").and_then(Value::as_object).map(|e| e.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect()).unwrap_or_default(),
+        })
+    });
+    Ok((facts, manager))
 }
 
 /// The tools entry (`inject = ['tools', 'pluginManager', 'sandboxPolicy']`).
