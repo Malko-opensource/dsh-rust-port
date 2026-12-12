@@ -1509,3 +1509,81 @@ async fn input_from_another_invocation_does_not_belong_to_a_running_command() {
     let done = h.frame("completion", |f| f["method"] == "session.query.completed").await;
     assert_eq!(done["params"]["finalResponse"], "command text", "{done}");
 }
+
+#[tokio::test]
+async fn a_command_resolves_through_the_receiving_agents_scope() {
+    // server.ts: `queryCommand(text, commands.list(rec.handle.agent))` and
+    // `commands.execute(rec.handle.agent, ...)` resolve the receiving
+    // agent's scoped shadow before the global definition.
+    use crate::plugin_host::registries::commands::{CommandDefinition, CommandResult};
+    struct Scoped(&'static str);
+    impl Plugin for Scoped {
+        fn name(&self) -> &str {
+            "scoped-goal"
+        }
+        fn inject(&self) -> Inject {
+            Inject::required(&["commands"])
+        }
+        fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
+            let text = self.0;
+            let commands = ctx.get::<Commands>("commands").unwrap();
+            commands.register(ctx, goal(text))?;
+            // The plan builtin under another name, only in this scope.
+            let mut plan = goal("scoped plan");
+            plan.name = "myplan".into();
+            plan.definition_id = Some("@deepseek-ai/dsh-plan-mode".into());
+            commands.register(ctx, plan)?;
+            Ok(())
+        }
+    }
+    fn goal(text: &'static str) -> CommandDefinition {
+        CommandDefinition {
+            definition_id: Some("@deepseek-ai/dsh-command-goal".into()),
+            name: "goal".into(),
+            description: "g".into(),
+            accepts_attachments: false,
+            record_input: false,
+            handler: Arc::new(move |_invocation| {
+                Box::pin(async move { Ok(CommandResult::Success { text: Some(text.into()), source_event_seq: None }) })
+            }),
+        }
+    }
+    let h = harness(vec![Reply::Text("model reply")]);
+    let commands = h.ctx.get::<Commands>("commands").unwrap();
+    commands.register(&h.ctx, goal("global goal")).unwrap();
+    h.ctx
+        .plugin(
+            Arc::new(Scoped("scoped goal")),
+            json!({}),
+            crate::plugin_host::context::Scope { receiver: Some("scoped".into()), ..Default::default() },
+        )
+        .unwrap();
+    h.initialize().await;
+    for (session, expected) in [("scoped", "scoped goal"), ("other", "global goal")] {
+        h.call("session/query", json!({"sessionId": session, "contentBlocks": [{"type": "text", "text": "/goal finish"}]}))
+            .await
+            .unwrap();
+        let done = h
+            .frame("completion", |f| f["method"] == "session.query.completed" && f["params"]["sessionId"] == session)
+            .await;
+        assert_eq!(done["params"]["finalResponse"], expected, "{done}");
+    }
+    // `/plan` resolves through the builtin alias to the command only the
+    // receiving agent's scope has; elsewhere it is plain input.
+    let scoped = h
+        .call("session/query", json!({"sessionId": "scoped", "contentBlocks": [{"type": "text", "text": "/plan now"}]}))
+        .await
+        .unwrap();
+    assert_eq!(scoped["kind"], "command", "{scoped}");
+    let done = h
+        .frame("completion", |f| {
+            f["method"] == "session.query.completed" && f["params"]["finalResponse"] == "scoped plan"
+        })
+        .await;
+    assert_eq!(done["params"]["sessionId"], "scoped");
+    let plain = h
+        .call("session/query", json!({"sessionId": "plain", "contentBlocks": [{"type": "text", "text": "/plan now"}]}))
+        .await
+        .unwrap();
+    assert_eq!(plain["kind"], "prompt", "{plain}");
+}
