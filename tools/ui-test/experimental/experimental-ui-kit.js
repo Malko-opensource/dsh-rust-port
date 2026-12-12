@@ -3,11 +3,12 @@
 // Renders the ORIGINAL React component (runnable original install, its package's own React copy) and the Svelte port
 // with the same props and compares normalized DOM (tags, attributes, text, ARIA, CSS-module local names), including
 // nodes portaled to document.body, after the initial render and after each scripted step.
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {flushSync} from 'svelte';
 import {mountComponent} from '../mount.svelte.js';
 import {bindSnapshotSelector} from '../../../app/src/sidebar-snapshot.js';
 
-export const ORIGINAL='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/';
+export const ORIGINAL=ORIGINAL_ROOT+'/';
 export const experimentalPackage=name=>ORIGINAL+'packages/experimental/'+name+'/';
 
 let loaded;

@@ -4,6 +4,7 @@
 // after every step. The cases replay the 26 'WorkflowRunPanel' cases of tests/workflow-run.client.spec.tsx (same data,
 // same rerenders, clicks, keys, focus moves and blurs with their relatedTarget; fireEvent.blur is focusout then blur, as
 // @testing-library/react fires it), plus the spec's own expectations checked on the port's DOM.
+import {ORIGINAL_ROOT,PORT_ROOT} from '../../sibling-repos.mjs';
 import {readFileSync} from 'node:fs';
 import {afterEach,describe,expect,it} from 'vitest';
 import {both,run,translator} from './experimental-ui-kit.js';
@@ -11,7 +12,7 @@ import {WorkflowRunPanel as Original} from '../../../../dsh-rust-port-checks/ori
 import WorkflowRunPanel from '../../../app/src/workflow-run/WorkflowRunPanel.svelte';
 import {zh} from '../../../app/src/ported/packages/client/ui-workflow-run/src/client/locales.ts';
 
-const ORIGINAL_PACKAGE='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-workflow-run/';
+const ORIGINAL_PACKAGE=ORIGINAL_ROOT+'/packages/client/ui-workflow-run/';
 const t=translator(zh);
 afterEach(()=>{document.body.replaceChildren();});
 
@@ -361,7 +362,7 @@ describe('WorkflowRunPanel parity (spec WorkflowRunPanel cases)',()=>{
 
 describe('WorkflowRunPanel port facts',()=>{
   it('uses the original stylesheet byte for byte (panel-styles.client.spec.ts reads the original file)',()=>{
-    expect(readFileSync('/Volumes/Backup/dsh-rust-port/app/src/ported/packages/client/ui-workflow-run/src/client/WorkflowRunPanel.module.css','utf8'))
+    expect(readFileSync(PORT_ROOT+'/app/src/ported/packages/client/ui-workflow-run/src/client/WorkflowRunPanel.module.css','utf8'))
       .toBe(readFileSync(ORIGINAL_PACKAGE+'src/client/WorkflowRunPanel.module.css','utf8'));
   });
 

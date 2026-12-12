@@ -8,13 +8,14 @@
 // SINGLETONS: `lexical` and `@lexical/*` resolve as the original checkout resolves them (one Lexical for the specs, the
 // product port and @lexical/headless, which the product does not install); cordis and the client store are the product's.
 // Set REPLAY_TRACE=1 to print each redirect.
+import { ORIGINAL_ROOT, PORT_ROOT } from '../../../sibling-repos.mjs'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vitest/config'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
-import original from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/vitest.config.ts'
+import original from '../../../../../dsh-rust-port-checks/original-841f76d/vitest.config.ts'
 
-const ORIG = process.env.DSH_ORIGINAL_ROOT ?? '/Volumes/Backup/dsh-rust-port-checks/original-841f76d'
-const PRODUCT = '/Volumes/Backup/dsh-rust-port/app/src/'
+const ORIG = process.env.DSH_ORIGINAL_ROOT ?? ORIGINAL_ROOT
+const PRODUCT = resolve(PORT_ROOT, 'app/src') + '/'
 const SRC = resolve(ORIG, 'packages/client/ui-conversation/src/client') + '/'
 const CARRIED = PRODUCT + 'client-modules/packages/client/ui-conversation/src/client/'
 const PORT = PRODUCT + 'composer/input/'
@@ -47,7 +48,7 @@ const SINGLETONS: Record<string, string> = {
 
 export default defineConfig({
   root: ORIG,
-  cacheDir: '/Volumes/Backup/dsh-rust-port/node_modules/.vite-replay-ui2-editor',
+  cacheDir: resolve(PORT_ROOT, 'node_modules/.vite-replay-ui2-editor'),
   plugins: [
     {
       name: 'replay-against-product',

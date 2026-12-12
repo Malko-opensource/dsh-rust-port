@@ -14,6 +14,7 @@
 //   renders no DOM, is mounted into a detached node (headlessBridge).
 // - The tab guide icon is a Svelte component; the apply spec renders it with react-dom/server, so its bridge renders the
 //   port's markup statically (mounted once into a detached node) inside a `display: contents` span.
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import { appendFileSync } from 'node:fs';
 import { flushSync, mount, unmount } from 'svelte';
 import { svelteInReact, svelteReady, testingLibrary } from './office-bridge.svelte.js';
@@ -24,7 +25,7 @@ export const baseline = process.env.TERMINAL_ORIGINAL === '1';
 /** TERMINAL_TRACE=<file> appends each swap step, for diagnosing a stalled run. */
 export const trace = message => { if (process.env.TERMINAL_TRACE) appendFileSync(process.env.TERMINAL_TRACE, `${new Date().toISOString().slice(11, 19)} ${message}\n`); };
 const PORT = '../../../app/src/';
-const REACT_DOM = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/node_modules/react-dom/index.js';
+const REACT_DOM = ORIGINAL_ROOT+'/packages/client/ui-primitives/node_modules/react-dom/index.js';
 const port = file => import(/* @vite-ignore */ PORT + file);
 
 /** The port's useTerminal read: the spec's closure called with the key and selector the port passes. */

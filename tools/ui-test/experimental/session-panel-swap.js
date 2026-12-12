@@ -16,12 +16,13 @@
 // - The port's isBehindModal also asks the original primitives' layer stack, where a spec's own modal registers.
 // - A rendered container's innerHTML and children leave out the bridge's own nodes: the empty <template> marker each
 //   bridged port renders in React's place and Svelte's empty anchor comments.
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import { svelteInReact, svelteReady, testingLibrary } from './office-bridge.svelte.js';
 import { react } from './parity.js';
 
 const PORT = '../../../app/src/session-panel/';
 export const baseline = process.env.SESSION_PANEL_ORIGINAL === '1';
-const REACT_DOM = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/node_modules/react-dom/index.js';
+const REACT_DOM = ORIGINAL_ROOT+'/packages/client/ui-primitives/node_modules/react-dom/index.js';
 
 const port = file => import(/* @vite-ignore */ PORT + file);
 

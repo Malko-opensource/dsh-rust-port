@@ -1,12 +1,13 @@
 // The swaps of the ui-schedule spec runs: each original module a spec reaches is replaced by its port (vi.mock factories
 // call these), React components through office-bridge.svelte.js. With SCHEDULE_ORIGINAL=1 every factory returns the
 // original module instead, which runs the same files as the baseline.
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import { createRawSnippet } from 'svelte';
 import { svelteInReact, svelteReady, testingLibrary } from './office-bridge.svelte.js';
 import { react } from './parity.js';
 
-const REACT_DOM = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/node_modules/react-dom/index.js';
-const REACT_DOM_SERVER = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/node_modules/react-dom/server.browser.js';
+const REACT_DOM = ORIGINAL_ROOT+'/packages/client/ui-primitives/node_modules/react-dom/index.js';
+const REACT_DOM_SERVER = ORIGINAL_ROOT+'/packages/client/ui-primitives/node_modules/react-dom/server.browser.js';
 const PORT = '../../../app/src/experimental/ui-schedule/';
 const CLIENT_MODULES = '../../../app/src/client-modules/packages/client/ui-schedule/src/client/';
 export const baseline = process.env.SCHEDULE_ORIGINAL === '1';

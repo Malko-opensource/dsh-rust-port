@@ -2,6 +2,7 @@
 // SecretText.tsx @ 841f76d) and app/src/secret-mask/SecretText.svelte get the same props and clicks; normalized DOM is
 // compared after every step. The cases replay the 3 cases of tests/secret-text.client.spec.tsx (same data, clicks and
 // rerender), plus the spec's own expectations checked on the port's DOM, and masked forms with kept text between runs.
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {afterEach,describe,expect,it} from 'vitest';
 import {both,run,translator,click} from './experimental-ui-kit.js';
 import {SecretText as Original} from '../../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-secret-mask/src/client/SecretText.tsx';
@@ -26,7 +27,7 @@ describe('SecretText parity (secret-text.client.spec.tsx)',()=>{
     expect(NS).toBe(originalNS);
     expect(dictionaries).toEqual(originalDictionaries);
     expect(readFileSync('app/src/ported/packages/client/ui-secret-mask/src/client/SecretText.module.css','utf8'))
-      .toBe(readFileSync('/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-secret-mask/src/client/SecretText.module.css','utf8'));
+      .toBe(readFileSync(ORIGINAL_ROOT+'/packages/client/ui-secret-mask/src/client/SecretText.module.css','utf8'));
   });
 
   it('draws only the masked form without a control in non-interactive text',async()=>{

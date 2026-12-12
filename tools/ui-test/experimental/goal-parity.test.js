@@ -7,6 +7,7 @@
 // port's DOM. The command input's `conversation.user.text` Factory is the original component fixture on the React side
 // and goal/UserTextFixture.svelte (same rules, ported node components) on a real SlotRegistry on the Svelte side; the
 // React side carries the Factory outlet anchor the product dispatcher emits.
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {readFileSync} from 'node:fs';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {both,run,click,keydown,typeInto,loadReact} from './experimental-ui-kit.js';
@@ -38,7 +39,7 @@ import UserTextFixture from './goal/UserTextFixture.svelte';
 
 // jsdom has no ResizeObserver; both InlineEditors observe the textarea for refitting (InlineEditor.tsx:40).
 globalThis.ResizeObserver??=class {observe(){} unobserve(){} disconnect(){}};
-const ORIGINAL='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-goal/src/';
+const ORIGINAL=ORIGINAL_ROOT+'/packages/client/ui-goal/src/';
 afterEach(()=>{vi.useRealTimers();document.body.replaceChildren();});
 const t=makeTranslate(locales.zh,commonZh);
 const same=([expected,actual])=>expect(actual).toEqual(expected);

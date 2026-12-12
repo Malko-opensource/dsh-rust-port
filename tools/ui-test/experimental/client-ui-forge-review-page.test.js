@@ -2,6 +2,7 @@
 // Port check of the client-ui-forge review page and its chat tab: the original package's specs run unchanged with every module they reach replaced by its Svelte port (forge-swap.js, office-bridge.svelte.js); each spec file in its own describe.
 // Run: npx vitest run --config tools/ui-test/experimental/vitest.config.mjs tools/ui-test/experimental/client-ui-forge-review-page.test.js
 // Baseline (the same file with the original modules): FORGE_ORIGINAL=1 npx vitest run --config ... client-ui-forge-review-page.test.js
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {afterAll,beforeEach,describe,expect,test,vi} from 'vitest';
 // Every original module the specs reach, replaced by its port (forge-swap.js); FORGE_ORIGINAL=1 keeps the originals.
 vi.mock('../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/src/client/review-page/ReviewPage.tsx',importOriginal=>import('./forge-swap.js').then(m=>m.swap('client/review-page/ReviewPage.tsx',importOriginal)));
@@ -82,7 +83,7 @@ for(const name of process.env.FORGE_SPECS?.split(',') ?? ['review-page','review-
 // A connection that settles after the page moved on: the original records it for the change request that started it,
 // through the recorder of that change request's last render, also after its detail unmounted.
 describe('late connection',()=>{
-  const O='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/';
+  const O=ORIGINAL_ROOT+'/packages/experimental/client-ui-forge/';
   async function renderPage() {
     const [{ReviewPage},{createReviewStore},{en},fixtures,runtime,rtl,{react}]=await Promise.all([
       import('../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/src/client/review-page/ReviewPage.tsx'),
@@ -155,7 +156,7 @@ describe('chat start',()=>{
       import('../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/src/client/review-page/ReviewChat.tsx'),
       import('../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/src/client/locales.ts'),
       import('../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/review-fixtures.client.ts'),
-      import(/* @vite-ignore */ '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/node_modules/@deepseek-ai/dsh-client-test-runtime/src/index.ts'),
+      import(/* @vite-ignore */ ORIGINAL_ROOT+'/packages/experimental/client-ui-forge/node_modules/@deepseek-ai/dsh-client-test-runtime/src/index.ts'),
       import('../../../../dsh-rust-port-checks/original-841f76d/node_modules/@testing-library/react'),
       import('./parity.js')]);
     const {React}=await react();

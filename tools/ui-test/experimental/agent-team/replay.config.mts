@@ -13,15 +13,16 @@
 // SlotRegistry and LocaleRuntime of the original, client-test-runtime's TestRemote, brand, ui-slots) is the original.
 // The Svelte plugin compiles the port's .svelte modules (the spec only compares component identities).
 // Set REPLAY_TRACE=1 to print each redirect.
+import { ORIGINAL_ROOT, PORT_ROOT } from '../../../sibling-repos.mjs'
 import { existsSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { defineConfig } from 'vitest/config'
-import { svelte } from '/Volumes/Backup/dsh-rust-port/node_modules/@sveltejs/vite-plugin-svelte/src/index.js'
-import tsconfigPaths from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/vite-tsconfig-paths/dist/index.js'
-import { standardDecoratorPlugin, vitestExecArgv } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/vitest.shared.ts'
+import { svelte } from '../../../../node_modules/@sveltejs/vite-plugin-svelte/src/index.js'
+import tsconfigPaths from '../../../../../dsh-rust-port-checks/original-841f76d/node_modules/vite-tsconfig-paths/dist/index.js'
+import { standardDecoratorPlugin, vitestExecArgv } from '../../../../../dsh-rust-port-checks/original-841f76d/vitest.shared.ts'
 
-const ORIG = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d'
-const PRODUCT = '/Volumes/Backup/dsh-rust-port/app/src'
+const ORIG = ORIGINAL_ROOT
+const PRODUCT = resolve(PORT_ROOT, 'app/src')
 
 // [original source folder, product candidates (folder roots; tried in order with .js then .ts)]
 const PORTS: [string, string[]][] = [

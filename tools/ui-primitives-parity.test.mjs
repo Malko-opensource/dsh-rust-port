@@ -5,7 +5,8 @@
 // install's workspace utilities). Passes only when vitest exits 0, both files ran without a collection error, and
 // every case in each passed (none skipped).
 // Run: node --test tools/ui-primitives-parity.test.mjs
-// Needs the runnable original install at /Volumes/Backup/dsh-rust-port-checks/original-841f76d (React 19.3.1).
+// Needs the runnable original install at ../dsh-rust-port-checks/original-841f76d next to this repository (React 19.3.1).
+import {ORIGINAL_ROOT} from './sibling-repos.mjs';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {existsSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
@@ -15,7 +16,7 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const original='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/src/client/index.ts';
+const original=ORIGINAL_ROOT+'/packages/client/ui-primitives/src/client/index.ts';
 const suites=['tools/ui-test/primitives-parity.test.js','tools/ui-test/primitives-hooks-parity.test.js','tools/ui-test/primitives-stateful-parity.test.js'];
 
 test('ui-primitives render and behave like the original React components',{timeout:900000},()=>{

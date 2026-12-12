@@ -13,14 +13,15 @@
 // WorkflowRunPanel.module.css, which workflow-run-parity.test.js checks byte-identical to the original.
 // SINGLETONS: cordis and the client store are forced to the product copies, as in the session-controller replay.
 // Set REPLAY_TRACE=1 to print each redirect.
+import { ORIGINAL_ROOT, PORT_ROOT } from '../../../sibling-repos.mjs'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vitest/config'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
-import tsconfigPaths from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/vite-tsconfig-paths/dist/index.js'
-import { standardDecoratorPlugin, vitestExecArgv } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/vitest.shared.ts'
+import tsconfigPaths from '../../../../../dsh-rust-port-checks/original-841f76d/node_modules/vite-tsconfig-paths/dist/index.js'
+import { standardDecoratorPlugin, vitestExecArgv } from '../../../../../dsh-rust-port-checks/original-841f76d/vitest.shared.ts'
 
-const ORIG = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d'
-const PRODUCT = '/Volumes/Backup/dsh-rust-port/app/src'
+const ORIG = ORIGINAL_ROOT
+const PRODUCT = resolve(PORT_ROOT, 'app/src')
 const PKG = 'packages/client/ui-workflow-run/src/'
 
 // [original file, product file]

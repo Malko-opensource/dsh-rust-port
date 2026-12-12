@@ -12,14 +12,15 @@
 // SINGLETONS: cordis and the client store are forced to ONE copy, the product's, so original test support and the port
 // share one cordis Context and one store (as in session-controller/replay.config.mts).
 // Set REPLAY_TRACE=1 to print each redirect. To extend, ADD lines to PORTS/SINGLETONS only.
+import { ORIGINAL_ROOT, PORT_ROOT } from '../../../sibling-repos.mjs'
 import { existsSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { defineConfig } from 'vitest/config'
-import tsconfigPaths from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/vite-tsconfig-paths/dist/index.js'
-import { standardDecoratorPlugin, vitestExecArgv } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/vitest.shared.ts'
+import tsconfigPaths from '../../../../../dsh-rust-port-checks/original-841f76d/node_modules/vite-tsconfig-paths/dist/index.js'
+import { standardDecoratorPlugin, vitestExecArgv } from '../../../../../dsh-rust-port-checks/original-841f76d/vitest.shared.ts'
 
-const ORIG = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d'
-const PRODUCT = '/Volumes/Backup/dsh-rust-port/app/src'
+const ORIG = ORIGINAL_ROOT
+const PRODUCT = resolve(PORT_ROOT, 'app/src')
 
 // [original source folder, product candidates (folder roots; tried in order with .js then .ts)]
 const PORTS: [string, string[]][] = [

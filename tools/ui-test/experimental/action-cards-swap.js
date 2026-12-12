@@ -11,14 +11,15 @@
 //   snippets as React elements over SnippetHost.svelte, Folded as the swapped FoldedText export.
 // - The keyed hook `useProjection('actionCards')` is read by a React wrapper in its render, as the original reads it;
 //   the port's call is checked for the same key. The bodies hook is the specs' plain selector, read when the port reads it.
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import { reactInSvelte, svelteInReact, svelteReady, testingLibrary } from './office-bridge.svelte.js';
 import { react } from './parity.js';
 
-export const ORIGINAL_PACKAGE = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-action-cards/';
+export const ORIGINAL_PACKAGE = ORIGINAL_ROOT+'/packages/client/ui-action-cards/';
 const PORT = '../../../app/src/action-cards/';
 export const baseline = process.env.ACTION_CARDS_ORIGINAL === '1';
 // The react-dom of the React the bridges render with (parity.js).
-const REACT_DOM = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/node_modules/react-dom/index.js';
+const REACT_DOM = ORIGINAL_ROOT+'/packages/client/ui-primitives/node_modules/react-dom/index.js';
 
 const port = file => import(/* @vite-ignore */ PORT + file);
 const svelte = async (file, name) => svelteInReact((await port(file)).default, name);

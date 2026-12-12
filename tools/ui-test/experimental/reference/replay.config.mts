@@ -15,15 +15,16 @@
 // (SlotRegistry, SlotTestRuntime, TestSessions, LocaleRuntime, UiConversation, UserTextRegistry, the context-menu
 // MenuRegistry, the conversation input shell) is the original.
 // Set REPLAY_TRACE=1 to print each redirect.
+import { ORIGINAL_ROOT, PORT_ROOT } from '../../../sibling-repos.mjs'
 import { existsSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { defineConfig } from 'vitest/config'
-import { svelte } from '/Volumes/Backup/dsh-rust-port/node_modules/@sveltejs/vite-plugin-svelte/src/index.js'
-import tsconfigPaths from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/vite-tsconfig-paths/dist/index.js'
-import { standardDecoratorPlugin, vitestExecArgv } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/vitest.shared.ts'
+import { svelte } from '../../../../node_modules/@sveltejs/vite-plugin-svelte/src/index.js'
+import tsconfigPaths from '../../../../../dsh-rust-port-checks/original-841f76d/node_modules/vite-tsconfig-paths/dist/index.js'
+import { standardDecoratorPlugin, vitestExecArgv } from '../../../../../dsh-rust-port-checks/original-841f76d/vitest.shared.ts'
 
-const ORIG = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d'
-const PRODUCT = '/Volumes/Backup/dsh-rust-port/app/src'
+const ORIG = ORIGINAL_ROOT
+const PRODUCT = resolve(PORT_ROOT, 'app/src')
 const PKG = 'packages/client/ui-reference'
 
 // [original source folder, product candidates (folder roots; tried in order with .js then .ts)]

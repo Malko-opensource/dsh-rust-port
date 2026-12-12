@@ -3,14 +3,15 @@
 // forge-swap.js), normalized DOM and the calls each made compared after render and after replaying interactions.
 // The original package's own specs run against the ports in client-ui-forge-changes-tab.test.js.
 // Run: npx vitest run --config tools/ui-test/experimental/vitest.config.mjs tools/ui-test/experimental/client-ui-forge-changes-tab-parity.test.js
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {afterAll,afterEach,beforeEach,describe,expect,it} from 'vitest';
 import {flushSync} from 'svelte';
 import {createSnapshotStore,react,run} from './parity.js';
 import {ports} from './forge-swap.js';
 
-const O='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/';
+const O=ORIGINAL_ROOT+'/packages/experimental/client-ui-forge/';
 const load=path=>import(/* @vite-ignore */ O+path);
-const REACT_DOM='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/node_modules/react-dom/index.js';
+const REACT_DOM=ORIGINAL_ROOT+'/packages/client/ui-primitives/node_modules/react-dom/index.js';
 
 // The document fonts the toolbar fold listens to, as the original spec installs them.
 await import(/* @vite-ignore */ O+'tests/fonts-dom.client.ts');

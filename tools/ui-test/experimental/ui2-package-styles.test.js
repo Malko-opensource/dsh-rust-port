@@ -3,12 +3,13 @@
 // This makes the evidence executable: every stylesheet the product ports of these packages import
 // (app/src/ported/packages/client/<package>/src/**) is byte-identical to the pinned original at the same path, and
 // every pinned stylesheet of these packages has its product copy.
+import {ORIGINAL_ROOT,PORT_ROOT} from '../../sibling-repos.mjs';
 import {expect,it} from 'vitest';
 import {readFileSync,readdirSync,existsSync} from 'node:fs';
 import {join,relative} from 'node:path';
 
-const PRODUCT='/Volumes/Backup/dsh-rust-port/app/src/ported/';
-const ORIGINAL=process.env.DSH_ORIGINAL_ROOT ?? '/Volumes/Backup/dsh-rust-port-checks/original-841f76d';
+const PRODUCT=PORT_ROOT+'/app/src/ported/';
+const ORIGINAL=process.env.DSH_ORIGINAL_ROOT ?? ORIGINAL_ROOT;
 const PACKAGES=['ui-tool','ui-input-trigger','ui-commands','ui-model-selection','ui-permission-presets','ui-message-feedback',
   'ui-reference','ui-skill'];
 const sheets=root=>!existsSync(root)?[]:readdirSync(root,{recursive:true}).map(String).filter(name=>name.endsWith('.css')).sort();

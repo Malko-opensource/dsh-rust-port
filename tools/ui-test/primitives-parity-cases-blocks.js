@@ -1,5 +1,6 @@
 // Parity cases for the tool-card blocks (TerminalBlock, CommandText, DiffBlock, SearchBlock, WebBlock); same shape
 // as primitives-parity-cases.js. Labels mirror the original suite's tests/labels.client.ts.
+import {ORIGINAL_ROOT} from '../sibling-repos.mjs';
 import {el,port} from './primitives-parity-helpers.js';
 
 const markdownLabels={code:{copyLabel:'复制',copiedLabel:'复制成功'},footnotes:'Footnotes'};
@@ -17,7 +18,7 @@ const webBlockLabels={noResults:'未找到结果',sourcesTruncated:'来源列表
 
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 const settle=async({framework,dispatch})=>{
-  if(framework==='react') { const {act}=(await import('/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/node_modules/react/index.js')).default; await act(async()=>{await tick();}); }
+  if(framework==='react') { const {act}=(await import(/* @vite-ignore */ORIGINAL_ROOT+'/packages/client/ui-primitives/node_modules/react/index.js')).default; await act(async()=>{await tick();}); }
   else { await tick(); dispatch(()=>{}); }
 };
 // Clicks the selector with an accepting clipboard that records the written text.

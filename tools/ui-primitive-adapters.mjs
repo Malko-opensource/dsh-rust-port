@@ -8,6 +8,7 @@
 // Flags: --usage   recount blockedDesktopUses (runs tools/port-gaps.mjs --files; reads the pinned reference repo)
 //        --parity <vitest json report>  recount parityCases from a report of the two parity suites
 // Without the flags those two counts are carried over from the existing table.
+import {ORIGINAL_REPO,ORIGINAL_ROOT} from './sibling-repos.mjs';
 import ts from '../node_modules/typescript/lib/typescript.js';
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -16,11 +17,11 @@ import {fileURLToPath} from 'node:url';
 
 const ROOT=fileURLToPath(new URL('../',import.meta.url));
 const OUT=join(ROOT,'tools/ui-primitive-adapters.json');
-export const ORIGINAL='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/';
+export const ORIGINAL=ORIGINAL_ROOT+'/';
 const PACKAGE=ORIGINAL+'packages/client/ui-primitives/';
 const CLIENT=PACKAGE+'src/client/';
 const REVISION='841f76d3c51966375ebed9b25512ebce4ac02079';
-const REFERENCE='/Volumes/Backup/atlas-bot/reference/deepseek-harness';
+const REFERENCE=ORIGINAL_REPO;
 
 const P='app/src/primitives/';
 const ported='app/src/ported/packages/client/ui-primitives/src/client/';

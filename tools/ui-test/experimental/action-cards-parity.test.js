@@ -5,6 +5,7 @@
 // render and after each step. Bodies register through each side's own registry (registry.ts / registry.js) over the
 // same effect-running context. The original package's specs run against the ports in action-cards.test.js.
 // Run: npx vitest run --config tools/ui-test/experimental/vitest.config.mjs tools/ui-test/experimental/action-cards-parity.test.js
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {afterAll,beforeEach,describe,expect,it} from 'vitest';
 import {both,observe,react,translator} from './parity.js';
 import {en,zh} from '../../../app/src/ported/packages/client/ui-action-cards/src/client/locales.ts';
@@ -15,7 +16,7 @@ import SettingsRow from '../../../app/src/action-cards/SettingsRow.svelte';
 import {ActionCardRegistry} from '../../../app/src/action-cards/registry.js';
 import BodyProbe from './action-card-body-probe.svelte';
 
-const O='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-action-cards/src/client/';
+const O=ORIGINAL_ROOT+'/packages/client/ui-action-cards/src/client/';
 const original=await import(/* @vite-ignore */ O+'Card.tsx');
 const {SettingsRow:OSettingsRow}=await import(/* @vite-ignore */ O+'SettingsRow.tsx');
 const {ActionCardRegistry:ORegistry}=await import(/* @vite-ignore */ O+'registry.ts');

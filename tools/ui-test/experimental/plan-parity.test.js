@@ -5,6 +5,7 @@
 // clicks, rerenders, store and projection changes, unmount/remount), each with the spec's own expectations checked on
 // the port's DOM. Each framework gets its own stores (a scenario runs once per framework); hooks are live
 // observable hooks on both sides (`observe`), keyed hooks resolve one source per key.
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {readFileSync} from 'node:fs';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {both,run,click,observe,loadReact} from './experimental-ui-kit.js';
@@ -34,7 +35,7 @@ import {planDefinition} from '../../../app/src/client-modules/packages/client/ui
 import {planAddress,submittedPlan} from '../../../app/src/client-modules/packages/client/ui-plan/src/client/plan.js';
 import {reviewPreviewAddress} from '../../../app/src/client-modules/packages/client/ui-plan/src/client/review-preview.js';
 
-const ORIGINAL='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-plan/src/';
+const ORIGINAL=ORIGINAL_ROOT+'/packages/client/ui-plan/src/';
 afterEach(()=>{document.body.replaceChildren();});
 const same=([expected,actual])=>expect(actual).toEqual(expected);
 /** Run one scenario per framework (each with its own state) and return [expected, actual]. */

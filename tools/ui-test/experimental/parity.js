@@ -2,6 +2,7 @@
 // original install, with its own React copy) and the Svelte port with the same props, then compares normalized DOM
 // (tag tree, attributes, text, ARIA, CSS module local names), including nodes portaled to document.body, after the
 // initial render and after each scripted step.
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {readFileSync,readdirSync} from 'node:fs';
 import {flushSync} from 'svelte';
 import {mountComponent} from '../mount.svelte.js';
@@ -11,7 +12,7 @@ export {createSnapshotStore};
 
 // jsdom has no ResizeObserver; both frameworks' popups observe their size.
 if(typeof globalThis.ResizeObserver==='undefined') globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};
-export const ORIGINAL='/Volumes/Backup/dsh-rust-port-checks/original-841f76d';
+export const ORIGINAL=ORIGINAL_ROOT;
 const REACT_HOME=ORIGINAL+'/packages/client/ui-primitives/node_modules/';
 let loaded;
 export async function react() {
@@ -82,7 +83,7 @@ export function normalize(node) {
 // (ANCHOR_CARRIERS). Values, paths, literal
 // names, other custom properties, URLs and text keep their characters, so they are compared as written.
 const SVELTE_ID_START=900000;
-const ORIGINAL_PACKAGES='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages';
+const ORIGINAL_PACKAGES=ORIGINAL_ROOT+'/packages';
 // A Svelte component that needs several ids derives them from its one $props.id() as `<id>x<n>` (React mints one
 // useId each); a derived id counts as its own generated id.
 const TOKEN=String.raw`(?:_r_[0-9a-z]+_|c9\d{5}(?:x\d+)?)`;

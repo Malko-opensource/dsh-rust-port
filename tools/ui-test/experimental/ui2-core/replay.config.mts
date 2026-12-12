@@ -6,14 +6,15 @@
 // Usage, from the product root:
 //   npx vitest run --config tools/ui-test/experimental/ui2-core/replay.config.mts
 // Type-only contract modules fall back to the carried copies. Set REPLAY_TRACE=1 to print each redirect.
+import { ORIGINAL_ROOT, PORT_ROOT } from '../../../sibling-repos.mjs'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vitest/config'
-import tsconfigPaths from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/vite-tsconfig-paths/dist/index.js'
-import { standardDecoratorPlugin, vitestExecArgv } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/vitest.shared.ts'
+import tsconfigPaths from '../../../../../dsh-rust-port-checks/original-841f76d/node_modules/vite-tsconfig-paths/dist/index.js'
+import { standardDecoratorPlugin, vitestExecArgv } from '../../../../../dsh-rust-port-checks/original-841f76d/vitest.shared.ts'
 
-const ORIG = process.env.DSH_ORIGINAL_ROOT ?? '/Volumes/Backup/dsh-rust-port-checks/original-841f76d'
-const PRODUCT = '/Volumes/Backup/dsh-rust-port/app/src'
+const ORIG = process.env.DSH_ORIGINAL_ROOT ?? ORIGINAL_ROOT
+const PRODUCT = resolve(PORT_ROOT, 'app/src')
 const SRC = resolve(ORIG, 'packages/client/ui-conversation/src/client') + '/'
 const CARRIED = resolve(PRODUCT, 'client-modules/packages/client/ui-conversation/src/client') + '/'
 // [original file under src/client, product file]
@@ -33,7 +34,7 @@ function portOf(file: string): string | undefined {
 
 export default defineConfig({
   root: ORIG,
-  cacheDir: '/Volumes/Backup/dsh-rust-port/node_modules/.vite-replay-ui2-core',
+  cacheDir: resolve(PORT_ROOT, 'node_modules/.vite-replay-ui2-core'),
   plugins: [
     {
       name: 'replay-against-product',
