@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/v4-system-message.mjs
+../../../dsh-rust-port/tools/v4-system-message.mjs

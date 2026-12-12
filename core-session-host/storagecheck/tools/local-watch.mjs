@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/local-watch.mjs
+../../../../dsh-rust-port/tools/local-watch.mjs

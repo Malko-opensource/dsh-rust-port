@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/product-icons.mjs
+../../../dsh-rust-port/tools/product-icons.mjs

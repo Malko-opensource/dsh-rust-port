@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/profile-conditions.mjs
+../../../dsh-rust-port/tools/profile-conditions.mjs

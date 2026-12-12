@@ -1,3 +1,4 @@
+import {ORIGINAL_REPO} from './sibling-repos.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {existsSync,readFileSync} from 'node:fs';
@@ -6,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {ROUTES,OBLIGATIONS,buildContract,contractTarget,extractOriginal,originalSources,portIndex,portStatus,serialize} from './desktop-ipc-contract.mjs';
 
 const root=join(dirname(fileURLToPath(import.meta.url)),'..');
-const original=process.env.DSH_ORIGINAL_REPO??'/Volumes/Backup/atlas-bot/reference/deepseek-harness';
+const original=process.env.DSH_ORIGINAL_REPO??ORIGINAL_REPO;
 const committed=()=>JSON.parse(readFileSync(join(root,contractTarget),'utf8'));
 const synthetic=new Map([
   ['apps/desktop/src/ipc.ts',`export const DESKTOP_IPC = {save: 'x:save', tick: 'x:tick', ping: 'x:ping'} as const`],

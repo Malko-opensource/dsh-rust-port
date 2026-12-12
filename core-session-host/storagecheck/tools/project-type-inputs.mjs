@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/project-type-inputs.mjs
+../../../../dsh-rust-port/tools/project-type-inputs.mjs

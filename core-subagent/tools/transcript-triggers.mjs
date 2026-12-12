@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/transcript-triggers.mjs
+../../../dsh-rust-port/tools/transcript-triggers.mjs

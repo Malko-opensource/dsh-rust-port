@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/sqlite-cold-writer.mjs
+../../../dsh-rust-port/tools/sqlite-cold-writer.mjs

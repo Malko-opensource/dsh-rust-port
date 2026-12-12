@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/public-record-consumers-parity.mjs
+../../../dsh-rust-port/tools/public-record-consumers-parity.mjs

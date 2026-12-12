@@ -9,13 +9,14 @@
 //   node tools/original-replay.mjs prepare            apply the launch switch to the checks copy
 //   node tools/original-replay.mjs run [--port <exe>] [--name <label>] [vitest filters...]
 // Without --port the original runs (baseline). Reports go to inventory/replay/<label>.json.
+import {ORIGINAL_ROOT} from './sibling-repos.mjs';
 import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {root} from './convert.mjs';
 
-export const checksCopy = process.env.DSH_ORIGINAL_COPY ?? '/Volumes/Backup/dsh-rust-port-checks/original-841f76d';
+export const checksCopy = process.env.DSH_ORIGINAL_COPY ?? ORIGINAL_ROOT;
 const marker = '// dsh-rust-port: DSH_PORT_EXECUTABLE switch';
 const edits = [
   {

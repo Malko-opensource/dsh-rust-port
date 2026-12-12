@@ -6,10 +6,11 @@
 use serde_json::Value;
 
 #[allow(dead_code)]
+#[path = "."] // nested #[path]s below are relative to this file's folder
 mod leaf {
-    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/leaf_modules/desktop_entry.rs"]
+    #[path = "../../../../dsh-rust-port/runtime/src/leaf_modules/desktop_entry.rs"]
     pub mod desktop_entry;
-    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/leaf_modules/js_ops.rs"]
+    #[path = "../../../../dsh-rust-port/runtime/src/leaf_modules/js_ops.rs"]
     pub mod js_ops;
 }
 

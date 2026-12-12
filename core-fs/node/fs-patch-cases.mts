@@ -1,8 +1,11 @@
 // Records parsePatch/applyHunks results for the fs-patch spec inputs
 // (packages/fs/fs-patch/tests/{parse,apply}.spec.ts) plus CR-before-heredoc
 // edge cases. Token {{S32000}} stands for 32,000 spaces on both sides.
-import { parsePatch, applyHunks, PatchParseError } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/fs/fs-patch/src/index.ts'
+import { parsePatch, applyHunks, PatchParseError } from '../../original-841f76d/packages/fs/fs-patch/src/index.ts'
 import { writeFileSync } from 'node:fs'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
 const S = ' '.repeat(32_000)
 const expand = (s: string) => s.replaceAll('{{S32000}}', S)
 const patch = (...lines: string[]) => ['*** Begin Patch', ...lines, '*** End Patch'].join('\n')
@@ -76,5 +79,5 @@ for (const [before, body] of applies) {
   out.applies.push({ before, body, result: applyHunks(expand(before), (operation as any).hunks) })
 }
 for (const before of ['', 'a', 'a\n', 'a\n\n']) out.empty.push({ before, result: applyHunks(before, []) })
-writeFileSync('/Volumes/Backup/dsh-rust-port-checks/core-fs/overlay/fs_patch/cases.json', JSON.stringify(out, null, 1).replaceAll(S, '{{S32000}}') + '\n')
+writeFileSync(FACTORY+'/dsh-rust-port-checks/core-fs/overlay/fs_patch/cases.json', JSON.stringify(out, null, 1).replaceAll(S, '{{S32000}}') + '\n')
 console.log(out.parses.length, out.applies.length, out.empty.length)

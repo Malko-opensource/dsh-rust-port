@@ -1,7 +1,8 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Rebuild the symlink farm of the shared runtime with plugins/mod.rs patched to mount fs
 # (and, until it lands in the shared crate, the permissions worker's module by #[path]).
-C=/Volumes/Backup/dsh-rust-port-checks/core-fs; R=/Volumes/Backup/dsh-rust-port
+C=$DSH_FACTORY/dsh-rust-port-checks/core-fs; R=$DSH_FACTORY/dsh-rust-port
 for e in $R/runtime/*; do n=$(basename $e); [ "$n" = src -o "$n" = target -o "$n" = Cargo.toml -o "$n" = Cargo.lock ] && continue; ln -sfn $e $C/runtime/$n; done
 for e in $R/runtime/src/*; do n=$(basename $e); [ "$n" = plugins -o -d "$C/overlay/$n" ] && continue; ln -sfn $e $C/runtime/src/$n; done
 # Overlaid modules (read_tool: native.rs needs plugins::fs, unregistered in the shared tree;

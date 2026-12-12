@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-user-data.mjs
+../../../dsh-rust-port/tools/desktop-user-data.mjs

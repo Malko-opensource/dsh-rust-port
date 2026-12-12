@@ -2,6 +2,7 @@
 // original React components: identical props, normalized DOM compared after render and after replaying the
 // interactions of the original package's own client tests.
 // Run: npx vitest run --config tools/ui-test/experimental/vitest.config.mjs tools/ui-test/experimental/client-ui-forge-remaining.test.js
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {controlRendering} from './rendering-clock.js';
 import {both,childSlots,createSnapshotStore,observe,translator} from './parity.js';
@@ -373,7 +374,7 @@ describe('SubmitReview',()=>{
 });
 
 describe('HostSettings',()=>{
-  const stub=()=>import(/* @vite-ignore */'/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/index.ts');
+  const stub=()=>import(/* @vite-ignore */ORIGINAL_ROOT+'/packages/test-support/client-runtime/src/index.ts');
   const COMMAND='glab auth login --hostname gitlab.example.com';
   async function hosts(options,steps=[]) {
     const {stubConfigForm}=await stub();
@@ -755,7 +756,7 @@ describe('EnvironmentRows',()=>{
   let cf,cm;
   beforeEach(async()=>{
     cf=await originals[O+'tests/client-fixtures.client.ts']();
-    cm=await import(/* @vite-ignore */'/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/context-menu.ts');
+    cm=await import(/* @vite-ignore */ORIGINAL_ROOT+'/packages/test-support/client-runtime/src/context-menu.ts');
   });
   afterEach(()=>{Reflect.deleteProperty(document,'visibilityState');});
   const kit=childSlots('forgePanel',{},['contextMenu.button']);

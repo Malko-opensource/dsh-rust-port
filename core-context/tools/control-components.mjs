@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/control-components.mjs
+../../../dsh-rust-port/tools/control-components.mjs

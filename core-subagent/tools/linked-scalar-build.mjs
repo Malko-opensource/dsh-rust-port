@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/linked-scalar-build.mjs
+../../../dsh-rust-port/tools/linked-scalar-build.mjs

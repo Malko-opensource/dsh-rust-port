@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-update-schedule.mjs
+../../../dsh-rust-port/tools/desktop-update-schedule.mjs

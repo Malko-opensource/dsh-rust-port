@@ -6,7 +6,7 @@
 // Run: node --import <original>/node_modules/tsx/dist/esm/index.mjs --import ./storage-error-hook.mjs storage-boundary-check.mjs
 import { createRequire } from 'node:module'
 import { isDeepStrictEqual } from 'node:util'
-import * as original from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/storage/storage-json/src/format.ts'
+import * as original from '../../original-841f76d/packages/storage/storage-json/src/format.ts'
 const port = createRequire(import.meta.url)('./index.cjs')
 const outcome = f => { try { return { ok: f() } } catch (e) { return { error: `${e.name}: ${e.message}`, code: e.code } } }
 let total = 0, failed = 0

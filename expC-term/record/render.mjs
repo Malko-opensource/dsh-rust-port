@@ -1,6 +1,6 @@
 // Records tool-terminal's render.ts over a generated grid (Node 24.22.3, --experimental-transform-types).
 import { writeFileSync } from 'node:fs'
-import * as r from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/tool-terminal/src/render.ts'
+import * as r from '../../original-841f76d/packages/experimental/tool-terminal/src/render.ts'
 const texts = ['', 'a', 'hello world', 'line1\nline2\n', '한국어 출력입니다', '😀 emoji 👨‍👩‍👧 family', 'é́ combining', 'x'.repeat(40), '가'.repeat(30), 'tail\n', '\n', 'mixed 한글 and ascii\nsecond 줄\n']
 const sizes = [1, 2, 3, 5, 8, 13, 19, 20, 21, 25, 30, 40, 64, 100, 1000]
 const statuses = [{ kind: 'running' }, { kind: 'exited', exitCode: 0, signal: null }, { kind: 'exited', exitCode: null, signal: 'SIGKILL' }, { kind: 'exited', exitCode: 137, signal: 'SIGTERM' }]

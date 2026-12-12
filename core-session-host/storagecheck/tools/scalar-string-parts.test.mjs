@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/scalar-string-parts.test.mjs
+../../../../dsh-rust-port/tools/scalar-string-parts.test.mjs

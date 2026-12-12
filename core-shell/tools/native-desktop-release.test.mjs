@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-desktop-release.test.mjs
+../../../dsh-rust-port/tools/native-desktop-release.test.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/tsx-projections-private-calls.mjs
+../../../../dsh-rust-port/tools/tsx-projections-private-calls.mjs

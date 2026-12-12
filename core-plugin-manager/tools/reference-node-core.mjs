@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-node-core.mjs
+../../../dsh-rust-port/tools/reference-node-core.mjs

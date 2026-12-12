@@ -4,8 +4,11 @@ import {existsSync,readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {join,resolve,sep} from 'node:path';
 import base from '../vitest.config.mjs';
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
 
-export const ORIGINAL=resolve(process.env.DSH_ORIGINAL_ROOT ?? '/Volumes/Backup/dsh-rust-port-checks/original-841f76d');
+export const ORIGINAL=resolve(process.env.DSH_ORIGINAL_ROOT ?? FACTORY+'/dsh-rust-port-checks/original-841f76d');
 const tsconfig=JSON.parse(readFileSync(ORIGINAL+'/tsconfig.base.json','utf8').replace(/^\s*\/\/.*$/gm,''));
 const paths=tsconfig.compilerOptions.paths;
 const exact=new Map(),wildcard=[];

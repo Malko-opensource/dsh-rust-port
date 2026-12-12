@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-configuration-prompt.mjs
+../../../../dsh-rust-port/tools/desktop-configuration-prompt.mjs

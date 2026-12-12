@@ -12,7 +12,7 @@ struct Dir {
 fn dir() -> Dir {
     let temp = tempfile::Builder::new()
         .prefix("fs-local-")
-        .tempdir_in("/Volumes/Backup/dsh-rust-port-checks/core-fs")
+        .tempdir_in(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../core-fs"))
         .unwrap();
     let path = dunce::canonicalize(temp.path()).unwrap().to_string_lossy().into_owned();
     let fs = LocalFileSystem::new(LocalConfig::parse(&json!({"cwd": path})).unwrap());
@@ -61,7 +61,7 @@ fn config_rejects_an_invalid_diff_basis() {
 #[test]
 fn resolves_against_the_call_cwd_and_ignores_it_for_absolute_paths() {
     let d = dir();
-    let other = tempfile::Builder::new().prefix("fs-other-").tempdir_in("/Volumes/Backup/dsh-rust-port-checks/core-fs").unwrap();
+    let other = tempfile::Builder::new().prefix("fs-other-").tempdir_in(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../core-fs")).unwrap();
     let other_path = dunce::canonicalize(other.path()).unwrap().to_string_lossy().into_owned();
     std::fs::write(format!("{other_path}/x.txt"), "in other").unwrap();
     let via = d.fs.resolve("x.txt", Some(&other_path), None).unwrap();

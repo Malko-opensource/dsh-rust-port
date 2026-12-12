@@ -1,4 +1,7 @@
-const O='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/';
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const O=FACTORY+'/dsh-rust-port-checks/original-841f76d/packages/';
 const P = await import(O+'spill/spill-policy/lib/index.js');
 const R = await import(O+'spill/spill-policy/src/retention.ts').catch(e=>null);
 function run(cap, content, opts={}) {

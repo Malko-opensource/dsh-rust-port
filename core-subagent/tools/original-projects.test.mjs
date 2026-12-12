@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/original-projects.test.mjs
+../../../dsh-rust-port/tools/original-projects.test.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/runtime/src/sqlite_storage_contract.rs
+../../../../dsh-rust-port/runtime/src/sqlite_storage_contract.rs

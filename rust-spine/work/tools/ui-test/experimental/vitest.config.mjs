@@ -1,10 +1,11 @@
 // Parity tests of the experimental client UI ports. Extends the shared UI test config with this folder's tests and
 // resolves the original's workspace package names (tsconfig.base.json paths) for files inside the original checkout.
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {readFileSync} from 'node:fs';
 import {join,resolve,sep} from 'node:path';
 import base from '../vitest.config.mjs';
 
-export const ORIGINAL='/Volumes/Backup/dsh-rust-port-checks/original-841f76d';
+export const ORIGINAL=ORIGINAL_ROOT;
 const tsconfig=JSON.parse(readFileSync(ORIGINAL+'/tsconfig.base.json','utf8').replace(/^\s*\/\/.*$/gm,''));
 const paths=tsconfig.compilerOptions.paths;
 const exact=new Map(),wildcard=[];

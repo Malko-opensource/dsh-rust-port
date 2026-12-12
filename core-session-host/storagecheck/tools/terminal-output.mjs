@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/terminal-output.mjs
+../../../../dsh-rust-port/tools/terminal-output.mjs

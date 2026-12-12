@@ -1,7 +1,8 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 set -e
-S=/Volumes/Backup/dsh-rust-port-checks/core-mcp/runtime/src/plugins
-O=/Volumes/Backup/dsh-rust-port-checks/core-mcp/mutate2/orig2
+S=$DSH_FACTORY/dsh-rust-port-checks/core-mcp/runtime/src/plugins
+O=$DSH_FACTORY/dsh-rust-port-checks/core-mcp/mutate2/orig2
 FILES="mcp/wire/stdio.rs mcp/wire/http.rs"
 if [ "$1" = restore ]; then
   for f in $FILES; do cp "$O/$(echo $f | tr / _)" "$S/$f"; cmp "$O/$(echo $f | tr / _)" "$S/$f"; done; echo restored; exit 0

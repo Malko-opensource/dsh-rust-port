@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/shortcut-contract.mjs
+../../../../dsh-rust-port/tools/shortcut-contract.mjs

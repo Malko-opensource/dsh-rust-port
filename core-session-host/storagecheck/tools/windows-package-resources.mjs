@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/windows-package-resources.mjs
+../../../../dsh-rust-port/tools/windows-package-resources.mjs

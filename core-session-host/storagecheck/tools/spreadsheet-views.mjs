@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/spreadsheet-views.mjs
+../../../../dsh-rust-port/tools/spreadsheet-views.mjs

@@ -1,4 +1,4 @@
-import { BrowserMcpConfig, validateBrowserMcpConfig } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/browser-use-runtime/src/mcp.ts'
+import { BrowserMcpConfig, validateBrowserMcpConfig } from '../../original-841f76d/packages/experimental/browser-use-runtime/src/mcp.ts'
 const cases: unknown[] = [
   { mode: 'launch' }, { mode: 'launch', headless: false, executablePath: '/x', toolCallTimeoutMs: 5, extra: 1 },
   { mode: 'launch', executablePath: '  ' }, { mode: 'launch', toolCallTimeoutMs: 0 }, { mode: 'launch', toolCallTimeoutMs: 0.5 },

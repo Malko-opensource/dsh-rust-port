@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-host-types.mjs
+../../../../dsh-rust-port/tools/native-host-types.mjs

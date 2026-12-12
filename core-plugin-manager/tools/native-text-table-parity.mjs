@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-text-table-parity.mjs
+../../../dsh-rust-port/tools/native-text-table-parity.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-update-download.test.mjs
+../../../../dsh-rust-port/tools/desktop-update-download.test.mjs

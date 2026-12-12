@@ -5,11 +5,11 @@ use napi_derive::napi;
 
 pub mod js;
 pub mod port;
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/file_address.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/file_address.rs"]
 #[allow(dead_code, clippy::all)]
 #[rustfmt::skip]
 pub mod file_address;
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/file_address_contract.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/file_address_contract.rs"]
 #[rustfmt::skip]
 pub mod file_address_contract;
 /// The generated `FileAddress` record \`file_address\` builds, reduced to its fields.

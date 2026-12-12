@@ -1,6 +1,12 @@
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 """apply: back up and apply every mutation; restore: put the originals back and verify byte for byte."""
 import sys, shutil, filecmp, os
-R='/Volumes/Backup/dsh-rust-port-checks/expC-term/runtime/src/plugins/'
+R=f'{FACTORY}/dsh-rust-port-checks/expC-term/runtime/src/plugins/'
 M=[
  ('M1 emulator width', 'terminal_controller/emulator/unicode.rs', None, None),
  ('M2 typed takeover', 'terminal_controller/terminal.rs', 'let take = typed == Some(true) && state.info.control == TerminalParty::Agent;', 'let take = false && typed == Some(true) && state.info.control == TerminalParty::Agent;'),

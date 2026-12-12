@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/record-key-guards.mjs
+../../../dsh-rust-port/tools/record-key-guards.mjs

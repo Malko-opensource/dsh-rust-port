@@ -3,10 +3,13 @@
 import {createRequire} from 'node:module';
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {dirname, relative, resolve} from 'node:path';
-const ORIG = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d';
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const ORIG = FACTORY+'/dsh-rust-port-checks/original-841f76d';
 const ts = createRequire(ORIG + '/package.json')('typescript');
 const SRC = ORIG + '/packages/client/ui-conversation/src/client/';
-const APP = '/Volumes/Backup/dsh-rust-port/app/src/';
+const APP = FACTORY+'/dsh-rust-port/app/src/';
 const OUT = APP + 'composer/input/';
 const CM = APP + 'client-modules/packages/client/ui-conversation/src/client/';
 const PORTED = APP + 'ported/packages/client/ui-conversation/src/client/';

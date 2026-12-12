@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/linked-scalar-records.mjs
+../../../dsh-rust-port/tools/linked-scalar-records.mjs

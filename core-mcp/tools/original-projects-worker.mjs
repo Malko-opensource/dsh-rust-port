@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/original-projects-worker.mjs
+../../../dsh-rust-port/tools/original-projects-worker.mjs

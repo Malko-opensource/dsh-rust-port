@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/update_channel.rs
+../../../../dsh-rust-port/desktop/src/update_channel.rs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/package-display-text.mjs
+../../../dsh-rust-port/tools/package-display-text.mjs

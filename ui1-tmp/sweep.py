@@ -1,6 +1,12 @@
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 import os, re, json, subprocess, sys
-O='/Volumes/Backup/dsh-rust-port-checks/original-841f76d'
-P='/Volumes/Backup/dsh-rust-port'
+O=f'{FACTORY}/dsh-rust-port-checks/original-841f76d'
+P=f'{FACTORY}/dsh-rust-port'
 pkgs="""ui-schedule ui-plugin-manager ui-tool remote-connection ui-deliverables ui-agent-preset ui-plugin-market ui-commands ui-input-trigger ui-model-selection ui-open-in-app ui-settings-web-search ui-session-panel ui-permission-presets ui-message-feedback ui-jobs ui-connector-account ui-workflow-run ui-secret-mask ui-agent-team ui-shortcuts ui-reference ui-goal ui-plan ui-session-status ui-session ui-approval ui-skill ui-creation-recommendations ui-plugin-recommendations ui-action-cards ui-brand-official ui-file-actions ui-settings-shell ui-settings-agent-loop ui-settings-session-log""".split()
 web=open(O+'/packages/bundle/web-app/cordis.patch.yml').read()
 sdk=open(O+'/packages/bundle/sdk-app/cordis.patch.yml').read()

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-byte-guards.mjs
+../../../dsh-rust-port/tools/native-byte-guards.mjs

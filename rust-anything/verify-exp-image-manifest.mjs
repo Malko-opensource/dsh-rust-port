@@ -4,9 +4,12 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
 
 const root = fileURLToPath(new URL('.', import.meta.url))
-const runtime = '/Volumes/Backup/dsh-rust-port/runtime/src'
+const runtime = FACTORY+'/dsh-rust-port/runtime/src'
 const crate = join(root, 'exp-webworker-runtime-image-manifest')
 const scalar = readFileSync(join(runtime, 'scalar_ops.rs'), 'utf8')
 const numberText = scalar.slice(scalar.indexOf('/// Use the JSON formatter'), scalar.indexOf('pub fn utf8_byte_length('))

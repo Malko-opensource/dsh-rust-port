@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-gateway-frames.mjs
+../../../../dsh-rust-port/tools/reference-gateway-frames.mjs

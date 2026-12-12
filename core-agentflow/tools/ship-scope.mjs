@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/ship-scope.mjs
+../../../dsh-rust-port/tools/ship-scope.mjs

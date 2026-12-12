@@ -4,8 +4,9 @@
 #![forbid(unsafe_code)]
 
 #[allow(dead_code)]
+#[path = "."] // nested #[path]s below are relative to this file's folder
 mod leaf {
-    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/leaf_modules/storage_hub.rs"]
+    #[path = "../../../../dsh-rust-port/runtime/src/leaf_modules/storage_hub.rs"]
     pub mod storage_hub;
 }
 

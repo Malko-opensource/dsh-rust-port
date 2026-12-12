@@ -13,7 +13,11 @@ use std::collections::VecDeque;
 use std::sync::atomic::AtomicUsize;
 use std::time::Duration;
 
-const CHECKS: &str = "/Volumes/Backup/dsh-rust-port-checks/core-sdk-server";
+// The worker check area next to this repository (dsh-rust-port-checks is a sibling of dsh-rust-port).
+const CHECKS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../dsh-rust-port-checks/core-sdk-server"
+);
 
 #[derive(Clone)]
 enum Reply {
@@ -74,11 +78,10 @@ struct Harness {
 }
 
 fn temp_dir() -> tempfile::TempDir {
-    let base = if std::path::Path::new(CHECKS).is_dir() {
-        CHECKS.into()
-    } else {
-        std::env::temp_dir()
-    };
+    let base = std::fs::canonicalize(CHECKS)
+        .ok()
+        .filter(|dir| dir.is_dir())
+        .unwrap_or_else(std::env::temp_dir);
     tempfile::Builder::new()
         .prefix("sdk-server-test-")
         .tempdir_in(base)

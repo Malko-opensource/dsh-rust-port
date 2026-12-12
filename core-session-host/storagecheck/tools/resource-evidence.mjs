@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/resource-evidence.mjs
+../../../../dsh-rust-port/tools/resource-evidence.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/wire-structure.mjs
+../../../dsh-rust-port/tools/wire-structure.mjs

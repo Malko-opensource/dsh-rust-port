@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/shell_protocol.rs
+../../../../dsh-rust-port/desktop/src/shell_protocol.rs

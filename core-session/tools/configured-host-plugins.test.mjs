@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/configured-host-plugins.test.mjs
+../../../dsh-rust-port/tools/configured-host-plugins.test.mjs

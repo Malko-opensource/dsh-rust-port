@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-feed.test.mjs
+../../../dsh-rust-port/tools/desktop-feed.test.mjs

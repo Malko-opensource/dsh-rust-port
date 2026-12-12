@@ -4,9 +4,9 @@
 #![allow(dead_code)]
 use serde_json::Value;
 
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/liveshare_protocol/js_date.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/experimental/liveshare_protocol/js_date.rs"]
 mod js_date;
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/liveshare_protocol/tunnel_protocol.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/experimental/liveshare_protocol/tunnel_protocol.rs"]
 mod tunnel_protocol;
 
 // Sliced from the product's `scalar_ops.rs` by the verify script.

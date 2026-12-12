@@ -1,6 +1,12 @@
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 """expc2 fixes: apply / restore, verified byte for byte."""
 import sys, shutil, filecmp, os
-R='/Volumes/Backup/dsh-rust-port-checks/expC-term/runtime/src/'
+R=f'{FACTORY}/dsh-rust-port-checks/expC-term/runtime/src/'
 M=[
  ('D1 PWD', 'plugins/subprocess_terminal.rs', '        env.push(("PWD".into(), cwd_text.clone()));\n', ''),
  ('D2 CPR column', 'plugins/terminal_controller/emulator/input.rs', '                    let (x, y) = (self.buf().x + 1, self.buf().y + 1);\n                    self.reply(format!("\\x1b[{y};{x}R"));', '                    let (x, y) = (self.buf().x + 2, self.buf().y + 1);\n                    self.reply(format!("\\x1b[{y};{x}R"));'),

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/product-json-inputs.mjs
+../../../../dsh-rust-port/tools/product-json-inputs.mjs

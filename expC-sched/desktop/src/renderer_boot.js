@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/renderer_boot.js
+../../../../dsh-rust-port/desktop/src/renderer_boot.js

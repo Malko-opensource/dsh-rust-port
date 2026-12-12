@@ -1,7 +1,13 @@
 # Insert env-gated mutants (SHELL_MUTANT=n) into the shell sources; restore.py undoes it.
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 import os, shutil, sys
-D='/Volumes/Backup/dsh-rust-port-checks/core-shell/runtime/src/plugins/shell/'
-B='/Volumes/Backup/dsh-rust-port-checks/core-shell/mutation/backup/'
+D=f'{FACTORY}/dsh-rust-port-checks/core-shell/runtime/src/plugins/shell/'
+B=f'{FACTORY}/dsh-rust-port-checks/core-shell/mutation/backup/'
 os.makedirs(B, exist_ok=True)
 edits = {
  'mod.rs': [('pub mod shell;\n', 'pub mod shell;\n#[cfg(test)]\npub(crate) fn mutant(n: &str) -> bool { std::env::var("SHELL_MUTANT").as_deref() == Ok(n) }\n#[cfg(not(test))]\npub(crate) fn mutant(_: &str) -> bool { false }\n')],

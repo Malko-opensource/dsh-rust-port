@@ -60,10 +60,10 @@ pub mod scalar_ops {
 }
 
 #[rustfmt::skip]
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/webworker_runtime/image_layout.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/experimental/webworker_runtime/image_layout.rs"]
 pub mod image_layout;
 #[rustfmt::skip]
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/webworker_runtime/image_manifest.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/experimental/webworker_runtime/image_manifest.rs"]
 pub mod image_manifest;
 
 /// Port of `parseImageManifest` (`src/image-manifest.ts:68`).

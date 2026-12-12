@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/office-profile.mjs
+../../../../dsh-rust-port/tools/office-profile.mjs

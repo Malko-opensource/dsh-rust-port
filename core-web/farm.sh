@@ -1,7 +1,8 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Symlink farm of the shared runtime. Real files: plugins/web/ (this worker's),
 # plugins/mod.rs (copied, patched to mount `web`), Cargo.toml (+ html5ever, approved for this check crate).
-C=/Volumes/Backup/dsh-rust-port-checks/core-web; R=/Volumes/Backup/dsh-rust-port
+C=$DSH_FACTORY/dsh-rust-port-checks/core-web; R=$DSH_FACTORY/dsh-rust-port
 mkdir -p $C/runtime/src/plugins $C/runtime/src/experimental
 for e in $R/runtime/*; do n=$(basename $e); [ "$n" = src -o "$n" = target -o "$n" = Cargo.toml -o "$n" = Cargo.lock ] && continue; ln -sfn $e $C/runtime/$n; done
 for e in $R/runtime/src/*; do n=$(basename $e); [ "$n" = plugins -o "$n" = experimental ] && continue; ln -sfn $e $C/runtime/src/$n; done

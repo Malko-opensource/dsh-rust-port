@@ -1,9 +1,9 @@
 #![allow(non_snake_case)]
-#[path = "/Volumes/Backup/dsh-rust-port/first-pass/65b2559849146af73ff6a3c9f16e115221fcd010af222375196a826b20585985/runtime/packages/fs/fs-local/src/win32.ts/functions.rs"] mod fsErrnoCode;
-#[path = "/Volumes/Backup/dsh-rust-port/first-pass/65b2559849146af73ff6a3c9f16e115221fcd010af222375196a826b20585985/runtime/packages/session/session-persistence-jsonl/src/win32.ts/functions.rs"] mod jsonlErrnoCode;
-#[path = "/Volumes/Backup/dsh-rust-port/first-pass/65b2559849146af73ff6a3c9f16e115221fcd010af222375196a826b20585985/runtime/packages/experimental/hook-protocol/src/merge.ts/functions.rs"] mod decisionForRank;
-#[path = "/Volumes/Backup/dsh-rust-port/first-pass/65b2559849146af73ff6a3c9f16e115221fcd010af222375196a826b20585985/runtime/packages/session/session-persistence-sqlite/src/win32.ts/functions.rs"] mod sqliteErrnoCode;
-#[path = "/Volumes/Backup/dsh-rust-port/first-pass/65b2559849146af73ff6a3c9f16e115221fcd010af222375196a826b20585985/runtime/packages/subagent/subagent-claude-code/src/run.ts/functions.rs"] mod sdkFailureCategory;
+#[path = "../../../dsh-rust-port/first-pass/65b2559849146af73ff6a3c9f16e115221fcd010af222375196a826b20585985/runtime/packages/fs/fs-local/src/win32.ts/functions.rs"] mod fsErrnoCode;
+#[path = "../../../dsh-rust-port/first-pass/65b2559849146af73ff6a3c9f16e115221fcd010af222375196a826b20585985/runtime/packages/session/session-persistence-jsonl/src/win32.ts/functions.rs"] mod jsonlErrnoCode;
+#[path = "../../../dsh-rust-port/first-pass/65b2559849146af73ff6a3c9f16e115221fcd010af222375196a826b20585985/runtime/packages/experimental/hook-protocol/src/merge.ts/functions.rs"] mod decisionForRank;
+#[path = "../../../dsh-rust-port/first-pass/65b2559849146af73ff6a3c9f16e115221fcd010af222375196a826b20585985/runtime/packages/session/session-persistence-sqlite/src/win32.ts/functions.rs"] mod sqliteErrnoCode;
+#[path = "../../../dsh-rust-port/first-pass/65b2559849146af73ff6a3c9f16e115221fcd010af222375196a826b20585985/runtime/packages/subagent/subagent-claude-code/src/run.ts/functions.rs"] mod sdkFailureCategory;
 
 fn main() {
     use std::io::Read;

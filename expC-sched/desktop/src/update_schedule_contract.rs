@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/update_schedule_contract.rs
+../../../../dsh-rust-port/desktop/src/update_schedule_contract.rs

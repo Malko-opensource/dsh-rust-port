@@ -5,8 +5,9 @@
 
 #![forbid(unsafe_code)]
 
+#[path = "."] // nested #[path]s below are relative to this file's folder
 mod leaf {
-    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/leaf_modules/native_file_applications.rs"]
+    #[path = "../../../../dsh-rust-port/runtime/src/leaf_modules/native_file_applications.rs"]
     pub mod native_file_applications;
 }
 

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-browser-guests.mjs
+../../../../dsh-rust-port/tools/reference-browser-guests.mjs

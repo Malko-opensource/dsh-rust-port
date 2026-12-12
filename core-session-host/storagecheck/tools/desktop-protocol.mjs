@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-protocol.mjs
+../../../../dsh-rust-port/tools/desktop-protocol.mjs

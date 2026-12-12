@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/browser-style-owners.mjs
+../../../../dsh-rust-port/tools/browser-style-owners.mjs

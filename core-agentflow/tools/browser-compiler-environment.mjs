@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/browser-compiler-environment.mjs
+../../../dsh-rust-port/tools/browser-compiler-environment.mjs

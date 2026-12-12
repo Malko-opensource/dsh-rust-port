@@ -1,7 +1,8 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Symlink farm of the shared runtime. Real files: sdk_cli/server.rs and sdk_cli/server/ (this worker's),
 # plugins/mod.rs (patched to mount fs + session + permissions, as core-session's farm does).
-C=/Volumes/Backup/dsh-rust-port-checks/core-sdk-server; R=/Volumes/Backup/dsh-rust-port
+C=$DSH_FACTORY/dsh-rust-port-checks/core-sdk-server; R=$DSH_FACTORY/dsh-rust-port
 for e in $R/runtime/*; do n=$(basename $e); [ "$n" = src -o "$n" = target -o "$n" = Cargo.toml -o "$n" = Cargo.lock ] && continue; ln -sfn $e $C/runtime/$n; done
 for e in $R/runtime/src/*; do n=$(basename $e); [ "$n" = plugins -o "$n" = experimental -o "$n" = sdk_cli ] && continue; ln -sfn $e $C/runtime/src/$n; done
 for e in $R/runtime/src/plugins/*; do n=$(basename $e); [ "$n" = mod.rs ] && continue; ln -sfn $e $C/runtime/src/plugins/$n; done

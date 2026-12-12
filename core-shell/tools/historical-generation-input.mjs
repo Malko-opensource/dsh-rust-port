@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/historical-generation-input.mjs
+../../../dsh-rust-port/tools/historical-generation-input.mjs

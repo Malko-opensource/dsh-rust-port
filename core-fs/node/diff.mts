@@ -1,4 +1,4 @@
-import { computeHunkDiffs } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/fs/tool-fs/src/diff.ts'
+import { computeHunkDiffs } from '../../original-841f76d/packages/fs/tool-fs/src/diff.ts'
 const cases: [string, string][] = [
   ['a\nb\nc\n', 'a\nB\nc\n'],
   ['', 'x\n'],

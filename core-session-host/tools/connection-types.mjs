@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/connection-types.mjs
+../../../dsh-rust-port/tools/connection-types.mjs

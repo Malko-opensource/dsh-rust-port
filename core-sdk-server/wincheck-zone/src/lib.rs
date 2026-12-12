@@ -1,5 +1,6 @@
-pub mod experimental { pub mod liveshare_protocol {
-    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/liveshare_protocol/js_date.rs"]
+#[path = "."] // nested #[path]s below are relative to this file's folder
+pub mod experimental { #[path = "."] pub mod liveshare_protocol {
+    #[path = "../../../../dsh-rust-port/runtime/src/experimental/liveshare_protocol/js_date.rs"]
     pub mod js_date;
 } }
 // Copied verbatim from sdk_cli/server.rs (cfg(windows) branch).

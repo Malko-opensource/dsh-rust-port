@@ -21,7 +21,7 @@ pub mod fs;
 pub mod attachments;
 pub mod agentflow;
 pub mod spill;
-#[path = "/Volumes/Backup/dsh-rust-port-checks/core-shell/runtime/src/plugins/shell/mod.rs"]
+#[path = "../../../../core-shell/runtime/src/plugins/shell/mod.rs"]
 pub mod shell;
 pub mod permissions;
 pub mod session;

@@ -1,4 +1,7 @@
-const base = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const base = FACTORY+'/dsh-rust-port-checks/original-841f76d/packages'
 const sub = await import(base + '/subagent/subagent/lib/index.js')
 const agent = await import(base + '/core/agent/lib/index.js')
 const out = {}

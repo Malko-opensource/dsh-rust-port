@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/operation-journal.test.mjs
+../../../dsh-rust-port/tools/operation-journal.test.mjs

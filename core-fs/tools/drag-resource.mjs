@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/drag-resource.mjs
+../../../dsh-rust-port/tools/drag-resource.mjs

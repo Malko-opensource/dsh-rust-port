@@ -1,6 +1,9 @@
 import {readFileSync, writeFileSync} from 'node:fs';
-const map = JSON.parse(readFileSync('/Volumes/Backup/dsh-rust-port/tools/adapter-map.json', 'utf8'));
-const out = '/Volumes/Backup/dsh-rust-port-checks/integrator/proposals/shell-adapter-map.json';
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const map = JSON.parse(readFileSync(FACTORY+'/dsh-rust-port/tools/adapter-map.json', 'utf8'));
+const out = FACTORY+'/dsh-rust-port-checks/integrator/proposals/shell-adapter-map.json';
 const REMAINING = 'Remaining shell IPC (desktop/ipc-contract.json): 9 missing channels (windows-menu, shared-texture x3, dsh-platform x5) and 7 partial (file-save, clipboard-image-read, shortcuts-input, welcome start/cancel/copy-link/take-notice).';
 const DIFFERENCES = 'Accepted differences from Electron: the shell trusts a page-readable per-document id re-read from the live top document instead of the sending frame; navigation does not dismiss an open save-as picker (its late result is ignored); navigation can land between the last liveness check and the final rename or settings write.';
 const UNCOMPILED = 'Windows-only paths (handle rename/delete, share mode, DWM caption, NavigationStarting cancellation) are source-reviewed but not compiled.';

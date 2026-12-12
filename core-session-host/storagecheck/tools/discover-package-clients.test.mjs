@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/discover-package-clients.test.mjs
+../../../../dsh-rust-port/tools/discover-package-clients.test.mjs

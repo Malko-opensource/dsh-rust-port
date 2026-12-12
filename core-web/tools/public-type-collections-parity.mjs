@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/public-type-collections-parity.mjs
+../../../dsh-rust-port/tools/public-type-collections-parity.mjs

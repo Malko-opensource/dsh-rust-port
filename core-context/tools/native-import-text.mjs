@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-import-text.mjs
+../../../dsh-rust-port/tools/native-import-text.mjs

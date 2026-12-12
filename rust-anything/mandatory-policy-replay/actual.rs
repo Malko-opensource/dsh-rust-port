@@ -1,6 +1,6 @@
 
 #[allow(dead_code)]
-#[path = "/Volumes/Backup/dsh-rust-port/desktop/src/mandatory_policy_contract.rs"]
+#[path = "../../../dsh-rust-port/desktop/src/mandatory_policy_contract.rs"]
 mod policy;
 
 fn main() {

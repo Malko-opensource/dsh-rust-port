@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-path-expressions-proof.mjs
+../../../dsh-rust-port/tools/native-path-expressions-proof.mjs

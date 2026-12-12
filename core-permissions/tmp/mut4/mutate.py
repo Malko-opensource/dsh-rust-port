@@ -1,6 +1,12 @@
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../../../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 import sys, shutil, os, re
-root='/Volumes/Backup/dsh-rust-port-checks/core-permissions/runtime/src/plugins/permissions/'
-bak='/Volumes/Backup/dsh-rust-port-checks/core-permissions/tmp/mut4/orig/'
+root=f'{FACTORY}/dsh-rust-port-checks/core-permissions/runtime/src/plugins/permissions/'
+bak=f'{FACTORY}/dsh-rust-port-checks/core-permissions/tmp/mut4/orig/'
 files=['user_questions/timed_wait.rs','user_questions/mod.rs','sandbox_local/mod.rs','sandbox.rs','permission_presets.rs']
 M=[
  ('user_questions/timed_wait.rs',"self.watcher = Some(wait.watch_release(claim, &self.signal));","let _ = &self.watcher;"),

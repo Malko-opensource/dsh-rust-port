@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-main-failure.mjs
+../../../dsh-rust-port/tools/desktop-main-failure.mjs

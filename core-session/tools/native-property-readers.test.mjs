@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-property-readers.test.mjs
+../../../dsh-rust-port/tools/native-property-readers.test.mjs

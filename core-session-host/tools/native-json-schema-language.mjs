@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-json-schema-language.mjs
+../../../dsh-rust-port/tools/native-json-schema-language.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/product-view-mounts.test.mjs
+../../../dsh-rust-port/tools/product-view-mounts.test.mjs

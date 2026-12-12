@@ -1,5 +1,6 @@
 // Parity: original timeline client views (React) vs the Svelte port in app/src/experimental/timeline.
 // Replays the original package's progress/card/dock client specs where they render without a live slot host.
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {both,click,fixed,keydown,observe,store} from './experimental-ui-kit.js';
 import {t,task,toggleDetails,stubHoverApis,comparable} from './timeline-helpers.js';
@@ -378,7 +379,7 @@ it('register.js settings save maps periods to interval and rollup factors like t
 import {TreeTransfer as OTreeTransfer} from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/timeline/src/client/TreeTransfer.tsx';
 import TreeTransfer from '../../../app/src/experimental/timeline/TreeTransfer.svelte';
 import {readFileSync} from 'node:fs';
-const checkpointText=readFileSync('/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/timeline/tests/checkpoint.timeline.json','utf8');
+const checkpointText=readFileSync(ORIGINAL_ROOT+'/packages/experimental/timeline/tests/checkpoint.timeline.json','utf8');
 
 const chooseFile=(name,content,size)=>async({query,dispatch,framework})=>{
   const file=new File([content],name,{type:'application/json'});

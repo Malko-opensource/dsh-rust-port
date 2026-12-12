@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-path-calls-reference.mjs
+../../../dsh-rust-port/tools/native-path-calls-reference.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/browser_guest_contract.rs
+../../../../dsh-rust-port/desktop/src/browser_guest_contract.rs

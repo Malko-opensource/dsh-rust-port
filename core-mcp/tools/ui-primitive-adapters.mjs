@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/ui-primitive-adapters.mjs
+../../../dsh-rust-port/tools/ui-primitive-adapters.mjs

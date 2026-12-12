@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/file-glyphs.mjs
+../../../../dsh-rust-port/tools/file-glyphs.mjs

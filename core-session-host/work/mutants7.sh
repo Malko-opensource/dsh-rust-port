@@ -1,6 +1,7 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Mutation batch for the Grok sesshost3 fixes.
-M=/Volumes/Backup/dsh-rust-port-checks/core-session-host/mutate.sh
+M=$DSH_FACTORY/dsh-rust-port-checks/core-session-host/mutate.sh
 O=../overrides/runtime/src
 sh $M control.rs 's/\.take\(first_queued\.unwrap_or\(usize::MAX\)\)/.take(usize::MAX)/' plugins::session_host
 sh $M control.rs 's/if created \{/if false {/' plugins::session_host

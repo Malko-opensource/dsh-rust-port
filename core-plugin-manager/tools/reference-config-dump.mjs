@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-config-dump.mjs
+../../../dsh-rust-port/tools/reference-config-dump.mjs

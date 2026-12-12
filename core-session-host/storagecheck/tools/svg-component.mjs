@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/svg-component.mjs
+../../../../dsh-rust-port/tools/svg-component.mjs

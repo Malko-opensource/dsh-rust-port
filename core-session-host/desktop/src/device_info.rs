@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/device_info.rs
+../../../../dsh-rust-port/desktop/src/device_info.rs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/shell_tray_windows.rs
+../../../../dsh-rust-port/desktop/src/shell_tray_windows.rs

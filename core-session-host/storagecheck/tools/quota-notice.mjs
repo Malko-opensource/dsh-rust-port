@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/quota-notice.mjs
+../../../../dsh-rust-port/tools/quota-notice.mjs

@@ -53,22 +53,12 @@ pnpm --version     # 11.28.5
 
 ---
 
-## 2. 작업 폴더 만들기 — `/Volumes/Backup`을 그대로 쓴다
+## 2. 작업 폴더 정하기
 
-스크립트, 설정, 지시문 곳곳에 `/Volumes/Backup/...` 경로가 박혀 있다. 새 Mac 내장 디스크에 이름이 `Backup`인 APFS 볼륨을 하나 더 만들면 경로를 하나도 안 고치고 쓸 수 있다. (외장 USB 디스크는 다시 쓰지 않는다 — 2026-12-12에 빠져서 작업이 멈췄다.)
-
+세 저장소를 한 폴더 아래 나란히 받는다. 폴더 위치는 자유다(2026-12-13에 절대 경로를 없앴다. 각 스크립트와 설정은 자기 위치에서 옆 저장소를 찾는다). 아래는 `~/factory`를 쓴다고 보고 적었다.
 ```bash
-diskutil list internal | grep "APFS Container"     # 예: "Apple_APFS Container disk3"
-sudo diskutil apfs addVolume disk3 APFS Backup     # disk3 자리에 위에서 본 컨테이너 이름
-ls /Volumes/Backup                                 # 빈 폴더가 보이면 성공
+mkdir -p ~/factory ~/dsh-build/sccache
 ```
-디스크 유틸리티 앱에서 "+ 볼륨 추가"로 이름을 `Backup`으로 만들어도 같다.
-
-빌드 캐시 폴더(옛 Mac 사용자 이름 기준 경로):
-```bash
-mkdir -p ~/dsh-build/sccache
-```
-새 Mac의 사용자 이름이 `potatoclone`이 아니면 `integrator/cargo-q.sh`와 `integrator/ssd-sweep.sh` 안의 `/Users/potatoclone/dsh-build`를 `$HOME/dsh-build`로 바꾼다(3단계 뒤에). 다른 곳에서는 이 경로를 쓰지 않는다.
 
 ---
 
@@ -79,81 +69,50 @@ GitHub 로그인(브라우저가 열린다):
 gh auth login        # GitHub.com → HTTPS → Login with a web browser
 gh auth setup-git
 ```
-
-이식 저장소를 두 번 받는다. 하나는 제품, 하나는 작업자 검사 폴더다(같은 저장소의 다른 가지).
 ```bash
-cd /Volumes/Backup
+cd ~/factory
 git clone -b port/2026-12-12 https://github.com/Malko-opensource/dsh-rust-port.git dsh-rust-port
 git clone -b checks          https://github.com/Malko-opensource/dsh-rust-port.git dsh-rust-port-checks
-```
-조사 쪽(위키, 장부). 이식 작업자에게는 주지 않는 자료다:
-```bash
 git clone https://github.com/Malko-opensource/software-factory.git software-factory
 ```
-`imfacto-atlas-harness`(DSH 포크)는 사내망 때문에 옛 Mac에 남는다. 받지 않는다.
+폴더 이름 세 개(`dsh-rust-port`, `dsh-rust-port-checks`, `software-factory`)는 바꾸지 않는다. `imfacto-atlas-harness`(DSH 포크)는 사내망 때문에 옛 Mac에 남는다.
 
 ---
 
 ## 4. 고정 원본 받기 (`original-841f76d`)
-
-원본은 저장소에 넣지 않았다(공개 MIT 저장소에서 다시 받는다).
 ```bash
-cd /Volumes/Backup/dsh-rust-port-checks
+cd ~/factory/dsh-rust-port-checks
 git clone https://github.com/deepseek-ai/deepseek-harness.git original-841f76d
-cd original-841f76d
-git checkout 841f76d3c519
-rm -rf .git            # 검사 폴더 저장소 안에 중첩 저장소가 생기지 않게 (원본은 읽기 전용 기준본)
-pnpm install           # 원본의 patches/와 node-pty 등 네이티브 모듈까지 설치
-```
-
-작업자들이 원본 안에 만들어 둔 기록용 스크립트를 되돌려 놓는다:
-```bash
-cd /Volumes/Backup/dsh-rust-port-checks
-cp -Rp integrator/original-overlay/. original-841f76d/
-```
-
-SDK 재생 시험용 실행 스위치를 원본에 넣는다:
-```bash
-cd /Volumes/Backup/dsh-rust-port
-node tools/original-replay.mjs prepare
+cd original-841f76d && git checkout 841f76d3c519 && rm -rf .git && pnpm install
+cp -Rp ~/factory/dsh-rust-port-checks/integrator/original-overlay/. ~/factory/dsh-rust-port-checks/original-841f76d/
 ```
 
 ---
 
 ## 5. 제품 의존성과 오프라인 crate
-
 ```bash
-cd /Volumes/Backup/dsh-rust-port
-npm ci
-```
-
-빌드는 모두 `--offline`으로 돈다. 처음 한 번은 인터넷으로 crate를 받아 둔다:
-```bash
-cd /Volumes/Backup/dsh-rust-port
-cargo fetch --manifest-path runtime/Cargo.toml
-cargo fetch --manifest-path desktop/Cargo.toml
-cd /Volumes/Backup/dsh-rust-port-checks
-for t in */runtime/Cargo.toml */Cargo.toml */desktop/Cargo.toml; do [ -f "$t" ] && cargo fetch --manifest-path "$t"; done
+cd ~/factory/dsh-rust-port && npm ci && node tools/original-replay.mjs prepare
+cargo fetch --manifest-path runtime/Cargo.toml && cargo fetch --manifest-path desktop/Cargo.toml
+cd ~/factory/dsh-rust-port-checks && for t in */runtime/Cargo.toml */Cargo.toml */desktop/Cargo.toml; do [ -f "$t" ] && cargo fetch --manifest-path "$t"; done
 ```
 
 ---
 
 ## 6. 빌드 대기열 설정
 
-옛 Mac은 메모리 16GB라 동시 빌드를 2개로 줄였다. 런타임 크레이트 컴파일 하나가 메모리를 약 7GB 쓴다. 새 Mac 메모리에 맞게 정한다(대략 메모리GB ÷ 14, 최소 1).
+런타임 크레이트 컴파일 하나가 메모리를 약 7GB 쓴다. 동시 빌드 수 = 메모리GB ÷ 14 정도(최소 1). 예: 64GB면 4.
 ```bash
-# 예: 64GB면 4
-sed -i '' 's/^SLOTS=${CARGO_Q_SLOTS:-2}/SLOTS=${CARGO_Q_SLOTS:-4}/' /Volumes/Backup/dsh-rust-port-checks/integrator/cargo-q.sh
+sed -i '' 's/^SLOTS=${CARGO_Q_SLOTS:-2}/SLOTS=${CARGO_Q_SLOTS:-4}/' ~/factory/dsh-rust-port-checks/integrator/cargo-q.sh
 ```
-빌드 결과(`target/`)는 각 폴더 안에 새로 생긴다. 옛 Mac처럼 `~/dsh-build`로 옮길 필요는 없다(이제 `/Volumes/Backup` 자체가 내장 디스크다).
+빌드 결과(`target/`)는 각 폴더 안에 새로 생긴다. sccache 캐시는 `~/dsh-build/sccache`를 쓴다.
 
 ---
 
 ## 7. 상태 확인 — 여기까지 되면 이전 끝
 
 ```bash
-Q=/Volumes/Backup/dsh-rust-port-checks/integrator/cargo-q.sh
-cd /Volumes/Backup/dsh-rust-port
+Q=~/factory/dsh-rust-port-checks/integrator/cargo-q.sh
+cd ~/factory/dsh-rust-port
 $Q check --offline --manifest-path runtime/Cargo.toml --lib --tests     # 처음엔 20분쯤 걸린다
 (cd desktop && $Q check --offline --tests)
 node --test tools/port.test.mjs                                          # 옛 Mac: 571 통과, 0 실패
@@ -163,7 +122,7 @@ $Q test --offline --manifest-path runtime/Cargo.toml --lib -- experimental::live
 
 SDK 재생 시험(옛 Mac: 48개 중 5개 통과가 기준):
 ```bash
-cd /Volumes/Backup/dsh-rust-port
+cd ~/factory/dsh-rust-port
 $Q build --offline --manifest-path runtime/Cargo.toml --bin dsh
 node tools/original-replay.mjs run --port runtime/target/debug/dsh --name newmac-first snapshots/sdk
 ```
@@ -173,8 +132,8 @@ node tools/original-replay.mjs run --port runtime/target/debug/dsh --name newmac
 
 ## 8. Claude Code와 리뷰 도구
 
-- Claude 데스크톱 앱을 설치하고 로그인한 뒤, Code 탭에서 작업 폴더 `/Volumes/Backup/software-factory`로 세션을 연다(통합 담당 세션이 쓰던 폴더).
-- 옛 Mac의 메모리 파일(`~/.claude/projects/-Volumes-Backup-software-factory/memory/`)을 같은 경로로 복사하면 이전 세션이 배운 규칙(한국어 답변, 빌드 결과 정리, 백업 규칙 등)을 그대로 쓴다.
+- Claude 데스크톱 앱을 설치하고 로그인한 뒤, Code 탭에서 작업 폴더 `~/factory/software-factory`로 세션을 연다(통합 담당 세션이 쓰던 폴더).
+- 옛 Mac의 메모리 파일(`~/.claude/projects/-Volumes-Backup-software-factory/memory/`)을 새 Mac의 `~/.claude/projects/<새 폴더 경로의 / 를 - 로 바꾼 이름>/memory/`(예: `-Users-<이름>-factory-software-factory`)로 복사하면 이전 세션이 배운 규칙(한국어 답변, 빌드 결과 정리, 백업 규칙 등)을 그대로 쓴다.
 - Grok 리뷰: Grok CLI를 설치하고 로그인한 뒤, Claude Code에 `grok-build` 플러그인(https://github.com/xai-org/grok-build-plugin-cc)을 설치한다. 리뷰는 `integrator/grok-review.sh <이름>`이 `integrator/reviews/<이름>.prompt`를 읽어 돌린다.
 
 ---

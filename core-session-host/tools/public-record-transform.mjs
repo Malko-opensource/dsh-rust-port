@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/public-record-transform.mjs
+../../../dsh-rust-port/tools/public-record-transform.mjs

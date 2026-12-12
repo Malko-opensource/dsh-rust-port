@@ -1,6 +1,9 @@
-import {scanSource, readBaseline} from '/Volumes/Backup/dsh-rust-port/tools/thread-policy.mjs';
+import {scanSource, readBaseline} from '../../../dsh-rust-port/tools/thread-policy.mjs';
 import {readFileSync, readdirSync} from 'node:fs';
-const base = JSON.parse(readFileSync('/Volumes/Backup/dsh-rust-port/inventory/thread-policy-baseline.json','utf8'));
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const base = JSON.parse(readFileSync(FACTORY+'/dsh-rust-port/inventory/thread-policy-baseline.json','utf8'));
 for (const f of readdirSync('desktop/src').filter(f=>f.endsWith('.rs'))) {
   const rel='desktop/src/'+f;
   const now=scanSource(rel, readFileSync('desktop/src/'+f,'utf8')).counts;

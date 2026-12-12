@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/runtime/src/documents_contract.rs
+../../../../dsh-rust-port/runtime/src/documents_contract.rs

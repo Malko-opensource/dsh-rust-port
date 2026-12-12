@@ -1,7 +1,10 @@
 import * as next from '../tools/thread-policy.mjs';
-import * as prev from '/Volumes/Backup/dsh-rust-port/tools/thread-policy.mjs';
+import * as prev from '../../../dsh-rust-port/tools/thread-policy.mjs';
 import {readFileSync} from 'node:fs';
-const root = '/Volumes/Backup/dsh-rust-port';
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const root = FACTORY+'/dsh-rust-port';
 const base = JSON.parse(readFileSync(root + '/inventory/thread-policy-baseline.json', 'utf8'));
 const a = prev.scanTree(root), b = next.scanTree(root);
 console.log('old tool', prev.formatTotals(a.totals), '| new tool', next.formatTotals(b.totals), '| baseline', prev.formatTotals(base.totals));

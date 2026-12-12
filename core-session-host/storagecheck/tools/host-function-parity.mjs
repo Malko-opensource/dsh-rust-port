@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/host-function-parity.mjs
+../../../../dsh-rust-port/tools/host-function-parity.mjs

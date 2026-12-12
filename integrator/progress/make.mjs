@@ -1,8 +1,11 @@
 // Builds progress.json from the port inventory (port:status byScope).
 import {readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-process.chdir('/Volumes/Backup/dsh-rust-port');
-const {completionStatus} = await import('/Volumes/Backup/dsh-rust-port/tools/port-completion.mjs');
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+process.chdir(FACTORY+'/dsh-rust-port');
+const {completionStatus} = await import('../../../dsh-rust-port/tools/port-completion.mjs');
 const s = completionStatus();
 const names = {desktop: '데스크톱 제품', experimental: '실험 패키지', outside: '범위 밖'};
 const rows = Object.entries(names).map(([k, label]) => {

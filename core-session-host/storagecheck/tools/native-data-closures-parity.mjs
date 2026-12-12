@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-data-closures-parity.mjs
+../../../../dsh-rust-port/tools/native-data-closures-parity.mjs

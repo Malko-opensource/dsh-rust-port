@@ -1,6 +1,7 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Mutation check, round 5: env-switched mutations (MUT=...) in a copy, one build, restore the symlink.
-C=/Volumes/Backup/dsh-rust-port-checks/core-agentflow; A=$C/runtime/src/plugins/agentflow
+C=$DSH_FACTORY/dsh-rust-port-checks/core-agentflow; A=$C/runtime/src/plugins/agentflow
 W=$C/scratch/wip; rm $A && cp -R $W $A
 M='std::env::var("MUT").as_deref() == Ok'
 # a5: neither lending to observers nor applying the inbox at turn start
@@ -20,7 +21,7 @@ perl -0pi -e "s/if input\.failure\[\"code\"\] != CONTEXT_WINDOW_EXCEEDED_CODE \|
 # plan1: approval does not queue the exit
 perl -0pi -e "s/        self\.pending\.lock\(\)\.unwrap\(\)\.insert\(key\(agent\), Intent \{ active: false, narrate: false \}\);/        if !($M(\"plan1\")) { self.pending.lock().unwrap().insert(key(agent), Intent { active: false, narrate: false }); }/" $A/plan_mode.rs
 for m in a5 lend1 cyc1 pub1 und1 drv1 drv2 ovf1 plan1; do printf "%s " $m; grep -o "Ok(\"$m\")" $A/*.rs | wc -l; done
-cd $C/runtime && CARGO_TARGET_DIR=$C/target /Volumes/Backup/dsh-rust-port-checks/integrator/cargo-q.sh test --offline --lib --no-run > $C/mutate5-build.log 2>&1
+cd $C/runtime && CARGO_TARGET_DIR=$C/target $DSH_FACTORY/dsh-rust-port-checks/integrator/cargo-q.sh test --offline --lib --no-run > $C/mutate5-build.log 2>&1
 rm -rf $A && ln -s $W $A
 touch $W/*.rs
 grep -E "^error" -A8 $C/mutate5-build.log | head -30

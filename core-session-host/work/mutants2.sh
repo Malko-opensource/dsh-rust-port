@@ -1,7 +1,8 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Mutation batch for the Codex sesshost1 fixes: each mutant undoes one fix;
 # the reproducing test for it must fail.
-M=/Volumes/Backup/dsh-rust-port-checks/core-session-host/mutate.sh
+M=$DSH_FACTORY/dsh-rust-port-checks/core-session-host/mutate.sh
 O=../overrides/runtime/src
 sh $M ${O}/sqlite_sessions/buffer.rs 's/\.skip\(before\)/.skip(0)/' plugins::session_host session_events
 sh $M follow.rs 's/self\.assistant && ordinal > self\.cut/self.assistant/' plugins::session_host

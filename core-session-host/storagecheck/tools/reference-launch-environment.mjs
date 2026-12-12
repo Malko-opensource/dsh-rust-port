@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-launch-environment.mjs
+../../../../dsh-rust-port/tools/reference-launch-environment.mjs

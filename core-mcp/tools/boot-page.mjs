@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/boot-page.mjs
+../../../dsh-rust-port/tools/boot-page.mjs

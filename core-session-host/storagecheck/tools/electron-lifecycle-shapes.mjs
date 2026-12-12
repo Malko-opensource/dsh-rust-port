@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/electron-lifecycle-shapes.mjs
+../../../../dsh-rust-port/tools/electron-lifecycle-shapes.mjs

@@ -6,15 +6,15 @@ use napi_derive::napi;
 pub mod js;
 pub mod port;
 pub mod probe;
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/scalar_ops.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/scalar_ops.rs"]
 #[allow(dead_code, clippy::all)]
 #[rustfmt::skip]
 pub mod scalar_ops;
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/scalar_pattern.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/scalar_pattern.rs"]
 #[allow(dead_code, clippy::all)]
 #[rustfmt::skip]
 pub mod scalar_pattern;
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/scalar_functions/port_index_544e5c853a7d.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/scalar_functions/port_index_544e5c853a7d.rs"]
 #[allow(clippy::all)]
 #[rustfmt::skip]
 pub mod truncate_generated;

@@ -40,7 +40,8 @@ pub mod offthread {
     }
 }
 
-pub mod plugins { pub mod permissions {
+#[path = "."] // nested #[path]s below are relative to this file's folder
+pub mod plugins { #[path = "."] pub mod permissions {
 /// `path.win32.isAbsolute` / `path.posix.isAbsolute`.
 pub(crate) fn is_absolute_for(path: &str, windows: bool) -> bool {
     if windows {
@@ -122,7 +123,7 @@ pub(crate) fn js_trim(text: &str) -> &str {
         }
     }
 
-    #[path = "/Volumes/Backup/dsh-rust-port-checks/core-permissions/runtime/src/plugins/permissions/windows_acl/mod.rs"]
+    #[path = "../../runtime/src/plugins/permissions/windows_acl/mod.rs"]
     pub mod windows_acl;
 
     pub mod sandbox_local_shim {

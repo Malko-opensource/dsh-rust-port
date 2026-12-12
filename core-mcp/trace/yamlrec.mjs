@@ -1,4 +1,4 @@
-import { Document, parseDocument, isMap, isScalar } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/yaml@2.9.0/node_modules/yaml/dist/index.js'
+import { Document, parseDocument, isMap, isScalar } from '../../original-841f76d/node_modules/.pnpm/yaml@2.9.0/node_modules/yaml/dist/index.js'
 function mutable(text) { const d = text === undefined ? new Document({}) : parseDocument(text, { intAsBigInt: true }); d.setIn(['version'], 1); return d }
 function del(d, section, key) { const map = d.get(section, true); if (isMap(map)) { const f = map.items[0]; if (f !== undefined && isScalar(f.key) && f.key.value === key) map.commentBefore = null } d.deleteIn([section, key]) }
 const ref = (t, k, v) => { const d = mutable(t); if (v === undefined) del(d, 'refs', k); else d.setIn(['refs', k], v); return d.toString() }

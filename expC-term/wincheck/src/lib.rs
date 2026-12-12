@@ -5,7 +5,8 @@ pub mod plugin_host {
         pub type Signal = tokio::sync::watch::Receiver<bool>;
     }
 }
+#[path = "."] // nested #[path]s below are relative to this file's folder
 pub mod plugins {
-    #[path = "/Volumes/Backup/dsh-rust-port-checks/expC-term/runtime/src/plugins/subprocess_terminal.rs"]
+    #[path = "../../runtime/src/plugins/subprocess_terminal.rs"]
     pub mod subprocess_terminal;
 }

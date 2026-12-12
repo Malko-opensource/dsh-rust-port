@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/runtime/src/gateway_protocol_contract.rs
+../../../../dsh-rust-port/runtime/src/gateway_protocol_contract.rs

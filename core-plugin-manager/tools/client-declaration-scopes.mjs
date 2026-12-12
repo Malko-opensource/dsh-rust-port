@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/client-declaration-scopes.mjs
+../../../dsh-rust-port/tools/client-declaration-scopes.mjs

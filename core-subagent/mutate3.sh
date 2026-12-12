@@ -1,7 +1,8 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # sub1 mutation check: every mutation below breaks one behaviour; all run in one build
 # (build slots are scarce). Each is mapped to the test that must fail. Restores the symlink.
-C=/Volumes/Backup/dsh-rust-port-checks/core-subagent; A=$C/runtime/src/plugins/subagent; S=/Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent
+C=$DSH_FACTORY/dsh-rust-port-checks/core-subagent; A=$C/runtime/src/plugins/subagent; S=$DSH_FACTORY/dsh-rust-port/runtime/src/plugins/subagent
 rm $A && cp -R $S $A
 m() { f=$1; cp $A/$f $C/scratch/before; perl -0pi -e "$2" $A/$f; if cmp -s $C/scratch/before $A/$f; then echo "NOT APPLIED: $f $2"; fi; }
 # earlier tier-2 set
@@ -30,7 +31,7 @@ m tool_control.rs 's/ToolOutcome \{ meta, ..ToolOutcome::success\(content, value
 m tool_control.rs 's/self.wait\(agent, &exec.root_call_id, /self.wait(agent, &exec.call_id, /'
 m manager.rs 's/let release = held.0.take\(\).expect/let release = held.0.clone().expect/'
 diff -r $S $A | grep -c "^<"
-cd $C/runtime && /Volumes/Backup/dsh-rust-port-checks/integrator/cargo-q.sh test --offline --lib plugins::subagent > $C/mutate3-build.log 2>&1
+cd $C/runtime && $DSH_FACTORY/dsh-rust-port-checks/integrator/cargo-q.sh test --offline --lib plugins::subagent > $C/mutate3-build.log 2>&1
 rm -rf $A && ln -s $S $A
 ls -la $C/runtime/src/plugins/subagent
 grep -E "^error" $C/mutate3-build.log | head -3

@@ -8,7 +8,7 @@ import { z as zod } from 'zod'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-session-projection'
-import type { TodoItem } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/todo/tool-todo/src/types.ts'
+import type { TodoItem } from '../../../original-841f76d/packages/todo/tool-todo/src/types.ts'
 
 /** Model-facing name of the Todo replacement tool. */
 export const TODO_WRITE_TOOL_NAME = 'todo_write'

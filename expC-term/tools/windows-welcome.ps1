@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/windows-welcome.ps1
+../../../dsh-rust-port/tools/windows-welcome.ps1

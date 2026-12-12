@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/browser-page-types.mjs
+../../../../dsh-rust-port/tools/browser-page-types.mjs

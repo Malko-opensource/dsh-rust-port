@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/local-job-events.mjs
+../../../dsh-rust-port/tools/local-job-events.mjs

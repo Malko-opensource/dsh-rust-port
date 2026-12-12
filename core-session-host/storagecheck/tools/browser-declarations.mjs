@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/browser-declarations.mjs
+../../../../dsh-rust-port/tools/browser-declarations.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/guide-slots.mjs
+../../../../dsh-rust-port/tools/guide-slots.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/transcript-prompt.test.mjs
+../../../dsh-rust-port/tools/transcript-prompt.test.mjs

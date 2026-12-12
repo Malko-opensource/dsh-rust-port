@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/windows-browser-fixture.mjs
+../../../../dsh-rust-port/tools/windows-browser-fixture.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-string-comparisons-reference.mjs
+../../../dsh-rust-port/tools/native-string-comparisons-reference.mjs

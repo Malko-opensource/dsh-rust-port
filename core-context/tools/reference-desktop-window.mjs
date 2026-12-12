@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-desktop-window.mjs
+../../../dsh-rust-port/tools/reference-desktop-window.mjs

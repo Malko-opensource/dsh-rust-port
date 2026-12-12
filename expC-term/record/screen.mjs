@@ -3,10 +3,13 @@
 // cursor, baseY, buffer type, marker lines, and serialize(). Node 24.22.3.
 import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
-const req = createRequire('/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/api/terminal-controller/package.json')
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const req = createRequire(new URL('../../original-841f76d/packages/api/terminal-controller/package.json',import.meta.url))
 const { Terminal } = req('@xterm/headless')
 const { SerializeAddon } = req('@xterm/addon-serialize')
-const STREAMS = '/Volumes/Backup/dsh-rust-port-checks/expC-term/record/streams'
+const STREAMS = FACTORY+'/dsh-rust-port-checks/expC-term/record/streams'
 
 function snapshot(t, s, markers) {
   const b = t.buffer.active

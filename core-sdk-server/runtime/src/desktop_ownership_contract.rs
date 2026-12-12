@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/runtime/src/desktop_ownership_contract.rs
+../../../../dsh-rust-port/runtime/src/desktop_ownership_contract.rs

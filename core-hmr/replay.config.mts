@@ -2,17 +2,20 @@
 // against the product port of packages/client/hmr/src/client/index.ts
 // (app/src/client-modules/packages/client/hmr/src/client/index.js). Modelled on
 // tools/ui-test/experimental/ui2-core/replay.config.mts.
-// Usage, from the product root (/Volumes/Backup/dsh-rust-port):
-//   npx vitest run --config /Volumes/Backup/dsh-rust-port-checks/core-hmr/replay.config.mts
+// Usage, from the product root (<factory>/dsh-rust-port):
+//   npx vitest run --config <factory>/dsh-rust-port-checks/core-hmr/replay.config.mts
 // Set REPLAY_TRACE=1 to print each redirect.
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { defineConfig } from '/Volumes/Backup/dsh-rust-port/node_modules/vitest/dist/config.js'
-import tsconfigPaths from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/vite-tsconfig-paths/dist/index.js'
-import { standardDecoratorPlugin, vitestExecArgv } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/vitest.shared.ts'
+import { defineConfig } from '../../dsh-rust-port/node_modules/vitest/dist/config.js'
+import tsconfigPaths from '../original-841f76d/node_modules/vite-tsconfig-paths/dist/index.js'
+import { standardDecoratorPlugin, vitestExecArgv } from '../original-841f76d/vitest.shared.ts'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
 
-const ORIG = process.env.DSH_ORIGINAL_ROOT ?? '/Volumes/Backup/dsh-rust-port-checks/original-841f76d'
-const PRODUCT = process.env.DSH_PRODUCT_APP_SRC ?? '/Volumes/Backup/dsh-rust-port/app/src'
+const ORIG = process.env.DSH_ORIGINAL_ROOT ?? FACTORY+'/dsh-rust-port-checks/original-841f76d'
+const PRODUCT = process.env.DSH_PRODUCT_APP_SRC ?? FACTORY+'/dsh-rust-port/app/src'
 const SRC = resolve(ORIG, 'packages/client/hmr/src/client') + '/'
 const CARRIED = resolve(PRODUCT, 'client-modules/packages/client/hmr/src/client') + '/'
 
@@ -25,7 +28,7 @@ function portOf(file: string): string | undefined {
 
 export default defineConfig({
   root: ORIG,
-  cacheDir: '/Volumes/Backup/dsh-rust-port-checks/core-hmr/.vite-replay-client-hmr',
+  cacheDir: FACTORY+'/dsh-rust-port-checks/core-hmr/.vite-replay-client-hmr',
   plugins: [
     {
       name: 'replay-against-product',

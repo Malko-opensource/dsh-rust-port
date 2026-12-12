@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-host-modules-proof.mjs
+../../../../dsh-rust-port/tools/native-host-modules-proof.mjs

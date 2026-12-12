@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-mandatory-policy.mjs
+../../../dsh-rust-port/tools/desktop-mandatory-policy.mjs

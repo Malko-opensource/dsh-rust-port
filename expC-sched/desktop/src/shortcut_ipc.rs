@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/shortcut_ipc.rs
+../../../../dsh-rust-port/desktop/src/shortcut_ipc.rs

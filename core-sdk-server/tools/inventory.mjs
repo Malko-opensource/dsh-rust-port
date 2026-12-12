@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/inventory.mjs
+../../../dsh-rust-port/tools/inventory.mjs

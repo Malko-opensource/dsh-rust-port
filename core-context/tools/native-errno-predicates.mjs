@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-errno-predicates.mjs
+../../../dsh-rust-port/tools/native-errno-predicates.mjs

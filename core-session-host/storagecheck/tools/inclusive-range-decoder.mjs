@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/inclusive-range-decoder.mjs
+../../../../dsh-rust-port/tools/inclusive-range-decoder.mjs

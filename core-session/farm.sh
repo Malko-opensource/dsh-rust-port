@@ -1,6 +1,7 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Symlink farm of the shared runtime with plugins/mod.rs patched to mount session (and fs, which working-directory injects).
-C=/Volumes/Backup/dsh-rust-port-checks/core-session; R=/Volumes/Backup/dsh-rust-port
+C=$DSH_FACTORY/dsh-rust-port-checks/core-session; R=$DSH_FACTORY/dsh-rust-port
 for e in $R/runtime/*; do n=$(basename $e); [ "$n" = src -o "$n" = target -o "$n" = Cargo.toml -o "$n" = Cargo.lock ] && continue; ln -sfn $e $C/runtime/$n; done
 for e in $R/runtime/src/*; do n=$(basename $e); [ "$n" = plugins -o "$n" = experimental ] && continue; ln -sfn $e $C/runtime/src/$n; done
 for e in $R/runtime/src/plugins/*; do n=$(basename $e); [ "$n" = mod.rs ] && continue; ln -sfn $e $C/runtime/src/plugins/$n; done
@@ -9,7 +10,7 @@ perl -0pe 's/pub mod agent_loop;/pub mod agent_loop;\npub mod fs;\npub mod sessi
 # fs uses the permissions worker's module, not yet in the shared crate (as core-fs/farm.sh does).
 grep -q "^pub mod permissions;" $C/runtime/src/plugins/mod.rs || perl -0pi -e 's/pub mod fs;/pub mod fs;\n#[path = "\/Volumes\/Backup\/dsh-rust-port-checks\/core-permissions\/runtime\/src\/plugins\/permissions\/mod.rs"]\npub mod permissions;/' $C/runtime/src/plugins/mod.rs
 # Cargo manifest from core-fs: its fs needs crates (notify) the shared manifest lacks yet.
-cp /Volumes/Backup/dsh-rust-port-checks/core-fs/runtime/Cargo.toml /Volumes/Backup/dsh-rust-port-checks/core-fs/runtime/Cargo.lock $C/runtime/
+cp $DSH_FACTORY/dsh-rust-port-checks/core-fs/runtime/Cargo.toml $DSH_FACTORY/dsh-rust-port-checks/core-fs/runtime/Cargo.lock $C/runtime/
 grep -q '^pub mod session;' $C/runtime/src/plugins/mod.rs || echo "WARN: session mod line not inserted"
 grep -q 'session::plugin(name)' $C/runtime/src/plugins/mod.rs || echo "WARN: session chain entry not inserted"
 # build.rs reads ../tools, ../node_modules and ../package-lock.json.

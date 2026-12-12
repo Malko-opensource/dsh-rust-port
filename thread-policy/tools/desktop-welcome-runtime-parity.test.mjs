@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-welcome-runtime-parity.test.mjs
+../../../dsh-rust-port/tools/desktop-welcome-runtime-parity.test.mjs

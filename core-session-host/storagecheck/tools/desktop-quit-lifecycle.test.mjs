@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-quit-lifecycle.test.mjs
+../../../../dsh-rust-port/tools/desktop-quit-lifecycle.test.mjs

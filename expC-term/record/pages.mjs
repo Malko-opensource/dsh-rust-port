@@ -1,7 +1,7 @@
 // Records screen.ts pageLines (with its grapheme-cut tailWithin) and shells.ts findShell/discover over Node 24.22.3.
 import { writeFileSync } from 'node:fs'
-import { pageLines } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/api/terminal-controller/src/screen.ts'
-import { findShell, discoverShells, resolveShell } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/api/terminal-controller/src/shells.ts'
+import { pageLines } from '../../original-841f76d/packages/api/terminal-controller/src/screen.ts'
+import { findShell, discoverShells, resolveShell } from '../../original-841f76d/packages/api/terminal-controller/src/shells.ts'
 const long = [
   '前缀终端', '한국어 출력입니다', '👨‍👩‍👧‍👦 family 👩🏽‍💻 dev', '🇰🇷🇯🇵🇺🇸 flags', 'e\u0301\u0302 stacked', 'ᄀᄀ각\u11A8 jamo',
   'क्षत्रिय स्त्री', 'ab\r\ncd', 'x'.repeat(50), '\u200d\u200dzwj', '🏳️‍🌈 rainbow', 'नमस्ते', 'ก่า', '\u0600\u0661 prepend', 'a\u0903b',

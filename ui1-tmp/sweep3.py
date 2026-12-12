@@ -1,7 +1,13 @@
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 import os,re
-O='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client'
-P='/Volumes/Backup/dsh-rust-port/app/src'
-pkgs=open('/Volumes/Backup/dsh-rust-port-checks/ui1-tmp/pkgs.txt').read().split()
+O=f'{FACTORY}/dsh-rust-port-checks/original-841f76d/packages/client'
+P=f'{FACTORY}/dsh-rust-port/app/src'
+pkgs=open(f'{FACTORY}/dsh-rust-port-checks/ui1-tmp/pkgs.txt').read().split()
 skip=('client-modules/','ported/','projected-ui/','client-types/','client-type-fragments/','gateway/declarations/','gateway/remotes/owners/')
 texts={}
 for root,ds,fs in os.walk(P):

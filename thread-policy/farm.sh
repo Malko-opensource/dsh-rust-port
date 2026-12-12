@@ -1,11 +1,12 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Symlink farm of the shared runtime for the thread-policy worker.
 # Private files (private/*.rs, clippy.toml) are copied on top; lib.rs and sdk_cli.rs are
 # patched copies of the shared ones. `./farm.sh spine` also copies the spine's files
 # (plugin_host/, plugins/agent_loop.rs, plugins/session_persistence_jsonl.rs, sqlite_sessions/)
 # and applies integrator/thread-policy/spine.patch to them.
-C=/Volumes/Backup/dsh-rust-port-checks/thread-policy; R=/Volumes/Backup/dsh-rust-port
-P=/Volumes/Backup/dsh-rust-port-checks/integrator/thread-policy/spine.patch
+C=$DSH_FACTORY/dsh-rust-port-checks/thread-policy; R=$DSH_FACTORY/dsh-rust-port
+P=$DSH_FACTORY/dsh-rust-port-checks/integrator/thread-policy/spine.patch
 for e in $R/runtime/*; do n=$(basename $e); [ "$n" = src -o "$n" = target -o "$n" = Cargo.toml -o "$n" = Cargo.lock -o "$n" = clippy.toml ] && continue; ln -sfn $e $C/runtime/$n; done
 cp $R/runtime/Cargo.toml $R/runtime/Cargo.lock $C/runtime/
 cp $R/tools/raster-native.mjs $C/tools/raster-native.mjs  # build.rs runs it; a symlink fails its main-module check

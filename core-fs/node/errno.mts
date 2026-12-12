@@ -1,6 +1,9 @@
-import { resolveLocalTarget, probe, readWholeText } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/fs/fs-local/src/fsio.ts'
+import { resolveLocalTarget, probe, readWholeText } from '../../original-841f76d/packages/fs/fs-local/src/fsio.ts'
 import { symlinkSync, writeFileSync, chmodSync, mkdirSync, rmSync } from 'node:fs'
-const dir = '/Volumes/Backup/dsh-rust-port-checks/core-fs/node/errno-work'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const dir = FACTORY+'/dsh-rust-port-checks/core-fs/node/errno-work'
 rmSync(dir, { recursive: true, force: true }); mkdirSync(dir)
 symlinkSync(dir + '/loop-b', dir + '/loop-a'); symlinkSync(dir + '/loop-a', dir + '/loop-b')
 writeFileSync(dir + '/locked.txt', 'x'); chmodSync(dir + '/locked.txt', 0)

@@ -2,12 +2,13 @@
 // originals and once with Svelte state around the ports (primitives-stateful-probe.svelte). Each scenario records
 // focus (which element, and which carry data-dsh-automatic-focus), callback logs and the DOM after each step.
 // Run: npx vitest run --config tools/ui-test/primitives-parity.config.mjs tools/ui-test/primitives-stateful-parity.test.js
+import {ORIGINAL_ROOT} from '../sibling-repos.mjs';
 import {afterEach,beforeAll,expect,it} from 'vitest';
 import {flushSync} from 'svelte';
 import {mountComponent} from './mount.svelte.js';
 import Probe from './primitives-stateful-probe.svelte';
 
-const PACKAGE='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/';
+const PACKAGE=ORIGINAL_ROOT+'/packages/client/ui-primitives/';
 const base='../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/src/client/';
 const originals=import.meta.glob('../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/src/client/{Menu,Modal,RiskConfirmation,Input,ImageLightbox,Checkbox,HoverCard}.tsx');
 let React,act,createRoot,createPortal,O={};

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/inspect-source.mjs
+../../../../dsh-rust-port/tools/inspect-source.mjs

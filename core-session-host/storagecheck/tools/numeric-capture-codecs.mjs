@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/numeric-capture-codecs.mjs
+../../../../dsh-rust-port/tools/numeric-capture-codecs.mjs

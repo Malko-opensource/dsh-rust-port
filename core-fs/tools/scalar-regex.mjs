@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/scalar-regex.mjs
+../../../dsh-rust-port/tools/scalar-regex.mjs

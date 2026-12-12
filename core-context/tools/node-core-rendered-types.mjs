@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/node-core-rendered-types.mjs
+../../../dsh-rust-port/tools/node-core-rendered-types.mjs

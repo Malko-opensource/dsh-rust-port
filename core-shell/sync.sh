@@ -1,7 +1,8 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Re-sync the check crate with the shared crate: symlink new entries, refresh lib.rs and plugins/mod.rs
 # (adding this area's `mod shell;` line to the copied plugins/mod.rs).
-P=/Volumes/Backup/dsh-rust-port; C=/Volumes/Backup/dsh-rust-port-checks/core-shell
+P=$DSH_FACTORY/dsh-rust-port; C=$DSH_FACTORY/dsh-rust-port-checks/core-shell
 cd $P/runtime/src
 for f in *; do [ "$f" = lib.rs -o "$f" = plugins ] && continue; [ -e $C/runtime/src/$f ] || ln -sfn $P/runtime/src/$f $C/runtime/src/$f; done
 for f in $C/runtime/src/*; do [ -L "$f" ] && [ ! -e "$f" ] && rm "$f"; done

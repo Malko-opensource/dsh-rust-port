@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/runtime/src/native_property_values.rs
+../../../../dsh-rust-port/runtime/src/native_property_values.rs

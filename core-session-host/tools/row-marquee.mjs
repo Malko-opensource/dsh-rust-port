@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/row-marquee.mjs
+../../../dsh-rust-port/tools/row-marquee.mjs

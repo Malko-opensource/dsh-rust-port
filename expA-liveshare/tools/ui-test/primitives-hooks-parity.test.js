@@ -3,6 +3,7 @@
 // callback logs, focus and preview nodes are compared after the same events.
 // Run: npm run test:ui -- tools/ui-test/primitives-hooks-parity.test.js (code highlighting needs
 // tools/ui-test/primitives-parity.config.mjs; under the shared config that part is skipped).
+import {ORIGINAL_ROOT} from '../sibling-repos.mjs';
 import {afterEach,beforeAll,expect,it} from 'vitest';
 import {flushSync} from 'svelte';
 import {mountComponent} from './mount.svelte.js';
@@ -10,7 +11,7 @@ import Probe from './primitives-hooks-probe.svelte';
 
 const base='../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/src/client/';
 const originals=import.meta.glob('../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/src/client/{useDismissOnOutsidePointer,useModalLayer,useRowDragPreview,useAnchoredMaxHeight,code-highlighting,markdown/highlight}.ts');
-const PACKAGE='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/';
+const PACKAGE=ORIGINAL_ROOT+'/packages/client/ui-primitives/';
 let React,act,createRoot,hooks={},originalHighlight;
 beforeAll(async()=>{
   React=(await import(/* @vite-ignore */PACKAGE+'node_modules/react/index.js')).default;

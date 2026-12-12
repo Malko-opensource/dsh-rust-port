@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/locale-namespaces.mjs
+../../../../dsh-rust-port/tools/locale-namespaces.mjs

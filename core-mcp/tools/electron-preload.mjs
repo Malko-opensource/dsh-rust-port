@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/electron-preload.mjs
+../../../dsh-rust-port/tools/electron-preload.mjs

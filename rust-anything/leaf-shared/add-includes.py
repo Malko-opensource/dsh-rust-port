@@ -1,8 +1,14 @@
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 """Adds the product's shared runtime modules a leaf module reaches through `crate::` to a
 rust-anything comparison crate, unformatted and unchanged (`#[rustfmt::skip]`), and extra
 cached dependencies. Usage: add-includes.py <crate> [module|dep:name=version ...]"""
 import os, re, sys
-P = "/Volumes/Backup/dsh-rust-port/runtime/src"
+P = f"{FACTORY}/dsh-rust-port/runtime/src"
 SHIMS = {
     "scalar_ops": f'#[path = "{P}/scalar_ops.rs"]\n#[allow(dead_code, clippy::all)]\n#[rustfmt::skip]\npub mod scalar_ops;\n'
                   '/// The product\'s `js_text` helpers the included modules import.\npub mod js_text {\n    pub use crate::port::leaf::js_ops::{trim, trim_end, trim_start};\n'

@@ -24,7 +24,7 @@ serde_json = "1"
 rfd = "0.16"
 open = "5.4.4"
 tokio = { version = "1", features = ["sync", "time", "rt", "macros", "process", "io-util", "fs"] }
-ported-runtime = { path = "/Volumes/Backup/dsh-rust-port/runtime" }
+ported-runtime = { path = "../../../dsh-rust-port/runtime" }
 
 [features]
 default = ["custom-protocol"]

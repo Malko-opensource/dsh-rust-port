@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-context-menu.test.mjs
+../../../dsh-rust-port/tools/desktop-context-menu.test.mjs

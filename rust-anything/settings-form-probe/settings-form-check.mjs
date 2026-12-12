@@ -9,7 +9,10 @@
 import { createRequire } from 'node:module'
 import { spawnSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
-const ORIGINAL = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/settings/settings'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const ORIGINAL = FACTORY+'/dsh-rust-port-checks/original-841f76d/packages/settings/settings'
 const req = createRequire(ORIGINAL + '/src/schema.ts')
 const zmod = req('@deepseek-ai/schemastery'); const Z = zmod.default ?? zmod
 const { redactSecrets } = await import(ORIGINAL + '/src/redact.ts')

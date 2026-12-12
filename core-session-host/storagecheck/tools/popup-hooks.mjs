@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/popup-hooks.mjs
+../../../../dsh-rust-port/tools/popup-hooks.mjs

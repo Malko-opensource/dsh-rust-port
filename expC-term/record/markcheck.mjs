@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-const req = createRequire('/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/api/terminal-controller/package.json')
+const req = createRequire(new URL('../../original-841f76d/packages/api/terminal-controller/package.json',import.meta.url))
 const { Terminal } = req('@xterm/headless')
 const t = new Terminal({ cols: 10, rows: 3, scrollback: 2, allowProposedApi: true })
 const w = s => new Promise(r => t.write(s, r))

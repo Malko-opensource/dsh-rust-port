@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/electron-forwarding-shape.mjs
+../../../../dsh-rust-port/tools/electron-forwarding-shape.mjs

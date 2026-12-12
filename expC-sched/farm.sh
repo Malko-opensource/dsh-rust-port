@@ -1,10 +1,11 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Symlink farm of the shared runtime and desktop crates with this worker's files as private copies.
 #   farm.sh        (re)build the links; private copies listed in PRIVATE are created once from the shared tree
 #   farm.sh diff   private copies against the shared tree
 #   farm.sh out    copy the private copies back (only after they compile here)
 set -e
-C=/Volumes/Backup/dsh-rust-port-checks/expC-sched; R=/Volumes/Backup/dsh-rust-port
+C=$DSH_FACTORY/dsh-rust-port-checks/expC-sched; R=$DSH_FACTORY/dsh-rust-port
 PRIVATE="runtime/src/schedule_activity.rs desktop/src/schedule_history.rs"
 case "$1" in
   diff) for f in $PRIVATE; do diff -q $R/$f $C/$f || true; done; exit 0 ;;

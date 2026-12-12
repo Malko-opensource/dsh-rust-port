@@ -1,8 +1,14 @@
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 import subprocess, shutil, sys, os, hashlib
 sha=lambda f:hashlib.sha256(open(f,'rb').read()).hexdigest()
-R='/Volumes/Backup/dsh-rust-port/'
+R=f'{FACTORY}/dsh-rust-port/'
 E='tools/ui-test/experimental/'
-O='/Volumes/Backup/dsh-rust-port-checks/ui-review-fixes/orig/'
+O=f'{FACTORY}/dsh-rust-port-checks/ui-review-fixes/orig/'
 CFG=E+'vitest.config.mjs'
 M=[
  ('M1 DetailItem keyed by label','app/src/tool/components/DetailItem.svelte',('{#each item.fields as field}','{#each item.fields as field (field.label)}'),CFG,E+'ui-tool-toolviews.test.js','positional'),

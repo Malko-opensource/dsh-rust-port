@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-patch-admission.mjs
+../../../dsh-rust-port/tools/reference-patch-admission.mjs

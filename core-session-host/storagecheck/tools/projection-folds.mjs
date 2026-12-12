@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/projection-folds.mjs
+../../../../dsh-rust-port/tools/projection-folds.mjs

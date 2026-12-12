@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-factory-tables.mjs
+../../../../dsh-rust-port/tools/native-factory-tables.mjs

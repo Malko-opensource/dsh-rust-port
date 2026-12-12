@@ -1,6 +1,7 @@
 // Parity of the client-ui-forge Svelte ports against the original React components: identical props, normalized DOM
 // compared after render and after replaying the interactions of the original package's own client tests.
 // Run: npx vitest run --config tools/ui-test/experimental/vitest.config.mjs tools/ui-test/experimental/client-ui-forge.test.js
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {both,createSnapshotStore,observe,translator} from './parity.js';
 import {en} from '../../../app/src/client-modules/packages/experimental/client-ui-forge/src/client/locales.js';
@@ -181,7 +182,7 @@ describe('ChangesLoading',()=>{
 });
 
 describe('WorktreeSettings',()=>{
-  const stub=()=>import(/* @vite-ignore */'/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/index.ts');
+  const stub=()=>import(/* @vite-ignore */ORIGINAL_ROOT+'/packages/test-support/client-runtime/src/index.ts');
   async function settings(publish,view,steps=[]) {
     const {stubConfigForm}=await stub();
     const {WorktreeSettingsForm}=await originals[O+'src/client/worktree-settings-form.ts']();

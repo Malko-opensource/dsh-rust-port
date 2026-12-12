@@ -3,7 +3,10 @@
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { writeFileSync } from 'node:fs'
-const PKG = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/tool-terminal/package.json'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const PKG = FACTORY+'/dsh-rust-port-checks/original-841f76d/packages/experimental/tool-terminal/package.json'
 const req = createRequire(PKG)
 const load = async spec => import(pathToFileURL(req.resolve(spec)).href)
 const { Context } = await load('@deepseek-ai/cordis')
@@ -15,7 +18,7 @@ const SystemPrompt = (await load('@deepseek-ai/dsh-system-prompt')).default
 const ToolRuntime = (await load('@deepseek-ai/dsh-tools')).default
 const NativeToolRegistry = await load('@deepseek-ai/dsh-tool-registry-native')
 const SessionProjectionRegistry = (await load('@deepseek-ai/dsh-session-projection')).default
-const ToolPty = await import(pathToFileURL('/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/tool-terminal/lib/index.js').href)
+const ToolPty = await import(pathToFileURL(FACTORY+'/dsh-rust-port-checks/original-841f76d/packages/experimental/tool-terminal/lib/index.js').href)
 
 const CWD = '/work/space'
 let log = []

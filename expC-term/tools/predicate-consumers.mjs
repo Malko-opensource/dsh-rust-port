@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/predicate-consumers.mjs
+../../../dsh-rust-port/tools/predicate-consumers.mjs

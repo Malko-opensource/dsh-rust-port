@@ -1,8 +1,11 @@
 // Compile every .svelte / .svelte.js file in the port's app/src/primitives and the primitives parity probes.
-// Run: node /Volumes/Backup/dsh-rust-port-checks/svelte-compile-primitives.mjs
+// Run: node <factory>/dsh-rust-port-checks/svelte-compile-primitives.mjs
 import {createRequire} from 'node:module';
 import {readdirSync,readFileSync} from 'node:fs';
-const PORT='/Volumes/Backup/dsh-rust-port/';
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const PORT=FACTORY+'/dsh-rust-port/';
 const {compile,compileModule}=createRequire(PORT+'package.json')('svelte/compiler');
 let compiled=0,errors=0;
 for(const dir of ['app/src/primitives','tools/ui-test']) {

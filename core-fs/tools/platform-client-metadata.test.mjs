@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/platform-client-metadata.test.mjs
+../../../dsh-rust-port/tools/platform-client-metadata.test.mjs

@@ -1,7 +1,8 @@
 #!/bin/bash
+DSH_FACTORY=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Runs the forge suites touched by the forge1 fixes, one result line each.
-cd /Volumes/Backup/dsh-rust-port
-T=tools/ui-test/experimental; O=/Volumes/Backup/dsh-rust-port-checks/ui1-tmp
+cd $DSH_FACTORY/dsh-rust-port
+T=tools/ui-test/experimental; O=$DSH_FACTORY/dsh-rust-port-checks/ui1-tmp
 C="npx vitest run --config $T/vitest.config.mjs"
 $C $T/client-ui-forge-changes-tab-parity.test.js > $O/r-ctp.txt 2>&1
 FORGE_SPECS=changes-tab $C $T/client-ui-forge-changes-tab.test.js > $O/r-ct.txt 2>&1

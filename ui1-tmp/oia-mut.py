@@ -1,5 +1,11 @@
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 import json
-P='/Volumes/Backup/dsh-rust-port/app/src/experimental/ui-open-in-app/'
+P=f'{FACTORY}/dsh-rust-port/app/src/experimental/ui-open-in-app/'
 T='tools/ui-test/experimental/'
 c=T+'client-ui-open-in-app-controls.test.js'; m=T+'client-ui-open-in-app-menus.test.js'; p=T+'client-ui-open-in-app-plugin.test.js'; d=T+'client-ui-open-in-app-toast-devices.test.js'
 M=[
@@ -26,7 +32,7 @@ M=[
  [p,P+'register.js',"name: 'deliverables.review.file.actions', id: 'open-in-app', locale: NS, inject: routeInjected,\n  }, FileRouteAction));","name: 'deliverables.review.file.actions', id: 'open-in-app', locale: NS, inject: routeInjected,\n  }, OpenPathAction));"],
  [p,P+'ContextMenuApplicationIcon.svelte',"onerror={() => { failedSource = icon.src; }}",""],
 ]
-json.dump(M,open('/Volumes/Backup/dsh-rust-port-checks/ui1-tmp/oia-mut.json','w'))
+json.dump(M,open(f'{FACTORY}/dsh-rust-port-checks/ui1-tmp/oia-mut.json','w'))
 for x in M:
     n=open(x[1]).read().count(x[2])
     if n!=1: print('BAD',x[1].split('/')[-1],x[2][:50],n)

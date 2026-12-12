@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-first-workspace.mjs
+../../../dsh-rust-port/tools/reference-first-workspace.mjs

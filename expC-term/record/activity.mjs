@@ -1,4 +1,4 @@
-import { prepareShellActivity } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/subprocess/subprocess-local/src/shell-activity.ts'
+import { prepareShellActivity } from '../../original-841f76d/packages/subprocess/subprocess-local/src/shell-activity.ts'
 import { readFileSync } from 'node:fs'
 const out = {}
 for (const [shell, env] of [['/bin/bash', {}], ['/bin/zsh', {}], ['/bin/zsh', { ZDOTDIR: "/z d'ir" }]]) {

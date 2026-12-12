@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/v4-retired-syntax.test.mjs
+../../../dsh-rust-port/tools/v4-retired-syntax.test.mjs

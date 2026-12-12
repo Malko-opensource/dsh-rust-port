@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-ipc-contract.test.mjs
+../../../dsh-rust-port/tools/desktop-ipc-contract.test.mjs

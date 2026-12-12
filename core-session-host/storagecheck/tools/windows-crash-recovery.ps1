@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/windows-crash-recovery.ps1
+../../../../dsh-rust-port/tools/windows-crash-recovery.ps1

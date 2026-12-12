@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/startup-entry-audit.mjs
+../../../dsh-rust-port/tools/startup-entry-audit.mjs

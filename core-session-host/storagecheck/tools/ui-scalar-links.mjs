@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/ui-scalar-links.mjs
+../../../../dsh-rust-port/tools/ui-scalar-links.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-startup-boundary.mjs
+../../../dsh-rust-port/tools/reference-startup-boundary.mjs

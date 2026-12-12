@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-update-admission.mjs
+../../../dsh-rust-port/tools/desktop-update-admission.mjs

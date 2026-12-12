@@ -1,7 +1,10 @@
 // Run every popupMarkup caller from the pinned staged inputs (as their node tests do), compare each output with the
 // checked-in file, and with --write replace only files that differ. Prints "same", "DIFF" or "NEW" per file.
 import {readFileSync,writeFileSync,existsSync,mkdirSync} from "node:fs";
-const root='/Volumes/Backup/dsh-rust-port/';
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const root=FACTORY+'/dsh-rust-port/';
 const write=process.argv.includes('--write');
 const dirs=['adapters','client','tsx-projections','style-types','presentation','gateway-declarations'];
 const find=p=>dirs.map(d=>root+'upstream/'+d+'/'+p).find(existsSync);
@@ -58,6 +61,6 @@ for(const [name,run] of Object.entries(groups)){
     const same=body===readFileSync(file,'utf8');
     console.log(same?'same':'DIFF',name,target,body.includes('primaryClick(')?'(primaryClick)':'');
     if(!same&&write)writeFileSync(file,body);
-    if(!same&&process.argv.includes("--stage")){const s="/Volumes/Backup/dsh-rust-port-checks/prim12/staged/"+target;mkdirSync(s.slice(0,s.lastIndexOf("/")),{recursive:true});writeFileSync(s,body);}
+    if(!same&&process.argv.includes("--stage")){const s=FACTORY+"/dsh-rust-port-checks/prim12/staged/"+target;mkdirSync(s.slice(0,s.lastIndexOf("/")),{recursive:true});writeFileSync(s,body);}
   }
 }

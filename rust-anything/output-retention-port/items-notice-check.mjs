@@ -3,7 +3,7 @@
 // argument the original passes to it is part of the compared text.
 import { createRequire } from 'node:module'
 import { isDeepStrictEqual } from 'node:util'
-import { ItemRetainer, formatRetentionNotice } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/util/output-retention/src/index.ts'
+import { ItemRetainer, formatRetentionNotice } from '../../original-841f76d/packages/util/output-retention/src/index.ts'
 const native = createRequire(import.meta.url)('./index_rs.node')
 let total = 0, failed = 0
 const check = (label, expected, got) => {

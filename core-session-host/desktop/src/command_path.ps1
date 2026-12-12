@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/command_path.ps1
+../../../../dsh-rust-port/desktop/src/command_path.ps1

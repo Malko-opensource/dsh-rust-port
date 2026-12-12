@@ -5,7 +5,7 @@ use napi_derive::napi;
 
 pub mod js;
 pub mod port;
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/scalar_ops.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/scalar_ops.rs"]
 #[allow(dead_code, clippy::all)]
 #[rustfmt::skip]
 pub mod scalar_ops;
@@ -20,18 +20,21 @@ pub mod js_text {
 /// The product's V8 `JSON.parse` error wording (`experimental/timeline/json.rs`) and the held-text
 /// helpers it uses, as the product module tree places them.
 #[allow(dead_code, clippy::all)]
+#[path = "."] // nested #[path]s below are relative to this file's folder
 pub mod experimental {
+    #[path = "."] // nested #[path]s below are relative to this file's folder
     pub mod liveshare_protocol {
         pub(crate) use crate::scalar_ops::number_text;
-        #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/liveshare_protocol/js_json.rs"]
+        #[path = "../../../../dsh-rust-port/runtime/src/experimental/liveshare_protocol/js_json.rs"]
         #[rustfmt::skip]
         pub mod js_json;
-        #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/liveshare_protocol/js_string.rs"]
+        #[path = "../../../../dsh-rust-port/runtime/src/experimental/liveshare_protocol/js_string.rs"]
         #[rustfmt::skip]
         pub mod js_string;
     }
+    #[path = "."] // nested #[path]s below are relative to this file's folder
     pub mod timeline {
-        #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/timeline/json.rs"]
+        #[path = "../../../../dsh-rust-port/runtime/src/experimental/timeline/json.rs"]
         #[rustfmt::skip]
         pub mod json;
     }

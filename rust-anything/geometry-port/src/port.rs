@@ -57,7 +57,7 @@ fn js_round(n: f64) -> f64 {
 }
 
 #[rustfmt::skip]
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/raster/geometry.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/raster/geometry.rs"]
 mod geometry;
 
 pub fn request_image_dimensions(

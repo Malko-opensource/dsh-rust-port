@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/client-qualified-namespaces.test.mjs
+../../../../dsh-rust-port/tools/client-qualified-namespaces.test.mjs

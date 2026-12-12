@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/runtime/src/wire_json.rs
+../../../../dsh-rust-port/runtime/src/wire_json.rs

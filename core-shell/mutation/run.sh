@@ -1,6 +1,7 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Run each env-gated mutant against its target tests on the already built test binary.
-cd /Volumes/Backup/dsh-rust-port-checks/core-shell/runtime
+cd $DSH_FACTORY/dsh-rust-port-checks/core-shell/runtime
 BIN=$(ls -t target/debug/deps/ported_runtime-* | grep -v '\.d$' | head -1)
 echo "binary: $BIN"
 run() {

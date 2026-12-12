@@ -1,4 +1,7 @@
-const P = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const P = FACTORY+'/dsh-rust-port-checks/original-841f76d/packages'
 const est = await import(P + '/llm/token-meter/src/estimate.ts')
 const out = {}
 out.msg1 = est.estimateMessage({role:'user', content:[{type:'text', text:'hello world, 한글 😀'}]})

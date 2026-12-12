@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/wire-catalog.mjs
+../../../dsh-rust-port/tools/wire-catalog.mjs

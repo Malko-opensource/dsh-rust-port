@@ -1,7 +1,7 @@
 //! Adapter for the product module `runtime/src/experimental/forge/schedule.rs`, used only by this comparison.
 #![forbid(unsafe_code)]
 
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/forge/schedule.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/experimental/forge/schedule.rs"]
 mod schedule;
 
 use schedule::{ChangeRequestState, ChecksRollup, Mergeability, PollIntervals, PollStatus};

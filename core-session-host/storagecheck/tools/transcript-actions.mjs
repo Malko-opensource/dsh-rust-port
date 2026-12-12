@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/transcript-actions.mjs
+../../../../dsh-rust-port/tools/transcript-actions.mjs

@@ -1,3 +1,9 @@
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 O="../../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-shortcuts/src/client/"
 T="../../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-shortcuts/tests/"
 P="../../../app/src/experimental/ui-shortcuts/"
@@ -23,7 +29,7 @@ def gen(name,title,specs,reach,plugin=False):
     for s in specs: L.append(f"  '{T}{s}',")
     L.append("]);")
     L.append("for(const [path,load] of Object.entries(specs)) describe(path.split('/').pop(),async()=>{await load();});")
-    open(f"/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/{name}","w").write("\n".join(L)+"\n")
+    open(f"{FACTORY}/dsh-rust-port/tools/ui-test/experimental/{name}","w").write("\n".join(L)+"\n")
 gen("client-ui-shortcuts-reference.test.js","reference dialog and settings row",['reference.client.spec.tsx'],[('Reference.tsx','ShortcutReference'),('Reference.tsx','ShortcutsRow')])
 gen("client-ui-shortcuts-editor.test.js","inline editor",['editor.client.spec.tsx'],[('Editor.tsx','ShortcutEditor')])
 gen("client-ui-shortcuts-commands.test.js","plugin entry and commands",['commands.client.spec.ts'],[('index.ts','apply'),('Reference.tsx','ShortcutReference')],plugin=True)

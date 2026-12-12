@@ -1,6 +1,9 @@
 // inputSemantics() must reject any Input.tsx whose native <input> differs from the shape it rewrites.
 import {readFileSync} from 'node:fs';
-const root='/Volumes/Backup/dsh-rust-port/';
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const root=FACTORY+'/dsh-rust-port/';
 const gen=process.argv[2]??root+'tools/control-components.mjs';
 const {controlComponent,controlIndex,controlPublicExports}=await import(gen);
 const read=p=>readFileSync(root+p,'utf8');

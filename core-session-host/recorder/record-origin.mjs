@@ -3,7 +3,10 @@
 // Run: node --import <original>/node_modules/tsx/dist/esm/index.mjs record-origin.mjs > ../session_host_src/testdata/origin.json
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-const PKG = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/api/session-controller'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const PKG = FACTORY+'/dsh-rust-port-checks/original-841f76d/packages/api/session-controller'
 const require = createRequire(PKG + '/package.json')
 const load = name => import(pathToFileURL(require.resolve(name)).href)
 const { Context, Service } = await load('@deepseek-ai/cordis')
@@ -12,7 +15,7 @@ const SessionProjectionRegistry = (await load('@deepseek-ai/dsh-session-projecti
 const SessionQueryEngine = (await load('@deepseek-ai/dsh-session-query')).default
 const { createMessage } = await load('@deepseek-ai/dsh-llm')
 const { HistoryController } = await import(PKG + '/src/history/controller.ts')
-const SUBAGENT = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/subagent/subagent/src'
+const SUBAGENT = FACTORY+'/dsh-rust-port-checks/original-841f76d/packages/subagent/subagent/src'
 const { subagentIdentityProjectionDefinition } = await import(SUBAGENT + '/projection.ts')
 const { SUBAGENT_DESCRIPTOR_VERSION } = await import(SUBAGENT + '/descriptor.ts')
 

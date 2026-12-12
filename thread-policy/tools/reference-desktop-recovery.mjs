@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-desktop-recovery.mjs
+../../../dsh-rust-port/tools/reference-desktop-recovery.mjs

@@ -1,4 +1,10 @@
-p='/Volumes/Backup/dsh-rust-port/runtime/src/experimental/environment/mod.rs'; s=open(p).read()
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
+p=f'{FACTORY}/dsh-rust-port/runtime/src/experimental/environment/mod.rs'; s=open(p).read()
 def rep(a,b):
     global s
     assert a in s, a[:70]
@@ -87,7 +93,7 @@ fn signal_tree(pid: u32, _kill: bool) {
     let _ = Command::new("taskkill")
         .args(["/PID", &pid.to_string(), "/F"])""")
 open(p,'w').write(s)
-p='/Volumes/Backup/dsh-rust-port/runtime/src/experimental/environment/tests.rs'; s=open(p).read()
+p=f'{FACTORY}/dsh-rust-port/runtime/src/experimental/environment/tests.rs'; s=open(p).read()
 s=s.replace("""    let cancel = Arc::new(AtomicBool::new(false));
     let options = ExecOptions {
         max_bytes: 1024,

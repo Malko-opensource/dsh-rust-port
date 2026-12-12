@@ -8,9 +8,12 @@
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
-const CALLER = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/boot/plugin-market/src/index.ts'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const CALLER = FACTORY+'/dsh-rust-port-checks/original-841f76d/packages/boot/plugin-market/src/index.ts'
 const { DetailFailure } = await import(pathToFileURL(createRequire(CALLER).resolve('@deepseek-ai/dsh-plugin-detail')).href)
-const SRC = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/util/plugin-detail/src'
+const SRC = FACTORY+'/dsh-rust-port-checks/original-841f76d/packages/util/plugin-detail/src'
 const { detailPath } = await import(SRC + '/document.ts')
 const { DetailFailure: SourceDetailFailure } = await import(SRC + '/files.ts')
 const port = createRequire(import.meta.url)('./index.cjs')

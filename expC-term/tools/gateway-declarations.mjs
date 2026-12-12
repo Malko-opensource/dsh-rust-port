@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/gateway-declarations.mjs
+../../../dsh-rust-port/tools/gateway-declarations.mjs

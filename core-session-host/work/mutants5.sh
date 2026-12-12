@@ -1,6 +1,7 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Mutation batch for the Grok sesshost2 fixes: each mutant undoes one fix.
-M=/Volumes/Backup/dsh-rust-port-checks/core-session-host/mutate.sh
+M=$DSH_FACTORY/dsh-rust-port-checks/core-session-host/mutate.sh
 O=../overrides/runtime/src
 sh $M control.rs 's/let observed = writer\.observe\(\|snapshot\| \{\n(\s+)let subscription = self\.subscribe_for_projections\(\);/let subscription = self.subscribe_for_projections();\n$1let observed = writer.observe(|snapshot| {/' plugins::session_host
 sh $M events.rs 's/session\.as_ref\(\)\.and_then\(\|session\| json\(&self\.agent_session_summary\(session\)\)\)/self.summary_for(signal.session_id()).as_ref().and_then(json)/' plugins::session_host

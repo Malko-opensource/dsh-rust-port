@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/project-helper-packages.mjs
+../../../../dsh-rust-port/tools/project-helper-packages.mjs

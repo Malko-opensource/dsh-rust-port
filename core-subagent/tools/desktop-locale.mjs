@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-locale.mjs
+../../../dsh-rust-port/tools/desktop-locale.mjs

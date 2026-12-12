@@ -5,7 +5,7 @@
 #![allow(dead_code)]
 use serde_json::{json, Value};
 
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/liveshare_protocol/identity.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/experimental/liveshare_protocol/identity.rs"]
 mod identity;
 
 use identity::{HasIdentity, IdentityTriple};

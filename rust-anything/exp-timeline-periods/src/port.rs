@@ -2,11 +2,11 @@
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/timeline/js_number.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/experimental/timeline/js_number.rs"]
 mod js_number;
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/timeline/periods.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/experimental/timeline/periods.rs"]
 mod periods;
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/timeline/policy.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/experimental/timeline/policy.rs"]
 mod policy;
 
 // Sliced from the product's `scalar_ops.rs` by the verify script.

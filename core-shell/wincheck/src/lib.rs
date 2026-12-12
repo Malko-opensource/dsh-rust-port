@@ -43,13 +43,15 @@ pub mod plugin_host {
     }
 }
 
+#[path = "."] // nested #[path]s below are relative to this file's folder
 pub mod plugins {
+    #[path = "."] // nested #[path]s below are relative to this file's folder
     pub mod shell {
-        #[path = "/Volumes/Backup/dsh-rust-port-checks/core-shell/runtime/src/plugins/shell/collector.rs"]
+        #[path = "../../runtime/src/plugins/shell/collector.rs"]
         pub mod collector;
-        #[path = "/Volumes/Backup/dsh-rust-port-checks/core-shell/runtime/src/plugins/shell/signal.rs"]
+        #[path = "../../runtime/src/plugins/shell/signal.rs"]
         pub mod signal;
-        #[path = "/Volumes/Backup/dsh-rust-port-checks/core-shell/runtime/src/plugins/shell/subprocess.rs"]
+        #[path = "../../runtime/src/plugins/shell/subprocess.rs"]
         pub mod subprocess;
     }
 }

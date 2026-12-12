@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/language-declarations.test.mjs
+../../../../dsh-rust-port/tools/language-declarations.test.mjs

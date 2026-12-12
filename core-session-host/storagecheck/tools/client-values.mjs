@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/client-values.mjs
+../../../../dsh-rust-port/tools/client-values.mjs

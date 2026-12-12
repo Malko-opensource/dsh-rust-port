@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/const-assertion-types.mjs
+../../../../dsh-rust-port/tools/const-assertion-types.mjs

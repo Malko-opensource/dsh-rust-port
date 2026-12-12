@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/crash-report.mjs
+../../../../dsh-rust-port/tools/crash-report.mjs

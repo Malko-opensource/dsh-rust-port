@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/office-kit-engine.mjs
+../../../dsh-rust-port/tools/office-kit-engine.mjs

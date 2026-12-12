@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/first-pass-constant-check.mjs
+../../../../dsh-rust-port/tools/first-pass-constant-check.mjs

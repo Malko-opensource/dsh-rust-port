@@ -7,7 +7,7 @@ publish = false
 # Runs the product's runtime/src/settings_form.rs (through the ported-runtime library itself, no
 # copies or shims) on JSON lines from stdin, for settings-form-check.mjs.
 [dependencies]
-ported-runtime = { path = "/Volumes/Backup/dsh-rust-port/runtime" }
+ported-runtime = { path = "../../../dsh-rust-port/runtime" }
 serde_json = "1"
 
 [workspace]

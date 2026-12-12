@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/linked-setting-configs.mjs
+../../../../dsh-rust-port/tools/linked-setting-configs.mjs

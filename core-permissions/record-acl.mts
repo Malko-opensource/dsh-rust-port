@@ -1,6 +1,6 @@
-import { workspaceWriteSid, tempWriteSid } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/sandbox/sandbox-windows-acl/src/workspace-sid.ts'
-import { quoteArg, buildCommandLine } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/subprocess/win32-process/src/process.ts'
-import * as abi from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/sandbox/sandbox-windows-acl/src/win32-abi.ts'
+import { workspaceWriteSid, tempWriteSid } from '../original-841f76d/packages/sandbox/sandbox-windows-acl/src/workspace-sid.ts'
+import { quoteArg, buildCommandLine } from '../original-841f76d/packages/subprocess/win32-process/src/process.ts'
+import * as abi from '../original-841f76d/packages/sandbox/sandbox-windows-acl/src/win32-abi.ts'
 import { createHash } from 'node:crypto'
 const ws = ['C:\\Users\\dev\\project', 'C:\\work\\ünïcödé dir', '/projects/current', '']
 console.log(JSON.stringify({

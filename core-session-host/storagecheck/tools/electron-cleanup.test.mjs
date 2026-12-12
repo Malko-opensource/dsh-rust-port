@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/electron-cleanup.test.mjs
+../../../../dsh-rust-port/tools/electron-cleanup.test.mjs

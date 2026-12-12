@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/client_metadata.rs
+../../../../dsh-rust-port/desktop/src/client_metadata.rs

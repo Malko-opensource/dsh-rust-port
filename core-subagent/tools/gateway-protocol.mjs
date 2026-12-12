@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/gateway-protocol.mjs
+../../../dsh-rust-port/tools/gateway-protocol.mjs

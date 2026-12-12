@@ -1,5 +1,6 @@
 // Shared helpers for the primitives parity case files.
-export const ORIGINAL_CLIENT='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/src/client/';
+import {ORIGINAL_ROOT} from '../sibling-repos.mjs';
+export const ORIGINAL_CLIENT=ORIGINAL_ROOT+'/packages/client/ui-primitives/src/client/';
 /** Element descriptor: a React element for the original, a raw snippet (single root) for the port. */
 export function el(tag,attributes={},...children) { return {el:tag,attributes,children}; }
 export const click=selector=>async({query,dispatch})=>{dispatch(()=>query(selector).click());};

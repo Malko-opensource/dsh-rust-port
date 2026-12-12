@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/primitive-templates.mjs
+../../../../dsh-rust-port/tools/primitive-templates.mjs

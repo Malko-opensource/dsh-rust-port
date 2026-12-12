@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/session-derivations.mjs
+../../../../dsh-rust-port/tools/session-derivations.mjs

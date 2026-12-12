@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/quit_copy.rs
+../../../../dsh-rust-port/desktop/src/quit_copy.rs

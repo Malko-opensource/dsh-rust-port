@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/first-pass-views.mjs
+../../../../dsh-rust-port/tools/first-pass-views.mjs

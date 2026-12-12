@@ -1,9 +1,10 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Apply (or with "restore", undo) one batch of independent mutations for the
 # mcp1 fixes, each aimed at one new test. Originals are kept under orig/.
 set -e
-S=/Volumes/Backup/dsh-rust-port-checks/core-mcp/runtime/src/plugins
-O=/Volumes/Backup/dsh-rust-port-checks/core-mcp/mutate2/orig
+S=$DSH_FACTORY/dsh-rust-port-checks/core-mcp/runtime/src/plugins
+O=$DSH_FACTORY/dsh-rust-port-checks/core-mcp/mutate2/orig
 FILES="mcp/client/mod.rs mcp/wire/client.rs mcp/wire/stdio.rs credentials/local.rs mcp/client/status.rs mcp/client/schema_check.rs mcp/wire/http.rs mcp/wire/shape.rs mcp/client/generation.rs"
 if [ "$1" = restore ]; then
   for f in $FILES; do cp "$O/$(echo $f | tr / _)" "$S/$f"; done

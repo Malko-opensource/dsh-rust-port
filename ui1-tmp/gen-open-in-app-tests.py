@@ -1,3 +1,9 @@
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 O="../../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-open-in-app/src/client/"
 T="../../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-open-in-app/tests/"
 P="../../../app/src/experimental/ui-open-in-app/"
@@ -24,7 +30,7 @@ def gen(name,title,specs,reach,plugin=False):
     for s in specs: L.append(f"  '{T}{s}',")
     L.append("]);")
     L.append("for(const [path,load] of Object.entries(specs)) describe(path.split('/').pop(),async()=>{await load();});")
-    open(f"/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/{name}","w").write("\n".join(L)+"\n")
+    open(f"{FACTORY}/dsh-rust-port/tools/ui-test/experimental/{name}","w").write("\n".join(L)+"\n")
 gen("client-ui-open-in-app-controls.test.js","opening controls and toast",
  ['file-applications.client.spec.tsx','file-route-action.client.spec.tsx','open-in-app-action.client.spec.tsx','open-path-action.client.spec.tsx','open-toast.client.spec.tsx'],
  [('OpenTargetButton.tsx','OpenTargetButton'),('OpenInAppAction.tsx','OpenInAppAction'),('OpenPathAction.tsx','OpenPathAction'),('FileRouteAction.tsx','FileRouteAction'),('file-applications.ts','useFileApplications'),('open-toast.tsx','OpenInAppToast')])

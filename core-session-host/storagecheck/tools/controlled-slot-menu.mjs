@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/controlled-slot-menu.mjs
+../../../../dsh-rust-port/tools/controlled-slot-menu.mjs

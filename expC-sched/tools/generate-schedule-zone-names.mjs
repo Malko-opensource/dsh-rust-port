@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/generate-schedule-zone-names.mjs
+../../../dsh-rust-port/tools/generate-schedule-zone-names.mjs

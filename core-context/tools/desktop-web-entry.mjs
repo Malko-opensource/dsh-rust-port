@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-web-entry.mjs
+../../../dsh-rust-port/tools/desktop-web-entry.mjs

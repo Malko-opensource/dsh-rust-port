@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/office-preview.mjs
+../../../dsh-rust-port/tools/office-preview.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/primary_platform.js
+../../../../dsh-rust-port/desktop/src/primary_platform.js

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-string-lookups.mjs
+../../../../dsh-rust-port/tools/native-string-lookups.mjs

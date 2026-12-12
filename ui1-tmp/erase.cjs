@@ -1,5 +1,6 @@
 // Erase TypeScript types from original files: node erase.cjs <srcDir> <outDir> <header> files...
-const ts=require('/Volumes/Backup/dsh-rust-port/node_modules/typescript');
+const FACTORY=require('node:fs').realpathSync(require('node:path').join(__dirname,'../..'));  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const ts=require(FACTORY+'/dsh-rust-port/node_modules/typescript');
 const fs=require('fs'),path=require('path');
 const [src,out,header,...files]=process.argv.slice(2);
 fs.mkdirSync(out,{recursive:true});

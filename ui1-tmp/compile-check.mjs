@@ -1,4 +1,4 @@
-import {compile,compileModule} from '/Volumes/Backup/dsh-rust-port/node_modules/svelte/src/compiler/index.js';
+import {compile,compileModule} from '../../dsh-rust-port/node_modules/svelte/src/compiler/index.js';
 import {readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 let errors=0,warnings=0;

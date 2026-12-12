@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-profile-ownership.mjs
+../../../../dsh-rust-port/tools/desktop-profile-ownership.mjs

@@ -1,3 +1,6 @@
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
 
 type Step = 'now' | 'hop' | 'hop2' | 'twice'
 async function order(kinds: Step[]) {
@@ -28,7 +31,7 @@ async function order(kinds: Step[]) {
 describe('b7 probe', () => {
   it('records', async () => {
     for (const kinds of [['hop', 'now'], ['now', 'hop'], ['now', 'now'], ['hop2', 'hop', 'now'], ['twice', 'now'], ['hop', 'hop']] as Step[][]) {
-      (await import('node:fs')).appendFileSync('/Volumes/Backup/dsh-rust-port-checks/expB-worker/probes/b7-order-results.txt', JSON.stringify(kinds) + ' ' + await order(kinds) + '\n')
+      (await import('node:fs')).appendFileSync(FACTORY+'/dsh-rust-port-checks/expB-worker/probes/b7-order-results.txt', JSON.stringify(kinds) + ' ' + await order(kinds) + '\n')
     }
   })
 })

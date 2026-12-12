@@ -1,6 +1,7 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Rebuild the symlink farm of the shared runtime with plugins/mod.rs patched to mount subagent.
-C=/Volumes/Backup/dsh-rust-port-checks/core-subagent; R=/Volumes/Backup/dsh-rust-port
+C=$DSH_FACTORY/dsh-rust-port-checks/core-subagent; R=$DSH_FACTORY/dsh-rust-port
 for e in $R/runtime/src/*; do n=$(basename $e); [ "$n" = plugins ] && continue; ln -sfn $e $C/runtime/src/$n; done
 for e in $R/runtime/src/plugins/*; do n=$(basename $e); [ "$n" = mod.rs ] && continue; ln -sfn $e $C/runtime/src/plugins/$n; done
 perl -0pe 's/pub mod agent_loop;/pub mod agent_loop;\npub mod session_host;\npub mod subagent;\n#[path = "subagent\/session_host_binding.rs"]\npub mod subagent_session_host_binding;/; s/(    if let Some\(plugin\) = interim::plugin\(name\))/    if let Some(plugin) = subagent::plugin(name) {\n        return Some(plugin);\n    }\n$1/' $R/runtime/src/plugins/mod.rs > $C/runtime/src/plugins/mod.rs
@@ -10,7 +11,7 @@ for f in $R/tools/*; do n=$(basename $f); [ "$n" = raster-native.mjs ] && contin
 cp $R/tools/raster-native.mjs $C/tools/raster-native.mjs
 ln -sfn $R/node_modules $C/node_modules; ln -sfn $R/package-lock.json $C/package-lock.json
 # Session host (held out of the shared tree): its plugin dir plus its shared-file overrides.
-H=/Volumes/Backup/dsh-rust-port-checks/core-session-host
+H=$DSH_FACTORY/dsh-rust-port-checks/core-session-host
 # A snapshot (the session-host worker edits its tree in place); its own tests are stubbed.
 rm -rf $C/runtime/src/plugins/session_host $C/merged/session_host
 cp -R $H/session_host_src $C/merged/session_host
@@ -24,15 +25,17 @@ cd $C/merged/overrides && find runtime -type f | while read rel; do
   dir=$(dirname $rel); part=""
   for seg in $(echo $dir | tr '/' ' '); do
     part="$part/$seg"
-    if [ -L "$C$part" ]; then t=$(readlink "$C$part"); rm "$C$part"; mkdir -p "$C$part"; for e in $t/*; do ln -sfn $e "$C$part/$(basename $e)"; done; fi
+    if [ -L "$C$part" ]; then t=$(cd "$C$part" && pwd -P); rm "$C$part"; mkdir -p "$C$part"; for e in $t/*; do ln -sfn $e "$C$part/$(basename $e)"; done; fi
   done
   ln -sfn $C/merged/overrides/$rel $C/$rel
 done
 # The session-host override of sqlite_sessions/buffer.rs predates the spine's split of
 # recover_interrupted_turn (ask 27); merge that split into a check-crate-local copy.
-python3 - <<'PY'
-src='/Volumes/Backup/dsh-rust-port-checks/core-session-host/overrides/runtime/src/sqlite_sessions/buffer.rs'
-dst='/Volumes/Backup/dsh-rust-port-checks/core-subagent/merged/buffer.rs'
+DSH_FACTORY=$DSH_FACTORY python3 - <<'PY'
+import os
+F=os.environ['DSH_FACTORY']
+src=F+'/dsh-rust-port-checks/core-session-host/overrides/runtime/src/sqlite_sessions/buffer.rs'
+dst=F+'/dsh-rust-port-checks/core-subagent/merged/buffer.rs'
 s=open(src).read()
 old='''    pub(crate) fn recover_interrupted_turn(&self) -> WriteResult {
         let mut log = self.live_log.lock().unwrap();
@@ -88,13 +91,14 @@ ln -sfn $C/merged/buffer.rs $C/runtime/src/sqlite_sessions/buffer.rs
 printf '// session-host tests are not run in the subagent check crate\n' > $C/merged/session_events_tests.rs
 ln -sfn $C/merged/session_events_tests.rs $C/runtime/src/session_events_tests.rs
 # The session-host lib.rs override lags the shared lib.rs: add the shared module lines it lacks.
-python3 - <<'PY'
-import re
-ov=open('/Volumes/Backup/dsh-rust-port-checks/core-session-host/overrides/runtime/src/lib.rs').read()
-sh=open('/Volumes/Backup/dsh-rust-port/runtime/src/lib.rs').read()
+DSH_FACTORY=$DSH_FACTORY python3 - <<'PY'
+import re, os
+F=os.environ['DSH_FACTORY']
+ov=open(F+'/dsh-rust-port-checks/core-session-host/overrides/runtime/src/lib.rs').read()
+sh=open(F+'/dsh-rust-port/runtime/src/lib.rs').read()
 have=set(re.findall(r'^\s*pub mod (\w+);', ov, re.M))
 extra=[l for l in sh.splitlines() if re.match(r'^\s*pub mod (\w+);', l) and re.match(r'^\s*pub mod (\w+);', l).group(1) not in have]
-open('/Volumes/Backup/dsh-rust-port-checks/core-subagent/merged/lib.rs','w').write(ov.rstrip('\n')+'\n'+'\n'.join(extra)+'\n')
+open(F+'/dsh-rust-port-checks/core-subagent/merged/lib.rs','w').write(ov.rstrip('\n')+'\n'+'\n'.join(extra)+'\n')
 print('lib.rs extra modules:', [re.match(r'^\s*pub mod (\w+);', l).group(1) for l in extra])
 PY
 ln -sfn $C/merged/lib.rs $C/runtime/src/lib.rs

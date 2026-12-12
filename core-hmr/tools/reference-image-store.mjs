@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-image-store.mjs
+../../../dsh-rust-port/tools/reference-image-store.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/shell_protocol_contract.rs
+../../../../dsh-rust-port/desktop/src/shell_protocol_contract.rs

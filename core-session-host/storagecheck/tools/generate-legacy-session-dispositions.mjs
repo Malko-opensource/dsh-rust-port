@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/generate-legacy-session-dispositions.mjs
+../../../../dsh-rust-port/tools/generate-legacy-session-dispositions.mjs

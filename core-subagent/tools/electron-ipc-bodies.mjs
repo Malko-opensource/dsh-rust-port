@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/electron-ipc-bodies.mjs
+../../../dsh-rust-port/tools/electron-ipc-bodies.mjs

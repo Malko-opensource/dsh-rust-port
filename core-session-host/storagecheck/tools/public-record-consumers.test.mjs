@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/public-record-consumers.test.mjs
+../../../../dsh-rust-port/tools/public-record-consumers.test.mjs

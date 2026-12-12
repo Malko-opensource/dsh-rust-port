@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/mandatory_update_window.rs
+../../../../dsh-rust-port/desktop/src/mandatory_update_window.rs

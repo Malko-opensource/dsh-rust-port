@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/session-artifacts.mjs
+../../../dsh-rust-port/tools/session-artifacts.mjs

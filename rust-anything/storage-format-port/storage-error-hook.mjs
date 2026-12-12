@@ -6,7 +6,10 @@
 // writes it.
 import { createRequire, registerHooks } from 'node:module'
 import { pathToFileURL } from 'node:url'
-const CALLER = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/storage/storage-json/src/format.ts'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const CALLER = FACTORY+'/dsh-rust-port-checks/original-841f76d/packages/storage/storage-json/src/format.ts'
 const entry = createRequire(CALLER).resolve('@deepseek-ai/dsh-storage')
 const { StorageError } = await import(pathToFileURL(entry).href)
 globalThis[Symbol.for('rust-anything.storage.StorageError')] = StorageError

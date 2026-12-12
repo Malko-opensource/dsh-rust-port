@@ -2,7 +2,10 @@
 // Run: node --import <original>/node_modules/tsx/dist/esm/index.mjs record-session-log.mjs > <runtime>/src/plugins/session/testdata/session-log.json
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-const PKG = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/session/session-log-deepseek'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const PKG = FACTORY+'/dsh-rust-port-checks/original-841f76d/packages/session/session-log-deepseek'
 const require = createRequire(PKG + '/package.json')
 const load = name => import(pathToFileURL(require.resolve(name)).href)
 const { Context } = await load('@deepseek-ai/cordis')

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-shortcut-policy.mjs
+../../../../dsh-rust-port/tools/native-shortcut-policy.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/workspace-search.mjs
+../../../dsh-rust-port/tools/workspace-search.mjs

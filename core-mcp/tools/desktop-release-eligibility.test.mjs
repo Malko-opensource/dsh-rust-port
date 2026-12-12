@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-release-eligibility.test.mjs
+../../../dsh-rust-port/tools/desktop-release-eligibility.test.mjs

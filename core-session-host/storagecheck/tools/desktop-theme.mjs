@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-theme.mjs
+../../../../dsh-rust-port/tools/desktop-theme.mjs

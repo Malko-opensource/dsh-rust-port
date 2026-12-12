@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/convert.mjs
+../../../dsh-rust-port/tools/convert.mjs

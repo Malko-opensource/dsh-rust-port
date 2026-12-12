@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/renderer-diagnostics.mjs
+../../../../dsh-rust-port/tools/renderer-diagnostics.mjs

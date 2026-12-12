@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/slot-public-types.test.mjs
+../../../dsh-rust-port/tools/slot-public-types.test.mjs

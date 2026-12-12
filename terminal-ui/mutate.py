@@ -1,7 +1,13 @@
 # Mutation checks of the terminal UI port: each mutation is applied alone, its test file run, and the source restored
 # byte for byte (verified with filecmp). Usage: python3 -I mutate.py [ids...]
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 import json, os, shutil, subprocess, sys, filecmp, re
-ROOT='/Volumes/Backup/dsh-rust-port'; HERE=os.path.dirname(os.path.abspath(__file__))
+ROOT=f'{FACTORY}/dsh-rust-port'; HERE=os.path.dirname(os.path.abspath(__file__))
 muts=json.load(open(os.path.join(HERE,'mutations.json')))
 only=set(sys.argv[1:])
 out=open(os.path.join(HERE,'mutation-results.txt'),'a')

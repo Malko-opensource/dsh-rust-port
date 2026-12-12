@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/contracts.mjs
+../../../dsh-rust-port/tools/contracts.mjs

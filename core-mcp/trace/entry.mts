@@ -1,4 +1,4 @@
-const { ServerEntrySchema } = await import('/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/mcp/mcp-manager/src/entry.ts')
+const { ServerEntrySchema } = await import('../../original-841f76d/packages/mcp/mcp-manager/src/entry.ts')
 const cases: Array<[unknown, string[]]> = [
   [{ transport: 'stdio', command: 'x' }, []],
   [{ transport: 'sse' }, ['servers', 's']],

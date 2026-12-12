@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/factory-outlet.mjs
+../../../../dsh-rust-port/tools/factory-outlet.mjs

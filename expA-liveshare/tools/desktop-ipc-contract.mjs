@@ -5,6 +5,7 @@
 //
 //   node tools/desktop-ipc-contract.mjs <original repo>          write the table
 //   node tools/desktop-ipc-contract.mjs <original repo> --check  compare only
+import {ORIGINAL_REPO} from './sibling-repos.mjs';
 import ts from 'typescript';
 import {execFileSync} from 'node:child_process';
 import {existsSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
@@ -380,7 +381,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const args=process.argv.slice(2);
   const flags=args.filter(arg=>arg.startsWith('--')),positional=args.filter(arg=>!arg.startsWith('--'));
   const unknown=flags.filter(flag=>flag!=='--check');
-  const repo=positional[0]??process.env.DSH_ORIGINAL_REPO??'/Volumes/Backup/atlas-bot/reference/deepseek-harness';
+  const repo=positional[0]??process.env.DSH_ORIGINAL_REPO??ORIGINAL_REPO;
   if(unknown.length||positional.length>1){
     console.error('usage: node tools/desktop-ipc-contract.mjs [original repo] [--check]');process.exit(2);
   }

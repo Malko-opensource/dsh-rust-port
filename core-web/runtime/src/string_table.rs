@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/runtime/src/string_table.rs
+../../../../dsh-rust-port/runtime/src/string_table.rs

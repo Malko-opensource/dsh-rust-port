@@ -1,17 +1,19 @@
 #!/bin/bash
 # Push the end-of-cycle state of all four private backup repos (user request 2026-12-12:
 # "작업이 한 사이클이 끝나면 원격에 푸시해둬").
-#   1. /Volumes/Backup/dsh-rust-port           -> Malko-opensource/dsh-rust-port (branch port/2026-12-12)
-#   2. /Volumes/Backup/dsh-rust-port-checks    -> Malko-opensource/dsh-rust-port, branch checks (merged 2026-12-13)
-#   3. /Volumes/Backup/software-factory        -> Malko-opensource/software-factory (main)
+#   1. <parent>/dsh-rust-port           -> Malko-opensource/dsh-rust-port (branch port/2026-12-12)
+#   2. <parent>/dsh-rust-port-checks    -> Malko-opensource/dsh-rust-port, branch checks (merged 2026-12-13)
+#   3. <parent>/software-factory        -> Malko-opensource/software-factory (main)
+#   (<parent> is the folder holding all three side by side; found from this script's location)
 #   4. ~/dsh-fork (another session's tree)     -> Malko-opensource/imfacto-atlas-harness (imfacto-main),
 #      as a snapshot commit built from a temporary index, so that tree's index/branch stay untouched.
 # Usage: backup-push.sh "<one-line cycle summary>"
 set -u
+P=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 MSG=${1:-"End-of-cycle backup"}
 STAMP=$(date '+%Y-%m-%d %H:%M')
-NAME=$(git -C /Volumes/Backup/dsh-rust-port config user.name)
-MAIL=$(git -C /Volumes/Backup/dsh-rust-port config user.email)
+NAME=$(git -C "$P/dsh-rust-port" config user.name)
+MAIL=$(git -C "$P/dsh-rust-port" config user.email)
 TRAILER="Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 SECRETS='sk-[A-Za-z0-9]{32,}|ghp_[A-Za-z0-9]{30,}|gho_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}'
 # Known test fixtures that look like keys.
@@ -38,9 +40,9 @@ commit_push() { # $1 dir, $2 branch
   echo "$d -> $(git rev-parse --short HEAD)"
 }
 
-commit_push /Volumes/Backup/dsh-rust-port port/2026-12-12
-commit_push /Volumes/Backup/dsh-rust-port-checks checks
-commit_push /Volumes/Backup/software-factory main
+commit_push "$P/dsh-rust-port" port/2026-12-12
+commit_push "$P/dsh-rust-port-checks" checks
+commit_push "$P/software-factory" main
 
 # 4. fork snapshot (do not touch the other session's index or branch)
 F=$HOME/dsh-fork

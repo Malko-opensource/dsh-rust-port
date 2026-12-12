@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/tsx-external-store.test.mjs
+../../../../dsh-rust-port/tools/tsx-external-store.test.mjs

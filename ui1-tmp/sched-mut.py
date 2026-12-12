@@ -1,6 +1,12 @@
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 import json
-U='/Volumes/Backup/dsh-rust-port/app/src/experimental/shared/util-time/'
-S='/Volumes/Backup/dsh-rust-port/app/src/experimental/ui-schedule/'
+U=f'{FACTORY}/dsh-rust-port/app/src/experimental/shared/util-time/'
+S=f'{FACTORY}/dsh-rust-port/app/src/experimental/ui-schedule/'
 T='tools/ui-test/experimental/'
 ut=T+'util-time.test.js'; lg=T+'client-ui-schedule-logic.test.js'; cd=T+'client-ui-schedule-cards.test.js'
 pk=T+'client-ui-schedule-pickers.test.js'; dh=T+'client-ui-schedule-delivery.test.js'; tt=T+'client-ui-schedule-task-tab.test.js'
@@ -42,7 +48,7 @@ M=[
  [pl,S+'register.js',"order: -5,","order: -4,"],
  [pl,S+'register.js',"if (code === 'not_future') return 'host.notFuture';","if (code === 'not_future') return 'host.invalidRule';"],
 ]
-json.dump(M,open('/Volumes/Backup/dsh-rust-port-checks/ui1-tmp/sched-mut.json','w'))
+json.dump(M,open(f'{FACTORY}/dsh-rust-port-checks/ui1-tmp/sched-mut.json','w'))
 bad=[]
 for m in M:
     src=open(m[1]).read()

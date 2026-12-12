@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/named-type-routes.mjs
+../../../dsh-rust-port/tools/named-type-routes.mjs

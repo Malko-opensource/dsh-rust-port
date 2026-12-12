@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-command-copy.mjs
+../../../../dsh-rust-port/tools/desktop-command-copy.mjs

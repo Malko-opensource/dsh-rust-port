@@ -1,6 +1,7 @@
 #!/bin/sh
+DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Mutation check, round 4: env-switched mutations (MUT=...) in a copy, one build, restore the symlink.
-C=/Volumes/Backup/dsh-rust-port-checks/core-agentflow; A=$C/runtime/src/plugins/agentflow
+C=$DSH_FACTORY/dsh-rust-port-checks/core-agentflow; A=$C/runtime/src/plugins/agentflow
 W=$C/scratch/wip; rm $A && cp -R $W $A
 M='std::env::var("MUT").as_deref() == Ok'
 # l1: inbox check and release in two critical sections
@@ -17,7 +18,7 @@ perl -0pi -e "s/            state\.runs\.push\(handle\);\n/            if $M(\"h
 perl -0pi -e "s/(            self\.runs_at_release\.lock\(\)\.unwrap\(\)\.push\(runs\);\n        \}\n)/\$1        if let Some(handle) = late { self.with_state(agent, |state| state.runs.push(handle)); }\n/" $A/goal_round_driver.rs
 perl -0pi -e "s/            for run in runs \{\n                let _ = run\.await;/            for run in runs {\n                if $M(\"h3\") { continue; }\n                let _ = run.await;/" $A/goal_round_driver.rs
 for m in l1 r1 j1 s1 h1 h2 h3; do printf "%s " $m; grep -l "Ok(\"$m\")" $A/*.rs | wc -l; done
-cd $C/runtime && CARGO_TARGET_DIR=$C/target /Volumes/Backup/dsh-rust-port-checks/integrator/cargo-q.sh test --offline --lib --no-run > $C/mutate4-build.log 2>&1
+cd $C/runtime && CARGO_TARGET_DIR=$C/target $DSH_FACTORY/dsh-rust-port-checks/integrator/cargo-q.sh test --offline --lib --no-run > $C/mutate4-build.log 2>&1
 rm -rf $A && ln -s $W $A
 touch $W/*.rs
 grep -E "^error" -A8 $C/mutate4-build.log | head -30

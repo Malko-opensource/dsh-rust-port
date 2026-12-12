@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/plugin-config.mjs
+../../../dsh-rust-port/tools/plugin-config.mjs

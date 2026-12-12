@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-restart-focus.test.mjs
+../../../../dsh-rust-port/tools/desktop-restart-focus.test.mjs

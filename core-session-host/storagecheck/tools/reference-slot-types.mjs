@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-slot-types.mjs
+../../../../dsh-rust-port/tools/reference-slot-types.mjs

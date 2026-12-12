@@ -1,6 +1,6 @@
 // Compile every .svelte under the given dirs (client mode) and print warnings/errors.
-// Usage: node /Volumes/Backup/dsh-rust-port-checks/svelte-check.mjs <dir>...
-import {compile} from '/Volumes/Backup/dsh-rust-port/node_modules/svelte/src/compiler/index.js';
+// Usage: node <factory>/dsh-rust-port-checks/svelte-check.mjs <dir>...
+import {compile} from '../dsh-rust-port/node_modules/svelte/src/compiler/index.js';
 import {readFileSync,readdirSync,statSync} from 'node:fs';
 import {join} from 'node:path';
 let files=0,bad=0;

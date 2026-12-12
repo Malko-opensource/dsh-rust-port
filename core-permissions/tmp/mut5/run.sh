@@ -1,6 +1,7 @@
 #!/bin/bash
+DSH_FACTORY=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # One mutation per build: apply, run its target test, revert, cmp.
-C=/Volumes/Backup/dsh-rust-port-checks/core-permissions
+C=$DSH_FACTORY/dsh-rust-port-checks/core-permissions
 M=$C/tmp/mut5/mutate.py
 P=$C/runtime/src/plugins/permissions
 export PATH=/opt/homebrew/bin:$HOME/.cargo/bin:$PATH CARGO_TARGET_DIR=$C/target TMPDIR=$C/tmp
@@ -8,12 +9,12 @@ cd $C/runtime
 for m in ${MUTS:-$(python3 $M list x)}; do
   t=$(python3 $M test $m)
   python3 $M apply $m || { echo "$m APPLY-FAILED"; continue; }
-  /Volumes/Backup/dsh-rust-port-checks/integrator/cargo-q.sh test --lib --offline "$t" > $C/tmp/mut5/$m.log 2>&1
+  $DSH_FACTORY/dsh-rust-port-checks/integrator/cargo-q.sh test --lib --offline "$t" > $C/tmp/mut5/$m.log 2>&1
   code=$?
   python3 $M revert $m
-  f=$(python3 - "$m" <<'PY'
-import sys
-exec(open('/Volumes/Backup/dsh-rust-port-checks/core-permissions/tmp/mut5/mutate.py').read().split("cmd,name=")[0])
+  f=$(DSH_FACTORY=$DSH_FACTORY python3 - "$m" <<'PY'
+import sys, os
+exec(open(os.environ['DSH_FACTORY'] + '/dsh-rust-port-checks/core-permissions/tmp/mut5/mutate.py').read().split("cmd,name=")[0])
 print(M[sys.argv[1]][0])
 PY
 )

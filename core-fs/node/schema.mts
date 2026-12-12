@@ -1,4 +1,4 @@
-import { parameterSchemaSpecToJsonSchema } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/tools/src/schema.ts'
+import { parameterSchemaSpecToJsonSchema } from '../../original-841f76d/packages/core/tools/src/schema.ts'
 const n = (t: string) => ({ oneOf: [{ type: t }, { type: 'null' }], description: 'D' })
 console.log(JSON.stringify(parameterSchemaSpecToJsonSchema({
   command: { type: 'string', required: true, enum: ['view', 'create'], description: 'C' },

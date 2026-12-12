@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/prepare-windows-cli.mjs
+../../../dsh-rust-port/tools/prepare-windows-cli.mjs

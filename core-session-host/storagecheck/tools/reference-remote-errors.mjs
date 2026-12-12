@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-remote-errors.mjs
+../../../../dsh-rust-port/tools/reference-remote-errors.mjs

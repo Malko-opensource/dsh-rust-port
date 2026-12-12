@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-job-output-ring.mjs
+../../../dsh-rust-port/tools/reference-job-output-ring.mjs

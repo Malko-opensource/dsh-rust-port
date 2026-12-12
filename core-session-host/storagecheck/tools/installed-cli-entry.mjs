@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/installed-cli-entry.mjs
+../../../../dsh-rust-port/tools/installed-cli-entry.mjs

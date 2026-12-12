@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/dsh-cli-launcher.cmd
+../../../dsh-rust-port/tools/dsh-cli-launcher.cmd

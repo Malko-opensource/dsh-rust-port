@@ -1,4 +1,7 @@
-const P = '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages'
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const P = FACTORY+'/dsh-rust-port-checks/original-841f76d/packages'
 const m = await import(P + '/subagent/tool-subagent/src/model-selection.ts')
 const cap = (f) => { try { const v = f(); return { ok: v === undefined ? null : v } } catch (e) { return { err: e.message, code: e.code ?? e.name, issues: e.issues } } }
 const out = {}

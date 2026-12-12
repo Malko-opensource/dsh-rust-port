@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/renderer-lifecycle.mjs
+../../../dsh-rust-port/tools/renderer-lifecycle.mjs

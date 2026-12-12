@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/renderer_diagnostics_contract.rs
+../../../../dsh-rust-port/desktop/src/renderer_diagnostics_contract.rs

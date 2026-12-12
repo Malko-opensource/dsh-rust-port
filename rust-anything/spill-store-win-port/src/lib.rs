@@ -5,7 +5,7 @@ use napi_derive::napi;
 
 pub mod js;
 pub mod port;
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/native_path_ops.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/native_path_ops.rs"]
 #[allow(dead_code, clippy::all)]
 #[rustfmt::skip]
 pub mod native_path_ops;

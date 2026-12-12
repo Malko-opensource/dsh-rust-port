@@ -1,5 +1,6 @@
 // Parity of the client-ui-connectors Svelte ports against the original React components.
 // Run: npx vitest run --config tools/ui-test/experimental/vitest.config.mjs tools/ui-test/experimental/client-ui-connectors.test.js
+import {ORIGINAL_ROOT} from '../../sibling-repos.mjs';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {both,childSlots,createSnapshotStore,mark,observe,translator} from './parity.js';
 import {en} from '../../../app/src/ported/packages/experimental/client-ui-connectors/src/client/locales.ts';
@@ -162,7 +163,7 @@ describe('CustomServersSection',()=>{
 // register.js runs in the original's own plugin bench (cordis Context, SlotRegistry, LocaleRuntime, TestRemote) beside the
 // original mount.ts, replaying browser-plugin.client.spec.ts: service gating, the registered faces and pinned version,
 // and the order in which the section's stream and the Remote close on disposal.
-const R='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/';
+const R=ORIGINAL_ROOT+'/';
 const benchModules=import.meta.glob(['../../../../dsh-rust-port-checks/original-841f76d/vendor/cordis/src/index.ts',
   '../../../../dsh-rust-port-checks/original-841f76d/packages/client/locale/src/client/index.ts',
   '../../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-renderer/src/client/index.ts',

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/build.rs
+../../../dsh-rust-port/desktop/build.rs

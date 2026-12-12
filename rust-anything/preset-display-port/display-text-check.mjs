@@ -5,7 +5,7 @@
 // explicitly undefined) and extra roster fields.
 import { createRequire } from 'node:module'
 import { isDeepStrictEqual } from 'node:util'
-import { presetDisplayText } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/preset/agent-preset-registry/src/display.ts'
+import { presetDisplayText } from '../../original-841f76d/packages/preset/agent-preset-registry/src/display.ts'
 const native = createRequire(import.meta.url)('./display_rs.node')
 // The bridge's JSON form: a string with a lone surrogate crosses as {"$utf16": [code units]}.
 const wire = v => typeof v === 'string' && !v.isWellFormed() ? { $utf16: Array.from({ length: v.length }, (_, i) => v.charCodeAt(i)) } : v

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/named-type-scope.mjs
+../../../dsh-rust-port/tools/named-type-scope.mjs

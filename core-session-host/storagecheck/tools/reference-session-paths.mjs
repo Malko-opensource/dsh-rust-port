@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-session-paths.mjs
+../../../../dsh-rust-port/tools/reference-session-paths.mjs

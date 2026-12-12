@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/shell_window_contract.rs
+../../../../dsh-rust-port/desktop/src/shell_window_contract.rs

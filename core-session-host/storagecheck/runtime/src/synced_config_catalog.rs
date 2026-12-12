@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/runtime/src/synced_config_catalog.rs
+../../../../../dsh-rust-port/runtime/src/synced_config_catalog.rs

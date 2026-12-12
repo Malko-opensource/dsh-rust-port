@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/desktop-file-drag.mjs
+../../../../dsh-rust-port/tools/desktop-file-drag.mjs

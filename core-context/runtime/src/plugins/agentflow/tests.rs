@@ -479,7 +479,11 @@ mod host {
     use std::sync::Arc;
     use tokio::sync::watch;
 
-    const CHECKS: &str = "/Volumes/Backup/dsh-rust-port-checks/core-agentflow";
+    // The worker check area next to this repository (dsh-rust-port-checks is a sibling of dsh-rust-port).
+    const CHECKS: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../dsh-rust-port-checks/core-agentflow"
+    );
 
     struct Harness {
         ctx: Context,
@@ -496,7 +500,10 @@ mod host {
     }
 
     fn host(packages: &[(&str, Value)]) -> Harness {
-        let base = if std::path::Path::new(CHECKS).is_dir() { CHECKS.into() } else { std::env::temp_dir() };
+        let base = std::fs::canonicalize(CHECKS)
+            .ok()
+            .filter(|dir| dir.is_dir())
+            .unwrap_or_else(std::env::temp_dir);
         let dir = tempfile::Builder::new().prefix("agentflow-test-").tempdir_in(base).unwrap();
         let ctx = Root::new(RootFacts {
             home: dir.path().to_path_buf(),

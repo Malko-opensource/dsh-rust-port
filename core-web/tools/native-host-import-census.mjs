@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-host-import-census.mjs
+../../../dsh-rust-port/tools/native-host-import-census.mjs

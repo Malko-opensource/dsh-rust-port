@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/node-core-rendered-parity.mjs
+../../../dsh-rust-port/tools/node-core-rendered-parity.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/index-injections-parity.test.mjs
+../../../dsh-rust-port/tools/index-injections-parity.test.mjs

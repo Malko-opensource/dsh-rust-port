@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/retained-browser-values.mjs
+../../../../dsh-rust-port/tools/retained-browser-values.mjs

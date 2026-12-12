@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/boot-patch-inputs.mjs
+../../../dsh-rust-port/tools/boot-patch-inputs.mjs

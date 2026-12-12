@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/backend-diagnostic.test.mjs
+../../../../dsh-rust-port/tools/backend-diagnostic.test.mjs

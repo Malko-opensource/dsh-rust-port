@@ -1,8 +1,14 @@
 # Mutations for the ui2lex round: (file, old, new, test, filter). Run one at a time through run.py.
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 import subprocess, sys
-P='/Volumes/Backup/dsh-rust-port/app/src/composer/'
+P=f'{FACTORY}/dsh-rust-port/app/src/composer/'
 T='tools/ui-test/experimental/'
-M='/Volumes/Backup/dsh-rust-port-checks/ui2-core/mut/'
+M=f'{FACTORY}/dsh-rust-port-checks/ui2-core/mut/'
 muts=[
  ('hint', P+'SessionComposer.svelte', "return translated !== key ? translated : claim.hint;", "return null;", T+'ui2-core-claims.test.js', 'ghost text'),
  ('placeholder-seat', P+'SessionComposer.svelte', "placeholderSessionId={editable && !canSteerQueue ? sessionId : undefined}", "placeholderSessionId={sessionId}", T+'ui2-core-registration.test.js', 'placeholder chain'),

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/electron_ipc_contracts.rs
+../../../../dsh-rust-port/desktop/src/electron_ipc_contracts.rs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/sqlite-session-append.mjs
+../../../dsh-rust-port/tools/sqlite-session-append.mjs

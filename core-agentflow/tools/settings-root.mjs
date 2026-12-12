@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/settings-root.mjs
+../../../dsh-rust-port/tools/settings-root.mjs

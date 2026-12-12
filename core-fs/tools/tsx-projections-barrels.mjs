@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/tsx-projections-barrels.mjs
+../../../dsh-rust-port/tools/tsx-projections-barrels.mjs

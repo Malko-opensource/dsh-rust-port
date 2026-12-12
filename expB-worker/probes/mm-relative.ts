@@ -1,4 +1,4 @@
-import { createCuaApi } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/cua/src/api.ts'
+import { createCuaApi } from '../../original-841f76d/packages/experimental/cua/src/api.ts'
 const sent: unknown[] = []
 const api = createCuaApi(async (request: any) => {
   if (request.method === 'getCapabilities') return { platform: 'darwin', permissions: { accessibility: true, screenRecording: true }, sessionLocked: null, systemInput: false, methods: [], appLevelAccessibility: true, keyboard: [], browser: false, coordinateSpace: 'screenshot-pixels' }

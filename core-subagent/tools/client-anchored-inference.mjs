@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/client-anchored-inference.mjs
+../../../dsh-rust-port/tools/client-anchored-inference.mjs

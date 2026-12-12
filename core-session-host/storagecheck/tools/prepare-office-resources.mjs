@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/prepare-office-resources.mjs
+../../../../dsh-rust-port/tools/prepare-office-resources.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-file-read.mjs
+../../../dsh-rust-port/tools/reference-file-read.mjs

@@ -5,12 +5,13 @@
 #![forbid(unsafe_code)]
 
 #[allow(dead_code)]
+#[path = "."] // nested #[path]s below are relative to this file's folder
 pub mod leaf {
-    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/leaf_modules/js_data.rs"]
+    #[path = "../../../../dsh-rust-port/runtime/src/leaf_modules/js_data.rs"]
     pub mod js_data;
-    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/leaf_modules/js_ops.rs"]
+    #[path = "../../../../dsh-rust-port/runtime/src/leaf_modules/js_ops.rs"]
     pub mod js_ops;
-    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/leaf_modules/storage_json_format.rs"]
+    #[path = "../../../../dsh-rust-port/runtime/src/leaf_modules/storage_json_format.rs"]
     pub mod storage_json_format;
 }
 

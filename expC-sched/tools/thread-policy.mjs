@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/thread-policy.mjs
+../../../dsh-rust-port/tools/thread-policy.mjs

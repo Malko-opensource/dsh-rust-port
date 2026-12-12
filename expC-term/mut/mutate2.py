@@ -1,6 +1,12 @@
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 """Slice 2 (expc1 fixes + terminal-bash): apply / restore, verified byte for byte."""
 import sys, shutil, filecmp, os
-R='/Volumes/Backup/dsh-rust-port-checks/expC-term/runtime/src/plugins/'
+R=f'{FACTORY}/dsh-rust-port-checks/expC-term/runtime/src/plugins/'
 M=[
  ('B1 inherited fds', 'subprocess_terminal.rs', '                close_inherited_fds(close_limit);\n', '                let _ = close_limit;\n'),
  ('B2 termios', 'subprocess_terminal.rs', 'libc::forkpty(&mut master, std::ptr::null_mut(), &mut termios, &mut size)', 'libc::forkpty(&mut master, std::ptr::null_mut(), std::ptr::null_mut(), &mut size)'),

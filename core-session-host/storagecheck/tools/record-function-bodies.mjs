@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/record-function-bodies.mjs
+../../../../dsh-rust-port/tools/record-function-bodies.mjs

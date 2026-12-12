@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-brand-providers.mjs
+../../../dsh-rust-port/tools/native-brand-providers.mjs

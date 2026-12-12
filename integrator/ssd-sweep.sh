@@ -5,7 +5,7 @@
 #     (old feature or cfg combinations, e.g. from mutation runs). An active compile writes its
 #     own session dir, so a 2-hour-old one is not in use.
 # Incremental caches are only a speed-up; the next build of that variant recompiles it.
-B=/Users/potatoclone/dsh-build
+B=$HOME/dsh-build
 for d in "$B"/*/; do
   d=${d%/}
   [ -d "$d" ] || continue

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-latest-observers-parity.mjs
+../../../../dsh-rust-port/tools/native-latest-observers-parity.mjs

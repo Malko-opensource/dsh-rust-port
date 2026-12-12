@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/setting-patterns.mjs
+../../../dsh-rust-port/tools/setting-patterns.mjs

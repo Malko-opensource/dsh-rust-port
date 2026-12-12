@@ -14,7 +14,7 @@ import type {} from '@deepseek-ai/dsh-mcp-manager'
 import type { McpManagedServerView } from '@deepseek-ai/dsh-mcp-manager/types'
 import type { LocalizedText } from '@deepseek-ai/dsh-package-manifest'
 const assertNever = (x: never): never => { throw new Error(String(x)) }
-import { text, type McpAccountKey } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/mcp/mcp-account/src/locales.ts'
+import { text, type McpAccountKey } from '../../../original-841f76d/packages/mcp/mcp-account/src/locales.ts'
 import type { McpAccountCopy } from './types.ts'
 
 /** The page's operations: authorize the server, sign out of it, and restart it. */

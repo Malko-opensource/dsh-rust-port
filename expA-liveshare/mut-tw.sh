@@ -1,9 +1,10 @@
 #!/bin/bash
+DSH_FACTORY=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)  # parent folder of dsh-rust-port and dsh-rust-port-checks
 # Three tunnel_worker mutations, one at a time, each restored byte for byte.
-C=/Volumes/Backup/dsh-rust-port-checks/expA-liveshare
+C=$DSH_FACTORY/dsh-rust-port-checks/expA-liveshare
 F=$C/runtime/src/experimental/liveshare/tunnel_worker.rs
 O=$C/snap-backup/tunnel_worker.rs.t1
-Q=/Volumes/Backup/dsh-rust-port-checks/integrator/cargo-q.sh
+Q=$DSH_FACTORY/dsh-rust-port-checks/integrator/cargo-q.sh
 cd $C
 run() { # $1 label, $2 filter
   cmp -s $F $O && echo "$1 NOT APPLIED" || echo "$1 applied"

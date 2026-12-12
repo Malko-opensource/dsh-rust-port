@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-shortcuts.mjs
+../../../../dsh-rust-port/tools/reference-shortcuts.mjs

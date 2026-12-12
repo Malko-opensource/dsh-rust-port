@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/rust-fragment.mjs
+../../../../dsh-rust-port/tools/rust-fragment.mjs

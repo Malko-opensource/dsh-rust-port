@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-wire-shapes.mjs
+../../../../dsh-rust-port/tools/reference-wire-shapes.mjs

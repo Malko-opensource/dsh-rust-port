@@ -5,7 +5,7 @@ use napi_derive::napi;
 
 pub mod js;
 pub mod port;
-#[path = "/Volumes/Backup/dsh-rust-port/runtime/src/session_title.rs"]
+#[path = "../../../../dsh-rust-port/runtime/src/session_title.rs"]
 #[allow(dead_code)]
 #[rustfmt::skip]
 pub mod session_title;

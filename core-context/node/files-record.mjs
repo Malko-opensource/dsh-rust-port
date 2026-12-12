@@ -1,9 +1,12 @@
 // Records the original baseline discovery over fixture trees (host reads, explicit homes).
 import { writeFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
 import { join, dirname } from 'node:path'
-const A='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/context/agent-instructions/src/';
+import {realpathSync as factoryRealpath} from 'node:fs';
+import {fileURLToPath as factoryFilePath} from 'node:url';
+const FACTORY=factoryRealpath(factoryFilePath(import.meta.url).replace(/\/[^/]*$/,'')+'/../../..');  // parent folder of dsh-rust-port and dsh-rust-port-checks
+const A=FACTORY+'/dsh-rust-port-checks/original-841f76d/packages/context/agent-instructions/src/';
 const F = await import(A+'files.ts')
-const W = '/Volumes/Backup/dsh-rust-port-checks/core-context/work/instr-fixture'
+const W = FACTORY+'/dsh-rust-port-checks/core-context/work/instr-fixture'
 const base = {
   'repo/.git/': null, 'repo/AGENTS.md': 'root rules', 'repo/CLAUDE.md': 'claude rules', 'repo/AGENTS.local.md': 'local rules',
   'repo/pkg/AGENTS.md': 'pkg rules', 'repo/pkg/app/': null, 'home/AGENTS.md': 'home rules', 'agents/AGENTS.md': 'shared rules',

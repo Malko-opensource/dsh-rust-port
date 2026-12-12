@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/entry-customization.mjs
+../../../dsh-rust-port/tools/entry-customization.mjs

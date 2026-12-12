@@ -15,8 +15,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::watch;
 
-const CHECKS: &str = "/Volumes/Backup/dsh-rust-port-checks/core-fs";
-const RG: &str = "/Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@vscode+ripgrep-darwin-arm64@1.18.0/node_modules/@vscode/ripgrep-darwin-arm64/bin/rg";
+// This copy sits at dsh-rust-port-checks/inspector-crates/rt-copy/runtime.
+const CHECKS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../core-fs");
+const RG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../original-841f76d/node_modules/.pnpm/@vscode+ripgrep-darwin-arm64@1.18.0/node_modules/@vscode/ripgrep-darwin-arm64/bin/rg");
 
 struct Harness {
     ctx: Context,

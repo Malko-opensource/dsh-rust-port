@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/remote-contributions.mjs
+../../../dsh-rust-port/tools/remote-contributions.mjs

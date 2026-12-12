@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/native-byte-guard-parity.mjs
+../../../dsh-rust-port/tools/native-byte-guard-parity.mjs

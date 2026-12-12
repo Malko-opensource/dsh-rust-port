@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/node-core-hashes.mjs
+../../../dsh-rust-port/tools/node-core-hashes.mjs

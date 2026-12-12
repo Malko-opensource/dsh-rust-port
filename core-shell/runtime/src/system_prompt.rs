@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/runtime/src/system_prompt.rs
+../../../../dsh-rust-port/runtime/src/system_prompt.rs

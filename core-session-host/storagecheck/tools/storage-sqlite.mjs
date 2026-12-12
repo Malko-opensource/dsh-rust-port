@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/storage-sqlite.mjs
+../../../../dsh-rust-port/tools/storage-sqlite.mjs

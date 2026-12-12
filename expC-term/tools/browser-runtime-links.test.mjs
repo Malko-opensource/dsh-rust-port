@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/browser-runtime-links.test.mjs
+../../../dsh-rust-port/tools/browser-runtime-links.test.mjs

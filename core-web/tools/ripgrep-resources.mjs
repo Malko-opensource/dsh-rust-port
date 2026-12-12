@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/ripgrep-resources.mjs
+../../../dsh-rust-port/tools/ripgrep-resources.mjs

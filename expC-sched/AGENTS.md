@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/AGENTS.md
+../../dsh-rust-port/AGENTS.md

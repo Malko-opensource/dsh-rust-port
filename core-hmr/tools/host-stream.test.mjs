@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/host-stream.test.mjs
+../../../dsh-rust-port/tools/host-stream.test.mjs

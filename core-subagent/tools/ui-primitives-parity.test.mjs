@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/ui-primitives-parity.test.mjs
+../../../dsh-rust-port/tools/ui-primitives-parity.test.mjs

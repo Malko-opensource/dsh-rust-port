@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/generate-v3-session-vocabulary.mjs
+../../../dsh-rust-port/tools/generate-v3-session-vocabulary.mjs

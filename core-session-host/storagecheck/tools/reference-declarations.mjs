@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/reference-declarations.mjs
+../../../../dsh-rust-port/tools/reference-declarations.mjs

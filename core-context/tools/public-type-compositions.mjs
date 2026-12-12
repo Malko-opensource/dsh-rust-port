@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/public-type-compositions.mjs
+../../../dsh-rust-port/tools/public-type-compositions.mjs

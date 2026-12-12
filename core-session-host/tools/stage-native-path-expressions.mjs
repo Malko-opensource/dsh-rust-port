@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/stage-native-path-expressions.mjs
+../../../dsh-rust-port/tools/stage-native-path-expressions.mjs

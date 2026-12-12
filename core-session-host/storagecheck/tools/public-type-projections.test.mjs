@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/public-type-projections.test.mjs
+../../../../dsh-rust-port/tools/public-type-projections.test.mjs

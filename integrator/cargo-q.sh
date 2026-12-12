@@ -4,8 +4,10 @@
 # ported_runtime crate on its own, and several of those builds at once
 # exhaust memory and swap. This script lets only SLOTS cargo commands run
 # at the same time; the others wait for a free slot.
-# Usage: /Volumes/Backup/dsh-rust-port-checks/integrator/cargo-q.sh <cargo args...>
+# Usage: <dsh-rust-port-checks>/integrator/cargo-q.sh <cargo args...>
 #   (run it from the same directory you would run cargo from)
+# Paths: the queue lives next to this script; the build cache lives under $HOME/dsh-build.
+D=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SLOTS=${CARGO_Q_SLOTS:-2}
 # Smaller dev builds (2026-12-12, user approved): line tables only — backtraces keep file:line,
 # but full DWARF (most of the target size and link time) is dropped. A directory (or an ancestor)
@@ -15,18 +17,19 @@ if [ -z "$keep_debug" ] && [ -z "${CARGO_PROFILE_DEV_DEBUG+x}" ]; then export CA
 # Third-party dependencies get no debuginfo at all (they're rebuilt identically by every worker).
 deps_cfg=(); if [ -z "$keep_debug" ]; then deps_cfg=(--config 'profile.dev.package."*".debug=false'); fi
 # Low SSD space: sweep idle incremental caches (at most once per 10 min, in the background).
-free_g=$(df -g /Users/potatoclone 2>/dev/null | awk 'NR==2{print $4}')
-stamp=/Users/potatoclone/dsh-build/.last-sweep
-if [ -n "$free_g" ] && [ "$free_g" -lt 20 ] && [ -z "$(find "$stamp" -newermt '-10 minutes' 2>/dev/null)" ]; then touch "$stamp"; (/Volumes/Backup/dsh-rust-port-checks/integrator/ssd-sweep.sh >/dev/null 2>&1 &); fi
+free_g=$(df -g "$HOME" 2>/dev/null | awk 'NR==2{print $4}')
+mkdir -p "$HOME/dsh-build"
+stamp=$HOME/dsh-build/.last-sweep
+if [ -n "$free_g" ] && [ "$free_g" -lt 20 ] && [ -z "$(find "$stamp" -newermt '-10 minutes' 2>/dev/null)" ]; then touch "$stamp"; ("$D/ssd-sweep.sh" >/dev/null 2>&1 &); fi
 # sccache (2026-12-12, user approved): one shared compile cache on the internal SSD, so the
 # third-party dependencies every worker builds identically are compiled once. Incremental crates
 # (our own) pass through uncached. Same `.keep-debuginfo` opt-out keeps a directory's builds unchanged.
 if [ -z "$keep_debug" ] && [ -z "${RUSTC_WRAPPER+x}" ] && [ -x /opt/homebrew/bin/sccache ]; then
-  export SCCACHE_DIR=/Users/potatoclone/dsh-build/sccache SCCACHE_CACHE_SIZE=25G SCCACHE_IDLE_TIMEOUT=0
+  export SCCACHE_DIR=$HOME/dsh-build/sccache SCCACHE_CACHE_SIZE=25G SCCACHE_IDLE_TIMEOUT=0
   # Only use the wrapper when its server answers (a server mid-restart made rustc -vV fail).
   if /opt/homebrew/bin/sccache --show-stats >/dev/null 2>&1; then export RUSTC_WRAPPER=/opt/homebrew/bin/sccache; fi
 fi
-QDIR=/Volumes/Backup/dsh-rust-port-checks/integrator/cargo-queue
+QDIR=$D/cargo-queue
 mkdir -p "$QDIR"
 slot=""
 waited=0

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/welcome_window.rs
+../../../../dsh-rust-port/desktop/src/welcome_window.rs

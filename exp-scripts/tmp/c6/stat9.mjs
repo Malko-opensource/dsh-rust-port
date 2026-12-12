@@ -1,4 +1,4 @@
-import { parseProcStat } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/subprocess/subprocess-local/src/process-inspector.ts'
+import { parseProcStat } from '../../../original-841f76d/packages/subprocess/subprocess-local/src/process-inspector.ts'
 const tail = ' 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4242'
 const rows = {
   feff: '21 (x) S﻿1 9 9 0 -1' + tail,

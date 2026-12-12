@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/sqlite-live-buffer.mjs
+../../../dsh-rust-port/tools/sqlite-live-buffer.mjs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/electron-ipc-contracts.test.mjs
+../../../../dsh-rust-port/tools/electron-ipc-contracts.test.mjs

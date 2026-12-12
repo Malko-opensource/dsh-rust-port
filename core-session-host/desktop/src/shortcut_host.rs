@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/desktop/src/shortcut_host.rs
+../../../../dsh-rust-port/desktop/src/shortcut_host.rs

@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/profile-editor.mjs
+../../../../dsh-rust-port/tools/profile-editor.mjs

@@ -1,6 +1,12 @@
 # Usage: python3 apply.py apply|restore  (fs3 mutations; backups in mut3/backup)
+import os as _factory_os
+# Parent folder of dsh-rust-port and dsh-rust-port-checks, from this file's location; run as text
+# (python3 - / exec) it comes from DSH_FACTORY, which the calling shell script sets.
+_factory_file = globals().get('__file__')
+FACTORY = (_factory_os.path.realpath(_factory_os.path.join(_factory_os.path.dirname(_factory_os.path.abspath(_factory_file)), '../../..'))
+           if _factory_file and _factory_os.path.isfile(_factory_file) else _factory_os.environ['DSH_FACTORY'])
 import sys, shutil, os, filecmp
-C='/Volumes/Backup/dsh-rust-port-checks/core-fs'
+C=f'{FACTORY}/dsh-rust-port-checks/core-fs'
 R=C+'/runtime/src'
 M=[
  (R+'/read_tool/native.rs', "    let info = match crate::plugins::fs::local::probe(", "    fs::File::open(path).map_err(other)?;\n    let info = match crate::plugins::fs::local::probe("),

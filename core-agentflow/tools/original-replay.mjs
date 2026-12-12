@@ -1,1 +1,1 @@
-/Volumes/Backup/dsh-rust-port/tools/original-replay.mjs
+../../../dsh-rust-port/tools/original-replay.mjs
