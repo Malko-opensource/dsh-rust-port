@@ -112,9 +112,10 @@ fn build(app: &AppHandle, primary: &Primary) -> tauri::Result<()> {
         String::new()
     };
     let initialize = format!(
-        "{}({:?}); if ((location.protocol === 'tauri:' && location.host === 'localhost') || location.origin === {:?}) {{ {}({:?}); {} }}",
+        "{}({:?}); if ((location.protocol === 'tauri:' && location.host === 'localhost') || location.origin === {:?}) {{ {} {}({:?}); {} }}",
         include_str!("primary_platform.js"), platform(),
         format!("{}://tauri.localhost", scheme.unwrap_or("tauri")),
+        include_str!("document_identity.js"),
         include_str!("onboarding_bridge.js"), token, caption
     );
     #[cfg(not(windows))]
@@ -129,12 +130,20 @@ fn build(app: &AppHandle, primary: &Primary) -> tauri::Result<()> {
         scheme.expect("Windows local scheme"),
         &initialize,
     ));
+    #[cfg(windows)]
+    let starting = app.clone();
     let main = builder
         .on_navigation(move |url| match shell_navigation::route(url, scheme) {
             shell_navigation::Route::App => {
                 #[cfg(windows)]
                 {
-                    navigation.allow(url)
+                    // NavigationStarting precedes page-load Started (ContentLoading):
+                    // cancel the leaving document's native work here.
+                    let allowed = navigation.allow(url);
+                    if allowed {
+                        crate::document_owner::invalidate(&starting);
+                    }
+                    allowed
                 }
                 #[cfg(not(windows))]
                 {

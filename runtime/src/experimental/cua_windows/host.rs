@@ -168,7 +168,7 @@ mod tests {
         assert_eq!(
             retained,
             cache
-                .join(runtime_key(b"helper"))
+                .join("e81d3b0e9d82feaaf5f6e55bdff24731d7eee08632ffa63801e6397290c5d20a")
                 .join("dsh-cua-windows.exe")
         );
         assert_eq!(std::fs::read(&retained).unwrap(), b"helper");

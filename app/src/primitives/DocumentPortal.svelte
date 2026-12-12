@@ -1,6 +1,8 @@
 <script>
   import {sidebarPortalListeners} from '../sidebar-portal.js';
   const listenInSidebar=sidebarPortalListeners();
+  import {portalOwnerRegistration} from './popup-dom.svelte.js';
+  const portalOwner=portalOwnerRegistration();
   import { getContext, onDestroy } from 'svelte';
   import { rendererDocument } from '../document-context.js';
   let { children, onKeyDown, onKeyDownCapture, page:boundPage } = $props();
@@ -14,8 +16,9 @@
     else layer.removeAttribute('data-plugin');
     page.body.appendChild(layer);
     const stop=listenInSidebar(layer);
+    const release=portalOwner?.(layer);
     attached = true;
-    return { destroy() { stop?.(); layer.remove(); } };
+    return { destroy() { release?.(); stop?.(); layer.remove(); } };
   }
   $effect(() => {
     const bubble = onKeyDown, capture = onKeyDownCapture;
@@ -44,7 +47,6 @@
   }
   onDestroy(() => { wrapper?.remove(); });
 </script>
-<template use:trackSource></template>
-<div data-document-portal="" style="display: contents" use:position>
-  {#if attached}{@render children?.()}{/if}
-</div>
+<!-- No whitespace between or inside the nodes: it would stay behind at the source (React's createPortal leaves no
+     text there) or land in the portal. The style text matches React's serialization of {display: 'contents'}. -->
+<template use:trackSource></template><div data-document-portal="" style="display: contents;" use:position>{#if attached}{@render children?.()}{/if}</div>

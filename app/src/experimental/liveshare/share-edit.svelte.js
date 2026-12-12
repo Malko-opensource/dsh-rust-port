@@ -7,7 +7,6 @@ import { readAccess, readOfferedPlugins, readPluginAccess, readViewerPolicies }
 import { readSessionMode } from '../../ported/packages/experimental/liveshare/src/client/viewer-capabilities.ts';
 import { sameKeys, selectionForOffered, selectionKeys }
   from '../../projected-ui/packages/experimental/liveshare/src/client/ShareCapabilitiesPicker/values.js';
-import { controlId } from './shared.js';
 
 export function shareEdit(options) {
   let confirmedAccess = $state.raw();
@@ -25,8 +24,6 @@ export function shareEdit(options) {
   let saveNotice = $state('');
   let saveError = $state('');
   let discardWarned = $state(false);
-  const capabilityControlId = controlId();
-  const shareModeControlId = controlId();
   let editableShare = $state();
   let permissionShare;
 
@@ -222,8 +219,8 @@ export function shareEdit(options) {
     get saveBusy() { return saveBusy; },
     get saveNotice() { return saveNotice; },
     get saveError() { return saveError; },
-    capabilityControlId,
-    shareModeControlId,
+    get capabilityControlId() { return options.capabilityControlId; },
+    get shareModeControlId() { return options.shareModeControlId; },
     pickPluginAccess: (next) => { pickChanged(); pickedPluginAccess = next; },
     pickCapabilities: (next) => { pickChanged(); pickedCapabilities = next; },
     pickMode: (next) => { pickChanged(); pickedMode = next; },

@@ -91,11 +91,15 @@ pub fn pack_tar<N: AsRef<str>, B: AsRef<[u8]>>(files: &[(N, B)]) -> Result<Vec<u
 fn read_field(header: &[u8], offset: usize, length: usize) -> String {
     let field = &header[offset..offset + length];
     let end = field.iter().position(|&b| b == 0).unwrap_or(length);
-    String::from_utf8_lossy(&field[..end]).into_owned()
+    // `TextDecoder` (ignoreBOM false) drops one leading byte-order mark.
+    let bytes = field[..end]
+        .strip_prefix(b"\xEF\xBB\xBF")
+        .unwrap_or(&field[..end]);
+    String::from_utf8_lossy(bytes).into_owned()
 }
 
 /// `Number.parseInt(text.trim() || '0', 8)`; `None` stands for `NaN`.
-fn parse_octal(text: &str) -> Option<u64> {
+fn parse_octal(text: &str) -> Option<i64> {
     let trimmed = text.trim();
     let trimmed = if trimmed.is_empty() { "0" } else { trimmed };
     let (negative, digits) = match trimmed.as_bytes()[0] {
@@ -110,10 +114,14 @@ fn parse_octal(text: &str) -> Option<u64> {
     if end == 0 {
         return None;
     }
-    let value = u64::from_str_radix(&digits[..end], 8).ok()?;
-    // A negative size slices nothing and the header walk then rereads; such
-    // archives are outside the written subset, treat them as zero.
-    Some(if negative { 0 } else { value })
+    // Header fields hold at most 12 octal digits, well inside i64.
+    let value = i64::from_str_radix(&digits[..end], 8).ok()?;
+    Some(if negative { -value } else { value })
+}
+
+/// `value & 0o777` after ECMAScript `ToInt32`; `NaN` masks to 0.
+fn mode_bits(value: Option<i64>) -> u32 {
+    value.map_or(0, |v| (v as i32 as u32) & 0o777)
 }
 
 /// Parse an uncompressed ustar archive (`parseTar`). File bytes borrow `archive`.
@@ -136,7 +144,7 @@ pub fn parse_tar(archive: &[u8]) -> Result<Vec<TarEntry<'_>>, String> {
             format!("{prefix}/{short}")
         };
         let size = parse_octal(&read_field(header, 124, 12));
-        let mode = parse_octal(&read_field(header, 100, 8)).map_or(0, |m| (m & 0o777) as u32);
+        let mode = mode_bits(parse_octal(&read_field(header, 100, 8)));
         let typeflag = header[156];
         let directory = typeflag == 0x35 || name.ends_with('/');
         if typeflag != 0x30 && typeflag != 0 && typeflag != 0x35 {
@@ -146,6 +154,23 @@ pub fn parse_tar(archive: &[u8]) -> Result<Vec<TarEntry<'_>>, String> {
             ));
         }
         let data_start = offset + BLOCK;
+        if size.is_some_and(|size| size <= -(BLOCK as i64)) {
+            // The original rewinds the walk to the same header (a hang); refused instead.
+            return Err(format!("vfs tar: invalid negative size for \"{name}\""));
+        }
+        if size.is_some_and(i64::is_negative) {
+            // -511..-1: `subarray` yields an empty view and `Math.ceil(size / 512)` is -0,
+            // so the walk continues at the next header.
+            entries.push(TarEntry {
+                name,
+                bytes: &[],
+                directory,
+                mode,
+            });
+            offset = data_start;
+            continue;
+        }
+        let size = size.map(i64::unsigned_abs);
         let Some(size) = size else {
             // NaN size: an empty view, then the walk's offset becomes NaN and stops.
             entries.push(TarEntry {
@@ -241,6 +266,36 @@ mod tests {
             pack_tar(&[(bad.as_str(), b"" as &[u8])]).unwrap_err(),
             format!("vfs tar: entry name does not fit the ustar name+prefix split: {bad}")
         );
+    }
+
+    // storage/tar.ts readField/parseTar: TextDecoder drops a leading BOM and
+    // `parseInt(...) & 0o777` masks a negative mode after ToInt32.
+    #[test]
+    fn decodes_fields_like_the_original() {
+        let archive = pack_tar(&[("a", b"xy".as_slice())]).unwrap();
+        let mut patched = archive.clone();
+        let header = &mut patched[..BLOCK];
+        header[..5].copy_from_slice(b"\xEF\xBB\xBFbc");
+        header[100..108].copy_from_slice(b"-1\0\0\0\0\0\0");
+        let entries = parse_tar(&patched).unwrap();
+        assert_eq!(entries[0].name, "bc");
+        assert_eq!(entries[0].mode, 0o777);
+        let mut negative = archive.clone();
+        negative[124..136].copy_from_slice(b"-1001\0\0\0\0\0\0\0");
+        assert_eq!(
+            parse_tar(&negative).unwrap_err(),
+            "vfs tar: invalid negative size for \"a\""
+        );
+        // -511..-1 continue at the next block, which is read as a header (here the data).
+        let mut small = archive.clone();
+        small[124..136].copy_from_slice(b"-1\0\0\0\0\0\0\0\0\0\0");
+        let entries = parse_tar(&small).unwrap();
+        let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["a", "xy"]);
+        assert!(entries.iter().all(|e| e.bytes.is_empty()));
+        let mut nan = archive;
+        nan[100..108].copy_from_slice(b"x\0\0\0\0\0\0\0");
+        assert_eq!(parse_tar(&nan).unwrap()[0].mode, 0);
     }
 
     #[test]

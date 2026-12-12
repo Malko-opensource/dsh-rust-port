@@ -84,6 +84,7 @@ export function settingsRoot(source) {
       const path=components.get(tag);requirePopup(path,'settings root component '+tag);
       imports.push('import '+(path.endsWith('.svelte')?tag:'{'+tag+'}')+' from '+JSON.stringify(path)+';');
     }
+    if(renderer.helpers.has('primaryClick'))imports.push('import {primaryClick} from "../../primitives/control-dom.js";');
     output.set(target+name+'.svelte',(constants?'<script module>\n'+constants+'\n</script>\n':'')
       +'<script>\n'+imports.join('\n')+'\nlet '+props+' = $props();\n'+script+'\n</script>\n'+snippets+markup+'\n');
   }

@@ -122,7 +122,8 @@ export function popupHookModule(sources,base) {
   const bindOptions=raw(su.body.statements[0].declarationList.declarations[0].name);
   const subBody=popupBody(su,{inHook:true,bindings:{
     [bindOptions]:init=>{requirePopup(raw(init)==='options','submenu options');return 'let '+bindOptions+' = $derived(options());';},
-    anchorId:init=>{requirePopup(raw(init).startsWith('useId().replace('),'submenu ID');return 'const anchorId = '+raw(init).replace('useId()','menuId')+';';},
+    // React mints a second useId here; Svelte derives it from the menu's one $props.id() as `<id>x1`.
+    anchorId:init=>{requirePopup(raw(init).startsWith('useId().replace('),'submenu ID');return 'const anchorId = '+raw(init).replace('useId()',"(menuId + 'x1')")+';';},
     active:init=>{requirePopup(raw(init)==='document.activeElement','pre-commit focus');return 'let active = $derived.by(() => { void open; void items; void footer; void expanded; void needsPage; return document.activeElement; });';},
     collapseFrom:init=>{
       const expr=raw(init);

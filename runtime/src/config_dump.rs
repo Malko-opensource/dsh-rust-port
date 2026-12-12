@@ -274,7 +274,7 @@ pub(crate) fn compose(
     from: Option<&str>,
     paths: &[String],
     err: &mut impl Write,
-) -> Result<Tree, String> {
+) -> Result<(Tree, PathBuf), String> {
     let (root, mut layers) = prepare(home, name, false, from, err)?;
     if let Some(layer) = file_layer(&home.join(PROFILE_PATCH_FILENAME), true, "patches")? {
         layers.push(layer);
@@ -302,7 +302,7 @@ pub(crate) fn compose(
             writeln!(err, "dsh: [{}] {warning}", layer.package).map_err(|e| e.to_string())?;
         }
     }
-    Ok(tree)
+    Ok((tree, root))
 }
 
 #[cfg(test)]

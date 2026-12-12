@@ -11,6 +11,7 @@ import {untrack} from "svelte";
 import {popupRef} from "../primitives/popup-dom.svelte.js";
 import {popupDomRef} from "../primitives/popup-dom.svelte.js";
 import {nativeControlProps} from "../primitives/control-dom.js";
+import {primaryClick} from "../primitives/control-dom.js";
 let { fonts, t, Portal } = $props();
 let expanded = $state.raw(untrack(() => false));
 function setExpanded(next){expanded=typeof next==="function"?next(expanded):next;}
@@ -33,7 +34,7 @@ let label = $derived(t('viewMissingFonts', { count: fonts.length }));
 
 </script>
 
-{#if fonts.length === 0}{:else}<Tooltip label={label} side={"bottom"} delayMs={500} disabled={open}>{#snippet children(attach,anchorEvents)}<span bind:this={anchor.current} style={nativeControlProps({style:{ anchorName }}).style} class={css.anchor} data-office-font-warning={true} use:attach {...anchorEvents({})}><button type={"button"} class={clsx(common.tool, css.warning)} aria-label={label} aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup={"dialog"} onclick={() => { setExpanded(value => !value); }}><IconWarningTriangleOutlineRegular></IconWarningTriangleOutlineRegular></button></span>{/snippet}</Tooltip>{#if open}<Portal><div bind:this={panel.current} id={id} role={"dialog"} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`} tabindex="-1" class={css.panel} style={nativeControlProps({style:{ positionAnchor: anchorName }}).style} onkeydown={(event) => { if (event.key === 'Escape') {
+{#if fonts.length === 0}{:else}<Tooltip label={label} side={"bottom"} delayMs={500} disabled={open}>{#snippet children(attach,anchorEvents)}<span bind:this={anchor.current} style={nativeControlProps({style:{ anchorName }}).style} class={css.anchor} data-office-font-warning={true} use:attach {...anchorEvents({})}><button type={"button"} class={clsx(common.tool, css.warning)} aria-label={label} aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup={"dialog"} onclick={primaryClick(() => { setExpanded(value => !value); })}><IconWarningTriangleOutlineRegular></IconWarningTriangleOutlineRegular></button></span>{/snippet}</Tooltip>{#if open}<Portal><div bind:this={panel.current} id={id} role={"dialog"} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`} tabindex="-1" class={css.panel} style={nativeControlProps({style:{ positionAnchor: anchorName }}).style} onkeydown={(event) => { if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
             closeDetails();

@@ -8,9 +8,10 @@ import {fileURLToPath} from 'node:url';
 import {feedbackSources,feedbackTargets,renderClosure,transcriptFeedbackFiles} from './transcript-feedback.mjs';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const folders=['adapters','client','client','gateway-declarations'];
+const folders=['adapters','client','client','gateway-declarations','client'];
 const blobs=['270933a528c0d374d487cce139bb69c5cfe71ec2','4ca63d537566e7f53dbeec3614919c83fab0f327',
-  '56c1adc54bca2673d563da9d4313b5fed2ec6d21','0723593d70439cd03f4969d18bc434569ef52bd7'];
+  '56c1adc54bca2673d563da9d4313b5fed2ec6d21','0723593d70439cd03f4969d18bc434569ef52bd7',
+  '64275e30cfad0e1ce661a98cfca8665aa30c35fc'];
 function pinned(){
   return new Map(feedbackSources.map((path,i)=>{
     const adapter='upstream/adapters/'+path;

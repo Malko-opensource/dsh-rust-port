@@ -62,13 +62,55 @@ pub fn share_viewer_principal(share_id: &str, actor: &Value) -> ShareViewerPrinc
     }
 }
 
-/// The share reader one principal value names, when its `kind` is `share-viewer`.
-pub fn share_viewer_of(principal: &Value) -> Option<ShareViewerPrincipal> {
-    if principal.get("kind").and_then(Value::as_str) != Some("share-viewer") {
-        return None;
+/// A `share-viewer` principal whose share id or reader identity is missing or not text. The original
+/// keeps every principal carrying that discriminator, so a host must refuse such input (for example
+/// reject the queued turn) rather than treat it as owner input.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MalformedShareViewer(pub &'static str);
+
+impl std::fmt::Display for MalformedShareViewer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "malformed share-viewer principal: {}", self.0)
     }
-    let share_id = principal.get("shareId")?.as_str()?;
-    Some(share_viewer_principal(share_id, principal.get("actor")?))
+}
+
+impl std::error::Error for MalformedShareViewer {}
+
+/// The share reader one principal value names (`shareViewerOf`): the tagged principal exactly as
+/// received, or `None` for every other kind. A tagged value always stays a viewer, so a host never
+/// treats a damaged one as owner input.
+pub fn share_viewer_of(principal: &Value) -> Option<&Value> {
+    (principal.get("kind").and_then(Value::as_str) == Some("share-viewer")).then_some(principal)
+}
+
+/// Read the typed reader fields of a value [`share_viewer_of`] returned. `Err` names the first
+/// field that is missing or not text; the host refuses such input (for example rejects the queued
+/// turn).
+pub fn read_share_viewer(principal: &Value) -> Result<ShareViewerPrincipal, MalformedShareViewer> {
+    let share_id = principal
+        .get("shareId")
+        .and_then(Value::as_str)
+        .ok_or(MalformedShareViewer("shareId"))?;
+    let actor = principal
+        .get("actor")
+        .filter(|actor| actor.is_object())
+        .ok_or(MalformedShareViewer("actor"))?;
+    for (key, name) in [
+        ("providerId", "actor.providerId"),
+        ("tenantId", "actor.tenantId"),
+        ("subjectId", "actor.subjectId"),
+    ] {
+        if !actor.get(key).is_some_and(Value::is_string) {
+            return Err(MalformedShareViewer(name));
+        }
+    }
+    if actor
+        .get("displayName")
+        .is_some_and(|name| !name.is_string())
+    {
+        return Err(MalformedShareViewer("actor.displayName"));
+    }
+    Ok(share_viewer_principal(share_id, actor))
 }
 
 /// Whether one principal is the given reader of the given share (by whole identity key).

@@ -25,19 +25,24 @@ impl ViewerCarrierOptions {
         object.insert("basePath".into(), self.base_path.clone().into());
         object.insert("shareId".into(), self.share_id.clone().into());
         object.insert("sessionId".into(), self.session_id.clone().into());
-        let timeout = if self.read_timeout_ms.is_finite() {
-            // JSON.stringify writes integral numbers without a fraction.
-            serde_json::from_str::<Value>(&super::number_text(self.read_timeout_ms))
-                .unwrap_or(Value::Null)
-        } else {
-            Value::Null
-        };
+        let timeout =
+            serde_json::Number::from_f64(self.read_timeout_ms).map_or(Value::Null, Value::Number);
         object.insert("readTimeoutMs".into(), timeout);
-        Value::Object(object).to_string()
+        super::js_json::stringify_plain(&Value::Object(object))
     }
 }
 
-/// `viewerCarrierScript(options)`: `(<carrier source>)(<options JSON with '<' escaped>);`.
+/// `installViewerCarrier.toString()` of the built package at the pinned commit (`lib/index.js`,
+/// recorded by `tests/rust-port/record-carrier.mjs` under plain Node), so the served page carries
+/// the carrier the host serves.
+pub const INSTALL_VIEWER_CARRIER_SOURCE: &str = include_str!("viewer_carrier_install.js");
+
+/// `viewerCarrierScript(options)` with the pinned installer.
+pub fn pinned_viewer_carrier_script(options: &ViewerCarrierOptions) -> String {
+    viewer_carrier_script(INSTALL_VIEWER_CARRIER_SOURCE, options)
+}
+
+/// `(<carrier source>)(<options JSON with '<' escaped>);` for a given installer source.
 pub fn viewer_carrier_script(carrier_source: &str, options: &ViewerCarrierOptions) -> String {
     let argument = options.to_json().replace('<', "\\u003c");
     format!("({carrier_source})({argument});")

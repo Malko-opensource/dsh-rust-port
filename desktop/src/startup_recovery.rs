@@ -242,7 +242,7 @@ pub(crate) fn report_diagnostic(
                     .unwrap_or(Action::Exit),
                 Err(e) => {
                     eprintln!("dsh desktop: recovery dialog failed: {e}");
-                    if let Err(error) = tauri::async_runtime::block_on(quit::stop(&app)) {
+                    if let Err(error) = quit::stop_and_wait(&app) {
                         eprintln!("Desktop Host cleanup failed: {}", error.message_string());
                     }
                     app.exit(1);
@@ -263,14 +263,14 @@ pub(crate) fn report_diagnostic(
                     }
                 }
                 Action::Exit => {
-                    if let Err(error) = tauri::async_runtime::block_on(quit::stop(&app)) {
+                    if let Err(error) = quit::stop_and_wait(&app) {
                         eprintln!("Desktop Host cleanup failed: {}", error.message_string());
                     }
                     app.exit(0);
                     return;
                 }
                 Action::Disable | Action::Restart => {
-                    if let Err(failure) = tauri::async_runtime::block_on(quit::stop(&app)) {
+                    if let Err(failure) = quit::stop_and_wait(&app) {
                         message = messages.recoveryOperationFailed;
                         error = failure.message_string();
                         continue;

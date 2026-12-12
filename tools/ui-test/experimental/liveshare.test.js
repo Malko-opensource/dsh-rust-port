@@ -2,7 +2,7 @@
 // Replays the original package's viewer-seat, user-origin, viewer-brand and viewer-session-row client specs.
 import {afterEach,expect,it,vi} from 'vitest';
 import {both,click,fixed,observe,run,store} from './experimental-ui-kit.js';
-import {en,noBlankText,pointer,settle,stubHoverApis,t} from './liveshare-helpers.js';
+import {en,pointer,settle,stubHoverApis,t} from './liveshare-helpers.js';
 import {ViewerSeat as OViewerSeat} from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/viewer-seat.tsx';
 import {ViewerModelSeat as OViewerModelSeat} from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/viewer-model.tsx';
 import {ViewerPermissionSeat as OViewerPermissionSeat} from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/viewer-permission.tsx';
@@ -112,7 +112,7 @@ for(const [label,projectionValues,sourceTitle] of [
     {sessionId:'shared',t,useSessions:observe(sessions,framework,React)});
   const steps=projectionValues?.forkLineage?.workspaceReadOnly?[['hover',pointer('[data-liveshare-fork-marker]','pointerenter')]]:[];
   const [expected,actual]=await both(OMarker,ViewerForkMarker,props,steps);
-  expect(noBlankText(actual)).toEqual(noBlankText(expected));
+  expect(actual).toEqual(expected);
   if(steps.length) expect(JSON.stringify(expected.at(-1))).toContain(sourceTitle?'Upstream':en['viewer.row.fork']);
 });
 
@@ -173,7 +173,7 @@ import ShareCreateForm from '../../../app/src/experimental/liveshare/ShareCreate
 import ShareEditPanel from '../../../app/src/experimental/liveshare/ShareEditPanel.svelte';
 import ShareDialog from '../../../app/src/experimental/liveshare/ShareDialog.svelte';
 import {typeInto,keydown} from './experimental-ui-kit.js';
-import {inputValues,noValueAttribute} from './liveshare-helpers.js';
+import {activeElement,inputValues,renderingUpdate} from './liveshare-helpers.js';
 
 const formState=(log,over={})=>({busy:false,sessionMode:'view',allowsFork:false,pluginAccess:'none',capabilities:[],offered:[],
   modeOutcome:undefined,sessionModeControlId:'«r1»',capabilityControlId:'«r2»',
@@ -257,9 +257,318 @@ for(const [label,overrides,extra,steps] of dialogCases) it(`ShareDialog ${label}
     [['loaded',async(c)=>{await settle(8)(c);await inputValues(c);}],...all]);
   // Records taken right after an action reflect each framework's own flush depth (React's async act drains the
   // Remote chain, Svelte's flushSync does not), so the comparison reads the states after both have settled.
-  const clean=records=>noValueAttribute(noBlankText(records.filter(r=>r.step==='loaded'||r.step.endsWith(' settled'))));
+  const clean=records=>((records.filter(r=>r.step==='loaded'||r.step.endsWith(' settled'))));
   report(clean(actual),clean(expected));
   expect(clean(actual)).toEqual(clean(expected));
   if(process.env.LIVESHARE_LOG) console.log(label,JSON.stringify(expected.at(-1).log));
   for(const call of reached[label]??[]) expect(expected.at(-1).log.map(entry=>entry[0])).toContain(call);
+});
+
+// ---- Share management and the header action -------------------------------------------------------------
+import {LiveshareManageSharesDialog as OManageSharesDialog} from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/ManageSharesDialog.tsx';
+import {LiveshareShareAction as OShareAction} from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/ShareAction.tsx';
+import * as oNavigation from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/share-navigation.ts';
+import * as navigation from '../../../app/src/ported/packages/experimental/liveshare/src/client/share-navigation.ts';
+import ManageSharesDialog from '../../../app/src/experimental/liveshare/ManageSharesDialog.svelte';
+import ShareAction from '../../../app/src/experimental/liveshare/ShareAction.svelte';
+
+const ROWS=[
+  {shareId:'one',sessionIds:['session-one'],sessionTitle:'First session',link:'https://relay.test/?shareId=one',createdAt:'2026-09-05T00:00:00Z',online:true},
+  {shareId:'two',sessionIds:['session-two'],sessionTitle:'Second session',link:'https://relay.test/?shareId=two',createdAt:'2026-09-05T00:00:00Z',online:false},
+];
+/** Scripted answers, consumed in order; the last one repeats. */
+const sequence=(...answers)=>{let i=0;return async()=>{const next=answers[Math.min(i++,answers.length-1)];return next();};};
+const throws=message=>async()=>{throw new Error(message);};
+/**
+ * A stop answer held until the 'answer' step, so the busy render (which disables the focused checkbox) is
+ * committed and recorded in both frameworks before the answer lands. An immediate answer leaves it to React's
+ * time slicing whether the busy render commits at all, and the focus outcome then varies from run to run.
+ */
+let releaseStop=()=>{};
+const held=answer=>{let release;const gate=new Promise(resolve=>{release=resolve;});releaseStop=release;
+  return async()=>{await gate;return answer();};};
+const answerStop=['answer',async()=>{releaseStop();}];
+const manageCases=[
+  ['lists titles and opens a share',()=>({list:async()=>accepted({shares:ROWS})}),[['open first',byText(en['manage.open'])]]],
+  ['reconnect refused then succeeds',()=>({list:sequence(async()=>accepted({shares:[ROWS[0],{...ROWS[1],reconnectStopped:true},{...ROWS[1],shareId:'expired',expiresAt:'2001-01-01T00:00:00Z'}]}),
+      async()=>accepted({shares:[ROWS[0],ROWS[1]]}),async()=>accepted({shares:[ROWS[0],{...ROWS[1],online:true}]})),
+    reconnect:sequence(async()=>refused('gateway/internal',{}),async()=>accepted(undefined))}),
+    [['reconnect',byText(en['manage.reconnect'])],['reconnect again',byText(en['manage.reconnect'])]]],
+  ['reconnect: owner state held',()=>({list:async()=>accepted({shares:ROWS}),reconnect:async()=>refused('liveshareShares/owner-state-held',{})}),[['reconnect',byText(en['manage.reconnect'])]]],
+  ['reconnect: channel lost',()=>({list:async()=>accepted({shares:ROWS}),reconnect:throws('channel lost')}),[['reconnect',byText(en['manage.reconnect'])]]],
+  ['reconnect: share not found, list unavailable',()=>({list:sequence(async()=>accepted({shares:ROWS}),async()=>refused('gateway/internal',{})),
+    reconnect:async()=>refused('liveshareShares/share-not-found',{shareId:'two'})}),[['reconnect',byText(en['manage.reconnect'])]]],
+  ['reconnect: share expired',()=>({list:async()=>accepted({shares:ROWS}),reconnect:async()=>refused('liveshareShares/share-expired',{shareId:'two'})}),[['reconnect',byText(en['manage.reconnect'])]]],
+  ['refresh lost then row removed',()=>({list:sequence(async()=>accepted({shares:ROWS}),throws('lost'),async()=>accepted({shares:[]}))}),
+    [['reconnect',byText(en['manage.reconnect'])],['reconnect again',byText(en['manage.reconnect'])]]],
+  ['only sessionId reported',()=>({list:async()=>accepted({shares:[{...ROWS[0],sessionIds:undefined,sessionId:'legacy'}]})}),[['open',byText(en['manage.open'])]]],
+  ['no session field',()=>({list:async()=>accepted({shares:[{...ROWS[0],sessionIds:[],sessionId:undefined}]})}),[]],
+  ['stop after acknowledging',()=>({list:async()=>accepted({shares:ROWS})}),[
+    ['cancel share',byText(en['manage.cancelShare'])],['acknowledge',click('[role=dialog] input[type=checkbox]')],['stop',byText(en['dialog.stop'])]]],
+  ['stop refused',()=>({list:async()=>accepted({shares:ROWS}),stop:held(()=>refused('gateway/internal',{}))}),[
+    ['cancel share',byText(en['manage.cancelShare'])],['acknowledge',click('[role=dialog] input[type=checkbox]')],['stop',byText(en['dialog.stop'])],answerStop]],
+  ['stop held by another process',()=>({list:async()=>accepted({shares:ROWS}),stop:held(()=>refused('liveshareShares/owner-state-held',{}))}),[
+    ['cancel share',byText(en['manage.cancelShare'])],['acknowledge',click('[role=dialog] input[type=checkbox]')],['stop',byText(en['dialog.stop'])],answerStop]],
+  ['stop rejects',()=>({list:async()=>accepted({shares:ROWS}),stop:held(()=>{throw new Error('x');})}),[
+    ['cancel share',byText(en['manage.cancelShare'])],['acknowledge',click('[role=dialog] input[type=checkbox]')],['stop',byText(en['dialog.stop'])],answerStop]],
+  ['stop cancelled',()=>({list:async()=>accepted({shares:ROWS})}),[['cancel share',byText(en['manage.cancelShare'])],['cancel',byText(en['dialog.cancel'])]]],
+  ['empty list',()=>({list:async()=>accepted({shares:[]})}),[]],
+  ['refused list',()=>({list:async()=>refused('gateway/internal',{})}),[]],
+  ['done closes',()=>({list:async()=>accepted({shares:[]})}),[['done',byText(en['manage.done'])]]],
+];
+/** The step at which the stop confirmation is stacked over the manager: focus must be on its checkbox. */
+const STACKED_STEPS={'stop after acknowledging':'cancel share settled','stop refused':'cancel share settled',
+  'stop held by another process':'cancel share settled','stop rejects':'cancel share settled','stop cancelled':'cancel share settled'};
+for(const [label,overrides,steps] of manageCases) it(`ManageSharesDialog ${label}`,async()=>{
+  const base=dialogProps(overrides);
+  const props=(f,log)=>{const {shares,onClose}=base(f,log);
+    return {shares,onClose,t,...(label==='no session field'||label==='empty list'?{}:{onOpenShare:(id,title)=>log.push(['open',id,title])})};};
+  const all=steps.flatMap(([name,step])=>[[name,step],[name+' settled',async(c)=>{await settle(6)(c);await renderingUpdate(c);await settle(2)(c);await activeElement(c);}]]);
+  const [expected,actual]=await both(OManageSharesDialog,ManageSharesDialog,props,[['loaded',settle(6)],...all]);
+  // Compared exactly, with no normalization: every data-dsh-automatic-focus marker (the manager's close button
+  // included) and the focus log (document.activeElement after every settled step, after one jsdom rendering
+  // update). The earlier allowance for a marker left on the manager's close button under the stacked stop
+  // confirmation is gone: that gap was jsdom's timer-driven focus fixup, which the rendering-update wait settles.
+  const settledOnly=records=>records.filter(r=>r.step==='loaded'||r.step.endsWith(' settled'));
+  report(settledOnly(actual),settledOnly(expected));
+  expect(settledOnly(actual)).toEqual(settledOnly(expected));
+  if(STACKED_STEPS[label]) for(const record of [expected,actual].map(records=>records.find(r=>r.step===STACKED_STEPS[label])))
+    expect(record.log.filter(entry=>entry[0]==='active').at(-1)).toEqual(['active',['input','']]);
+});
+
+const actionCases=[
+  ['opens the share dialog and reads the relay',{},[['open',click('button[aria-label="'+en['header.action']+'"]')]]],
+  ['manage, then open this same Session',{list:async()=>accepted({shares:[{...ROWS[0],sessionIds:['session']}]})},[
+    ['open',click('button[aria-label="'+en['header.action']+'"]')],['manage',byText(en['dialog.manage'])],['open row',byText(en['manage.open'])]]],
+  ['manage, then open another Session',{list:async()=>accepted({shares:ROWS})},[
+    ['open',click('button[aria-label="'+en['header.action']+'"]')],['manage',byText(en['dialog.manage'])],['open row',byText(en['manage.open'])]]],
+  ['no relay saved',{relay:async()=>accepted({})},[['open',click('button[aria-label="'+en['header.action']+'"]')]]],
+  ['relay read fails',{relay:throws('x')},[['open',click('button[aria-label="'+en['header.action']+'"]')]]],
+  ['relay read refused',{relay:async()=>refused('gateway/internal',{})},[['open',click('button[aria-label="'+en['header.action']+'"]')]]],
+  ['closes without publishing',{},[['open',click('button[aria-label="'+en['header.action']+'"]')],['cancel',byText(en['dialog.cancel'])]]],
+  ['manage closes back to the header',{},[['open',click('button[aria-label="'+en['header.action']+'"]')],['manage',byText(en['dialog.manage'])],['done',byText(en['manage.done'])]]],
+];
+for(const [label,overrides,steps] of actionCases) for(const titled of [true,false]) it(`ShareAction ${label}${titled?'':' (untitled Session)'}`,async()=>{
+  stubHoverApis(vi);
+  const base=dialogProps({identity:async()=>accepted(verified),...overrides});
+  const props=(framework,log,React)=>{
+    (framework==='react'?oNavigation:navigation).setManagedShareOpener(id=>log.push(['navigate',id]));
+    const sessions=store({byId:{session:titled?{displayTitle:'Listed title'}:{}}});
+    return {sessionId:'session',useSessions:observe(sessions,framework,React),shares:base(framework,log).shares,t};
+  };
+  const all=steps.flatMap(([name,step])=>[[name,step],[name+' settled',async(c)=>{await settle(8)(c);await inputValues(c);}]]);
+  const [expected,actual]=await both(OShareAction,ShareAction,props,[['loaded',settle(4)],...all]);
+  oNavigation.setManagedShareOpener(undefined);navigation.setManagedShareOpener(undefined);
+  const clean=records=>((records.filter(r=>r.step==='loaded'||r.step.endsWith(' settled'))));
+  report(clean(actual),clean(expected));
+  expect(clean(actual)).toEqual(clean(expected));
+});
+
+it('ShareAction opens the share dialog when the manager left a request for this Session',async()=>{
+  stubHoverApis(vi);
+  const base=dialogProps({identity:async()=>accepted(verified)});
+  const props=(framework,log,React)=>{
+    (framework==='react'?oNavigation:navigation).rememberManagedShare('session');
+    return {sessionId:'session',useSessions:observe(store({byId:{}}),framework,React),shares:base(framework,log).shares,t};
+  };
+  const [expected,actual]=await both(OShareAction,ShareAction,props,[['loaded settled',settle(8)]]);
+  // React issues the header's relay read after the dialog's own reads (child effects first, after the re-render
+  // the managed request causes); Svelte issues it in the same flush as the request, before the dialog mounts.
+  // The DOM is compared exactly and the Remote calls as a set.
+  const clean=records=>((records.filter(r=>r.step.endsWith(' settled'))))
+    .map(r=>({...r,log:r.log.map(e=>JSON.stringify(e)).sort()}));
+  expect(JSON.stringify(expected.at(-1))).toContain(en['dialog.title']);
+  expect(clean(actual)).toEqual(clean(expected));
+});
+
+// ---- Plugin registration -----------------------------------------------------------------------------------
+// The original face (index.ts) imports its generated Remote from the package's unbuilt `lib/`, which this
+// config cannot resolve, so the face's own lines are stated from index.ts (and its client-apply spec), and every
+// viewer plugin it mounts is the ORIGINAL module run through the same recording context.
+import {recordingContext} from './liveshare-helpers.js';
+import * as oViewerSession from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/viewer-session-plugin.ts';
+import * as oViewerBrand from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/viewer-brand.tsx';
+import * as oViewerModel from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/viewer-model.tsx';
+import * as oViewerPermission from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/viewer-permission.tsx';
+import * as portedFace from '../../../app/src/experimental/liveshare/register.js';
+
+const faceServices=()=>({uiWorkspace:{openSession:()=>{}},liveshareShares:{identity:async()=>({ok:false})},
+  connection:{state:{getSnapshot:()=>'connected',subscribe:()=>()=>{}}}});
+/**
+ * Original component -> port component, per seat. Each slots.register record keeps its component, translated
+ * through this map on the original side, so registering a seat with the wrong component (or swapping two seats)
+ * fails the comparison.
+ */
+const portOf=async()=>new Map([
+  [OSharedSessionOrigin,SharedSessionOrigin],[OShareAction,ShareAction],[OViewerBrandMark,ViewerBrandMark],
+  [OViewerBrandName,ViewerBrandName],[OViewerModelSeat,ViewerModelSeat],[OViewerPermissionSeat,ViewerPermissionSeat],
+  [await forkView(),ViewerForkMarker],
+]);
+const registrations=(log,map=new Map())=>log.map(entry=>entry[1]==='slots.register'?[...entry.slice(0,3),map.get(entry[3])??entry[3]]:entry);
+/** index.ts lines shared by both pages: dictionaries, then the chain seat with its share-viewer selector. */
+const faceHead=[
+  ['root','effect','liveshare: browser dictionaries'],['root','locale.register','liveshare',['de','en','es','fr','ja','pt','ru','zh']],
+  ['root','slots.inject','conversation.chat.user.before'],
+  ['root','slots.register',{name:'conversation.chat.user.before',locale:'liveshare',select:'fn(1)'},OSharedSessionOrigin],
+  ['root','select',{subjectId:'sub'},null],
+];
+
+it('register.js registers like the original face on the owner page',async()=>{
+  const {ctx,log}=recordingContext({services:faceServices()});
+  const dispose=await portedFace.apply(ctx);
+  await dispose();
+  expect(portedFace.inject).toEqual(['slots','locale','remote']);
+  expect(portedFace.name).toBe('@deepseek-ai/dsh-experimental-liveshare');
+  const map=await portOf();
+  expect(registrations(log)).toEqual(registrations([...faceHead,
+    ['root','get','uiWorkspace'],
+    ['root','plugin','anonymous',[]],
+    ['root/anonymous','remote.$mount','@deepseek-ai/dsh-experimental-liveshare'],
+    ['root/anonymous','inject',['remote.liveshareShares']],
+    ['root','effect','liveshare.ownerDisplay'],
+    ['root/anonymous','slots.inject','conversation.session.header.utilities'],
+    ['root/anonymous','slots.register',{name:'conversation.session.header.utilities',id:'liveshare-share',order:-7,locale:'liveshare',inject:'fn(0)'},OShareAction],
+    ['root','plugin.dispose','anonymous'],
+  ],map));
+});
+
+it('register.js mounts the original viewer plugins on a viewer page',async()=>{
+  const map=await portOf();
+  const run=async(mount,translate)=>{
+    vi.stubGlobal('__DSH_LIVESHARE_VIEWER__',{shareId:'share',sessionId:'',basePath:'/relay'});
+    vi.stubGlobal('fetch',async()=>({ok:false,status:404,json:async()=>({})}));
+    const {ctx,log}=recordingContext({services:faceServices()});
+    await mount(ctx);
+    document.body.replaceChildren();
+    vi.unstubAllGlobals();
+    return registrations(log,translate);
+  };
+  const expected=await run(async(ctx)=>{
+    for(const entry of faceHead) if(entry[1]==='effect') ctx.effect(()=>ctx.locale.register('liveshare',{zh:0,en:0,ja:0,es:0,fr:0,de:0,ru:0,pt:0}),entry[2]);
+    ctx.slots.inject('conversation.chat.user.before',()=>ctx.slots.register({name:'conversation.chat.user.before',locale:'liveshare',
+      select:owner=>(owner.source?.principal?.actor?{subjectId:owner.source.principal.actor.subjectId}:null)},OSharedSessionOrigin));
+    for(const plugin of [oViewerSession,oViewerBrand,oViewerModel,oViewerPermission,oRow]) ctx.plugin(plugin);
+  },map);
+  // Every seat on the viewer page carries a component, and each maps to its own port.
+  expect(expected.filter(e=>e[1]==='slots.register').map(e=>e[3])).toEqual([SharedSessionOrigin,ViewerBrandMark,ViewerBrandName,
+    ViewerModelSeat,ViewerPermissionSeat,ViewerForkMarker]);
+  const actual=await run(async(ctx)=>{await (await portedFace.apply(ctx))();});
+  report(actual,expected);
+  expect(actual).toEqual(expected);
+});
+
+// ---- Viewer page plugin and the share read -----------------------------------------------------------------
+import {viewerCapabilities as oCapabilities} from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/viewer-capabilities.ts';
+import {viewerStatusFacts as oStatusFacts} from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/viewer-status.ts';
+import {readViewerContext as oReadContext,resetViewerContext as oResetContext} from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/viewer-context.ts';
+import {ownerDisplay} from '../../../app/src/experimental/liveshare/owner-display.js';
+import {useOwnerDisplay as oUseOwnerDisplay} from '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/liveshare/src/client/owner-display.ts';
+import * as viewerSessionPlugin from '../../../app/src/experimental/liveshare/viewer-session-plugin.js';
+import {viewerCapabilities} from '../../../app/src/ported/packages/experimental/liveshare/src/client/viewer-capabilities.ts';
+import {viewerStatusFacts} from '../../../app/src/ported/packages/experimental/liveshare/src/client/viewer-status.ts';
+import {readViewerContext,resetViewerContext} from '../../../app/src/experimental/liveshare/viewer-context.js';
+
+/** Run one viewer-session plugin against scripted sessions and access; record opens and composer blocks. */
+async function viewerPage(plugin,capabilityStore,{rows,prompt,grants}){
+  vi.stubGlobal('__DSH_LIVESHARE_VIEWER__',{shareId:'share',sessionId:'shared',basePath:'/relay'});
+  vi.stubGlobal('fetch',async(url)=>String(url).includes('/__liveshare/context')
+    ?{ok:true,status:200,json:async()=>({capabilities:{sessionMode:grants.mode,online:true,...(grants.reason?{sessionModeReason:grants.reason}:{})},ownerDisplayName:'Ada'})}
+    :{ok:true,status:200,json:async()=>({release_id:'r-1'})});
+  const record=[];
+  const list=store({byId:rows});
+  const sources=new Map();
+  const services={
+    sessions:{list,scope:id=>({get:name=>name==='conversation'?{blocks:{set:(sid,block)=>record.push(['block',sid,block?.reason??null])}}:undefined})},
+    connection:{state:{getSnapshot:()=>'connected',subscribe:()=>()=>{}}},
+  };
+  const {ctx,log}=recordingContext({services});
+  ctx.uiWorkspace={openSession:id=>record.push(['open',id])};
+  ctx.remoteAccess={source:(_k,id)=>{if(!sources.has(id)) sources.set(id,store(prompt(id)));return sources.get(id);}};
+  ctx.locale.bind=()=>(key)=>key;
+  const disposers=[];
+  const effect=ctx.effect;
+  ctx.effect=(fn,label)=>{log.push(['root','effect',label]);const d=fn();disposers.push(d);return async()=>{};};
+  plugin.apply(ctx);
+  await new Promise(r=>setTimeout(r,5));
+  record.push(['capabilities',capabilityStore.getSnapshot()]);
+  // A capability change re-publishes every addressed composer.
+  capabilityStore.set({mode:'view',reason:'share-stopped'});
+  list.set(current=>({byId:{...current.byId,late:{id:'late',projectionValues:{forkLineage:{origin:'fork',authoredByViewer:true}}}}}));
+  for(const d of disposers.reverse()) if(typeof d==='function') await d();
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+  ctx.effect=effect;
+  return {log:log.map(e=>e[2]),record};
+}
+for(const [label,rows,prompt,grants] of [
+  ['read-only share, unlisted source',{},()=>false,{mode:'view'}],
+  ['write share, listed source and own fork',{shared:{id:'shared'},fork:{id:'fork',projectionValues:{forkLineage:{origin:'fork',authoredByViewer:true}}},
+    other:{id:'other',retainedBy:{mainView:1}}},id=>id==='fork',{mode:'write'}],
+  ['fork switch withdrawn',{shared:{id:'shared'},fork:{id:'fork',projectionValues:{forkLineage:{origin:'fork',authoredByViewer:true}}}},()=>false,{mode:'view',reason:'fork-not-permitted'}],
+]) it(`viewer-session-plugin.js keeps composers like the original (${label})`,async()=>{
+  oCapabilities.set({mode:'view'});viewerCapabilities.set({mode:'view'});
+  const expected=await viewerPage(oViewerSession,oCapabilities,{rows,prompt,grants});
+  const actual=await viewerPage(viewerSessionPlugin,viewerCapabilities,{rows,prompt,grants});
+  report(actual,expected);
+  expect(actual).toEqual(expected);
+  expect(expected.record.some(e=>e[0]==='block')).toBe(true);
+});
+
+for(const [label,answer,health] of [
+  ['readable share with viewer identity',{ok:true,status:200,body:{capabilities:{sessionMode:'write',online:false,sessionModeReason:'x'},ownerDisplayName:'Ada',
+    ownerSubjectId:'feishu:ou_a',dshVersion:'1.2.3',viewer:{subjectId:'v',displayName:'Viewer'}}},{ok:true,status:200,body:{git_sha:'abc'}}],
+  ['refused 404',{ok:false,status:404},{ok:false,status:500}],
+  ['refused 401',{ok:false,status:401},{ok:true,status:200,body:[]}],
+  ['unreadable',null,null],
+]) it(`viewer-context.js reads the share like the original (${label})`,async()=>{
+  const fetcher=async(url)=>{const reply=String(url).includes('/health')?health:answer;
+    if(reply===null) throw new Error('offline');return {ok:reply.ok,status:reply.status,json:async()=>reply.body};};
+  vi.stubGlobal('fetch',fetcher);
+  const side=async(read,reset,facts,caps,status,display)=>{reset();caps.set({mode:'view'});status.set({});await read('/relay','share 1');
+    return {facts:facts.getSnapshot(),caps:caps.getSnapshot(),status:status.getSnapshot(),display:display()};};
+  let oDisplay;
+  const env=await (await import('./experimental-ui-kit.js')).loadReact();globalThis.__lsReact=env;const {createRoot}=env;
+  const expected=await side(oReadContext,oResetContext,oFacts,oCapabilities,oStatusFacts,()=>{
+    // owner-display.ts exposes only a hook; read it through a throwaway React root.
+    const {React,act}=globalThis.__lsReact;const target=document.createElement('div');const root=createRoot(target);
+    act(()=>root.render(React.createElement(()=>{oDisplay=oUseOwnerDisplay();return null;})));act(()=>root.unmount());return oDisplay;});
+  const actual=await side(readViewerContext,resetViewerContext,viewerContextFacts,viewerCapabilities,viewerStatusFacts,()=>ownerDisplay.getSnapshot());
+  vi.unstubAllGlobals();
+  expect(actual).toEqual(expected);
+});
+
+// ---- Late probe answers (known original behaviour) --------------------------------------------------------
+// The original hook (share-relay-address.ts) commits every probe answer, so an answer from an earlier probe that
+// lands after a newer one overwrites the newer result. The port keeps that; both frameworks must show it.
+const statusLine=record=>JSON.stringify(record).match(/"role":"status"\},"children":\[("[^"]*")\]/)?.[1];
+// testRelay: an unverified owner (no re-sign-in prompt), the first probe is held while the address changes.
+// testPublish: a verified owner re-saves the same address, which restarts the permission probe; the first is held.
+const lateCases={
+  testRelay:{identity:{state:'unverified',relay:DOUBLE_RELAY},address:'https://new.example.test',
+    stale:{ok:false,httpReachable:false,blocking:true,error:'OLD PROBE ANSWER'},fresh:{ok:true,httpReachable:true,blocking:false}},
+  testPublish:{identity:verified,address:DOUBLE_RELAY,
+    stale:{ok:false,blocking:true,error:'OLD PROBE ANSWER'},fresh:{ok:true,blocking:false},freshLine:en['dialog.permissionOk']},
+};
+for(const [probe,c] of Object.entries(lateCases)) it(`ShareDialog commits a late ${probe} answer over a newer one, as the original`,async()=>{
+  stubHoverApis(vi);
+  let release=()=>{};
+  // Fresh per framework: the first probe is held until the 'old answer lands' step.
+  const overrides=()=>{let calls=0;const held=new Promise(resolve=>{release=resolve;});
+    return {identity:async()=>accepted(c.identity),[probe]:async()=>(++calls===1?held:accepted(c.fresh))};};
+  const field='input[aria-label="'+en['dialog.relay']+'"]';
+  const [expected,actual]=await both(OShareDialog,ShareDialog,dialogProps(overrides),[
+    ['loaded',settle(8)],
+    ['retype',typeInto(field,c.address)],['save',keydown(field,'Enter')],['saved',settle(8)],
+    ['old answer lands',async(ctx)=>{release(accepted(c.stale));await settle(8)(ctx);}],
+  ]);
+  const pick=records=>records.filter(r=>r.step==='loaded'||r.step==='saved'||r.step==='old answer lands');
+  report(pick(actual),pick(expected));
+  expect(pick(actual)).toEqual(pick(expected));
+  for(const records of [expected,actual]){
+    const [saved,landed]=pick(records).slice(-2);
+    expect(records.at(-1).log.filter(entry=>entry[0]===probe)).toHaveLength(2);
+    if(c.freshLine) expect(statusLine(saved)).toBe(JSON.stringify(c.freshLine));
+    expect(statusLine(saved)).not.toContain('OLD PROBE ANSWER');
+    expect(statusLine(landed)).toBe(JSON.stringify('OLD PROBE ANSWER'));
+  }
 });

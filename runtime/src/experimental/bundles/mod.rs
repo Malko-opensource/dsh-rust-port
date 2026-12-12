@@ -107,7 +107,55 @@ mod tests {
         }
     }
 
-    // office-frame-forwarding-bundle/tests/composition.spec.ts, and the rows match the kept YAML.
+    /// Parse the kept YAML's ordered insert rows (`loadOverlayPatches(...).flatMap(p => p.insert)`).
+    fn parsed_rows(text: &str) -> Vec<PatchRow> {
+        use yaml_rust2::{Yaml, YamlLoader};
+        fn leak(text: String) -> &'static str {
+            Box::leak(text.into_boxed_str())
+        }
+        fn json(value: &Yaml) -> serde_json::Value {
+            match value {
+                Yaml::Hash(hash) => serde_json::Value::Object(
+                    hash.iter()
+                        .map(|(k, v)| (k.as_str().unwrap().to_owned(), json(v)))
+                        .collect(),
+                ),
+                Yaml::String(text) => serde_json::Value::String(text.clone()),
+                other => panic!("unexpected config value {other:?}"),
+            }
+        }
+        let documents = YamlLoader::load_from_str(text).unwrap();
+        let mut out = Vec::new();
+        for patch in documents[0].as_vec().unwrap() {
+            for row in patch["insert"].as_vec().unwrap() {
+                let hash = row.as_hash().unwrap();
+                for key in hash.keys() {
+                    assert!(
+                        ["id", "name", "disabled", "config"].contains(&key.as_str().unwrap()),
+                        "unexpected row key {key:?}"
+                    );
+                }
+                let disabled = match &row["disabled"] {
+                    Yaml::BadValue => None,
+                    Yaml::String(text) => Some(leak(text.clone())),
+                    other => panic!("unexpected disabled {other:?}"),
+                };
+                let config = match &row["config"] {
+                    Yaml::BadValue => None,
+                    value => Some(leak(json(value).to_string())),
+                };
+                out.push(PatchRow {
+                    id: leak(row["id"].as_str().unwrap().to_owned()),
+                    name: leak(row["name"].as_str().unwrap().to_owned()),
+                    disabled,
+                    config,
+                });
+            }
+        }
+        out
+    }
+
+    // office-frame-forwarding-bundle/tests/composition.spec.ts: the parsed, ordered rows of the kept YAML.
     #[test]
     fn rows_match_the_kept_patches() {
         assert_eq!(
@@ -131,16 +179,7 @@ mod tests {
                 OFFICE_FRAME_FORWARDING_BUNDLE_PATCH,
             ),
         ] {
-            for row in rows(bundle).unwrap() {
-                assert!(
-                    text.contains(&format!("id: {}\n      name: '{}'", row.id, row.name)),
-                    "{bundle} {}",
-                    row.id
-                );
-                if let Some(disabled) = row.disabled {
-                    assert!(text.contains(&format!("disabled: !!js {disabled}")));
-                }
-            }
+            assert_eq!(parsed_rows(text), rows(bundle).unwrap(), "{bundle}");
         }
         assert!(CUA_MCP_PATCH.contains("id: cua-mcp-provider-windows"));
     }

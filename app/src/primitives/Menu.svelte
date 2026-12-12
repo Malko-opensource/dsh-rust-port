@@ -4,7 +4,7 @@ function menuButtons(container) {
 }
 </script>
 <script>
-import {nativeControlProps} from "./control-dom.js";
+import {nativeControlProps,primaryClick} from "./control-dom.js";
 import clsx from 'clsx';
 import css from "../ported/packages/client/ui-primitives/src/client/Menu.module.css";
 import {untrack} from "svelte";
@@ -378,12 +378,12 @@ function leavePortal(event) { const next=event.relatedTarget; if(next instanceof
                     onSelect?.(entry.id);
             }}>{@render renderValue(entry.label)}</MenuRow>{/if}{/snippet}
 {#snippet rows()}<div bind:this={viewportRef.current} class={css.viewport} role={"presentation"}>{#each items as entry (entry.id)}{@render renderEntry(entry, itemColumns)}{/each}{@render renderValue(children)}</div>{#if footer !== undefined && footer.length > 0}<div class={css.footer} role={"presentation"}>{#each footer as entry (entry.id)}{@render renderEntry(entry, footerColumns)}{/each}</div>{/if}{/snippet}
-{#snippet list()}{#if open && positioned}<MenuSurface compact={compact} id={contextual ? menuId : undefined} bind:element={listRef.current} className={clsx(css.list, listClassName, dense && css.denseList, compact && css.compactList, css.scrollable, submenu.page && css.parentPage, portal && css.portal, side === 'top' && !portal && css.sideTop, align === 'end' && !portal && css.alignEnd)} style={nativeControlProps({style:cardStyle}).style} visibility={(cardStyle)?.visibility} data-anchor-side={portal ? side : undefined} data-anchor-align={portal ? align : undefined} data-match-anchor-width={portal && minWidthFromAnchor ? '' : undefined} data-menu-popup={visible && hasSearch ? '' : undefined} role={visible && !hasSearch ? 'menu' : undefined} aria-hidden={visible ? undefined : true} data-context-menu={contextual ? '' : undefined} phase={contextual ? exiting ?? 'enter' : undefined} onclick={(e) => {
+{#snippet list()}{#if open && positioned}<MenuSurface compact={compact} id={contextual ? menuId : undefined} bind:element={listRef.current} className={clsx(css.list, listClassName, dense && css.denseList, compact && css.compactList, css.scrollable, submenu.page && css.parentPage, portal && css.portal, side === 'top' && !portal && css.sideTop, align === 'end' && !portal && css.alignEnd)} style={nativeControlProps({style:cardStyle}).style} visibility={(cardStyle)?.visibility} data-anchor-side={portal ? side : undefined} data-anchor-align={portal ? align : undefined} data-match-anchor-width={portal && minWidthFromAnchor ? '' : undefined} data-menu-popup={visible && hasSearch ? '' : undefined} role={visible && !hasSearch ? 'menu' : undefined} aria-hidden={visible ? undefined : true} data-context-menu={contextual ? '' : undefined} phase={contextual ? exiting ?? 'enter' : undefined} onclick={primaryClick((e) => {
             e.stopPropagation();
             const row = e.target instanceof Element ? e.target.closest('button[role="menuitem"]') : null;
             if (row !== null && row.getAttribute('aria-haspopup') !== 'menu')
                 refocusAfterSelection();
-        }} oncontextmenu={contextual ? (event) => {
+        })} oncontextmenu={contextual ? (event) => {
             event.preventDefault();
             event.stopPropagation();
             onClose();

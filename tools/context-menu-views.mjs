@@ -44,13 +44,15 @@ function menuOverlay(tree) {
   const [catalog, state, body, ...rest] = fn.body.statements;
   check(!rest.length && ts.isReturnStatement(body), 'overlay body');
   const markup = popupMarkup('MenuOverlay', {renderSlot:node=>'<ForwardSlot request={'+raw(node)+'} />'}, {componentSpread:new Set(['Toast'])});
+  const html = markup.render(body.expression);
   return [
     '<script module>','export {menuEntries} from "./menu-entries.js";','</script>',
     '<script>', 'import Menu from "../primitives/Menu.svelte";','import Toast from "../primitives/Toast.svelte";',
     'import ForwardSlot from "../ForwardSlot.svelte";','import {menuEntries} from "./menu-entries.js";',
     'import {isContextMenuTrigger} from "../ported/'+base+'external-trigger.ts";',
+    ...(markup.helpers.has('primaryClick') ? ['import {primaryClick} from "../primitives/control-dom.js";'] : []),
     'let '+raw(fn.parameters[0].name)+' = $props();',reactiveDeclaration(catalog),reactiveDeclaration(state),
-    '</script>', markup.render(body.expression), '',
+    '</script>', html, '',
   ].join('\n');
 }
 
@@ -64,8 +66,8 @@ function menuButton(tree) {
   const child = tooltip.children.find(ts.isJsxSelfClosingElement);
   check(tooltip.openingElement.tagName.text==='Tooltip' && child?.tagName.text==='Button', 'tooltip anchor');
   check(child.attributes.properties.some(a=>ts.isJsxSpreadAttribute(a)&&raw(a.expression)==='attributes'), 'button attributes');
-  const {render} = popupMarkup('ContextMenuButton', {}, {componentSpread:new Set(['Button'])});
-  const rowBody = row.thenStatement.statements[0].expression;
+  const {render,helpers} = popupMarkup('ContextMenuButton', {}, {componentSpread:new Set(['Button'])});
+  const rowBody = row.thenStatement.statements[0].expression, rowHtml = render(rowBody);
   const smallBody = render(small.expression).replace('<Button {...attributes}', '<Button {attach} {...attributes}');
   check(smallBody.includes('use:attach') && smallBody.includes('<Button {attach}'), 'tooltip attachment');
   // Tooltip passes an attachment and composed event handlers to this component anchor.
@@ -74,13 +76,13 @@ function menuButton(tree) {
   check(!composed.includes('use:attach'), 'composed anchor events');
   return [
     '<script>', 'import Button from "../primitives/Button.svelte";','import Tooltip from "../primitives/Tooltip.svelte";',
-    'import {nativeControlProps} from "../primitives/control-dom.js";',
+    helpers.has('primaryClick') ? 'import {nativeControlProps,primaryClick} from "../primitives/control-dom.js";' : 'import {nativeControlProps} from "../primitives/control-dom.js";',
     'import IconEllipsisOutlineRegular from "../ported/packages/client/ui-primitives/src/client/icons/components/IconEllipsisOutlineRegular.svelte";',
     'import css from "../ported/'+base+'Button.module.css";',
     'let '+raw(fn.parameters[0].name)+' = $props();',
     'const '+raw(own.declarationList.declarations[0].name)+' = $props.id();',
     ...[id, expanded, available, attributes].map(reactiveDeclaration), '</script>',
-    '{#if '+raw(hidden.expression.operand)+'}{#if '+raw(row.expression)+'}'+render(rowBody)+'{:else}'+composed+'{/if}{/if}', '',
+    '{#if '+raw(hidden.expression.operand)+'}{#if '+raw(row.expression)+'}'+rowHtml+'{:else}'+composed+'{/if}{/if}', '',
   ].join('\n');
 }
 

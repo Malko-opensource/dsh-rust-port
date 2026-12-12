@@ -49,4 +49,21 @@ mod tests {
         assert!(d.get("rank").is_none());
         assert_eq!(&BADGE_PNG[1..4], b"PNG");
     }
+
+    // tests: 'ships the official 726×120 PNG unchanged' and the body's dimension note.
+    #[test]
+    fn ships_the_official_png_unchanged() {
+        use sha2::{Digest, Sha256};
+        let be = |at: usize| u32::from_be_bytes(BADGE_PNG[at..at + 4].try_into().unwrap());
+        assert_eq!((be(16), be(20)), (726, 120));
+        let digest: String = Sha256::digest(BADGE_PNG)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(
+            digest,
+            "f2c4f5ec9cbe847c0c763545c4d839efa8485bc74203733d0a0e8259f233c653"
+        );
+        assert!(SKILL_BODY.contains("Preserve the badge's 121\u{d7}20 dimensions"));
+    }
 }

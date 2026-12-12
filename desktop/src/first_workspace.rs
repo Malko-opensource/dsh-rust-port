@@ -1,4 +1,8 @@
-use crate::registry;
+use crate::{registry_in_turn, RegistryQueue};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 use ported_runtime::{
     documents, documents::DocumentsPolicy, remote_failure::RemoteFailure, workspace_protocol,
 };
@@ -141,25 +145,58 @@ pub async fn initialize_default_workspace(
     let id = uuid::Uuid::parse_str(&lease).map_err(|e| e.to_string())?;
     let signal = webview.state::<Lookups>().subscribe(id)?;
     let app = webview.app_handle().clone();
-    registry(webview, move |host, file| {
-        let policy = host.documents_policy.clone()?;
-        let sessions = host.workspace_sessions.clone();
-        let has_service = host.has_session_service.clone();
-        workspace_protocol::initialize_default(
-            file,
-            has_service,
-            || {
-                Ok(!sessions
-                    .as_ref()
-                    .map_err(Clone::clone)?
-                    .headers()?
-                    .is_empty())
-            },
-            || tauri::async_runtime::block_on(resolve(&policy, signal, system_directory(&app, &host.environment))),
-        )
+    // One registry turn, as the original's operation chain: the first step
+    // asks for the Documents directory only when it will create the default
+    // workspace; the lookup (a child process under a deadline) then runs off
+    // the host thread while other Host work goes on, and the second step
+    // re-checks and creates the workspace with its result.
+    let queue = webview.state::<RegistryQueue>().inner().clone();
+    let _turn = queue.turn().await;
+    let wanted = Arc::new(AtomicBool::new(false));
+    let asked = wanted.clone();
+    let first = registry_in_turn(&webview, move |host, file| {
+        initialize(host, file, move || {
+            asked.store(true, Ordering::Release);
+            Err(LOOKUP_PENDING.into())
+        })
     })
-    .await
-    .map_err(RemoteFailure::into_ipc)
+    .await;
+    if !wanted.load(Ordering::Acquire) {
+        return first.map_err(RemoteFailure::into_ipc);
+    }
+    let unavailable = |error: String| RemoteFailure::from(error).into_ipc();
+    let host = crate::backend::access(&webview).map_err(unavailable)?;
+    let policy = host.documents_policy.clone().map_err(unavailable)?;
+    let path = resolve(&policy, signal, system_directory(&app, &host.environment)).await;
+    drop(host);
+    registry_in_turn(&webview, move |host, file| initialize(host, file, move || path))
+        .await
+        .map_err(RemoteFailure::into_ipc)
+}
+
+/// Marks the first step's request for the Documents directory.
+const LOOKUP_PENDING: &str = "desktop: Documents lookup pending";
+
+fn initialize(
+    host: &crate::backend::HostUse,
+    file: &ported_runtime::workspaces::WorkspaceFile,
+    resolve_directory: impl FnOnce() -> Result<PathBuf, String>,
+) -> Result<Option<String>, RemoteFailure> {
+    host.documents_policy.clone()?;
+    let sessions = host.workspace_sessions.clone();
+    let has_service = host.has_session_service.clone();
+    workspace_protocol::initialize_default(
+        file,
+        has_service,
+        || {
+            Ok(!sessions
+                .as_ref()
+                .map_err(Clone::clone)?
+                .headers()?
+                .is_empty())
+        },
+        resolve_directory,
+    )
 }
 
 #[cfg(test)]

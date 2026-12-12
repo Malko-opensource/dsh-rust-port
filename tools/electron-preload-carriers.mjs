@@ -8,7 +8,7 @@ import {forwardingShape,preloadChecker,renderForwardedInvoke} from './electron-f
 // spelling alone does not grant access. Each pin covers the existing carrier's
 // sender/owner checks, argument and result codecs, and current implementation.
 const welcome='desktop/src/welcome_preload.js',browser='app/src/browser-bridge.js';
-export const browserHostDigest = '41c942ecb9751a76f9b144337305fbe227f068b5eb0a77f8c808ea66e99c9a87';
+export const browserHostDigest = '4e4c8bbf2cb9f653a84a1d46ca515fc209c66f5781812b9e4ede6ca27b294be7';
 const carriers=[
   {
     target:welcome,webview:'welcome-*',capability:'native-welcome',module:'welcome_window',
@@ -17,7 +17,7 @@ const carriers=[
       [welcome]:'d9c440cc1c68815bc734c96dcba5f192215bc68e5c05d552ab1029c6fcde99d0',
       'desktop/src/welcome_window.rs':'5ef95f979589900c338a623f310aa0be6f9510fedf1b3185533e2b729854033f',
       'desktop/src/welcome_window_contract.rs':'766d4ab4c16e3e49f779817d34f5d409383b1df83cee7480b47bdcc1b6a05804',
-      'desktop/src/welcome_flow.rs':'20c53fe399b3b0fb40a3aa2f81f0916f6c5e4ef1e43d560752051ff2629be20a',
+      'desktop/src/welcome_flow.rs':'b1726794c4793578dc318cb66d2ab29889f5a6717151b13ab6bb6c5a4c3769c2',
     },
     routes:[
       ['dsh-welcome:analytics-enabled','analyticsEnabled','analyticsEnabled',0,'welcome_action'],

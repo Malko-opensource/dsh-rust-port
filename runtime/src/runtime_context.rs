@@ -16,6 +16,13 @@ pub(crate) struct Section {
 }
 
 impl Section {
+    pub(crate) fn new(name: &str, text: &str) -> Self {
+        Self {
+            name: name.into(),
+            text: text.into(),
+        }
+    }
+
     pub(crate) fn working_directory(directory: &WireText) -> Result<Self, String> {
         let quoted = quoted_path(directory)?;
         Ok(Self {

@@ -34,6 +34,7 @@ function intersects(row, viewport) {
 import { onDestroy, untrack } from 'svelte';
 import css from "../ported/packages/client/ui-primitives/src/client/AnimatedRows.module.css";
 import Content from './Content.svelte';
+import { ownerCapture, providePortalOwner } from './popup-dom.svelte.js';
 /**
  * Animates keyed rows only when their rendered membership or order changes. The React class used
  * getSnapshotBeforeUpdate/componentDidUpdate; here a pre effect snapshots before the DOM update and a post effect
@@ -41,6 +42,16 @@ import Content from './Content.svelte';
  */
 let { children, className, role, label, rowKeys, ready, resetKey } = $props();
 let armed = false;
+// React's onPointerDownCapture/onKeyDownCapture on the list also run for presses and keys in portals rendered in
+// its rows (a session row's hover card): those portals register here. An enclosing owner's capture handler that
+// stops the event (a dialog's onKeyDownCapture) keeps it from arming, as React's capture phase does.
+const arm = () => { armed = true; };
+const armFromPortal = ownerCapture(arm);
+providePortalOwner(node => {
+  node.addEventListener('pointerdown', armFromPortal, true);
+  node.addEventListener('keydown', armFromPortal, true);
+  return () => { node.removeEventListener('pointerdown', armFromPortal, true); node.removeEventListener('keydown', armFromPortal, true); };
+});
 let list = $state(null);
 let overlay = $state(null);
 const movements = new Map();
@@ -163,4 +174,4 @@ $effect(() => {
 });
 onDestroy(clear);
 </script>
-<div bind:this={list} class={className} {role} aria-label={label} onpointerdowncapture={() => { armed = true; }} onkeydowncapture={() => { armed = true; }}><Content node={children} /></div><div bind:this={overlay} class={css.exits} aria-hidden="true"></div>
+<div bind:this={list} class={className} {role} aria-label={label} onpointerdowncapture={arm} onkeydowncapture={arm}><Content node={children} /></div><div bind:this={overlay} class={css.exits} aria-hidden="true"></div>

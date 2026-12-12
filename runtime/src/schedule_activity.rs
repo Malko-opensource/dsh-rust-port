@@ -452,6 +452,12 @@ impl ScheduleActivity {
         .map_err(CatalogError::Storage)
     }
 
+    /// `schedule/deliveryLimits`: the configured minimum spacing between deliveries that each create a Session, in
+    /// seconds, read without loading or activating a task (`newSessionIntervalMs / 1000`).
+    pub fn delivery_limits(&self) -> serde_json::Value {
+        serde_json::json!({ "newSessionIntervalSeconds": self.config.new_session_interval_ms / 1000 })
+    }
+
     pub async fn catalog(&self) -> Result<Vec<T_ScheduleCatalogEntry>, CatalogError> {
         Ok(self
             .catalog_rows()
@@ -1390,6 +1396,29 @@ mod tests {
     use super::*;
     use crate::sqlite_storage::JournalMode;
     use serde_json::json;
+
+    // `schedule/deliveryLimits` reports the configured interval in seconds, the default 60 without a profile value,
+    // and touches no storage (the directory stays empty).
+    #[test]
+    fn delivery_limits_report_the_new_session_interval_in_seconds() {
+        let root = tempfile::tempdir().unwrap();
+        for (config, seconds) in [
+            (json!(null), 60),
+            (json!({}), 60),
+            (json!({"newSessionIntervalSeconds": 60}), 60),
+            (json!({"newSessionIntervalSeconds": 3600}), 3600),
+            (json!({"newSessionIntervalSeconds": 604_800}), 604_800),
+        ] {
+            let config = ScheduleConfig::from_profile(&config).unwrap();
+            let storage = DomainStorage::Json(root.path().into());
+            let activity = ScheduleActivity::from_storage(storage, config).unwrap();
+            assert_eq!(
+                serde_json::to_string(&activity.delivery_limits()).unwrap(),
+                format!(r#"{{"newSessionIntervalSeconds":{seconds}}}"#)
+            );
+        }
+        assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0);
+    }
 
     #[tokio::test]
     #[cfg_attr(not(windows), ignore = "Schedule mutation is verified on Windows")]

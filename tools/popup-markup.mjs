@@ -10,7 +10,8 @@ const portalCallbacks={
 export const renderValue='{#snippet renderValue(node)}{#if typeof node === "function"}{@render node()}{:else if node != null && typeof node === "object" && Symbol.iterator in node}{#each Array.from(node) as part}{@render renderValue(part)}{/each}{:else if node != null && typeof node.then === "function"}{#await node then part}{@render renderValue(part)}{/await}{:else if typeof node === "number" || typeof node === "bigint" || typeof node === "string"}{node}{/if}{/snippet}';
 
 export function popupMarkup(owner, renderCalls={}, {snippets=new Set(),callbackRefs=new Set(),expression:lowerExpression,sourceKeys=false,componentSpread=new Set(),componentRefs={},nativeTags=native,attributeSnippet,bubblingFocus=false}={}) {
-  const imports=new Set();
+  // helpers: names from app/src/primitives/control-dom.js the emitted markup calls; each caller imports them.
+  const imports=new Set(),helpers=new Set();
   const value=node=>{requirePopup(node&&!containsJsx(node),'expression in '+owner);return raw(node);};
   const prop=a=>!a.initializer?'true':ts.isStringLiteral(a.initializer)?JSON.stringify(a.initializer.text):value(a.initializer.expression);
   function child(n) {
@@ -98,7 +99,11 @@ export function popupMarkup(owner, renderCalls={}, {snippets=new Set(),callbackR
         requirePopup(!dom,'JSX native prop');
         propSnippets.push('{#snippet '+id+'()}'+render(a.initializer.expression)+'{/snippet}');continue;
       }
-      const v=prop(a);
+      // React skips onClick/onClickCapture for a secondary click (SimpleEventPlugin: button 2) and on a disabled control
+      // (getListener); primaryClick (control-dom.js) applies both checks.
+      const click=(dom||surface)&&(id==='onClick'||id==='onClickCapture');
+      if(click)helpers.add('primaryClick');
+      const v=click?'primaryClick('+prop(a)+')':prop(a);
       if(dom && tag==='iframe' && id==='sandbox'){
         requirePopup(ts.isStringLiteral(a.initializer),'static iframe sandbox');
         attrs.push('sandbox='+JSON.stringify(a.initializer.text));
@@ -150,5 +155,5 @@ export function popupMarkup(owner, renderCalls={}, {snippets=new Set(),callbackR
     const node=tag==='img'&&dom?'<'+[tag,...attrs].join(' ')+' />':'<'+[tag,...attrs].join(' ')+'>'+propSnippets.join('')+inner+'</'+tag+'>';
     return key&&key!==opts.key?'{#key '+key+'}'+node+'{/key}':node;
   }
-  return {render,imports};
+  return {render,imports,helpers};
 }

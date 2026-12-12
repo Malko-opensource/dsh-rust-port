@@ -87,6 +87,8 @@ export function installDesktopBrowser(keyboard = createProductKeyboard(window), 
   const previous = document.documentElement.dataset.platform;
   if (platform) { document.documentElement.dataset.platform=platform; keyboard.install(platform); }
   const shortcuts = createDesktopShortcuts(keyboard);
+  // The update feed, its dialog and channel switching exist on Windows only;
+  // elsewhere Settings gets no update carrier rather than a partial one.
   const updates = platform === 'win32' ? configurationUpdates() : undefined;
   const carrier = Object.freeze({protocolVersion: 1, shortcuts:shortcuts.api, keyboard:keyboard.api,
     browser: Object.freeze(browser), fileActions: desktopFileActions, ...(platform === 'win32' && {

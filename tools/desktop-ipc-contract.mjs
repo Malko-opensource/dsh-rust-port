@@ -167,6 +167,7 @@ const nat=(rust,token,extra={})=>({kind:'native',rust,token,...extra});
 const missing=reason=>({kind:'missing',reason});
 
 const FILE_ACTIONS='dshDesktop.fileActions is exposed by app/src/browser-host.js, but the ui-file-actions client plugin (packages/client/ui-file-actions/src/client/index.ts) that reads it is not in the port, so no product UI calls it yet. http(s) saves are fetched natively without Chromium session cookies.';
+const WELCOME_SIGN_IN='Validated and routed, but welcome_flow.rs stubs the result: start and copy-link reject (no account sign-in service or login link), cancel returns the current account view without a live attempt.';
 export const ROUTES={
   'dsh-desktop:file-save':cmd('shell_file_save',['app/src/desktop-file-actions.js'],{partial:FILE_ACTIONS}),
   'dsh-desktop:clipboard-image-read':cmd('shell_clipboard_image_read',['app/src/desktop-file-actions.js'],{partial:FILE_ACTIONS}),
@@ -223,10 +224,10 @@ export const ROUTES={
   'dsh-welcome:analytics':cmd('welcome_action',['desktop/src/welcome_preload.js'],{selector:'source::ANALYTICS'}),
   'dsh-welcome:analytics-enabled':cmd('welcome_action',['desktop/src/welcome_preload.js'],{selector:'source::ANALYTICS_ENABLED'}),
   'dsh-welcome:skip':cmd('welcome_action',['desktop/src/welcome_preload.js'],{selector:'source::SKIP'}),
-  'dsh-welcome:start':cmd('welcome_action',['desktop/src/welcome_preload.js'],{selector:'source::START'}),
-  'dsh-welcome:cancel':cmd('welcome_action',['desktop/src/welcome_preload.js'],{selector:'source::CANCEL'}),
-  'dsh-welcome:copy-link':cmd('welcome_action',['desktop/src/welcome_preload.js'],{selector:'source::COPY_LINK'}),
-  'dsh-welcome:take-notice':cmd('welcome_action',['desktop/src/welcome_preload.js'],{selector:'source::TAKE_NOTICE'}),
+  'dsh-welcome:start':cmd('welcome_action',['desktop/src/welcome_preload.js'],{selector:'source::START',partial:WELCOME_SIGN_IN}),
+  'dsh-welcome:cancel':cmd('welcome_action',['desktop/src/welcome_preload.js'],{selector:'source::CANCEL',partial:WELCOME_SIGN_IN}),
+  'dsh-welcome:copy-link':cmd('welcome_action',['desktop/src/welcome_preload.js'],{selector:'source::COPY_LINK',partial:WELCOME_SIGN_IN}),
+  'dsh-welcome:take-notice':cmd('welcome_action',['desktop/src/welcome_preload.js'],{selector:'source::TAKE_NOTICE',partial:'welcome_flow.rs answers null without clearing a pending notice: no notice is produced until the account watch is ported.'}),
   'dsh-welcome:state':nat('desktop/src/welcome_window.rs','source::STATE',{note:'Pushed by webview eval into the owned Welcome window.'}),
 };
 
@@ -376,12 +377,17 @@ export function buildContract({original,index=portIndex(),mainText}) {
 export const serialize=contract=>JSON.stringify(contract,null,2)+'\n';
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){
-  const repo=process.argv[2];
-  if(!repo){console.error('usage: node tools/desktop-ipc-contract.mjs <original repo> [--check]');process.exit(2);}
+  const args=process.argv.slice(2);
+  const flags=args.filter(arg=>arg.startsWith('--')),positional=args.filter(arg=>!arg.startsWith('--'));
+  const unknown=flags.filter(flag=>flag!=='--check');
+  const repo=positional[0]??process.env.DSH_ORIGINAL_REPO??'/Volumes/Backup/atlas-bot/reference/deepseek-harness';
+  if(unknown.length||positional.length>1){
+    console.error('usage: node tools/desktop-ipc-contract.mjs [original repo] [--check]');process.exit(2);
+  }
   const sources=originalSources(repo);
   const contract=buildContract({original:extractOriginal(sources),mainText:sources.get(ORIGIN+'main.ts')});
   const text=serialize(contract),target=join(root,contractTarget);
-  if(process.argv.includes('--check')){
+  if(flags.includes('--check')){
     const same=existsSync(target)&&readFileSync(target,'utf8')===text;
     console.log(same?'desktop IPC contract is current':'desktop IPC contract is stale');
     process.exit(same?0:1);

@@ -1,6 +1,8 @@
 // Svelte 5 forms of the ui-primitives React hooks. Call them during component initialization (they create
 // effects). Inputs that React re-read on every render are passed as getters here; refs are {current} objects
-// (popupDomRef()/popupRef() from popup-dom.svelte.js, or any object with a current property).
+// (popupDomRef()/popupRef() from popup-dom.svelte.js, or any object with a current property). Callback arguments
+// are invoked as given; pass closures that read the owner's current prop (v => onClose(v)), which is what React
+// re-subscribing on a changed callback achieves.
 import {untrack} from 'svelte';
 import clsx from 'clsx';
 import rowDragCss from '../ported/packages/client/ui-primitives/src/client/RowDragPreview.module.css';
@@ -14,19 +16,19 @@ const read=value=>typeof value==='function'?value():value;
  * Close an open popover when a pointerdown lands outside its root element.
  * @param root - {current} element containing both the trigger and the open surface.
  * @param open - getter (or fixed boolean) for whether the surface shows; false detaches the listener.
- * @param setOpen - called with false on an outside pointerdown.
+ * @param setOpen - called with false on an outside pointerdown. It is called as given at event time; to follow an
+ *   owner prop that can change while open, pass a closure that reads it (value => onOpenChange(value)).
  * @param portal - optional {current} portaled surface that also counts as inside.
  */
 export function useDismissOnOutsidePointer(root,open,setOpen,portal) {
   $effect(()=>{
     if(!read(open)) return;
-    const close=setOpen;
     return untrack(()=>{
       const closeOutside=event=>{
         if(event.target instanceof Node
           && root.current?.contains(event.target)!==true
           && portal?.current?.contains(event.target)!==true) {
-          close(false);
+          setOpen(false);
         }
       };
       document.addEventListener('pointerdown',closeOutside);

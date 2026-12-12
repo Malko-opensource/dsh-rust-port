@@ -132,6 +132,7 @@ export function controlledSlotMenu(tree,{path,target,name,components=[],part}) {
     check(owner.export!=='Tooltip'||tag==='Tooltip','Tooltip anchor interface');
     from(owner.named?'{'+owner.export+(tag===owner.export?'':' as '+tag)+'}':tag,relative(target,owner.target));
   }
+  if(converter.helpers.has('primaryClick'))from('{primaryClick}',relative(target,base+'primitives/control-dom.js'));
   // The original constructs the slot request for every owner render, including
   // a closed menu. Preserve that timing and each render's dismiss identity.
   const onClose='onClose={'+closeName+'}';

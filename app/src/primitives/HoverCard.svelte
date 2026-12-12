@@ -5,9 +5,11 @@ import css from "../ported/packages/client/ui-primitives/src/client/HoverCard.mo
 import { writeClipboard } from "../ported/packages/client/ui-primitives/src/client/clipboard.ts";
 import { overlayTopMargin } from "../ported/packages/client/ui-primitives/src/client/overlay-top-margin.ts";
 import { usePointerGrace } from "../menu-hooks.svelte.js";
-import { nativeControlProps } from "./control-dom.js";
+import { nativeControlProps, primaryClick } from "./control-dom.js";
 import { hoverCardGroup } from './hover-card-group.js';
 import Content from './Content.svelte';
+// The card is portaled to <body>; React delivers its clicks to the anchor's owners (its portal sits in the root span).
+import { createBodyPortal, logicalPointerArea, ownerBubble, ownerCapture, ownerForwarding, providePortalOwner } from './popup-dom.svelte.js';
 
 /** Preview opacity transition and retained lifetime during dismissal. */
 const PREVIEW_FADE_MS = 100;
@@ -240,11 +242,6 @@ function focusIn(event) {
 function focusOut(event) {
   if (!rootEl?.contains(event.relatedTarget)) { clearTimer(); cancelClose(); close(); }
 }
-// React synthesizes enter/leave and focus across its portal: moving between anchor and card stays inside.
-function relatedInside(event) {
-  const related = event.relatedTarget;
-  return related instanceof Node && (rootEl?.contains(related) || portalEl?.contains(related));
-}
 function cardClick(event) {
   const selection = window.getSelection();
   if (selection !== null && !selection.isCollapsed) {
@@ -259,10 +256,39 @@ function cardKey(event) {
   event.preventDefault();
   void copy(copyText);
 }
+// The shared body portal: the enclosing owner (a dialog, an outer card, a row list) and the sidebar's pointer
+// tracking see the card. Taken before providePortalOwner below, so the card registers with the enclosing owner.
+const portal = createBodyPortal();
 function toBody(node) {
-  node.ownerDocument.body.appendChild(node);
-  return () => { node.remove(); };
+  const moved = portal(node);
+  return () => { moved.destroy(); };
 }
+// React synthesizes enter/leave across its portals: the root, this card, and every portal rendered below them (a
+// nested card, a menu) are one area, so moving between them neither leaves nor enters.
+const area = logicalPointerArea(event => { pointerEnter(event); }, () => { pointerLeave(); });
+// React runs the root's onPointerDownCapture/onClickCapture for events in any portal rendered below it (a menu or
+// tooltip in the card or anchor, a nested hover card): such portals register here and the handler listens on them
+// (dismissFromAnchor ignores events in this card's own portal).
+// An inline card's onFocus/onBlur on the root also run for focus moving in those portals (onBlur keeps the DOM test
+// currentTarget.contains(relatedTarget), so focus leaving them for the page closes the card). They bubble: after the
+// portal's own handlers, and not when one of those stopped the event.
+const portalFocusIn = ownerBubble(event => { if (inline) focusIn(event); });
+const portalFocusOut = ownerBubble(event => { if (inline) focusOut(event); });
+providePortalOwner(node => {
+  const capture = ownerCapture(dismissFromAnchor);
+  node.addEventListener('pointerdown', capture, true);
+  node.addEventListener('click', capture, true);
+  node.addEventListener('focusin', portalFocusIn);
+  node.addEventListener('focusout', portalFocusOut);
+  const release = area.member(node);
+  return () => {
+    release();
+    node.removeEventListener('pointerdown', capture, true); node.removeEventListener('click', capture, true);
+    node.removeEventListener('focusin', portalFocusIn); node.removeEventListener('focusout', portalFocusOut);
+    // A stopped focus event leaves this owner's runner pending; drop it with the portal.
+    portalFocusIn.release(); portalFocusOut.release();
+  };
+});
 let cardStyle = $derived(pos === null ? undefined : nativeControlProps({ style: {
   positionAnchor: compact ? anchorName : undefined,
   left: pos.left, top: pos.top, width: pos.width, maxWidth: pos.maxWidth, maxHeight: pos.maxHeight,
@@ -272,19 +298,17 @@ let cardStyle = $derived(pos === null ? undefined : nativeControlProps({ style: 
 </script>
 <span bind:this={rootEl} class={clsx(css.root, inline && css.inline)} style={compact && open ? nativeControlProps({ style: { anchorName } }).style : undefined}
   onfocusin={inline ? focusIn : undefined} onfocusout={inline ? focusOut : undefined}
-  onpointerenter={event => { if (!relatedInside(event)) pointerEnter(event); }}
-  onpointerleave={event => { if (!relatedInside(event)) pointerLeave(); }}
-  onpointerdowncapture={dismissFromAnchor} onclickcapture={dismissFromAnchor}
-><Content node={anchor} />{#if open && copyable}<span class={css.status} role="status">{copied ? copiedLabel : ''}</span>{/if}{#if open && pos !== null}<span {@attach toBody} bind:this={portalEl} class={css.portal}
-  onpointerenter={event => { if (!relatedInside(event)) pointerEnter(event); }}
-  onpointerleave={event => { if (!relatedInside(event)) pointerLeave(); }}
+  {@attach area.member}
+  onpointerdowncapture={ownerCapture(dismissFromAnchor)} onclickcapture={ownerCapture(dismissFromAnchor)}
+><Content node={anchor} />{#if open && copyable}<span class={css.status} role="status">{copied ? copiedLabel : ''}</span>{/if}{#if open && pos !== null}<span {@attach toBody} {@attach area.member} bind:this={portalEl} class={css.portal}
   onfocusin={inline ? focusIn : undefined} onfocusout={inline ? focusOut : undefined}
   onpointerovercapture={parentGroup ? event => parentGroup.pointerOver(event) : undefined}
   onpointeroutcapture={parentGroup ? event => parentGroup.pointerOut(event) : undefined}
+  {...ownerForwarding(() => rootEl)}
 >{#if pos.bridge !== undefined}<span class={css.bridge} style={nativeControlProps({ style: pos.bridge }).style} data-hovercard-bridge="" aria-hidden="true"></span>{/if}<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions, a11y_click_events_have_key_events --><div bind:this={cardEl}
   class={clsx(css.card, compact && css.compact, variant === 'preview' && css.preview, inline && css.media, inline && fitContent && css.fitContent, copyable && css.copyable, copied && css.feedback)}
   data-closing={closing || undefined} style={cardStyle}
   role={copyable ? 'button' : undefined} tabindex={copyable ? 0 : undefined}
   aria-label={copyable ? `${copyLabel}: ${copyText}` : undefined}
-  onclick={copyable ? cardClick : undefined} onkeydown={copyable ? cardKey : undefined}
+  onclick={primaryClick(copyable ? cardClick : undefined)} onkeydown={copyable ? cardKey : undefined}
 >{#if copied}<span class={css.copied} aria-hidden="true">{copiedLabel}</span>{:else}<Content node={content} />{/if}</div></span>{/if}</span>

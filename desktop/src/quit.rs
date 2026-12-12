@@ -1,6 +1,6 @@
 use crate::{quit_copy, shell_tray};
-use ported_runtime::desktop_tasks::{DesktopTasks, Inspection, DEADLINE_MS};
-use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
+use ported_runtime::desktop_tasks::{Inspection, DEADLINE_MS};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{sync::Mutex, time::Duration};
 use tauri::{AppHandle, Manager};
 
@@ -51,20 +51,23 @@ pub(crate) fn completed(app: &AppHandle) -> bool {
 }
 
 pub(crate) async fn inspection(
-    services: Option<Arc<DesktopTasks>>,
+    host: Option<crate::backend::HostRef>,
 ) -> Option<Result<Inspection, String>> {
-    let services = services?;
-    let mut inspection = tokio::spawn(async move { services.inspect().await });
-    Some(
-        match tokio::time::timeout(Duration::from_millis(DEADLINE_MS), &mut inspection).await {
-            Ok(Ok(result)) => result,
-            Ok(Err(error)) => Err(error.to_string()),
-            Err(_) => {
-                inspection.abort();
-                Err("desktop quit: inspection timed out".into())
-            }
-        },
-    )
+    let host = host?;
+    // The task roster is Host state: inspect it on the host thread, where the
+    // deadline also drops an inspection that has not answered.
+    let inspection = host.spawn(|host| async move {
+        tokio::time::timeout(
+            Duration::from_millis(DEADLINE_MS),
+            host.quit_inspection.inspect(),
+        )
+        .await
+    });
+    Some(match inspection.await {
+        Ok(Ok(result)) => result,
+        Ok(Err(_)) => Err("desktop quit: inspection timed out".into()),
+        Err(error) => Err(error.to_string()),
+    })
 }
 pub(crate) fn decision_row(result: Option<Result<Inspection, String>>) -> usize {
     match result {
@@ -103,7 +106,7 @@ pub(crate) fn request(app: &AppHandle, code: i32) {
     // attempt may become ready while the dialog is waiting for the UI thread.
     let inspector = crate::backend::access(app)
         .ok()
-        .map(|host| host.quit_inspection.clone());
+        .map(crate::backend::HostUse::detach);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let row = decision_row(inspection(inspector).await);
@@ -174,6 +177,36 @@ pub(crate) fn request(app: &AppHandle, code: i32) {
     });
 }
 pub(crate) async fn stop(app: &AppHandle) -> ported_runtime::desktop_backend::BackendResult {
+    let pending = begin_stop(app);
+    finish_stop(app, pending).await
+}
+
+/// [`stop`] for a thread that must not return before cleanup has finished:
+/// the UI thread at `RunEvent::Exit` and the recovery dialog's worker. The
+/// window steps run on this thread, as they did under `block_on`; the rest
+/// runs on the async runtime (Host teardown on the host thread) while this
+/// thread waits for its acknowledgement, so no future is driven here.
+pub(crate) fn stop_and_wait(app: &AppHandle) -> ported_runtime::desktop_backend::BackendResult {
+    let pending = begin_stop(app);
+    let (answer, done) = std::sync::mpsc::channel();
+    let owner = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = answer.send(finish_stop(&owner, pending).await);
+    });
+    done.recv().unwrap_or_else(|_| {
+        Err(ported_runtime::desktop_backend::BackendFailure::error(
+            "Desktop Host cleanup was abandoned",
+        ))
+    })
+}
+
+struct PendingStop {
+    history: Result<(), String>,
+    policy: Option<tauri::async_runtime::JoinHandle<()>>,
+    reports: tauri::async_runtime::JoinHandle<()>,
+}
+
+fn begin_stop(app: &AppHandle) -> PendingStop {
     crate::renderer_startup::close(app);
     let quit = app.state::<Quit>();
     {
@@ -187,7 +220,8 @@ pub(crate) async fn stop(app: &AppHandle) -> ported_runtime::desktop_backend::Ba
     } else {
         Ok(())
     };
-    crate::mandatory_policy::dispose(app).await;
+    // The policy task is aborted here and awaited in `finish_stop`.
+    let policy = crate::mandatory_policy::abort(app);
     crate::mandatory_update_window::dispose(app);
     crate::update_feed::dispose(app);
     let owner = app.clone();
@@ -196,7 +230,25 @@ pub(crate) async fn stop(app: &AppHandle) -> ported_runtime::desktop_backend::Ba
             reports.stop();
         }
     });
-    let host_result = crate::backend::close(app).await;
+    PendingStop { history, policy, reports }
+}
+
+async fn finish_stop(
+    app: &AppHandle,
+    pending: PendingStop,
+) -> ported_runtime::desktop_backend::BackendResult {
+    let PendingStop { history, policy, reports } = pending;
+    let quit = app.state::<Quit>();
+    // As the original's finishQuit: the policy disposal and the Host close run
+    // side by side.
+    let (_, host_result) = tokio::join!(
+        async {
+            if let Some(policy) = policy {
+                let _ = policy.await;
+            }
+        },
+        crate::backend::close(app),
+    );
     let journal_result = drain_operation_journal(app).await;
     let reports_result = reports.await;
     *quit.0.lock().unwrap() = Phase::Disposed;

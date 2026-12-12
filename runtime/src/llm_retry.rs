@@ -122,6 +122,26 @@ impl Policy {
         })
     }
 
+    /// The resolved policy object (`ResolvedRetryPolicy`): `mode`, then
+    /// `maxRetries` and `retryableCodes` in normal mode, then the backoff.
+    pub(crate) fn to_json(&self) -> Value {
+        let mut out = serde_json::Map::new();
+        out.insert(
+            "mode".into(),
+            serde_json::to_value(self.mode).unwrap_or_default(),
+        );
+        if let Some(max) = self.max_retries {
+            out.insert("maxRetries".into(), max.into());
+            out.insert("retryableCodes".into(), self.codes.clone().into());
+        }
+        let number =
+            |value: f64| serde_json::Number::from_f64(value).map_or(Value::Null, Value::Number);
+        out.insert("initialDelayMs".into(), number(self.initial));
+        out.insert("maxDelayMs".into(), number(self.maximum));
+        out.insert("jitterRatio".into(), number(self.jitter));
+        Value::Object(out)
+    }
+
     pub(crate) fn always(&self) -> bool {
         self.mode == Mode::Always
     }

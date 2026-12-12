@@ -1,17 +1,16 @@
 //! The GitHub webhook route (`packages/experimental/webhook-github/src/handler.ts` and the
 //! config checks of `src/index.ts`).
 
-use super::body::{read_bounded_utf8_body, ReceivedBody, WebhookHttpError};
+use super::body::{read_bounded_body, validate_max_body_bytes, WebhookHttpError};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-/// One received request.
-#[derive(Clone, Debug, Default)]
+/// One received request; the body is the connection's stream, read only as far as the limit allows.
 pub struct WebhookRequest {
     pub method: String,
     /// Header lines with lowercase names, in arrival order (`headersDistinct`).
     pub headers: Vec<(String, String)>,
-    pub body: ReceivedBody,
+    pub body: Box<dyn std::io::Read + Send>,
 }
 
 impl WebhookRequest {
@@ -43,11 +42,46 @@ pub struct GitHubDelivery {
     pub received_at: f64,
 }
 
+impl GitHubDelivery {
+    /// The provider-neutral delivery `ctx.webhookRuntime.dispatch` receives: kind `github`, event
+    /// `{ name, payload }`.
+    pub fn into_verified(self) -> crate::experimental::webhook::VerifiedWebhookDelivery {
+        let mut event = serde_json::Map::new();
+        event.insert("name".into(), Value::String(self.event_name));
+        event.insert("payload".into(), self.payload);
+        crate::experimental::webhook::VerifiedWebhookDelivery {
+            kind: "github".into(),
+            source: self.source,
+            delivery_id: self.delivery_id,
+            event: Value::Object(event),
+            received_at: self.received_at,
+        }
+    }
+}
+
+/// `HandlerHost::dispatch` for a [`crate::experimental::webhook::WebhookRuntime`].
+pub fn runtime_dispatch(
+    runtime: &crate::experimental::webhook::WebhookRuntime,
+) -> impl FnMut(GitHubDelivery) -> Result<(), String> + '_ {
+    move |delivery| runtime.dispatch(&delivery.into_verified())
+}
+
 /// `GitHubWebhookHandlerConfig` with the credential reference already named.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HandlerConfig {
     pub source: String,
     pub max_body_bytes: f64,
+}
+
+impl HandlerConfig {
+    /// A handler configuration whose `maxBodyBytes` passed the plugin's schema.
+    pub fn new(source: &str, max_body_bytes: f64) -> Result<Self, String> {
+        validate_max_body_bytes(max_body_bytes)?;
+        Ok(Self {
+            source: source.to_string(),
+            max_body_bytes,
+        })
+    }
 }
 
 /// `assertConfig` of `src/index.ts`.
@@ -150,34 +184,179 @@ pub fn verify_signature(secret: &str, payload: &str, signature: &str) -> Result<
         hmac_sha256_hex(secret.as_bytes(), payload.as_bytes())
     );
     let (a, b) = (signature.as_bytes(), expected.as_bytes());
+    // `Buffer.from(signature).length !== Buffer.from(expected).length` returns false before comparing; the
+    // expected length (71 bytes) is public, so this early return reveals nothing about the secret.
     if a.len() != b.len() {
         return Ok(false);
     }
-    Ok(a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0)
+    Ok(constant_time_eq(a, b))
 }
 
-fn lossless(value: &Value) -> bool {
+/// `crypto.timingSafeEqual` for equal-length inputs: every byte is visited and folded without a data-dependent
+/// branch; `black_box` keeps the optimizer from turning the fold into an early-exit comparison. (The `subtle`
+/// crate is in the lock file only transitively; the runtime manifest is not this module's to change.)
+pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    assert_eq!(a.len(), b.len(), "constant_time_eq needs equal lengths");
+    let mut difference = 0u8;
+    for i in 0..a.len() {
+        difference |= std::hint::black_box(a[i] ^ b[i]);
+    }
+    std::hint::black_box(difference) == 0
+}
+
+/// `JSON.parse` number semantics over `serde_json`: every number becomes the nearest `f64` (so
+/// `9007199254740993` reads as `9007199254740992`), kept as an integer when it is one that fits `i64`.
+fn js_numbers(value: Value) -> Value {
     match value {
-        Value::Number(n) => n
-            .as_f64()
-            .is_some_and(|f| f.is_finite() && !(f == 0.0 && f.is_sign_negative())),
-        Value::Array(items) => items.iter().all(lossless),
-        Value::Object(map) => map.values().all(lossless),
-        _ => true,
+        Value::Number(n) => {
+            let f = n.as_f64().unwrap_or(f64::NAN);
+            if f.fract() == 0.0 && f.abs() < 9.223_372_036_854_775e18 {
+                Value::Number((f as i64).into())
+            } else {
+                serde_json::Number::from_f64(f).map_or(Value::Null, Value::Number)
+            }
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(js_numbers).collect()),
+        Value::Object(map) => {
+            Value::Object(map.into_iter().map(|(k, v)| (k, js_numbers(v))).collect())
+        }
+        other => other,
     }
 }
 
-/// `parsePayload`.
-pub fn parse_payload(body: &str) -> Result<Value, WebhookHttpError> {
-    let parsed: Value = match serde_json::from_str(body) {
-        Ok(parsed) => parsed,
-        // JSON.parse reads 1e400 as Infinity, which the lossless check refuses.
-        Err(error) if error.to_string().starts_with("number out of range") => {
-            return Err(WebhookHttpError::new(
-                400,
-                "GitHub webhook payload is not lossless JSON",
-            ))
+/// Number tokens `JSON.parse` would read as `±Infinity` or `-0`, which `snapshotJsonValue` refuses in the parsed
+/// value: each is replaced by a marker string, so the syntax and shape checks run first and the check sees only the
+/// values that survive parsing (a repeated key keeps its last value). The marker carries the body's SHA-256, which
+/// the body cannot contain. Returns the text and its marker, when any token was replaced.
+fn neutralize_lossy_numbers(body: &str) -> (std::borrow::Cow<'_, str>, Option<String>) {
+    fn json_number(token: &str) -> bool {
+        let b = token.as_bytes();
+        let mut i = 0;
+        if b.get(i) == Some(&b'-') {
+            i += 1;
         }
+        match b.get(i) {
+            Some(b'0') => i += 1,
+            Some(b'1'..=b'9') => {
+                while b.get(i).is_some_and(u8::is_ascii_digit) {
+                    i += 1;
+                }
+            }
+            _ => return false,
+        }
+        if b.get(i) == Some(&b'.') {
+            i += 1;
+            let start = i;
+            while b.get(i).is_some_and(u8::is_ascii_digit) {
+                i += 1;
+            }
+            if i == start {
+                return false;
+            }
+        }
+        if matches!(b.get(i), Some(b'e' | b'E')) {
+            i += 1;
+            if matches!(b.get(i), Some(b'+' | b'-')) {
+                i += 1;
+            }
+            let start = i;
+            while b.get(i).is_some_and(u8::is_ascii_digit) {
+                i += 1;
+            }
+            if i == start {
+                return false;
+            }
+        }
+        i == b.len()
+    }
+    let bytes = body.as_bytes();
+    let marker = format!(
+        "\u{FDD0}lossy-{}",
+        Sha256::digest(body.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    );
+    let mut out: Option<String> = None;
+    let mut copied = 0;
+    let mut i = 0;
+    let mut in_string = false;
+    while i < bytes.len() {
+        let c = bytes[i];
+        if in_string {
+            match c {
+                b'\\' => i += 2,
+                b'"' => {
+                    in_string = false;
+                    i += 1;
+                }
+                _ => i += 1,
+            }
+            continue;
+        }
+        if c == b'"' {
+            in_string = true;
+            i += 1;
+            continue;
+        }
+        if c == b'-' || c.is_ascii_digit() {
+            let start = i;
+            while i < bytes.len()
+                && matches!(bytes[i], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9')
+            {
+                i += 1;
+            }
+            let token = &body[start..i];
+            if json_number(token) {
+                let f: f64 = token.parse().unwrap_or(f64::NAN);
+                if !f.is_finite() || (f == 0.0 && f.is_sign_negative()) {
+                    let text = out.get_or_insert_with(String::new);
+                    text.push_str(&body[copied..start]);
+                    text.push('"');
+                    text.push_str(&marker);
+                    text.push('"');
+                    copied = i;
+                }
+            }
+            continue;
+        }
+        i += 1;
+    }
+    match out {
+        Some(mut text) => {
+            text.push_str(&body[copied..]);
+            (std::borrow::Cow::Owned(text), Some(marker))
+        }
+        None => (std::borrow::Cow::Borrowed(body), None),
+    }
+}
+
+/// Whether a replaced token survived parsing somewhere in `value`.
+fn holds_marker(value: &Value, marker: &str) -> bool {
+    let mut todo = vec![value];
+    while let Some(value) = todo.pop() {
+        match value {
+            Value::String(s) if s == marker => return true,
+            Value::Array(items) => todo.extend(items),
+            Value::Object(map) => todo.extend(map.values()),
+            _ => {}
+        }
+    }
+    false
+}
+
+/// `parsePayload`: syntax (`JSON.parse`), then shape (a JSON object), then losslessness of the parsed object
+/// (`snapshotJsonValue`: no `±Infinity` or `-0`), with JavaScript number values.
+pub fn parse_payload(body: &str) -> Result<Value, WebhookHttpError> {
+    // `JSON.parse` judges the body as sent: the syntax is checked before any number is rewritten, so a rewrite
+    // cannot make malformed JSON (an unquoted numeric key) legal. Skipping values only scans them, so `1e400` passes
+    // here as it does in JavaScript.
+    if serde_json::from_str::<serde::de::IgnoredAny>(body).is_err() {
+        return Err(WebhookHttpError::new(400, "request body is not valid JSON"));
+    }
+    let (text, marker) = neutralize_lossy_numbers(body);
+    let parsed: Value = match serde_json::from_str(&text) {
+        Ok(parsed) => js_numbers(parsed),
         Err(_) => return Err(WebhookHttpError::new(400, "request body is not valid JSON")),
     };
     if !parsed.is_object() {
@@ -186,7 +365,7 @@ pub fn parse_payload(body: &str) -> Result<Value, WebhookHttpError> {
             "GitHub webhook payload must be a JSON object",
         ));
     }
-    if !lossless(&parsed) {
+    if marker.is_some_and(|marker| holds_marker(&parsed, &marker)) {
         return Err(WebhookHttpError::new(
             400,
             "GitHub webhook payload is not lossless JSON",
@@ -209,7 +388,7 @@ pub struct HandlerHost<'a> {
 /// `createGitHubWebhookHandler(...)(request, response)`.
 pub fn handle(
     config: &HandlerConfig,
-    request: &WebhookRequest,
+    request: &mut WebhookRequest,
     host: HandlerHost<'_>,
 ) -> WebhookResponse {
     let mut headers = Vec::new();
@@ -225,9 +404,12 @@ pub fn handle(
                 "content type must be application/json",
             )));
         }
-        let mut received = request.body.clone();
-        received.content_length = request.first("content-length").map(str::to_string);
-        let (body, drained) = read_bounded_utf8_body(&received, config.max_body_bytes);
+        let content_length = request.first("content-length").map(str::to_string);
+        let (body, drained) = read_bounded_body(
+            content_length.as_deref(),
+            &mut *request.body,
+            config.max_body_bytes,
+        );
         drain = drained.0;
         let body = match body {
             Ok(body) => body,

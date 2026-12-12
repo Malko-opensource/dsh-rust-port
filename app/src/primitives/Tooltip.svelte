@@ -3,6 +3,7 @@
 </script>
 <script>
   import {createBodyPortal} from './popup-dom.svelte.js';
+  import {primaryClick} from './control-dom.js';
   const toBody=createBodyPortal();
   import { getContext, setContext, onDestroy } from 'svelte';
   import { placeTooltip } from '../ported/packages/client/ui-primitives/src/client/tooltip-placement.ts';
@@ -36,23 +37,32 @@
   }
   function withdraw() { pinned = false; rect = null; announce(false); }
   function dismiss() { cancel(); hover = false; focus = false; withdraw(); }
+  // anchorEvents(own): the anchor's handlers chained like React cloneElement (Tooltip.tsx: the child's own handler
+  // runs first). own may use Svelte (onclick) or React (onClick) names. Focus uses the bubbling focusin/focusout,
+  // as React onFocus/onBlur do, so focus on a control inside a wrapper anchor raises the bubble.
   function events(own = {}) {
     const described = own['aria-describedby'];
+    const call = (names, e) => { for (const name of names) if (typeof own[name] === 'function') { own[name](e); return; } };
+    // The child's own onClickCapture stays on the anchor (cloneElement keeps the props Tooltip does not override).
+    const capture = ['onclickcapture', 'onClickCapture'].map(name => own[name]).find(value => typeof value === 'function');
     return {
+      ...(capture === undefined ? {} : { onclickcapture: primaryClick(capture) }),
       'aria-describedby': openOnClick && visible ? [described, id].filter(Boolean).join(' ') : described,
       onpointerenter(e) {
-        own.onpointerenter?.(e);
+        call(['onpointerenter', 'onPointerEnter'], e);
         if (e.pointerType === 'touch' || (e.pointerType === 'mouse' && !window.matchMedia('(any-hover: hover)').matches)) return;
         hover = true; after(delayMs);
       },
-      onpointerleave(e) { own.onpointerleave?.(e); hover = false; cancel(); if (!pinned) withdraw(); },
-      onpointerdown(e) { own.onpointerdown?.(e); if (e.pointerType === 'touch' && !pinned) dismiss(); },
-      onclick(e) {
-        own.onclick?.(e); focus = false; cancel();
+      onpointerleave(e) { call(['onpointerleave', 'onPointerLeave'], e); hover = false; cancel(); if (!pinned) withdraw(); },
+      onpointerdown(e) { call(['onpointerdown', 'onPointerDown'], e); if (e.pointerType === 'touch' && !pinned) dismiss(); },
+      // React withholds the whole cloned onClick for a secondary click or on a disabled control: the child's
+      // callback and the cancel, dismiss or pin (Tooltip.tsx onClick).
+      onclick: primaryClick(e => {
+        call(['onclick', 'onClick'], e); focus = false; cancel();
         if (openOnClick && !disabled && !pinned) { pinned = true; show(); } else withdraw();
-      },
-      onfocus(e) { own.onfocus?.(e); if (!pointerModality()) { focus = true; after(focusDelayMs); } },
-      onblur(e) { own.onblur?.(e); focus = false; cancel(); if (!hover && !pinned) withdraw(); }
+      }),
+      onfocusin(e) { call(['onfocusin', 'onfocus', 'onFocus'], e); if (!pointerModality()) { focus = true; after(focusDelayMs); } },
+      onfocusout(e) { call(['onfocusout', 'onblur', 'onBlur'], e); focus = false; cancel(); if (!hover && !pinned) withdraw(); }
     };
   }
   $effect(() => { announce(visible); return () => announce(false); });
@@ -104,10 +114,8 @@
       data-has-shortcut={shortcutKeys?.length ? true : undefined} role="tooltip"
       aria-label={shortcutKeys?.length ? [resolved, shortcutKeys.join(' ')].filter(Boolean).join(' ') : undefined}
       style:left={rect.left + 'px'} style:top={rect.top + 'px'} style:visibility="hidden"
-      style:max-width={maxWidth === undefined ? undefined : 'min(' + maxWidth + 'px, calc(100vw - 24px))'}>
-      {#if resolved}<span class={css.label}>{resolved}</span>{/if}
-      {#if shortcutKeys?.length}<ShortcutKeys keys={shortcutKeys} variant="tooltip"/>{/if}
-    </span>
+      style:max-width={maxWidth === undefined ? undefined : 'min(' + maxWidth + 'px, calc(100vw - 24px))'}
+      >{#if resolved}<span class={css.label}>{resolved}</span>{/if}{#if shortcutKeys?.length}<ShortcutKeys keys={shortcutKeys} variant="tooltip"/>{/if}</span>
   {/key}
 {/if}
 

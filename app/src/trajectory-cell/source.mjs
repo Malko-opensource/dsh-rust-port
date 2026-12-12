@@ -86,7 +86,7 @@ export function trajectoryCellFiles(source) {
   const view = '<script module>\nimport css from "' + css('TrajectoryCell') + '";\n' +
     constants.join('\n') + '\n</script>\n<script>\n' +
     'import {formatElapsedSeconds} from "' + linkedRecord + '";\n' +
-    'import {controlRef} from "../primitives/control-dom.js";\nimport {cellAttributes} from "./attributes.js";\n' +
+    'import {controlRef' + (markup.helpers.has('primaryClick') ? ',primaryClick' : '') + '} from "../primitives/control-dom.js";\nimport {cellAttributes} from "./attributes.js";\n' +
     script + '\n</script>\n' + rendered + '\n';
   const formatExport = 'export {formatElapsedSeconds} from "' + linkedRecord + '";\n';
   return new Map([
@@ -129,7 +129,8 @@ export function trajectoryTokenRowsFiles(source) {
   const markup = popupMarkup('TokenRows', {}, {nativeTags:new Set(['div','dt','dd'])});
   const {script, rendered} = renderBody(fn,markup);
   check(/selected\.cell\.kind === 'message' && \(\s*<TokenRows cell=\{selected\.cell\} t=\{t\}\s*\/>/.test(String(source)), 'token rows caller');
-  const view = '<script>\nimport css from "' + css('TrajectoryTable') + '";\n' + script + '\n</script>\n' + rendered + '\n';
+  const view = '<script>\nimport css from "' + css('TrajectoryTable') + '";\n' +
+    (markup.helpers.has('primaryClick') ? 'import {primaryClick} from "../primitives/control-dom.js";\n' : '') + script + '\n</script>\n' + rendered + '\n';
   const recordFields = ['input','cacheRead','cacheWrite','output','reasoning'];
   const stylesheet = tree.statements.find(st => ts.isImportDeclaration(st) && st.moduleSpecifier.text === './TrajectoryTable.module.css');
   check(stylesheet?.importClause?.name?.text === 'css', 'request usage stylesheet');

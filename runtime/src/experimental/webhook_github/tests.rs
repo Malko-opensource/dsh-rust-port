@@ -102,7 +102,7 @@ impl Default for Post<'_> {
 }
 
 fn post(fake: &mut Fake, max: f64, payload: &str, options: Post<'_>) -> WebhookResponse {
-    let request = WebhookRequest {
+    let mut request = WebhookRequest {
         method: options.method.into(),
         headers: vec![
             ("content-type".into(), options.content_type.into()),
@@ -116,7 +116,7 @@ fn post(fake: &mut Fake, max: f64, payload: &str, options: Post<'_>) -> WebhookR
             ("x-github-event".into(), options.event.into()),
             ("x-github-delivery".into(), options.delivery.into()),
         ],
-        body: body(&[payload.as_bytes()], None, true, false),
+        body: Box::new(body(&[payload.as_bytes()], None, true, false).into_reader()),
     };
     let config = HandlerConfig {
         source: "primary".into(),
@@ -128,7 +128,7 @@ fn post(fake: &mut Fake, max: f64, payload: &str, options: Post<'_>) -> WebhookR
     let mut warnings = Vec::new();
     let response = handle(
         &config,
-        &request,
+        &mut request,
         HandlerHost {
             resolve_secret: &mut || Ok(secret.clone()),
             dispatch: &mut |d| {
@@ -303,7 +303,7 @@ fn rejects_invalid_requests_before_dispatch() {
 
 #[test]
 fn rejects_duplicate_required_headers() {
-    let request = WebhookRequest {
+    let mut request = WebhookRequest {
         method: "POST".into(),
         headers: vec![
             ("content-type".into(), "application/json".into()),
@@ -312,14 +312,14 @@ fn rejects_duplicate_required_headers() {
             ("x-github-event".into(), "pull_request".into()),
             ("x-github-event".into(), "ping".into()),
         ],
-        body: body(&[b"{}"], None, true, false),
+        body: Box::new(body(&[b"{}"], None, true, false).into_reader()),
     };
     let response = handle(
         &HandlerConfig {
             source: "primary".into(),
             max_body_bytes: 1024.0,
         },
-        &request,
+        &mut request,
         HandlerHost {
             resolve_secret: &mut || Ok(Some("s".into())),
             dispatch: &mut |_| Ok(()),
@@ -381,4 +381,232 @@ fn hmac_matches_rfc_4231_case_1() {
         verify_signature("", "{}", "sha256=x").unwrap_err(),
         "[@octokit/webhooks-methods] secret, eventPayload & signature required"
     );
+}
+
+#[test]
+fn signature_comparison_is_exact_and_lowercase() {
+    let good = signature("fixture-secret", "{}");
+    assert_eq!(verify_signature("fixture-secret", "{}", &good), Ok(true));
+    assert_eq!(
+        verify_signature("fixture-secret", "{}", &good.to_uppercase()),
+        Ok(false)
+    );
+    let upper_hex = format!("sha256={}", good[7..].to_uppercase());
+    assert_eq!(
+        verify_signature("fixture-secret", "{}", &upper_hex),
+        Ok(false)
+    );
+    assert_eq!(
+        verify_signature("fixture-secret", "{}", &good[..good.len() - 1]),
+        Ok(false)
+    );
+    assert!(constant_time_eq(b"abc", b"abc"));
+    assert!(!constant_time_eq(b"abc", b"abd"));
+}
+
+// body.ts: the declared length refuses before reading; the running count refuses at the chunk that crosses
+// the limit without keeping it.
+#[test]
+fn intake_counts_bytes_as_they_arrive() {
+    use super::body::BodyIntake;
+    let (error, drain) = BodyIntake::start(Some("11"), 10.0).unwrap_err();
+    assert_eq!((error.status, drain.0), (413, true));
+    let mut intake = BodyIntake::start(None, 4.0).unwrap();
+    intake.push(b"ab").unwrap();
+    intake.push(b"cd").unwrap();
+    let (error, drain) = intake.push(b"e").unwrap_err();
+    assert_eq!((error.status, drain.0), (413, true));
+    let mut intake = BodyIntake::start(Some("4"), 4.0).unwrap();
+    intake.push(b"\xef\xbb\xbf{").unwrap();
+    assert_eq!(intake.finish(true, false).unwrap(), "{");
+}
+
+// index.ts Config: maxBodyBytes is a positive safe integer (schemastery messages).
+#[test]
+fn validates_the_body_limit() {
+    use super::body::validate_max_body_bytes;
+    assert!(HandlerConfig::new("primary", 1.0).is_ok());
+    assert_eq!(
+        HandlerConfig::new("primary", 0.0).unwrap_err(),
+        "$.maxBodyBytes expected number >= 1 but got 0"
+    );
+    assert_eq!(
+        validate_max_body_bytes(1.5).unwrap_err(),
+        "$.maxBodyBytes expected number multiple of 1 but got 1.5"
+    );
+    assert_eq!(
+        validate_max_body_bytes(9_007_199_254_740_992.0).unwrap_err(),
+        "$.maxBodyBytes expected number <= 9007199254740991 but got 9007199254740992"
+    );
+    assert_eq!(
+        validate_max_body_bytes(f64::NAN).unwrap_err(),
+        "$.maxBodyBytes expected number multiple of 1 but got NaN"
+    );
+}
+
+// handler.spec.ts:116 'verifies, projects, dispatches, and answers 202', through the real webhook runtime: the
+// registered rule sees the projected delivery and its Session request reaches the session starter.
+#[test]
+fn verified_delivery_reaches_a_rule_and_starts_its_session() {
+    use crate::experimental::webhook::*;
+    use serde_json::{json, Value};
+    use std::sync::{Arc, Mutex};
+    struct Starter(Mutex<Vec<(String, ResolvedSessionRequest)>>);
+    impl SessionStarter for Starter {
+        fn default_model(&self) -> Value {
+            json!({ "provider": "p", "model": "m" })
+        }
+        fn create_session(
+            &self,
+            d: &VerifiedWebhookDelivery,
+            rule: &str,
+            r: &ResolvedSessionRequest,
+            _: &AbortSignal,
+        ) -> Result<(), String> {
+            self.0
+                .lock()
+                .unwrap()
+                .push((format!("{}:{}:{rule}", d.source, d.delivery_id), r.clone()));
+            Ok(())
+        }
+    }
+    let starter = Arc::new(Starter(Mutex::new(Vec::new())));
+    let runtime = WebhookRuntime::new(starter.clone(), |_, line| panic!("unexpected log: {line}"));
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&seen);
+    runtime
+        .register("ready", "github", Arc::new(move |d: &VerifiedWebhookDelivery, _: &AbortSignal| {
+            sink.lock().unwrap().push(d.event.clone());
+            Ok(Some(json!({ "workspacePath": "/repo", "title": "Review", "prompt": format!("PR {}", d.event["payload"]["number"]), "agentPreset": "a", "permissionPreset": "x" })))
+        }))
+        .unwrap();
+    let payload = r#"{"action":"ready_for_review","number":1}"#;
+    let mut request = WebhookRequest {
+        method: "POST".into(),
+        headers: vec![
+            (
+                "content-type".into(),
+                "application/json; charset=utf-8".into(),
+            ),
+            (
+                "x-hub-signature-256".into(),
+                signature("fixture-secret", payload),
+            ),
+            ("x-github-event".into(), "pull_request".into()),
+            ("x-github-delivery".into(), "delivery-1".into()),
+        ],
+        body: Box::new(body(&[payload.as_bytes()], None, true, false).into_reader()),
+    };
+    let response = handle(
+        &HandlerConfig::new("primary", 1024.0).unwrap(),
+        &mut request,
+        HandlerHost {
+            resolve_secret: &mut || Ok(Some("fixture-secret".into())),
+            dispatch: &mut runtime_dispatch(&runtime),
+            warn: &mut |w| panic!("{w}"),
+            now: 5.0,
+        },
+    );
+    assert_eq!((response.status, response.body.as_str()), (202, ""));
+    runtime.settle();
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [
+            json!({ "name": "pull_request", "payload": { "action": "ready_for_review", "number": 1 } })
+        ]
+    );
+    let sessions = starter.0.lock().unwrap();
+    assert_eq!(sessions.len(), 1);
+    assert_eq!(sessions[0].0, "primary:delivery-1:ready");
+    assert_eq!(sessions[0].1.prompt, "PR 1");
+    assert_eq!(
+        sessions[0].1.agent_options,
+        json!({ "provider": "p", "model": "m" })
+    );
+}
+
+// parsePayload: JSON.parse numbers, and the order syntax -> shape -> losslessness (recorded with node:
+// JSON.parse('{"n":9007199254740993}').n === 9007199254740992).
+#[test]
+fn payload_numbers_follow_json_parse_and_checks_run_in_order() {
+    let parsed =
+        parse_payload(r#"{"n":9007199254740993,"f":1.5,"e":1e2,"big":18446744073709551617}"#)
+            .unwrap();
+    assert_eq!(parsed["n"].as_i64(), Some(9_007_199_254_740_992));
+    assert_eq!(parsed["e"].as_i64(), Some(100));
+    assert_eq!(parsed["f"].as_f64(), Some(1.5));
+    assert_eq!(parsed["big"].as_f64(), Some(18446744073709551616.0));
+    let message = |body: &str| parse_payload(body).unwrap_err().message;
+    assert_eq!(message(r#"{"a":1e400"#), "request body is not valid JSON");
+    assert_eq!(
+        message("[1e400]"),
+        "GitHub webhook payload must be a JSON object"
+    );
+    assert_eq!(
+        message(r#"{"a":1e400}"#),
+        "GitHub webhook payload is not lossless JSON"
+    );
+    assert_eq!(
+        message(r#"{"a":-0}"#),
+        "GitHub webhook payload is not lossless JSON"
+    );
+    assert_eq!(
+        message(r#"{"a":-0.0e5}"#),
+        "GitHub webhook payload is not lossless JSON"
+    );
+    assert_eq!(
+        parse_payload(r#"{"s":"-0 1e400 \" -0"}"#).unwrap()["s"],
+        "-0 1e400 \" -0"
+    );
+    assert_eq!(message(r#"{"a":01}"#), "request body is not valid JSON");
+    // The check reads the parsed object, where a repeated key keeps its last value (JSON.parse).
+    let kept = parse_payload(r#"{"a":1e400,"b":{"c":-0,"c":2},"a":1}"#).unwrap();
+    assert_eq!(kept["a"].as_i64(), Some(1));
+    assert_eq!(kept["b"]["c"].as_i64(), Some(2));
+    assert_eq!(
+        message(r#"{"a":1,"a":-0}"#),
+        "GitHub webhook payload is not lossless JSON"
+    );
+    assert_eq!(
+        message(r#"{"a":[1,{"b":1e400}],"c":1}"#),
+        "GitHub webhook payload is not lossless JSON"
+    );
+    // The syntax is judged before any rewrite: an unquoted numeric key stays malformed.
+    for body in [
+        r#"{1e400:1}"#,
+        r#"{-0:1}"#,
+        r#"{"a":1,-0:2}"#,
+        r#"{"a":1e400,}"#,
+    ] {
+        assert_eq!(message(body), "request body is not valid JSON", "{body}");
+    }
+}
+
+/// An endless chunked body: the route reads at most one read buffer past the limit and keeps nothing beyond it.
+#[test]
+fn refuses_an_endless_body_at_the_reader() {
+    struct Endless(usize);
+    impl std::io::Read for Endless {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            buf.fill(b' ');
+            self.0 += buf.len();
+            Ok(buf.len())
+        }
+    }
+    let mut source = Endless(0);
+    let (result, drain) = super::body::read_bounded_body(None, &mut source, 100_000.0);
+    assert_eq!(
+        result.unwrap_err(),
+        super::body::WebhookHttpError::new(413, "request body is too large")
+    );
+    assert!(drain.0);
+    assert!(
+        source.0 <= 100_000 + super::body::READ_CHUNK_BYTES,
+        "read {}",
+        source.0
+    );
+    let mut never = Endless(0);
+    let (result, _) = super::body::read_bounded_body(Some("100001"), &mut never, 100_000.0);
+    assert_eq!(result.unwrap_err().status, 413);
+    assert_eq!(never.0, 0);
 }

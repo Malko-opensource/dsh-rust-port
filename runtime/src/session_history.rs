@@ -185,6 +185,12 @@ impl Snapshot {
         self.events.len()
     }
 
+    /// Stored rows `[from, end)`, for readers that already hold the prefix.
+    pub(crate) fn stored_range(&self, from: usize, end: usize) -> Result<Vec<String>, String> {
+        let range = self.events.get(from.min(end)..end).ok_or("Session log range is out of bounds")?;
+        Ok(range.iter().map(|event| event.wire.get().to_owned()).collect())
+    }
+
     pub(crate) fn stored_prefix(&self, end: usize) -> Result<Vec<String>, String> {
         let prefix = self.events.get(..end).ok_or("Parent Session is not persisted through the requested fork boundary")?;
         Ok(prefix.iter().map(|event| event.wire.get().to_owned()).collect())
@@ -452,6 +458,11 @@ impl Replay {
         self.snapshot.stored_prefix(self.len())
     }
 
+    /// Logical rows from `from` on (`logical_events()[from..]`).
+    pub(crate) fn logical_events_from(&self, from: usize) -> Result<Vec<String>, String> {
+        self.snapshot.stored_range(from, self.len())
+    }
+
     pub(crate) fn inbox(&self) -> Result<&Inbox, String> {
         self.snapshot.inbox()
     }
@@ -663,9 +674,10 @@ impl Replay {
         } else {
             self.snapshot.nodes.extend(nodes);
         }
+        // Offload projections were made above, against the batch's own rows;
+        // projecting them again here would see the images already offloaded.
         for LogicalEvent { row, name, record: (event, inherited, sources), .. } in events {
-            self.project_image_offload(&row, &name)?;
-        self.commit(&row, &name, event, inherited, sources.as_deref());
+            self.commit(&row, &name, event, inherited, sources.as_deref());
         }
         Ok(())
     }
@@ -877,4 +889,41 @@ pub(crate) fn restore_with_cursor(
     // Keep scanning later physical hard refusals after an adoption error.
     if let Some(error) = attribution_error.or(adoption_error) { return Err(error); }
     Ok((replay.snapshot, last_good))
+}
+
+#[cfg(test)]
+mod publish_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn rows(values: &[serde_json::Value]) -> Vec<Fields> {
+        values
+            .iter()
+            .map(|row| serde_json::from_value(row.clone()).unwrap())
+            .collect()
+    }
+
+    /// An `image/offload` published after its image (the live append path)
+    /// projects once: the image is offloaded, not refused as already
+    /// offloaded; offloading it again is refused.
+    #[test]
+    fn published_image_offload_projects_once() {
+        let image = json!({"type": "image", "attachment": {
+            "attachmentId": "sha256:mock", "width": 2, "height": 3, "mediaType": "image/png"
+        }});
+        let mut replay = Replay::default();
+        replay
+            .publish(rows(&[json!({"type": "user/message", "seq": 0, "time": 1, "surfaceOp": "append",
+                "data": {"role": "user", "id": "image", "source": {"kind": "user"}, "content": [image]}})]))
+            .unwrap();
+        let offload = json!({"type": "image/offload", "seq": 1, "time": 1,
+            "data": {"targets": [{"seq": 0, "imageIndexes": [0]}]}});
+        replay.publish(rows(&[offload])).unwrap();
+        let projected = replay.snapshot.projected_messages.get(&0).expect("projected message");
+        let message: serde_json::Value = serde_json::from_str(projected.get()).unwrap();
+        assert_eq!(message["content"][0]["offloaded"], true, "{message}");
+        let again = json!({"type": "image/offload", "seq": 2, "time": 1,
+            "data": {"targets": [{"seq": 0, "imageIndexes": [0]}]}});
+        assert!(replay.publish(rows(&[again])).is_err());
+    }
 }

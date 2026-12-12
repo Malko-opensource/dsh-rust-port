@@ -21,10 +21,11 @@ const ADD_SERVER = 'add-server';
 export const inject = ['slots', 'locale', 'remote', 'remote.pluginManager'];
 
 /**
- * The client release the Install action pins connectors to. The original reads `process.env.DSH_CLIENT_VERSION`,
- * which its bundler inlines; this build reads the same name from Vite's env and leaves the Install action out without it.
+ * The client release the Install action pins connectors to. The original's bundler inlines `process.env.DSH_CLIENT_VERSION`,
+ * the workspace's package version; Vite only exposes `VITE_*` variables, so this build carries the same pinned release
+ * as a literal, like CurrentVersionRow.svelte and SidebarRoot.svelte do.
  */
-const CLIENT_VERSION = import.meta.env?.DSH_CLIENT_VERSION;
+export const CLIENT_VERSION = '0.2.3-alpha.3';
 
 /**
  * Contribute the Connectors tab and follow the Host's bundle changes, then mount the `connectors` Remote and add the

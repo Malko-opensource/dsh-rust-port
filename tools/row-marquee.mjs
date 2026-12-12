@@ -85,8 +85,14 @@ export function rowMarqueeFiles(sources) {
   const markup=popupMarkup('MarqueeText',{}, {nativeTags:new Set(['span']),callbackRefs:new Set(['ref'])});
   const html=markup.render(fn.body.statements[0].expression);
   assert(!markup.imports.size,'span content');
+  // A Tooltip anchor: React clones the element with its ref; the port passes its anchor action as attach={attach}.
+  const refAttach='{@attach controlRef(ref)}';
+  assert(html.split(refAttach).length===2,'outer span ref');
+  const anchored=html.replace(refAttach,refAttach+' {@attach controlAction(attach)}');
   const svelte='<script>\nimport clsx from "clsx";\nimport css from "../ported/packages/client/ui-primitives/src/client/Marquee.module.css";\n'+
-    'import {controlRef,nativeControlProps} from "./control-dom.js";\nlet {className,children,ref,...attributes}=$props();\n</script>\n'+renderValue+'\n'+html+'\n';
+    'import {controlAction,controlRef,nativeControlProps'+(markup.helpers.has('primaryClick')?',primaryClick':'')+'} from "./control-dom.js";\n'+
+    '// attach: an action on the outer span, as Button takes it (a Tooltip anchor: React clones the element with its ref).\n'+
+    'let {className,children,ref,attach,...attributes}=$props();\n</script>\n'+renderValue+'\n'+anchored+'\n';
   const interfaces=typed.statements.filter(ts.isInterfaceDeclaration).map(s=>s.getText(typed)).join('\n');
   const alias=typed.statements.find(ts.isTypeAliasDeclaration);
   const signature=typed.statements.find(s=>ts.isFunctionDeclaration(s)&&s.name?.text==='useHoverMarquee');
@@ -94,8 +100,11 @@ export function rowMarqueeFiles(sources) {
     signature.parameters[0].type.getText()==='RefObject<HTMLElement | null>' && signature.parameters[1].type.getText()==='HoverMarqueeOptions' &&
     signature.type.getText()==='HoverMarquee','public source types');
   const componentTypes='import type {Component,Snippet} from "svelte";\nimport type {HTMLAttributes} from "svelte/elements";\n'+
+    'import type {Action} from "svelte/action";\n'+
     'type Content=Snippet|string|number|bigint|boolean|null|undefined|Iterable<Content>|PromiseLike<Content>;\n'+
-    'export type MarqueeTextProps=Omit<HTMLAttributes<HTMLSpanElement>,"children"> & {className?:string;children?:Content;ref?:{current:HTMLSpanElement|null}|((element:HTMLSpanElement|null)=>void|(()=>void))};\n'+
+    'export type MarqueeTextProps=Omit<HTMLAttributes<HTMLSpanElement>,"children"> & {className?:string;children?:Content;ref?:{current:HTMLSpanElement|null}|((element:HTMLSpanElement|null)=>void|(()=>void));\n'+
+    '  /** An action applied to the outer span: a Tooltip passes its anchor action here (attach={attach}). */\n'+
+    '  attach?:Action<HTMLSpanElement>};\n'+
     'declare const component:Component<MarqueeTextProps>;\nexport default component;\n';
   const facade='export {default as MarqueeText} from "./MarqueeText.svelte";\n';
   const rowTree=popupTree(rows,sources.get(rows));

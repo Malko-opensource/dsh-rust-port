@@ -86,7 +86,9 @@ pub fn report_ranges(
 
 /// The period a saved report was generated with, read from its stored policy JSON.
 pub fn saved_period(report: &ReportCoverage) -> Option<f64> {
-    let values: Vec<f64> = match serde_json::from_str::<Value>(&report.policy).ok()? {
+    // `JSON.parse` has no nesting limit; the held reader drops a deep value without recursion.
+    let policy = crate::experimental::liveshare_protocol::js_json::parse(&report.policy)?;
+    let values: Vec<f64> = match policy.as_held() {
         Value::Array(items) => items
             .iter()
             .map(|item| {

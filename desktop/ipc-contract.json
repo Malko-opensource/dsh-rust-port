@@ -3,9 +3,9 @@
   "revision": "841f76d3c51966375ebed9b25512ebce4ac02079",
   "summary": {
     "channels": 57,
-    "implemented": 40,
+    "implemented": 36,
     "replaced": 5,
-    "partial": 3,
+    "partial": 7,
     "broken": 0,
     "missing": 9,
     "missingChannels": [
@@ -2433,14 +2433,15 @@
       "port": {
         "kind": "command",
         "command": "welcome_action",
-        "status": "implemented",
+        "status": "partial",
         "rust": "desktop/src/welcome_window.rs",
         "capabilities": [
           "native-welcome"
         ],
         "bridge": [
           "desktop/src/welcome_preload.js"
-        ]
+        ],
+        "partial": "Validated and routed, but welcome_flow.rs stubs the result: start and copy-link reject (no account sign-in service or login link), cancel returns the current account view without a live attempt."
       }
     },
     {
@@ -2484,14 +2485,15 @@
       "port": {
         "kind": "command",
         "command": "welcome_action",
-        "status": "implemented",
+        "status": "partial",
         "rust": "desktop/src/welcome_window.rs",
         "capabilities": [
           "native-welcome"
         ],
         "bridge": [
           "desktop/src/welcome_preload.js"
-        ]
+        ],
+        "partial": "Validated and routed, but welcome_flow.rs stubs the result: start and copy-link reject (no account sign-in service or login link), cancel returns the current account view without a live attempt."
       }
     },
     {
@@ -2535,14 +2537,15 @@
       "port": {
         "kind": "command",
         "command": "welcome_action",
-        "status": "implemented",
+        "status": "partial",
         "rust": "desktop/src/welcome_window.rs",
         "capabilities": [
           "native-welcome"
         ],
         "bridge": [
           "desktop/src/welcome_preload.js"
-        ]
+        ],
+        "partial": "Validated and routed, but welcome_flow.rs stubs the result: start and copy-link reject (no account sign-in service or login link), cancel returns the current account view without a live attempt."
       }
     },
     {
@@ -2622,14 +2625,15 @@
       "port": {
         "kind": "command",
         "command": "welcome_action",
-        "status": "implemented",
+        "status": "partial",
         "rust": "desktop/src/welcome_window.rs",
         "capabilities": [
           "native-welcome"
         ],
         "bridge": [
           "desktop/src/welcome_preload.js"
-        ]
+        ],
+        "partial": "welcome_flow.rs answers null without clearing a pending notice: no notice is produced until the account watch is ported."
       }
     }
   ],

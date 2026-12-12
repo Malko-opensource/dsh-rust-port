@@ -9,7 +9,11 @@ pub fn js_round(n: f64) -> f64 {
         return -0.0;
     }
     let floor = n.floor();
-    if n - floor < 0.5 { floor } else { floor + 1.0 }
+    if n - floor < 0.5 {
+        floor
+    } else {
+        floor + 1.0
+    }
 }
 
 /// `Number.prototype.toFixed(digits)` for `digits` in 0..=100: exact decimal value, ties to the

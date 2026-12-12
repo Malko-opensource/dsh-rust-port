@@ -413,7 +413,7 @@ fn shared_tool_paths() {
     let call = present.call(args.as_object().unwrap()).unwrap();
     assert_eq!(call.paths, ["a", "b"]);
     assert_eq!(
-        Value::Object(call.rewrite(&["/ws/a".into(), "/ws/b".into()])),
+        call.rewrite(&["/ws/a".into(), "/ws/b".into()]).into_plain(),
         json!({"files": [{"path": "/ws/a", "title": "A"}, {"path": "/ws/b"}], "note": 1})
     );
     assert_eq!(
@@ -508,11 +508,43 @@ fn share_viewer_principal_identity() {
         &with(actor.clone(), json!({"displayName": "Alice"})),
     );
     assert_eq!(named.to_value()["actor"]["displayName"], "Alice");
-    assert_eq!(
-        share_viewer_of(&principal.to_value()),
-        Some(principal.clone())
-    );
+    let tagged = principal.to_value();
+    assert_eq!(share_viewer_of(&tagged), Some(&tagged));
+    assert_eq!(read_share_viewer(&tagged), Ok(principal.clone()));
     assert_eq!(share_viewer_of(&json!({"kind": "owner"})), None);
+    // The tagged value is returned as received, extra or invalid fields included.
+    let odd = json!({"kind": "share-viewer", "shareId": 7, "extra": true});
+    assert_eq!(share_viewer_of(&odd), Some(&odd));
+    // A share-viewer value without its share or identity stays a viewer: the host must refuse it.
+    for (bad, field) in [
+        (
+            json!({"kind": "share-viewer", "actor": actor.clone()}),
+            "shareId",
+        ),
+        (
+            json!({"kind": "share-viewer", "shareId": "share-one"}),
+            "actor",
+        ),
+        (
+            json!({"kind": "share-viewer", "shareId": "share-one", "actor": "x"}),
+            "actor",
+        ),
+        (
+            json!({"kind": "share-viewer", "shareId": "share-one", "actor": {"providerId": "p", "tenantId": "t"}}),
+            "actor.subjectId",
+        ),
+        (
+            json!({"kind": "share-viewer", "shareId": "share-one", "actor": {"providerId": "p", "tenantId": 1, "subjectId": "s"}}),
+            "actor.tenantId",
+        ),
+    ] {
+        assert_eq!(share_viewer_of(&bad), Some(&bad));
+        assert_eq!(
+            read_share_viewer(&bad),
+            Err(MalformedShareViewer(field)),
+            "{bad}"
+        );
+    }
     assert!(is_share_viewer(&principal, "share-one", &actor));
     assert!(!is_share_viewer(&principal, "share-two", &actor));
     assert!(!is_share_viewer(
@@ -527,4 +559,53 @@ fn share_viewer_principal_identity() {
     ));
     assert_eq!(primary_session_id_of(&["a".into(), "b".into()]), Ok("a"));
     assert!(primary_session_id_of(&[]).is_err());
+}
+
+/// Review fix: every (endpoint, class) pair, in order, equals the pinned source's
+/// `VIEWER_ENDPOINT_CLASSES` (recorded by `tests/rust-port/record-endpoints.spec.ts`), and the
+/// endpoint set equals the Client face's `COMPLETE_VIEWER_ENDPOINT_CLASSES`, which the original
+/// type-checks against every production Remote endpoint.
+#[test]
+fn viewer_endpoint_classes_match_the_pinned_source_pair_by_pair() {
+    let recorded: Value =
+        serde_json::from_str(include_str!("test_frames/viewer_endpoint_classes.json")).unwrap();
+    let pairs: Vec<(String, String)> = recorded["pairs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|pair| {
+            (
+                pair[0].as_str().unwrap().to_owned(),
+                pair[1].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    let ported: Vec<(String, String)> = VIEWER_ENDPOINT_CLASSES
+        .iter()
+        .map(|(endpoint, class)| ((*endpoint).to_owned(), class.name().to_owned()))
+        .collect();
+    assert_eq!(ported.len(), 211);
+    assert_eq!(ported, pairs);
+    let complete: Vec<&str> = recorded["complete"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e.as_str().unwrap())
+        .collect();
+    let classified: Vec<&str> = VIEWER_ENDPOINT_CLASSES.iter().map(|(e, _)| *e).collect();
+    assert_eq!(
+        assert_same_viewer_actions(
+            complete.clone(),
+            classified.clone(),
+            "VIEWER_ENDPOINT_CLASSES"
+        ),
+        Ok(())
+    );
+    for (endpoint, class) in &pairs {
+        assert_eq!(
+            viewer_endpoint_class(endpoint).map(|c| c.name()),
+            Some(class.as_str()),
+            "{endpoint}"
+        );
+    }
 }

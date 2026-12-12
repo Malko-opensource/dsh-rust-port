@@ -270,6 +270,16 @@ impl BufferedSessionEvents {
         let live = self.live_log.lock().unwrap();
         live.as_ref().ok_or(HANDLE_CLOSED)?.logical_events()
     }
+    /// Number of logical rows, the header included (`logical_events().len()`).
+    pub(crate) fn len(&self) -> Result<usize, String> {
+        let live = self.live_log.lock().unwrap();
+        Ok(live.as_ref().ok_or(HANDLE_CLOSED)?.len())
+    }
+    /// Logical rows from `from` on (`logical_events()[from..]`).
+    pub(crate) fn logical_events_from(&self, from: usize) -> Result<Vec<String>, String> {
+        let live = self.live_log.lock().unwrap();
+        live.as_ref().ok_or(HANDLE_CLOSED)?.logical_events_from(from)
+    }
     pub(super) fn jsonl(
         writer: crate::session_files::JsonlSessionWriter,
         history: Snapshot,
@@ -304,14 +314,31 @@ impl BufferedSessionEvents {
 
     /// Admit already materialized events, such as a seed suffix.
     pub fn publish(&self, events: Vec<String>) -> WriteResult {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         self.accept(log.as_mut().ok_or(HANDLE_CLOSED)?, events)
     }
 
     /// Snapshot payloads and surface intent, assigning sequences at publication.
     pub fn append(&self, inputs: Vec<SessionEventInput>) -> Result<Vec<Box<RawValue>>, String> {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         self.append_locked(log.as_mut().ok_or(HANDLE_CLOSED)?, inputs)
+    }
+
+    /// Append only while the log holds exactly `expected` events; the check
+    /// and the write happen under the commit lock. `Ok(None)` when not.
+    pub fn append_if_len(
+        &self,
+        expected: usize,
+        inputs: Vec<SessionEventInput>,
+    ) -> Result<Option<Vec<Box<RawValue>>>, String> {
+        let mut live = self.live_log.lock().unwrap();
+        let log = live.as_mut().ok_or(HANDLE_CLOSED)?;
+        if log.len() != expected {
+            return Ok(None);
+        }
+        self.append_locked(log, inputs).map(Some)
     }
 
     pub(crate) fn name_if_untitled(&self, title: WireText) -> Result<(), String> {
@@ -358,6 +385,7 @@ impl BufferedSessionEvents {
     }
 
     pub fn append_inbox(&self, target: InboxTarget, message: InboxMessage) -> WriteResult {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
         let tail = log.inbox()?.queue(target).len() as f64;
@@ -441,11 +469,13 @@ impl BufferedSessionEvents {
         delete_count: f64,
         inserted: Vec<InboxMessage>,
     ) -> Result<Vec<InboxMessage>, String> {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         self.mutate_inbox(log.as_mut().ok_or(HANDLE_CLOSED)?, target, start, delete_count, inserted, true)
     }
 
     pub fn replace_inbox(&self, id: &WireText, replacement: Option<InboxMessage>) -> Result<bool, String> {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
         let Some((target, index)) = log.inbox()?.locate(id) else { return Ok(false) };
@@ -493,6 +523,7 @@ impl BufferedSessionEvents {
     }
 
     pub fn claim_inbox(&self, target: InboxTarget) -> Result<Vec<InboxMessage>, String> {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
         let inbox = log.inbox()?;
@@ -516,12 +547,26 @@ impl BufferedSessionEvents {
     }
 
     pub(crate) fn recover_interrupted_turn(&self) -> WriteResult {
+        self.close_interrupted_turn()?;
+        self.restore_interrupted_claims()
+    }
+
+    /// Append the synthetic closers of a turn the previous process left open.
+    pub(crate) fn close_interrupted_turn(&self) -> WriteResult {
         let mut log = self.live_log.lock().unwrap();
         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
         if log.turn_cursor().1.is_some() {
             let closers = crate::session_fork::interrupted_turn_closers(&log.logical_events()?)?;
             self.accept(log, closers)?;
         }
+        Ok(())
+    }
+
+    /// Return the claim an interrupted turn left for an unopened step to the
+    /// next-turn head (`inbox.restoreInterrupted`).
+    pub(crate) fn restore_interrupted_claims(&self) -> WriteResult {
+        let mut log = self.live_log.lock().unwrap();
+        let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
         let returned = log.inbox()?.unqueued_claims(true);
         self.mutate_inbox(log, InboxTarget::NextTurn, 0.0, 0.0, returned, true)?;
         Ok(())
@@ -581,6 +626,7 @@ impl BufferedSessionEvents {
     }
 
     pub fn clear_inbox(&self) -> WriteResult {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
         log.claim_discarded = true;
@@ -592,6 +638,7 @@ impl BufferedSessionEvents {
     }
 
     pub fn return_inbox_claims(&self, interrupted: bool) -> WriteResult {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
         if interrupted || !log.claim_discarded {
@@ -640,10 +687,12 @@ impl BufferedSessionEvents {
     }
 
     pub async fn flush(&self, cancellation: Option<WriteCancellation>) -> WriteResult {
+        crate::debug_assert_host_thread!();
         self.writer.flush(cancellation).await
     }
 
     pub async fn close(&self) -> WriteResult {
+        crate::debug_assert_host_thread!();
         self.begin_close();
         self.writer.close().await
     }
@@ -1018,6 +1067,43 @@ async fn run(shared: Arc<Shared>, backend: Backend) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn logical_events_from_matches_the_full_clone() {
+        use crate::session_files::{Encoding, Header, SessionStore, CURRENT};
+        use crate::session_inbox::{InboxMessage, InboxTarget};
+        let root = tempfile::tempdir().unwrap();
+        let sessions = super::super::LiveSqliteSessions::new(std::sync::Arc::new(SessionStore {
+            root: root.path().join("sessions"),
+            encoding: Encoding::Plain,
+            cache: None,
+        }));
+        let header = Header {
+            version: CURRENT,
+            stored_version: CURRENT,
+            id: WireText::from("range"),
+            created_at: 1,
+            cwd: Some(root.path().to_string_lossy().as_ref().into()),
+            parent: None,
+            seeded: false,
+            origin: None,
+            delegation_depth: 0,
+            agent_preset: None,
+        };
+        let session = sessions.create(&header, None).unwrap().unwrap();
+        for text in ["one", "two", "three"] {
+            let message = InboxMessage::schedule_reminder(&WireText::from(text)).unwrap();
+            session.append_inbox(InboxTarget::NextTurn, message).unwrap();
+        }
+        let all = session.logical_events().unwrap();
+        assert_eq!(session.len().unwrap(), all.len());
+        for from in 0..=all.len() {
+            assert_eq!(session.logical_events_from(from).unwrap(), all[from..].to_vec());
+        }
+        assert!(session.logical_events_from(all.len() + 1).unwrap().is_empty());
+        sessions.dispose(&session).await.unwrap();
+        sessions.close().await.unwrap();
+    }
     use crate::{
         session_files::{sqlite_header, Encoding, Header, SessionStore},
         session_sql::SQLITE_SESSION_FORMAT_VERSION,

@@ -84,7 +84,10 @@ pub fn collect_module_names(rows: &Value, names: &mut indexmap::IndexSet<String>
 }
 
 /// `publishedFilter`: predicate for npm's `files` allowlist.
-pub fn published_filter(patterns: &[Value]) -> impl Fn(&str) -> bool + use<> {
+///
+/// # Errors
+/// A pattern this port cannot match as picomatch does (see [`super::glob`]).
+pub fn published_filter(patterns: &[Value]) -> Result<impl Fn(&str) -> bool + use<>, String> {
     let strings: Vec<&str> = patterns.iter().filter_map(Value::as_str).collect();
     let normalize = |pattern: &str| -> String {
         pattern
@@ -104,9 +107,11 @@ pub fn published_filter(patterns: &[Value]) -> impl Fn(&str) -> bool + use<> {
         .filter_map(|p| p.strip_prefix('!'))
         .flat_map(|p| widen(normalize(p)))
         .collect();
-    let admits = GlobSet::new(&positive);
-    let denies = GlobSet::new(&negative);
-    move |path: &str| path == "package.json" || (admits.is_match(path) && !denies.is_match(path))
+    let admits = GlobSet::try_new(&positive)?;
+    let denies = GlobSet::try_new(&negative)?;
+    Ok(move |path: &str| {
+        path == "package.json" || (admits.is_match(path) && !denies.is_match(path))
+    })
 }
 
 /// `TextDecoder().decode`: lossy UTF-8 with a leading BOM removed.
@@ -296,6 +301,30 @@ pub fn overlay_mount(mount: &str) -> Result<String, String> {
     Ok(normalized.to_owned())
 }
 
+/// The segment rule `loadVfsOverlay` applies at mount time, enforced while
+/// packing: callers supply entry names, so a traversal, empty segment or NUL
+/// cannot be archived.
+///
+/// # Errors
+/// The mount-time refusal message.
+pub fn overlay_entry_name(name: &str) -> Result<(), String> {
+    let segments: Vec<&str> = name.split('/').collect();
+    if name.is_empty()
+        || name.starts_with('/')
+        || name.contains('\0')
+        || segments
+            .iter()
+            .any(|segment| segment.is_empty() || *segment == "." || *segment == "..")
+        || !IMAGE_OVERLAY_DIRECTORIES.contains(&segments[0])
+    {
+        return Err(format!(
+            "webworker vfs: overlay entry must stay under {}, received \"{name}\"",
+            IMAGE_OVERLAY_DIRECTORIES.join("/ or ")
+        ));
+    }
+    Ok(())
+}
+
 /// `packVfsOverlay` over trees already read into memory: each tree is
 /// `(mount, [(tree-relative path, bytes)])`. Later trees replace earlier
 /// files at the same path (keeping the first position, as a JS record does).
@@ -311,7 +340,10 @@ pub fn pack_vfs_overlay_uncompressed(
     for (mount, entries) in trees {
         let mount = overlay_mount(mount)?;
         for (relative, bytes) in entries {
-            files.insert(format!("{mount}/{relative}"), bytes.clone());
+            // `relative(root, absolute).replaceAll('\\', '/')` before the segment check.
+            let name = format!("{mount}/{}", relative.replace('\\', "/"));
+            overlay_entry_name(&name)?;
+            files.insert(name, bytes.clone());
         }
     }
     let files: ImageFiles = files.into_iter().collect();
@@ -456,7 +488,47 @@ mod tests {
             "vfs overlay: mount \"config\" must stay under home or workspace"
         );
         assert!(overlay_mount("home/../config").is_err());
-        let published = published_filter(&[json!("lib"), json!("!lib/types"), json!(3)]);
+        for relative in [
+            "../config/x",
+            "a/../../config",
+            "a//b",
+            "./a",
+            "a\0b",
+            "",
+            "..\\..\\config\\x",
+            "a\\..\\..\\config",
+        ] {
+            let trees = vec![(
+                "home".to_owned(),
+                vec![(relative.to_owned(), b"x".to_vec())],
+            )];
+            assert!(
+                pack_vfs_overlay_uncompressed(&trees).is_err(),
+                "{relative:?}"
+            );
+        }
+        assert_eq!(
+            overlay_entry_name("home/../config/a").unwrap_err(),
+            "webworker vfs: overlay entry must stay under home/ or workspace, received \"home/../config/a\""
+        );
+        let trees = vec![(
+            "home".to_owned(),
+            vec![("sessions\\a.json".to_owned(), b"x".to_vec())],
+        )];
+        let (_, packed) = pack_vfs_overlay_uncompressed(&trees).unwrap();
+        assert!(packed
+            .iter()
+            .any(|(name, _)| name == "home/sessions/a.json"));
+        let published = published_filter(&[json!("lib"), json!("!lib/types"), json!(3)]).unwrap();
+        assert!(published_filter(&[json!("lib/@(a|b)")]).unwrap()("lib/a"));
+        assert!(published_filter(&[json!("lib/@(a|+(b))")]).is_err());
+        assert!(published_filter(&[json!("lib/{1..3}.js")]).unwrap()(
+            "lib/2.js"
+        ));
+        assert!(published_filter(&[json!("lib/{a,b}.js"), json!("lib/\\@(x)")]).is_ok());
+        // Codex b4: `!(a|b).js` is an exclusion of the bare group `(a|b).js`, as in picomatch.
+        let grouped = published_filter(&[json!("*.js"), json!("!(a|b).js")]).unwrap();
+        assert!(!grouped("a.js") && !grouped("b.js") && grouped("c.js"));
         assert!(
             published("package.json") && published("lib/a.js") && !published("lib/types/a.d.ts")
         );

@@ -1,46 +1,39 @@
 //! `dsh --profile <name> [--patch <file>]...`: profile boot for the SDK app.
 //!
 //! Design note (original 841f76d → Rust):
-//! - apps/cli/src/bin.ts + profile-boot.ts parse the launcher arguments and
-//!   compose the Cordis tree from the official bundle patches named by the
-//!   profile's package.json, the profile's own cordis.patch.yml, the home
-//!   `$DSH_HOME/cordis.patch.yml`, and each `--patch` overlay in order. Rust:
+//! - apps/cli/src/bin.ts + profile-boot.ts parse the launcher arguments,
+//!   compose the Cordis tree (official bundle patches, the profile's own
+//!   patch, `$DSH_HOME/cordis.patch.yml`, each `--patch` overlay in order),
+//!   provide `profileContext`, and hand the tree to the loader. Rust:
 //!   `launcher_args::parse` (existing) → `config_dump::compose` (layer order
-//!   shared with `dsh config`) → `sdk_cli::profile`, which evaluates the
-//!   `!!js` expression subset (`sdk_cli::js_expr`) and drops disabled rows.
-//! - The Cordis loader then starts every enabled plugin. Rust has no plugin
-//!   loader: each enabled row is read by the native service that ports it.
-//!   `@deepseek-ai/dsh-sdk-jsonrpc-server` (packages/sdk/server) →
-//!   `sdk_cli::server`; agent loop, runtime context, system prompt, skill
-//!   catalog, title fallback and permission presets → `sdk_cli::agent`;
-//!   tool, guidance and skill contributions of tool/skill plugins →
-//!   `sdk_cli::catalog` (texts in resources/sdk-cli-catalog.json, captured
-//!   from the original's assembled request and packaged SKILL.md files);
-//!   `@deepseek-ai/dsh-llm-replay` → `sdk_cli::replay`;
-//!   `@deepseek-ai/dsh-session-persistence-jsonl` writer → `sdk_cli::session_log`
-//!   (paths via `session_artifacts`, lease via `session_lease`);
-//!   `@deepseek-ai/dsh-tool-bash` (foreground, job-registered) → `sdk_cli::tools`.
-//! - Local JavaScript plugins named by path in a patch run in a Node.js child
-//!   that forwards their service calls to `sdk_cli::services` (`sdk_cli::js_host`);
-//!   only the services those calls reach are ported (commands with
-//!   `/feedback`, session and message feedback).
-//! - Missing: real LLM providers,
-//!   compaction, subagents, MCP, approvals and answerers, the sandbox runner,
-//!   resume of a persisted Session, and the headless / ACP front ends.
-pub mod agent;
-pub mod catalog;
-pub mod js_expr;
+//!   shared with `dsh config`) → [`profile`] → `plugin_host::loader::mount`
+//!   over one Tokio runtime.
+//! - Every row resolves through one catalog: native packages
+//!   (`crate::plugins`) and local JavaScript modules ([`js_host`]). Rows
+//!   whose package has no runtime yet are reported once on stderr and do not
+//!   start; services they would provide stay absent, so dependents stay
+//!   pending (`Root::diagnostics`).
+//! - This module keeps only the SDK transport: [`server`] (the
+//!   `dsh-sdk-jsonrpc-server` plugin and its stdio peer), [`output`], and the
+//!   launcher glue here.
 pub mod js_host;
 pub mod output;
 pub mod profile;
-pub mod replay;
 pub mod server;
-pub mod services;
-pub mod session_log;
-pub mod tools;
+
+use crate::plugin_host::fiber::{Inject, Plugin};
+use crate::plugin_host::loader::{self, Catalog};
+use crate::plugin_host::{Context, Root, ServiceBridge};
+use serde_json::{json, Value};
+use std::sync::{Arc, OnceLock};
 
 /// Boot the named profile and serve its front end until stdin closes.
-pub fn entry(name: &str, template: Option<&str>, patches: &[String], args: &[String]) -> std::process::ExitCode {
+pub fn entry(
+    name: &str,
+    template: Option<&str>,
+    patches: &[String],
+    args: &[String],
+) -> std::process::ExitCode {
     match run(name, template, patches, args) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(message) => {
@@ -50,21 +43,161 @@ pub fn entry(name: &str, template: Option<&str>, patches: &[String], args: &[Str
     }
 }
 
-fn run(name: &str, template: Option<&str>, patches: &[String], args: &[String]) -> Result<(), String> {
-    if let Some(arg) = args.first() {
-        return Err(format!("profile boot does not accept argument {arg:?}"));
+/// Native packages, the SDK server, and local JavaScript modules.
+struct SdkCatalog {
+    js: OnceLock<Result<Arc<js_host::JsHost>, String>>,
+}
+
+impl Catalog for SdkCatalog {
+    fn resolve(&self, ctx: &Context, name: &str) -> Result<Arc<dyn Plugin>, String> {
+        if js_host::is_local(name) {
+            let host = self.js.get_or_init(js_host::JsHost::start).clone()?;
+            return host.import(name);
+        }
+        if name == "@deepseek-ai/dsh-sdk-app" {
+            return Ok(Arc::new(SdkApp));
+        }
+        if name == "@deepseek-ai/dsh-sdk-jsonrpc-server" {
+            return Ok(Arc::new(server::SdkServerPlugin));
+        }
+        crate::plugins::NativeCatalog.resolve(ctx, name)
     }
+}
+
+/// Arguments after `--profile <name>` and its patches (`cmdlineArgs`).
+pub(crate) struct CmdlineArgs(pub Vec<String>);
+
+struct Opaque;
+impl ServiceBridge for Opaque {}
+
+/// `@deepseek-ai/dsh-sdk-app` (packages/bundle/sdk-app): accepts the SDK
+/// invocation, which has no options besides help, and publishes
+/// `sdkAppStartup`; the JSON-RPC server row waits for it. End of stdin ends
+/// the server (`SdkServer::serve`).
+struct SdkApp;
+
+fn sdk_help(profile: &str) -> String {
+    format!(
+        "Usage: dsh --profile {profile} [options]\n\nServe DeepSeek Harness SDK clients over stdio JSON-RPC.\n\n\
+         Options:\n  -h, --help  show this help\n\nExample:\n  dsh --profile {profile}     serve one SDK runtime until its client disconnects\n"
+    )
+}
+
+impl Plugin for SdkApp {
+    fn name(&self) -> &str {
+        "@deepseek-ai/dsh-sdk-app"
+    }
+    fn inject(&self) -> Inject {
+        Inject::required(&["cmdlineArgs"])
+    }
+    fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
+        let profile = config["profile"].as_str().unwrap_or("sdk").to_owned();
+        let args = ctx
+            .get::<CmdlineArgs>("cmdlineArgs")
+            .map(|args| args.0.clone())
+            .unwrap_or_default();
+        if let Some(first) = args.first() {
+            if first == "-h" || first == "--help" {
+                print!("{}", sdk_help(&profile));
+                std::process::exit(0);
+            }
+            let message = if first.starts_with('-') {
+                format!("error: unknown option '{first}'")
+            } else {
+                format!(
+                    "error: too many arguments. Expected 0 arguments but got {}.",
+                    args.len()
+                )
+            };
+            eprintln!("{message}");
+            std::process::exit(1);
+        }
+        ctx.provide("sdkAppStartup", Arc::new(()), Some(Arc::new(Opaque)))?;
+        Ok(())
+    }
+}
+
+/// `profileContext` as `!!js` expressions read it.
+struct ProfileContext(Value);
+
+impl ServiceBridge for ProfileContext {
+    fn project(&self) -> Option<Value> {
+        Some(self.0.clone())
+    }
+}
+
+// thread-policy: the main current_thread runtime and its block_on (the single loop).
+#[allow(clippy::disallowed_methods)]
+fn run(
+    name: &str,
+    template: Option<&str>,
+    patches: &[String],
+    args: &[String],
+) -> Result<(), String> {
     let profile = profile::load(name, template, patches)?;
     for warning in &profile.warnings {
         eprintln!("dsh: {warning}");
     }
-    if std::env::var_os("DSH_SDK_CLI_DUMP_ROWS").is_some() {
-        for row in &profile.rows {
-            eprintln!("{} {} {}", row.id.as_deref().unwrap_or("-"), row.name, row.config);
+    // thread-policy: allow(runtime, block_on) the main runtime: its block_on is the single loop.
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| error.to_string())?;
+    // Host state is touched only on this thread (thread policy, layer D).
+    crate::host_thread::enter();
+    // The host mailbox loop runs as a local task beside the profile: other
+    // threads hand their results to the runtime thread through it.
+    let local = tokio::task::LocalSet::new();
+    local.block_on(&runtime, async move {
+        let ctx = Root::new(profile.facts());
+        let (mailbox, lane) = crate::mailbox::mailbox("host");
+        ctx.provide("hostMailbox", Arc::new(mailbox.clone()), None)?;
+        let host =
+            tokio::task::spawn_local(lane.run(crate::mailbox::HostCx::new(Some(ctx.clone()))));
+        let facts = json!({
+            "name": profile.name,
+            "cwd": profile.cwd,
+            "home": profile.home.to_string_lossy(),
+        });
+        ctx.provide(
+            "profileContext",
+            Arc::new(()),
+            Some(Arc::new(ProfileContext(facts))),
+        )?;
+        ctx.provide("cmdlineArgs", Arc::new(CmdlineArgs(args.to_vec())), None)?;
+        ctx.provide("loader", Arc::new(()), Some(Arc::new(Opaque)))?;
+        let catalog = Arc::new(SdkCatalog {
+            js: OnceLock::new(),
+        });
+        // The tree stays a live Loader (asks 51/53): its entries are read by
+        // the plugin inventory and recomposed in place by HMR.
+        let (live, report) =
+            loader::LiveLoader::mount(&ctx, &profile.rows, catalog, Some(&profile.base_url));
+        ctx.provide("liveLoader", live, None)?;
+        for error in &report.errors {
+            eprintln!("dsh: {error}");
         }
-    }
-    if profile.has("@deepseek-ai/dsh-sdk-jsonrpc-server") {
-        return server::Server::new(profile)?.serve();
-    }
-    Err(format!("profile \"{name}\" composes no front end the Rust runtime serves"))
+        if std::env::var_os("DSH_PLUGIN_HOST_REPORT").is_some() {
+            for unsupported in &report.unsupported {
+                eprintln!("dsh: not started: {unsupported}");
+            }
+            for diagnostic in ctx.root().diagnostics() {
+                eprintln!("dsh: {diagnostic}");
+            }
+        }
+        let Some(server) = ctx.get::<server::SdkServer>("sdkServer") else {
+            for diagnostic in ctx.root().diagnostics() {
+                eprintln!("dsh: {diagnostic}");
+            }
+            return Err(format!(
+                "profile \"{name}\" composes no front end the Rust runtime serves"
+            ));
+        };
+        let served = server.serve().await;
+        // Late posts are refused loudly instead of racing teardown.
+        mailbox.shutdown();
+        ctx.dispose_all().await;
+        let _ = host.await;
+        served
+    })
 }

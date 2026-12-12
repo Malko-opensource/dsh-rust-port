@@ -2,6 +2,7 @@
 // original install, with its own React copy) and the Svelte port with the same props, then compares normalized DOM
 // (tag tree, attributes, text, ARIA, CSS module local names), including nodes portaled to document.body, after the
 // initial render and after each scripted step.
+import {readFileSync,readdirSync} from 'node:fs';
 import {flushSync} from 'svelte';
 import {mountComponent} from '../mount.svelte.js';
 import {bindSnapshotSelector} from '../../../app/src/sidebar-snapshot.js';
@@ -31,14 +32,39 @@ function normalStyle(value) {
     return part.slice(0,index).trim()+': '+part.slice(index+1).trim();
   }).sort().join('; ');
 }
+/** Property a step sets with `mark` to follow one DOM node's identity across steps. */
+const MARK=Symbol('parity mark');
+/** Mark the node `selector` matches; the snapshot shows `:mark` on it while the same node stays in the document. */
+export const mark=(selector,label)=>async({query})=>{const node=query(selector);if(!node)throw Error('no '+selector);node[MARK]=label;};
 export function normalize(node) {
   if(node.nodeType===3) return node.data;
   if(node.nodeType!==1) return null;
   const attributes={};
   for(const {name,value} of [...node.attributes].sort((a,b)=>a.name<b.name?-1:1)) {
+    // React writes class="" for an empty className and Svelte leaves the attribute out; neither styles anything.
+    if(name==='class' && value.trim()==='') continue;
     attributes[name]=name==='class'?normalClass(value):name==='style'?normalStyle(value):value;
   }
+  // Live state the attributes do not carry: form values, checked state, focus, and followed identity.
+  // React DOM mirrors a controlled input's value into its `value` attribute and Svelte sets only the property; the live
+  // value is what renders and submits, so it is compared instead of the attribute.
+  if(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement || node instanceof HTMLSelectElement) {
+    delete attributes.value;
+    attributes[':value']=node.value;
+    // The default (the `value` attribute, or a textarea's text) is what a native form reset restores; compared apart.
+    if(!(node instanceof HTMLSelectElement)) attributes[':defaultValue']=node.defaultValue;
+  }
+  if(node instanceof HTMLInputElement && (node.type==='checkbox' || node.type==='radio')) {
+    // React mirrors the first checked state into the `checked` attribute as well; the live state is compared.
+    delete attributes.checked;
+    attributes[':checked']=String(node.checked);
+    attributes[':defaultChecked']=String(node.defaultChecked);
+  }
+  if(node===document.activeElement) attributes[':focused']='true';
+  if(node[MARK]!==undefined) attributes[':mark']=node[MARK];
   const children=[];
+  // A textarea's text is its default value, compared above as `:defaultValue` next to the live `:value`.
+  if(node instanceof HTMLTextAreaElement) return {tag:'textarea',attributes,children};
   for(const child of node.childNodes) {
     const value=normalize(child);
     if(value===null || value==='') continue;
@@ -47,29 +73,89 @@ export function normalize(node) {
   }
   return {tag:node.tagName.toLowerCase(),attributes,children:trimEdges(children)};
 }
-// Ids minted by React useId and by Svelte $props.id() differ by design; compare id-valued attributes by first-seen order.
-const ID_ATTRIBUTES=['id','for','aria-labelledby','aria-describedby','aria-controls','aria-owns','aria-activedescendant'];
+// Only framework-generated ids differ by design: React useId mints `_r_<n>_`, Svelte $props.id() mints `c<n>`. Svelte's
+// counter is started at a fixed six-digit value for each render (see `run`), so its tokens have a fixed width even when
+// a component appends text (`dsh_plugin_art_c900001a`). Each token is renamed by first-seen order, but only where a
+// generated id or a reference to one stands: id and id-reference attributes, the `name` of a radio button when it is a
+// generated id as a whole (a generated radio group), `#` links, `url(#…)` fragment references, and CSS anchor names:
+// `anchor-name`, `position-anchor` and `anchor(--…)`, a custom property the original stylesheets use as an anchor name
+// (ANCHOR_CARRIERS). Values, paths, literal
+// names, other custom properties, URLs and text keep their characters, so they are compared as written.
+const SVELTE_ID_START=900000;
+const ORIGINAL_PACKAGES='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages';
+// A Svelte component that needs several ids derives them from its one $props.id() as `<id>x<n>` (React mints one
+// useId each); a derived id counts as its own generated id.
+const TOKEN=String.raw`(?:_r_[0-9a-z]+_|c9\d{5}(?:x\d+)?)`;
+const GENERATED_ID=new RegExp(TOKEN,'g');
+const WHOLE_TOKEN=new RegExp('^'+TOKEN+'$');
+// Attributes whose value is an id or a space-separated list of ids, which components may extend (`${id}-message`).
+const ID_ATTRIBUTES=new Set(['id','for','headers','list','form','popovertarget','anchor','aria-labelledby','aria-describedby',
+  'aria-controls','aria-owns','aria-activedescendant','aria-details','aria-errormessage','aria-flowto']);
+const SVG_REFERENCES=new Set(['fill','stroke','clip-path','mask','filter','marker-start','marker-mid','marker-end']);
+const URL_REFERENCE=new RegExp(String.raw`url\(#[^)]*?`+TOKEN+String.raw`[^)]*\)`,'g');
+const DASHED_IDENT=new RegExp(String.raw`--[A-Za-z0-9_-]*?`+TOKEN+String.raw`[A-Za-z0-9_-]*`,'g');
+const ANCHOR_PROPERTY=/^(?:anchor-name|position-anchor)$/;
+// Custom properties the original stylesheets use as anchor names (`anchor-name: var(--x)`, `position-anchor: var(--x)`),
+// read from the CSS of the original packages, so a component hands an anchor name through them.
+const ANCHOR_CARRIERS=(()=>{
+  const carriers=new Set();
+  const visit=dir=>{
+    for(const entry of readdirSync(dir,{withFileTypes:true})) {
+      if(entry.name==='node_modules' || entry.name.startsWith('.')) continue;
+      const path=dir+'/'+entry.name;
+      if(entry.isDirectory()) visit(path);
+      else if(entry.name.endsWith('.css'))
+        for(const match of readFileSync(path,'utf8').matchAll(/(?:anchor-name|position-anchor)\s*:\s*var\(\s*(--[A-Za-z0-9_-]+)/g)) carriers.add(match[1]);
+    }
+  };
+  visit(ORIGINAL_PACKAGES);
+  return carriers;
+})();
+const ANCHOR_FUNCTION=/anchor\(\s*--[A-Za-z0-9_-]+/g;
 export function stableIds(tree) {
   const seen=new Map();
-  const id=value=>value.split(/\s+/).map(token=>{
-    if(!seen.has(token)) seen.set(token,'id'+seen.size);
+  const tokens=value=>value.replace(GENERATED_ID,token=>{
+    if(!seen.has(token)) seen.set(token,'gen'+seen.size);
     return seen.get(token);
-  }).join(' ');
+  });
+  const anchors=value=>value.replace(DASHED_IDENT,tokens);
+  // A style's declarations, split on `;` outside parentheses, as [property, value] pairs (value null without a colon).
+  const declarations=value=>value.split(/;(?![^(]*\))/).map(declaration=>{
+    const colon=declaration.indexOf(':');
+    return colon<0 ? [declaration,null] : [declaration.slice(0,colon),declaration.slice(colon+1)];
+  });
+  // Only anchor names and fragment references are renamed.
+  const style=value=>declarations(value).map(([head,rest])=>{
+    if(rest===null) return head;
+    const property=head.trim();
+    const reference=ANCHOR_PROPERTY.test(property) || ANCHOR_CARRIERS.has(property);
+    const renamed=reference ? anchors(rest) : rest.replace(ANCHOR_FUNCTION,anchors);
+    return head+':'+renamed.replace(URL_REFERENCE,tokens);
+  }).join(';');
+  const rename=(name,value,node)=>{
+    if(ID_ATTRIBUTES.has(name)) return tokens(value);
+    if(name==='name') return node.tag==='input' && node.attributes.type==='radio' && WHOLE_TOKEN.test(value) ? tokens(value) : value;
+    if((name==='href' || name==='xlink:href') && value.startsWith('#')) return tokens(value);
+    if(SVG_REFERENCES.has(name)) return value.replace(URL_REFERENCE,tokens);
+    if(name==='style') return style(value);
+    return value;
+  };
   const walk=node=>{
     if(typeof node==='string') return node;
     if(Array.isArray(node)) return node.map(walk);
     if(!node) return node;
-    if(node.tag) return {...node,attributes:Object.fromEntries(Object.entries(node.attributes).map(([k,v])=>
-      [k,ID_ATTRIBUTES.includes(k)?id(v):v])),children:node.children.map(walk)};
+    if(node.tag) return {...node,attributes:Object.fromEntries(Object.entries(node.attributes).map(([k,v])=>[k,rename(k,v,node)])),children:node.children.map(walk)};
     return Object.fromEntries(Object.entries(node).map(([k,v])=>[k,walk(v)]));
   };
   return walk(tree);
 }
-// Whitespace-only text at the edges of an element's children is template formatting of the shared Svelte primitives
-// (it does not render); interior whitespace is kept.
+// Whitespace-only text at the edges of an element's children is template formatting: Svelte collapses the line breaks
+// between a template's top-level nodes (and those of the shared primitives) into one space, which does not render.
+// Interior whitespace and whitespace inside text are kept.
+const formatting=value=>typeof value==='string' && value.trim()==='';
 function trimEdges(children) {
-  while(typeof children[0]==='string' && children[0].trim()==='') children.shift();
-  while(typeof children.at(-1)==='string' && children.at(-1).trim()==='') children.pop();
+  while(formatting(children[0])) children.shift();
+  while(formatting(children.at(-1))) children.pop();
   return children;
 }
 export function snapshot(target) {
@@ -107,6 +193,7 @@ export async function run(framework,component,props,steps=[],options={}) {
     destroy=()=>act(()=>root.unmount());
     update({});
   } else {
+    (globalThis.__svelte ??= {}).uid=SVELTE_ID_START;
     const instance=mountComponent(component,target,props(framework,log),options.context?.());
     update=next=>instance.update(next);
     destroy=()=>instance.destroy();
@@ -155,16 +242,34 @@ export const translator=dict=>(key,args={})=>{
  */
 import {boundRenderSlot} from '../../../app/src/slot-dispatch.js';
 import {slotEnvironment} from '../../../app/src/slot-elements.js';
+import {boundRenderFactorySlot} from '../../../app/src/slot-dispatch.js';
 import SlotProbe from '../SlotProbe.svelte';
-export function childSlots(module,slots) {
+import FactoryProbe from './FactoryProbe.svelte';
+/**
+ * `factories` lists factory names that have a registered probe entry: the Svelte side renders requests of the real
+ * dispatcher (boundRenderFactorySlot + FactoryOutlet) over a host whose factory definitions are probes; the React side
+ * stands in for the original dispatcher's factory anchor with the same probe markup. Other names render nothing.
+ */
+export function childSlots(module,slots,factories=[]) {
   const children=Object.fromEntries(Object.entries(slots).map(([name,{kind}])=>[name,{kind,scope:'root'}]));
+  const definitions=new Map(factories.map(name=>[name,{name,module:'probe',scope:'root',component:FactoryProbe,inject:()=>({probeFactory:name})}]));
   const entriesFor=name=>(slots[name]?.entries ?? []).map(label=>({module:'probe',options:{id:label},component:SlotProbe,inject:()=>({label})}));
   const host={root:createSnapshotStore({props:{},hooks:{},keyedHooks:{}}),getVersion:()=>0,subscribe:()=>()=>{},
     specOf:key=>children[key],entriesOf:entriesFor,entriesOfSlot:entriesFor,isLive:()=>true,storeOf:()=>undefined,
-    subscribeFactory:()=>()=>{},getFactoryVersion:()=>0,factoryOf:()=>undefined,isFactoryLive:()=>false,factoryStoreOf:()=>undefined,
-    retainFactoryOccurrence:()=>()=>{}};
+    subscribeFactory:()=>()=>{},getFactoryVersion:()=>0,isFactoryLive:name=>factories.includes(name),factoryStoreOf:()=>undefined,
+    factoryOf:name=>factories.includes(name)?definitions.get(name):undefined,
+    retainFactoryOccurrence:()=>()=>{},reportFactoryError:(name,definition,error)=>{throw error;}};
   const caller={module,children};
   return {
+    renderFactorySlot(framework,React) {
+      if(framework==='svelte') return boundRenderFactorySlot(caller);
+      return (name,props)=>{
+        if(!factories.includes(name)) return null;
+        const data=JSON.stringify(Object.fromEntries(Object.entries(props).filter(([,v])=>typeof v!=='function').sort(([a],[b])=>a<b?-1:1)));
+        return React.createElement('div',{'data-plugin':'probe','data-slot-factory':name,style:{display:'contents'}},
+          React.createElement('i',{'data-factory':name,'data-props':data}));
+      };
+    },
     renderSlot(framework,React,owners) {
       if(framework==='svelte') {
         const render=boundRenderSlot(host,caller);

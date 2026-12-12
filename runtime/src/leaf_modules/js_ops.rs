@@ -69,8 +69,12 @@ pub fn last_index_of(haystack: &[u16], needle: &[u16]) -> Option<usize> {
         .find(|&i| &haystack[i..i + needle.len()] == needle)
 }
 
-/// `String.prototype.split` on a non-empty literal separator.
+/// `String.prototype.split` on a literal separator. An empty separator splits into single
+/// UTF-16 code units (none for empty text), as JavaScript does.
 pub fn split<'a>(text: &'a [u16], separator: &[u16]) -> Vec<&'a [u16]> {
+    if separator.is_empty() {
+        return text.chunks(1).collect();
+    }
     let mut parts = Vec::new();
     let mut start = 0;
     while let Some(at) = index_of(text, separator, start) {
@@ -92,6 +96,25 @@ pub fn split_lines(text: &[u16]) -> Vec<&[u16]> {
     }
     parts
 }
+
+/// `Object.prototype` members by property name (what a plain object's property lookup finds
+/// for a key it does not own), with the `name` each one has: the functions
+/// carry their function name (`constructor` is `Object`), `__proto__` is `Object.prototype`
+/// itself, which has no `name`.
+pub const OBJECT_PROTOTYPE_MEMBERS: [(&str, Option<&str>); 12] = [
+    ("constructor", Some("Object")),
+    ("__proto__", None),
+    ("toString", Some("toString")),
+    ("toLocaleString", Some("toLocaleString")),
+    ("valueOf", Some("valueOf")),
+    ("hasOwnProperty", Some("hasOwnProperty")),
+    ("isPrototypeOf", Some("isPrototypeOf")),
+    ("propertyIsEnumerable", Some("propertyIsEnumerable")),
+    ("__defineGetter__", Some("__defineGetter__")),
+    ("__defineSetter__", Some("__defineSetter__")),
+    ("__lookupGetter__", Some("__lookupGetter__")),
+    ("__lookupSetter__", Some("__lookupSetter__")),
+];
 
 /// Whether a property key is an array index, which JavaScript objects enumerate first in
 /// ascending numeric order.
@@ -242,8 +265,32 @@ pub fn fs_path(path: &[u16]) -> std::path::PathBuf {
     std::path::PathBuf::from(String::from_utf16_lossy(path))
 }
 
+/// `encodeURIComponent`; `None` for a lone surrogate (`URIError`).
+pub fn encode_uri_component(text: &[u16]) -> Option<String> {
+    let text = String::from_utf16(text).ok()?;
+    let mut out = String::with_capacity(text.len());
+    for &b in text.as_bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn split_matches_js_for_empty_separators() {
+        let u = |t: &str| t.encode_utf16().collect::<Vec<u16>>();
+        assert!(super::split(&[], &[] as &[u16]).is_empty());
+        let text = u("a😀");
+        assert_eq!(super::split(&text, &[] as &[u16]).len(), 3);
+        assert_eq!(super::split(&[] as &[u16], &u(",")), vec![&[] as &[u16]]);
+        assert_eq!(super::split(&u(",a,"), &u(",")).len(), 3);
+    }
+
     use super::*;
 
     fn join(parts: &[&str]) -> String {

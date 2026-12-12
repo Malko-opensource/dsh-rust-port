@@ -35,7 +35,7 @@ const pendingFocus = popupRef(null);
 let entry = $derived([...items, ...(footer ?? [])].find((item) => !('type' in item) && item.id === expanded?.id && item.disabled !== true
         && item.submenu !== undefined && item.submenu.length > 0));
 let trigger = $derived(expanded?.trigger ?? null);
-const anchorId = menuId.replace(/[^\w-]/g, '');
+const anchorId = (menuId + 'x1').replace(/[^\w-]/g, '');
 let parentAnchor = $derived(`--dsh-submenu-parent-${anchorId}`);
 let needsPage = $state.raw(null);
 function setNeedsPage(next) { needsPage = typeof next==="function" ? next(needsPage) : next; }

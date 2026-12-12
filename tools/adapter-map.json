@@ -603,7 +603,8 @@
     "path": "packages/client/ui-primitives/src/client/Button.tsx",
     "track": "ui",
     "targets": [
-      "app/src/primitives/Button.svelte"
+      "app/src/primitives/Button.svelte",
+      "app/src/primitives/control-dom.js"
     ],
     "scope": "Source-generated variants, sizes, children, icon, native ref and existing Svelte trigger bindings. Native events used by ported callers are supported. Broader React event and form action contracts remain open.",
     "rules": [
@@ -623,7 +624,8 @@
     "path": "packages/client/ui-primitives/src/client/useModalLayer.ts",
     "track": "ui",
     "targets": [
-      "app/src/primitives/modal-layer.ts"
+      "app/src/primitives/modal-layer.ts",
+      "app/src/primitives/hooks.svelte.js"
     ],
     "scope": "mounted modal stack, keyboard ownership, composition and focus restoration; retained-but-hidden dialog consumers pending"
   },
@@ -1349,7 +1351,8 @@
     "path": "packages/client/ui-primitives/src/client/UserMessageBubble.tsx",
     "track": "ui",
     "targets": [
-      "app/src/primitives/UserMessageBubble.svelte"
+      "app/src/primitives/UserMessageBubble.svelte",
+      "app/src/primitives/UserMessageBubble.svelte.d.ts"
     ],
     "scope": "Generated native div wrapper with original CSS, caller content and forwarded attributes. The open React DOM attribute and event surface is only partly covered.",
     "rules": [
@@ -2073,7 +2076,8 @@
     "track": "ui",
     "targets": [
       "app/src/ported/packages/client/ui-primitives/src/client/row-drag-preview.js",
-      "app/src/WorkspaceSessions.svelte"
+      "app/src/WorkspaceSessions.svelte",
+      "app/src/primitives/hooks.svelte.js"
     ],
     "scope": "ref cells and memoized DOM preview owned per mounted row, inert clone and native fallback until end, replacement or disposal, including forwarded source row",
     "rules": [
@@ -2854,7 +2858,11 @@
       "desktop/src/renderer_startup.rs",
       "desktop/src/onboarding_bridge.js",
       "desktop/src/welcome_focus.js",
-      "desktop/src/shell_window.rs"
+      "desktop/src/shell_window.rs",
+      "app/src/desktop-update-channel.js",
+      "app/src/desktop-file-actions.js",
+      "desktop/src/document_identity.js",
+      "desktop/src/windows_caption.js"
     ],
     "rules": [
       "webview2-guest",
@@ -2865,7 +2873,7 @@
       "desktop-index-injections",
       "desktop-welcome"
     ],
-    "scope": "Product document initialization synchronizes the native appearance and installs the protocol version and browser bridge. Other preload services remain pending. Shortcut preference IPC and scoped snapshot subscription. Owned main renderer reads and parses native bootstrap and publishes active language at registration and on change. Main document file-drag prepare, cancel, start and release commands. The primary local document reports web boot failure through its scoped Tauri command. The owned Windows primary document receives the ready/failed methods and an isolated readiness promise at document start. The primary document reads only the effective API key presence, requests onboarding bounds changes, and restores body focus on entry."
+    "scope": "Product document initialization synchronizes the native appearance and installs the protocol version and browser bridge. Other preload services remain pending. Shortcut preference IPC and scoped snapshot subscription. Owned main renderer reads and parses native bootstrap and publishes active language at registration and on change. Main document file-drag prepare, cancel, start and release commands. The primary local document reports web boot failure through its scoped Tauri command. The owned Windows primary document receives the ready/failed methods and an isolated readiness promise at document start. The primary document reads only the effective API key presence, requests onboarding bounds changes, and restores body focus on entry. updates.channels (get, set, subscribe awaiting listener registration) is exposed with the rest of updates on Windows only; fileActions (save, readClipboardImage) is exposed on all platforms and names its document on every call. Remaining: the ui-file-actions client is not ported."
   },
   {
     "path": "apps/desktop/src/ipc.ts",
@@ -2879,7 +2887,13 @@
       "desktop/src/main.rs",
       "app/src/desktop-file-drag.js",
       "desktop/src/file_drag.rs",
-      "desktop/src/renderer_diagnostics.rs"
+      "desktop/src/renderer_diagnostics.rs",
+      "tools/desktop-ipc-contract.mjs",
+      "tools/desktop-ipc-contract.test.mjs",
+      "desktop/ipc-contract.json",
+      "desktop/src/update_channel.rs",
+      "desktop/src/file_actions.rs",
+      "desktop/src/shell_caption.rs"
     ],
     "rules": [
       "webview2-guest",
@@ -2888,7 +2902,7 @@
       "native-file-drag",
       "desktop-fatal-diagnostics"
     ],
-    "scope": "The three guest bridge IPC channel names are generated from the pinned registry. Other IPC constants and declarations remain pending. Shortcut preference IPC and scoped snapshot subscription. Typed native update presentation states and main-only snapshot command. Main document file-drag prepare, cancel, start and release commands. The source bootFailed route maps to a primary-window-only Tauri command."
+    "scope": "The three guest bridge IPC channel names are generated from the pinned registry. Other IPC constants and declarations remain pending. Shortcut preference IPC and scoped snapshot subscription. Typed native update presentation states and main-only snapshot command. Main document file-drag prepare, cancel, start and release commands. The source bootFailed route maps to a primary-window-only Tauri command. Every channel is extracted from the pinned original with the TypeScript AST into desktop/ipc-contract.json (direction, sender check, validation, reply, port implementation); its checklist test fails while any channel is partial or missing. Remaining shell IPC (desktop/ipc-contract.json): 9 missing channels (windows-menu, shared-texture x3, dsh-platform x5) and 7 partial (file-save, clipboard-image-read, shortcuts-input, welcome start/cancel/copy-link/take-notice)."
   },
   {
     "path": "packages/client/ui-sidebar-browser/src/client/browser/BrowserPage.ts",
@@ -3156,9 +3170,18 @@
       "desktop/src/host_stream.rs",
       "desktop/src/welcome_flow.rs",
       "desktop/src/welcome_focus.js",
-      "desktop/src/welcome_geometry.rs"
+      "desktop/src/welcome_geometry.rs",
+      "desktop/src/update_channel.rs",
+      "desktop/src/file_actions.rs",
+      "desktop/src/document_owner.rs",
+      "desktop/src/document_identity.js",
+      "desktop/src/shell_caption.rs",
+      "desktop/src/shell_caption_windows.rs",
+      "desktop/src/windows_caption.js",
+      "tools/desktop-ipc-contract.mjs",
+      "desktop/ipc-contract.json"
     ],
-    "scope": "App-owned document navigation stays in the shell. Cross-origin main-document links and new-window links use their separately generated protocol lists to open the system browser. Directory, session and guest reservation IPC handlers are connected. Other boot and guest navigation paths remain pending. Windows main-window close, background acknowledgement and tray restoration are connected. Windows quit admission and shared final shutdown. Verified Windows installer handoff owns final shutdown after fresh version and task confirmation. Native language initialization reads ordered Windows UI languages and current Host preference; renderer confirmations update shell language and cache. Native appearance initialization and main-document updates reach the window, notification view and workspace WebView2 profiles. The owner starts the profile and creates the primary window at the original outer and minimum size. Desktop activation restores or recreates the mounted workspace. The owner initializes shell settings in app user data before opening the profile. It resolves popup consent and snapshots the update-channel configuration for native reads. Ordinary update checks run at launch, on focus, and after system resume. The native mandatory policy polls configured deployments and publishes only to its owned update window. Dedicated test authentication remains pending. Initialize and return the native update presentation with any configuration error. Windows profile-open failures before Host creation launch native recovery with the startup language, report, restart and opt-in profile repair. Primary WebView2 errors and console events now enter the Windows recovery path. The primary WebView2 document uses the source-generated editable and selected-text menu with localized labels and the current request command IDs. Fatal diagnostics snapshot the published native host phase and launch at most one isolated history collector. Opt-in update journal is connected to workspace readiness, checks and shutdown. Full startup, live management journal production and backend restart remain open. Native profile preparation, readiness-gated shell commands, startup visibility and shared final host close are connected. The Windows primary document navigates while hidden. Boot IPC awaits selection of the ready Host, rechecks document and Host identity, then returns the ordered injection table. The mounted account and credential metadata select the initial workspace or its own Welcome window. The primary document boots while hidden, and a saved official key or process-local skip reveals it. The full sign-in owner, live account and expiry notifications, and telemetry delivery are pending. The Windows URI handler admits the original open routes through native single-instance focus. The Windows launch after an update consumes the workspace focus request once, or clears it when Welcome opens first.",
+    "scope": "App-owned document navigation stays in the shell. Cross-origin main-document links and new-window links use their separately generated protocol lists to open the system browser. Directory, session and guest reservation IPC handlers are connected. Other boot and guest navigation paths remain pending. Windows main-window close, background acknowledgement and tray restoration are connected. Windows quit admission and shared final shutdown. Verified Windows installer handoff owns final shutdown after fresh version and task confirmation. Native language initialization reads ordered Windows UI languages and current Host preference; renderer confirmations update shell language and cache. Native appearance initialization and main-document updates reach the window, notification view and workspace WebView2 profiles. The owner starts the profile and creates the primary window at the original outer and minimum size. Desktop activation restores or recreates the mounted workspace. The owner initializes shell settings in app user data before opening the profile. It resolves popup consent and snapshots the update-channel configuration for native reads. Ordinary update checks run at launch, on focus, and after system resume. The native mandatory policy polls configured deployments and publishes only to its owned update window. Dedicated test authentication remains pending. Initialize and return the native update presentation with any configuration error. Windows profile-open failures before Host creation launch native recovery with the startup language, report, restart and opt-in profile repair. Primary WebView2 errors and console events now enter the Windows recovery path. The primary WebView2 document uses the source-generated editable and selected-text menu with localized labels and the current request command IDs. Fatal diagnostics snapshot the published native host phase and launch at most one isolated history collector. Opt-in update journal is connected to workspace readiness, checks and shutdown. Full startup, live management journal production and backend restart remain open. Native profile preparation, readiness-gated shell commands, startup visibility and shared final host close are connected. The Windows primary document navigates while hidden. Boot IPC awaits selection of the ready Host, rechecks document and Host identity, then returns the ordered injection table. The mounted account and credential metadata select the initial workspace or its own Welcome window. The primary document boots while hidden, and a saved official key or process-local skip reveals it. The full sign-in owner, live account and expiry notifications, and telemetry delivery are pending. The Windows URI handler admits the original open routes through native single-instance focus. The Windows launch after an update consumes the workspace focus request once, or clears it when Welcome opens first. updatesChannelGet/Set/Changed, fileSave, clipboardImageRead and windowsAppearance handlers are connected with the original validation, sender ownership (document_owner.rs binds each call to the invoking top document and cancels its work on navigation or close) and errors; tools/desktop-ipc-contract.mjs records every channel and the four remaining main.ts obligations (boot guest navigation, test authentication, startup journal and restart, sign-in account watch and telemetry), all still partial. Remaining shell IPC (desktop/ipc-contract.json): 9 missing channels (windows-menu, shared-texture x3, dsh-platform x5) and 7 partial (file-save, clipboard-image-read, shortcuts-input, welcome start/cancel/copy-link/take-notice). Windows-only paths (handle rename/delete, share mode, DWM caption, NavigationStarting cancellation) are source-reviewed but not compiled. Accepted differences from Electron: the shell trusts a page-readable per-document id re-read from the live top document instead of the sending frame; navigation does not dismiss an open save-as picker (its late result is ignored); navigation can land between the last liveness check and the final rename or settings write.",
     "rules": [
       "tauri-window-ipc",
       "webview2-guest",
@@ -4719,26 +4742,52 @@
     "path": "packages/util/time/src/rrule.ts",
     "track": "runtime",
     "coverage": "partial",
-    "targets": ["runtime/src/schedule_rrule.rs", "runtime/src/schedule_rrule/occurrence.rs", "runtime/src/schedule_activity.rs"],
+    "targets": [
+      "runtime/src/schedule_rrule.rs",
+      "runtime/src/schedule_rrule/occurrence.rs",
+      "runtime/src/schedule_activity.rs",
+      "app/src/experimental/shared/util-time/rrule.js"
+    ],
     "scope": "Validate and normalize DTSTART and RRULE, expand aligned local-clock periods with calendar and positional selectors, and compute latest due and next future instants with distinct COUNT, inclusive UTC UNTIL and DST handling. Windows parity remains pending.",
-    "rules": ["wire-record", "numbers-and-missing-values"]
+    "rules": [
+      "wire-record",
+      "numbers-and-missing-values"
+    ]
   },
   {
     "path": "packages/util/time/src/cron.ts",
     "track": "runtime",
     "coverage": "partial",
-    "retainScalarDeclarations": ["CRON_SEARCH_HORIZON_YEARS"],
-    "targets": ["runtime/src/schedule_cron.rs", "runtime/src/schedule_calendar.rs", "runtime/src/schedule_activity.rs"],
+    "retainScalarDeclarations": [
+      "CRON_SEARCH_HORIZON_YEARS"
+    ],
+    "targets": [
+      "runtime/src/schedule_cron.rs",
+      "runtime/src/schedule_calendar.rs",
+      "runtime/src/schedule_activity.rs",
+      "app/src/experimental/shared/util-time/cron.js"
+    ],
     "scope": "Parse and canonicalize the strict five-field numeric grammar, preserve Vixie star flags and Sunday folding, skip nonexistent wall-clock minutes, and search for the latest due and next future occurrence within a Gregorian cycle. Native storage reads validate the canonical expression. Windows parity remains pending.",
-    "rules": ["wire-record", "numbers-and-missing-values"]
+    "rules": [
+      "wire-record",
+      "numbers-and-missing-values"
+    ]
   },
   {
     "path": "packages/util/time/src/instant.ts",
     "track": "runtime",
     "coverage": "partial",
-    "targets": ["runtime/src/schedule_calendar.rs", "runtime/src/schedule_zone_names.tsv", "tools/generate-schedule-zone-names.mjs"],
+    "targets": [
+      "runtime/src/schedule_calendar.rs",
+      "runtime/src/schedule_zone_names.tsv",
+      "tools/generate-schedule-zone-names.mjs",
+      "app/src/experimental/shared/util-time/instant.js"
+    ],
     "scope": "Parse strict local calendar values and RFC 3339 offsets, canonicalize IANA names with the reference Intl mapping, reject wall-clock gaps, and pick the earlier instant in overlaps.",
-    "rules": ["numbers-and-missing-values", "wire-record"]
+    "rules": [
+      "numbers-and-missing-values",
+      "wire-record"
+    ]
   },
   {
     "path": "packages/schedule/schedule/src/delivery-history.ts",
@@ -6098,7 +6147,8 @@
     "path": "packages/client/ui-primitives/src/client/InspectButton.tsx",
     "track": "ui",
     "targets": [
-      "app/src/primitives/InspectButton.svelte"
+      "app/src/primitives/InspectButton.svelte",
+      "app/src/primitives/InspectButton.svelte.d.ts"
     ],
     "scope": "Localized inspector action, callback, placement and original inspection glyph.",
     "rules": [
@@ -6157,7 +6207,8 @@
     "path": "packages/client/ui-primitives/src/client/RiskConfirmation.tsx",
     "track": "ui",
     "targets": [
-      "app/src/primitives/RiskConfirmation.svelte"
+      "app/src/primitives/RiskConfirmation.svelte",
+      "app/src/primitives/RiskConfirmation.svelte.d.ts"
     ],
     "scope": "Original warning modal, acknowledgement checkbox, cancel, confirm, disabled state and footer.",
     "rules": [
@@ -6418,9 +6469,11 @@
       "runtime/src/desktop_settings_contract.rs",
       "desktop/src/update_configuration.rs",
       "desktop/src/update_configuration_contract.rs",
-      "app/src/browser-host.js"
+      "app/src/browser-host.js",
+      "desktop/src/update_channel.rs",
+      "app/src/desktop-update-channel.js"
     ],
-    "scope": "Generated error classification and localized settings recovery dialog with native file reveal and reload. Interactive channel saves and updater transitions remain pending.",
+    "scope": "Generated error classification and localized settings recovery dialog with native file reveal and reload. Interactive channel saves are connected on Windows with failure reasons uncertain/format/permission/save, and uncertain writes suspend updates. Remaining: a suspended channel reports channel:null instead of preserving the last selection (runtime/src/desktop_settings.rs); the updates carrier is exposed on Windows only.",
     "rules": [
       "desktop-settings"
     ]
@@ -6595,9 +6648,11 @@
       "desktop/src/update_feed_contract.rs",
       "desktop/src/update_download.rs",
       "desktop/src/update_download_contract.rs",
-      "desktop/src/update_signature.rs"
+      "desktop/src/update_signature.rs",
+      "desktop/src/update_channel.rs",
+      "desktop/src/update_schedule.rs"
     ],
-    "scope": "Packaged startup, manual and periodic feed checks, Windows wake/focus, explicit download consent, bounded full download, hash and Authenticode verification, and process-owned prepared installer. Separate version and task confirmation, locked admission, artifact revalidation, clean shutdown and signed NSIS launch. Failed launch resumes the Host. Differential packages and web installers remain.",
+    "scope": "Packaged startup, manual and periodic feed checks, Windows wake/focus, explicit download consent, bounded full download, hash and Authenticode verification, and process-owned prepared installer. Separate version and task confirmation, locked admission, artifact revalidation, clean shutdown and signed NSIS launch. Failed launch resumes the Host. Differential packages and web installers remain. switchChannel is ported: choices are counted at admission and refused while any install attempt is in flight, installs are refused at once while a choice is pending, an applied choice retires the old target (cancelling its check and download) and settles only after a check of the new feed; without a feed poller (macOS/Linux) no choice is admitted. Remaining: Windows paths are not compiled.",
     "rules": [
       "update-presentation"
     ]
@@ -6625,7 +6680,7 @@
       "desktop/src/update_feed.rs",
       "desktop/src/update_resume.rs"
     ],
-    "scope": "Original poll configuration, shared in-flight checks, monotonic deadlines, jittered backoff and disposal. Startup, periodic timeout, window focus, resume and manual requests use the same poller.",
+    "scope": "Original poll configuration, shared in-flight checks, monotonic deadlines, jittered backoff and disposal. Startup, periodic timeout, window focus, resume and manual requests use the same poller. Poller::active reports whether this platform runs the feed, so channel choices are refused where no check could follow.",
     "rules": [
       "update-presentation"
     ],
@@ -7171,7 +7226,7 @@
     "targets": [
       "app/src/primitives/Input.svelte"
     ],
-    "scope": "Public text input, wrapper, optional icon, forwarded element and original attribute order. The theme supplies native keyboard and blur callbacks. Generalized React form-event compatibility is partial.",
+    "scope": "Public input, wrapper, optional icon, forwarded element and original attribute order, with React onChange semantics: text edits and unseen change-event values (value tracker), checkbox/radio reports on click with controlled restore (also after a throwing handler), radio-group restore, controlled value write-back. Known difference: an input event with an already-seen value still reports.",
     "rules": [
       "theme-client",
       "control-component"
@@ -8067,7 +8122,8 @@
       "app/src/markdown/Markdown.svelte",
       "app/src/markdown/Mounted.svelte",
       "app/src/markdown/Nodes.svelte",
-      "app/src/SessionTranscript.svelte"
+      "app/src/SessionTranscript.svelte",
+      "app/src/primitives/MarkdownText.svelte"
     ],
     "rules": [
       "markdown-view"
@@ -8131,7 +8187,8 @@
     "track": "ui",
     "coverage": "full",
     "targets": [
-      "app/src/markdown/generated/CodeBlock.js"
+      "app/src/markdown/generated/CodeBlock.js",
+      "app/src/primitives/CodeBlock.svelte"
     ],
     "rules": [
       "markdown-view"
@@ -8143,7 +8200,9 @@
     "track": "ui",
     "coverage": "full",
     "targets": [
-      "app/src/markdown/generated/FenceBlocks.js"
+      "app/src/markdown/generated/FenceBlocks.js",
+      "app/src/primitives/FenceCodeBlock.svelte",
+      "app/src/primitives/FenceMathBlock.svelte"
     ],
     "rules": [
       "markdown-view"
@@ -8188,7 +8247,9 @@
     "track": "ui",
     "coverage": "full",
     "targets": [
-      "app/src/markdown/generated/LinkIcon.js"
+      "app/src/markdown/generated/LinkIcon.js",
+      "app/src/primitives/LinkIconMedium.svelte",
+      "app/src/primitives/LinkIconRegular.svelte"
     ],
     "rules": [
       "markdown-view"
@@ -9251,7 +9312,8 @@
     "path": "packages/client/ui-primitives/src/client/ZoomControls.tsx",
     "track": "ui",
     "targets": [
-      "app/src/documents/ZoomControls.svelte"
+      "app/src/documents/ZoomControls.svelte",
+      "app/src/primitives/ZoomControls.svelte"
     ],
     "rules": [
       "svelte-markup",
@@ -9653,7 +9715,8 @@
     "track": "ui",
     "coverage": "full",
     "targets": [
-      "app/src/documents/outside-pointer.js"
+      "app/src/documents/outside-pointer.js",
+      "app/src/primitives/hooks.svelte.js"
     ],
     "rules": [
       "document-preview"
@@ -10855,12 +10918,14 @@
     "targets": [
       "tools/renderer-diagnostics.mjs",
       "desktop/src/renderer_boot.js",
-      "desktop/src/renderer_startup.rs"
+      "desktop/src/renderer_startup.rs",
+      "desktop/src/document_identity.js",
+      "desktop/src/document_owner.rs"
     ],
     "rules": [
       "desktop-index-injections"
     ],
-    "scope": "The static document readiness promise is generated from the source head bootstrap. Tauri serves its own main document and assets. General authenticated HTTP forwarding and legacy Electron cookie migration are separate scopes."
+    "scope": "The static document readiness promise is generated from the source head bootstrap. Tauri serves its own main document and assets. General authenticated HTTP forwarding and legacy Electron cookie migration are separate scopes. Off Windows, the per-document boot id is defined by document_identity.js; native commands re-read it from the live top document to bind each call to its document."
   },
   {
     "path": "apps/web/tests/desktop-boot.spec.ts",
@@ -12319,7 +12384,10 @@
       "app/src/markdown/FileLinkPreview.svelte",
       "app/src/SessionTranscript.svelte",
       "app/src/markdown/SessionImagePreview.svelte",
-      "app/src/markdown/session-image-hover.js"
+      "app/src/markdown/session-image-hover.js",
+      "app/src/primitives/MarkdownDelegateProvider.svelte",
+      "app/src/primitives/markdown-delegate.js",
+      "app/src/primitives/FenceSnippet.svelte"
     ],
     "scope": "Existing file-link preview handling and lease-scoped native image reads from the transcript. Broader delegate coverage remains."
   },
@@ -12329,7 +12397,8 @@
     "coverage": "partial",
     "targets": [
       "app/src/markdown/FileLinkPreview.svelte",
-      "app/src/markdown/Nodes.svelte"
+      "app/src/markdown/Nodes.svelte",
+      "app/src/primitives/HoverCard.svelte"
     ],
     "scope": "Focus, configurable pointer delay, keyboard dismissal and disposal for inline file and Statistics previews. Other shared hover-card consumers remain."
   },
@@ -12515,5 +12584,686 @@
       "../src/client/stats-totals.ts": "app/src/client-modules/packages/experimental/client-ui-stats/src/client/stats-totals.js"
     },
     "scope": "Run the unchanged original Statistics test against the linked browser values."
+  },
+  {
+    "path": "apps/desktop/src/file-actions.ts",
+    "track": "shell",
+    "coverage": "partial",
+    "targets": [
+      "desktop/src/file_actions.rs",
+      "desktop/src/document_owner.rs",
+      "desktop/src/document_identity.js",
+      "app/src/desktop-file-actions.js",
+      "app/src/browser-host.js",
+      "desktop/src/main.rs",
+      "desktop/src/shell_window.rs",
+      "desktop/build.rs",
+      "desktop/tauri.conf.json"
+    ],
+    "scope": "fileSave and clipboardImageRead for the invoking primary document: original request validation and errors, Downloads \"name (n)\" reservation through an exclusive handle, save-as written beside the chosen path and moved only after a checked flush and sync, verified exclusive staging on Unix and handle rename/delete on Windows, blob:/data: bytes streamed from the page in bounded chunks (random transfer ids, 4 per document, 8 GiB cap), http(s) fetched natively with validated redirects and timeouts, clipboard images refused for loopback/private/link-local destinations including resolved and redirected addresses, and cancellation with partial-file cleanup on navigation or close. Remaining: the ui-file-actions client plugin is not ported, so no product UI calls these yet; http(s) saves do not carry Chromium session cookies. Windows-only paths (handle rename/delete, share mode, DWM caption, NavigationStarting cancellation) are source-reviewed but not compiled. Accepted differences from Electron: the shell trusts a page-readable per-document id re-read from the live top document instead of the sending frame; navigation does not dismiss an open save-as picker (its late result is ignored); navigation can land between the last liveness check and the final rename or settings write."
+  },
+  {
+    "path": "apps/desktop/src/preload-windows.ts",
+    "track": "shell",
+    "coverage": "partial",
+    "targets": [
+      "desktop/src/windows_caption.js",
+      "desktop/src/shell_caption.rs",
+      "desktop/src/shell_caption_windows.rs",
+      "desktop/src/shell_window.rs",
+      "desktop/src/main.rs",
+      "desktop/build.rs",
+      "desktop/tauri.conf.json",
+      "desktop/Cargo.toml"
+    ],
+    "scope": "syncWindowsAppearance: the Windows primary document observes the sidebar fill and label colors and sends them with its owner token and document id; the shell validates CSS color values (percent channels as 255/100) and sets the DWM caption and text colors. Remaining: Windows-only paths (handle rename/delete, share mode, DWM caption, NavigationStarting cancellation) are source-reviewed but not compiled."
+  },
+  {
+    "path": "apps/desktop/src/update-channel.ts",
+    "track": "shell",
+    "coverage": "full",
+    "targets": [
+      "desktop/src/update_channel.rs",
+      "app/src/desktop-update-channel.js"
+    ],
+    "scope": "The stable/nightly channel type: renderer choices are accepted only through Channel::parse (\"desktop update: unsupported channel\")."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/DisclosureRow.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/DisclosureRow.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/AnimatedRows.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/AnimatedRows.svelte",
+      "app/src/primitives/Content.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/TextShimmer.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/TextShimmer.svelte",
+      "app/src/primitives/ShimmerScope.svelte",
+      "app/src/primitives/ShimmerText.svelte",
+      "app/src/primitives/text-shimmer-context.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/document-zoom.ts",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/document-zoom.ts"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/InlineEditor.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/InlineEditor.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/useAnchoredMaxHeight.ts",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/hooks.svelte.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/HoverCardGroup.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/HoverCardGroup.svelte",
+      "app/src/primitives/hover-card-group.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/user-text.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/ReferenceChip.svelte",
+      "app/src/primitives/UserTextRun.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/settings-form/SettingsForm.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/SettingsForm.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/settings-form/fields.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/SettingsSecretField.svelte",
+      "app/src/primitives/SettingsValueField.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/code-highlighting.ts",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/code-highlighting.svelte.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/TerminalBlock.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/TerminalBlock.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/CommandText.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/CommandText.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/DiffBlock.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/DiffBlock.svelte",
+      "app/src/primitives/line-patch.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/SearchBlock.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/SearchBlock.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/WebBlock.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/WebBlock.svelte",
+      "app/src/primitives/svg-markup.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/DetailDocument.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/DetailDocument.svelte",
+      "app/src/primitives/detail-document-labels.svelte.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/QuotePreview.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/QuotePreview.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/ConfigField.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/ConfigField.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/FoldToggle.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/ported/packages/client/ui-primitives/src/client/FoldToggle.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/ansi.ts",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/ansi.js",
+      "app/src/primitives/anser-json.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/register.js"
+    ],
+    "scope": "Plugin entry: catalogs, task tab, Tasks page, turn card, header catalog, session row mark/hover, delete toast."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/DeleteToast.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleDeleteToast.svelte",
+      "app/src/experimental/ui-schedule/delete-toast.js"
+    ],
+    "scope": "Deletion toast and its source."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/SessionScheduleMark.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/SessionScheduleMark.svelte"
+    ],
+    "scope": "Session row reminder mark."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/SessionScheduleHover.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/SessionScheduleHover.svelte"
+    ],
+    "scope": "Session row hover reminder list."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/CatalogFeedback.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/CatalogFeedback.svelte"
+    ],
+    "scope": "Catalog loading/failure feedback."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/NewSessionLimit.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/NewSessionLimit.svelte"
+    ],
+    "scope": "Effective new-session delivery interval (deliveryLimits)."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/PickerPopover.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/PickerPopover.svelte"
+    ],
+    "scope": "Anchored picker popover."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ClockPicker.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ClockPicker.svelte"
+    ],
+    "scope": "Clock picker."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/DatePicker.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/DatePicker.svelte"
+    ],
+    "scope": "Date picker."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ScheduleCreateCard.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleCreateCard.svelte",
+      "app/src/experimental/ui-schedule/CurrentScheduleCards.svelte"
+    ],
+    "scope": "schedule_create tool card."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ScheduleTurnCard.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleTurnCard.svelte"
+    ],
+    "scope": "Created-task card under a Turn."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ScheduleCatalogAction.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleCatalogAction.svelte",
+      "app/src/experimental/ui-schedule/SessionScheduleCatalog.svelte"
+    ],
+    "scope": "Session header reminder catalog."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/TaskMenu.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/TaskMenu.svelte"
+    ],
+    "scope": "Task actions menu."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/RuleSelectRow.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/RuleSelectRow.svelte",
+      "app/src/experimental/ui-schedule/RuleZoneRow.svelte",
+      "app/src/experimental/ui-schedule/system-zone.svelte.js"
+    ],
+    "scope": "Rule select rows and the searchable zone menu; system zone resampled on clock refresh."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/TaskRuleControls.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/RuleWeekdayRow.svelte",
+      "app/src/experimental/ui-schedule/RuleStepper.svelte",
+      "app/src/experimental/ui-schedule/controlled.js"
+    ],
+    "scope": "Weekday row and whole-number stepper (controlled native fields)."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/TaskEditorFields.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/TaskEditorFields.svelte",
+      "app/src/experimental/ui-schedule/task-editor-draft.js"
+    ],
+    "scope": "Task editor fields and draft helpers."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/TaskDetail.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/TaskDetail.svelte",
+      "app/src/experimental/ui-schedule/TaskDetailView.svelte",
+      "app/src/experimental/ui-schedule/SavedPrompt.svelte",
+      "app/src/experimental/ui-schedule/task-detail.svelte.js"
+    ],
+    "scope": "Task detail, selection state keyed by task id."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/DeliveryHistory.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/DeliveryHistory.svelte"
+    ],
+    "scope": "Delivery history records."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/TaskManagerPage.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/TaskManagerPage.svelte"
+    ],
+    "scope": "Tasks page."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ScheduleTaskTab.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleTaskTab.svelte"
+    ],
+    "scope": "Right-sidebar task tab body."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/task-tab-target.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/task-tab-target.svelte.js"
+    ],
+    "scope": "Task tab target resolution."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ScheduleTaskTabTitle.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleTaskTabTitle.svelte"
+    ],
+    "scope": "Task tab title."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ScheduleRecommendations.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleRecommendations.svelte"
+    ],
+    "scope": "Recommended tasks."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/relative-clock.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/relative-clock.svelte.js"
+    ],
+    "scope": "Relative-time clock (also resamples the system zone)."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/editor-timing.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/editor-timing.js"
+    ],
+    "scope": "Editor timing logic."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/schedule-create-card.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/schedule-create-card.js"
+    ],
+    "scope": "Create-card logic."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/schedule-format.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/schedule-format.js"
+    ],
+    "scope": "Formatting."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/schedule-turn.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/schedule-turn.js"
+    ],
+    "scope": "Turn-card definition."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/task-cron.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/task-cron.js"
+    ],
+    "scope": "Cron helpers."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/register.js"
+    ],
+    "scope": "Plugin entry."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/OpenTargetButton.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/OpenTargetButton.svelte",
+      "app/src/experimental/ui-open-in-app/ApplicationIcon.svelte",
+      "app/src/experimental/ui-open-in-app/open-target-gesture.js"
+    ],
+    "scope": "Open target split button."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/FileRouteAction.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/FileRouteAction.svelte",
+      "app/src/experimental/ui-open-in-app/file-route.js"
+    ],
+    "scope": "File route action."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/OpenInAppAction.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/OpenInAppAction.svelte"
+    ],
+    "scope": "Open workspace in app."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/OpenPathAction.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/OpenPathAction.svelte",
+      "app/src/experimental/ui-open-in-app/FileOpenTarget.svelte"
+    ],
+    "scope": "Open path action."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/OpenPathEmptyAction.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/OpenPathEmptyAction.svelte"
+    ],
+    "scope": "Unpreviewable document action."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/context-menus.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/context-menus.js",
+      "app/src/experimental/ui-open-in-app/ContextMenuApplicationIcon.svelte"
+    ],
+    "scope": "Path and URL menu contributions."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/file-applications.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/file-applications.js",
+      "app/src/experimental/ui-open-in-app/file-applications.svelte.js"
+    ],
+    "scope": "File application associations."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/open-toast.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/open-toast.js",
+      "app/src/experimental/ui-open-in-app/OpenInAppToast.svelte"
+    ],
+    "scope": "Open outcome toast."
+  },
+  {
+    "path": "packages/client/ui-shortcuts/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-shortcuts/register.js"
+    ],
+    "scope": "Plugin entry."
+  },
+  {
+    "path": "packages/client/ui-shortcuts/src/client/Reference.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-shortcuts/ShortcutReference.svelte",
+      "app/src/experimental/ui-shortcuts/ShortcutsRow.svelte"
+    ],
+    "scope": "Shortcut reference and settings row."
+  },
+  {
+    "path": "packages/client/ui-shortcuts/src/client/Editor.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-shortcuts/ShortcutEditor.svelte"
+    ],
+    "scope": "Shortcut editor."
+  },
+  {
+    "path": "packages/client/ui-shortcuts/src/client/Icons.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-shortcuts/ShortcutIcon.svelte"
+    ],
+    "scope": "Shortcut icons."
+  },
+  {
+    "path": "packages/client/ui-settings-session-log/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-settings-session-log/register.js"
+    ],
+    "scope": "General settings companion of the Session-log upload configuration."
+  },
+  {
+    "path": "packages/client/ui-settings-session-log/src/client/UploadRow.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-settings-session-log/UploadRow.svelte",
+      "app/src/experimental/ui-settings-session-log/UploadToast.svelte"
+    ],
+    "scope": "Upload row and save notice."
+  },
+  {
+    "path": "packages/client/ui-file-actions/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-file-actions/register.js"
+    ],
+    "scope": "fileActions service, menu icons."
+  },
+  {
+    "path": "packages/client/ui-file-actions/src/client/context-menus.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-file-actions/context-menus.js"
+    ],
+    "scope": "File and image menu contributions."
+  },
+  {
+    "path": "packages/client/ui-brand-official/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-brand-official/register.js"
+    ],
+    "scope": "Profile-gated sidebar brand slots and home whale frame."
+  },
+  {
+    "path": "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-brand-official/PixelWhale.svelte",
+      "app/src/experimental/ui-brand-official/assets/breach-atlas.webp"
+    ],
+    "scope": "Home whale frame layer (the atlas is a byte copy of src/client/assets/breach-atlas.webp)."
+  },
+  {
+    "path": "packages/client/remote-connection/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/remote-connection/register.js"
+    ],
+    "scope": "Desktop profile only: mounts the Remote; browser-profile settings, toasts, pairing and QR deferred.",
+    "coverage": "partial"
+  },
+  {
+    "path": "packages/util/time/src/duration.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/shared/util-time/duration.js"
+    ],
+    "scope": "util-time JS port for the client UI (ui-schedule)."
+  },
+  {
+    "path": "packages/util/time/src/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/shared/util-time/index.js"
+    ],
+    "scope": "util-time JS port for the client UI (ui-schedule)."
+  },
+  {
+    "path": "packages/util/time/src/recurrence.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/shared/util-time/recurrence.js"
+    ],
+    "scope": "util-time JS port for the client UI (ui-schedule)."
   }
 ]

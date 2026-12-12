@@ -36,3 +36,6 @@ fn trim(mut text: &[u16], leading: bool) -> &[u16] {
 fn wire(text: &[u16]) -> WireText {
     WireText(text.to_vec())
 }
+
+#[cfg(test)]
+mod tests;

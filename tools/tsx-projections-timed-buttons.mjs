@@ -28,7 +28,9 @@ function imported(tree,spec,name) {
 
 // One click writes the scalar argument. Keep the actual promise handlers, the
 // original failure path and the cleanup callback bound to its original timer.
-export function timedFeedbackButton(tree,fn,{writer,translate='t',css,components={}}) {
+// controlDom: the import path of app/src/primitives/control-dom.js from the output (an emitted onClick calls its
+// primaryClick); the default fits an output directly under app/src/<folder>/.
+export function timedFeedbackButton(tree,fn,{writer,translate='t',css,components={},controlDom='../primitives/control-dom.js'}) {
   const [param]=fn.parameters;
   requireShape(fn.parameters.length===1&&ts.isObjectBindingPattern(param.name)&&param.name.elements.every(
     e=>ts.isIdentifier(e.name)&&!e.initializer&&!e.dotDotDotToken&&!e.propertyName),'props');
@@ -148,6 +150,7 @@ export function timedFeedbackButton(tree,fn,{writer,translate='t',css,components
     const owner=components[name];requireShape(imported(tree,owner.spec,name),'icon owner');
     lines.push('import {'+name+'} from '+JSON.stringify(owner.target)+';');
   }
+  if(markup.helpers.has('primaryClick'))lines.push('import {primaryClick} from '+JSON.stringify(controlDom)+';');
   lines.push('import css from '+JSON.stringify(css.target)+';','let '+raw(param.name)+' = $props();',popupBody(fn),'</script>',body);
   return lines.join('\n')+'\n';
 }
@@ -212,7 +215,7 @@ export function firstPassTimedButtons(path,bytes,diagnostics,{sources,styles,res
     const emitted=tree.statements.find(s=>ts.isFunctionDeclaration(s)&&identifier(s.name,fn.name.text));
     try {
       const code=timedFeedbackButton(tree,emitted,{writer:{name:'writeText',receiver:clipboard.name.text,argument:payload.name.text},
-        translate:locale.name.text,css});
+        translate:locale.name.text,css,controlDom:posix.relative(dir,'app/src/primitives/control-dom.js')});
       out.set(fn.name.text,{target:dir+fn.name.text+'.svelte',code});
     } catch(e){if(!e.message.startsWith('Unsupported timed feedback button'))throw e;}
   }

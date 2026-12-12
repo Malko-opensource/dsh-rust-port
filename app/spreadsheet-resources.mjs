@@ -38,13 +38,13 @@ export function spreadsheetResources() {
                     }],
             });
             try {
-                const result = await worker.generate({ format: 'iife', minify: true, banner: excelLicenseBanner() });
+                const result = await worker.generate({ format: 'iife', minify: true });
                 const chunk = result.output[0];
                 if (result.output.length !== 1 || chunk?.type !== 'chunk' || chunk.imports.length || chunk.dynamicImports.length)
                     throw new Error('Excel parser did not emit a JavaScript chunk');
                 for (const path of Object.keys(chunk.modules))
                     this.addWatchFile(path);
-                return `export default ${JSON.stringify(chunk.code)};`;
+                return `export default ${JSON.stringify(excelLicenseBanner() + '\n' + chunk.code)};`;
             }
             finally {
                 await worker.close();

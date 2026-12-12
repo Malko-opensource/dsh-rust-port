@@ -154,6 +154,7 @@ function outputComponent(tree, fnName, owner) {
   if(/\bpopupRef\b/.test(text))named('popupRef','../primitives/popup-dom.svelte.js');
   if(/\bcontrolRef\b/.test(text))named('controlRef','../primitives/control-dom.js');
   if(/\bnativeControlProps\b/.test(text))named('nativeControlProps','../primitives/control-dom.js');
+  if(kit.helpers.has('primaryClick'))named('primaryClick','../primitives/control-dom.js');
   if(/\bclsx\b/.test(text))component('clsx','clsx');
   if(/\bcss\b/.test(text))component('css',originals+(isTree?'FileTree':'FilesBody')+'.module.css');
   for(const [id,path] of [['ForwardSlot','../ForwardSlot.svelte'],['FactoryOutlet','../FactoryOutlet.svelte']]) if(text.includes('<'+id+' '))component(id,path);

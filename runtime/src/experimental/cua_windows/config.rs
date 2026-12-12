@@ -67,6 +67,59 @@ pub struct WindowsCuaConfig {
     pub max_diff_notifications: Option<u64>,
 }
 
+impl WindowsCuaConfig {
+    /// The schema ranges of `Config` (`src/index.ts` over `CuaConfigFields`),
+    /// checked before any helper launch.
+    ///
+    /// # Errors
+    /// The first field outside its range, as `<field> must be ...`.
+    pub fn validate(&self) -> Result<(), String> {
+        const I32: u64 = (1 << 31) - 1;
+        let ranges: [(&str, u64, u64, u64); 18] = [
+            ("buildTimeoutMs", self.build_timeout_ms, 1, I32),
+            ("timeoutMs", self.timeout_ms, 1, I32),
+            ("connectTimeoutMs", self.connect_timeout_ms, 1, I32),
+            ("screenshotTimeoutMs", self.screenshot_timeout_ms, 1, I32),
+            ("axTimeoutMs", self.ax_timeout_ms, 1, I32),
+            ("maxAppMatches", self.max_app_matches, 1, 1000),
+            ("maxClipboardBytes", self.max_clipboard_bytes, 1024, I32),
+            ("pasteReadTimeoutMs", self.paste_read_timeout_ms, 1, I32),
+            ("maxRequestBytes", self.max_request_bytes, 1024, I32),
+            ("dragDurationMs", self.drag_duration_ms, 1, 5000),
+            ("maxClickHoldMs", self.max_click_hold_ms, 0, I32),
+            ("dragSteps", self.drag_steps, 1, 240),
+            ("maxResponseBytes", self.max_response_bytes, 1024, I32),
+            ("graceMs", self.grace_ms, 1, I32),
+            ("maxElements", self.max_elements, 1, 10_000),
+            ("maxDepth", self.max_depth, 1, 100),
+            ("pollIntervalMs", self.poll_interval_ms, 1, I32),
+            (
+                "maxDiffNotifications",
+                self.max_diff_notifications.unwrap_or(1),
+                1,
+                I32,
+            ),
+        ];
+        for (name, value, min, max) in ranges {
+            if value < min || value > max {
+                return Err(format!("{name} must be between {min} and {max}"));
+            }
+        }
+        if !(0.0..=1000.0).contains(&self.text_event_interval_ms) {
+            return Err("textEventIntervalMs must be between 0 and 1000".into());
+        }
+        if self.windows_powershell_path.is_empty() {
+            return Err("windowsPowerShellPath must not be empty".into());
+        }
+        if let Some(path) = &self.helper_path {
+            if !std::path::Path::new(path).is_absolute() {
+                return Err("Windows CUA helperPath must be absolute".into());
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Default for WindowsCuaConfig {
     fn default() -> Self {
         Self {
@@ -93,5 +146,46 @@ impl Default for WindowsCuaConfig {
             poll_interval_ms: 25,
             max_diff_notifications: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_the_schema_ranges() {
+        assert_eq!(WindowsCuaConfig::default().validate(), Ok(()));
+        let zero = WindowsCuaConfig {
+            connect_timeout_ms: 0,
+            ..WindowsCuaConfig::default()
+        };
+        assert_eq!(
+            zero.validate().unwrap_err(),
+            "connectTimeoutMs must be between 1 and 2147483647"
+        );
+        let big = WindowsCuaConfig {
+            max_response_bytes: 1 << 31,
+            ..WindowsCuaConfig::default()
+        };
+        assert!(big.validate().is_err());
+        let nan = WindowsCuaConfig {
+            text_event_interval_ms: f64::NAN,
+            ..WindowsCuaConfig::default()
+        };
+        assert!(nan.validate().is_err());
+        let diff = WindowsCuaConfig {
+            max_diff_notifications: Some(0),
+            ..WindowsCuaConfig::default()
+        };
+        assert!(diff.validate().is_err());
+        let relative = WindowsCuaConfig {
+            helper_path: Some("bin/h.exe".into()),
+            ..WindowsCuaConfig::default()
+        };
+        assert_eq!(
+            relative.validate().unwrap_err(),
+            "Windows CUA helperPath must be absolute"
+        );
     }
 }

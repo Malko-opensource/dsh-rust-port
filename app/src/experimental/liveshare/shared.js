@@ -15,9 +15,9 @@ export function identitySubjectLabel(subjectId) {
   return tail === '' ? trimmed : tail;
 }
 
-let nextId = 0;
-/** A page-unique control id, standing in for React's useId in this package's state factories. */
-export function controlId() {
-  nextId += 1;
-  return `l${nextId}`;
-}
+/**
+ * Attachment for the Input primitive's `attach` prop: mirror a controlled value into the `value` attribute
+ * (defaultValue), as React does for controlled inputs. Pass `mirrorValue(current)` so the attachment re-runs
+ * whenever the value changes.
+ */
+export const mirrorValue = value => (node) => { node.defaultValue = String(value ?? ''); };

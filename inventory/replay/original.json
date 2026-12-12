@@ -1,32 +1,16 @@
 {
  "label": "original",
  "port": null,
- "at": "2026-12-11T06:31:44.478Z",
- "passed": 28,
- "failed": 293,
+ "at": "2026-12-11T08:19:24.096Z",
+ "passed": 312,
+ "failed": 9,
  "skipped": 2,
  "total": 323,
  "scenarios": [
   {
-   "suite": "scripts/session-snapshot-corpus.corpus.ts",
-   "name": "reserves the snapshot test suffix for recorded-session adapters",
-   "status": "passed"
-  },
-  {
-   "suite": "scripts/session-snapshot-corpus.corpus.ts",
-   "name": "keeps every recorded session owned, pinned, redacted, and header-scrubbed",
-   "status": "passed"
-  },
-  {
-   "suite": "scripts/session-snapshot-corpus.corpus.ts",
-   "name": "keeps V3 replay input plus bounded declared historical migration coverage",
-   "status": "passed"
-  },
-  {
    "suite": "snapshots/acp/acp.snapshot.ts",
    "name": "snapshot scenarios snapshot: handshake matches the expected outputs",
-   "status": "failed",
-   "failure": "Error: snapshot-harness: scenario failed: RequestError: Internal error"
+   "status": "passed"
   },
   {
    "suite": "snapshots/acp/acp.snapshot.ts",
@@ -36,44 +20,37 @@
   {
    "suite": "snapshots/acp/acp.snapshot.ts",
    "name": "snapshot scenarios snapshot: cancel matches the expected outputs",
-   "status": "failed",
-   "failure": "Error: snapshot-harness: scenario failed: RequestError: Internal error"
+   "status": "passed"
   },
   {
    "suite": "snapshots/acp/acp.snapshot.ts",
    "name": "snapshot scenarios snapshot: cancel-tool-calls matches the expected outputs",
-   "status": "failed",
-   "failure": "Error: snapshot-harness: scenario failed: RequestError: Internal error"
+   "status": "passed"
   },
   {
    "suite": "snapshots/acp/acp.snapshot.ts",
    "name": "snapshot scenarios snapshot: escalation-approved matches the expected outputs",
-   "status": "failed",
-   "failure": "Error: snapshot-harness: scenario failed: RequestError: Internal error"
+   "status": "passed"
   },
   {
    "suite": "snapshots/acp/acp.snapshot.ts",
    "name": "snapshot scenarios snapshot: escalation-rejected matches the expected outputs",
-   "status": "failed",
-   "failure": "Error: snapshot-harness: scenario failed: RequestError: Internal error"
+   "status": "passed"
   },
   {
    "suite": "snapshots/acp/acp.snapshot.ts",
    "name": "snapshot scenarios snapshot: fs-escalation-approved matches the expected outputs",
-   "status": "failed",
-   "failure": "Error: snapshot-harness: scenario failed: RequestError: Internal error"
+   "status": "passed"
   },
   {
    "suite": "snapshots/acp/acp.snapshot.ts",
    "name": "snapshot scenarios snapshot: fs-same-mode matches the expected outputs",
-   "status": "failed",
-   "failure": "Error: snapshot-harness: scenario failed: RequestError: Internal error"
+   "status": "passed"
   },
   {
    "suite": "snapshots/acp/acp.snapshot.ts",
    "name": "snapshot scenarios snapshot: image-compaction matches the expected outputs",
-   "status": "failed",
-   "failure": "Error: snapshot-harness: scenario failed: RequestError: Internal error"
+   "status": "passed"
   },
   {
    "suite": "snapshots/acp/acp.snapshot.ts",
@@ -118,284 +95,240 @@
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays account-provider-signout through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays approval through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays background-wait-steer through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays bash-tool through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays command-attachments through dsh --profile sdk",
-   "status": "failed",
-   "failure": "Error: ENOENT: no such file or directory, open '/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-command-attachments-2aQglm/.dsh/command-attachment-requests.jsonl'"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays command-identity through dsh --profile sdk",
-   "status": "failed",
-   "failure": "Error: ENOENT: no such file or directory, open '/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-command-identity-AI5Xtt/.dsh/command-identity-requests.jsonl'"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays cua-run-code through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays desktop-context through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays desktop-ptc-context through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays desktop-ptc-context-scoped through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays dynamic-tool-updates through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays goal-rounds through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected { …(5) } to match object { Object (finalResponse, finishReason) }"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays inline-image-prompt through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays manual-compact through dsh --profile sdk",
-   "status": "failed",
-   "failure": "Error: ENOENT: no such file or directory, open '/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-manual-compact----------------------------------------------------------------------------------------------------cVPi5n/.dsh/compact-requests.jsonl'"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays max-tokens-continue through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays mcp-manager through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to deeply equal [ 'ping', 'ping' ]"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays minimal-image-compaction through dsh --profile sdk-minimal",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays multi-turn through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays permission-switch through dsh --profile sdk",
-   "status": "failed",
-   "failure": "Error: ENOENT: no such file or directory, open '/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-permission-switch-20DGS2/.dsh/permission-requests.jsonl'"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays persistent-tools through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays plan-review through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected { …(5) } to match object { …(2) }"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays ptc-cancel through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays ptc-cancel-scoped through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays ptc-turn through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays ptc-turn-scoped through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays serial-created through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays session-resume through dsh --profile sdk",
-   "status": "failed",
-   "failure": "JsonRpcResponseError: session \"fixture-root-session\" not found"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays session-title-after-turn through dsh --profile sdk",
-   "status": "failed",
-   "failure": "Error: STACK_TRACE_ERROR"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays session-title-stability through dsh --profile sdk",
-   "status": "failed",
-   "failure": "Error: STACK_TRACE_ERROR"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-activation-limit through dsh --profile sdk",
-   "status": "failed",
-   "failure": "Error: STACK_TRACE_ERROR"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-continuable through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: run returns at the first parent idle: expected '' to be 'DONE' // Object.is equality"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-continuable-inheritance through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-dsh-sdk-diagnostic through dsh --profile sdk",
    "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "failure": "AssertionError: expected [ { type: 'user/message', …(4) } ] to have a length of 2 but got 1"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-dsh-sdk-dynamic-route through dsh --profile sdk",
    "status": "failed",
-   "failure": "Error: ENOENT: no such file or directory, scandir '/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-subagent-dsh-sdk-dynamic-route-wzcQca/.child-dsh/sessions'"
+   "failure": "Error: ENOENT: no such file or directory, scandir '/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-subagent-dsh-sdk-dynamic-route-ytKq15/.child-dsh/sessions'"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-dsh-sdk-empty-route through dsh --profile sdk",
    "status": "failed",
-   "failure": "Error: ENOENT: no such file or directory, scandir '/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-subagent-dsh-sdk-empty-route-1WiXNe/.child-dsh/sessions'"
+   "failure": "Error: ENOENT: no such file or directory, scandir '/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-subagent-dsh-sdk-empty-route-8tMt6M/.child-dsh/sessions'"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-fork-in-process through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-list-agents through dsh --profile sdk",
-   "status": "failed",
-   "failure": "Error: STACK_TRACE_ERROR"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-mixed through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-send-message through dsh --profile sdk",
-   "status": "failed",
-   "failure": "Error: STACK_TRACE_ERROR"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-spawn-in-process through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays system-prompt-in-history through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays team-default-enabled through dsh --profile sdk",
-   "status": "failed",
-   "failure": "JsonRpcResponseError: Cannot find module '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/native/system/packages/darwin-arm64/bin/system.node'"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays team-session-mode through dsh --profile sdk",
-   "status": "failed",
-   "failure": "JsonRpcResponseError: Cannot find module '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/native/system/packages/darwin-arm64/bin/system.node'"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays text-turn through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to deeply equal [ 'feedback/record', …(4) ]"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays tool-error-details through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays tool-error-details-scoped through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays tool-scheduler-recovery through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: expected [] to have a length of 1 but got +0"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
@@ -481,751 +414,631 @@
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays advanced-toolchain through dsh --profile headless",
    "status": "failed",
-   "failure": "Error: advanced-toolchain headless snapshot exited 1 (expected 0). stdout:"
+   "failure": "Error: advanced-toolchain headless snapshot did not exit within 30s. stdout:"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays advanced-toolchain-runtime through dsh --profile headless",
    "status": "failed",
-   "failure": "Error: advanced-toolchain-runtime headless snapshot exited 1 (expected 0). stdout:"
+   "failure": "Error: advanced-toolchain-runtime headless snapshot did not exit within 30s. stdout:"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays advanced-toolchain-scoped through dsh --profile headless",
    "status": "failed",
-   "failure": "Error: advanced-toolchain-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "failure": "Error: advanced-toolchain-scoped headless snapshot did not exit within 30s. stdout:"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays agent-instructions through dsh --profile headless",
    "status": "failed",
-   "failure": "Error: agent-instructions headless snapshot exited 1 (expected 0). stdout:"
+   "failure": "Error: agent-instructions headless snapshot did not exit within 30s. stdout:"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays agent-instructions-budget through dsh --profile headless",
    "status": "failed",
-   "failure": "Error: agent-instructions-budget headless snapshot exited 1 (expected 0). stdout:"
+   "failure": "Error: agent-instructions-budget headless snapshot did not exit within 30s. stdout:"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays agent-instructions-budget-chains through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: agent-instructions-budget-chains headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays agent-instructions-group-failure through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: agent-instructions-group-failure headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays apply-patch-partial through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: apply-patch-partial headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays apply-patch-rejected through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: apply-patch-rejected headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays apply-patch-update through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: apply-patch-update headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays background-confinement-failure through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: background-confinement-failure headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays background-job-admission through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: background-job-admission headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays background-job-notice through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: background-job-notice headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays bash-same-mode-empty-justification through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: bash-same-mode-empty-justification headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays bash-spill through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: bash-spill headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays bash-startup-timeout through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: bash-startup-timeout headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays bash-tool-turn through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: bash-tool-turn headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays bash-weaker-mode through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: bash-weaker-mode headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays both-mode-turn through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: both-mode-turn headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays both-mode-turn-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: both-mode-turn-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays browser-use-chrome-devtools-mcp through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: browser-use-chrome-devtools-mcp headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays browser-use-playwright-mcp through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: browser-use-playwright-mcp headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays browser-use-stagehand-native through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: browser-use-stagehand-native headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays claude-code-mods through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: claude-code-mods headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays compaction-output-reserve through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: compaction-output-reserve headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays compaction-recovery through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: compaction-recovery headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays compaction-summary-headroom through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: compaction-summary-headroom headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays complete-prompt-in-history through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: complete-prompt-in-history headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays computer-use-cua-driver-mcp through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: computer-use-cua-driver-mcp headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays computer-use-cua-driver-mcp-ptc through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: computer-use-cua-driver-mcp-ptc headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays computer-use-cua-driver-mcp-ptc-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: computer-use-cua-driver-mcp-ptc-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays computer-use-cua-driver-native through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: computer-use-cua-driver-native headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays cordis-inspect-jsdoc through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: cordis-inspect-jsdoc headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays cordis-inspect-liveness through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: cordis-inspect-liveness headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays cordis-inspect-timeout through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: cordis-inspect-timeout headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays cua-native through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: cua-native headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays cua-native-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: cua-native-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays cua-posttool-block through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: cua-posttool-block headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays cua-ptc through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: cua-ptc headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays cua-ptc-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: cua-ptc-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays cua-run-code through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: cua-run-code headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays cua-run-code-ptc through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: cua-run-code-ptc headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays cua-run-code-ptc-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: cua-run-code-ptc-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays cua-run-code-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: cua-run-code-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays deepseek-all-deferred-tools through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: deepseek-all-deferred-tools headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays deepseek-content-refusal through dsh --profile headless",
-   "status": "failed",
-   "failure": "AssertionError: expected '' to be '\\n' // Object.is equality"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays deepseek-deferred-tools through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: deepseek-deferred-tools headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays deepseek-fetch through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: deepseek-fetch headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays deepseek-messages-degraded-replay through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: deepseek-messages-degraded-replay headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays deepseek-messages-empty-text-history through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: deepseek-messages-empty-text-history headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays deepseek-messages-input-history through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: deepseek-messages-input-history headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays deepseek-messages-invalid-tool-history through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: deepseek-messages-invalid-tool-history headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays deepseek-messages-replay through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: deepseek-messages-replay headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays deepseek-messages-system-prompt through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: deepseek-messages-system-prompt headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays deepseek-protocol-system-prompt through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: deepseek-protocol-system-prompt headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays dingtalk-skills through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: dingtalk-skills headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays dsh-doc-load through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: dsh-doc-load headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays dynamic-tool-prompt-updates through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: dynamic-tool-prompt-updates headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays dynamic-tool-updates through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: dynamic-tool-updates headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays empty-response-retry through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: empty-response-retry headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays empty-response-retry-current through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: empty-response-retry-current headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays error-finish through dsh --profile headless",
-   "status": "failed",
-   "failure": "AssertionError: expected '' to be '\\n' // Object.is equality"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays feishu-skills through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: feishu-skills headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays foreground-confinement-timeout through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: foreground-confinement-timeout headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays fs-delete-recreate through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: fs-delete-recreate headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays fs-edit through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: fs-edit headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays fs-glob-sampling through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: fs-glob-sampling headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays fs-policy-reject through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: fs-policy-reject headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays fs-read through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: fs-read headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays fs-read-window through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: fs-read-window headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays fs-same-mode-empty-justification through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: fs-same-mode-empty-justification headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays fs-weaker-mode through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: fs-weaker-mode headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays fs-write through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: fs-write headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays fs-write-overwrite through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: fs-write-overwrite headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays fs-write-overwrite-bounded through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: fs-write-overwrite-bounded headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays headless-auto-review through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: headless-auto-review headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays headless-credentials through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: headless-credentials headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-cc-invalid-matcher through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-cc-invalid-matcher headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-cc-posttool-block through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-cc-posttool-block headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-cc-posttool-context through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-cc-posttool-context headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-cc-pretool-ask through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-cc-pretool-ask headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-cc-pretool-deny through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-cc-pretool-deny headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-cc-promptsubmit-block through dsh --profile headless",
-   "status": "failed",
-   "failure": "AssertionError: expected '' to be '\\n' // Object.is equality"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-cc-promptsubmit-context through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-cc-promptsubmit-context headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-cc-stop-continue through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-cc-stop-continue headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-codex-invalid-matcher through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-codex-invalid-matcher headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-codex-posttool-block through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-codex-posttool-block headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-codex-posttool-context through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-codex-posttool-context headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-codex-pretool-block through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-codex-pretool-block headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-codex-promptsubmit-block through dsh --profile headless",
-   "status": "failed",
-   "failure": "AssertionError: expected '' to be '\\n' // Object.is equality"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-codex-promptsubmit-context through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-codex-promptsubmit-context headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays hook-codex-stop-continue through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: hook-codex-stop-continue headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays in-history-series-start through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: in-history-series-start headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays linear-plugin through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: linear-plugin headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays lsp-definition through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: lsp-definition headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays mcp-empty through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: mcp-empty headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays mcp-empty-ptc through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: mcp-empty-ptc headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays mcp-empty-ptc-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: mcp-empty-ptc-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays mcp-oauth-error through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: mcp-oauth-error headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays mcp-resources through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: mcp-resources headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays mcp-resources-ptc through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: mcp-resources-ptc headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays mcp-resources-ptc-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: mcp-resources-ptc-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays mcp-template-error through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: mcp-template-error headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays mcp-tool-loading through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: mcp-tool-loading headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays missing-sandbox-runner through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: missing-sandbox-runner headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays model-switch-compaction through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: model-switch-compaction headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays model-switch-notice through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: model-switch-notice headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays model-switch-overflow-recovery through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: model-switch-overflow-recovery headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays multimodal-spill-ends through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: multimodal-spill-ends headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays multimodal-spill-middle through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: multimodal-spill-middle headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays notion-plugin through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: notion-plugin headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays office-authoring-checker through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: office-authoring-checker headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays office-progressive-native through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: office-progressive-native headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays office-progressive-ptc through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: office-progressive-ptc headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays office-progressive-ptc-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: office-progressive-ptc-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays office-render-tools through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: office-render-tools headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays office-render-tools-ptc through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: office-render-tools-ptc headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays office-render-tools-ptc-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: office-render-tools-ptc-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays office-skills through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: office-skills headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays office-skills-no-renderer through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: office-skills-no-renderer headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays packed-chunks through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: packed-chunks headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays parallel-tool-calls through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: parallel-tool-calls headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays partial-landlock-child-failure through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: partial-landlock-child-failure headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays persistence-provider-unload through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: persistence-provider-unload headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays persistent-pwsh-padded-completion through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: persistent-pwsh-padded-completion headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
@@ -1235,260 +1048,218 @@
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays persona-section-overrides through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: persona-section-overrides headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays pi-ai-conversation-updates through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: pi-ai-conversation-updates headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays pi-ai-image-limits through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: pi-ai-image-limits headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays pi-ai-malformed-tool-arguments through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: pi-ai-malformed-tool-arguments headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays pi-ai-replay-metadata through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: pi-ai-replay-metadata headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays plugin-manager through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: plugin-manager headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays plugin-manager-mcp through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: plugin-manager-mcp headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays product-subagent-both through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: product-subagent-both headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays product-subagent-codex through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: product-subagent-codex headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays product-subagent-oar through dsh --profile headless",
    "status": "failed",
-   "failure": "Error: product-subagent-oar headless snapshot exited 1 (expected 0). stdout:"
+   "failure": "Error: product-subagent-oar headless snapshot did not exit within 30s. stdout:"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays product-subagent-result-diagnostic through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: product-subagent-result-diagnostic headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays provider-cwd through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: provider-cwd headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-console-enabled through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-console-enabled headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-console-enabled-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-console-enabled-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-inspect-image-error through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-inspect-image-error headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-inspect-image-error-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-inspect-image-error-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-inspect-output through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-inspect-output headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-inspect-output-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-inspect-output-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-node-read-only through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-node-read-only headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-node-read-only-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-node-read-only-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-node-workspace through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-node-workspace headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-node-workspace-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-node-workspace-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-persistent through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-persistent headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-persistent-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-persistent-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-policy-change through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-policy-change headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-read-image through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-read-image headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-read-image-attachment-path through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-read-image-attachment-path headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-read-image-attachment-path-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-read-image-attachment-path-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-read-image-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-read-image-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-reset through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-reset headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-scoped-repl through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-scoped-repl headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-script-fresh through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-script-fresh headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-script-imports through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-script-imports headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-script-retained through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-script-retained headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-timeout through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-timeout headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-timeout-fallback through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-timeout-fallback headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-tool-call-limit through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-tool-call-limit headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-tool-call-limit-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-tool-call-limit-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-turn through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-turn headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-turn-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-turn-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-workspace-context through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-workspace-context headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ptc-workspace-context-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ptc-workspace-context-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays pty-tools-sandbox-backend through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: pty-tools-sandbox-backend headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
@@ -1498,422 +1269,367 @@
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays ralph-loop through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: ralph-loop headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays read-image through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: read-image headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays read-image-attachment-path through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: read-image-attachment-path headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays read-image-dimension through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: read-image-dimension headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays read-image-gif through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: read-image-gif headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays read-image-reencode through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: read-image-reencode headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays read-image-text-route through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: read-image-text-route headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays repeat-tool-reminder through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: repeat-tool-reminder headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays repeat-tool-reminder-ptc through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: repeat-tool-reminder-ptc headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays repeat-tool-reminder-ptc-scoped through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: repeat-tool-reminder-ptc-scoped headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays repeat-tool-reminder-wait through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: repeat-tool-reminder-wait headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays scoped-section-overrides through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: scoped-section-overrides headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays session-list-tools through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: session-list-tools headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays session-query-spill through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: session-query-spill headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays session-reference-spill through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: session-reference-spill headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays session-sandbox-root through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: session-sandbox-root headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays skill-load through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: skill-load headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays skill-root-isolation through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: skill-root-isolation headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays source-task-input through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: source-task-input headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-acp-diagnostic through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-acp-diagnostic headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-agent-preset through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-agent-preset headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-archive-lineage through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-archive-lineage headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-child-question-rejection through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-child-question-rejection headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-depth-context-disabled through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-depth-context-disabled headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-depth-two-rejection through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-depth-two-rejection headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-durable-model-selection through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-durable-model-selection headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-max-tokens-partial through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-max-tokens-partial headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-multi through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-multi headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-no-message-tool through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-no-message-tool headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-parallel through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-parallel headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-published-run-failure through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-published-run-failure headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-spawn-in-process through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-spawn-in-process headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-structured-parent through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-structured-parent headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays subagent-tool-filter through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: subagent-tool-filter headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays system-prompt-in-history through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: system-prompt-in-history headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays team-direct-inbox through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: team-direct-inbox headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays team-historical-records through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: team-historical-records headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays team-session-mode through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: team-session-mode headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays team-targets through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: team-targets headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays team-task-diagnostics through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: team-task-diagnostics headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays team-task-inbox through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: team-task-inbox headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays team-tree-messages through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: team-tree-messages headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays tencent-docs-plugin through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: tencent-docs-plugin headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays tencent-meeting-skills through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: tencent-meeting-skills headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays terminal-panel-tools through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: terminal-panel-tools headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays text-turn through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: text-turn headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays timeline-follow-chat through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: timeline-follow-chat headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays timeline-plan through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: timeline-plan headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays todo-update-reminder through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: todo-update-reminder headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays todo-write through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: todo-write headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays tool-call-turn through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: tool-call-turn headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays tool-call-turn from retained V3 input through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: tool-call-turn headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays toolcall-unused-args through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: toolcall-unused-args headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays web-fetch through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: web-fetch headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays web-fetch-transport-failure through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: web-fetch-transport-failure headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays web-search-account-billing through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: web-search-account-billing headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays web-search-account-signout through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: web-search-account-signout headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays web-search-api-key-billing through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: web-search-api-key-billing headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays web-search-endpoint-guidance through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: web-search-endpoint-guidance headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays web-search-legacy-endpoint-guidance through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: web-search-legacy-endpoint-guidance headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays web-search-unconfigured through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: web-search-unconfigured headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays wecom-skills through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: wecom-skills headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays windows-acl-skill through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: windows-acl-skill headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays workflow-confinement through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: workflow-confinement headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays workflow-run through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: workflow-run headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays working-directory-admission through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: working-directory-admission headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays workspace-dependencies through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: workspace-dependencies headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays workspace-edit through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: workspace-edit headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays worktree through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: worktree headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
   },
   {
    "suite": "snapshots/session/headless.snapshot.ts",
    "name": "headless recorded-session snapshots replays worktree-commit through dsh --profile headless",
-   "status": "failed",
-   "failure": "Error: worktree-commit headless snapshot exited 1 (expected 0). stdout:"
+   "status": "passed"
+  },
+  {
+   "suite": "scripts/session-snapshot-corpus.corpus.ts",
+   "name": "reserves the snapshot test suffix for recorded-session adapters",
+   "status": "passed"
+  },
+  {
+   "suite": "scripts/session-snapshot-corpus.corpus.ts",
+   "name": "keeps every recorded session owned, pinned, redacted, and header-scrubbed",
+   "status": "passed"
+  },
+  {
+   "suite": "scripts/session-snapshot-corpus.corpus.ts",
+   "name": "keeps V3 replay input plus bounded declared historical migration coverage",
+   "status": "passed"
   }
  ]
 }

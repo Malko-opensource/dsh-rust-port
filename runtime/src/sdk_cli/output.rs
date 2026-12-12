@@ -25,6 +25,8 @@ impl Output {
         self.write(&json!({"jsonrpc": "2.0", "id": id, "result": result}));
     }
     pub fn error(&self, id: &Value, code: i64, message: &str) {
-        self.write(&json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}));
+        self.write(
+            &json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}),
+        );
     }
 }

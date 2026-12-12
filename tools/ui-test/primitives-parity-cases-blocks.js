@@ -29,6 +29,8 @@ const copyClick=selector=>async(context)=>{
   } finally { delete navigator.clipboard; }
 };
 const clickAt=(selector,index=0)=>async({dispatch})=>{dispatch(()=>document.body.querySelectorAll(selector)[index].click());};
+const secondaryClickAt=(selector,index=0)=>async({dispatch})=>{
+  dispatch(()=>document.body.querySelectorAll(selector)[index].dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,button:2})));};
 
 const E='\u001b';
 const longOutput=Array.from({length:30},(_,i)=>i%5===0?`${E}[3${i%8}mline ${i}${E}[0m`:`line ${i}`).join('\n')+'\n';
@@ -42,9 +44,23 @@ const files=[
   {path:'src/b.ts',matches:Array.from({length:14},(_,i)=>({lineNumber:i*3+2,line:`hit ${i}`}))},
 ];
 
+// Text-length layout for [data-command-text] spans: 10px per character in a 100px box.
+function commandTextLayout() {
+  if(HTMLElement.prototype.__commandTextLayout) return;
+  const scroll=Object.getOwnPropertyDescriptor(Element.prototype,'scrollWidth');
+  const client=Object.getOwnPropertyDescriptor(Element.prototype,'clientWidth');
+  Object.defineProperty(HTMLElement.prototype,'__commandTextLayout',{value:true});
+  Object.defineProperty(HTMLElement.prototype,'scrollWidth',{configurable:true,get(){return this.hasAttribute('data-command-text')?this.textContent.length*10:scroll.get.call(this);}});
+  Object.defineProperty(HTMLElement.prototype,'clientWidth',{configurable:true,get(){return this.hasAttribute('data-command-text')?100:client.get.call(this);}});
+}
 export const blockCases=[
   // CommandText
   {name:'CommandText fits',original:'CommandText.tsx',port:port('CommandText'),props:()=>({text:'ls -la',label:'command',className:'own'})},
+  // Overflow is measured after the new text is in the DOM: a short command replaced by a long one becomes a
+  // focusable, labelled scrollport in the same update (jsdom has no layout: widths come from the text length).
+  {name:'CommandText grows',original:'CommandText.tsx',port:port('CommandText'),
+    props:()=>{commandTextLayout();return {text:'ls',label:'command'};},
+    steps:[['long text',async({update})=>{update({text:'find . -name "*.ts" -exec grep -n TODO {} +'});}],['short again',async({update})=>{update({text:'pwd'});}]]},
   // TerminalBlock
   terminal('clean exit with cwd and home',{cwd:'/home/u',home:'/home/u/',output:'ok\n',exitCode:0},[['copy',copyClick('button')]]),
   terminal('cwd segment and non-zero exit',{cwd:'C:\\work\\repo\\',output:`${E}[1;31merror${E}[0m: failed\n\nmore`,exitCode:2,className:'own'}),
@@ -65,6 +81,10 @@ export const blockCases=[
       labels:diffBlockLabels,maxLines:10,className:'own'}),
     steps:[['expand',clickAt('[data-diff] button[aria-expanded]')],['wrap',clickAt('button[aria-pressed]')],['copy',copyClick('button[aria-label="复制"]')],
       ['collapse',clickAt('[data-diff] button[aria-expanded]')]]},
+  // A secondary click on the fold toggle (FoldToggle) expands nothing; a primary click still does.
+  {name:'DiffBlock fold secondary click',original:'DiffBlock.tsx',port:port('DiffBlock'),
+    props:()=>({diffs:[{path:'src/x.ts',oldText,newText}],labels:diffBlockLabels,maxLines:10}),
+    steps:[['secondary click',secondaryClickAt('[data-diff] button[aria-expanded]')],['primary click',clickAt('[data-diff] button[aria-expanded]')]]},
   {name:'DiffBlock mixed languages, default cap',original:'DiffBlock.tsx',port:port('DiffBlock'),
     props:()=>({diffs:[{path:'a.py',oldText:'x = 1\n',newText:'x = 2\n'},{path:'b.rs',oldText:'',newText:'fn main() {}'}],labels:diffBlockLabels})},
   // SearchBlock

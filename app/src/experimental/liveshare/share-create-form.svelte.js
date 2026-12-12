@@ -5,7 +5,6 @@
 import { mayCreateShare } from '../../ported/packages/experimental/liveshare/src/client/owner-identity.ts';
 import { readSessionMode } from '../../ported/packages/experimental/liveshare/src/client/viewer-capabilities.ts';
 import { selectionForOffered } from '../../projected-ui/packages/experimental/liveshare/src/client/ShareCapabilitiesPicker/values.js';
-import { controlId } from './shared.js';
 
 export function shareCreateForm(options) {
   let busy = $state(false);
@@ -15,8 +14,6 @@ export function shareCreateForm(options) {
   let allowsFork = $state(false);
   let modeOutcome = $state();
   let creating = false;
-  const sessionModeControlId = controlId();
-  const capabilityControlId = controlId();
 
   const create = async () => {
     const o = options;
@@ -80,8 +77,8 @@ export function shareCreateForm(options) {
     get capabilities() { return capabilities; },
     get offered() { return options.offered; },
     get modeOutcome() { return modeOutcome; },
-    sessionModeControlId,
-    capabilityControlId,
+    get sessionModeControlId() { return options.sessionModeControlId; },
+    get capabilityControlId() { return options.capabilityControlId; },
     setSessionMode: (mode) => { sessionMode = mode; },
     setAllowsFork: (value) => { allowsFork = value; },
     setPluginAccess: (access) => { pluginAccess = access; },

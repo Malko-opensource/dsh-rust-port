@@ -12,6 +12,7 @@ export interface InspectButtonProps {
 import clsx from 'clsx';
 import { IconInspectOutlineRegular } from "../ported/packages/client/ui-primitives/src/client/icons/index.ts";
 import css from "../ported/packages/client/ui-primitives/src/client/InspectButton.module.css";
+import { primaryClick } from "./control-dom.js";
 let { label, onClick, className } = $props();
 </script>
-<button type="button" class={clsx(css.button, className)} onclick={onClick}><IconInspectOutlineRegular></IconInspectOutlineRegular>{label}</button>
+<button type="button" class={clsx(css.button, className)} onclick={primaryClick(onClick)}><IconInspectOutlineRegular></IconInspectOutlineRegular>{label}</button>

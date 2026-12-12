@@ -36,28 +36,42 @@ enum TurnReason {
     Completed,
     Blocked,
     MaxTokens,
-    Aborted { reason: Cancellation },
+    Aborted { reason: CancelCause },
     Error { error: serde_json::Value },
 }
 
-#[derive(Clone, Copy, Serialize)]
+/// Why admitted work was canceled (`AgentCancelCause`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
-enum Cancellation {
+pub enum CancelCause {
     User,
+    Parent,
+    Hook { reason: String },
     Disposed,
 }
+
+/// The cause recorded by whoever fires the caller signal; `user` when unset.
+pub(crate) type CancelReason = std::sync::Arc<std::sync::Mutex<Option<CancelCause>>>;
 
 struct StopSignals {
     shutdown: watch::Receiver<bool>,
     caller: Option<watch::Receiver<bool>>,
+    reason: Option<CancelReason>,
 }
 
 impl StopSignals {
-    fn cause(&self) -> Option<Cancellation> {
-        if *self.shutdown.borrow() {
-            Some(Cancellation::Disposed)
-        } else if self.caller.as_ref().is_some_and(|signal| *signal.borrow()) {
-            Some(Cancellation::User)
+    /// The activity's abort reason: the first recorded cause wins (an
+    /// earlier parent or hook cause survives a later disposal).
+    fn cause(&self) -> Option<CancelCause> {
+        let recorded = || {
+            self.reason
+                .as_ref()
+                .and_then(|reason| reason.lock().unwrap().clone())
+        };
+        if self.caller.as_ref().is_some_and(|signal| *signal.borrow()) {
+            Some(recorded().unwrap_or(CancelCause::User))
+        } else if *self.shutdown.borrow() {
+            Some(recorded().unwrap_or(CancelCause::Disposed))
         } else {
             None
         }
@@ -91,7 +105,7 @@ fn aborted() -> AttemptFailure {
     AttemptFailure::Provider(ProviderFailure::new("ABORTED", "Agent turn canceled"))
 }
 
-fn error_reason(error: &AttemptFailure, cancellation: Option<Cancellation>) -> TurnReason {
+fn error_reason(error: &AttemptFailure, cancellation: Option<CancelCause>) -> TurnReason {
     if let Some(reason) = cancellation {
         return TurnReason::Aborted { reason };
     }
@@ -124,8 +138,8 @@ pub(crate) async fn drive<Prepare, Preparation, Run, Execution>(
     session: &BufferedSessionEvents,
     shutdown: watch::Receiver<bool>,
     caller: Option<watch::Receiver<bool>>,
-    mut prepare: Prepare,
-    mut run: Run,
+    prepare: Prepare,
+    run: Run,
 ) -> Result<(), AttemptFailure>
 where
     Prepare: FnMut(ClaimedStep) -> Preparation,
@@ -133,47 +147,92 @@ where
     Run: FnMut(u64, u64) -> Execution,
     Execution: Future<Output = Result<StepProgress, AttemptFailure>>,
 {
-    let mut stop = StopSignals { shutdown, caller };
+    drive_with_stopping(session, shutdown, caller, None, prepare, run, |_| {
+        std::future::ready(Ok(()))
+    })
+    .await
+}
+
+/// [`drive`] with an `agent/turn-stopping` hook (packages/core/agent-loop
+/// agent.ts `turn`): when a step ends the turn and `next-step` is empty,
+/// `stopping(turn)` runs after `step/end`; cancellation is checked, and the
+/// inbox is read again, so a hook that queued a continuation gets its step in
+/// the same turn. Rejected and empty proposals end the turn without it. A
+/// hook failure ends the turn with an error reason.
+pub(crate) async fn drive_with_stopping<Prepare, Preparation, Run, Execution, Stopping, Stopped>(
+    session: &BufferedSessionEvents,
+    shutdown: watch::Receiver<bool>,
+    caller: Option<watch::Receiver<bool>>,
+    reason: Option<CancelReason>,
+    mut prepare: Prepare,
+    mut run: Run,
+    mut stopping: Stopping,
+) -> Result<(), AttemptFailure>
+where
+    Prepare: FnMut(ClaimedStep) -> Preparation,
+    Preparation: Future<Output = Result<StepAdmission, AttemptFailure>>,
+    Run: FnMut(u64, u64) -> Execution,
+    Execution: Future<Output = Result<StepProgress, AttemptFailure>>,
+    Stopping: FnMut(u64) -> Stopped,
+    Stopped: Future<Output = Result<(), AttemptFailure>>,
+{
+    let mut stop = StopSignals {
+        shutdown,
+        caller,
+        reason,
+    };
     stop.check()?;
     session
         .recover_interrupted_turn()
         .map_err(AttemptFailure::Settlement)?;
-    if !session.inbox().map_err(AttemptFailure::Settlement)?.has_pending() {
+    if !session
+        .inbox()
+        .map_err(AttemptFailure::Settlement)?
+        .has_pending()
+    {
         return Ok(());
     }
     loop {
         stop.check()?;
         let turn = session.open_turn().map_err(AttemptFailure::Settlement)?;
-        let continue_driver =
-            match drive_turn(session, &mut stop, turn, &mut prepare, &mut run).await {
-                Ok((reason, continue_driver)) => {
-                    close_turn(session, turn, reason)?;
-                    continue_driver
+        let continue_driver = match drive_turn(
+            session,
+            &mut stop,
+            turn,
+            &mut prepare,
+            &mut run,
+            &mut stopping,
+        )
+        .await
+        {
+            Ok((reason, continue_driver)) => {
+                close_turn(session, turn, reason)?;
+                continue_driver
+            }
+            Err(error) => {
+                let mut settlement = session.return_inbox_claims(false);
+                if settlement.is_ok() {
+                    settlement = close_turn(session, turn, error_reason(&error, stop.cause()))
+                        .map_err(|error| error.to_string());
                 }
-                Err(error) => {
-                    let mut settlement = session.return_inbox_claims(false);
-                    if settlement.is_ok() {
-                        settlement = close_turn(session, turn, error_reason(&error, stop.cause()))
-                            .map_err(|error| error.to_string());
-                    }
-                    if let Err(settlement) = settlement {
-                        return Err(match error {
-                            AttemptFailure::Provider(provider) => {
-                                AttemptFailure::ProviderAndSettlement {
-                                    provider,
-                                    settlement,
-                                }
+                if let Err(settlement) = settlement {
+                    return Err(match error {
+                        AttemptFailure::Provider(provider) => {
+                            AttemptFailure::ProviderAndSettlement {
+                                provider,
+                                settlement,
                             }
-                            error => AttemptFailure::Settlement(format!("{error}\n{settlement}")),
-                        });
-                    }
-                    session
-                        .flush(None)
-                        .await
-                        .map_err(AttemptFailure::Settlement)?;
-                    return Err(error);
+                        }
+                        error => AttemptFailure::Settlement(format!("{error}\n{settlement}")),
+                    });
                 }
-            };
+                session
+                    .flush(None)
+                    .await
+                    .map_err(AttemptFailure::Settlement)?;
+                return Err(error);
+            }
+        };
         session
             .flush(None)
             .await
@@ -189,18 +248,21 @@ where
     }
 }
 
-async fn drive_turn<Prepare, Preparation, Run, Execution>(
+async fn drive_turn<Prepare, Preparation, Run, Execution, Stopping, Stopped>(
     session: &BufferedSessionEvents,
     stop: &mut StopSignals,
     turn: u64,
     prepare: &mut Prepare,
     run: &mut Run,
+    stopping: &mut Stopping,
 ) -> Result<(TurnReason, bool), AttemptFailure>
 where
     Prepare: FnMut(ClaimedStep) -> Preparation,
     Preparation: Future<Output = Result<StepAdmission, AttemptFailure>>,
     Run: FnMut(u64, u64) -> Execution,
     Execution: Future<Output = Result<StepProgress, AttemptFailure>>,
+    Stopping: FnMut(u64) -> Stopped,
+    Stopped: Future<Output = Result<(), AttemptFailure>>,
 {
     let mut step = 1;
     let mut previous = StepProgress::Continue;
@@ -214,11 +276,16 @@ where
         let messages = session
             .claim_inbox(target)
             .map_err(AttemptFailure::Settlement)?;
-        let decision = tokio::select! {
-            biased;
-            _ = stop.wait() => return Err(aborted()),
-            decision = prepare(ClaimedStep { turn, step, messages }) => decision?,
-        };
+        // The dispatched pre-step callback is awaited to its end (it
+        // observes the signal itself), then cancellation is checked.
+        let decision = prepare(ClaimedStep {
+            turn,
+            step,
+            messages,
+        })
+        .await;
+        stop.check()?;
+        let decision = decision?;
         let StepAdmission::Enter {
             messages,
             system_prompt,
@@ -259,14 +326,20 @@ where
             previous = progress;
         }
         stop.check()?;
-        if previous != StepProgress::Continue
-            && session
+        let next_step_empty = |session: &BufferedSessionEvents| {
+            session
                 .inbox()
-                .map_err(AttemptFailure::Settlement)?
-                .queue(InboxTarget::NextStep)
-                .is_empty()
-        {
-            return Ok((finish(previous), true));
+                .map(|inbox| inbox.queue(InboxTarget::NextStep).is_empty())
+                .map_err(AttemptFailure::Settlement)
+        };
+        if previous != StepProgress::Continue && next_step_empty(session)? {
+            // The hook receives the turn's signal and settles before the
+            // cancellation check, as `dispatch.serial` does.
+            stopping(turn).await?;
+            stop.check()?;
+            if next_step_empty(session)? {
+                return Ok((finish(previous), true));
+            }
         }
         step += 1;
     }

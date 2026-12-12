@@ -23,6 +23,7 @@ use std::{
     sync::{Arc, Mutex, Weak},
 };
 use tauri::{AppHandle, Manager};
+use crate::host_thread::{HostJobError, HostOnly, HostThread};
 
 pub(crate) struct Paths {
     pub home: PathBuf,
@@ -35,27 +36,27 @@ pub(crate) struct Paths {
 pub(crate) struct Host {
     pub directory_picker: directory_picker::BackendKind,
     pub directory_picker_home: PathBuf,
-    pub quit_inspection: Arc<DesktopTasks>,
+    pub quit_inspection: HostOnly<Arc<DesktopTasks>>,
     pub welcome: Result<Arc<ported_runtime::desktop_welcome::WelcomeHost>, String>,
     pub instance: Arc<()>,
     pub environment: HostEnvironment,
     pub theme_bootstrap: Option<serde_json::Value>,
     pub module_bootstrap: serde_json::Value,
     pub injections: Vec<ported_runtime::index_injections::IndexInjection>,
-    pub streams: Arc<ported_runtime::host_stream::HostStreams>,
+    pub streams: HostOnly<Arc<ported_runtime::host_stream::HostStreams>>,
     pub projection_registry:
-        Result<Option<ported_runtime::projection_cache::ProjectionRegistry>, String>,
-    pub workspace_file: Result<WorkspaceFile, String>,
-    pub session_store: Result<std::sync::Arc<dyn SessionReader>, String>,
-    pub live_sessions: Option<Arc<LiveSqliteSessions>>,
-    pub live_agents: Result<Option<Arc<LiveAgents>>, String>,
-    pub deepseek_api_key: Result<Option<Arc<ported_runtime::deepseek_messages::DeepSeekApiKeyProvider>>, String>,
-    pub local_jobs: Result<Option<Arc<LocalJobs>>, String>,
-    pub schedule_activity: Result<Option<Arc<ScheduleActivity>>, String>,
-    pub schedule_driver: Option<ScheduleDriver>,
+        HostOnly<Result<Option<ported_runtime::projection_cache::ProjectionRegistry>, String>>,
+    pub workspace_file: HostOnly<Result<WorkspaceFile, String>>,
+    pub session_store: HostOnly<Result<std::sync::Arc<dyn SessionReader>, String>>,
+    pub live_sessions: HostOnly<Option<Arc<LiveSqliteSessions>>>,
+    pub live_agents: HostOnly<Result<Option<Arc<LiveAgents>>, String>>,
+    pub deepseek_api_key: HostOnly<Result<Option<Arc<ported_runtime::deepseek_messages::DeepSeekApiKeyProvider>>, String>>,
+    pub local_jobs: HostOnly<Result<Option<Arc<LocalJobs>>, String>>,
+    pub schedule_activity: HostOnly<Result<Option<Arc<ScheduleActivity>>, String>>,
+    pub schedule_driver: HostOnly<Option<ScheduleDriver>>,
     pub session_title_max_bytes: Option<usize>,
     pub has_session_service: Result<bool, String>,
-    pub workspace_sessions: Result<std::sync::Arc<dyn SessionReader>, String>,
+    pub workspace_sessions: HostOnly<Result<std::sync::Arc<dyn SessionReader>, String>>,
     pub documents_policy: Result<ported_runtime::documents::DocumentsPolicy, String>,
     pub uploads: crate::native_upload::Uploads,
     pub attachments: Result<ported_runtime::attachment_store::LocalAttachments, String>,
@@ -70,10 +71,10 @@ impl Host {
     pub(crate) fn schedule_targets(&self) -> ScheduleTargets {
         ScheduleTargets::new(
             self.workspace_file.as_ref().ok().cloned(),
-            self.workspace_sessions.clone(),
+            (*self.workspace_sessions).clone(),
             self.live_agents.as_ref().ok().and_then(Option::as_ref).cloned(),
             self.session_store.is_ok(),
-        ).with_session_writers(self.live_sessions.clone())
+        ).with_session_writers((*self.live_sessions).clone())
             .with_title_max_bytes(self.session_title_max_bytes)
     }
 }
@@ -153,34 +154,60 @@ fn mount(profile: DesktopProfile, paths: &Paths) -> Result<Host, BackendFailure>
             &profile.launch_environment.snapshot,
         ),
         directory_picker_home: paths.user_home.clone(),
-        quit_inspection,
+        quit_inspection: HostOnly::new("Host.quit_inspection", quit_inspection),
         welcome,
         theme_bootstrap,
         instance: Arc::new(()),
         module_bootstrap,
         injections,
-        streams,
-        projection_registry: profile.projection_registry(),
+        streams: HostOnly::new("Host.streams", streams),
+        projection_registry: HostOnly::new("Host.projection_registry", profile.projection_registry()),
         uploads: crate::native_upload::Uploads::open(),
         attachments: profile.attachment_store(home, &paths.user_home),
         file_drag_host,
         document_files,
         office_preview,
-        workspace_file: workspace_file.map(workspaces::WorkspaceFeed::observe),
+        workspace_file: HostOnly::new("Host.workspace_file", workspace_file.map(workspaces::WorkspaceFeed::observe)),
         workspace_services,
         has_session_service: profile.has_session_service(),
-        workspace_sessions: session_store.clone(),
+        workspace_sessions: HostOnly::new("Host.workspace_sessions", session_store.clone()),
         documents_policy,
-        session_store: profile.session_controller().and(session_store),
-        live_sessions,
-        live_agents,
-        deepseek_api_key,
-        local_jobs,
-        schedule_activity,
-        schedule_driver: None,
+        session_store: HostOnly::new("Host.session_store", profile.session_controller().and(session_store)),
+        live_sessions: HostOnly::new("Host.live_sessions", live_sessions),
+        live_agents: HostOnly::new("Host.live_agents", live_agents),
+        deepseek_api_key: HostOnly::new("Host.deepseek_api_key", deepseek_api_key),
+        local_jobs: HostOnly::new("Host.local_jobs", local_jobs),
+        schedule_activity: HostOnly::new("Host.schedule_activity", schedule_activity),
+        schedule_driver: HostOnly::new("Host.schedule_driver", None),
         session_title_max_bytes,
         environment: profile.launch_environment,
     })
+}
+
+/// Start the schedule time source on the host thread. Its notifications come
+/// from the driver's own thread, so they are posted back to the host thread.
+fn start_schedule_driver(host: &mut Host, thread: Arc<HostThread>) {
+    let Ok(Some(activity)) = &*host.schedule_activity else { return };
+    let streams = host.streams.clone();
+    let notify = move || {
+        if let Err(error) = streams.emit("schedule/changed", &[]) {
+            eprintln!("Schedule change notification failed: {error}");
+        }
+    };
+    let driver = ScheduleDriver::start(activity.clone(), host.schedule_targets(), move || {
+        if crate::host_thread::policy::is_host_thread() {
+            notify();
+        } else if let Err(error) = thread.post({
+            let notify = notify.clone();
+            move || notify()
+        }) {
+            eprintln!("Schedule change notification failed: {error}");
+        }
+    });
+    match driver {
+        Ok(driver) => *host.schedule_driver.get_mut() = Some(driver),
+        Err(error) => eprintln!("Schedule time source could not start: {error}"),
+    }
 }
 
 /// Cloning a request retains the same admission while its blocking task runs.
@@ -190,6 +217,7 @@ pub(crate) struct HostUse {
     host: Arc<Host>,
     _call: Arc<RequestLease>,
     on_failure: FailureCallback,
+    thread: Arc<HostThread>,
 }
 impl Deref for HostUse {
     type Target = Host;
@@ -198,6 +226,57 @@ impl Deref for HostUse {
     }
 }
 impl HostUse {
+    /// Run `work` on the host thread, in arrival order with every other Host
+    /// request, keeping this admission until it returns. Like
+    /// [`HostUse::blocking`], an uncaught panic revokes the ready attempt and
+    /// fails the request.
+    pub(crate) fn run<F, T>(&self, work: F) -> impl std::future::Future<Output = Result<T, HostJobError>>
+    where
+        F: FnOnce(&HostUse) -> T + Send + 'static,
+        T: Send + 'static,
+    {
+        let lease = self.clone();
+        self.thread.run(move || {
+            let lease = lease; // Capture the entire admission, including its drop guard.
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&lease))) {
+                Ok(value) => value,
+                Err(panic) => {
+                    let message = crate::host_thread::panic_message(panic.as_ref());
+                    (lease.on_failure)(BackendFailure::host_fatal(BackendFailure::error(message)));
+                    std::panic::resume_unwind(panic)
+                }
+            }
+        })
+    }
+
+    /// Run an async Host request as a local task on the host thread. The task
+    /// keeps this admission until it finishes, even if the caller stops
+    /// awaiting (as the `tauri::async_runtime::spawn` it replaces did).
+    pub(crate) fn spawn<F, Fut, T>(&self, work: F) -> impl std::future::Future<Output = Result<T, HostJobError>>
+    where
+        F: FnOnce(HostUse) -> Fut + Send + 'static,
+        Fut: std::future::Future<Output = T> + 'static,
+        T: Send + 'static,
+    {
+        let lease = self.clone();
+        self.thread.spawn(move || work(lease))
+    }
+
+    /// Queue `work` on the host thread without waiting for it.
+    pub(crate) fn post(&self, work: impl FnOnce(&HostUse) + Send + 'static) {
+        let lease = self.clone();
+        let _ = self.thread.post(move || work(&lease));
+    }
+
+    /// Give up the admission but keep this Host generation, for a caller that
+    /// must not hold shutdown back (an idle stream pull, a quit dialog).
+    pub(crate) fn detach(self) -> HostRef {
+        HostRef {
+            host: self.host.clone(),
+            thread: self.thread.clone(),
+        }
+    }
+
     pub(crate) fn blocking<F, T>(&self, work: F) -> tauri::async_runtime::JoinHandle<T>
     where
         F: FnOnce() -> T + Send + 'static,
@@ -224,6 +303,44 @@ impl HostUse {
     }
 }
 
+/// Run `work` on the UI thread through `post` (`run_on_main_thread`) and
+/// return its result. The caller's Host admission is released first: at
+/// `RunEvent::Exit` the UI thread waits for teardown, and teardown drains
+/// every admission, so an admission held across this round trip would never be
+/// released. `work` re-admits itself on the UI thread when it needs the Host.
+pub(crate) async fn ui_round_trip<T: Send + 'static>(
+    admission: Option<HostUse>,
+    post: impl FnOnce(Box<dyn FnOnce() + Send>) -> Result<(), String>,
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    drop(admission);
+    let (answer, reply) = tokio::sync::oneshot::channel();
+    post(Box::new(move || {
+        let _ = answer.send(work());
+    }))?;
+    reply.await.map_err(|error| error.to_string())?
+}
+
+/// A published Host generation without an admission.
+#[derive(Clone)]
+pub(crate) struct HostRef {
+    host: Arc<Host>,
+    thread: Arc<HostThread>,
+}
+
+impl HostRef {
+    /// Run an async job against this Host generation on the host thread.
+    pub(crate) fn spawn<F, Fut, T>(&self, work: F) -> impl std::future::Future<Output = Result<T, HostJobError>>
+    where
+        F: FnOnce(Arc<Host>) -> Fut + Send + 'static,
+        Fut: std::future::Future<Output = T> + 'static,
+        T: Send + 'static,
+    {
+        let host = self.host.clone();
+        self.thread.spawn(move || work(host))
+    }
+}
+
 struct NativeHost {
     shell: Weak<AppHandle>,
     paths: Arc<Paths>,
@@ -233,6 +350,11 @@ struct NativeHost {
     services: Mutex<Option<Arc<Host>>>,
     admission: Arc<Admission>,
     on_failure: FailureCallback,
+    // Mounts, serves and disposes the Host (one per application).
+    thread: Arc<HostThread>,
+    // Teardown steps and whether each ran on the host thread (tests only).
+    #[cfg(test)]
+    trace: Mutex<Vec<(&'static str, bool)>>,
 }
 
 impl NativeHost {
@@ -241,8 +363,12 @@ impl NativeHost {
         paths: Arc<Paths>,
         profile: PreparedDesktopProfile,
         on_failure: FailureCallback,
+        thread: Arc<HostThread>,
     ) -> Self {
         Self {
+            thread,
+            #[cfg(test)]
+            trace: Mutex::default(),
             shell,
             paths,
             profile: Mutex::new(Some(profile)),
@@ -272,6 +398,7 @@ impl NativeHost {
             host,
             _call: Arc::new(call),
             on_failure: self.on_failure.clone(),
+            thread: self.thread.clone(),
         })
     }
 }
@@ -292,26 +419,20 @@ impl BackendHost for NativeHost {
                     "dsh", BackendFailure::error("Missing prepared desktop profile"),
                 ))?;
             let paths = self.paths.clone();
-            let mut host = tauri::async_runtime::spawn_blocking(move || {
+            let thread = self.thread.clone();
+            // The Host is built, and its schedule driver started, on the host thread.
+            let host = self.thread.run(move || {
                 let version = crate::client_metadata::desktop_client_version().map_err(|message|
                     BackendFailure::boot_preparation_failure("dsh", BackendFailure::error(message)))?;
                 let profile = profile.with_client_version(version).start_for_host()?;
-                mount(profile, &paths).map_err(|cause| BackendFailure::boot_plugin_failure("dsh", cause))
+                let mut host = mount(profile, &paths)
+                    .map_err(|cause| BackendFailure::boot_plugin_failure("dsh", cause))?;
+                start_schedule_driver(&mut host, thread);
+                Ok::<_, BackendFailure>(host)
             })
             .await
             .map_err(|error| BackendFailure::from_native(&error))?
             .map_err(BackendFailure::host_fatal)?;
-            if let Ok(Some(activity)) = &host.schedule_activity {
-                let streams = host.streams.clone();
-                match ScheduleDriver::start(activity.clone(), host.schedule_targets(), move || {
-                    if let Err(error) = streams.emit("schedule/changed", &[]) {
-                        eprintln!("Schedule change notification failed: {error}");
-                    }
-                }) {
-                    Ok(driver) => host.schedule_driver = Some(driver),
-                    Err(error) => eprintln!("Schedule time source could not start: {error}"),
-                }
-            }
             *self.services.lock().unwrap() = Some(Arc::new(host));
             Ok(())
         })
@@ -324,45 +445,81 @@ impl BackendHost for NativeHost {
             self.profile.lock().unwrap().take();
             let host = self.services.lock().unwrap().take();
             let Some(host) = host else { return Ok(()) };
-            host.quit_inspection.dispose();
-            if let Some(driver) = &host.schedule_driver {
-                driver.dispose().await;
-            }
-            host.streams.retire();
-            host.uploads.close();
-            let cleanup = self.reset_renderer_requests().await;
-            if let Ok(WorkspaceFile::Observed(feed)) = &host.workspace_file {
-                feed.reset();
-            }
-            if let Ok(preview) = &host.office_preview {
-                preview.dispose().await;
-            }
-            self.admission.drain().await;
-            if let Ok(Some(provider)) = &host.deepseek_api_key {
-                provider.close_default_model_updates().await;
-            }
-            let agent_cleanup = match &host.live_agents {
-                Ok(Some(agents)) => agents.close().await.map_err(BackendFailure::error),
-                _ => Ok(()),
-            };
-            if let Ok(Some(jobs)) = &host.local_jobs {
-                jobs.dispose().await;
-            }
-            let schedule_cleanup = match &host.schedule_activity {
-                Ok(Some(schedule)) => schedule.close().map_err(BackendFailure::error),
-                _ => Ok(()),
-            };
-            let session_cleanup = match &host.live_sessions {
-                Some(sessions) => sessions.close().await.map_err(BackendFailure::error),
-                None => Ok(()),
-            };
-            // Already admitted subscriptions can have raced the first reset.
-            if let Ok(WorkspaceFile::Observed(feed)) = &host.workspace_file {
-                feed.reset();
-            }
-            let final_cleanup = self.reset_renderer_requests().await;
-            cleanup.and(agent_cleanup).and(schedule_cleanup).and(session_cleanup).and(final_cleanup)
+            // Teardown runs on the host thread; this caller waits for its
+            // acknowledgement.
+            let owner = self.clone();
+            self.thread
+                .spawn(move || owner.teardown(host))
+                .await
+                .map_err(|error| BackendFailure::from_native(&error))?
         })
+    }
+}
+
+impl NativeHost {
+    fn step(&self, _name: &'static str) {
+        #[cfg(test)]
+        self.trace
+            .lock()
+            .unwrap()
+            .push((_name, crate::host_thread::policy::is_host_thread()));
+    }
+
+    /// The original desktop-host's shutdown, in its order: agents close
+    /// before local jobs and the schedule, and session persistence closes
+    /// last. Runs on the host thread.
+    async fn teardown(self: Arc<Self>, host: Arc<Host>) -> BackendResult {
+        self.step("quit_inspection.dispose");
+        host.quit_inspection.dispose();
+        self.step("schedule_driver.dispose");
+        if let Some(driver) = &*host.schedule_driver {
+            driver.dispose().await;
+        }
+        self.step("streams.retire");
+        host.streams.retire();
+        self.step("uploads.close");
+        host.uploads.close();
+        self.step("renderer.reset");
+        let cleanup = self.reset_renderer_requests().await;
+        if let Ok(WorkspaceFile::Observed(feed)) = &*host.workspace_file {
+            feed.reset();
+        }
+        self.step("office_preview.dispose");
+        if let Ok(preview) = &host.office_preview {
+            preview.dispose().await;
+        }
+        self.step("admission.drain");
+        self.admission.drain().await;
+        self.step("model_updates.close");
+        if let Ok(Some(provider)) = &*host.deepseek_api_key {
+            provider.close_default_model_updates().await;
+        }
+        self.step("agents.close");
+        let agent_cleanup = match &*host.live_agents {
+            Ok(Some(agents)) => agents.close().await.map_err(BackendFailure::error),
+            _ => Ok(()),
+        };
+        self.step("local_jobs.dispose");
+        if let Ok(Some(jobs)) = &*host.local_jobs {
+            jobs.dispose().await;
+        }
+        self.step("schedule.close");
+        let schedule_cleanup = match &*host.schedule_activity {
+            Ok(Some(schedule)) => schedule.close().map_err(BackendFailure::error),
+            _ => Ok(()),
+        };
+        self.step("sessions.close");
+        let session_cleanup = match &*host.live_sessions {
+            Some(sessions) => sessions.close().await.map_err(BackendFailure::error),
+            None => Ok(()),
+        };
+        // Already admitted subscriptions can have raced the first reset.
+        if let Ok(WorkspaceFile::Observed(feed)) = &*host.workspace_file {
+            feed.reset();
+        }
+        self.step("renderer.reset");
+        let final_cleanup = self.reset_renderer_requests().await;
+        cleanup.and(agent_cleanup).and(schedule_cleanup).and(session_cleanup).and(final_cleanup)
     }
 }
 
@@ -372,13 +529,19 @@ pub(crate) struct Backend {
     prepared: Arc<Mutex<Option<PreparedDesktopProfile>>>,
     // Hold the application through final teardown, then release its managed-state back-reference.
     shell: Mutex<Option<Arc<AppHandle>>>,
+    // The one host thread every Host attempt of this application runs on.
+    thread: Arc<HostThread>,
 }
 
 impl Backend {
-    pub(crate) fn inspect_update_tasks(&self) -> Result<(Arc<()>, bool), String> {
+    pub(crate) async fn inspect_update_tasks(&self) -> Result<(Arc<()>, bool), String> {
         let host = self.controller.host().and_then(|backend| backend.acquire())
             .ok_or("Desktop Host is unavailable")?;
-        Ok((host.instance.clone(), host.quit_inspection.active_for_update()?))
+        let instance = host.instance.clone();
+        let active = host.run(|host| host.quit_inspection.active_for_update())
+            .await
+            .map_err(|error| error.to_string())??;
+        Ok((instance, active))
     }
 
     pub(crate) async fn lock_update(
@@ -390,7 +553,9 @@ impl Backend {
             .ok_or("Desktop Host changed")?;
         let lock = owner.admission.begin_update()?;
         lock.drain().await?;
-        let active = host.quit_inspection.active_for_update()?;
+        let active = owner.thread.run(move || host.quit_inspection.active_for_update())
+            .await
+            .map_err(|error| error.to_string())??;
         Ok((lock, active))
     }
 
@@ -399,7 +564,10 @@ impl Backend {
     }
 
     pub(crate) fn new(app: &AppHandle, paths: Paths) -> Self {
+        let thread = HostThread::start("dsh-host")
+            .unwrap_or_else(|error| crate::main_failure::abort(&error));
         let paths = Arc::new(paths);
+        let attempt_thread = thread.clone();
         let shell = Arc::new(app.clone());
         let notify = Arc::downgrade(&shell);
         let owner = Arc::downgrade(&shell);
@@ -418,6 +586,7 @@ impl Backend {
                     locations.clone(),
                     profile,
                     on_failure,
+                    attempt_thread.clone(),
                 )))
             },
             move |state| {
@@ -461,6 +630,7 @@ impl Backend {
             paths,
             prepared,
             shell: Mutex::new(Some(shell)),
+            thread,
         }
     }
 
@@ -486,6 +656,9 @@ impl Backend {
     pub(crate) async fn close(&self) -> BackendResult {
         let result = self.controller.close().await;
         self.prepared.lock().unwrap().take();
+        // The Host is disposed; the host thread exits once it has run every
+        // request sent before, and this waits for that acknowledgement.
+        self.thread.shutdown().await;
         self.shell.lock().unwrap().take();
         result
     }

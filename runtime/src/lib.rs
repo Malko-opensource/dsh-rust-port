@@ -178,3 +178,8 @@ pub mod local_jobs;
 pub mod leaf_modules;
 pub mod experimental;
 pub mod sdk_cli;
+pub mod plugin_host;
+pub mod plugins;
+pub mod host_thread;
+pub mod mailbox;
+pub mod offthread;

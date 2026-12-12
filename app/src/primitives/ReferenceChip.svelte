@@ -15,7 +15,7 @@ import clsx from 'clsx';
 import css from "../ported/packages/client/ui-primitives/src/client/user-text.module.css";
 import markdownCss from "../ported/packages/client/ui-primitives/src/client/markdown/MarkdownText.module.css";
 import { ReferenceIconRegular } from "../projected-ui/packages/client/ui-primitives/src/client/ReferenceIcon/index.js";
-import { nativeControlProps } from "./control-dom.js";
+import { nativeControlProps, primaryClick } from "./control-dom.js";
 /** Render a reference label, or a keyboard-accessible button when activation is supplied. */
 let { appearance, label, title, onActivate, contextMenuProps } = $props();
 let slash = $derived(appearance === 'skill' || appearance === 'command');
@@ -28,4 +28,4 @@ function activate(event) {
 }
 </script>
 {#snippet contents()}{#if !slash}<ReferenceIconRegular kind={appearance} size={16} className={css.refIcon} />{/if}{label}{/snippet}
-{#if onActivate === undefined}<span {...gestures} class={className} data-ref-chip={appearance} {title}>{@render contents()}</span>{:else}<button type="button" {...gestures} class={clsx(className, markdownCss.fileMention)} data-ref-chip={appearance} {title} onclick={activate}>{@render contents()}</button>{/if}
+{#if onActivate === undefined}<span {...gestures} class={className} data-ref-chip={appearance} {title}>{@render contents()}</span>{:else}<button type="button" {...gestures} class={clsx(className, markdownCss.fileMention)} data-ref-chip={appearance} {title} onclick={primaryClick(activate)}>{@render contents()}</button>{/if}

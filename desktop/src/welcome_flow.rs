@@ -75,17 +75,20 @@ fn live(app: &AppHandle, instance: &Arc<()>) -> Result<backend::HostUse, String>
     Ok(host)
 }
 
+/// A UI-thread round trip; `admission` is released before it (see
+/// [`backend::ui_round_trip`]), and `work` re-admits on the UI thread.
 async fn on_ui<T: Send + 'static>(
     app: &AppHandle,
+    admission: backend::HostUse,
     work: impl FnOnce(&AppHandle) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
-    let (tx, rx) = tokio::sync::oneshot::channel();
     let owner = app.clone();
-    app.run_on_main_thread(move || {
-        let _ = tx.send(work(&owner));
-    })
-    .map_err(|e| e.to_string())?;
-    rx.await.map_err(|e| e.to_string())?
+    backend::ui_round_trip(
+        Some(admission),
+        |job| app.run_on_main_thread(job).map_err(|e| e.to_string()),
+        move || work(&owner),
+    )
+    .await
 }
 
 pub(crate) async fn select(
@@ -100,7 +103,7 @@ pub(crate) async fn select(
         .map_err(|e| e.to_string())??;
     let instance = host.instance.clone();
     let this_host = instance.clone();
-    let welcome = on_ui(app, move |app| {
+    let welcome = on_ui(app, host, move |app| {
         let host = live(app, &this_host)?;
         shell_theme::apply(app, state.theme_preference)?;
         let locale = shell_tray::select_language(app, state.locale_preference.as_deref())?;
@@ -245,7 +248,7 @@ async fn handle(
             {
                 return Ok(json!({"ok":false}));
             }
-            on_ui(app, move |app| {
+            on_ui(app, host, move |app| {
                 let host = admitted(app, &instance, &window)?;
                 enter(app, &host, Some(&window))
             })
@@ -253,7 +256,7 @@ async fn handle(
             Ok(json!({"ok":true}))
         }
         Action::Skip => {
-            on_ui(app, move |app| {
+            on_ui(app, host, move |app| {
                 let host = admitted(app, &instance, &window)?;
                 enter(app, &host, Some(&window))
             })
@@ -261,7 +264,7 @@ async fn handle(
             Ok(Value::Null)
         }
         Action::Closed => {
-            on_ui(app, move |app| {
+            on_ui(app, host, move |app| {
                 admitted(app, &instance, &window)?;
                 app.state::<Selection>().0.lock().unwrap().window = None;
                 #[cfg(target_os = "macos")]

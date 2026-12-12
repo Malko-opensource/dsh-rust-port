@@ -119,6 +119,7 @@ function component(name,source) {
   if(name==='MessageImages')imp('FactoryOutlet','app/src/FactoryOutlet.svelte');
   if(render.includes('nativeControlProps('))imp('{nativeControlProps}','app/src/primitives/control-dom.js');
   if(render.includes('controlRef('))imp('{controlRef}','app/src/primitives/control-dom.js');
+  if(markup.helpers.has('primaryClick'))imp('{primaryClick}','app/src/primitives/control-dom.js');
   const css=tree.statements.find(s=>ts.isImportDeclaration(s)&&s.importClause?.name?.text==='css');
   if(css)imp('css','app/src/ported/'+posix.join(posix.dirname(path),css.moduleSpecifier.text));
   const bindings=name==='DraggableImage'?props.replace('...props','ref, ...props'):props;

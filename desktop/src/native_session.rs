@@ -20,7 +20,7 @@ pub(crate) async fn session_fork(webview: Webview, request: String) -> Result<St
     })?;
     let host = backend::access(&webview)?;
     // Keep the Host admitted through child publication and workspace attachment.
-    tauri::async_runtime::spawn(async move {
+    host.spawn(move |host| async move {
         let store = host
             .session_store
             .as_ref()
@@ -82,7 +82,7 @@ pub(crate) async fn session_prompt(webview: Webview, request: String) -> Result<
 
     native_documents::trusted(&webview)?;
     let host = backend::access(&webview)?;
-    tauri::async_runtime::spawn(async move {
+    host.spawn(move |host| async move {
         let error =
             |code, message: &str| failure(code, message, json!({"endpoint":"session/prompt"}));
         let request: Request = serde_json::from_str(&request)
@@ -203,7 +203,7 @@ pub(crate) async fn session_file_upload(
 
     native_documents::trusted(&webview)?;
     let host = backend::access(&webview)?;
-    tauri::async_runtime::spawn(async move {
+    host.spawn(move |host| async move {
         let unavailable =
             |message: &str| failure("gateway/service-unavailable", message, json!({}));
         let session_id: WireText = serde_json::from_str(&session_id).map_err(|error| {
@@ -296,39 +296,43 @@ pub(crate) async fn session_cancel(webview: Webview, request: String) -> Result<
         )
     })?;
     let host = backend::access(&webview)?;
-    let unavailable = |message: &str| failure("gateway/service-unavailable", message, json!({}));
-    let not_found = || {
-        failure(
-            "session/not-found",
-            "Session not found (not attached)",
-            json!({"sessionId":request.session_id}),
-        )
-    };
-    let store = host
-        .session_store
-        .as_ref()
-        .map_err(|error| unavailable(error))?;
-    let (header, _) = store
-        .workspace_file_session(&request.session_id, false)
-        .map_err(|error| failure("gateway/internal", &error, json!({})))?
-        .ok_or_else(not_found)?;
-    if header.origin.as_deref() == Some("subagent") {
-        return Err(failure(
-            "session/agent-busy",
-            "Session is owned by subagent routing",
-            json!({"reason":"use subagent delivery for this child session"}),
-        ));
-    }
-    let agents = host
-        .live_agents
-        .as_ref()
-        .map_err(|error| unavailable(error))?
-        .as_ref()
-        .ok_or_else(not_found)?;
-    if !agents.cancel_owner(&request.session_id) {
-        return Err(not_found());
-    }
-    Ok(json!({"ok":true,"value":{"accepted":true}}).to_string())
+    host.run(move |host| {
+        let unavailable = |message: &str| failure("gateway/service-unavailable", message, json!({}));
+        let not_found = || {
+            failure(
+                "session/not-found",
+                "Session not found (not attached)",
+                json!({"sessionId":request.session_id}),
+            )
+        };
+        let store = host
+            .session_store
+            .as_ref()
+            .map_err(|error| unavailable(error))?;
+        let (header, _) = store
+            .workspace_file_session(&request.session_id, false)
+            .map_err(|error| failure("gateway/internal", &error, json!({})))?
+            .ok_or_else(not_found)?;
+        if header.origin.as_deref() == Some("subagent") {
+            return Err(failure(
+                "session/agent-busy",
+                "Session is owned by subagent routing",
+                json!({"reason":"use subagent delivery for this child session"}),
+            ));
+        }
+        let agents = host
+            .live_agents
+            .as_ref()
+            .map_err(|error| unavailable(error))?
+            .as_ref()
+            .ok_or_else(not_found)?;
+        if !agents.cancel_owner(&request.session_id) {
+            return Err(not_found());
+        }
+        Ok(json!({"ok":true,"value":{"accepted":true}}).to_string())
+    })
+    .await
+    .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
 }
 
 #[tauri::command]
@@ -364,7 +368,7 @@ pub(crate) async fn session_update_queue(
         )
     })?;
     let host = backend::access(&webview)?;
-    tauri::async_runtime::spawn(async move {
+    host.spawn(move |host| async move {
         let unavailable =
             |message: &str| failure("gateway/service-unavailable", message, json!({}));
         let not_found = || {
@@ -449,7 +453,7 @@ pub(crate) async fn session_create(webview: Webview, request: String) -> Result<
         ported_runtime::wire::MaybeMissing::Missing => None,
     };
     let host = backend::access(&webview)?;
-    tauri::async_runtime::spawn(async move {
+    host.spawn(move |host| async move {
         let unavailable =
             |message: &str| failure("gateway/service-unavailable", message, json!({}));
         let store = host
@@ -483,18 +487,22 @@ pub(crate) async fn session_create(webview: Webview, request: String) -> Result<
 }
 
 #[tauri::command]
-pub(crate) fn session_model_catalog(webview: Webview) -> Result<String, String> {
+pub(crate) async fn session_model_catalog(webview: Webview) -> Result<String, String> {
     native_documents::trusted(&webview)?;
     let host = backend::access(&webview)?;
-    let provider = owner_provider(&host)?;
-    let value = provider.owner_model_catalog().ok_or_else(|| {
-        failure(
-            "gateway/service-unavailable",
-            "Agent default model settings are unavailable",
-            json!({}),
-        )
-    })?;
-    owner_success(value)
+    host.run(|host| {
+        let provider = owner_provider(host)?;
+        let value = provider.owner_model_catalog().ok_or_else(|| {
+            failure(
+                "gateway/service-unavailable",
+                "Agent default model settings are unavailable",
+                json!({}),
+            )
+        })?;
+        owner_success(value)
+    })
+    .await
+    .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
 }
 
 fn owner_provider(
@@ -525,7 +533,7 @@ pub(crate) async fn session_select_model(
         )
     })?;
     let host = backend::access(&webview)?;
-    tauri::async_runtime::spawn(async move {
+    host.spawn(move |host| async move {
         let unavailable =
             |message: &str| failure("gateway/service-unavailable", message, json!({}));
         let provider = owner_provider(&host)?;

@@ -3,7 +3,7 @@
 //! Text is UTF-16 code units so recognition indexes like the original.
 
 use super::js_ops::{index_of, units};
-use super::output_retention::{describe_omitted, Omitted};
+use super::output_retention::{self as retention, Omitted};
 
 const OPEN: &str = "(";
 const CLOSE: &str = ")";
@@ -13,11 +13,19 @@ const SEPARATOR: &str = "\n\n";
 
 /// `formatSpillNotice`: `(<omission>[ Omitted <images> images.] Full formatted result stored
 /// at: <locator>. <retrievalHint>)`.
-pub fn format_spill_notice(omitted: Omitted, locator: &[u16], retrieval_hint: &[u16], images: f64) -> Vec<u16> {
+pub fn format_spill_notice(
+    omitted: Omitted,
+    locator: &[u16],
+    retrieval_hint: &[u16],
+    images: f64,
+) -> Vec<u16> {
     let mut out = units(OPEN);
-    out.extend(units(&describe_omitted(omitted, "bytes")));
+    out.extend(units(&retention::describe_omitted(omitted, "bytes")));
     if images > 0.0 {
-        out.extend(units(&format!(" Omitted {} images.", crate::scalar_ops::number_text(images))));
+        out.extend(units(&format!(
+            " Omitted {} images.",
+            crate::scalar_ops::number_text(images)
+        )));
     }
     out.extend(units(LOCATION));
     out.extend_from_slice(locator);
@@ -48,7 +56,10 @@ fn is_omission(mut text: &[u16]) -> bool {
     let images_suffix = units(" images.");
     let images_prefix = units(" Omitted ");
     if let Some(rest) = text.strip_suffix(images_suffix.as_slice()) {
-        let digits_start = rest.iter().rposition(|&u| !is_digit(u)).map_or(0, |i| i + 1);
+        let digits_start = rest
+            .iter()
+            .rposition(|&u| !is_digit(u))
+            .map_or(0, |i| i + 1);
         let digits = &rest[digits_start..];
         let head = &rest[..digits_start];
         if !digits.is_empty() && digits[0] != u16::from(b'0') && head.ends_with(&images_prefix) {
@@ -58,18 +69,23 @@ fn is_omission(mut text: &[u16]) -> bool {
             text = &head[..head.len() - images_prefix.len()];
         }
     }
-    if text == units(&describe_omitted(Omitted::None, "bytes")).as_slice()
-        || text == units(&describe_omitted(Omitted::Unknown, "bytes")).as_slice()
+    if text == units(&retention::describe_omitted(Omitted::None, "bytes")).as_slice()
+        || text == units(&retention::describe_omitted(Omitted::Unknown, "bytes")).as_slice()
     {
         return true;
     }
     let prefix = units("Omitted ");
     let suffix = units(" bytes.");
-    if text.len() < prefix.len() + suffix.len() || !text.starts_with(&prefix) || !text.ends_with(&suffix) {
+    if text.len() < prefix.len() + suffix.len()
+        || !text.starts_with(&prefix)
+        || !text.ends_with(&suffix)
+    {
         return false;
     }
     match canonical_safe_count(&text[prefix.len()..text.len() - suffix.len()]) {
-        Some(count) => text == units(&describe_omitted(Omitted::Exact(count), "bytes")).as_slice(),
+        Some(count) => {
+            text == units(&retention::describe_omitted(Omitted::Exact(count), "bytes")).as_slice()
+        }
         None => false,
     }
 }
@@ -89,13 +105,18 @@ pub fn has_spill_notice(text: &[u16]) -> bool {
     loop {
         let next = index_of(text, &opener, start);
         let end = next.unwrap_or(text.len() - close.len());
-        let candidate = if start < end { &text[start..end] } else { &[][..] };
+        let candidate = if start < end {
+            &text[start..end]
+        } else {
+            &[][..]
+        };
         let location = index_of(candidate, &location_text, open.len().min(candidate.len()))
             .filter(|_| candidate.len() >= open.len());
-        if let Some(location) = location {
-            if candidate.starts_with(&open) && is_omission(&candidate[open.len()..location]) {
-                return index_of(text, &guidance, start + location + location_text.len()).is_some();
-            }
+        let notice = location.filter(|&location| {
+            candidate.starts_with(&open) && is_omission(&candidate[open.len()..location])
+        });
+        if let Some(location) = notice {
+            return index_of(text, &guidance, start + location + location_text.len()).is_some();
         }
         match next {
             None => return false,

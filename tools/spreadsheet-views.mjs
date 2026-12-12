@@ -28,7 +28,7 @@ function convertBody(tree) {
   const styles = tree.statements.find(st => variable(st, 'scopedStyles'));
   check(styles, 'scoped styles');
   lines.push(raw(styles), 'let ' + raw(fn.parameters[0].name) + ' = $props();');
-  const {render} = popupMarkup('ExcelBody', {}, {
+  const {render, helpers} = popupMarkup('ExcelBody', {}, {
     nativeTags: new Set(['div', 'section', 'span', 'button', 'p']),
     snippets: new Set(['loading']),
     expression(node) {
@@ -72,6 +72,7 @@ function convertBody(tree) {
       markup = render(stmt.expression);
     }
   }
+  if (helpers.has('primaryClick')) lines.splice(2, 0, 'import {primaryClick} from "../primitives/control-dom.js";');
   return '<script>\n' + lines.join('\n') + '\n</script>\n\n' +
     guards.join('\n') + '\n' + markup + '\n' + '{/if}'.repeat(guards.filter(g => g.startsWith('{#if')).length) + '\n';
 }
@@ -81,13 +82,15 @@ function convertLazy(tree) {
   const [format, loading, result] = fn.body.statements;
   check(variable(format, 'format') && variable(loading, 'loading') && ts.isReturnStatement(result), 'lazy inputs');
   const boundary = result.expression;
-  const {render} = popupMarkup('LazyExcelBody', {}, {componentSpread: new Set(['LoadedExcelBody'])});
+  const {render, helpers} = popupMarkup('LazyExcelBody', {}, {componentSpread: new Set(['LoadedExcelBody'])});
   const lazy = tree.statements.flatMap(st => st.declarationList?.declarations ?? []).find(d => d.name.text === 'LoadedExcelBody');
   check(lazy && raw(lazy.initializer).includes("import('./excel.tsx')") && raw(lazy.initializer).includes('.ExcelBody'), 'lazy import');
   check(ts.isJsxElement(boundary) && raw(boundary.openingElement.tagName) === 'Suspense' &&
     raw(boundary.openingElement.attributes.properties[0].initializer.expression) === 'loading', 'lazy fallback');
   const [body] = boundary.children.filter(ts.isJsxSelfClosingElement);
   check(body && raw(body.tagName) === 'LoadedExcelBody', 'lazy body');
+  const loadingHtml = render(variable(loading, 'loading').initializer), bodyHtml = render(body);
+  const clickImport = helpers.has('primaryClick') ? 'import {primaryClick} from "../primitives/control-dom.js";\n' : '';
   return `<script module>
 let loaded, pending;
 function loadBody() {
@@ -98,21 +101,21 @@ function loadBody() {
 import {excelFormat} from "../ported/${sheet}format.ts";
 import {hostFileOf} from "../client-modules/${base}rpc.js";
 import LoadingIndicator from "./LoadingIndicator.svelte";
-let ${raw(fn.parameters[0].name)} = $props();
+${clickImport}let ${raw(fn.parameters[0].name)} = $props();
 let format = $derived(${raw(variable(format, 'format').initializer)});
 const cached = loaded;
 const request = cached ? undefined : loadBody();
 </script>
 
-{#snippet loading()}${render(variable(loading, 'loading').initializer)}{/snippet}
+{#snippet loading()}${loadingHtml}{/snippet}
 {#if cached}
   {@const LoadedExcelBody = cached}
-  ${render(body)}
+  ${bodyHtml}
 {:else}
   {#await request}
     {@render loading()}
   {:then LoadedExcelBody}
-    ${render(body)}
+    ${bodyHtml}
   {/await}
 {/if}
 `;

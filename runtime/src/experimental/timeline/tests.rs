@@ -120,3 +120,19 @@ fn languages_and_formatting() {
     assert!(!valid_report_periods(&[60000.0, 60000.0]));
     assert!(!valid_report_periods(&[]));
 }
+
+/// Review nit: `Math.round` keeps the sign bit on (-0.5, -0] and rounds negative halves up.
+#[test]
+fn math_round_negative_halves_and_sign_bit() {
+    use super::js_number::js_round;
+    let r = js_round(-0.5);
+    assert_eq!(r, 0.0);
+    assert!(r.is_sign_negative());
+    assert!(js_round(-0.2).is_sign_negative());
+    assert!(js_round(-0.0).is_sign_negative());
+    assert!(!js_round(0.4).is_sign_negative());
+    assert_eq!(js_round(-1.5), -1.0);
+    assert_eq!(js_round(-2.5), -2.0);
+    assert_eq!(js_round(-2.5000001), -3.0);
+    assert_eq!(js_round(2.5), 3.0);
+}

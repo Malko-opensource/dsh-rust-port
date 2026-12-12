@@ -50,6 +50,8 @@ export function shareRelayAddress(options) {
     });
   });
 
+  // Known original behaviour (share-relay-address.ts): every probe answer commits, so a late answer from an
+  // earlier probe can overwrite a newer result. Kept for parity; see the late-commit test in liveshare.test.js.
   const testConnectivity = async (address = effective()) => {
     const { shares, t } = options;
     checkedAddress = address;

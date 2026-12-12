@@ -105,6 +105,11 @@ impl Poller {
         Ok(())
     }
 
+    /// Whether this platform runs the update feed at all.
+    pub(super) fn active(&self) -> bool {
+        self.0.lock().unwrap().is_some()
+    }
+
     pub(super) fn start(&self, manual: bool, force: bool, timer: Option<Instant>) -> Request {
         let mut owner = self.0.lock().unwrap();
         let Some(poll) = owner.as_mut() else {

@@ -872,3 +872,40 @@ fn builds_case_insensitive_keys() {
     assert_eq!(upper, "fake:fake.test/octo/demo#9");
     assert_eq!(r(9).key(), upper);
 }
+
+// index.ts `fetch`: once the registration a fetch started with is replaced, the fetch returns before claiming
+// its next part, so the replaced provider's remaining parts are never read.
+#[test]
+fn stops_claiming_parts_after_the_registration_is_replaced() {
+    let mut provider = plain_provider();
+    provider.snapshot_batch = Some(1.0);
+    let mut sim = Sim::with(provider, &[1, 2]);
+    sim.watch(1);
+    sim.watch(2);
+    let mut jobs = sim.reg.poller.poll(sim.now);
+    assert_eq!(jobs.len(), 1);
+    let mut job = jobs.remove(0);
+    let first = sim
+        .reg
+        .poller
+        .next_part(&mut job, sim.now)
+        .expect("first part");
+    assert_eq!(first.refs.len(), 1);
+    let shape = super::poller::ProviderShape {
+        snapshot_batch_size: Some(1),
+        brief_batch_size: None,
+        reads_briefs: false,
+    };
+    sim.reg.poller.provider_admitted("fake", shape, sim.now);
+    assert!(sim.reg.poller.next_part(&mut job, sim.now).is_none());
+    sim.reg.poller.finish(job);
+    // Control: without the replacement the second part is claimed.
+    let mut provider = plain_provider();
+    provider.snapshot_batch = Some(1.0);
+    let mut sim = Sim::with(provider, &[1, 2]);
+    sim.watch(1);
+    sim.watch(2);
+    let mut job = sim.reg.poller.poll(sim.now).remove(0);
+    assert!(sim.reg.poller.next_part(&mut job, sim.now).is_some());
+    assert!(sim.reg.poller.next_part(&mut job, sim.now).is_some());
+}

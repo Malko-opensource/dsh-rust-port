@@ -33,15 +33,70 @@ export function stubHoverApis(vi) {
   vi.stubGlobal('ResizeObserver',class{observe(){}unobserve(){}disconnect(){}});
 }
 
+/** First differing path between two normalized records (debug aid: set LIVESHARE_DIFF=1). */
+export function firstDiff(a,b,path='') {
+  if(a===b) return undefined;
+  if(typeof a!=='object'||typeof b!=='object'||a===null||b===null) return {path,actual:a,expected:b};
+  const keys=new Set([...Object.keys(a),...Object.keys(b)]);
+  for(const key of keys){const found=firstDiff(a[key],b[key],path+'/'+key);if(found) return found;}
+  return undefined;
+}
+export function report(actual,expected){
+  if(process.env.LIVESHARE_DIFF){const d=firstDiff(actual,expected);if(d) console.log(JSON.stringify(d,null,1).slice(0,3000));}
+}
+
+/** Step that logs every input's live value and checked state. */
+export const inputValues=async({queryAll,log})=>{log.push(['inputs',queryAll('input').map(i=>i.type==='checkbox'?i.checked:i.value)]);};
+
 /**
- * Drop whitespace-only text between elements (template formatting inside Svelte primitives, e.g. the
- * Tooltip bubble's trailing " "), so a comparison reads only rendered content.
+ * Wait for one jsdom rendering update. jsdom runs the HTML focus fixup (a focused control that became disabled
+ * loses focus to <body>, firing blur) on its rendering-update timer, not synchronously; without this wait whether
+ * the fixup has run by the snapshot depends on machine load.
  */
-export function noBlankText(tree) {
-  if(Array.isArray(tree)) return tree.map(noBlankText);
-  if(!tree || typeof tree!=='object') return tree;
-  if(tree.tag) return {...tree,children:tree.children.filter(c=>typeof c!=='string'||c.trim()!=='').map(noBlankText)};
-  return Object.fromEntries(Object.entries(tree).map(([k,v])=>[k,noBlankText(v)]));
+export const renderingUpdate=async({dispatch,framework})=>{
+  const frame=()=>new Promise(resolve=>{requestAnimationFrame(()=>resolve());});
+  if(framework==='react') await dispatch(async()=>{await frame();});
+  else {await frame();dispatch(()=>{});}
+};
+/** Step that logs which element holds focus (tag, aria-label, text) so both frameworks' focus is compared. */
+export const activeElement=async({log})=>{
+  const node=document.activeElement;
+  log.push(['active',node===document.body||node===null?'body':[node.tagName.toLowerCase(),node.getAttribute('aria-label')??node.getAttribute('role')??(node.textContent??'').slice(0,40)]]);
+};
+
+/**
+ * A recording client context for comparing plugin registration: effects (by label), slot injections and
+ * registrations (options without components; `inject`/`select` functions are called with probe arguments),
+ * child plugins (applied recursively with their names and inject lists), service reads and Remote mounts.
+ */
+export function recordingContext({viewer=false,services={}}={}) {
+  const log=[];
+  const describe=(options)=>Object.fromEntries(Object.entries(options).map(([k,v])=>[k,typeof v==='function'?`fn(${v.length})`:v]));
+  const make=(path)=>{
+    const ctx={
+      effect(fn,label){log.push([path,'effect',label]);const dispose=fn();return Object.assign(async()=>{},{dispose});},
+      get(name){log.push([path,'get',name]);return services[name];},
+      locale:{register(ns,dicts){log.push([path,'locale.register',ns,Object.keys(dicts).sort()]);return()=>{};},bind:()=>(key)=>key,subscribe:()=>()=>{}},
+      slots:{
+        inject(name,fn){log.push([path,'slots.inject',name]);const result=fn();if(result&&typeof result.next==='function') for(const _ of result){/* drain */}return()=>{};},
+        register(options,component){log.push([path,'slots.register',describe(options),component]);
+          if(typeof options.select==='function') log.push([path,'select',options.select({source:{kind:'user',principal:{kind:'share-viewer',shareId:'s',actor:{subjectId:'sub'}}}}),options.select({source:{kind:'user'}})]);
+          return()=>{};},
+      },
+      remote:{async $mount(contribution){log.push([path,'remote.$mount',contribution?.package??Object.keys(contribution??{}).length>0]);return async()=>{};},
+        liveshareShares:services.liveshareShares,session:services.session},
+      inject(names,fn){log.push([path,'inject',names]);fn(ctx);return{dispose:async()=>{}};},
+      plugin(plugin){
+        const child=make(path+'/'+(plugin.name||'anonymous'));
+        log.push([path,'plugin',plugin.name||'anonymous',plugin.inject??[]]);
+        const run=typeof plugin==='function'?plugin(child):plugin.apply(child);
+        const done=Promise.resolve(run);
+        return Object.assign(done,{dispose:async()=>{log.push([path,'plugin.dispose',plugin.name||'anonymous']);}});
+      },
+    };
+    return ctx;
+  };
+  return {ctx:make('root'),log,viewer};
 }
 
 /**
@@ -57,31 +112,3 @@ export function controlled() {
     flush:async({update})=>{for(const next of queue.splice(0)) update(next);},
   };
 }
-
-/** First differing path between two normalized records (debug aid: set LIVESHARE_DIFF=1). */
-export function firstDiff(a,b,path='') {
-  if(a===b) return undefined;
-  if(typeof a!=='object'||typeof b!=='object'||a===null||b===null) return {path,actual:a,expected:b};
-  const keys=new Set([...Object.keys(a),...Object.keys(b)]);
-  for(const key of keys){const found=firstDiff(a[key],b[key],path+'/'+key);if(found) return found;}
-  return undefined;
-}
-export function report(actual,expected){
-  if(process.env.LIVESHARE_DIFF){const d=firstDiff(actual,expected);if(d) console.log(JSON.stringify(d,null,1).slice(0,3000));}
-}
-
-/**
- * React mirrors a controlled input's value into the `value` attribute; Svelte sets only the property. Drop the
- * attribute from both trees — the live values are compared through `inputValues` steps instead.
- */
-export function noValueAttribute(tree) {
-  if(Array.isArray(tree)) return tree.map(noValueAttribute);
-  if(!tree || typeof tree!=='object') return tree;
-  if(tree.tag) {
-    const {value:_value,...attributes}=tree.attributes;
-    return {...tree,attributes:tree.tag==='input'?attributes:tree.attributes,children:tree.children.map(noValueAttribute)};
-  }
-  return Object.fromEntries(Object.entries(tree).map(([k,v])=>[k,noValueAttribute(v)]));
-}
-/** Step that logs every input's live value and checked state. */
-export const inputValues=async({queryAll,log})=>{log.push(['inputs',queryAll('input').map(i=>i.type==='checkbox'?i.checked:i.value)]);};

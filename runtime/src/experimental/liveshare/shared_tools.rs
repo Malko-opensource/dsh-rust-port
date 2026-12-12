@@ -2,6 +2,8 @@
 
 use serde_json::{Map, Value};
 
+use crate::experimental::liveshare_protocol::js_json::{deep_clone_map, dispose, JsJson};
+
 /// The PTC transport tool.
 pub const RUN_CODE_NAME: &str = "run_code";
 
@@ -70,41 +72,62 @@ pub const SHARED_TOOL_PROFILES: [SharedToolProfile; 12] = [
 pub struct SharedToolCall {
     pub paths: Vec<String>,
     shape: CallShape,
-    args: Map<String, Value>,
+    /// The arguments as held JSON (a JSON object).
+    args: JsJson,
 }
 
 impl SharedToolCall {
-    /// The arguments with each named path replaced by its canonical form, in the original key order.
-    pub fn rewrite(&self, canonical: &[String]) -> Map<String, Value> {
-        let mut args = self.args.clone();
-        let at = |i: usize| canonical.get(i).cloned().map_or(Value::Null, Value::String);
+    /// The arguments with each named path replaced by its canonical form, in the original key
+    /// order, as held JSON ([`JsJson::into_plain`] gives the host's form back).
+    pub fn rewrite(&self, canonical: &[String]) -> JsJson {
+        let mut out = self.args.clone();
+        let Value::Object(args) = out.held_mut() else {
+            return out;
+        };
+        let at = |i: usize| {
+            canonical.get(i).map_or(Value::Null, |path| {
+                JsJson::from_plain(Value::String(path.clone())).into_held()
+            })
+        };
         match self.shape {
+            // Each replaced value is dropped without recursion: a file entry's other fields can
+            // be any depth.
             FilePath => {
-                args.insert("file_path".into(), at(0));
+                if let Some(old) = args.insert("file_path".into(), at(0)) {
+                    dispose(old);
+                }
             }
             SearchPath => {
-                args.insert("path".into(), at(0));
+                if let Some(old) = args.insert("path".into(), at(0)) {
+                    dispose(old);
+                }
             }
             PresentedFiles => {
                 let files = args
                     .get("files")
                     .and_then(Value::as_array)
-                    .cloned()
-                    .unwrap_or_default();
-                let files = files
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, file)| {
-                        let mut file = file.as_object().cloned().unwrap_or_default();
-                        file.insert("path".into(), at(index));
-                        Value::Object(file)
+                    .map(|files| {
+                        files
+                            .iter()
+                            .enumerate()
+                            .map(|(index, file)| {
+                                let mut file =
+                                    file.as_object().map(deep_clone_map).unwrap_or_default();
+                                if let Some(old) = file.insert("path".into(), at(index)) {
+                                    dispose(old);
+                                }
+                                Value::Object(file)
+                            })
+                            .collect()
                     })
-                    .collect();
-                args.insert("files".into(), Value::Array(files));
+                    .unwrap_or_default();
+                if let Some(old) = args.insert("files".into(), Value::Array(files)) {
+                    dispose(old);
+                }
             }
             NoFile => {}
         }
-        args
+        out
     }
 }
 
@@ -129,7 +152,7 @@ impl SharedToolProfile {
         Some(SharedToolCall {
             paths,
             shape: self.shape,
-            args: args.clone(),
+            args: JsJson::from_plain(Value::Object(deep_clone_map(args))),
         })
     }
 }

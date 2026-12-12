@@ -8,12 +8,13 @@
   import WorkspaceSessions from './WorkspaceSessions.svelte';
   import IconSprite from './IconSprite.svelte';
   import { IconFolderCloseRegular, IconPlusOutlineRegular } from './ported/packages/client/ui-primitives/src/client/icons/index.ts';
-  import Modal from './primitives/Modal.svelte';
   import Button from './primitives/Button.svelte';
   import css from './ported/packages/client/ui-workspace/src/client/WorkspacePicker.module.css';
   import ChildOutlet from './ChildOutlet.svelte';
   import ForwardSlot from './ForwardSlot.svelte';
   import PackagedDirectoryFlow from './DirectoryFlow.svelte';
+  import WorkspacePickFlow from './workspace-picker/WorkspacePickFlow.svelte';
+  import { WorkspaceCreateError } from './workspace-controller.js';
   import { pickDirectory } from './desktop.js';
   import { createWorkspaceList, followWorkspaceList } from './workspace-list.js';
   import { distinguishingPathSuffixes } from './ported/packages/client/ui-workspace/src/client/path-suffix.ts';
@@ -35,7 +36,9 @@
   const workspaces = $derived(workspaceSnapshot.items.map(item => ({ ...item, id: item.workspaceId })));
   let feed;
   let selectedId = $state(null);
+  // The add request and the flow's busy report (original WorkspaceBrowser: wsPickerOpen / setDirectoryBusy).
   let open = $state(false);
+  let flowBusy = $state(false);
   let loading = $state(true);
   let pending = $state(false);
   let query = $state('');
@@ -50,7 +53,15 @@
   const suffixes = $derived(distinguishingPathSuffixes(rows));
   const index = $derived(new TextSearchIndex(rows, ({ title, path }) => ({ fuzzy: [title], substring: [path] })));
   const matching = $derived(index.search(query));
-  const busy = $derived(open || pending || loading);
+  const busy = $derived(flowBusy || pending || loading);
+  // The flow's locale seat: the workspace namespace, then the common vocabulary, then the key (as the product seat).
+  const t = $derived(key => words[key] ?? base[key] ?? key);
+  const useWorkspaces = select => select(workspaceSnapshot);
+  const useDirectoryFlow = select => select(Boolean(DirectoryFlow));
+  const createWorkspace = input => model.create(input).then(result => {
+    if (!result.ok) throw new WorkspaceCreateError(result.error);
+    return result.value.workspace;
+  });
 
   onDestroy(() => { alive = false; feed?.dispose(); });
   const flowSlot = 'sidebar.workspaces.directoryFlow';
@@ -65,7 +76,7 @@
     if (!commandContext) return;
     const fiber=commandContext.inject(['slots','locale','shortcuts'], ctx => {
       registerWorkspaceAdd(ctx,{
-        state:{getSnapshot:()=>({directoryBusy:open || pending})},
+        state:{getSnapshot:()=>({directoryBusy:flowBusy || pending})},
         add:choose
       });
     });
@@ -83,20 +94,8 @@
     if (alive && feed === next) loading = false;
   }
   function choose() { operation = null; error = null; open = true; }
-  function fail(reason, kind = 'pick') { open = false; error = { message: String(reason), kind }; }
+  function fail(reason, kind) { error = { message: String(reason), kind }; }
   function select(id) { selectedId = id; query = ''; onPick(id); }
-
-  async function picked(path) {
-    pending = true;
-    try {
-      const result = await model.create({path});
-      if (!alive) return;
-      if (!result.ok) throw result.error;
-      open = false;
-      select(result.value.workspace.workspaceId);
-    } catch (reason) { if (alive) fail(reason); }
-    finally { if (alive) pending = false; }
-  }
   async function change(event) {
     event.preventDefault();
     if (busy || !selected || !operation) return;
@@ -115,7 +114,7 @@
 {#if fallbackSprite}<IconSprite/>{/if}
 <section aria-labelledby="workspace-heading">
   <h1 id="workspace-heading">{words['section.workspaces']}</h1>
-  <button onclick={choose} disabled={open || pending || !DirectoryFlow}><IconPlusOutlineRegular size={16}/> {words['menu.addWorkspace']}</button>
+  <button onclick={choose} disabled={flowBusy || pending || !DirectoryFlow}><IconPlusOutlineRegular size={16}/> {words['menu.addWorkspace']}</button>
   {#if workspaces.length > 1}
     <input type="search" bind:value={query} aria-label={words['picker.search']} placeholder={words['picker.search']} disabled={busy}/>
   {/if}
@@ -149,29 +148,25 @@
     {@const record = sidebar.record(view.id)}
     {#if record}<SidebarSurface {record} selected={view.selected} {sidebar} {slotHost} {renderSlot} ctx={commandContext}/>{/if}
   {/each}
-  {#if error?.kind === 'pick'}
-    <Modal open={true} onClose={() => error = null} title={words['folderError.title']} closeLabel={base.close}>
-      <div class={css.modalError} role="alert">{error.message}</div>
-      {#snippet footer()}
-        <Button variant="outline" className={css.modalAction} onclick={() => error = null}>{base.cancel}</Button>
-        <Button variant="primary" className={css.modalAction} onclick={choose}>{words['folderError.retry']}</Button>
-      {/snippet}
-    </Modal>
-  {:else if error}
+  {#if error}
     <div role="alert"><p>{error.message}</p>
       {#if error.kind === 'list'}<Button onclick={load}>{base.retry}</Button>
       {:else}<Button onclick={() => error = null}>{base.cancel}</Button>{/if}
     </div>
   {/if}
 </section>
-{#if renderSlot && slotHost}
-  <ForwardSlot request={renderSlot('shell.overlay',{})} />
-  <ChildOutlet host={slotHost} slot={renderSlot(flowSlot,{open,pick:pickDirectory,onPicked:picked,onCancel:() => open = false,onError:fail})}>
-    {#snippet occupant(entry,owner)}<entry.component {...owner}/>{/snippet}
-  </ChildOutlet>
-{:else if DirectoryFlow}
-  <DirectoryFlow {open} pick={pickDirectory} onPicked={picked} onCancel={() => open = false} onError={fail}/>
-{/if}
+{#if renderSlot && slotHost}<ForwardSlot request={renderSlot('shell.overlay',{})} />{/if}
+{#snippet directoryFlow(owner)}
+  {#if renderSlot && slotHost}
+    <ChildOutlet host={slotHost} slot={renderSlot(flowSlot,{...owner,pick:pickDirectory})}>
+      {#snippet occupant(entry,flowOwner)}<entry.component {...flowOwner}/>{/snippet}
+    </ChildOutlet>
+  {:else if DirectoryFlow}
+    <DirectoryFlow {...owner} pick={pickDirectory}/>
+  {/if}
+{/snippet}
+<WorkspacePickFlow {t} {open} {useWorkspaces} {createWorkspace} {useDirectoryFlow} renderDirectoryFlow={directoryFlow} addOnly
+  onBusyChange={value => { flowBusy = value; }} onPick={select} onClose={() => { open = false; }} />
 
 <style>
   :global(body) { margin: 0; background: #f6f6f5; color: #202124; font: 15px system-ui, sans-serif; }

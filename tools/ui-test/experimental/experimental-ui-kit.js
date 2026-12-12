@@ -50,18 +50,21 @@ export function normalize(node) {
   }
   return {tag:node.tagName.toLowerCase(),attributes,children};
 }
-// Generated ids (React useId, Svelte $props.id()) differ by design: compare them by first-seen order.
+// Generated ids (React useId `«r0»` / `_r_0_` / `:r0:`, Svelte $props.id() `c0`) differ by design. Only the generated
+// substring of an id-referencing attribute is renamed, by first-seen order; literal ids and suffixes such as
+// `-provider` stay as rendered, so a renamed control or a broken external selector still fails the comparison.
+const generatedId=/«r[0-9a-z]+»|_r_[0-9a-z]+_|:r[0-9a-z]+:|\bc\d+\b/g;
 export function stableIds(tree) {
   const seen=new Map();
-  const id=value=>value.split(/\s+/).map(token=>{
-    if(!seen.has(token)) seen.set(token,'id'+seen.size);
+  const id=value=>value.replace(generatedId,token=>{
+    if(!seen.has(token)) seen.set(token,'<id'+seen.size+'>');
     return seen.get(token);
-  }).join(' ');
+  });
   const walk=node=>{
     if(typeof node==='string' || !node) return node;
     if(Array.isArray(node)) return node.map(walk);
     if(node.tag) return {...node,attributes:Object.fromEntries(Object.entries(node.attributes).map(([k,v])=>
-      [k,idAttributes.includes(k)&&/[«»:_]|^s\d|^[a-z]\d/.test(v)?id(v):v])),children:node.children.map(walk)};
+      [k,idAttributes.includes(k)?id(v):v])),children:node.children.map(walk)};
     return Object.fromEntries(Object.entries(node).map(([k,v])=>[k,walk(v)]));
   };
   return walk(tree);

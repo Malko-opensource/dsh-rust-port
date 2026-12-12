@@ -6,6 +6,7 @@ mod renderer_startup;
 mod welcome_flow;
 mod welcome_window;
 mod host_stream;
+mod host_thread;
 mod schedule_history;
 mod native_session;
 mod native_upload;
@@ -50,6 +51,7 @@ mod update_signature;
 mod update_journal;
 mod update_schedule;
 mod update_channel;
+mod document_owner;
 mod file_actions;
 mod shell_caption;
 #[cfg(windows)]
@@ -218,20 +220,44 @@ fn workspace_display_title(title: Vec<u16>, localized_default: Vec<u16>) -> Vec<
     ported_runtime::default_workspace::f_workspaceDisplayTitle(&title, &localized_default).to_vec()
 }
 
+/// Workspace registry operations run one at a time in arrival order, like the
+/// original registry's operation chain. A turn may span several host jobs:
+/// the first workspace's Documents lookup runs between two of them, off the
+/// host thread, while other Host work goes on.
+#[derive(Default, Clone)]
+pub(crate) struct RegistryQueue(std::sync::Arc<tokio::sync::Mutex<()>>);
+
+impl RegistryQueue {
+    pub(crate) async fn turn(&self) -> tokio::sync::OwnedMutexGuard<()> {
+        self.0.clone().lock_owned().await
+    }
+}
+
 async fn registry<T: Send + 'static, E: From<String> + Send + 'static>(
     webview: Webview,
-    op: impl FnOnce(&backend::Host, &WorkspaceFile) -> Result<T, E> + Send + 'static,
+    op: impl FnOnce(&backend::HostUse, &WorkspaceFile) -> Result<T, E> + Send + 'static,
 ) -> Result<T, E> {
     if webview.label() != "main" {
         return Err(E::from("Unknown workspace window".to_string()));
     }
-    let host = backend::access(&webview)?;
-    host.workspace_services.clone()?;
-    let file = host.workspace_file.clone()?;
-    let services = host.clone();
-    host.blocking(move || op(&services, &file))
-        .await
-        .map_err(|e| E::from(e.to_string()))?
+    let queue = webview.state::<RegistryQueue>().inner().clone();
+    let _turn = queue.turn().await;
+    registry_in_turn(&webview, op).await
+}
+
+/// One registry step on the host thread; the caller holds the queue's turn.
+pub(crate) async fn registry_in_turn<T: Send + 'static, E: From<String> + Send + 'static>(
+    webview: &Webview,
+    op: impl FnOnce(&backend::HostUse, &WorkspaceFile) -> Result<T, E> + Send + 'static,
+) -> Result<T, E> {
+    let host = backend::access(webview)?;
+    host.run(move |host| {
+        host.workspace_services.clone()?;
+        let file = host.workspace_file.clone()?;
+        op(host, &file)
+    })
+    .await
+    .map_err(|e| E::from(e.to_string()))?
 }
 
 struct HistoryLease {
@@ -293,8 +319,8 @@ async fn session_history_page(
     }
     let host = backend::access(&webview)?;
     let handle = session_lease(&webview, lease, &host)?;
-    let projections = host.projection_registry.clone()?;
-    host.blocking(move || {
+    host.run(move |host| {
+        let projections = host.projection_registry.clone()?;
         #[derive(serde::Serialize)]
         struct WorkspacePage<'a> {
             #[serde(flatten)]
@@ -359,8 +385,8 @@ async fn session_history_tail(
     native_documents::trusted(&webview)?;
     let host = backend::access(&webview)?;
     let handle = session_lease(&webview, lease, &host)?;
-    let store = host.session_store.clone()?;
-    host.blocking(move || {
+    host.run(move |host| {
+        let store = host.session_store.clone()?;
         #[derive(serde::Serialize)]
         struct Tail<'a, O> {
             cursor: i64,
@@ -384,7 +410,7 @@ async fn session_turn_outline(webview: Webview, lease: u32) -> Result<String, St
     }
     let host = backend::access(&webview)?;
     let handle = session_lease(&webview, lease, &host)?;
-    host.blocking(move || {
+    host.run(move |_| {
         serde_json::to_string(handle.snapshot.turn_outline()).map_err(|e| e.to_string())
     })
     .await
@@ -463,17 +489,20 @@ async fn unarchive_workspace_session(webview: Webview, request: String) -> Resul
 }
 
 fn main_workspace_feed(
-    webview: &Webview,
-) -> Result<(backend::HostUse, std::sync::Arc<workspaces::WorkspaceFeed>), String> {
+    host: &backend::Host,
+) -> Result<std::sync::Arc<workspaces::WorkspaceFeed>, String> {
+    host.workspace_services.clone()?;
+    match host.workspace_file.clone()? {
+        WorkspaceFile::Observed(feed) => Ok(feed),
+        _ => Err("Workspace feed unavailable".into()),
+    }
+}
+
+fn main_workspace_host(webview: &Webview) -> Result<backend::HostUse, String> {
     if webview.label() != "main" {
         return Err("Unknown workspace window".into());
     }
-    let host = backend::access(webview)?;
-    host.workspace_services.clone()?;
-    match host.workspace_file.clone()? {
-        WorkspaceFile::Observed(feed) => Ok((host, feed)),
-        _ => Err("Workspace feed unavailable".into()),
-    }
+    backend::access(webview)
 }
 
 #[tauri::command]
@@ -482,10 +511,13 @@ async fn follow_workspaces(
     subscription: String,
     frames: tauri::ipc::Channel<String>,
 ) -> Result<String, String> {
-    let (host, feed) = main_workspace_feed(&webview)?;
-    let id = uuid::Uuid::parse_str(&subscription).map_err(|e| e.to_string())?;
-    let generation = feed.generation();
-    host.blocking(move || {
+    let host = main_workspace_host(&webview)?;
+    host.run(move |host| {
+        let feed = main_workspace_feed(host)?;
+        let id = uuid::Uuid::parse_str(&subscription).map_err(|e| e.to_string())?;
+        // Read on the host thread: a reset sent before this request has
+        // already advanced it, one sent after closes this subscription.
+        let generation = feed.generation();
         feed.follow(id, generation, move |frame| {
             frames.send(frame.to_owned()).is_ok()
         })
@@ -496,14 +528,18 @@ async fn follow_workspaces(
 
 #[tauri::command]
 async fn unfollow_workspaces(webview: Webview, subscription: String) -> Result<(), String> {
-    let (host, feed) = main_workspace_feed(&webview)?;
-    let id = uuid::Uuid::parse_str(&subscription).map_err(|e| e.to_string())?;
-    host.blocking(move || feed.cancel(id))
+    let host = main_workspace_host(&webview)?;
+    host.run(move |host| {
+        let feed = main_workspace_feed(host)?;
+        let id = uuid::Uuid::parse_str(&subscription).map_err(|e| e.to_string())?;
+        feed.cancel(id)
+    })
         .await
         .map_err(|e| e.to_string())?
 }
 
 fn reset_workspace_requests(window: &impl Manager<tauri::Wry>) {
+    document_owner::invalidate(window);
     renderer_startup::invalidate_document(window);
     if let Some(requests) = window.try_state::<native_documents::Requests>() {
         let histories = requests.reset();
@@ -520,10 +556,13 @@ fn reset_workspace_requests(window: &impl Manager<tauri::Wry>) {
         lookups.reset();
     }
     if let Ok(host) = backend::access(window) {
-        host.streams.reset();
-        if let Ok(WorkspaceFile::Observed(feed)) = &host.workspace_file {
-            feed.reset();
-        }
+        // Queued behind every Host request the old document sent.
+        host.post(|host| {
+            host.streams.reset();
+            if let Ok(WorkspaceFile::Observed(feed)) = &*host.workspace_file {
+                feed.reset();
+            }
+        });
     }
 }
 
@@ -626,6 +665,7 @@ fn initialize_desktop(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Er
     startup_recovery::set_home(app.handle(), &home);
     shell_tray::prepare_language(app.handle(), &old_data)?;
     app.manage(first_workspace::Lookups::default());
+    app.manage(RegistryQueue::default());
     let paths = backend::Paths {
         home, data: old_data.clone(), user_home: app.path().home_dir()?,
         resources: app.path().resource_dir()?,
@@ -670,6 +710,8 @@ fn main() {
         .manage(Picker::default())
         .manage(update_configuration::Prompt::default())
         .manage(update_channel::ChannelRequests::default())
+        .manage(document_owner::Lifetime::default())
+        .manage(file_actions::Transfers::default())
         .manage(update_feed::Checker::default())
         .manage(mandatory_policy::MandatoryPolicy::default())
         .manage(mandatory_update_window::Surface::default())
@@ -851,7 +893,7 @@ fn main() {
             #[cfg(target_os="macos")]
             tauri::RunEvent::Reopen { has_visible_windows:false, .. } => shell_window::activate(app),
             tauri::RunEvent::Exit => {
-                if let Err(error) = tauri::async_runtime::block_on(quit::stop(app)) {
+                if let Err(error) = quit::stop_and_wait(app) {
                     eprintln!("Desktop Host cleanup failed: {}", error.message_string());
                 }
             },

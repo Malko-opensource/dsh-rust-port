@@ -4,8 +4,9 @@ import css from "../ported/packages/client/ui-primitives/src/client/InlineEditor
 import { controlAutofocus, controlledEdit } from './control-dom.js';
 let { value, label, onChange, onSave, onCancel, className } = $props();
 let node = $state(null);
-// React useLayoutEffect([value]): $effect.pre runs before paint on every value change.
-$effect.pre(() => {
+// React useLayoutEffect([value]) runs after the new value is committed; $effect runs after this component's DOM
+// update and before paint, so the height fits the new text.
+$effect(() => {
   void value;
   const element = node;
   if (element === null) return;

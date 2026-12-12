@@ -36,8 +36,17 @@ pub fn encode_segment(raw: &[u16]) -> String {
 /// `sessionDir`: `<root>/session-<first 12 hex digits of sha256(sessionId)>`, joined with the
 /// host's `node:path` rules. The id hashes as UTF-8, lone surrogates as U+FFFD.
 pub fn session_dir(root: &[u16], session_id: &[u16]) -> Vec<u16> {
+    session_dir_in(crate::node_path::Flavor::host(), root, session_id)
+}
+
+/// [`session_dir`] joined with the given platform's `node:path` rules.
+pub fn session_dir_in(
+    flavor: crate::node_path::Flavor,
+    root: &[u16],
+    session_id: &[u16],
+) -> Vec<u16> {
     let digest = Sha256::digest(String::from_utf16_lossy(session_id).as_bytes());
     let hex: String = digest.iter().take(6).map(|b| format!("{b:02x}")).collect();
     let name: Vec<u16> = format!("session-{hex}").encode_utf16().collect();
-    crate::node_path::Flavor::host().join(&[root, &name])
+    flavor.join(&[root, &name])
 }

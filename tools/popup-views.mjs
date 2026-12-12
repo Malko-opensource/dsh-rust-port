@@ -32,14 +32,14 @@ export function popupViews(sources) {
       },
     } : {});
     const includes=(...lines)=>lines.forEach(l=>imports.add(l));
-    includes('import {nativeControlProps} from "./control-dom.js";');
+    includes('import {nativeControlProps,primaryClick} from "./control-dom.js";');
     if(name==='MenuRow') includes('import ForwardSlot from "../ForwardSlot.svelte";');
     for(const stmt of tree.statements.filter(ts.isImportDeclaration)) {
       const spec=stmt.moduleSpecifier.text;
       if(spec==='clsx')includes(raw(stmt));
       if(spec.endsWith('.module.css'))includes('import css from "../ported/'+popupDir+spec.slice(2)+'";');
     }
-    let extra='',snippets='',componentBody;
+    let extra='',extraBefore='',snippets='',componentBody;
     if(name==='Menu') {
       includes('import {untrack} from "svelte";','import {popupDomRef,popupRef,observeExternalAnchor} from "./popup-dom.svelte.js";',
         'import {useMenuSubmenu,usePointerGrace,menuHoverAllowed} from "../menu-hooks.svelte.js";',
@@ -87,6 +87,14 @@ export function popupViews(sources) {
         moduleLines.push(...['syncSpinner','pinSpinner'].map(n=>raw(namedFunction(tree,n))));
       }
       componentBody=popupBody({...fn,body:{statements:body.filter(s=>!ts.isIfStatement(s))}});
+      if(name==='ConnectionIndicator'){
+        // A binding named `state` turns `$state` into a store subscription: the prop is renamed locally, and the
+        // rendered copy starts from the prop without tracking it.
+        requirePopup(/^\{ state, /.test(props)&&componentBody.includes('$state.raw(state)'),'connection state prop');
+        props=props.replace(/^\{ state, /,'{ state: connection, ');
+        componentBody=componentBody.replace('$state.raw(state)','$state.raw(untrack(() => connection))').replace(/(?<![\w$.])state\b/g,'connection');
+        extraBefore='// The prop is renamed locally: a binding named `state` turns `$state` into a store subscription.\n';
+      }
     } else componentBody=popupBody(fn);
     let rendered=markup.render(returnValue(fn));
     for(const branch of [...body].filter(ts.isIfStatement).reverse()){
@@ -102,7 +110,7 @@ export function popupViews(sources) {
       }
     }
     output.set(primitive+name+'.svelte',(moduleLines.length?'<script module>\n'+moduleLines.join('\n')+'\n</script>\n':'')
-      +'<script>\n'+[...imports].join('\n')+'\nlet '+props+' = $props();\n'+componentBody+'\n'+extra+'\n</script>\n'
+      +'<script>\n'+[...imports].join('\n')+'\n'+extraBefore+'let '+props+' = $props();\n'+componentBody+'\n'+extra+'\n</script>\n'
       +renderValue+'\n'+snippets+rendered+'\n');
   }
   const decoration=namedFunction(row,'renderMenuDecoration');

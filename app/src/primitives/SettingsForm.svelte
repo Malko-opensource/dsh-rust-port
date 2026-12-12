@@ -25,6 +25,7 @@ export interface SettingsFormProps {
 }
 </script>
 <script lang="ts">
+import { primaryClick } from './control-dom.js';
 import { onDestroy } from 'svelte';
 import css from "../ported/packages/client/ui-primitives/src/client/settings-form/SettingsForm.module.css";
 import Content from './Content.svelte';
@@ -33,4 +34,4 @@ let { labels, state, onSave, onDiscard, children } = $props();
 onDestroy(() => { onDiscard(); });
 let blocked = $derived(!state.dirty || state.invalid || state.saving);
 </script>
-{#if !state.available}<p class={css.unavailable} role="status">{labels.unavailable}</p>{:else}<div class={css.form}>{#if !state.writable}<p class={css.readOnly} role="status">{labels.readOnly}</p>{/if}<Content node={children} /><div class={css.footer}>{#if state.failed}<p class={css.failed} role="status">{labels.saveFailed}</p>{/if}<button type="button" class={css.save} disabled={blocked} onclick={onSave}>{state.saving ? labels.saving : labels.save}</button></div></div>{/if}
+{#if !state.available}<p class={css.unavailable} role="status">{labels.unavailable}</p>{:else}<div class={css.form}>{#if !state.writable}<p class={css.readOnly} role="status">{labels.readOnly}</p>{/if}<Content node={children} /><div class={css.footer}>{#if state.failed}<p class={css.failed} role="status">{labels.saveFailed}</p>{/if}<button type="button" class={css.save} disabled={blocked} onclick={primaryClick(onSave)}>{state.saving ? labels.saving : labels.save}</button></div></div>{/if}

@@ -32,7 +32,7 @@ fn rgb(text: &str) -> Option<(u8, u8, u8)> {
     }
     let channel = |part: &str| -> Option<u8> {
         let value = match part.strip_suffix('%') {
-            Some(percent) => percent.parse::<f64>().ok()? * 2.55,
+            Some(percent) => percent.parse::<f64>().ok()? * 255.0 / 100.0,
             None => part.parse::<f64>().ok()?,
         };
         value

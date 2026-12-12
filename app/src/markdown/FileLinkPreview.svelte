@@ -1,7 +1,7 @@
 <script>
   import {onDestroy} from 'svelte';
   import {usePointerGrace} from '../menu-hooks.svelte.js';
-  import {createBodyPortal} from '../primitives/popup-dom.svelte.js';
+  import {createBodyPortal, ownerCapture, ownerForwarding} from '../primitives/popup-dom.svelte.js';
   import {overlayTopMargin} from '../ported/packages/client/ui-primitives/src/client/overlay-top-margin.ts';
   import css from '../ported/packages/client/ui-primitives/src/client/HoverCard.module.css';
 
@@ -109,11 +109,14 @@
 </script>
 
 <span bind:this={root} class={[css.root, css.inline]} role="presentation" onfocusin={focus} onfocusout={blur}
-  onpointerenter={enter} onpointerleave={leave} onpointerdowncapture={dismiss} onclickcapture={dismiss}>
+  onpointerenter={enter} onpointerleave={leave} onpointerdowncapture={dismiss} onclickcapture={ownerCapture(dismiss)}>
   {@render anchor()}
 </span>
 {#if open}
-  <span class={css.portal} role="presentation" use:toBody onpointerenter={enter} onpointerleave={leave}>
+  <!-- Portaled to <body>; as React's HoverCard portal (rendered inside its root span) its unstopped mouse events (click,
+       mousedown, contextmenu, ...) reach the owners of the link, e.g. a statistics row's toggle. -->
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <span class={css.portal} role="presentation" use:toBody onpointerenter={enter} onpointerleave={leave} {...ownerForwarding(() => root)}>
     {#if position}
       {@const {left, top, width, height} = position.bridge}
       <span class={css.bridge} data-hovercard-bridge aria-hidden="true"

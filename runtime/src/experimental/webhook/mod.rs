@@ -1,7 +1,10 @@
 //! Port of `@deepseek-ai/dsh-webhook` (`packages/experimental/webhook`): delivery validation,
-//! the rule registry and its kind routing, and Session request resolution. Running a rule and
-//! creating the Session (agent presets, workspace attach, permission preset, title, first
-//! user message, rollback) need the agent host; [`session_steps`] names that sequence.
+//! the rule runtime ([`WebhookRuntime`]: registration, kind routing, invocation of the rule
+//! callbacks, Session creation from their results through an injected [`SessionStarter`],
+//! abort-and-drain on disposal, and the invocation log lines), and Session request resolution
+//! with the default model taken from the starter. The Session creation steps themselves
+//! (agent presets, workspace attach, permission preset, title, first user message, rollback)
+//! belong to the host's [`SessionStarter`]; [`session_steps`] names that sequence.
 
 use serde_json::{Map, Value};
 
@@ -15,9 +18,21 @@ pub struct VerifiedWebhookDelivery {
     pub received_at: f64,
 }
 
+/// `text.trim() === ''` with ECMAScript's whitespace and line terminators.
 fn blank(text: &str) -> bool {
-    text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
-        .is_empty()
+    text.chars().all(|c| {
+        matches!(
+            c,
+            '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+                ..='\u{200a}'
+                    | '\u{2028}'
+                    | '\u{2029}'
+                    | '\u{202f}'
+                    | '\u{205f}'
+                    | '\u{3000}'
+                    | '\u{feff}'
+        )
+    })
 }
 
 fn lossless(value: &Value) -> bool {
@@ -56,13 +71,18 @@ pub fn check_delivery(delivery: &VerifiedWebhookDelivery) -> Result<(), String> 
 /// keeps ids and kinds in registration order.
 #[derive(Debug, Default)]
 pub struct WebhookRules {
-    rules: Vec<(String, String)>,
+    rules: Vec<(String, String, u64)>,
+    next: u64,
     closing: bool,
 }
 
+/// Names one registration of [`WebhookRules`]; disposing it never removes a later rule that reuses the id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RuleToken(u64);
+
 impl WebhookRules {
     /// `register(rule)`.
-    pub fn register(&mut self, id: &str, kind: &str) -> Result<(), String> {
+    pub fn register(&mut self, id: &str, kind: &str) -> Result<RuleToken, String> {
         if self.closing {
             return Err("webhook runtime is closing".into());
         }
@@ -74,16 +94,18 @@ impl WebhookRules {
                 "webhook rule \"{id}\" kind must be a non-empty string"
             ));
         }
-        if self.rules.iter().any(|(r, _)| r == id) {
+        if self.rules.iter().any(|(r, _, _)| r == id) {
             return Err(format!("webhook rule \"{id}\" is already registered"));
         }
-        self.rules.push((id.to_string(), kind.to_string()));
-        Ok(())
+        self.next += 1;
+        self.rules
+            .push((id.to_string(), kind.to_string(), self.next));
+        Ok(RuleToken(self.next))
     }
 
-    /// The disposer of a registration.
-    pub fn unregister(&mut self, id: &str) {
-        self.rules.retain(|(r, _)| r != id);
+    /// The disposer of one registration.
+    pub fn unregister(&mut self, token: RuleToken) {
+        self.rules.retain(|(_, _, t)| *t != token.0);
     }
 
     /// Service disposal.
@@ -101,8 +123,8 @@ impl WebhookRules {
         Ok(self
             .rules
             .iter()
-            .filter(|(_, kind)| *kind == delivery.kind)
-            .map(|(id, _)| id.clone())
+            .filter(|(_, kind, _)| *kind == delivery.kind)
+            .map(|(id, _, _)| id.clone())
             .collect())
     }
 }
@@ -119,14 +141,6 @@ pub fn invocation_label(delivery: &VerifiedWebhookDelivery, rule_id: &str) -> St
     )
 }
 
-/// The model of a Session request; `None` means the default model selection.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ModelSelection {
-    pub provider: String,
-    pub model: String,
-    pub max_tokens: Option<f64>,
-}
-
 /// `ResolvedWebhookSessionRequest`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedSessionRequest {
@@ -135,7 +149,9 @@ pub struct ResolvedSessionRequest {
     pub prompt: String,
     pub agent_preset: String,
     pub permission_preset: String,
-    pub model: Option<ModelSelection>,
+    /// The initial Agent options: the request's `model` (`provider`, `model`, optional `maxTokens`), or a copy of
+    /// the default model selection when the request names none.
+    pub agent_options: Value,
 }
 
 fn required(record: &Map<String, Value>, field: &str, prefix: &str) -> Result<String, String> {
@@ -147,10 +163,13 @@ fn required(record: &Map<String, Value>, field: &str, prefix: &str) -> Result<St
     }
 }
 
-/// `resolveRequest`: validate a rule's result. `is_absolute` is `path.isAbsolute` of the host.
+/// `resolveRequest`: validate a rule's result. `is_absolute` is `path.isAbsolute` of the host;
+/// `default_model` is `ctx.agentDefaultModel.currentSelection()`, read only when the request
+/// names no model.
 pub fn resolve_request(
     input: &Value,
     is_absolute: impl Fn(&str) -> bool,
+    default_model: &dyn Fn() -> Value,
 ) -> Result<ResolvedSessionRequest, String> {
     let Value::Object(record) = input else {
         return Err("webhook rule result must be null or a Session request object".into());
@@ -166,42 +185,44 @@ pub fn resolve_request(
     let prompt = required(record, "prompt", "")?;
     let agent_preset = required(record, "agentPreset", "")?;
     let permission_preset = required(record, "permissionPreset", "")?;
-    let model = match record.get("model") {
-        None => None,
-        Some(Value::Object(model)) => {
-            // `requiredString(modelRecord, 'provider')` names the field without the `model.` prefix.
-            let provider = required(model, "provider", "")?;
-            let model_id = required(model, "model", "")?;
-            let max_tokens =
+    let agent_options =
+        match record.get("model") {
+            None => match default_model() {
+                Value::Object(selection) => Value::Object(selection),
+                _ => Value::Object(Map::new()),
+            },
+            Some(Value::Object(model)) => {
+                // `requiredString(modelRecord, 'provider')` names the field without the `model.` prefix.
+                let provider = required(model, "provider", "")?;
+                let model_id = required(model, "model", "")?;
+                let mut options = Map::new();
+                options.insert("provider".into(), Value::String(provider));
+                options.insert("model".into(), Value::String(model_id));
                 match model.get("maxTokens") {
-                    None => None,
+                    None => {}
                     Some(Value::Number(n))
                         if n.as_f64().is_some_and(|f| {
                             f.trunc() == f && f > 0.0 && f <= 9_007_199_254_740_991.0
                         }) =>
                     {
-                        n.as_f64()
+                        options.insert("maxTokens".into(), Value::Number(n.clone()));
                     }
                     Some(_) => return Err(
                         "webhook Session request model.maxTokens must be a positive safe integer"
                             .into(),
                     ),
-                };
-            Some(ModelSelection {
-                provider,
-                model: model_id,
-                max_tokens,
-            })
-        }
-        Some(_) => return Err("webhook Session request model must be an object".into()),
-    };
+                }
+                Value::Object(options)
+            }
+            Some(_) => return Err("webhook Session request model must be an object".into()),
+        };
     Ok(ResolvedSessionRequest {
         workspace_path,
         title,
         prompt,
         agent_preset,
         permission_preset,
-        model,
+        agent_options,
     })
 }
 
@@ -219,6 +240,9 @@ pub fn session_steps() -> &'static [&'static str] {
         "on failure: detachSession if attached, then handle.dispose(), logging 'webhook: <subject> rollback failed: <chain>'",
     ]
 }
+
+mod runtime;
+pub use runtime::{AbortSignal, LogLevel, RuleDisposer, RuleRun, SessionStarter, WebhookRuntime};
 
 #[cfg(test)]
 mod tests;

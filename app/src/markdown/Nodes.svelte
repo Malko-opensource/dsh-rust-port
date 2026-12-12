@@ -9,7 +9,7 @@
   import Nodes from './Nodes.svelte';
   import Mounted from './Mounted.svelte';
   import {Fragment,shikiOutput,readControl,widgetNames,attributes,keyedChildren,voidTags,svgNamespace,mathNamespace} from './elements.svelte.js';
-  import {controlRef,controlAction,initialCheckboxDefault} from '../primitives/control-dom.js';
+  import {controlRef,controlAction,initialCheckboxDefault,primaryClick} from '../primitives/control-dom.js';
   import Tooltip from '../primitives/Tooltip.svelte';
   import StateDot from '../primitives/StateDot.svelte';
   import JsonBlock from '../primitives/JsonBlock.svelte';
@@ -89,7 +89,7 @@
       {#if props.keepContentWhenOpen || !props.open}<Nodes node={props.collapsedContent}/>{/if}
     {/snippet}
     {#if props.expandable}
-      <button type="button" data-disclosure-row aria-expanded={props.open} onclick={props.onToggle}
+      <button type="button" data-disclosure-row aria-expanded={props.open} onclick={primaryClick(props.onToggle)}
         onkeydown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();props.onToggle();}}}>
         {@render heading()}
       </button>

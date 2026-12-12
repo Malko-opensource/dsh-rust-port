@@ -21,6 +21,47 @@ pub struct FrameForwardingConfig {
     pub max_queued_events: u32,
 }
 
+impl FrameForwardingConfig {
+    /// The ranges of `Config` (`src/config.ts`), checked before the Host service starts.
+    ///
+    /// # Errors
+    /// The first field outside its range, as `<field> must be ...`.
+    pub fn validate(&self) -> Result<(), String> {
+        let ranges: [(&str, u64, u64, u64); 4] = [
+            ("maxFrames", u64::from(self.max_frames), 3, 16),
+            (
+                "requestTimeoutMs",
+                self.request_timeout_ms,
+                1,
+                2_147_483_646,
+            ),
+            (
+                "maxPendingRequests",
+                u64::from(self.max_pending_requests),
+                1,
+                65_536,
+            ),
+            (
+                "maxQueuedEvents",
+                u64::from(self.max_queued_events),
+                1,
+                4096,
+            ),
+        ];
+        for (name, value, min, max) in ranges {
+            if value < min || value > max {
+                return Err(format!("{name} must be between {min} and {max}"));
+            }
+        }
+        if let MaxBytes::Bytes(bytes) = self.max_bytes {
+            if bytes < 4096 {
+                return Err("maxBytes must be auto or at least 4096".into());
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Default for FrameForwardingConfig {
     fn default() -> Self {
         Self {
@@ -70,5 +111,49 @@ mod tests {
         );
         assert_eq!(window_budget(MaxBytes::Auto, 1001.0), 1001.0);
         assert_eq!(presentation_timeout_ms(60_000), 30_000);
+    }
+
+    #[test]
+    fn validates_the_schema_ranges() {
+        assert_eq!(FrameForwardingConfig::default().validate(), Ok(()));
+        for (config, message) in [
+            (
+                FrameForwardingConfig {
+                    max_frames: 2,
+                    ..Default::default()
+                },
+                "maxFrames must be between 3 and 16",
+            ),
+            (
+                FrameForwardingConfig {
+                    request_timeout_ms: 0,
+                    ..Default::default()
+                },
+                "requestTimeoutMs must be between 1 and 2147483646",
+            ),
+            (
+                FrameForwardingConfig {
+                    max_pending_requests: 65_537,
+                    ..Default::default()
+                },
+                "maxPendingRequests must be between 1 and 65536",
+            ),
+            (
+                FrameForwardingConfig {
+                    max_queued_events: 0,
+                    ..Default::default()
+                },
+                "maxQueuedEvents must be between 1 and 4096",
+            ),
+            (
+                FrameForwardingConfig {
+                    max_bytes: MaxBytes::Bytes(4095),
+                    ..Default::default()
+                },
+                "maxBytes must be auto or at least 4096",
+            ),
+        ] {
+            assert_eq!(config.validate().unwrap_err(), message);
+        }
     }
 }

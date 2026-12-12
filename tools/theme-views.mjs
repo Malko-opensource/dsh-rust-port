@@ -77,6 +77,7 @@ function component(name,tree) {
   }
   const script = popupBody({...fn,body:{statements}},{selectors:['useStore']});
   const view = markup.render(ret.expression);
+  if (markup.helpers.has('primaryClick')) imports.push('import {primaryClick} from "../primitives/control-dom.js";');
   return '<script>\n'+imports.join('\n')+'\n'+[...partImports,...local].join('\n')+'\nlet '+raw(fn.parameters[0].name)+' = $props();\n'
     +script+'\n</script>\n'+snippets.join('\n')+'\n'+view+'\n';
 }

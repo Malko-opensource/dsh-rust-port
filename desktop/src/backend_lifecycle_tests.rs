@@ -28,6 +28,8 @@ impl Fixture {
         let attempts = paths.clone();
         let selection = prepared.clone();
         let trace = phases.clone();
+        let thread = HostThread::start("dsh-host-test").unwrap();
+        let attempt_thread = thread.clone();
         let controller = Controller::new(
             tokio::runtime::Handle::current(),
             move |fail: FailureCallback| {
@@ -41,6 +43,7 @@ impl Fixture {
                     attempts.clone(),
                     profile,
                     fail,
+                    attempt_thread.clone(),
                 )))
             },
             move |state| trace.lock().unwrap().push(state.phase()),
@@ -50,6 +53,7 @@ impl Fixture {
             paths,
             prepared,
             shell: Mutex::new(None),
+            thread,
         };
         Self {
             _directory: directory,
@@ -169,7 +173,7 @@ async fn only_an_uncaught_blocking_host_failure_revokes_the_ready_attempt() {
 #[cfg_attr(not(windows), ignore = "Windows native Host comparison")]
 async fn quit_inspection_belongs_to_the_published_host_generation() {
     let f = Fixture::new();
-    let inspector = || f.access().map(|host| host.quit_inspection.clone());
+    let inspector = || f.access().map(HostUse::detach);
     assert!(crate::quit::inspection(inspector()).await.is_none());
 
     let starting = f.owner.start();
@@ -187,13 +191,17 @@ async fn quit_inspection_belongs_to_the_published_host_generation() {
     assert!(inspector().is_none());
     stopping.await.unwrap();
     assert_eq!(
-        previous.inspect().await.unwrap_err(),
+        previous
+            .spawn(|host| async move { host.quit_inspection.inspect().await })
+            .await
+            .unwrap()
+            .unwrap_err(),
         "desktop quit: Host is stopping"
     );
 
     f.owner.start().await.unwrap();
     let current = inspector().unwrap();
-    assert!(!Arc::ptr_eq(&previous, &current));
+    assert!(!Arc::ptr_eq(&previous.host, &current.host));
     assert_eq!(
         crate::quit::decision_row(crate::quit::inspection(Some(current)).await),
         1
@@ -219,4 +227,109 @@ async fn invalid_existing_profile_manifest_is_a_host_fatal_with_recovery_detail(
     assert!(f.access().is_none());
     assert_eq!(*f.phases.lock().unwrap(), ["starting", "error"]);
     f.owner.close().await.unwrap();
+}
+
+/// Thread policy: Host requests and Host teardown run on the host thread, in
+/// the original desktop-host's shutdown order, and the backend waits for the
+/// host thread's exit.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn host_requests_and_teardown_run_on_the_host_thread_in_shutdown_order() {
+    let f = Fixture::new();
+    f.owner.start().await.unwrap();
+    let host = f.access().unwrap();
+
+    // Off the host thread, Host state is refused (debug assertion).
+    let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        host.streams.generation()
+    }));
+    assert!(refused.is_err(), "Host state was reachable off the host thread");
+
+    // Round trips through the host thread keep the command contracts.
+    let on_host = host
+        .run(|host| {
+            let _ = host.streams.generation();
+            crate::host_thread::policy::is_host_thread()
+        })
+        .await
+        .unwrap();
+    assert!(on_host);
+    let id = uuid::Uuid::new_v4();
+    // host_stream_close: closing an unknown stream is not an error.
+    assert_eq!(host.run(move |host| host.streams.close(id)).await.unwrap(), Ok(()));
+    // host_stream_next: a closed stream answers with the same error.
+    let pulled = host
+        .clone()
+        .detach()
+        .spawn(move |host| async move { host.streams.next(id).await })
+        .await
+        .unwrap();
+    assert_eq!(pulled, Err("Host stream was closed".to_owned()));
+    // An uncaught panic in a host request still revokes the ready attempt
+    // only for `run`, never for a spawned task.
+    let spawned = host
+        .spawn(|_| async { panic!("host task failure") })
+        .await
+        .map(|()| ())
+        .unwrap_err();
+    assert_eq!(spawned, HostJobError::Panicked("host task failure".into()));
+    assert!(f.access().is_some());
+
+    let native = f.owner.controller.host().unwrap();
+    drop(host);
+    f.owner.close().await.unwrap();
+    let trace = native.trace.lock().unwrap().clone();
+    let steps: Vec<_> = trace.iter().map(|(step, _)| *step).collect();
+    assert_eq!(
+        steps,
+        [
+            "quit_inspection.dispose",
+            "schedule_driver.dispose",
+            "streams.retire",
+            "uploads.close",
+            "renderer.reset",
+            "office_preview.dispose",
+            "admission.drain",
+            "model_updates.close",
+            "agents.close",
+            "local_jobs.dispose",
+            "schedule.close",
+            "sessions.close",
+            "renderer.reset",
+        ]
+    );
+    assert!(trace.iter().all(|(_, on_host)| *on_host), "{trace:?}");
+    assert!(f.owner.thread.has_exited());
+    // A request after close is refused, not run off the thread.
+    assert!(f.access().is_none());
+}
+
+/// RunEvent::Exit: the UI thread waits for teardown and pumps nothing, while
+/// teardown drains every admission. A welcome request that was waiting on a
+/// UI-thread round trip must not hold its admission there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn exit_teardown_does_not_wait_for_an_admission_parked_on_the_ui_thread() {
+    let f = Fixture::new();
+    f.owner.start().await.unwrap();
+    let admission = f.access().unwrap();
+    // The UI thread's queue: nobody pumps it while Exit waits.
+    let (ui, parked) = std::sync::mpsc::channel::<Box<dyn FnOnce() + Send>>();
+    let (posted, on_ui) = tokio::sync::oneshot::channel();
+    let round_trip = tokio::spawn(ui_round_trip(
+        Some(admission),
+        move |job| {
+            let sent = ui.send(job).map_err(|error| error.to_string());
+            let _ = posted.send(());
+            sent
+        },
+        || Ok(7),
+    ));
+    on_ui.await.unwrap();
+    // Exit: the Host closes while the round trip is parked on the UI thread.
+    tokio::time::timeout(Duration::from_secs(10), f.owner.close())
+        .await
+        .expect("teardown waited for an admission parked on the UI thread")
+        .unwrap();
+    // The UI thread runs again only after Exit's wait returns.
+    parked.recv().unwrap()();
+    assert_eq!(round_trip.await.unwrap(), Ok(7));
 }

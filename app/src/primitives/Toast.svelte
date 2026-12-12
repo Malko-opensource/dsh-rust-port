@@ -3,7 +3,7 @@ const HOLD_MS = 3000;
 const FADE_MS = 1000;
 </script>
 <script>
-import {nativeControlProps} from "./control-dom.js";
+import {nativeControlProps,primaryClick} from "./control-dom.js";
 import css from "../ported/packages/client/ui-primitives/src/client/Toast.module.css";
 import {untrack} from "svelte";
 import {popupRef,createBodyPortal} from "./popup-dom.svelte.js";
@@ -35,4 +35,4 @@ const bodyPortal=createBodyPortal();
 <div class={css.toast} role={"alert"} style={nativeControlProps({style:{
             ...left === null ? {} : { left },
             '--dsh-toast-hold': `${String(holdMs)}ms`,
-        }}).style} use:bodyPortal>{#if tone === 'success'}<span class={`${css.icon} ${css.success}`} aria-hidden={true}><IconCheckCircleOutlineRegular></IconCheckCircleOutlineRegular></span>{:else}{#if icon !== undefined}<span class={css.icon} aria-hidden={true}>{@render renderValue(icon)}</span>{/if}{/if}<span class={css.text}>{@render renderValue(text)}{#each (actions ?? []) as action (action.label)}{@render renderValue(action.prefix)}<button type={"button"} class={css.action} onclick={action.onClick}>{@render renderValue(action.label)}</button>{/each}</span></div>
+        }}).style} use:bodyPortal>{#if tone === 'success'}<span class={`${css.icon} ${css.success}`} aria-hidden={true}><IconCheckCircleOutlineRegular></IconCheckCircleOutlineRegular></span>{:else}{#if icon !== undefined}<span class={css.icon} aria-hidden={true}>{@render renderValue(icon)}</span>{/if}{/if}<span class={css.text}>{@render renderValue(text)}{#each (actions ?? []) as action (action.label)}{@render renderValue(action.prefix)}<button type={"button"} class={css.action} onclick={primaryClick(action.onClick)}>{@render renderValue(action.label)}</button>{/each}</span></div>

@@ -29,30 +29,16 @@ pub use presentation::{
     format_image_read_output, image_ref_from_value, presentation_meta, render, CallCard,
 };
 
-fn basename(path: &WireText) -> &[u16] {
-    let text = &path.0;
-    let start = if text.get(1) == Some(&58) && matches!(text[0],65..=90|97..=122) {
-        2
-    } else {
-        0
-    };
-    text[start..]
-        .rsplit(|&c| c == 47 || c == 92)
-        .find(|s| !s.is_empty())
-        .unwrap_or(&[])
+/// `path.basename` in the host flavor (`path.win32` only on Windows).
+fn basename(path: &WireText) -> WireText {
+    crate::native_path_ops::basename(crate::native_path_ops::Flavor::host(), path, None)
 }
+/// `extname(filePath).toLowerCase()` with the host-flavored `node:path`.
 fn extension(path: &WireText) -> WireText {
-    let base = basename(path);
-    let Some(dot) = base
-        .iter()
-        .rposition(|&c| c == 46)
-        .filter(|&i| i != 0 && base != [46, 46])
-    else {
-        return WireText(Vec::new());
-    };
+    let ext = crate::native_path_ops::extname(crate::native_path_ops::Flavor::host(), path);
     let mut out = Vec::new();
     let mut run = String::new();
-    for cp in char::decode_utf16(base[dot..].iter().copied()) {
+    for cp in char::decode_utf16(ext.0.iter().copied()) {
         match cp {
             Ok(c) => run.push(c),
             Err(e) => {
@@ -263,7 +249,7 @@ impl ImageReadTool {
                 media
             }
         };
-        let name = WireText(basename(&target.f_displayPath).to_vec());
+        let name = basename(&target.f_displayPath);
         let stored = match store.save_image(bytes, media, name).await {
             Ok(r) => r,
             Err(SaveError::Other(e)) => return Err(Failure::Host(HostError::Other(e))),
@@ -290,5 +276,33 @@ impl ImageReadTool {
     }
     pub fn presentation_meta<'a>(&self, value: &'a Output) -> presentation::PathMeta<'a> {
         presentation_meta(value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{basename, extension};
+    use crate::wire::WireText;
+
+    fn wire(text: &str) -> WireText {
+        WireText(text.encode_utf16().collect())
+    }
+
+    /// read-image.ts takes `basename` and `extname` from the host's
+    /// `node:path`: a backslash is part of a POSIX file name.
+    #[test]
+    fn path_parts_follow_the_host_flavor() {
+        let ext = |p: &str| String::from_utf16(&extension(&wire(p)).0).unwrap();
+        let base = |p: &str| String::from_utf16(&basename(&wire(p)).0).unwrap();
+        assert_eq!(ext("/a/Photo.PNG"), ".png");
+        assert_eq!(ext("/a/.png"), "");
+        if cfg!(windows) {
+            assert_eq!(ext("photo.png\\copy"), "");
+            assert_eq!(base("C:\\x\\photo.PNG"), "photo.PNG");
+        } else {
+            assert_eq!(ext("photo.png\\copy"), ".png\\copy");
+            assert_eq!(base("C:\\x\\photo.PNG"), "C:\\x\\photo.PNG");
+            assert_eq!(base("/x/photo.PNG"), "photo.PNG");
+        }
     }
 }

@@ -80,10 +80,11 @@ test('every routed implementation still holds in the current port sources',()=>{
   assert.deepEqual(broken,[]);
 });
 
-test('checklist: every original IPC channel has a port implementation',()=>{
+test('checklist: every original IPC channel has a complete port implementation',()=>{
   const index=portIndex();
-  const missing=committed().channels.map(c=>c.channel).filter(c=>portStatus(ROUTES[c],index).status==='missing');
-  assert.deepEqual(missing,[],`unported channels: ${missing.join(', ')}`);
+  const open=committed().channels.map(c=>[c.channel,portStatus(ROUTES[c.channel],index).status])
+    .filter(([,status])=>status!=='implemented'&&status!=='replaced').map(([c,status])=>`${c} (${status})`);
+  assert.deepEqual(open,[],`unported or partial channels: ${open.join(', ')}`);
 });
 
 test('checklist: main.ts remaining scope is wired into product callers',()=>{

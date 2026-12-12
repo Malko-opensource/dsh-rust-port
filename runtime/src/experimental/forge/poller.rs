@@ -555,6 +555,13 @@ impl Poller {
     /// The next provider call of `job`, or `None` once every part was read.
     pub fn next_part(&mut self, job: &mut FetchJob, now: f64) -> Option<PartRead> {
         while job.next < job.parts.len() {
+            // `fetch` stops at a registration other than the one it started with: a withdrawn or replaced
+            // provider's remaining parts are never claimed (its withdrawal settled their watches).
+            let current = self.providers.get(&job.forge).map(|r| r.generation);
+            if current != job.generation {
+                job.next = job.parts.len();
+                return None;
+            }
             let part = job.parts[job.next].clone();
             job.next += 1;
             let claimed = self.claim(&part, job.level, now);

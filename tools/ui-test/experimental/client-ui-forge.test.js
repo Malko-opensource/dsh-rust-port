@@ -22,7 +22,11 @@ afterEach(()=>{vi.useRealTimers();document.body.replaceChildren();});
 
 async function compare(name,file,props,steps,options) {
   const [expected,actual]=await both(await original('src/client/'+file,name),await port(name),props,steps,options);
-  expect(expected[0].root.length+expected[0].portals.length,'original rendered nothing').toBeGreaterThanOrEqual(0);
+  // A case that expects the original to render nothing says so; every other case must render something, at some step,
+  // so the comparison has content.
+  const size=Math.max(...expected.map(record=>record.root.length+record.portals.length));
+  if(options?.empty) expect(size,'original rendered something').toBe(0);
+  else expect(size,'original rendered nothing at any step').toBeGreaterThan(0);
   expect(actual).toEqual(expected);
   return expected;
 }

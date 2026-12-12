@@ -12,7 +12,7 @@ function pinSpinner(element) {
 }
 </script>
 <script>
-import {nativeControlProps} from "./control-dom.js";
+import {nativeControlProps,primaryClick} from "./control-dom.js";
 import clsx from 'clsx';
 import css from "../ported/packages/client/ui-primitives/src/client/StateDot.module.css";
 import {controlRef} from "./control-dom.js";

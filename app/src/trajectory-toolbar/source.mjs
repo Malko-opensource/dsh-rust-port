@@ -79,7 +79,9 @@ export function trajectoryToolbarFiles(source) {
   check(controls === 1 && [...markup.imports].join() === 'IconSearchOutlineRegular', 'control ownership');
   const sourceProps = raw(component.parameters[0].name);
   const svelte = '<script>\n  import {flushSync} from "svelte";\n  import {IconSearchOutlineRegular} from "' + icons +
-    '";\n  import css from "' + css + '";\n  let ' + sourceProps + ' = $props();\n' +
+    '";\n  import css from "' + css + '";\n' +
+    (markup.helpers.has('primaryClick') || native.helpers.has('primaryClick') ? '  import {primaryClick} from "../primitives/control-dom.js";\n' : '') +
+    '  let ' + sourceProps + ' = $props();\n' +
     '  function controlledInput(read, notify) {\n' +
     '    function change(event) {\n      const field = event.currentTarget;\n      if (field.value === read()) return;\n' +
     '      try { notify(event); } finally {\n        flushSync();\n        const current = read();\n        if (field.value !== current) field.value = current;\n      }\n' +

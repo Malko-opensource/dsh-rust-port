@@ -7,6 +7,10 @@ import {en} from '../../../app/src/client-modules/packages/experimental/client-u
 import SidechatTab from '../../../app/src/experimental/client-ui-sidechat/SidechatTab.svelte';
 import SidechatTitle from '../../../app/src/experimental/client-ui-sidechat/SidechatTitle.svelte';
 import SidechatToast from '../../../app/src/experimental/client-ui-sidechat/SidechatToast.svelte';
+import SessionProbe from './sidechat-session-probe.svelte';
+import ChildProbe from './sidechat-child-probe.svelte';
+import {boundRenderSlot} from '../../../app/src/slot-dispatch.js';
+import {slotEnvironment} from '../../../app/src/slot-elements.js';
 import {SidechatControl} from '../../../app/src/experimental/client-ui-sidechat/control.js';
 
 const t=translator(en);
@@ -18,6 +22,42 @@ for(const status of ['loading','failed']) it(`SidechatTab ${status} feedback`,as
   const [expected,actual]=await both(original.SidechatTab,SidechatTab,props);
   expect(actual).toEqual(expected);
   expect(expected[0].root[0].children[0].attributes.role).toBe(status==='failed'?'alert':'status');
+});
+
+// Positive path: a live resource binds the retained child session around the embedded conversation slot.
+it('SidechatTab binds a live child session around the sidechat.conversation slot',async()=>{
+  const reference={id:'child'};
+  const sessions={React:[],Svelte:[]};
+  const props=(framework,log,React)=>{
+    const base={t,useTabInfo:()=>({tab:{contentId:'resource'}}),useResource:()=>({status:'live',value:reference})};
+    if(framework==='react') return {...base,
+      SessionProvider:({session,children})=>{sessions.React.push(session);return React.createElement('section',{'data-session':session.id},children);},
+      renderSlot:(name,owner)=>{log.push(['renderSlot',name,owner]);// The original slot renderer's occupant anchor (ui-renderer scoped-slots.tsx), as the product outlet emits it.
+        return React.createElement('div',{'data-plugin':'test-occupant','data-slot':name,style:{display:'contents'}},
+          React.createElement('b',null,'Child conversation'));}};
+    const fixture=slotFixture();
+    const render=boundRenderSlot(fixture.host,fixture.entry);
+    return {...base,
+      SessionProvider:(anchor,p)=>SessionProbe(anchor,{...p,onSession:session=>sessions.Svelte.push(session)}),
+      renderSlot:(name,owner,opts)=>{log.push(['renderSlot',name,owner]);return render(name,owner,opts);}};
+  };
+  let fixture;
+  function slotFixture(){
+    const specs=new Map([['sidechat.conversation',{kind:'single',scope:'session'}]]);
+    const occupant={module:'test-occupant',options:{id:'occupant'},component:ChildProbe};
+    const standard={props:{},hooks:{},keyedHooks:{}};
+    const host={root:{getSnapshot:()=>standard,subscribe:()=>()=>{}},storeOf:()=>undefined,specOf:key=>specs.get(key),
+      getVersion:()=>0,isLive:()=>true,entriesOf:()=>[occupant],entriesOfSlot:()=>[occupant],subscribe:()=>()=>{}};
+    return fixture={host,binding:{...standard,key:'sidechat-session'},
+      entry:{module:'@deepseek-ai/dsh-client-ui-sidechat',children:{'sidechat.conversation':{kind:'single',scope:'session'}}}};
+  }
+  const [expected,actual]=await both(original.SidechatTab,SidechatTab,props,[],
+    {svelte:{context:()=>new Map([[slotEnvironment,{host:fixture.host,binding:fixture.binding}]])}});
+  expect(actual).toEqual(expected);
+  expect(JSON.stringify(expected[0].root)).toContain('Child conversation');
+  expect(expected[0].log).toEqual([['renderSlot','sidechat.conversation',{}]]);
+  expect(sessions.React.at(-1)).toBe(reference);
+  expect(sessions.Svelte.at(-1)).toBe(reference);
 });
 
 for(const [address,byId] of [['dsh-resource://sidechat/session/child',{child:{displayTitle:'Live title'}}],

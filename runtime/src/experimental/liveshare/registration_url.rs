@@ -21,7 +21,7 @@ pub fn registration_url(spec: &Value) -> Result<url::Url, String> {
     // http(s) → ws(s) stays inside the special schemes, which `set_scheme` permits.
     let _ = url.set_scheme(scheme);
     let mut pairs: Vec<(String, String)> = Vec::new();
-    let mut set = |pairs: &mut Vec<(String, String)>, key: &str, value: &str| {
+    let set = |pairs: &mut Vec<(String, String)>, key: &str, value: &str| {
         pairs.retain(|(k, _)| k != key);
         pairs.push((key.to_owned(), value.to_owned()));
     };

@@ -27,10 +27,14 @@ pub fn list_models(provider: &str) -> Value {
     json!([{ "provider": provider, "id": MOCK_MODEL, "name": "Mock model", "inputModalities": ["text"] }])
 }
 
-/// `stream(options)`: the four chunks, or `Err` when the signal already aborted.
-pub fn stream(reply: &str, aborted: bool) -> Result<Vec<Value>, String> {
-    if aborted {
-        return Err("AbortError: This operation was aborted".into());
+/// The reason of `AbortController.abort()` without an argument: a `DOMException` named `AbortError`.
+pub const DEFAULT_ABORT_REASON: &str = "AbortError: This operation was aborted";
+
+/// `stream(options)`: the four chunks, or, when the signal already aborted, its reason unchanged
+/// (`signal.throwIfAborted()` throws `signal.reason`; [`DEFAULT_ABORT_REASON`] for a bare abort).
+pub fn stream(reply: &str, abort_reason: Option<&str>) -> Result<Vec<Value>, String> {
+    if let Some(reason) = abort_reason {
+        return Err(reason.to_string());
     }
     Ok(vec![
         json!({ "type": "block-start", "index": 0, "blockType": "text" }),
@@ -56,7 +60,7 @@ mod tests {
             json!([{ "provider": "mock", "id": "mock", "name": "Mock model", "inputModalities": ["text"] }])
         );
         assert_eq!(
-            stream("Configured reply.", false).unwrap(),
+            stream("Configured reply.", None).unwrap(),
             vec![
                 json!({ "type": "block-start", "index": 0, "blockType": "text" }),
                 json!({ "type": "text-delta", "index": 0, "text": "Configured reply." }),
@@ -65,9 +69,21 @@ mod tests {
             ]
         );
         assert_eq!(
-            stream(DEFAULT_REPLY, false).unwrap()[1]["text"],
+            stream(DEFAULT_REPLY, None).unwrap()[1]["text"],
             "This is a mock model reply."
         );
         assert!(check_reply("").is_err());
+    }
+
+    #[test]
+    fn rethrows_the_abort_reason_of_the_signal() {
+        assert_eq!(
+            stream("x", Some("Error: caller left")).unwrap_err(),
+            "Error: caller left"
+        );
+        assert_eq!(
+            stream("x", Some(DEFAULT_ABORT_REASON)).unwrap_err(),
+            "AbortError: This operation was aborted"
+        );
     }
 }

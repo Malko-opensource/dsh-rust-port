@@ -2,7 +2,7 @@
 //! decision of what a forked child may do.
 
 use super::shared_tools::{shared_tool_names, SharedToolTier};
-use crate::experimental::liveshare_protocol::js_date::date_parse;
+use crate::experimental::liveshare_protocol::js_date::{date_parse_in, host_zone};
 
 /// Tier a share was created with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,10 +155,16 @@ pub fn decide_fork(
     }
 }
 
-/// Whether a share's deadline has passed; an unreadable deadline never expires.
+/// Whether a share's deadline has passed (`Date.parse(expiresAt) <= now`); a deadline `Date.parse`
+/// reads as `NaN` never expires. Local times use the host time zone.
 pub fn is_expired(expires_at: Option<&str>, now: f64) -> bool {
+    is_expired_in(expires_at, now, &host_zone())
+}
+
+/// [`is_expired`] with local deadlines read in `zone`.
+pub fn is_expired_in(expires_at: Option<&str>, now: f64, zone: &jiff::tz::TimeZone) -> bool {
     expires_at
-        .and_then(date_parse)
+        .and_then(|text| date_parse_in(text, zone))
         .is_some_and(|parsed| parsed <= now)
 }
 

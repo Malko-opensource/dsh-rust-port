@@ -32,6 +32,22 @@ struct Section {
 
 pub struct Presentation(Vec<Section>);
 
+impl Presentation {
+    /// A presentation of already rendered sections (name, order, trimmed text).
+    pub(crate) fn from_sections(sections: impl IntoIterator<Item = (String, f64, String)>) -> Self {
+        Self(
+            sections
+                .into_iter()
+                .map(|(name, order, text)| Section {
+                    name: name.as_str().into(),
+                    order,
+                    text: text.as_str().into(),
+                })
+                .collect(),
+        )
+    }
+}
+
 fn interpolate(text: &str, name: &str, selection: &T_LlmCallConfig) -> Result<WireText, String> {
     let mut result = Vec::new();
     let mut remaining = text;
@@ -148,7 +164,7 @@ pub(crate) struct Committed {
     needs_rebuild: bool,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Serialize)]
 #[serde(tag = "state", rename_all = "lowercase")]
 enum SectionState {
     Active {
@@ -157,11 +173,40 @@ enum SectionState {
         #[serde(rename = "contentIndex")]
         content_index: usize,
         #[serde(rename = "noticeIndex", skip_serializing_if = "Option::is_none")]
-        notice_index: Option<[usize; 1]>,
+        notice_index: Option<Vec<usize>>,
     },
     Retired {
         name: WireText,
     },
+}
+
+// Internally tagged enums buffer their input, and `WireText` reads a
+// `RawValue`, which cannot come from a buffer: read a flat record instead.
+impl<'de> Deserialize<'de> for SectionState {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        #[derive(Deserialize)]
+        struct Flat {
+            state: String,
+            name: WireText,
+            order: Option<f64>,
+            #[serde(rename = "contentIndex")]
+            content_index: Option<usize>,
+            #[serde(rename = "noticeIndex")]
+            notice_index: Option<Vec<usize>>,
+        }
+        let flat = Flat::deserialize(deserializer)?;
+        match flat.state.as_str() {
+            "active" => Ok(Self::Active {
+                name: flat.name,
+                order: flat.order.ok_or_else(|| D::Error::missing_field("order"))?,
+                content_index: flat.content_index.ok_or_else(|| D::Error::missing_field("contentIndex"))?,
+                notice_index: flat.notice_index,
+            }),
+            "retired" => Ok(Self::Retired { name: flat.name }),
+            other => Err(D::Error::unknown_variant(other, &["active", "retired"])),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -359,7 +404,7 @@ impl Parts {
     }
 
     fn section(&mut self, section: &Section, notice: Option<WireText>) {
-        let notice_index = notice.map(|notice| [self.text(notice)]);
+        let notice_index = notice.map(|notice| vec![self.text(notice)]);
         let content_index = self.text(section.text.clone());
         self.sections.push(SectionState::Active {
             name: section.name.clone(),

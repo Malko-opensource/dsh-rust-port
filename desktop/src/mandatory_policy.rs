@@ -506,14 +506,14 @@ pub(crate) async fn check(app: &AppHandle) {
     }
 }
 
-pub(crate) async fn dispose(app: &AppHandle) {
+/// Withdraw and abort the policy task, returning it for the caller to await
+/// (quit's cleanup awaits it after the window steps).
+pub(crate) fn abort(app: &AppHandle) -> Option<tauri::async_runtime::JoinHandle<()>> {
     let owner = app
         .try_state::<MandatoryPolicy>()
-        .and_then(|state| state.owner.lock().unwrap().take());
-    if let Some(owner) = owner {
-        owner.task.abort();
-        let _ = owner.task.await;
-    }
+        .and_then(|state| state.owner.lock().unwrap().take())?;
+    owner.task.abort();
+    Some(owner.task)
 }
 
 #[cfg(test)]

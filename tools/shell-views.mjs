@@ -174,6 +174,7 @@ function compileView(tree,path,fn,env) {
   const stylesheet=tree.statements.find(n=>ts.isImportDeclaration(n)&&n.moduleSpecifier.text.endsWith('.css'));
   if(stylesheet)from('css','../ported/'+path.slice(0,path.lastIndexOf('/')+1)+stylesheet.moduleSpecifier.text.slice(2));
   for(const tag of convert.imports)scriptImports.add(importsFor(tag));
+  if(convert.helpers.has('primaryClick'))from('{primaryClick}','../primitives/control-dom.js');
   const letProps='let '+args+'=$props();';
   return (helpers.length?'<script module>\n'+helpers.join('\n')+'\n</script>\n':'')
     +'<script>\n'+[...scriptImports,letProps,script,portalSetup].join('\n')+'\n</script>\n'

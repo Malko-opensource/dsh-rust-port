@@ -1,7 +1,7 @@
 <script>
   import { WorkspaceSessionProjections } from './workspace-session-projections.js';
   import {selectSessionDirectory} from './client-modules/packages/api/session-controller/src/client/sessions/directories.js';
-  import SessionTranscript from './SessionTranscript.svelte';
+  import OpenedSession from './composer/OpenedSession.svelte';
   import {MarqueeText} from './primitives/marquee.js';
   import MarqueeRow from './primitives/MarqueeRow.svelte';
   import { PinnedIndicator } from './projected-ui/packages/client/ui-workspace/src/client/rows/Rows/mounted.js';
@@ -220,7 +220,7 @@
   {/if}
 </section>
 {#if opened}
-  {#key opened.id}<SessionTranscript {useContextMenu} {commandContext} {workspaceId} sessionId={opened.id} directory={sessionDirectory(opened.id)} title={rows.find(row => row.id === opened.id)?.title ?? opened.title}
+  {#key opened.id}<OpenedSession {useContextMenu} {commandContext} {workspaceId} sessionId={opened.id} directory={sessionDirectory(opened.id)} title={rows.find(row => row.id === opened.id)?.title ?? opened.title}
     {language} {base} draft={drafts.forSession(opened.id)} onProjections={acceptOpening} onHistoryLease={observeHistory} onClose={() => opened = null}/>{/key}
 {/if}
 

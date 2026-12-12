@@ -52,10 +52,12 @@ pub(crate) async fn shell_update_open(
             return Ok(());
         };
         let version = offer.version.clone();
-        let confirmed =
-            tauri::async_runtime::spawn_blocking(move || confirm_download(&view, &version))
-                .await
-                .map_err(|error| error.to_string())??;
+        let (dialog_view, dialog_version) = (view.clone(), version.clone());
+        let confirmed = tauri::async_runtime::spawn_blocking(move || {
+            confirm_download(&dialog_view, &dialog_version)
+        })
+        .await
+        .map_err(|error| error.to_string())??;
         if confirmed && install_owner(&view, false) {
             crate::update_feed::download(&app, offer).await?;
             crate::update_feed::install(view.clone(), false, Some(version)).await?;

@@ -57,14 +57,130 @@ struct Checked {
     prepared: Option<tempfile::NamedTempFile>,
 }
 
+/// Channel switches and installation exclude each other (update-coordinator.ts
+/// `switching` / `installOperation`): both are decided under one lock.
+#[derive(Default)]
+struct Gate {
+    switching: usize,
+    /// Install attempts in flight; each attempt owns one count.
+    installing: usize,
+}
+
+/// Bumped when a channel switch retires the previous target; in-flight checks
+/// and downloads of that target stop at once (update-coordinator.ts `cancellation`).
+struct Retired(tokio::sync::watch::Sender<u64>);
+impl Default for Retired {
+    fn default() -> Self {
+        Self(tokio::sync::watch::channel(0).0)
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Checker {
     poll: Poller,
     settled: Mutex<Option<Checked>>,
     download: tokio::sync::Mutex<()>,
+    gate: Mutex<Gate>,
+    retired: Retired,
 }
 
-#[cfg(windows)]
+impl Checker {
+    fn switching(&self) -> bool {
+        self.gate.lock().unwrap().switching > 0
+    }
+    fn generation(&self) -> u64 {
+        *self.retired.0.borrow()
+    }
+    fn retired_since(&self, generation: u64) -> impl std::future::Future<Output = ()> + Send + 'static {
+        let mut changes = self.retired.0.subscribe();
+        async move {
+            let _ = changes.wait_for(|value| *value != generation).await;
+        }
+    }
+}
+
+impl Checker {
+    /// Admit one install attempt; refused while any channel choice is pending.
+    fn begin_install(&self) -> Result<Installing<'_>, String> {
+        let mut gate = self.gate.lock().unwrap();
+        if gate.switching > 0 {
+            return Err("desktop update: channel selection is not ready".into());
+        }
+        gate.installing += 1;
+        Ok(Installing(self))
+    }
+
+    /// Count one channel choice; refused while any install attempt is in flight.
+    fn begin_switch(&self, installing_phase: bool) -> Result<(), &'static str> {
+        let mut gate = self.gate.lock().unwrap();
+        if gate.installing > 0 || installing_phase {
+            return Err("apply");
+        }
+        gate.switching += 1;
+        Ok(())
+    }
+
+    fn end_switch(&self) {
+        self.gate.lock().unwrap().switching -= 1;
+    }
+}
+
+struct Installing<'a>(&'a Checker);
+impl Drop for Installing<'_> {
+    fn drop(&mut self) {
+        self.0.gate.lock().unwrap().installing -= 1;
+    }
+}
+
+/// One admitted channel choice; counted from admission until it settles.
+pub(crate) struct SwitchTicket(AppHandle);
+impl Drop for SwitchTicket {
+    fn drop(&mut self) {
+        self.0.state::<Checker>().end_switch();
+    }
+}
+
+/// Admit a choice as the original `switchChannel` does synchronously: reject
+/// during installation, and count it so installs, checks and downloads refuse
+/// to start until every pending choice settles. Without an update feed on this
+/// platform no choice could be applied, so none is admitted.
+pub(crate) fn admit_switch(app: &AppHandle) -> Result<SwitchTicket, &'static str> {
+    let checker = app.state::<Checker>();
+    if !checker.poll.active() {
+        return Err("apply");
+    }
+    checker.begin_switch(is_installing(app))?;
+    Ok(SwitchTicket(app.clone()))
+}
+
+/// Run one admitted choice: persist it, retire the old target (cancelling its
+/// check and download), then, holding the transfer lock that checks, downloads
+/// and installs also take, await a check of the newly selected feed.
+pub(crate) async fn switch_channel<F>(
+    app: &AppHandle,
+    ticket: SwitchTicket,
+    persist: F,
+) -> Result<&'static str, &'static str>
+where
+    F: std::future::Future<Output = Result<&'static str, &'static str>>,
+{
+    let _ticket = ticket;
+    let checker = app.state::<Checker>();
+    let kind = persist.await?;
+    if kind != "applied" {
+        return Ok(kind);
+    }
+    checker.retired.0.send_modify(|generation| *generation += 1);
+    let transfer = checker.download.lock().await;
+    // The old offer and any prepared installer belong to the previous channel.
+    checker.settled.lock().unwrap().take();
+    publish(app);
+    if let Err(error) = check_owned(app, &transfer).await {
+        eprintln!("desktop update journal: {error}");
+    }
+    Ok(kind)
+}
+
 pub(crate) fn is_installing(app: &AppHandle) -> bool {
     app.try_state::<Checker>().is_some_and(|checker| {
         checker.settled.lock().unwrap().as_ref()
@@ -328,7 +444,8 @@ async fn check_when_due(
     }
     let checker = app.state::<Checker>();
     let snapshot = app.state::<StartupSettings>().selected_channel();
-    if checker.download.try_lock().is_err()
+    if checker.switching()
+        || checker.download.try_lock().is_err()
         || checker
             .settled
             .lock()
@@ -346,6 +463,29 @@ async fn check_when_due(
         }
         Request::Skip => return Ok(()),
     }
+    run_check(app, None).await
+}
+
+/// The switch's own check: an older flight for the previous channel is
+/// drained first, then a forced check of the new feed runs to completion.
+async fn check_owned(app: &AppHandle, transfer: &tokio::sync::MutexGuard<'_, ()>) -> Result<(), String> {
+    if cfg!(debug_assertions) || crate::quit::approved(app) {
+        return Ok(());
+    }
+    loop {
+        match app.state::<Checker>().poll.start(true, true, None) {
+            Request::Start => return run_check(app, Some(transfer)).await,
+            Request::Join(mut done) => {
+                let _ = done.changed().await;
+            }
+            Request::Skip => return Ok(()),
+        }
+    }
+}
+
+async fn run_check(app: &AppHandle, held: Option<&tokio::sync::MutexGuard<'_, ()>>) -> Result<(), String> {
+    let checker = app.state::<Checker>();
+    let retired = checker.retired_since(checker.generation());
     let settings = app.state::<StartupSettings>();
     let snapshot = settings.selected_channel();
     let checked = match (
@@ -358,15 +498,12 @@ async fn check_when_due(
                 .ok()
                 .filter(|path| path.is_file())
             {
-                Some(
-                    request(
-                        &path,
-                        &data,
-                        &app.package_info().version.to_string(),
-                        channel.into(),
-                    )
-                    .await,
-                )
+                let version = app.package_info().version.to_string();
+                tokio::select! {
+                    result = request(&path, &data, &version, channel.into()) => Some(result),
+                    // A switch retired this channel; its result is discarded.
+                    _ = retired => None,
+                }
             } else {
                 None
             }
@@ -383,8 +520,12 @@ async fn check_when_due(
         let (Some(snapshot), Some(result)) = (snapshot, checked) else {
             return;
         };
-        let Ok(_transfer) = checker.download.try_lock() else {
-            return;
+        let _transfer = match held {
+            Some(_) => None,
+            None => match checker.download.try_lock() {
+                Ok(transfer) => Some(transfer),
+                Err(_) => return,
+            },
         };
         let mut state = UpdateState::startup(false);
         let offer = match result {
@@ -428,6 +569,8 @@ async fn install_owned(view: tauri::Webview, mandatory: bool, version: Option<St
     use ported_runtime::desktop_update::Preparation;
     let app = view.app_handle();
     let checker = app.state::<Checker>();
+    // Decided before waiting: a pending choice rejects installation at once.
+    let _installing = checker.begin_install()?;
     let _exclusive = checker.download.lock().await;
     let selected = app.state::<StartupSettings>().selected_channel();
     let offer = checker.settled.lock().unwrap().as_ref()
@@ -438,7 +581,7 @@ async fn install_owned(view: tauri::Webview, mandatory: bool, version: Option<St
         return Err("The prepared update version has changed".into());
     }
     let owner = app.state::<crate::backend::Backend>();
-    let (instance, active) = match owner.inspect_update_tasks() {
+    let (instance, active) = match owner.inspect_update_tasks().await {
         Ok(tasks) => tasks,
         Err(error) => {
             install_state(app, &offer, Some((Preparation::TasksUnavailable, error)), None)?;
@@ -669,7 +812,9 @@ fn set_download_state(
 pub(super) async fn download(app: &AppHandle, offer: Arc<Offer>) -> Result<(), String> {
     let checker = app.state::<Checker>();
     let _transfer = checker.download.lock().await;
-    if confirmed_offer(app).is_none_or(|candidate| !Arc::ptr_eq(&offer, &candidate))
+    let retired = checker.retired_since(checker.generation());
+    if checker.switching()
+        || confirmed_offer(app).is_none_or(|candidate| !Arc::ptr_eq(&offer, &candidate))
         || crate::quit::approved(app)
     {
         return Ok(());
@@ -687,8 +832,10 @@ pub(super) async fn download(app: &AppHandle, offer: Arc<Offer>) -> Result<(), S
         .map(|path| path.join("verified-updates"))
         .map_err(|error| error.to_string());
     let response = match (offer.artifact.as_ref(), directory) {
-        (Ok(artifact), Ok(directory)) => {
-            artifact
+        (Ok(artifact), Ok(directory)) => tokio::select! {
+            // A switch retired this target: the dropped fetch removes its temporary file.
+            _ = retired => return Ok(()),
+            fetched = artifact
                 .fetch(
                     &directory,
                     |percent| {
@@ -704,9 +851,8 @@ pub(super) async fn download(app: &AppHandle, offer: Arc<Offer>) -> Result<(), S
                         }
                     },
                     || crate::quit::approved(app),
-                )
-                .await
-        }
+                ) => fetched,
+        },
         (Err(error), _) => Err(error.clone()),
         (_, Err(error)) => Err(error),
     };
@@ -723,6 +869,24 @@ pub(super) async fn download(app: &AppHandle, offer: Arc<Offer>) -> Result<(), S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overlapping_installs_each_hold_the_switch_gate_until_both_finish() {
+        let checker = Checker::default();
+        let first = checker.begin_install().unwrap();
+        let second = checker.begin_install().unwrap();
+        assert_eq!(checker.begin_switch(false), Err("apply"));
+        drop(first);
+        // The second install still owns admission: no choice may persist yet.
+        assert_eq!(checker.begin_switch(false), Err("apply"));
+        drop(second);
+        assert_eq!(checker.begin_switch(false), Ok(()));
+        // A pending choice refuses a new install at once, and only until it settles.
+        assert!(checker.begin_install().is_err());
+        checker.end_switch();
+        assert!(checker.begin_install().is_ok());
+        assert_eq!(checker.begin_switch(true), Err("apply"));
+    }
 
     #[test]
     fn desktop_feed_urls_preserve_the_base_path_and_query() {

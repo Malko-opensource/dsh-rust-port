@@ -4,6 +4,7 @@ import {untrack} from "svelte";
 import {popupRef,popupDomRef} from "../primitives/popup-dom.svelte.js";
 import {IconChevronLeftOutlineRegular} from "../ported/packages/client/ui-primitives/src/client/icons/index.ts";
 import {IconChevronRightOutlineRegular} from "../ported/packages/client/ui-primitives/src/client/icons/index.ts";
+import {primaryClick} from "../primitives/control-dom.js";
 import css from "../ported/packages/client/ui-attachment/src/AttachmentRail.module.css";
 let { items, labels, renderItem }=$props();
 const WHEEL_LINE_PX = 16;
@@ -73,4 +74,4 @@ const page = (direction) => {
         el.scrollBy({ left: direction * Math.max(el.clientWidth - 64, 200), behavior: pageBehavior() });
     };
 </script>
-<div class={css.root}>{#if edges.left}<button type={"button"} class={clsx(css.arrow, css.arrowLeft)} aria-label={labels.scrollLeft} onclick={() => { page(-1); }}><IconChevronLeftOutlineRegular></IconChevronLeftOutlineRegular></button>{/if}<div bind:this={railRef.current} class={css.rail} role={"group"} aria-label={labels.group} onscroll={updateEdges}>{#each items as item (item.id)}<div class={css.item}>{@render renderItem(item)}</div>{/each}</div>{#if edges.right}<button type={"button"} class={clsx(css.arrow, css.arrowRight)} aria-label={labels.scrollRight} onclick={() => { page(1); }}><IconChevronRightOutlineRegular></IconChevronRightOutlineRegular></button>{/if}</div>
+<div class={css.root}>{#if edges.left}<button type={"button"} class={clsx(css.arrow, css.arrowLeft)} aria-label={labels.scrollLeft} onclick={primaryClick(() => { page(-1); })}><IconChevronLeftOutlineRegular></IconChevronLeftOutlineRegular></button>{/if}<div bind:this={railRef.current} class={css.rail} role={"group"} aria-label={labels.group} onscroll={updateEdges}>{#each items as item (item.id)}<div class={css.item}>{@render renderItem(item)}</div>{/each}</div>{#if edges.right}<button type={"button"} class={clsx(css.arrow, css.arrowRight)} aria-label={labels.scrollRight} onclick={primaryClick(() => { page(1); })}><IconChevronRightOutlineRegular></IconChevronRightOutlineRegular></button>{/if}</div>

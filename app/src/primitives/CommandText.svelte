@@ -16,8 +16,9 @@ import css from "../ported/packages/client/ui-primitives/src/client/CommandText.
 let { text, label, className } = $props();
 let element = $state(null);
 let overflow = $state(false);
-// React: useLayoutEffect keyed on [text]; $effect.pre re-runs when text or the element changes.
-$effect.pre(() => {
+// React: useLayoutEffect keyed on [text], which runs after the new text is committed. $effect runs after this
+// component's DOM update (before the browser paints), so the measurement sees the new text.
+$effect(() => {
   void text;
   const node = element;
   if (node === null) return undefined;

@@ -445,6 +445,7 @@ function component(tree,file,name) {
     ['nativeControlProps','../primitives/control-dom.js'],['controlRef','../primitives/control-dom.js']]){
     if(new RegExp('\\b'+id+'\\(').test(used))add(id==='clsx'?id:'{'+id+'}',path);
   }
+  if(m.helpers.has('primaryClick'))add('{primaryClick}','../primitives/control-dom.js');
   const reexports=tree.statements.filter(st=>ts.isExportDeclaration(st)&&st.moduleSpecifier);
   let moduleScript=moduleSetup?'<script module>\n'+moduleSetup+'\n</script>\n':'';
   if(name==='ImageBody') moduleScript='<script module>\nexport {imageMediaType} from "./image-media.js";\n</script>\n';
