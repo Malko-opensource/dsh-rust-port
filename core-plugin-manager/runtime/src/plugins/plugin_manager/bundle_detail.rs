@@ -85,11 +85,16 @@ impl Fetcher for HttpFetcher {
             if answer.content_length().is_some_and(|len| len > max) {
                 return Err(too_large(&url, max));
             }
-            let bytes = answer.bytes().await.map_err(|e| failure("network", format!("Could not read {url}: {e}")))?;
-            if bytes.len() as u64 > max {
-                return Err(too_large(&url, max));
+            // The body is read chunk by chunk and stops at `max`, whatever the announced length.
+            let mut answer = answer;
+            let mut body = Vec::new();
+            while let Some(chunk) = answer.chunk().await.map_err(|e| failure("network", format!("Could not read {url}: {e}")))? {
+                body.extend_from_slice(&chunk);
+                if body.len() as u64 > max {
+                    return Err(too_large(&url, max));
+                }
             }
-            Ok(FetchedBody::Ok(bytes.to_vec()))
+            Ok(FetchedBody::Ok(body))
         })
     }
 }
@@ -178,7 +183,12 @@ impl DetailFiles {
                 if info.len() > max {
                     return Err(too_large(path, max));
                 }
-                Ok(std::fs::read(&file).ok())
+                let Ok(bytes) = std::fs::read(&file) else { return Ok(None) };
+                // The file can grow between its size check and its read.
+                if bytes.len() as u64 > max {
+                    return Err(too_large(path, max));
+                }
+                Ok(Some(bytes))
             }
             DetailFiles::Embedded { dir } => {
                 let Ok(bytes) = crate::package_resources::bytes(&format!("{dir}/{path}")) else { return Ok(None) };

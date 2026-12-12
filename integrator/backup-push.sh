@@ -29,7 +29,7 @@ commit_push() { # $1 dir, $2 branch
   local d=$1 b=$2
   cd "$d" || { echo "missing $d"; fail=1; return; }
   [ "$(git branch --show-current)" = "$b" ] || { echo "$d is on $(git branch --show-current), expected $b — skipped"; fail=1; return; }
-  git add -A
+  git add -A || { echo "$d: git add failed — not committed"; fail=1; return; }
   if git diff --cached --quiet; then echo "$d: nothing new"; else
     scan "$d" || { git reset -q; fail=1; return; }
     git -c user.name="$NAME" -c user.email="$MAIL" commit -q -m "Cycle backup $STAMP: $MSG" -m "$TRAILER" || { fail=1; return; }

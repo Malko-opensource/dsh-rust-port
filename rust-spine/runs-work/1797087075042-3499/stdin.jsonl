@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_02b668bc27364275affff530a226bbf2","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-subagent-dsh-sdk-dynamic-route-KU44U4","provider":"deepseek-official","model":"mock-delegate"}}
+{"jsonrpc":"2.0","id":"req_5111054358ab4f18956a76fca45e303d","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Delegate once using the requested child route."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_1b5c214f327d45a59b8f17106c341a5e","method":"shutdown","params":{}}

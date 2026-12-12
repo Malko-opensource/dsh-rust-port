@@ -426,9 +426,12 @@ impl PluginManager {
     fn restore_files(files: &[(std::path::PathBuf, Option<String>)]) -> Result<(), Failure> {
         for (path, text) in files {
             match text {
-                None => {
-                    let _ = std::fs::remove_file(path);
-                }
+                None => match std::fs::remove_file(path) {
+                    Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                        return Err(Failure::Other(super::io_message(&error, "rm", path)))
+                    }
+                    _ => {}
+                },
                 Some(text) => crate::atomic_write::write_file_atomic(path, text.as_bytes(), 0o600, None)
                     .map_err(|e| Failure::Other(super::io_message(&e, "open", path)))?,
             }
@@ -468,10 +471,8 @@ impl PluginManager {
         };
         let install_abort = abort_rx.clone().unwrap_or_else(|| watch::channel(false).1);
         let outcome = self.install_inner(spec, options, install_abort).await;
-        if let (Some(tx), Ok(result)) = (&result_tx, &outcome) {
-            let _ = tx.send(Some(result.clone()));
-        } else if let Some(tx) = &result_tx {
-            let _ = tx.send(Some(Map::new()));
+        if let Some(tx) = &result_tx {
+            let _ = tx.send(Some(outcome.as_ref().map(Clone::clone).map_err(|e| e.message())));
         }
         if let Some(id) = &request_id {
             self.untrack_install(id);
@@ -525,6 +526,8 @@ impl PluginManager {
                     result.lock().unwrap().insert("registries".into(), json!([]));
                     let parsed = parsed_for_registry(spec)?;
                     let signal = any_signal(vec![manager.lifetime(), install_abort.clone()]);
+                    // Git checks are package operations: disposal waits for them.
+                    let git_operation = manager.operations.read().await;
                     let connection = check_github_connection(&parsed, &manager.profile.dir, manager.config.github_connection_timeout_ms, manager.config.output_bytes, &signal, &manager.package_manager.env).await?;
                     if stopped() {
                         return Err(Failure::Cancelled);
@@ -545,6 +548,7 @@ impl PluginManager {
                         return Err(Failure::Other(failure.output().to_owned()));
                     }
                     let install_spec = choose_git_transport(&parsed, &manager.profile.dir, manager.config.git_transport_timeout_ms, &signal, &manager.package_manager.env).await;
+                    drop(git_operation);
                     if stopped() {
                         return Err(Failure::Cancelled);
                     }
@@ -890,6 +894,7 @@ impl PluginManager {
         if !matches!(parsed, ParsedInstallSpec::Git { .. }) {
             return Ok(None);
         }
+        let _git_operation = self.operations.read().await;
         let failure = check_git_connection(&parsed, &self.profile.dir, self.config.github_connection_timeout_ms, self.config.output_bytes, &self.lifetime(), &self.package_manager.env).await?;
         if self.aborted() {
             return Err(Failure::Other("This operation was aborted".into()));

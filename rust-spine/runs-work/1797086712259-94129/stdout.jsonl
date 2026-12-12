@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":"req_79f27d912acd43de8ba2cb96ed5a86a1","result":{"serverInfo":{"name":"deepseek-harness-sdk-runtime","version":"0.0.1"}}}
+{"jsonrpc":"2.0","id":"req_665860c8ece04e28ad275428090a6a61","error":{"code":-32603,"message":"session \"missing-session\" was not found"}}
+{"jsonrpc":"2.0","id":"req_9d6ce78a452d4fecbdda68f6c515db33","error":{"code":-32603,"message":"session/resume permissionMode requires the permission-presets service"}}
+{"jsonrpc":"2.0","id":"req_e7e0fa48319d4ddebd39c80ac533fcb4","result":{}}

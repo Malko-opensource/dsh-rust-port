@@ -393,7 +393,7 @@ impl LiveLoader {
             let mut deferral = Deferral::default();
             let (mut report, removed) = this.walk(&rows, Some(&mut deferral));
             for fiber in deferral.stopped.iter().chain(&removed) {
-                let _ = fiber;
+                this.ctx.root().settle_scope(fiber.id).await;
             }
             // Mount the changed rows where they stood, last first so the
             // earlier positions stay valid.

@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_a649a096246c461aa5c491f4547e27e5","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-system-prompt-in-history-7yNTy4","provider":"deepseek-official","model":"deepseek-flash"}}
+{"jsonrpc":"2.0","id":"req_632f02014ee94dcca8ab5531df21241e","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Read task.txt with the read tool, then reply DONE."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_af96cc029a724d4087d8800e73c3e85a","method":"shutdown","params":{}}

@@ -362,7 +362,7 @@ pub struct SessionStore {
     pub cache: Option<crate::projection_cache::ProjectionCache>,
 }
 impl SessionStore {
-    fn find_jsonl(&self, id: &WireText) -> Result<Option<(u64, PathBuf)>, String> {
+    pub(crate) fn find_jsonl(&self, id: &WireText) -> Result<Option<(u64, PathBuf)>, String> {
         let encoded = segment(&id.0)?;
         let mut found = None;
         for project in entries(&self.root, true)? {

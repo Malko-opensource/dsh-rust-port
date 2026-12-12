@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_5880290b91a642e593d4f656ecae6d3c","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-dynamic-tool-updates-PQ8RWW","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_a46860ab661f496594651c9cc97a2025","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Read task.txt, call the newly available snapshot_ping tool once, then reply DONE."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_799ee83e0f904829a3cb04c542af1397","method":"shutdown","params":{}}

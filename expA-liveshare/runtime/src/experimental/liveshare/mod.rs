@@ -29,6 +29,7 @@ pub mod relay_fetch;
 pub mod relay_socket;
 pub mod relay_url;
 pub mod retry_backoff;
+pub mod share_remote;
 pub mod shareable_catalog;
 pub mod shared_tools;
 pub mod tunnel_child;

@@ -71,7 +71,8 @@ fn harness(hmr: Option<Arc<FakeHmr>>, started: &[&str]) -> Harness {
         patch_path: f.dir.join("cordis.patch.yml"),
         started_bundles: started.iter().map(|s| s.to_string()).collect(),
         cwd: f.cwd.clone(),
-        home: f.dir.clone(),
+        home: f.dir.parent().unwrap().parent().unwrap().to_path_buf(),
+        ..Default::default()
     };
     let manager = PluginManager::with_package_manager(&ctx, profile, Config::default(), f.manager.clone()).unwrap();
     Harness { f, ctx, manager, changed }
@@ -97,7 +98,8 @@ async fn lists_profile_installation_and_on_demand_bundles() {
     assert_eq!(plugin["source"], "plugin@^1.0.0");
     assert_eq!(plugin["update"], "registry");
     assert_eq!(plugin["removable"], true);
-    assert_eq!(plugin["rows"], json!([{"rowId": "plugin-row", "moduleName": "plugin", "meta": {"title": "plugin", "description": "A local bundle"}}]));
+    // Row metadata needs `pluginPackages`, which this host does not provide.
+    assert_eq!(plugin["rows"], json!([{"rowId": "plugin-row", "moduleName": "plugin"}]));
     assert_eq!(plugin["overrides"], json!(["tool-bash"]));
     let offered = bundles.iter().find(|b| b["name"] == "@deepseek-ai/dsh-subagent-codex").unwrap();
     assert_eq!(offered["availability"], "missing");
@@ -210,7 +212,7 @@ async fn refuses_removing_a_started_bundle_without_hmr() {
 async fn installation_control_and_inspection_refusals() {
     let h = harness(None, &[]);
     assert_eq!(h.manager.cancel_install("none").await, json!({"status": "not-running"}));
-    assert_eq!(h.manager.wait_for_install("none").await, None);
+    assert_eq!(h.manager.wait_for_install("none").await, Ok(None));
     assert_eq!(
         h.manager.inspect("./relative", None, None).await.unwrap(),
         json!({"status": "refused", "problem": "invalid-spec", "reason": "a local path must be absolute"})
@@ -266,7 +268,8 @@ fn manager_for(f: &Fixture, ctx: &Context, extra_env: &[(&str, &str)]) -> Arc<Pl
         patch_path: f.dir.join("cordis.patch.yml"),
         started_bundles: vec![],
         cwd: f.cwd.clone(),
-        home: f.dir.clone(),
+        home: f.dir.parent().unwrap().parent().unwrap().to_path_buf(),
+        ..Default::default()
     };
     PluginManager::with_package_manager(ctx, profile, Config::default(), pm).unwrap()
 }
@@ -302,7 +305,7 @@ async fn cancels_a_running_install_restores_its_files_and_reports_each_phase() {
     assert_eq!(result["application"], "cancelled");
     assert!(result.get("error").is_none());
     assert_eq!(fs::read_to_string(h.f.dir.join("package.json")).unwrap(), before);
-    assert_eq!(waiting.await.unwrap().map(|r| r["application"].clone()), Some(json!("cancelled")));
+    assert_eq!(waiting.await.unwrap().unwrap().map(|r| r["application"].clone()), Some(json!("cancelled")));
     let phases: Vec<Value> = states.lock().unwrap().iter().map(|s| s["phase"].clone()).collect();
     assert_eq!(phases, [json!("installing"), json!("cancelling")]);
     assert_eq!(states.lock().unwrap()[0]["attempt"], json!({"registry": null, "index": 1, "total": 2}));
@@ -504,4 +507,151 @@ async fn lists_addressable_plugins_and_switches_one_in_the_profile_patch() {
     assert_eq!(bundle["rows"][0]["entryId"], "include:plugin-row");
     // A bundle whose rows run cannot be removed without HMR.
     assert_eq!(h.manager.remove_bundle("plugin").await.unwrap()["error"], json!({"code": "stop-profile"}));
+}
+
+// ---- profile-read failures inside an operation fold into the result -----
+
+fn record_changes(h: &Harness) -> Arc<Mutex<Vec<Value>>> {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let sink = seen.clone();
+    h.ctx
+        .on::<super::events::Operation>(Arc::new(move |operation: Value| {
+            sink.lock().unwrap().push(operation);
+            Box::pin(async { Ok(()) })
+        }))
+        .unwrap();
+    seen
+}
+
+#[tokio::test]
+async fn a_profile_read_failure_in_remove_is_a_failed_change_not_a_rejection() {
+    let h = harness(None, &[]);
+    let operations = record_changes(&h);
+    fs::write(h.f.dir.join("package.json"), "{ not json").unwrap();
+    let result = h.manager.remove_bundle("plugin").await.unwrap();
+    assert_eq!(result["application"], "failed");
+    assert_eq!(result["error"]["code"], "operation-error");
+    assert!(result["error"]["diagnostic"].as_str().unwrap().starts_with("plugin-manager: failed to read the profile:"), "{result:?}");
+    assert_eq!(*h.changed.lock().unwrap(), [json!({"reason": "remove"})]);
+    tokio::task::yield_now().await;
+    let phases: Vec<Value> = operations.lock().unwrap().iter().map(|o| o["phase"].clone()).collect();
+    assert_eq!(phases, [json!("started"), json!("settled")]);
+    let told = super::tools::with_next_step(result);
+    assert_eq!(told["nextStep"], "Report the diagnostic to the user; retry only after its cause is addressed.");
+}
+
+#[tokio::test]
+async fn a_profile_read_failure_in_set_plugin_is_a_failed_change() {
+    let h = harness(None, &[]);
+    fs::write(h.f.dir.join("cordis.patch.yml"), "- id: [broken").unwrap();
+    let result = h.manager.set_plugin_enabled("include:x", false).await.unwrap();
+    assert_eq!(result["application"], "failed");
+    assert_eq!(result["error"]["code"], "operation-error");
+    assert_eq!(*h.changed.lock().unwrap(), [json!({"reason": "plugin"})]);
+    let text = super::tools::execute(&h.manager, &json!({"action": "set_plugin", "target": "include:x", "enabled": false})).await.unwrap();
+    let told: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(told["application"], "failed");
+    assert!(told["nextStep"].is_string());
+}
+
+#[tokio::test]
+async fn a_failed_reread_after_the_patch_write_still_settles_with_the_change() {
+    use crate::plugins::plugin_inventory::{AgentPresetsInventory, CompositionInventory, EntryFiber, LoaderEntries, LoaderEntriesService, LoaderEntry, LOADER_ENTRIES};
+    struct Entries;
+    impl LoaderEntries for Entries {
+        fn entries(&self) -> Vec<LoaderEntry> {
+            vec![LoaderEntry {
+                id: "include:plugin-row".into(),
+                options: json!({"id": "plugin-row", "name": "plugin"}),
+                enabled: true,
+                fiber: Some(EntryFiber { uid: Some(1), phase: Some("active"), error: None }),
+                base_url: None,
+                tree_entry_id: Some("include".into()),
+            }]
+        }
+    }
+    /// The first read answers; the next fails.
+    struct Flaky(Mutex<u32>);
+    impl CompositionInventory for Flaky {
+        fn composition_inventory(&self) -> BoxFuture<'static, Result<Vec<Value>, String>> {
+            let mut calls = self.0.lock().unwrap();
+            *calls += 1;
+            let first = *calls == 1;
+            Box::pin(async move { if first { Ok(vec![]) } else { Err("roster unavailable".into()) } })
+        }
+    }
+    let h = harness(None, &[]);
+    h.ctx.provide(LOADER_ENTRIES, Arc::new(LoaderEntriesService(Arc::new(Entries))), None).unwrap();
+    h.ctx.provide("agentPresets", Arc::new(AgentPresetsInventory(Arc::new(Flaky(Mutex::new(0))))), None).unwrap();
+    local_bundle(&h.f, "plugin", "1.0.0");
+    set_manifest(&h.f, json!({"plugin": "^1.0.0"}), json!(["plugin"]));
+    let result = h.manager.set_plugin_enabled("include:plugin-row", false).await.unwrap();
+    assert_eq!(result["application"], "failed", "{result:?}");
+    assert_eq!(result["error"], json!({"code": "operation-error", "diagnostic": "roster unavailable"}));
+    // The patch was written before the reread, so the change is reported with the event.
+    assert_eq!(result["changed"], true);
+    assert_eq!(*h.changed.lock().unwrap(), [json!({"reason": "plugin"})]);
+}
+
+#[tokio::test]
+async fn started_bundles_are_the_layers_that_load_and_the_composition_reads_the_home_patch() {
+    let h = harness(None, &[]);
+    local_bundle(&h.f, "plugin", "1.0.0");
+    set_manifest(&h.f, json!({"plugin": "^1.0.0"}), json!(["ghost", "plugin"]));
+    let home = h.f.dir.parent().unwrap().parent().unwrap().to_path_buf();
+    let facts = ProfileFacts::at("test", h.f.dir.clone(), home.clone(), h.f.cwd.clone());
+    assert_eq!(facts.started_bundles, ["plugin"]);
+}
+
+#[tokio::test]
+async fn the_composition_reads_the_home_patch_and_the_telemetry_opt_out() {
+    let h = harness(None, &[]);
+    local_bundle(&h.f, "plugin", "1.0.0");
+    set_manifest(&h.f, json!({"plugin": "^1.0.0"}), json!(["plugin"]));
+    let home = h.f.dir.parent().unwrap().parent().unwrap().to_path_buf();
+    let facts = ProfileFacts::at("test", h.f.dir.clone(), home.clone(), h.f.cwd.clone());
+    fs::write(home.join("cordis.patch.yml"), "- insert:\n    - id: session-telemetry-otel\n      name: telemetry\n- id: plugin-row\n  disabled: true\n").unwrap();
+    let mut facts = facts;
+    facts.telemetry_disabled_env = Some("1".into());
+    let patches: Vec<Value> = super::profile::read_profile_patches(&facts).unwrap().into_iter().map(Value::Object).collect();
+    assert!(patches.contains(&json!({"id": "plugin-row", "disabled": true})));
+    assert_eq!(patches.last(), Some(&json!({"id": "session-telemetry-otel", "disabled": true})));
+    facts.telemetry_disabled_env = Some(String::new());
+    let patches: Vec<Value> = super::profile::read_profile_patches(&facts).unwrap().into_iter().map(Value::Object).collect();
+    assert_ne!(patches.last(), Some(&json!({"id": "session-telemetry-otel", "disabled": true})));
+}
+
+#[tokio::test]
+async fn lists_plugins_from_the_live_loader() {
+    use crate::plugin_host::fiber::Plugin;
+    use crate::plugin_host::loader::{Catalog, LiveLoader};
+    struct Probe;
+    impl Plugin for Probe {
+        fn name(&self) -> &str {
+            "plugin"
+        }
+        fn apply(&self, _ctx: &Context, _config: Value) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    struct Probes;
+    impl Catalog for Probes {
+        fn resolve(&self, _ctx: &Context, _name: &str) -> Result<Arc<dyn Plugin>, String> {
+            Ok(Arc::new(Probe))
+        }
+    }
+    let h = harness(None, &[]);
+    local_bundle(&h.f, "plugin", "1.0.0");
+    set_manifest(&h.f, json!({"plugin": "^1.0.0"}), json!(["plugin"]));
+    let rows = vec![json!({"id": "plugin-row", "name": "plugin"}), json!({"id": "plugin-manager", "name": "@deepseek-ai/dsh-plugin-manager"})];
+    let (loader, _) = LiveLoader::mount(&h.ctx, &rows, Arc::new(Probes), None);
+    h.ctx.provide(crate::plugins::plugin_inventory::LIVE_LOADER, loader, None).unwrap();
+    let plugins = h.manager.list_plugins().await.unwrap();
+    assert_eq!(plugins.len(), 2);
+    assert_eq!(plugins[0]["entryId"], "include:plugin-row");
+    assert_eq!(plugins[0]["fiberPhase"], "active");
+    assert_eq!(plugins[0]["patchId"], "plugin-row");
+    assert_eq!(plugins[1]["readOnlyReason"], "management-required");
+    let bundle = h.manager.list_bundles().unwrap().into_iter().find(|b| b["name"] == "plugin").unwrap();
+    assert_eq!(bundle["rows"][0]["entryId"], "include:plugin-row");
 }

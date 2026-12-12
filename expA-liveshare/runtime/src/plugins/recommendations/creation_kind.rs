@@ -593,8 +593,9 @@ impl ActionCardKind for Kind {
         let service = self.0.clone();
         Some(Box::pin(async move { service.recover(&agent) }))
     }
-    fn act(&self, agent: AgentRef, proposal: Value, verb: String, payload: Option<Value>) -> BoxFuture<'static, Value> {
-        Box::pin(self.0.clone().decide(agent, proposal, verb, payload))
+    fn act(&self, agent: AgentRef, proposal: Value, verb: String, payload: Option<Value>) -> BoxFuture<'static, Result<Value, String>> {
+        let decided = self.0.clone().decide(agent, proposal, verb, payload);
+        Box::pin(async move { Ok(decided.await) })
     }
 }
 

@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_a6d7414533f94d1ea0dd5d65e060c40e","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-mcp-manager-5h4ZWu","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_b4fa707d3b7c43d18af36198fc3b872f","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Call the ping tool of the configured MCP server and of the Linear plugin once each, then reply with only MCP_MANAGER_OK."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_a4d58814d41e4cd78374c22f4c5cd749","method":"shutdown","params":{}}

@@ -5,8 +5,9 @@
 //!
 //! Known differences: a lone surrogate code point in a cell reads as U+FFFD (Rust strings cannot hold it); slots
 //! past a line list's length hold no line where xterm keeps a stale second reference; counted loops stop early
-//! where further repeats change nothing, and `REP` repeats at most 1,000,000 times; host replies (device and mode
-//! reports) are not produced because terminal.ts does not wire them.
+//! where further repeats change nothing, and `REP` repeats at most 1,000,000 times; host replies are produced only
+//! when enabled (`enable_replies`), and only device attributes, device status and cursor position reports (not
+//! DECRQM, DECRQSS or window reports).
 pub mod buffer;
 pub mod charsets;
 pub mod input;
@@ -137,6 +138,17 @@ impl Terminal {
 
     pub fn dispose_marker(&mut self, id: u64) {
         self.core.buffers.dispose_marker(id);
+    }
+
+    /// Collect the host replies a write produces (`onData`): device attributes, device status and cursor
+    /// position reports. Off by default (terminal.ts does not listen; terminal-bash does).
+    pub fn enable_replies(&mut self) {
+        self.core.replies.get_or_insert_with(Vec::new);
+    }
+
+    /// The replies produced since the last call, in order.
+    pub fn take_replies(&mut self) -> Vec<String> {
+        self.core.replies.as_mut().map(std::mem::take).unwrap_or_default()
     }
 
     /// `SerializeAddon.serialize()`.

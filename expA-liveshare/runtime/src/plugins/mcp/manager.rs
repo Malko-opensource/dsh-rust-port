@@ -197,6 +197,8 @@ pub struct McpServerManager {
     revision: watch::Sender<u64>,
     queue: Mutex<Option<mpsc::Sender<Operation>>>,
     worker: Mutex<Option<std::thread::JoinHandle<()>>>,
+    /// The host thread, for the worker's host calls (thread policy).
+    route: HostRoute,
     me: Weak<McpServerManager>,
 }
 
@@ -520,16 +522,35 @@ impl McpServerManager {
         what: String,
     ) -> tokio::sync::oneshot::Receiver<()> {
         let (done, receiver) = tokio::sync::oneshot::channel();
-        let ctx = self.ctx.clone();
-        let future = self.enqueue(operation);
-        std::thread::spawn(move || {
-            let outcome = futures_lite_block_on(future);
+        // The operation reports its own failure from the worker; the warning
+        // itself is written on the host thread.
+        let report = {
+            let ctx = self.ctx.clone();
+            let route = self.route.clone();
+            move |error: String| {
+                route.post(move || {
+                    ctx.warn(format!("mcp-manager: {what} failed"));
+                    ctx.warn(error);
+                })
+            }
+        };
+        let me = self.me();
+        let job: Operation = Box::new(move || {
+            let outcome = if me.state.lock().unwrap().stopped {
+                Err("mcp-manager: the manager is disposed".to_owned())
+            } else {
+                operation(&me)
+            };
             if let Err(error) = outcome {
-                ctx.warn(format!("mcp-manager: {what} failed"));
-                ctx.warn(error);
+                report(error);
             }
             let _ = done.send(());
         });
+        let queued = self.queue.lock().unwrap().as_ref().map(|queue| queue.send(job));
+        if let Some(Err(mpsc::SendError(job))) = queued {
+            // The worker is gone: run the job's disposed branch here.
+            job();
+        }
         receiver
     }
 
@@ -704,7 +725,8 @@ impl McpServerManager {
         let instance = record.lock().unwrap().instance.take();
         if let Some(instance) = instance {
             let host = self.host.clone();
-            let closure = futures_lite_block_on(async move { host.dispose(&instance).await });
+            // Disposal is host work: it runs on the host thread.
+            let closure = self.route.run_async(move || async move { host.dispose(&instance).await }).unwrap_or(None);
             if let Some(closure) = closure.filter(|closure| !closure.clean()) {
                 Self::retain_cleanup_failure(record, closure);
             }
@@ -746,11 +768,16 @@ impl McpServerManager {
         }
         self.changed();
         let json = status.to_json();
-        for listener in self.ctx.listeners::<StatusChanged>() {
-            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| listener(name, &json))).is_err() {
-                self.ctx.warn(format!("mcp-manager: a mcp-manager/status listener failed for \"{name}\""));
+        // Listeners are host state: they run on the host thread.
+        let ctx = self.ctx.clone();
+        let name = name.to_owned();
+        self.route.post(move || {
+            for listener in ctx.listeners::<StatusChanged>() {
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| listener(&name, &json))).is_err() {
+                    ctx.warn(format!("mcp-manager: a mcp-manager/status listener failed for \"{name}\""));
+                }
             }
-        }
+        });
     }
 
     /// `validateEntries(entries)`.
@@ -853,22 +880,6 @@ impl McpServerManager {
     }
 }
 
-/// Block on a future from a plain thread (never the MCP thread).
-/// Runs on its own thread, so a caller inside a Tokio runtime (a host
-/// disposer during shutdown) never nests one runtime in another.
-fn futures_lite_block_on<F>(future: F) -> F::Output
-where
-    F: std::future::Future + Send,
-    F::Output: Send,
-{
-    std::thread::scope(|scope| {
-        scope
-            .spawn(|| tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime").block_on(future))
-            .join()
-            .expect("manager block_on")
-    })
-}
-
 /// The `mcp-manager` plugin.
 pub struct McpManagerPlugin;
 
@@ -908,6 +919,7 @@ impl Plugin for McpManagerPlugin {
             revision: watch::channel(0).0,
             queue: Mutex::new(Some(sender)),
             worker: Mutex::new(Some(worker)),
+            route: HostRoute::of(ctx),
             me: me.clone(),
         });
         let entries = manager.state.lock().unwrap().entries();
@@ -947,5 +959,63 @@ impl Plugin for McpServerRowPlugin {
         resolve_entry(&Value::Object(entry.clone()), &[])?;
         let manager = ctx.get::<McpServerManager>("mcpManager").ok_or("mcpManager service is not available")?;
         manager.register(ctx, &server, &Value::Object(entry))
+    }
+}
+
+// ------------------------------------------------------------ host route
+
+/// The thread policy for the MCP helper threads (the manager's worker): host
+/// state (fibers, listeners, warnings, disposal) is touched only on the host
+/// thread, reached through the host's `hostMailbox`. A host without one (a
+/// test root, a bare embedding) runs the call where it is.
+#[derive(Clone, Default)]
+pub struct HostRoute(Option<crate::mailbox::Mailbox>);
+
+impl HostRoute {
+    /// Read on the host thread (at `apply`), used from any thread after.
+    pub fn of(ctx: &Context) -> Self {
+        HostRoute(ctx.get::<crate::mailbox::Mailbox>("hostMailbox").map(|mailbox| (*mailbox).clone()))
+    }
+
+    fn remote(&self) -> Option<&crate::mailbox::Mailbox> {
+        self.0.as_ref().filter(|_| !crate::host_thread::is_host_thread())
+    }
+
+    /// Run `job` on the host thread and wait for its answer.
+    pub fn run<T: Send + 'static>(&self, job: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+        match self.remote() {
+            Some(mailbox) => mailbox.request(move |_| job()).wait().map_err(|error| error.to_string()),
+            None => Ok(job()),
+        }
+    }
+
+    /// Queue `job` for the host thread without waiting.
+    pub fn post(&self, job: impl FnOnce() + Send + 'static) {
+        match self.remote() {
+            Some(mailbox) => {
+                if let Err(error) = mailbox.post(move |_| job()) {
+                    eprintln!("dsh: mcp: {error}");
+                }
+            }
+            None => job(),
+        }
+    }
+
+    /// Run host work that awaits (a disposal) on the host thread and wait for
+    /// it; without a mailbox, on a current-thread runtime here (the caller is
+    /// a helper thread, never inside a runtime).
+    pub fn run_async<T, Fut>(&self, job: impl FnOnce() -> Fut + Send + 'static) -> Result<T, String>
+    where
+        T: Send + 'static,
+        Fut: std::future::Future<Output = T> + 'static,
+    {
+        match self.remote() {
+            Some(mailbox) => mailbox.request_async(move |_| job()).wait().map_err(|error| error.to_string()),
+            None => tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|error| error.to_string())
+                .map(|runtime| runtime.block_on(job())),
+        }
     }
 }

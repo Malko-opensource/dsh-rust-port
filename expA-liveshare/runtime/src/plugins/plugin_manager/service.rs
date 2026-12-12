@@ -139,7 +139,8 @@ impl Config {
 struct InstallControl {
     abort: watch::Sender<bool>,
     applying: bool,
-    result: watch::Receiver<Option<Map<String, Value>>>,
+    /// The settled call: its result, or the rejection of `change()`.
+    result: watch::Receiver<Option<Result<Map<String, Value>, String>>>,
 }
 
 /// The `pluginManager` service.
@@ -539,8 +540,11 @@ impl PluginManager {
             if let Some((entry_id, _)) = live.get(id) {
                 out.insert("entryId".into(), json!(entry_id));
             }
-            if let Some(meta) = plugin_meta(module, &dir, &self.profile.dir) {
-                out.insert("meta".into(), meta);
+            // `packages?.metaOf(...)`: row metadata needs the `pluginPackages` resolution.
+            if self.ctx.has("pluginPackages") {
+                if let Some(meta) = plugin_meta(module, &dir, &self.profile.dir) {
+                    out.insert("meta".into(), meta);
+                }
             }
             declared.insert(id.to_owned());
             rows.push(Value::Object(out));
@@ -849,7 +853,6 @@ impl PluginManager {
                 Err(Failure::Cancelled) => {
                     result.insert("application".into(), json!("cancelled"));
                 }
-                Err(Failure::Manager { code, message }) => return Err(Failure::Manager { code, message }),
                 Err(error) => {
                     result.insert("application".into(), json!("failed"));
                     result.insert("error".into(), management_error(&error));
@@ -966,7 +969,7 @@ impl PluginManager {
     // ---- installs ------------------------------------------------------
 
     /// Register an installation under its request id (`installs.set`).
-    pub(super) fn track_install(&self, request_id: &str) -> (watch::Receiver<bool>, watch::Sender<Option<Map<String, Value>>>) {
+    pub(super) fn track_install(&self, request_id: &str) -> (watch::Receiver<bool>, watch::Sender<Option<Result<Map<String, Value>, String>>>) {
         let (abort, abort_rx) = watch::channel(false);
         let (result_tx, result_rx) = watch::channel(None);
         self.installs.lock().unwrap().insert(request_id.to_owned(), InstallControl { abort, applying: false, result: result_rx });
@@ -983,11 +986,12 @@ impl PluginManager {
         self.installs.lock().unwrap().remove(request_id);
     }
 
-    /// `waitForInstall(requestId)`.
-    pub async fn wait_for_install(&self, request_id: &str) -> Option<Map<String, Value>> {
-        let mut result = self.installs.lock().unwrap().get(request_id)?.result.clone();
-        let settled = result.wait_for(Option::is_some).await.ok()?.clone();
-        settled
+    /// `waitForInstall(requestId)`: the active installation's result, or
+    /// `Ok(None)` for no active request; a rejected installation rejects.
+    pub async fn wait_for_install(&self, request_id: &str) -> Result<Option<Map<String, Value>>, String> {
+        let Some(mut result) = self.installs.lock().unwrap().get(request_id).map(|c| c.result.clone()) else { return Ok(None) };
+        let settled = result.wait_for(Option::is_some).await.map_err(|e| e.to_string())?.clone();
+        settled.expect("settled").map(Some)
     }
 
     /// `cancelInstall(requestId)`.

@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":"req_019d3a98ca6941b69cf1ac83cac839cf","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-approval-mf1dVG","provider":"deepseek-official","model":"deepseek-v4-flash","approvalRequests":true}}
+{"jsonrpc":"2.0","id":"req_0059e035dddd4b6a86536af0b77fcee5","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Reply with exactly the word: ONE. No tools."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_52b8ddbf95d447988638862435d4135e","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Reply with exactly the word: TWO. No tools."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_7fbbae8fb5be4d999b02486cfe293d56","method":"shutdown","params":{}}

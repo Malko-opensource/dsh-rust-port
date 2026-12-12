@@ -54,7 +54,7 @@ fn manager(config: Config) -> (super::super::operations::tests::Fixture, Arc<Plu
     )
     .unwrap();
     let ctx = Root::new(RootFacts { home: std::env::temp_dir(), cwd: "/".into(), env: Default::default(), platform: "darwin", resolve_package: Box::new(|_| None) });
-    let profile = ProfileFacts { name: "test".into(), dir: f.dir.clone(), patch_path: f.dir.join("cordis.patch.yml"), started_bundles: vec![], cwd: f.cwd.clone(), home: f.dir.clone() };
+    let profile = ProfileFacts { name: "test".into(), dir: f.dir.clone(), patch_path: f.dir.join("cordis.patch.yml"), started_bundles: vec![], cwd: f.cwd.clone(), home: f.dir.parent().unwrap().parent().unwrap().to_path_buf(), ..Default::default() };
     let manager = PluginManager::with_package_manager(&ctx, profile, config, f.manager.clone()).unwrap();
     (f, manager)
 }

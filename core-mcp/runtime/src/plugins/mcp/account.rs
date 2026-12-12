@@ -189,7 +189,7 @@ impl AccountManager for std::sync::Arc<super::manager::McpServerManager> {
         let manager = self.clone();
         let server = server.to_owned();
         // The manager's own `restart` (this trait's method would recurse).
-        { let _ = (manager, server); Box::pin(async { Ok(()) }) }
+        Box::pin(async move { super::manager::McpServerManager::restart(&manager, &server).await })
     }
 }
 

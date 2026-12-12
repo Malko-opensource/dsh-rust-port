@@ -1,0 +1,2 @@
+{"jsonrpc":"2.0","id":"req_6b8b986df0ce4df6ada4169fb1dd92c2","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-title-stability-H3mAPE","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_406b713bebdc4860b32221a167598c53","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"我想在阳台种番茄和罗勒，请给入门建议。"}],"timeZone":"UTC"}}

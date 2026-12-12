@@ -1,0 +1,13 @@
+cdde641b4be94e9d74b92f301105c7a4a849b66e  plugin_host/mod.rs
+a34f942628d50cc64558fc3ba3a5f208e6bdffbd  plugin_host/context.rs
+8b08baa99a8c4f605aa9c4db66779d6b62d2cf9d  plugin_host/fiber.rs
+9c2631c150843b12d6abb95cb8f3d54b17c986c3  plugin_host/invocation.rs
+6d7cf3a9cdc3cdebc52c95c4817d86df227a9429  plugin_host/loader.rs
+99aa8b9f3ee3eecd049b80aadc922a7954b92c49  plugin_host/registries/agents.rs
+1319e625382ed82107a4dc2c0312bee3327c600d  plugin_host/registries/llm.rs
+2630f6a0982398b72d9885a35877413cf253ae18  plugin_host/registries/projections.rs
+a5bbcd254aa158ec5c84e44c21601b3d5af99161  plugins/agent_loop.rs
+985c3a539cc5eb7fedf456d3f1103e3b2de8350e  plugins/session_persistence_jsonl.rs
+54ede890cc5257ee46d509cb05598d5298fc85ba  session_files.rs
+a598b963ed6c392a33f4bf90077497fdfb37a8d2  mailbox.rs
+25f106f3252cc4cdf594e677087bfe194a30c826  sdk_cli.rs

@@ -65,7 +65,7 @@ impl OwnerTunnel for FakeTunnel {
         Ok(JsJson::from_plain(status))
     }
     fn wait_for_share(&self, share_id: &str, timeout_ms: f64) -> HostFuture<Settlement> {
-        push(&self.log, json!(["waitForShare", [share_id, timeout_ms]]));
+        push(&self.log, json!(["waitForShare", [share_id, js_json::number_value(timeout_ms)]]));
         self.waits
             .borrow_mut()
             .pop_front()
@@ -823,8 +823,7 @@ async fn list_drops_vanished_records_and_persists_changed_ones() {
         }));
         assert_eq!(h.ops.list().await.unwrap().as_held()["shares"][0]["sessionTitle"], "Renamed");
         assert_eq!(h.count("persist"), 1);
-        // The read replaces the record again (with the same values); a changed record's failed write
-        // is reported.
+        // The read changes the record again; its failed write is reported.
         h.set(stored("share-1"));
         h.fail_persist();
         assert_eq!(code(&h.ops.list().await.unwrap_err()), "owner-state-unavailable");
@@ -1276,6 +1275,39 @@ async fn a_state_another_live_host_owns_refuses_every_write_and_still_lists() {
         let listed = ops.list().await.unwrap().into_plain();
         assert_eq!(listed["shares"].as_array().unwrap().iter().map(|s| s["shareId"].clone()).collect::<Vec<_>>(), vec![json!("share-1")]);
         assert_eq!((h.count("readRelayAuthority"), h.count("reconcileShareTitles"), h.count("flushPendingRemovals")), (0, 0, 0));
+    })
+    .await;
+}
+
+// ---- the liveshareShares Remote ----------------------------------------------------------
+
+#[tokio::test]
+async fn the_remote_dispatches_each_method_to_its_operation() {
+    use crate::experimental::liveshare::share_remote::{call, METHODS};
+    local(async {
+        let h = harness();
+        h.set(stored("share-1"));
+        let arg = |v: Value| vec![JsJson::from_plain(v)];
+        assert_eq!(call(&h.ops, "relay", &[]).await.unwrap().into_plain(), json!({"override": RELAY, "effective": RELAY}));
+        assert_eq!(call(&h.ops, "capabilities", &[]).await.unwrap().into_plain(), json!({"capabilities": []}));
+        assert_eq!(call(&h.ops, "reconnect", &arg(json!({"shareId": "share-1"}))).await.unwrap().into_plain(), Value::Null);
+        let listed = call(&h.ops, "list", &[]).await.unwrap().into_plain();
+        assert_eq!(listed["shares"][0]["shareId"], "share-1");
+        assert_eq!(code(&call(&h.ops, "create", &[]).await.unwrap_err()), "missing-session-id");
+        assert_eq!(code(&call(&h.ops, "addSessions", &arg(json!({"shareId": "share-1"}))).await.unwrap_err()), "missing-session-ids");
+        assert_eq!(code(&call(&h.ops, "updatePermissions", &arg(json!({"shareId": "share-1", "ttlMinutes": "5"}))).await.unwrap_err()), "invalid-ttl");
+        assert_eq!(code(&call(&h.ops, "setCapabilities", &arg(json!({"shareId": "share-1", "viewerPluginAccess": null}))).await.unwrap_err()), "invalid-capabilities");
+        assert_eq!(code(&call(&h.ops, "audit", &arg(json!({}))).await.unwrap_err()), "share-not-found");
+        assert_eq!(code(&call(&h.ops, "testPublish", &arg(json!({"sessionId": ""}))).await.unwrap_err()), "missing-session-id");
+        assert_eq!(code(&call(&h.ops, "identity", &arg(json!({"relay": "not a url"}))).await.unwrap_err()), "invalid-relay");
+        assert_eq!(call(&h.ops, "setRelay", &arg(json!({}))).await.unwrap_err(),
+            OperationError::Thrown("TypeError: Cannot read properties of undefined (reading 'trim')".into()));
+        assert_eq!(call(&h.ops, "setRelay", &arg(json!({"relayUrl": null}))).await.unwrap().into_plain(), json!({}));
+        assert_eq!(call(&h.ops, "testRelay", &[]).await.unwrap().into_plain()["error"], "no Liveshare server address is saved");
+        assert_eq!(call(&h.ops, "stop", &arg(json!({"shareId": "share-1"}))).await.unwrap().into_plain(), json!({"ok": true}));
+        assert_eq!(call(&h.ops, "nope", &[]).await.unwrap_err(),
+            OperationError::Thrown("nope() is not a liveshareShares method".into()));
+        assert_eq!(METHODS[0], "create");
     })
     .await;
 }

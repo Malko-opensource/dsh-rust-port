@@ -1,0 +1,3 @@
+cargo-q: waiting for a build slot (0s)
+cargo-q: waiting for a build slot (60s)
+cargo-q: waiting for a build slot (120s)

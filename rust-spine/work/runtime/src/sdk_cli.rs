@@ -209,6 +209,7 @@ async fn shut_down_host(
     host: tokio::task::JoinHandle<()>,
 ) {
     mailbox.shutdown();
+    mailbox.stopped().await;
     ctx.dispose_all().await;
     mailbox.tasks_settled().await;
     let _ = host.await;

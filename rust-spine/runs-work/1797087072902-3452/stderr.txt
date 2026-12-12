@@ -1,0 +1,1 @@
+dsh: [parent-sandbox-override (file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/test-support/session-snapshot/tests/fixtures/parent-sandbox-override.ts)] listener for "agent/created" is not bridged to JavaScript plugins yet

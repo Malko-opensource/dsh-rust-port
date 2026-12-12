@@ -1,0 +1,4 @@
+{"type":"session","version":4,"id":"fixture-root-session","createdAt":1797086584415,"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-command-attachments-Hra5Ye","isSeeded":false,"delegationDepth":0}
+{"type":"permission/preset","data":{"preset":"workspace-write"},"seq":0,"time":1797086584426}
+{"type":"sandbox/mode","data":{"mode":"workspace-write"},"seq":1,"time":1797086584426}
+{"type":"approval/policy","data":{"policy":"ask"},"seq":2,"time":1797086584427}

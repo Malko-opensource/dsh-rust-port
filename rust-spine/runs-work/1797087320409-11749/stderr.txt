@@ -1,0 +1,2 @@
+dsh: [structured-denial-fixture (file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/snapshots/sdk/tool-error-details/deny.mjs)] listener for "tools/pre-execute" is not bridged to JavaScript plugins yet
+dsh: [structured-denial-fixture (file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/snapshots/sdk/tool-error-details/deny.mjs)] listener for "tools/result" is not bridged to JavaScript plugins yet

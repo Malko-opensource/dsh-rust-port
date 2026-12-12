@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":"req_79f27d912acd43de8ba2cb96ed5a86a1","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-resume-llStdf","provider":"deepseek-official","model":"deepseek-v4-pro"}}
+{"jsonrpc":"2.0","id":"req_665860c8ece04e28ad275428090a6a61","method":"session/resume","params":{"sessionId":"missing-session"}}
+{"jsonrpc":"2.0","id":"req_9d6ce78a452d4fecbdda68f6c515db33","method":"session/resume","params":{"permissionMode":"read-only","sessionId":"fixture-root-session"}}
+{"jsonrpc":"2.0","id":"req_e7e0fa48319d4ddebd39c80ac533fcb4","method":"shutdown","params":{}}

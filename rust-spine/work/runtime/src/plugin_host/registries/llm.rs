@@ -51,13 +51,13 @@ pub trait Adapter: Send + Sync {
         &self,
         _provider: &str,
         _model: &str,
-    ) -> Option<Arc<dyn ImageRequestPricing>> {
+    ) -> Option<Box<dyn ImageRequestPricing>> {
         None
     }
 }
 
 /// `LlmImageRequestPricing`.
-pub trait ImageRequestPricing: Send + Sync {
+pub trait ImageRequestPricing {
     /// One price (`LlmImageRequestPrice`) per image occurrence, aligned by
     /// index with `images` (surface image blocks in request order).
     fn price_images(&self, images: &[Value]) -> Vec<Value>;
@@ -184,7 +184,7 @@ impl Llm {
         &self,
         provider: &str,
         model: &str,
-    ) -> Option<Arc<dyn ImageRequestPricing>> {
+    ) -> Option<Box<dyn ImageRequestPricing>> {
         self.adapter(provider)
             .ok()?
             .image_request_pricing(provider, model)

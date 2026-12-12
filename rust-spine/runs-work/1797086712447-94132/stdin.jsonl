@@ -1,0 +1,2 @@
+{"jsonrpc":"2.0","id":"req_6ebaa8919526410db8da637e7a755889","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-title-after-turn-dT9rJ5","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_1f00fe8250d24af29fe071d56231ef9f","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Reply with exactly TITLE_DONE. Do not use tools."}],"timeZone":"UTC"}}

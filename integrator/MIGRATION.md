@@ -32,3 +32,7 @@ Many scripts, configs and briefs hard-code `/Volumes/Backup/dsh-rust-port`, `/Vo
 - Worker check areas may hold work not yet copied into the shared tree; their last reports are summarised in integration-todo.md.
 - Shared check: `integrator/cargo-q.sh check --offline --manifest-path runtime/Cargo.toml --lib --tests`; port tests: `node --test tools/port.test.mjs`; SDK replay: see the sdk-server notes in integration-todo.md.
 - cargo-q.sh slots are 2 because this Mac has 16 GB RAM; raise `CARGO_Q_SLOTS` on a bigger machine (each ported_runtime rustc needs ~7 GB).
+
+## Update 2026-12-13
+- Only the port moves. The Imfacto-Atlas-Harness fork (~/dsh-fork, repo imfacto-atlas-harness) stays on the old Mac because it needs the company network; backup-push.sh skips it when ~/dsh-fork is absent.
+- The continuation plan is also in the software-factory wiki: openwiki/operations/direct-port.md, section "새 PC에서 이어 갈 작업 (2026-12-13)".

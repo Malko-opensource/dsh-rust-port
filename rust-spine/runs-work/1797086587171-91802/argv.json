@@ -1,0 +1,25 @@
+{
+ "args": [
+  "--profile",
+  "sdk",
+  "--patch",
+  "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-desktop-ptc-context-scoped-LWqYan/.snapshot-patches/0-cordis.yml",
+  "--patch",
+  "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-desktop-ptc-context-scoped-LWqYan/.snapshot-patches/1-cordis.snapshot.yml",
+  "--patch",
+  "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-desktop-ptc-context-scoped-LWqYan/.snapshot-patches/2-runtime.cordis.yml"
+ ],
+ "cwd": "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-desktop-ptc-context-scoped-LWqYan",
+ "env": {
+  "DSH_SNAPSHOT_SKIP_WEB_ADAPTERS": "1",
+  "DSH_PORT_EXECUTABLE": "/Volumes/Backup/dsh-rust-port-checks/rust-spine/wrap-work.mjs",
+  "TZ": "UTC",
+  "DSH_SNAPSHOT": "replay",
+  "DSH_SNAPSHOT_PROVIDER": "deepseek-official",
+  "DSH_SNAPSHOT_MODEL": "deepseek-v4-flash",
+  "DSH_TELEMETRY_DISABLED": "1",
+  "DSH_AGENTS_HOME": "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-desktop-ptc-context-scoped-LWqYan/.agents",
+  "DSH_SNAPSHOT_FILE": "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-desktop-ptc-context-scoped-LWqYan/.replay-fixtures/session.v4.jsonl",
+  "DSH_HOME": "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-desktop-ptc-context-scoped-LWqYan/.dsh"
+ }
+}

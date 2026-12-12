@@ -13,7 +13,9 @@ pub struct ActionCardState {
     /// `{ proposals, decisions }`, the Client wire view.
     pub proposals: Map<String, Value>,
     pub decisions: Map<String, Value>,
-    pub admitted_turn: Option<i64>,
+    /// `admittedTurn`: `None` before any card (`null`), then the turn of the
+    /// latest admitted card, which may itself be absent (`undefined`).
+    pub admitted_turn: Option<Option<i64>>,
     /// Decisions not yet reported to the model, by card id, with their seq.
     pub pending_status: Map<String, Value>,
 }
@@ -111,7 +113,7 @@ impl ProjectionDefinition for ActionCardProjection {
             }
             "assistant/message" => {
                 let turn = data["turn"].as_i64();
-                if !state.offers || data["interrupted"] == true || (state.admitted_turn.is_some() && state.admitted_turn == turn) {
+                if !state.offers || data["interrupted"] == true || state.admitted_turn == Some(turn) {
                     return;
                 }
                 let Some((action, title, brief, details)) = card_fields_of(&data["message"]) else { return };
@@ -120,7 +122,7 @@ impl ProjectionDefinition for ActionCardProjection {
                     card.clone(),
                     json!({"cardId": card, "turn": data["turn"], "action": action, "title": title, "brief": brief, "details": details}),
                 );
-                state.admitted_turn = turn;
+                state.admitted_turn = Some(turn);
             }
             "action-cards/decision" => decided(state, data, seq),
             "plugin:action-cards/decision" if event["ignorable"] == true => decided(state, data, seq),

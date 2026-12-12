@@ -1,0 +1,2 @@
+{"jsonrpc":"2.0","id":"req_ba7b2ee9cbe14418bb339215efc5410f","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-account-provider-signout-GQzTgc","provider":"deepseek-account","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_f6e6da39ff6645c29dadcb38532eb110","method":"shutdown","params":{}}

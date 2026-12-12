@@ -167,7 +167,7 @@ pub fn write_plugin_enabled(profile: &ProfileFacts, id: &str, name: &str, enable
         }))
     };
     let output = match target {
-        Some((index, item @ Node::Map { anchored, pairs })) => {
+        Some((index, item @ Node::Map { anchored, pairs, .. })) => {
             let only_switch = !anchored
                 && pairs.iter().all(|(key, value)| {
                     matches!(key, Node::Scalar { anchored: false, .. })

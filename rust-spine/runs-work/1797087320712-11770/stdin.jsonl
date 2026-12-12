@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":"req_9573bd44c4644a4bb346f79e00a1e35d","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-tool-scheduler-recovery-7FczAJ","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_d766a1a330b344848b118e8b3864deb0","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Run three todo updates; the scheduler will reject the second call."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_c5b6026c57904f51bca4cbd37a88ebd2","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Continue after the scheduler failure without repeating any tools."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_23adb6e04edc46ee9e9bad6cb5f6fb03","method":"shutdown","params":{}}

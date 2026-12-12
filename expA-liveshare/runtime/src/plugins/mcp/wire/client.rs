@@ -1294,11 +1294,23 @@ pub fn decode_result(method: &str, raw: Value, modern: bool) -> Result<Value, Er
             } else if modern {
                 // The modern wire schema requires `content`: no default.
                 return Err(invalid("content: Invalid input"));
-            } else if !object.contains_key("toolResult") {
-                shape::call_tool_result(object, modern).map_err(|detail| invalid(&detail))?;
+            } else {
+                // `CallToolResultWireSchema` (2025): another result family
+                // (`task`, `inputRequests`, `requestState`) never defaults
+                // into an empty success; any other body gains `content: []`
+                // (`normalizeContentlessToolResult`), its other keys kept.
+                if let Some(key) = ["task", "inputRequests", "requestState"].into_iter().find(|key| object.contains_key(*key)) {
+                    return Err(invalid(&format!(
+                        "[\n  {{\n    \"code\": \"custom\",\n    \"message\": \"content is required when the body carries '{key}' \u{2014} another result family cannot default into an empty tools/call success\",\n    \"path\": []\n  }}\n]"
+                    )));
+                }
                 let mut defaulted = result.clone();
                 defaulted["content"] = json!([]);
-                return Ok(defaulted);
+                let defaulted_object = defaulted.as_object().expect("object");
+                shape::call_tool_result(defaulted_object, modern).map_err(|detail| invalid(&detail))?;
+                let mut ordered = defaulted.clone();
+                shape::call_tool_result_order(&mut ordered);
+                return Ok(ordered);
             }
             shape::call_tool_result(object, modern)
         }
@@ -1308,6 +1320,9 @@ pub fn decode_result(method: &str, raw: Value, modern: bool) -> Result<Value, Er
     if modern {
         let mut ordered = result.clone();
         shape::modern_resource_order(method, &mut ordered);
+        if method == "tools/call" {
+            shape::call_tool_result_order(&mut ordered);
+        }
         if let Some(cursor) = ordered.get("nextCursor") {
             if !cursor.is_string() {
                 return Err(invalid("nextCursor: Invalid input"));
@@ -1319,6 +1334,11 @@ pub fn decode_result(method: &str, raw: Value, modern: bool) -> Result<Value, Er
         if !cursor.is_string() {
             return Err(invalid("nextCursor: Invalid input"));
         }
+    }
+    if method == "tools/call" {
+        let mut ordered = result.clone();
+        shape::call_tool_result_order(&mut ordered);
+        return Ok(ordered);
     }
     Ok(result)
 }

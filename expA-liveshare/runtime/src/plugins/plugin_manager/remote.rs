@@ -77,7 +77,7 @@ pub async fn call(manager: Arc<PluginManager>, method: &str, args: Vec<Value>) -
                     .map_err(failure)?,
             )
         }
-        "waitForInstall" => manager.wait_for_install(&text(0)?).await.map_or(Value::Null, Value::Object),
+        "waitForInstall" => manager.wait_for_install(&text(0)?).await?.map_or(Value::Null, Value::Object),
         "cancelInstall" => manager.cancel_install(&text(0)?).await,
         "removeBundle" => Value::Object(manager.remove_bundle(&text(0)?).await.map_err(failure)?),
         "readBundleDetail" => {

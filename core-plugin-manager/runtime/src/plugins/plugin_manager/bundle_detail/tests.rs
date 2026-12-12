@@ -153,3 +153,34 @@ fn chooses_languages_paths_and_images_as_plugin_detail_does() {
     assert_eq!(readme_name(&["README".into(), "readme.md".into(), "README.md".into()]), Some("README.md".into()));
     assert_eq!(encode_path("a b/c#d"), "a%20b/c%23d");
 }
+
+#[tokio::test]
+async fn stops_a_body_without_a_length_at_its_bound() {
+    use std::io::{Read, Write};
+    // A local server that streams 4 KiB without Content-Length.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let served = tokio::spawn(crate::offthread::blocking(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        let mut request = [0u8; 1024];
+        let _ = socket.read(&mut request);
+        let _ = socket.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+        for _ in 0..64 {
+            if socket.write_all(&[b'x'; 64]).is_err() {
+                break;
+            }
+        }
+    }));
+    let answer = HttpFetcher.get(format!("http://127.0.0.1:{port}/README.md"), 100, Duration::from_secs(5), None).await;
+    assert_eq!(answer.unwrap_err().reason, "too-large");
+    let _ = served.await;
+}
+
+#[tokio::test]
+async fn refuses_a_local_file_over_the_bound() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("big.md"), "0123456789").unwrap();
+    let files = DetailFiles::Local { root: dir.path().into() };
+    let read = files.read("big.md", 5, &None).await;
+    assert_eq!(read.unwrap_err().reason, "too-large");
+}

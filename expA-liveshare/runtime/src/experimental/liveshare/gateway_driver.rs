@@ -74,10 +74,42 @@ impl Clock {
     }
 }
 
+/// The `RelaySocket` surface the driver uses; a test stands in its own sockets.
+pub(crate) trait DriverSocket {
+    fn ready_state(&self) -> u16;
+    fn send(&self, text: String);
+    fn ping(&self);
+    fn close(&self, code: u16, reason: &str);
+    fn terminate(&self);
+}
+
+impl DriverSocket for RelaySocket {
+    fn ready_state(&self) -> u16 {
+        RelaySocket::ready_state(self)
+    }
+    fn send(&self, text: String) {
+        let _ = RelaySocket::send(self, text);
+    }
+    fn ping(&self) {
+        let _ = RelaySocket::ping(self, Vec::new());
+    }
+    fn close(&self, code: u16, reason: &str) {
+        let _ = RelaySocket::close(self, Some(code), reason);
+    }
+    fn terminate(&self) {
+        RelaySocket::terminate(self)
+    }
+}
+
+/// Opens one socket: URL, extra headers, and the sink its events go to.
+pub(crate) type Dialer = Box<
+    dyn FnMut(&url::Url, &[(String, String)], Box<dyn FnMut(SocketEvent)>) -> Box<dyn DriverSocket>,
+>;
+
 struct LiveIo {
-    client: reqwest::Client,
+    dial: Dialer,
     clock: Clock,
-    sockets: HashMap<ConnId, RelaySocket>,
+    sockets: HashMap<ConnId, Box<dyn DriverSocket>>,
     /// Socket events with the time each one happened.
     events: mpsc::UnboundedSender<(ConnId, SocketEvent, u64)>,
     /// Sockets whose `open` the worker has handled: `ws` makes `readyState` OPEN and emits
@@ -93,11 +125,11 @@ impl GatewayIo for LiveIo {
         let sink = Box::new(move |event| {
             let _ = events.send((conn, event, clock.now()));
         });
-        let socket = RelaySocket::connect(&self.client, url, headers, sink);
+        let socket = (self.dial)(url, headers, sink);
         self.sockets.insert(conn, socket);
     }
     fn ready_state(&self, conn: ConnId) -> u16 {
-        match self.sockets.get(&conn).map(RelaySocket::ready_state) {
+        match self.sockets.get(&conn).map(|s| s.ready_state()) {
             None => CLOSED,
             Some(OPEN) if !self.opened.contains(&conn) => CONNECTING,
             Some(state) => state,
@@ -107,17 +139,17 @@ impl GatewayIo for LiveIo {
         if let Some(socket) = self.sockets.get(&conn) {
             // Frames are held JSON text; the wire carries UTF-8, as `ws` encodes a JS string.
             let wire = crate::experimental::liveshare_protocol::js_string::well_formed(&text);
-            let _ = socket.send(wire);
+            socket.send(wire);
         }
     }
     fn ping(&mut self, conn: ConnId) {
         if let Some(socket) = self.sockets.get(&conn) {
-            let _ = socket.ping(Vec::new());
+            socket.ping();
         }
     }
     fn close(&mut self, conn: ConnId, code: u16, reason: &str) -> Option<CloseEvent> {
         if let Some(socket) = self.sockets.get(&conn) {
-            let _ = socket.close(Some(code), reason);
+            socket.close(code, reason);
         }
         None
     }
@@ -141,14 +173,27 @@ impl GatewayIo for LiveIo {
 /// Run one gateway worker until it exits or crashes. Must run inside a `LocalSet` on the runtime
 /// thread. Returns the exit code, or the uncaught error.
 pub async fn run_gateway(
-    mut input: mpsc::UnboundedReceiver<GatewayInput>,
+    input: mpsc::UnboundedReceiver<GatewayInput>,
     output: Rc<RefCell<dyn FnMut(GatewayOutput)>>,
     client: reqwest::Client,
     clock: Clock,
 ) -> Result<i32, Uncaught> {
+    let dial: Dialer = Box::new(move |url, headers, sink| {
+        Box::new(RelaySocket::connect(&client, url, headers, sink)) as Box<dyn DriverSocket>
+    });
+    run_gateway_with(input, output, dial, clock).await
+}
+
+/// [`run_gateway`] over the given sockets.
+pub(crate) async fn run_gateway_with(
+    mut input: mpsc::UnboundedReceiver<GatewayInput>,
+    output: Rc<RefCell<dyn FnMut(GatewayOutput)>>,
+    dial: Dialer,
+    clock: Clock,
+) -> Result<i32, Uncaught> {
     let (events_tx, mut events) = mpsc::unbounded_channel();
     let mut io = LiveIo {
-        client,
+        dial,
         clock,
         sockets: HashMap::new(),
         events: events_tx,
@@ -164,7 +209,19 @@ pub async fn run_gateway(
                 None => std::future::pending().await,
             }
         };
+        // Socket events first: one stamped before a timer's due time is delivered before that
+        // timer runs, as Node's poll phase handles what it read before the next timers phase.
+        // `biased` keeps that order when both are ready in one poll (a delayed loop turn).
         let step = tokio::select! {
+            biased;
+            Some((conn, event, at)) = events.recv() => {
+                // Node handles the event in the poll phase it arrived in: only the timers due
+                // by then run first; later ones wait for the next turn of this loop.
+                match worker.advance_to(&mut io, at) {
+                    Ok(Flow::Continue) => deliver(&mut worker, &mut io, conn, event),
+                    other => other,
+                }
+            }
             command = input.recv() => {
                 let advanced = worker.advance_to(&mut io, clock.now());
                 match (advanced, command) {
@@ -172,14 +229,6 @@ pub async fn run_gateway(
                     (Ok(Flow::Exit(code)), _) => Ok(Flow::Exit(code)),
                     (Ok(_), Some(GatewayInput::Command(value))) => worker.command(&mut io, &value),
                     (Ok(_), Some(GatewayInput::Disconnect) | None) => worker.disconnect(&mut io),
-                }
-            }
-            Some((conn, event, at)) = events.recv() => {
-                // Node handles the event in the poll phase it arrived in: only the timers due
-                // by then run first; later ones wait for the next turn of this loop.
-                match worker.advance_to(&mut io, at) {
-                    Ok(Flow::Continue) => deliver(&mut worker, &mut io, conn, event),
-                    other => other,
                 }
             }
             _ = wake => worker.advance_to(&mut io, clock.now()),

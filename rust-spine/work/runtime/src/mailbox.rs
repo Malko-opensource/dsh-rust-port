@@ -283,6 +283,7 @@ impl Mailbox {
                     let guard = TaskGuard(shared.clone());
                     let spawned = std::panic::catch_unwind(AssertUnwindSafe(|| {
                         tokio::task::spawn_local(async move {
+                            let _guard = guard;
                             let outcome = future.await;
                             if let Some(answer) = task_answer.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
                                 let _ = answer.send(outcome.map_err(|payload| MailboxError::Panicked {

@@ -1,9 +1,9 @@
 //! `session.ts`: `LocalPtySession`, one persistent shell behind a PTY with send readiness detection (controlled
 //! prompt marker, foreground stdin wait, inferred idle) and bounded retained output.
 //!
-//! Known difference: the original feeds output to an @xterm/headless emulator only so terminal-protocol queries
-//! (cursor-position and device reports) get answered back into the PTY. Those replies are not produced here, so the
-//! "protocol work" waits of the original are always already settled.
+//! As in the original, output also feeds a headless emulator (scrollback 0) whose replies to terminal queries are
+//! written back into the PTY in order; readiness inspection waits for those writes ("protocol work"). Known
+//! difference: the emulator answers device attributes, device status and cursor position reports only.
 use super::sanitize::{TerminalSanitizer, CONTROLLED_PROMPT};
 use super::ResolvedConfig;
 use crate::plugin_host::registries::Signal;
@@ -13,10 +13,11 @@ use crate::plugins::terminal::{
     BackendSession, ReadRequest, ReadResult, SendOperation, SendRequest, SendResult, SessionStatus, TerminalError,
     WaitReason,
 };
+use crate::plugins::terminal_controller::emulator::Terminal as Emulator;
 use crate::plugins::terminal_controller::terminal::{abort_wait, Utf8Stream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{sleep, Duration, Instant};
 
@@ -217,6 +218,8 @@ struct State {
     transport_failure: Option<TerminalError>,
     sanitizer: TerminalSanitizer,
     scrollback: BoundedTextBuffer,
+    /// The headless emulator; `None` once closed (`closeEmulator`).
+    emulator: Option<Emulator>,
 }
 
 fn same(a: &Option<Arc<LocalSendOperation>>, b: &Arc<LocalSendOperation>) -> bool {
@@ -237,10 +240,16 @@ pub struct LocalPtySession {
     state: Mutex<State>,
     output_ended: watch::Sender<bool>,
     completion: watch::Sender<bool>,
+    /// Replies waiting for or being written to the PTY (`pendingResponseWrites`), and replies issued so far.
+    responses: mpsc::UnboundedSender<String>,
+    pending_responses: watch::Sender<(usize, u64)>,
 }
 
 impl LocalPtySession {
     pub fn new(terminal: Arc<dyn TerminalHandle>, config: ResolvedConfig) -> Arc<Self> {
+        let (responses, mut queued) = mpsc::unbounded_channel::<String>();
+        let mut emulator = Emulator::new(config.cols as i64, config.rows as i64, 0);
+        emulator.enable_replies();
         let session = Arc::new_cyclic(|me| Self {
             me: me.clone(),
             state: Mutex::new(State {
@@ -268,11 +277,35 @@ impl LocalPtySession {
                     config.scrollback_max_bytes as usize,
                     Some(config.scrollback_lines as usize),
                 ),
+                emulator: Some(emulator),
             }),
             terminal,
             config,
             output_ended: watch::channel(false).0,
             completion: watch::channel(false).0,
+            responses,
+            pending_responses: watch::channel((0, 0)).0,
+        });
+        // The response lane: replies reach the PTY one after another, in the order the emulator produced them.
+        let responder = Arc::downgrade(&session);
+        tokio::spawn(async move {
+            while let Some(reply) = queued.recv().await {
+                let Some(session) = responder.upgrade() else {
+                    break;
+                };
+                let result = session.terminal.write(reply).await;
+                session.pending_responses.send_modify(|(pending, _)| *pending -= 1);
+                session.release_settled_active();
+                if let Err(error) = result {
+                    let open = {
+                        let state = session.state.lock().unwrap();
+                        state.emulator.is_some() && !state.closing
+                    };
+                    if open {
+                        session.on_transport_failure(TerminalError::error(error));
+                    }
+                }
+            }
         });
         let pump = session.clone();
         tokio::spawn(async move { pump.pump().await });
@@ -375,6 +408,7 @@ impl LocalPtySession {
                     }
                     state.active_write.is_some() || same(&state.interrupting, &deadline_op)
                 };
+                let retain = retain || session.protocol_work_pending();
                 session.settle_active(WaitReason::Timeout, retain);
             }
         }));
@@ -385,6 +419,31 @@ impl LocalPtySession {
         Ok(operation)
     }
 
+    fn protocol_work_pending(&self) -> bool {
+        self.pending_responses.borrow().0 > 0
+    }
+
+    /// `drainTerminalProtocol`: wait until every queued reply was written.
+    async fn drain_protocol(&self) {
+        let mut pending = self.pending_responses.subscribe();
+        let _ = pending.wait_for(|(count, _)| *count == 0).await;
+    }
+
+    /// `inspectForeground` with `inspectForegroundAfterProtocol`: retry while replies were issued or are pending.
+    async fn inspect_after_protocol(&self) -> Result<Option<TerminalForeground>, String> {
+        loop {
+            if self.protocol_work_pending() {
+                self.drain_protocol().await;
+            }
+            let issued = self.pending_responses.borrow().1;
+            let foreground = self.terminal.inspect_foreground().await?;
+            let now = *self.pending_responses.borrow();
+            if now.1 == issued && now.0 == 0 {
+                return Ok(foreground);
+            }
+        }
+    }
+
     fn reset_readiness(state: &mut State) {
         state.last_output_at = Instant::now();
         state.prompt_seen = false;
@@ -393,9 +452,12 @@ impl LocalPtySession {
     }
 
     async fn begin_send(&self, operation: Arc<LocalSendOperation>, request: SendRequest) {
-        let foreground = match self.terminal.inspect_foreground().await {
+        let foreground = match self.inspect_after_protocol().await {
             Ok(foreground) => foreground,
             Err(error) => {
+                if self.protocol_work_pending() {
+                    self.drain_protocol().await;
+                }
                 if self.is_live(&operation) {
                     self.fail_active(TerminalError::error(error));
                 }
@@ -499,9 +561,12 @@ impl LocalPtySession {
             self.settle_active(WaitReason::SessionExit, false);
             return;
         }
-        let foreground = match self.terminal.inspect_foreground().await {
+        let foreground = match self.inspect_after_protocol().await {
             Ok(foreground) => foreground,
             Err(error) => {
+                if self.protocol_work_pending() {
+                    self.drain_protocol().await;
+                }
                 if self.is_live(operation) {
                     self.fail_active(TerminalError::error(error));
                 }
@@ -607,7 +672,11 @@ impl LocalPtySession {
         let Some(operation) = state.active.clone() else {
             return;
         };
-        if !operation.settled() || state.active_write.is_some() || same(&state.interrupting, &operation) {
+        if !operation.settled()
+            || state.active_write.is_some()
+            || same(&state.interrupting, &operation)
+            || self.protocol_work_pending()
+        {
             return;
         }
         Self::clear_active(&mut state);
@@ -684,6 +753,24 @@ impl LocalPtySession {
 
     fn on_data(&self, data: &str) {
         let mut state = self.state.lock().unwrap();
+        // `queueEmulatorData`: the emulator sees the output first; its replies queue for the PTY.
+        let replies = state
+            .emulator
+            .as_mut()
+            .map(|emulator| {
+                emulator.write(data);
+                emulator.take_replies()
+            })
+            .unwrap_or_default();
+        for reply in replies {
+            self.pending_responses.send_modify(|(pending, issued)| {
+                *pending += 1;
+                *issued += 1;
+            });
+            if self.responses.send(reply).is_err() {
+                self.pending_responses.send_modify(|(pending, _)| *pending -= 1);
+            }
+        }
         let sanitized = state.sanitizer.push(data);
         Self::append_output(&mut state, &sanitized.text);
         if sanitized.prompt {
@@ -725,6 +812,7 @@ impl LocalPtySession {
             let mut state = self.state.lock().unwrap();
             let flushed = state.sanitizer.flush();
             Self::append_output(&mut state, &flushed);
+            state.emulator = None;
         }
         self.output_ended.send_replace(true);
     }
@@ -763,6 +851,7 @@ impl LocalPtySession {
                 exit_code: None,
                 signal: None,
             };
+            state.emulator = None;
             failure
         };
         self.fail_active(failure);
@@ -773,7 +862,11 @@ impl LocalPtySession {
     }
 
     async fn close_once(&self, reason: String) -> Result<(), TerminalError> {
-        Self::stop_polling(&mut self.state.lock().unwrap());
+        {
+            let mut state = self.state.lock().unwrap();
+            Self::stop_polling(&mut state);
+            state.emulator = None;
+        }
         if let Err(error) = self.terminal.terminate().await {
             let mut failure = TerminalError::error(format!("PTY cleanup failed ({reason})"));
             failure.errors.push(TerminalError::error(error));

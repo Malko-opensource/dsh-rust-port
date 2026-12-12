@@ -44,3 +44,9 @@ m35 CAUGHT plugins::mcp::account::tests::publishes_a_running_authorization_as_th
 m36 CAUGHT plugins::mcp::account::tests::reports_a_finished_sign_out_or_restart_as_its_own_result_until_the_next_authorization_starts
 m37 CAUGHT plugins::mcp::account::tests::observes_status_changes_of_its_own_server_only_until_the_disposer_runs
 m38 CAUGHT plugins::mcp::account::tests::registration_carries_key_package_copy_and_operations
+m39 CAUGHT plugins::mcp::tests::an_account_retries_through_the_manager
+m40 CAUGHT plugins::mcp::tests::legacy_tool_results_default_content_only_for_their_own_family
+m41 CAUGHT plugins::mcp::tests::legacy_tool_results_default_content_only_for_their_own_family
+m42 CAUGHT plugins::mcp::tests::manager_host_work_runs_on_the_host_thread
+test result: ok. 57 passed; 0 failed; 1 ignored; 0 measured; 862 filtered out; finished in 4.08s
+done
