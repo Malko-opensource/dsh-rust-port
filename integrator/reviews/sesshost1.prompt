@@ -1,0 +1,16 @@
+Review (read-only) of the session-controller host port. The check crate is /Volumes/Backup/dsh-rust-port-checks/core-session-host:
+- the session-host code is in session_host_src/ (it will land as runtime/src/plugins/session_host and runtime/src/session_events);
+- overrides of shared files are in overrides/runtime/src, with the shared base copies in bases/; ignore host_stream/contract.rs and tool_results_contract.rs, which are unchanged copies;
+- patches/*.patch hold the desktop backend, desktop_profile accessor, app host-stream js, host-stream-iterator, main.rs and native_session.rs changes;
+- recorders are in recorder/*.mjs, and the recorded data is in session_host_src/testdata/*.json.
+The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages (api/session-controller, session-query/*, core/agent-loop inbox projection, session-persistence-sqlite; pinned 841f76d).
+Scope: observe_session, live headers, the session search (FTS), control/follow/projection streams, origin sessions (side/subagent open admission), inbox unit (stateVersion 3), assistant-stream follow, rename, page, and Subscription::next drain-before-close.
+Tests: 43 pass, 1 fails (a pre-existing spine buffer test, excluded), 26 ignored. The replays are search 50 cases, origin 9, inbox, control/follow. 9/9 mutants killed.
+Check:
+(1) Fidelity to the original's guarantees in each area, especially cursor/stale-generation semantics, follow ordering (a chunk before later events), the origin admission gates, FTS quoting and visibility, inbox view-change rules, and the unload signals.
+(2) Concurrency: subscriptions, close/drain, bind-time count attachment.
+(3) The patches: is anything wrong or risky to apply to the product (desktop backend, main.rs, native_session.rs)?
+(4) Proposed known differences: no AbortSignal path for search on desktop; an opaque cursor/fingerprint with a content-digest revision; live sessions always marked persisted; inbox splice errors as strings; observe errors message-only. Acceptable, or a broken guarantee?
+(5) The archive fixture fix (adding "isSeeded":false): correct per codec.ts:16?
+(6) Test quality: are the recordings from the original and sufficient?
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

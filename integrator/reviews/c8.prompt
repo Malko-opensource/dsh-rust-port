@@ -1,0 +1,9 @@
+Follow-up review (read-only) of experimental runtime worker C in /Volumes/Backup/dsh-rust-port/runtime/src/experimental/ (environment/, hook_protocol/ and the other areas listed in integrator/briefs/expC-remaining.md), against the original at /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental (pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/c7.out. The worker's notes are in /Volumes/Backup/dsh-rust-port-checks/integrator/briefs/expC-remaining.md ("c7 fixes" section).
+For each c7 finding, give FIXED / PARTLY / NOT FIXED with file:line:
+- B1, the Linux /proc scan: linux_group_live_member (environment/daemon.rs:579) vs the original linuxProcessGroupLiveMember. Unknown vs gone, the prior-member-first check, lossy stat, Z/X/x, parse_proc_stat (:629) and the Node-recorded table (tests.rs:1069).
+- B2, the observer/sender race: TreeOwner (daemon.rs:454) holding one mutex across the probe, check+kill (:536) and the absence latch.
+- kMaxLength 134,217,728 (js_value.rs:367) and uint32 varint decoding (:778).
+- Signal errors: the daemon falls back to the direct child; ExecTarget::signal (mod.rs:973/813) propagates non-ESRCH. Is the "worker can catch it" difference acceptable?
+- Windows stderr: drain before sealing (daemon.rs:828) and the lock-free ready wait (:672). Any remaining loss or deadlock?
+Also check that the new mutex cannot deadlock against the waiter or collector threads, and that the Linux-only code at least type-checks for a Linux target by reading (it was never compiled for Linux).
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

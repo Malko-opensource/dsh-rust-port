@@ -1,0 +1,100 @@
+--- a/desktop/src/file_actions.rs
++++ b/desktop/src/file_actions.rs
+@@ -6,6 +6,7 @@
+ //! or navigating that document cancels network waits, the picker and page
+ //! transfers at once and removes the partial file.
+ use crate::document_owner::Document;
++use ported_runtime::experimental::inspector::capture;
+ use serde_json::{json, Value};
+ use std::collections::HashMap;
+ use std::net::{IpAddr, SocketAddr};
+@@ -162,16 +163,20 @@
+ 
+ async fn read_image(mut url: reqwest::Url, limit: usize) -> Result<(String, Vec<u8>), String> {
+     let mut redirects = 0;
+-    let mut response = loop {
+-        let response = pinned_client(&url)
+-            .await?
+-            .get(url.clone())
+-            .send()
+-            .await
+-            .map_err(|e| e.to_string())?;
++    let (mut response, mut observed) = loop {
++        let client = pinned_client(&url).await?;
++        let request = client.get(url.clone()).build().map_err(|e| e.to_string())?;
++        let observed = capture::observe_built(&request);
++        let sent = client.execute(request).await;
++        let observed = capture::after_send(observed, &sent);
++        let response = sent.map_err(|e| e.to_string())?;
+         if !REDIRECTS.contains(&response.status().as_u16()) {
+-            break response;
++            break (response, observed);
+         }
++        // Each manual-redirect hop is its own observed request, as each fetch was.
++        if let Some(observed) = observed {
++            observed.finish(None);
++        }
+         let location = response
+             .headers()
+             .get(reqwest::header::LOCATION)
+@@ -200,8 +205,14 @@
+         if bytes.len() + chunk.len() > limit {
+             return Err("Original image exceeds the download limit".to_string());
+         }
++        if let Some(observed) = observed.as_mut() {
++            observed.response_body(&chunk);
++        }
+         bytes.extend_from_slice(&chunk);
+     }
++    if let Some(observed) = observed.take() {
++        observed.finish(None);
++    }
+     Ok((media_type, bytes))
+ }
+ 
+@@ -872,19 +883,25 @@
+     let start = async {
+         let mut url = save.url.clone();
+         for _ in 0..=20 {
+-            let response = client
++            let request = client
+                 .get(url.clone())
+-                .send()
+-                .await
++                .build()
+                 .map_err(|_| "File download interrupted".to_string())?;
++            let observed = capture::observe_built(&request);
++            let sent = client.execute(request).await;
++            let observed = capture::after_send(observed, &sent);
++            let response = sent.map_err(|_| "File download interrupted".to_string())?;
+             if !REDIRECTS.contains(&response.status().as_u16()) {
+-                return Ok(response);
++                return Ok((response, observed));
+             }
++            if let Some(observed) = observed {
++                observed.finish(None);
++            }
+             url = redirect_target(&url, &response).ok_or("File download interrupted")?;
+         }
+         Err("File download interrupted".to_string())
+     };
+-    let mut response = tokio::time::timeout(started, start)
++    let (mut response, mut observed) = tokio::time::timeout(started, start)
+         .await
+         .map_err(|_| "File download timed out".to_string())??;
+     if !response.status().is_success() {
+@@ -909,8 +926,14 @@
+         .await
+         .map_err(|_| "File download interrupted".to_string())?
+     {
++        if let Some(observed) = observed.as_mut() {
++            observed.response_body(&chunk);
++        }
+         target.write(chunk.to_vec()).await?;
+     }
++    if let Some(observed) = observed.take() {
++        observed.finish(None);
++    }
+     Ok(Outcome::Saved)
+ }
+ 

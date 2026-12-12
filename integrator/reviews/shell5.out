@@ -1,0 +1,58 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the shell family against the shell4 findings and the pinned original, read-only. First I'll load the previous review and the port, crate, and original surfaces it names.
+
+Shell4 left four blockers and four should-fixes. I'll check those paths in the port against the pinned original, then the new canonical-value and producer-limit claims.
+
+The remaining citations need a last pass against the current sources before the verdict.
+
+Shell4 left four blockers. Two are closed. Preset scopes are still `Scope::new(None)`, so a preset mount still cannot serve descendant agents. The Windows exit-code cast is still open. No files were modified. The check-crate log shows 85 passed; this review did not re-run the suite. Windows paths were read and clippy-checked, and were not executed.
+
+### Shell4 blockers
+
+| # | Was | Status | Where |
+|---|---|---|---|
+| 1 | Resume failure leaves a suspended Job-assigned process alive across the live-set unlock | **FIXED** | `ResumeThread == u32::MAX` calls `TerminateProcess` before returning. `subprocess.rs:925`. `spawn` then `drop(job)` (kill-on-close) and `drop(live)` while still inside the live-set critical section. `subprocess.rs:1431`. Assign failure and null handles also terminate before that drop. `subprocess.rs:906`, `subprocess.rs:922`. |
+| 2 | Job API failure after the direct child settled confirms a clean range | **FIXED** | `fail_job_locked` stores the `Win32Error` only while `!direct_settled && target_running()` (`WaitForSingleObject` 0 is `WAIT_TIMEOUT`). `subprocess.rs:476`. It always records `SubprocessError` / `SUBPROCESS_RUNNER_FAILED` with the runner’s exit-127 message. `subprocess.rs:479`. `try_release` refuses a range that has that failure. `subprocess.rs:1084`. The reaper keeps the direct exit unless `take_failure` has a stored Win32 error. `subprocess.rs:1507`. Dispose force-stops owned ranges and writes the failure to stderr. `subprocess.rs:1236`. |
+| 3 | Preset scopes have no parent | **NOT FIXED** | `ReceiverScopes::of` still inserts `Scope::new(None)`. `jobs.rs:81`. The host still has no public preset parent (`Fiber::ancestry` is `pub(super)`; spine ask 2 is not landed), so this mount cannot serve descendant agents by ancestry. |
+| 4 | `ToolOutcome` omits `value` and `error` | **FIXED** | `ToolError::outcome` is `ToolOutcome::failure` with `ToolErrorInfo { name, code, reason: None }`. `tool_support.rs:172`. `text_outcome` is `ToolOutcome::success`, so the canonical value is set. `tool_support.rs:200`. The host persists `error.info` on `tool/result`. `tools.rs:497`. |
+
+Shell4’s overlapping rows follow the same split. Disposal-vs-resume and Windows Job ownership are **FIXED** with blockers 1 and 2. Controller admission across presets stays **NOT FIXED** at `jobs.rs:81`. Structured errors are **FIXED** with blocker 4. Mounted tests still do not cover preset ancestry.
+
+### Shell4 should-fixes
+
+| # | Was | Status | Where |
+|---|---|---|---|
+| 1 | libuv `998`/`170` and omissions `33`/`111` | **FIXED** | `ERROR_NOACCESS` → `EFAULT`. `subprocess.rs:309`. `ERROR_LOCK_VIOLATION` → `EBUSY`. `subprocess.rs:302`. `ERROR_BUFFER_OVERFLOW` → `ENAMETOOLONG`. `subprocess.rs:315`. `ERROR_BUSY` is absent, so it stays `UNKNOWN`. `subprocess.rs:332`. |
+| 2 | Job exit codes cast `u32` to `i32` | **NOT FIXED** | `wait` returns the `GetExitCodeProcess` `u32`, then `Outcome` stores `code as i32`. `subprocess.rs:1617`. `0xC0000005` becomes `-1073741819`. The pin’s `decodeUint32` keeps `3221225477`. |
+| 3 | A reader can see a settled job before `pending.insert` and get a second notice | **FIXED** | `job_output` inserts `read_settled` under `delivery` when the snapshot is already finished and no notice is pending. `tool_jobs.rs:805`. `deliver_settlement` takes the same lock and returns when that id is present, before the inbox insert. `tool_jobs.rs:456`. `jobs.read` does not emit, so it does not re-enter delivery while the lock is held. Mutant M12 was caught by `a_read_that_saw_the_job_finished_is_its_delivery`. |
+| 4 | `SUBPROCESS_DISPOSED` on spawn after dispose | **FIXED** | No `SUBPROCESS_DISPOSED` remains under `runtime/src/plugins/shell`. A launch error publishes on `done` and returns `Ok(handle)`. `subprocess.rs:1435`. |
+
+The shell4 null-handle nit is closed: null `CreateProcessW` handles are a plain error. `subprocess.rs:913`.
+
+### Canonical values
+
+`Foreground::canonical` matches the bash and pwsh foreground objects. `tool_bash.rs:185`. Present fields are `kind`, `cwd`, `exitCode`, `signal`, `timedOut`, `aborted`, `timeoutMs`, `stdout`, `stderr`. `exitCode` and `signal` are JSON null when absent. `spillPath`, `sandbox`, `enforcement`, `runnerFailed`, and `stopped` are omitted when absent. Streams always carry `text` and `truncated`. Background is `{kind, jobId, cwd}` with meta `{cwd}`. `tool_bash.rs:1237`. Promoted is `{kind, cwd, jobId, timeoutMs, output}` with `output` a string. `tool_bash.rs:1100`. `job_output` returns `{text, job}`; an empty body stays `""` in the value and renders `(no new output)` in content. `tool_jobs.rs:835`. `public_job` is `id`, `kind`, `label`, `status`, optional `detail`, `startedAt`, optional `finishedAt`. `tool_jobs.rs:77`.
+
+Coded failures keep harness identity: `SubprocessError`, `JobError`, `ShellEnvError`, `Win32Error`/`WIN32_ERROR`, `ToolArgsError`/`INVALID_ARGS`. `ToolError::aborted()` is `AbortError`/`ABORTED`. `spawn_failure` leaves a non-`Error` name unchanged, maps `ENOENT` to `SUBPROCESS_SPAWN_NOT_FOUND` with a JSON-quoted program, and maps other errno to `SUBPROCESS_SPAWN_FAILED`.
+
+### Producer limit, read_settled, Windows locks
+
+The limit listener is registered with `on_prepend`, so it runs before later `ToolsPreExecute` listeners, records `(owner, call_id)`, then calls `next()`. `tool_jobs.rs:1065`. `finalize_content` removes that entry first and falls back to `visible_output_limit`. `tool_jobs.rs:946`. A deny that returns before `next()` still has the limit, because the prepended listener already recorded it. Host order is pre-execute, dispatch, post-execute, `finalize_content`.
+
+`read_settled` and `pending` share the delivery lock on both sides (`tool_jobs.rs:456`, `tool_jobs.rs:787`). A settlement that arrives after a still-running snapshot stays suppressed until release. A finished snapshot with no notice is marked settled, so a later delivery does not queue a second notice.
+
+`alive` drops the Job mutex at the end of the query statement before `fail_job_locked` takes it again. `subprocess.rs:584`. The reaper calls `settle_direct` and `take_failure` before `drop(spawned)`, so `target_running` still has an open process handle. `subprocess.rs:1505`, `subprocess.rs:1546`. No lock-order blocker showed up in those paths.
+
+### New findings
+
+**SHOULD-FIX** — A caller-aborted `job_output` wait is persisted as a plain error. `jobs.wait` maps code `"AbortError"` to `ToolError::plain`. `jobs.rs:255`. The tool then returns `ToolError::plain("wait aborted")`. `tool_jobs.rs:780`. The pin throws an `Error` named `AbortError`, and the pipeline keeps the message and stamps `{name: AbortError, code: ABORTED}` once the caller signal has aborted. The host restamps only a non-error result (`tools.rs:594`), so this path keeps no `error.info`.
+
+**NIT** — `libuv_win32_code` covers the Win32 `ERROR_*` arms. `subprocess.rs:297`. libuv’s `WSA*` arms are absent. CreateProcess spawn does not produce those codes.
+
+**NIT** — One range failure is printed as `Name: message`. `subprocess.rs:1241`. Several failures print only `local subprocess teardown failed` and omit each inner error. `subprocess.rs:1242`. The pin’s `AggregateError` carries those errors.
+
+Check-crate evidence: `test.log` reports `85 passed`. Mutation `run.log` catches each of M1–M15 on at least one target. M4’s subprocess target survived; its collector target caught it (`rc 101`). M9 was caught by the 60s alarm (`rc 142`).
+
+integrate after blockers
+EXIT 0

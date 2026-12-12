@@ -1,0 +1,17 @@
+exit 101
+test sqlite_sessions::archive::message_owner_tests::archived_codec_finishes_all_rows_before_checking_their_producers ... FAILED
+test sqlite_sessions::buffer::tests::logical_events_from_matches_the_full_clone ... FAILED
+
+failures:
+--
+thread 'sqlite_sessions::archive::message_owner_tests::archived_codec_finishes_all_rows_before_checking_their_producers' (3027578) panicked at src/sqlite_sessions/archive.rs:112:41:
+called `Result::unwrap()` on an `Err` value: "invalid SQLite Session header"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+thread 'sqlite_sessions::buffer::tests::logical_events_from_matches_the_full_clone' (3027579) panicked at src/sqlite_sessions/buffer.rs:1054:54:
+called `Result::unwrap()` on an `Err` value: "Missing JSONL Session working directory"
+
+--
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 704 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `--lib`

@@ -1,0 +1,69 @@
+{"fn": "encodeSegment", "args": [""]}
+{"fn": "encodeSegment", "args": ["."]}
+{"fn": "encodeSegment", "args": [".."]}
+{"fn": "encodeSegment", "args": ["..."]}
+{"fn": "encodeSegment", "args": ["~"]}
+{"fn": "encodeSegment", "args": ["a~b"]}
+{"fn": "encodeSegment", "args": ["../etc"]}
+{"fn": "encodeSegment", "args": ["/abs"]}
+{"fn": "encodeSegment", "args": ["a\u0000b"]}
+{"fn": "encodeSegment", "args": ["ABCxyz09._-"]}
+{"fn": "encodeSegment", "args": ["\u00e9"]}
+{"fn": "encodeSegment", "args": ["\ud83d\ude00"]}
+{"fn": "encodeSegment", "args": [" "]}
+{"fn": "sessionDir", "args": ["/tmp/spill", ""]}
+{"fn": "sessionDir", "args": ["/tmp/spill", "abc"]}
+{"fn": "sessionDir", "args": ["/tmp/spill", "\ud83d\ude00"]}
+{"fn": "sessionDir", "args": ["/tmp/spill", "sess-1"]}
+{"fn": "sessionDir", "args": ["/tmp/spill/", ""]}
+{"fn": "sessionDir", "args": ["/tmp/spill/", "abc"]}
+{"fn": "sessionDir", "args": ["/tmp/spill/", "\ud83d\ude00"]}
+{"fn": "sessionDir", "args": ["/tmp/spill/", "sess-1"]}
+{"fn": "sessionDir", "args": ["", ""]}
+{"fn": "sessionDir", "args": ["", "abc"]}
+{"fn": "sessionDir", "args": ["", "\ud83d\ude00"]}
+{"fn": "sessionDir", "args": ["", "sess-1"]}
+{"fn": "sessionDir", "args": ["rel/dir", ""]}
+{"fn": "sessionDir", "args": ["rel/dir", "abc"]}
+{"fn": "sessionDir", "args": ["rel/dir", "\ud83d\ude00"]}
+{"fn": "sessionDir", "args": ["rel/dir", "sess-1"]}
+{"fn": "sessionDir", "args": ["/a/../b", ""]}
+{"fn": "sessionDir", "args": ["/a/../b", "abc"]}
+{"fn": "sessionDir", "args": ["/a/../b", "\ud83d\ude00"]}
+{"fn": "sessionDir", "args": ["/a/../b", "sess-1"]}
+{"fn": "sessionDir", "args": ["C:\\x", ""]}
+{"fn": "sessionDir", "args": ["C:\\x", "abc"]}
+{"fn": "sessionDir", "args": ["C:\\x", "\ud83d\ude00"]}
+{"fn": "sessionDir", "args": ["C:\\x", "sess-1"]}
+{"fn": "sessionDir", "args": ["C:\\x", "abc"]}
+{"fn": "sessionDir", "args": ["C:\\x", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["C:/x/", "abc"]}
+{"fn": "sessionDir", "args": ["C:/x/", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["c:", "abc"]}
+{"fn": "sessionDir", "args": ["c:", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["\\\\srv\\share", "abc"]}
+{"fn": "sessionDir", "args": ["\\\\srv\\share", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["\\\\srv\\share\\", "abc"]}
+{"fn": "sessionDir", "args": ["\\\\srv\\share\\", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["//srv/share/a", "abc"]}
+{"fn": "sessionDir", "args": ["//srv/share/a", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["\\\\?\\C:\\x", "abc"]}
+{"fn": "sessionDir", "args": ["\\\\?\\C:\\x", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["/tmp/r", "abc"]}
+{"fn": "sessionDir", "args": ["/tmp/r", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["rel\\dir", "abc"]}
+{"fn": "sessionDir", "args": ["rel\\dir", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["", "abc"]}
+{"fn": "sessionDir", "args": ["", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["C:\\x\\..\\y", "abc"]}
+{"fn": "sessionDir", "args": ["C:\\x\\..\\y", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["CON:", "abc"]}
+{"fn": "sessionDir", "args": ["CON:", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["\\\\.\\pipe\\x", "abc"]}
+{"fn": "sessionDir", "args": ["\\\\.\\pipe\\x", "s:1/\u00e9"]}
+{"fn": "sessionDir", "args": ["C:\\a/b\\\\c", "abc"]}
+{"fn": "sessionDir", "args": ["C:\\a/b\\\\c", "s:1/\u00e9"]}
+{"fn": "encodeSegment", "args": [{"$utf16": [97, 55296, 98]}]}
+{"fn": "encodeSegment", "args": [{"$utf16": [56320]}]}
+{"fn": "sessionDir", "args": [{"$utf16": [47, 114, 55296]}, "abc"]}
+{"fn": "sessionDir", "args": ["/r", {"$utf16": [55296]}]}

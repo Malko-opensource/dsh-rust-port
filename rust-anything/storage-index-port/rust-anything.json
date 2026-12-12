@@ -1,0 +1,37 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/original-841f76d",
+  "unit": "packages/storage/storage/src/index.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "index-rs",
+  "exports": [
+    {
+      "name": "storageBackendServiceKey",
+      "file": "packages/storage/storage/src/index.ts",
+      "line": 26,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Storage",
+      "file": "packages/storage/storage/src/index.ts",
+      "line": 47,
+      "reason": "class: extends another class, public field `backend`, accessor `domain`"
+    }
+  ]
+}

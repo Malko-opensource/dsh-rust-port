@@ -1,0 +1,78 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/original-841f76d",
+  "unit": "packages/util/native-command/src/desktop-entry.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "desktop-entry-rs",
+  "exports": [
+    {
+      "name": "desktopEntryFields",
+      "file": "packages/util/native-command/src/desktop-entry.ts",
+      "line": 16,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Readonly<Record<string, string>>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "desktopDataDirectories",
+      "file": "packages/util/native-command/src/desktop-entry.ts",
+      "line": 35,
+      "params": [
+        {
+          "name": "home",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "env",
+          "ts_type": "Readonly<Record<string, string | undefined>>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "readonly string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "desktopApplicationIcon",
+      "file": "packages/util/native-command/src/desktop-entry.ts",
+      "line": 59,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "directories",
+          "ts_type": "readonly string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Promise<DesktopIcon | null>",
+      "is_async": true,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": []
+}

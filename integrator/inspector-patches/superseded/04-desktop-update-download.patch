@@ -1,0 +1,45 @@
+--- a/desktop/src/update_download.rs
++++ b/desktop/src/update_download.rs
+@@ -1,4 +1,5 @@
+ use base64::{engine::general_purpose::STANDARD, Engine};
++use ported_runtime::experimental::inspector::capture;
+ use reqwest::{Client, Url};
+ use sha2::{Digest, Sha256, Sha512};
+ use std::{io, path::Path, time::Duration};
+@@ -165,11 +166,11 @@
+             builder
+         };
+         let client = builder.build().map_err(network_error)?;
+-        let mut response = client
+-            .get(self.url.clone())
+-            .send()
+-            .await
+-            .map_err(network_error)?;
++        let request = client.get(self.url.clone()).build().map_err(network_error)?;
++        let observed = capture::observe_built(&request);
++        let sent = client.execute(request).await;
++        let mut observed = capture::after_send(observed, &sent);
++        let mut response = sent.map_err(network_error)?;
+         if !response.status().is_success() {
+             return Err("Update package request failed".into());
+         }
+@@ -187,6 +188,9 @@
+         while let Some(chunk) = response.chunk().await.map_err(network_error)? {
+             if cancelled() {
+                 return Err("Update download stopped".into());
++            }
++            if let Some(observed) = observed.as_mut() {
++                observed.response_body(&chunk);
+             }
+             copied += chunk.len() as u64;
+             if copied > MAX_BYTES || total.is_some_and(|size| copied > size) {
+@@ -205,6 +209,9 @@
+                 }
+             }
+         }
++        if let Some(observed) = observed.take() {
++            observed.finish(None);
++        }
+         if copied == 0 || total.is_some_and(|size| size != copied) {
+             return Err("Update package was incomplete".into());
+         }

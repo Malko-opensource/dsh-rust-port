@@ -1,0 +1,1 @@
+[["tools/ui-test/experimental/action-cards", "/Volumes/Backup/dsh-rust-port/app/src/action-cards/cards.js", "const compact = text.replace(/\\s+/g, ' ').trim();", "const compact = text;"], ["tools/ui-test/experimental/action-cards", "/Volumes/Backup/dsh-rust-port/app/src/action-cards/ActionCardTail.svelte", "?.closing == null", "?.closing === null"]]

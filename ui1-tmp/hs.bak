@@ -1,0 +1,56 @@
+// Port of client-ui-forge/src/client/review-page/host-stream.ts (`useHostStream`): read one Host stream while its key
+// is not null, keeping its latest frame. A new key or a retry closes the open stream and opens another; destroying the
+// owning component closes it. Call during component initialization; arguments are getters, read reactively.
+import { untrack } from 'svelte';
+import { remoteErrorOf } from '../../../gateway/protocol/index.js';
+
+const ENDED = { code: 'ended', message: '' };
+
+/**
+ * @param {() => (key: string, signal: AbortSignal) => AsyncIterable<any> & { dispose(): void }} open - opens the stream for a key.
+ * @param {() => string | null} key - identity of the stream to read, or null to read none.
+ * @param {() => (listener: () => void) => () => void} subscribeReset - subscribes to transport resets, after which the stream opens again.
+ * @returns {{ readonly frame: any, readonly stopped: { code: string, message: string } | null, retry(): void }}
+ */
+export function createHostStream(open, key, subscribeReset) {
+  let attempt = $state(0);
+  let read = $state.raw(null);
+  const retry = () => { attempt += 1; };
+  $effect(() => subscribeReset()(retry));
+  $effect(() => {
+    const shown = key(), opener = open();
+    void attempt;
+    if (shown === null) return;
+    const controller = new AbortController();
+    const stream = untrack(() => opener(shown, controller.signal));
+    const show = (stopped) => {
+      const previous = untrack(() => read);
+      read = { key: shown, frame: previous?.key === shown ? previous.frame : undefined, stopped };
+    };
+    show(null);
+    void (async () => {
+      try {
+        for await (const frame of stream) {
+          if (controller.signal.aborted) return;
+          read = { key: shown, frame, stopped: null };
+        }
+        if (controller.signal.aborted) return;
+        show(ENDED);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        const failure = remoteErrorOf(error);
+        show({ code: failure?.code ?? 'ended', message: failure?.message ?? (error instanceof Error ? error.message : String(error)) });
+      }
+    })();
+    return () => {
+      controller.abort();
+      stream.dispose();
+    };
+  });
+  const current = $derived(read !== null && read.key === key() ? read : null);
+  return {
+    get frame() { return current?.frame; },
+    get stopped() { return current?.stopped ?? null; },
+    retry,
+  };
+}

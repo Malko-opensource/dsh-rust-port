@@ -1,0 +1,8 @@
+a5        2
+k1        1
+drv1        1
+== MUT=none agentflow::tests::host::drive_after_the_unload_snapshot: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 809 filtered out; finished in 0.74s  (exit 0)
+== MUT=a5,k1 agentflow::tests::host::nested_edit_after_an_external_change: test plugins::agentflow::tests::host::nested_edit_after_an_external_change_keeps_it_disarmed ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 809 filtered out; finished in 1.37s  (exit 0)
+== MUT=k1 agentflow::tests::host::nested_edit_after_an_external_change: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 809 filtered out; finished in 1.07s  (exit 0)
+== MUT=drv1 agentflow::tests::host::drive_after_the_unload_snapshot: test plugins::agentflow::tests::host::drive_after_the_unload_snapshot_submits_nothing ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 809 filtered out; finished in 1.02s  (exit 0)
+== MUT=none agentflow: test result: ok. 55 passed; 0 failed; 1 ignored; 0 measured; 754 filtered out; finished in 15.73s  (exit 0)

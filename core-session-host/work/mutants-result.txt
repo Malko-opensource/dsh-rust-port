@@ -1,0 +1,11 @@
+COMPILE ERROR (mutant not viable): s/(Address::Session \{ \.\. \} => \{
+\s+if) header/$1 false \&\& header/
+COMPILE ERROR (mutant not viable): s/if title\.0\.is_empty\(\)/if false/
+KILLED: s/header\.cwd\.is_some\(\) \&\& header\.origin\.is_none\(\)/header.cwd.is_some()/ -> test plugins::session_host::search_tests::returns_an_empty_page_without_the_index_when_nothing_is_visible ... FAILED test plugins::session_host::search_tests::subagent_children_and_side_conversations_take_no_result_slot ... FAILED test result: FAILED. 35 passed; 2 failed; 0 ignored; 0 measured; 711 filtered out; finished in 0.26s 
+SURVIVED: s/query\.replace\([^)]*\)/query.to_string()/
+KILLED: s/if payload\.generation != generation/if false/ -> test plugins::session_host::search_tests::engine_cursors_continue_bind_to_the_request_and_go_stale_when_the_corpus_changes ... FAILED test result: FAILED. 36 passed; 1 failed; 0 ignored; 0 measured; 711 filtered out; finished in 0.23s 
+SURVIVED: s/count\.map_or\(available, \|count\| count\.min\(available\)\)/count.map_or(available, |_| available)/
+KILLED: s/if next\.same\(&state\) \{/if false {/ -> test plugins::session_host::live_tests::control_follow_and_projections_replay_the_recorded_original_session ... FAILED test result: FAILED. 36 passed; 1 failed; 0 ignored; 0 measured; 715 filtered out; finished in 0.26s 
+KILLED: s/after\.failure\.is_none\(\) && event\["type"\] == "agent\/inbox\/spliced"/after.failure.is_none()/ -> test plugins::session_host::inbox_tests::inbox_transitions_replay_the_recorded_original_folds ... FAILED test plugins::session_host::inbox_tests::inbox_settlement_replays_drive_the_registry_like_the_original ... FAILED test plugins::session_host::live_tests::control_follow_and_projections_replay_the_recorded_original_session ... FAILED 
+KILLED: s/"turn\/end" \| "session\/end-seed"/"turn\/end"/ -> test plugins::session_host::inbox_tests::inbox_transitions_replay_the_recorded_original_folds ... FAILED test result: FAILED. 36 passed; 1 failed; 0 ignored; 0 measured; 715 filtered out; finished in 0.25s 
+MUTANTS-DONE

@@ -1,0 +1,11 @@
+{"type":"session","version":4,"id":"main","createdAt":1797077625499,"cwd":"/Volumes/Backup/dsh-rust-port-checks/core-sdk-server/sdk-server-test-8RbKKd","isSeeded":false,"delegationDepth":0}
+{"type":"agent/inbox/spliced","data":{"target":"next-turn","start":0.0,"inserted":[{"content":[{"type":"text","text":"hi"}],"source":{"kind":"user","clientTimeZone":"Asia/Seoul"},"role":"user","id":"05265fc3-c0ef-44ab-afb8-131845dd629c"}]},"seq":0,"time":1797077625704}
+{"type":"turn/start","data":{"turn":1},"seq":1,"time":1797077625704}
+{"type":"agent/inbox/spliced","data":{"target":"next-turn","start":0.0,"removedCount":1.0,"inserted":[]},"seq":2,"time":1797077625704}
+{"type":"step/start","data":{"turn":1,"step":1},"seq":3,"time":1797077625705}
+{"type":"user/message","data":{"content":[{"type":"text","text":"hi"}],"source":{"kind":"user","clientTimeZone":"Asia/Seoul"},"role":"user","id":"05265fc3-c0ef-44ab-afb8-131845dd629c"},"surfaceOp":"append","seq":4,"time":1797077625705}
+{"type":"request/header","data":{"header":{"config":{"provider":"mock","model":"mock"}},"reason":"initial"},"seq":5,"time":1797077625705}
+{"type":"request/context","data":{"provider":"mock","model":"mock"},"seq":6,"time":1797077625705}
+{"type":"assistant/message","data":{"turn":1,"step":1,"message":{"role":"assistant","content":[{"type":"text","text":"ok"}],"source":{"kind":"model","provider":"mock","model":"mock"},"id":"20864155-be0f-4312-a8a9-7eb1d0299057"},"stream":[{"type":"chunk","time":1797077625705,"chunk":{"type":"block-start","index":0,"blockType":"text"}},{"type":"text-chunks","time0":1797077625705,"index":0,"dt":[],"texts":["ok"]},{"type":"chunk","time":1797077625705,"chunk":{"type":"block-end","index":0,"block":{"type":"text","text":"ok"}}},{"type":"chunk","time":1797077625705,"chunk":{"type":"finish","reason":{"kind":"stop"}}}]},"surfaceOp":"append","seq":7,"time":1797077625705}
+{"type":"step/end","data":{"turn":1,"step":1},"seq":8,"time":1797077625706}
+{"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}},"seq":9,"time":1797077625706}

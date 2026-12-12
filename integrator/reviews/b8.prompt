@@ -1,0 +1,9 @@
+Follow-up review (read-only) of experimental runtime worker B in /Volumes/Backup/dsh-rust-port/runtime/src/experimental/ (cua/, cua_windows/, webworker_*, frame_forwarding, bundles), against the original at /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental (pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/b7.out. The worker's notes are in /Volumes/Backup/dsh-rust-port-checks/integrator/briefs/expB-remaining.md (b7 round).
+Focus on the b7 blocker fix in cua/native_wire.rs and cua/held_inputs.rs. The cleanup callbacks are now CleanupStep (Done / Then / Await) driven on one thread in the pin's microtask order. begin_cleanup takes a first-come queue place immediately. close_step does the synchronous abort and claim, one Then turn (held-inputs.ts:60), then Await on releaseHeldInputs.
+Check:
+(1) Does the driver reproduce JS microtask ordering for all shapes, including nested Then chains, an Await settling while others are queued, and errors inside steps? The recorded pin order table is in expB-worker/probes/b7-order-results.txt and is ported as cleanup_requests_follow_the_pins_microtask_order.
+(2) Deadlocks: the new start/finish split of send, the NATIVE_BUSY self-deadlock fix in request(), and a step that blocks (the report says it holds up the driver). Is that acceptable vs the pin?
+(3) Was can_request read at the right time? Is the first-come queue position taken at the right point?
+(4) The error-identity difference (an AggregateError member list) and the deferred stderr drain thread: acceptable as recorded known differences?
+(5) Any regression in the b6/b7-fixed items.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

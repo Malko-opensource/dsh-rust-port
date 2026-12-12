@@ -1,0 +1,26 @@
+thread 61, blocking 71, runtime 4, block_on 10, send_sync 33, thread_id 26 (all 205)
+runtime/src/plugins 47
+runtime/src/plugin_host 35
+runtime/src/experimental 34
+runtime/src/schedule_activity.rs 9
+desktop/src/startup_recovery.rs 6
+runtime/src/schedule_activity 6
+runtime/src/sqlite_sessions 6
+desktop/src/file_actions.rs 5
+desktop/src/file_drag.rs 5
+desktop/src/backend.rs 4
+desktop/src/update_feed.rs 4
+runtime/src/workspace_files 4
+desktop/src/main.rs 3
+desktop/src/quit.rs 3
+runtime/src/read_tool 3
+desktop/src/native_documents.rs 2
+desktop/src/operation_report_job.rs 2
+desktop/src/operation_report_worker.rs 2
+desktop/src/update_configuration.rs 2
+runtime/src/attachment_store 2
+runtime/src/office_preview 2
+runtime/src/sdk_cli 2
+runtime/src/session_fork.rs 2
+desktop/src/command_management.rs 1
+desktop/src/first_workspace.rs 1

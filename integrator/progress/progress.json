@@ -1,0 +1,52 @@
+{
+ "rows": [
+  {
+   "범위": "데스크톱 제품",
+   "대상": 4992,
+   "자원보존": 2196,
+   "생성만": 393,
+   "제품통합": 250,
+   "남음": 2153,
+   "완료율": 49
+  },
+  {
+   "범위": "실험 패키지",
+   "대상": 1953,
+   "자원보존": 706,
+   "생성만": 189,
+   "제품통합": 4,
+   "남음": 1054,
+   "완료율": 36.4
+  },
+  {
+   "범위": "범위 밖",
+   "대상": 2205,
+   "자원보존": 539,
+   "생성만": 114,
+   "제품통합": 26,
+   "남음": 1526,
+   "완료율": 25.6
+  },
+  {
+   "범위": "전체",
+   "대상": 9150,
+   "자원보존": 3441,
+   "생성만": 696,
+   "제품통합": 280,
+   "남음": 4733,
+   "완료율": 40.7
+  }
+ ],
+ "meta": [
+  {
+   "label": "make.mjs",
+   "value": "// Builds progress.json from the port inventory (port:status byScope).\nimport {readFileSync, writeFileSync} from 'node:fs';\nimport {fileURLToPath} from 'node:url';\nprocess.chdir('/Volumes/Backup/dsh-rust-port');\nconst {completionStatus} = await import('/Volumes/Backup/dsh-rust-port/tools/port-completion.mjs');\nconst s = completionStatus();\nconst names = {desktop: '데스크톱 제품', experimental: '실험 패키지', outside: '범위 밖'};\nconst rows = Object.entries(names).map(([k, label]) => {\n  const b = s.byScope[k];\n  return {범위: label, 대상: b.required, 자원보존: b.retained, 생성만: b.generated, 제품통합: b.integratedOrReplaced, 남음: b.pending,\n    완료율: Math.round(1000 * (b.retained + b.integratedOrReplaced) / b.required) / 10};\n});\nconst t = rows.reduce((a, r) => { for (const k of ['대상','자원보존','생성만','제품통합','남음']) a[k] += r[k]; return a; }, {범위: '전체', 대상: 0, 자원보존: 0, 생성만: 0, 제품통합: 0, 남음: 0});\nt.완료율 = Math.round(1000 * (t.자원보존 + t.제품통합) / t.대상) / 10;\nrows.push(t);\nconst self = readFileSync(fileURLToPath(import.meta.url), 'utf8');\nwriteFileSync(process.argv[2], JSON.stringify({rows, meta: [{label: 'make.mjs', value: self, type: 'code', lang: 'javascript'}, {label: 'Input', value: 'dsh-rust-port inventory/all-files.json + ship-scope.json (port:all 재생성 전 값)'}]}, null, 1));\nconsole.log(JSON.stringify(rows));\n",
+   "type": "code",
+   "lang": "javascript"
+  },
+  {
+   "label": "Input",
+   "value": "dsh-rust-port inventory/all-files.json + ship-scope.json (port:all 재생성 전 값)"
+  }
+ ]
+}

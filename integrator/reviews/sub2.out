@@ -1,0 +1,67 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the subagent port against the previous findings and the pinned original, read-only, and classify each leftover gap before a verdict.
+
+The previous review left twelve blockers. I’ll check each claimed fix against the pin, starting with unload, registration rollback, and the new tool plugins.
+
+Unload and registration look reworked. Next I’ll check lock order, drop guards, and whether the new unavailable errors refuse work the original would still do.
+
+The sibling-name reservation is released twice on every finished start, so a concurrent sibling can lose the name it just claimed. That is the one integration blocker. The earlier twelve blockers are otherwise fixed or only partly open where noted below.
+
+## Previous blockers
+
+1. **FIXED.** Unload unbinds, then drains. The async teardown is registered first and the unbind effect second, and fibers run disposers newest-first. Teardown drains, then stops the owner scope. `providers.rs:111` · `providers.rs:119` · `fiber.rs:274` · `manager.rs:381`
+
+2. **FIXED.** A throwing `provider-added` listener returns the panic text and the registration effect is disposed, which drops the provider and emits `provider-removed`. `lifecycle.rs:95` · `service.rs:458`
+
+3. **FIXED.** `plugin()` returns the control and delegation plugins: `list_agents`, `wait_agent`, `send_message`, `interrupt_agent` (default on), `subagent:identity`, per-provider delegation mounting, `list_subagent_models`, the depth context, and the shared `tool:subagent` section. The check crate calls that entry. The port’s `plugins/mod.rs` still does not, as stated. `providers.rs:168` · `tool_plugins.rs:60` · `tool_plugins.rs:113`
+
+4. **FIXED.** Callers go through `SubagentHost::caller`. A handle that is not the registered agent becomes a `DetachedAgent`, and liveness checks reject it. `tool_control.rs:43` · `interim_host.rs:400` · `interim_host.rs:542`
+
+5. **PARTLY.** Child-id publication and removal are pointer-identity under the manager lock (`manager.rs:1698`, `manager.rs:1405`). Catalog names are read under the reservation lock (`names.rs:96`). The reservation is then released twice; see the blocker.
+
+6. **PARTLY.** Admission and `materializations` insertion are one critical section, and `TrackedStartup` removes and settles on drop (`manager.rs:1452`, `manager.rs:189`). The capacity slot reserved inside that future is not drop-guarded (`manager.rs:1425`).
+
+7. **FIXED.** Missing stream text and a missing `inserted` list become the original V8 `TypeError` strings, and capture rethrows the output fold first. `assistant_output.rs:39` · `consumed_work.rs:47` · `activation.rs:339`
+
+8. **FIXED.** The result fold is the owner scope’s global `session/event` listener, which outlives the child. `observeLocalFailure` stays on the child, as in the original. The owner is stopped only after drain. `manager.rs:340` · `interim_host.rs:516` · `activation.rs:301`
+
+9. **PARTLY.** Inbox size, options, model, maintenance, flush, create/resume, persistence reads, and route resolution return named unavailable errors instead of invented zeros. `is_active` is still hard-coded true, and an inbox error is still treated as pending input. `interim_host.rs:656` · `interim_host.rs:674` · `manager.rs:243`
+
+10. **FIXED** for the leak and the ask-44 refusal. `WaitAgent::wait` deduplicates by agent identity and root-call id, and `WaitListeners` disposes on every exit, including `next_step_ids` failing. The registered handler never calls `wait`. `tool_control.rs:291` · `tool_control.rs:353` · `tool_control.rs:409`
+
+11. **FIXED.** The owner scope registers activity, stop, and `agent/pre-step`. With no `workspaceRegistry` the pre-step defers; with one, an archived ancestor rejects. `interim_host.rs:444` · `interim_host.rs:457` · `archive_admission.rs:20`
+
+12. **FIXED.** Relative directories go through `workingDirectory.ensure`, then `path.resolve` in the host flavor. `interim_host.rs:577` · `manager.rs:874` · `paths.rs:92`
+
+## Previous should-fixes
+
+- **Live configuration: FIXED.** The concurrency limit is read on each reserve (`service.rs:127`). `maxDepth: 2.0` survives the safe-integer check and is stored as `2` (`tool_subagent.rs:66`).
+- **Control values and codes: NOT FIXED.** `success` still drops the structured value even though `ToolOutcome.value` exists, and `tool_failure` builds an error with `info: None`, so `WAIT_INVALID_TIMEOUT` and `WAIT_UNAVAILABLE` never reach the tool result. `tool_control.rs:37` · `tool_control.rs:23` · `tools.rs:84`
+- **Catalog failures: FIXED.** A non-array catalog view fails instead of becoming an empty tree (`list_children.rs:52`). The session observer keeps query codes and the inherited-event count (`session_host_binding.rs:32`). `session_open` is false only when no `sessions` service exists (`interim_host.rs:500`).
+- **Permanent maintenance failure: FIXED.** A host-unavailable `run_maintenance` stops the settlement watch and is reported once; other refusals still retry. `manager.rs:1875`
+- **Cached agent wrappers: FIXED.** Views are built per lookup and are not stored on the host. `interim_host.rs:394`
+- **Tests at the boundary: PARTLY.** Rollback, exact-caller refusal, drain, wait codes, and the V8 fold texts are tested (`tests_manager.rs:688`, `tests_manager.rs:569`). Nothing covers a cancelled startup’s slot, a double name release, or `wait_agent`’s handler versus `WaitAgent::wait`.
+
+## New findings
+
+**BLOCKER.** Every completed local or external start calls `reservation.release()` and then `Drop` calls the same closure. The closure deletes that name from the creator’s pending set with no once-flag. After the first delete another thread can claim the name; the second delete removes the new claim. Failed starts are the open window, because the name was never committed to the catalog. The original calls `release` once. `names.rs:57` · `names.rs:141` · `manager.rs:594` · `manager.rs:803`
+
+**SHOULD-FIX.** Cancelling the startup future after `ActivationPool::reserve` drops the release closure without calling it, so the slot stays taken. Abort via the startup signal still releases it; dropping the future does not. `manager.rs:1425`
+
+**SHOULD-FIX.** `wait_agent`’s handler returns `WAIT_UNAVAILABLE` before the timeout check. The original rejects a bad `timeout_ms` with `WAIT_INVALID_TIMEOUT` without using `rootCallId`. `tool_control.rs:409` · original `wait-agent.ts:108`
+
+**SHOULD-FIX.** `policy_facts` always returns the ask-7 unavailable error. The original reads `permissionPresets`, `sandboxPolicy`, and `approval` with optional chaining and continues with empty overrides when those services are not composed. Local start currently dies earlier on `options()`, so this appears once options exist. `interim_host.rs:728` · `manager.rs:646` · original `child-agent.ts:248`
+
+**SHOULD-FIX.** `assert_image_capable` uses `model_current()?`. Spine agents always error there, so an image is refused. The original returns without checking when `model.current()` is undefined or `llm` is absent. `manager.rs:2369` · `interim_host.rs:665` · original `manager.ts:1549`
+
+**SHOULD-FIX.** `SpineAgent::is_active` is always true, so a settlement notice is delivered to a parent whose fiber is no longer `ACTIVE`. The original returns before inject or steer. `interim_host.rs:674` · `manager.rs:2061` · original `manager.ts:1329`
+
+**SHOULD-FIX.** `pending_input` treats an inbox-size error as pending. Settlement then waits forever (and ask 11 stops the watch), while `wait_for_tree_work` treats the same child as a parked inbox and returns. An empty inbox in the original is waited on, not skipped. `manager.rs:243` · `manager.rs:517`
+
+**NIT.** Archive admission and `agent/disposed` live on the `activationOwner` child. The original puts only the global result fold there and leaves the other two on the manager fiber. Both stay up through drain. `interim_host.rs:532`
+
+Lock order is otherwise consistent: the names lock is not taken while the manager lock is held, catalog reads happen inside the reservation lock, and `TrackedStartup` takes the manager lock only in `Drop`.
+
+integrate after blockers
+EXIT 0

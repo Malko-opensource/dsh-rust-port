@@ -1,0 +1,49 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the glyph fix and the earlier SHOULD-FIX items against the original, read-only, and classify each with file:line evidence. First I'm reading the prior review and the changed port files.
+
+The prior review left a glyph-arity blocker and two SHOULD-FIX items. I'll check the rewritten renderer, every slash/command icon contributor, and the React DOM attribute port against the pin.
+
+The marker is in place. Next I’ll trace every slash-menu and command icon into `MenuView`, and compare the React DOM port with the pinned `react-dom`.
+
+The arity blocker and both open SHOULD-FIX items are fixed. No shipped slash or command icon reaches the menu as an untagged Svelte component. One contract gap remains, and it does not block integration.
+
+### Earlier findings
+
+**BLOCKER · Renderer chosen by `Function.length` — FIXED.** `glyphRenderer` is a string check, then a `WeakSet` membership check. `Function.length` is gone.
+
+```40:42:app/src/input-trigger/glyph.js
+export function glyphRenderer(icon) {
+  if (typeof icon === 'string') return 'token';
+  return svelteGlyphs.has(icon) ? 'svelte' : 'element';
+}
+```
+
+The set is seeded from every `Icon*` export (`glyph.js:22-23`). `svelteGlyph()` tags anything else (`glyph.js:30-32`). `MenuView.svelte:146-148` branches on that result. The two collisions are covered: a two-parameter React glyph stays `'element'` (`input-trigger-parity.test.js:133-141`), and a production one-parameter Svelte glyph is `'element'` until tagged, then `'svelte'` (`input-trigger-parity.test.js:144-160`). `ProductPlanIcon` is `'svelte'` without a call-site tag.
+
+No product contribution reaches `MenuView` untagged. Sources are only reference (`reference/index.js:183`, icons are the tokens `'folder'`, `'file'`, `'session'` at `261` and `284`), skill (`skill/index.js:230`, candidates have no `icon`), and commands (`commands/service.js:72`). Command icons:
+
+| Contribution | Icon | Tag |
+|---|---|---|
+| Host faces `goal`, `plan`, `feedback`, `compact`, `export` | Barrel `Icon*` | Seeded at `glyph.js:22` |
+| Host face `permission` | `PermissionIconFullAccessRegular` | `svelteGlyph()` at `presentation.js:27` |
+| `/model` | `IconDataOutlineRegular` | Barrel (`model-selection/index.js:15`, `107`) |
+| `/file` | `IconPaperclipOutlineRegular` | Barrel (`composer/plugin.js:41`, `96`) |
+| `/side` | `IconCompareSplitOutlineRegular` | Barrel (`experimental/client-ui-sidechat/register.js:3`, `23`) |
+
+`/permission` and `/feedback` decorate behavior only (`permission-presets/index.js:154`, `message-feedback/index.js:104`) and leave the host face icon in place.
+
+**SHOULD-FIX · Static glyph DOM differed from React — FIXED** for the cases that review named. Against `react-dom-client.development.js`, the alias map is the same 79 entries, `unitlessNumbers` is the same 71 names, the attribute-name regex accepts the same BMP one-character names, and the `javascript:` regex is the same source string. Client `setValueForStyle` still does not trim custom properties (`glyph.js:115`, react-dom `2904-2905`). `focusable` and `draggable` are booleanish (`glyph.js:92-93`, `177-179`), `tabIndex` is written `tabindex` (`glyph.js:142`), `href` / `src` / `xlinkHref` / `action` / `formAction` go through `sanitizeURL` (`glyph.js:151-162`), and `<math>` / `<foreignObject>` follow `getChildHostContextProd` (`glyph.js:209-213`, react-dom `23830-23843`).
+
+**SHOULD-FIX · Replay resolvers moved dictionary expectations with the product — FIXED.** Package `locales.ts` imports from the original side stay pinned in `permission-presets/replay.config.mts:85`, `reference/replay.config.mts:86`, `skill/replay.config.mts:87`, and the same guard in `message-feedback/replay.config.mts:88`, `ui-tool/replay.config.mts:78`, and `input-trigger/replay.config.mts:77`. The leftover command-label gap is the registration comparison: `ui2-package-locales.test.js:38-46` runs all seven `apply` functions and requires the registered dictionaries, including Chinese `label.goal`, to equal the pin (`commands/locales.js:12`, original `locales.ts:14`).
+
+### New findings
+
+**SHOULD-FIX · A React glyph that needs hooks, context, or lazy still renders nothing.** `render` calls the function directly (`glyph.js:199-201`). `useId` throws, and `elementGlyph` marks `data-glyph-rejected`, `console.error`s, and `reportError`s (`glyph.js:261-267`). The pinned menu gives the component to React (`MenuView.tsx:183`) and draws it; the parity test records that as a known difference (`input-trigger-parity.test.js:203-218`). No in-repo slash or command icon does this. The shared `Icon*` functions and `PermissionIcon` are static. `CodeFileIcon.tsx:13` and `plugin-artwork.tsx:13` in the same primitives package do call `useId`, so a contribution of those still comes up empty.
+
+**NIT · `glyph.js:20-23` imports the whole icon barrel.** That is 220 Svelte components, about 116KB of component source, and it keeps every function alive in the `WeakSet`, so the menu module cannot drop unused icons. `MenuView` previously imported only the chevron file. The barrel was already on the app graph through command presentation, model selection, sidechat, and the file command.
+
+**NIT · A few host cases still follow `setProp` only, while React's first mount uses `setInitialProperties`.** `checked` and `selected` are not in the boolean set, so a boolean `true` is dropped (`glyph.js:94-96`, `181-183`; react-dom `22244`, `22362`). A function `action` is omitted (`glyph.js:156-158`) where React writes its form-submit `javascript:` URL (react-dom `21756-21760`). `onDoubleClick` is listened for as `doubleclick` (`glyph.js:190-192`). The icon set does not use these props. SVG attributes, styles, URL sanitization, and namespaces match.
+
+integrate
+EXIT 0

@@ -1,0 +1,38 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/original-841f76d",
+  "unit": "packages/preset/agent-preset-registry/src/display.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "display-rs",
+  "exports": [
+    {
+      "name": "isBuiltInPreset",
+      "file": "packages/preset/agent-preset-registry/src/display.ts",
+      "line": 30,
+      "params": [
+        {
+          "name": "preset",
+          "ts_type": "PresetDisplaySource",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "presetDisplayText",
+      "file": "packages/preset/agent-preset-registry/src/display.ts",
+      "line": 40,
+      "reason": "takes or returns a function"
+    }
+  ],
+  "messages": true
+}

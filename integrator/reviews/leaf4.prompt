@@ -1,0 +1,12 @@
+Follow-up review (read-only) of the leaf-unit worker's round 4 in /Volumes/Backup/dsh-rust-port/runtime/src/ (leaf_modules/ and settings_form.rs). Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d (pinned 841f76d). The previous review is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/leaf3.out. The comparison crates are under /Volumes/Backup/dsh-rust-port-checks/rust-anything/.
+Part 1, each FIXED / PARTLY / NOT FIXED with file:line:
+- workspace_path WHATWG preprocessing and host restore between url::Position::BeforeHost and AfterHost (tab-in-userinfo and x\nn--.com cases);
+- error classes via hooks that import the pinned callers' DetailFailure / StorageError, plus StorageError.cause reusing experimental/timeline/json.rs::json_parse_error;
+- storage keys crossing as {"$entries": [[k, v]]} (is this encoding collision-free against a real record whose only key is "$entries"?);
+- toJSON document-position keys;
+- the iterative parser with no depth limit, and the non-recursive Data drop;
+- output_retention Chunk handling of array-likes and Dates;
+- probe exit codes.
+Part 2: settings_form.rs fixes (a) redact of inherited Object.prototype names, (b) project_form "__proto__" members, (c) is_volatile_path returning Result, with errors propagated in validate_fields / mutate_fields and strip_editable keeping unwrap_or(false). Check them against the pinned settings-form source and its live product callers plugin_config.rs:163 and desktop_profile.rs. Does the Result change alter any product caller's behaviour outside what the original does? Is the probe (settings-form-probe/, schemas built with new z(json)) a faithful check?
+Also judge: output_retention keeps a copy of Buffer input where the original keeps a view (mutation after push is visible in the original). Product callers pass strings only. Is it acceptable as a documented difference?
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

@@ -1,0 +1,36 @@
+4:00:44 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/client-ui-forge-changes-tab-parity.test.js (5 tests | 1 failed | 4 skipped) 66148ms
+   ❯ ChangesTab parity (5)
+     × marks a file viewed, collapses a file, expands its context and asks before a restore 66147ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab-parity.test.js > ChangesTab parity > marks a file viewed, collapses a file, expands its context and asks before a restore
+Error: no [data-forge-diff-file="src/app.ts"] [data-forge-gap-step]
+ ❯ tools/ui-test/experimental/client-ui-forge-changes-tab-parity.test.js:137:81
+    135| const settle=async({React})=>{for(let i=0;i<4;i+=1) await React.act(as…
+    136| const act=fn=>async({React,query,queryAll})=>{React.act(()=>{fn({query…
+    137| const click=selector=>act(({query})=>{const node=query(selector);if(!n…
+       |                                                                                 ^
+    138| const clickLabel=label=>click(`[aria-label="${label}"]`);
+    139| const clickText=(selector,text)=>act(({queryAll})=>{const node=queryAl…
+ ❯ tools/ui-test/experimental/client-ui-forge-changes-tab-parity.test.js:136:62
+ ❯ process.env.NODE_ENV.exports.act ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/react@19.3.1/node_modules/react/cjs/react.development.js:890:22
+ ❯ tools/ui-test/experimental/client-ui-forge-changes-tab-parity.test.js:136:53
+ ❯ tools/ui-test/experimental/client-ui-forge-changes-tab-parity.test.js:161:83
+ ❯ run tools/ui-test/experimental/parity.js:205:11
+ ❯ record tools/ui-test/experimental/client-ui-forge-changes-tab-parity.test.js:164:15
+ ❯ compare tools/ui-test/experimental/client-ui-forge-changes-tab-parity.test.js:167:18
+ ❯ tools/ui-test/experimental/client-ui-forge-changes-tab-parity.test.js:210:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 skipped (5)
+   Start at  04:00:45
+   Duration  71.75s (tests 92%, import 4%, environment 3%, transform 1%)
+

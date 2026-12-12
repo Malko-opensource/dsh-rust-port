@@ -1,0 +1,104 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/original-841f76d",
+  "unit": "packages/util/plugin-detail/src/document.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "document-rs",
+  "exports": [
+    {
+      "name": "languageChain",
+      "file": "packages/util/plugin-detail/src/document.ts",
+      "line": 16,
+      "params": [
+        {
+          "name": "language",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "detailPath",
+      "file": "packages/util/plugin-detail/src/document.ts",
+      "line": 31,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "label",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "markdownOf",
+      "file": "packages/util/plugin-detail/src/document.ts",
+      "line": 73,
+      "params": [
+        {
+          "name": "bytes",
+          "ts_type": "Uint8Array",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "detailImage",
+      "file": "packages/util/plugin-detail/src/document.ts",
+      "line": 127,
+      "params": [
+        {
+          "name": "document",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "authored",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "{ path: string; mediaType: string } | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "readPackageDocument",
+      "file": "packages/util/plugin-detail/src/document.ts",
+      "line": 99,
+      "reason": "uses `DetailFiles`, which has function members"
+    }
+  ],
+  "messages": true
+}

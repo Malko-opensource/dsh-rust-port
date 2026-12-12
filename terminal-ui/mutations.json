@@ -1,0 +1,107 @@
+[
+ [
+  "M1",
+  "app/src/client-modules/packages/api/terminal-controller/src/client/model.js",
+  "...typed ? { typed: true } : {}",
+  "...{}",
+  "terminal-controller-client"
+ ],
+ [
+  "M2",
+  "app/src/client-modules/packages/api/terminal-controller/src/client/retention.js",
+  "                item.accept();\n",
+  "",
+  "terminal-controller-client"
+ ],
+ [
+  "M3",
+  "app/src/client-modules/packages/api/terminal-controller/src/client/index.js",
+  "if (this.adopted.has(id) || this.closed.has(id)",
+  "if (this.closed.has(id)",
+  "terminal-controller-client"
+ ],
+ [
+  "M4",
+  "app/src/sidebar-terminal/TerminalTitle.svelte",
+  "if (event.isComposing || event.keyCode === 229) return;",
+  "if (event.isComposing) return;",
+  "sidebar-terminal-body"
+ ],
+ [
+  "M5",
+  "app/src/sidebar-terminal/TerminalTitle.svelte",
+  "if (event.isComposing || event.keyCode === 229) return;",
+  "if (event.keyCode === 229) return;",
+  "sidebar-terminal-parity"
+ ],
+ [
+  "M6",
+  "app/src/sidebar-terminal/TerminalScreen.svelte",
+  "owner.write(data, performance.now()",
+  "owner.write(data.normalize('NFD'), performance.now()",
+  "sidebar-terminal-parity"
+ ],
+ [
+  "M7",
+  "app/src/sidebar-terminal/TerminalScreen.svelte",
+  "if (frame === undefined || frame.revision <= lastRevision) return;",
+  "if (frame === undefined) return;",
+  "sidebar-terminal-body"
+ ],
+ [
+  "M8",
+  "app/src/sidebar-terminal/TerminalGuide.svelte",
+  "    selectShell(path);\n",
+  "",
+  "sidebar-terminal-specs"
+ ],
+ [
+  "M9",
+  "app/src/sidebar-terminal/TerminalScreen.svelte",
+  "frame.frame.screen : frame.frame.data,",
+  "frame.frame.screen : unescape(encodeURIComponent(frame.frame.data)),",
+  "sidebar-terminal-parity"
+ ],
+ [
+  "M10",
+  "app/src/sidebar-terminal-plugin.js",
+  "                        closeEndedAgentTerminals(sessionId, terminals);\n",
+  "",
+  "sidebar-terminal-apply"
+ ],
+ [
+  "M11",
+  "app/src/sidebar-terminal/TerminalCleanup.svelte",
+  "retryClose(failure.id);",
+  "retryClose(failures[0].id);",
+  "sidebar-terminal-specs"
+ ],
+ [
+  "M12",
+  "app/src/sidebar-terminal/TerminalBody.svelte",
+  [
+   [
+    "</section>{/if}{/if}<ModelMount {model} />",
+    "</section>{/if}{/if}"
+   ],
+   [
+    "{#snippet actionIcon()}",
+    "<ModelMount {model} />{#snippet actionIcon()}"
+   ]
+  ],
+  null,
+  "sidebar-terminal-parity"
+ ],
+ [
+  "M13",
+  "app/src/sidebar-terminal/TerminalTitle.svelte",
+  [
+   [
+    "defaultValue={title} {@attach startValue}",
+    "defaultValue={title}"
+   ]
+  ],
+  null,
+  "sidebar-terminal-parity"
+ ]
+]

@@ -1,0 +1,532 @@
+{"fn": "fileMediaUrl", "args": ["http://localhost:8080/", "/a/b c.png"]}
+{"fn": "fileMediaUrl", "args": ["http://localhost:8080/", "C:\\Users\\me\\x.png"]}
+{"fn": "fileMediaUrl", "args": ["http://localhost:8080/", "c:/x?y#z.png"]}
+{"fn": "fileMediaUrl", "args": ["http://localhost:8080/", "//server/share"]}
+{"fn": "fileMediaUrl", "args": ["http://localhost:8080/", "\\\\server"]}
+{"fn": "fileMediaUrl", "args": ["http://localhost:8080/", "/a\u0007b"]}
+{"fn": "fileMediaUrl", "args": ["http://localhost:8080/", "/\u65e5\u672c/\ud83d\ude00.svg"]}
+{"fn": "fileMediaUrl", "args": ["http://localhost:8080/", "rel/x.png"]}
+{"fn": "fileMediaUrl", "args": ["http://localhost:8080/", "/%41/+&="]}
+{"fn": "fileMediaUrl", "args": ["http://localhost:8080/", "/a\u007f"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix/", "/a/b c.png"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix/", "C:\\Users\\me\\x.png"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix/", "c:/x?y#z.png"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix/", "//server/share"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix/", "\\\\server"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix/", "/a\u0007b"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix/", "/\u65e5\u672c/\ud83d\ude00.svg"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix/", "rel/x.png"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix/", "/%41/+&="]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix/", "/a\u007f"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix", "/a/b c.png"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix", "C:\\Users\\me\\x.png"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix", "c:/x?y#z.png"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix", "//server/share"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix", "\\\\server"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix", "/a\u0007b"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix", "/\u65e5\u672c/\ud83d\ude00.svg"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix", "rel/x.png"]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix", "/%41/+&="]}
+{"fn": "fileMediaUrl", "args": ["https://example.com/prefix", "/a\u007f"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/", "/a/b c.png"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/", "C:\\Users\\me\\x.png"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/", "c:/x?y#z.png"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/", "//server/share"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/", "\\\\server"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/", "/a\u0007b"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/", "/\u65e5\u672c/\ud83d\ude00.svg"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/", "rel/x.png"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/", "/%41/+&="]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/", "/a\u007f"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/sub/", "/a/b c.png"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/sub/", "C:\\Users\\me\\x.png"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/sub/", "c:/x?y#z.png"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/sub/", "//server/share"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/sub/", "\\\\server"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/sub/", "/a\u0007b"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/sub/", "/\u65e5\u672c/\ud83d\ude00.svg"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/sub/", "rel/x.png"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/sub/", "/%41/+&="]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://app/sub/", "/a\u007f"]}
+{"fn": "fileMediaUrl", "args": ["http:", "/a/b c.png"]}
+{"fn": "fileMediaUrl", "args": ["http:", "C:\\Users\\me\\x.png"]}
+{"fn": "fileMediaUrl", "args": ["http:", "c:/x?y#z.png"]}
+{"fn": "fileMediaUrl", "args": ["http:", "//server/share"]}
+{"fn": "fileMediaUrl", "args": ["http:", "\\\\server"]}
+{"fn": "fileMediaUrl", "args": ["http:", "/a\u0007b"]}
+{"fn": "fileMediaUrl", "args": ["http:", "/\u65e5\u672c/\ud83d\ude00.svg"]}
+{"fn": "fileMediaUrl", "args": ["http:", "rel/x.png"]}
+{"fn": "fileMediaUrl", "args": ["http:", "/%41/+&="]}
+{"fn": "fileMediaUrl", "args": ["http:", "/a\u007f"]}
+{"fn": "fileMediaUrl", "args": ["https:x", "/a/b c.png"]}
+{"fn": "fileMediaUrl", "args": ["https:x", "C:\\Users\\me\\x.png"]}
+{"fn": "fileMediaUrl", "args": ["https:x", "c:/x?y#z.png"]}
+{"fn": "fileMediaUrl", "args": ["https:x", "//server/share"]}
+{"fn": "fileMediaUrl", "args": ["https:x", "\\\\server"]}
+{"fn": "fileMediaUrl", "args": ["https:x", "/a\u0007b"]}
+{"fn": "fileMediaUrl", "args": ["https:x", "/\u65e5\u672c/\ud83d\ude00.svg"]}
+{"fn": "fileMediaUrl", "args": ["https:x", "rel/x.png"]}
+{"fn": "fileMediaUrl", "args": ["https:x", "/%41/+&="]}
+{"fn": "fileMediaUrl", "args": ["https:x", "/a\u007f"]}
+{"fn": "fileMediaUrl", "args": ["HTTP://x/", "/a/b c.png"]}
+{"fn": "fileMediaUrl", "args": ["HTTP://x/", "C:\\Users\\me\\x.png"]}
+{"fn": "fileMediaUrl", "args": ["HTTP://x/", "c:/x?y#z.png"]}
+{"fn": "fileMediaUrl", "args": ["HTTP://x/", "//server/share"]}
+{"fn": "fileMediaUrl", "args": ["HTTP://x/", "\\\\server"]}
+{"fn": "fileMediaUrl", "args": ["HTTP://x/", "/a\u0007b"]}
+{"fn": "fileMediaUrl", "args": ["HTTP://x/", "/\u65e5\u672c/\ud83d\ude00.svg"]}
+{"fn": "fileMediaUrl", "args": ["HTTP://x/", "rel/x.png"]}
+{"fn": "fileMediaUrl", "args": ["HTTP://x/", "/%41/+&="]}
+{"fn": "fileMediaUrl", "args": ["HTTP://x/", "/a\u007f"]}
+{"fn": "fileMediaUrl", "args": ["http://[::1]:3000/a/", "/a/b c.png"]}
+{"fn": "fileMediaUrl", "args": ["http://[::1]:3000/a/", "C:\\Users\\me\\x.png"]}
+{"fn": "fileMediaUrl", "args": ["http://[::1]:3000/a/", "c:/x?y#z.png"]}
+{"fn": "fileMediaUrl", "args": ["http://[::1]:3000/a/", "//server/share"]}
+{"fn": "fileMediaUrl", "args": ["http://[::1]:3000/a/", "\\\\server"]}
+{"fn": "fileMediaUrl", "args": ["http://[::1]:3000/a/", "/a\u0007b"]}
+{"fn": "fileMediaUrl", "args": ["http://[::1]:3000/a/", "/\u65e5\u672c/\ud83d\ude00.svg"]}
+{"fn": "fileMediaUrl", "args": ["http://[::1]:3000/a/", "rel/x.png"]}
+{"fn": "fileMediaUrl", "args": ["http://[::1]:3000/a/", "/%41/+&="]}
+{"fn": "fileMediaUrl", "args": ["http://[::1]:3000/a/", "/a\u007f"]}
+{"fn": "fileMediaUrl", "args": ["ftp://x/", "/a/b c.png"]}
+{"fn": "fileMediaUrl", "args": ["ftp://x/", "C:\\Users\\me\\x.png"]}
+{"fn": "fileMediaUrl", "args": ["ftp://x/", "c:/x?y#z.png"]}
+{"fn": "fileMediaUrl", "args": ["ftp://x/", "//server/share"]}
+{"fn": "fileMediaUrl", "args": ["ftp://x/", "\\\\server"]}
+{"fn": "fileMediaUrl", "args": ["ftp://x/", "/a\u0007b"]}
+{"fn": "fileMediaUrl", "args": ["ftp://x/", "/\u65e5\u672c/\ud83d\ude00.svg"]}
+{"fn": "fileMediaUrl", "args": ["ftp://x/", "rel/x.png"]}
+{"fn": "fileMediaUrl", "args": ["ftp://x/", "/%41/+&="]}
+{"fn": "fileMediaUrl", "args": ["ftp://x/", "/a\u007f"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://other/", "/a/b c.png"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://other/", "C:\\Users\\me\\x.png"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://other/", "c:/x?y#z.png"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://other/", "//server/share"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://other/", "\\\\server"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://other/", "/a\u0007b"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://other/", "/\u65e5\u672c/\ud83d\ude00.svg"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://other/", "rel/x.png"]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://other/", "/%41/+&="]}
+{"fn": "fileMediaUrl", "args": ["dsh-app://other/", "/a\u007f"]}
+{"fn": "resolveWorkspacePath", "args": [{"$undefined": true}, "./a"]}
+{"fn": "relativizeToCwd", "args": ["./a", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", {"$undefined": true}, "./a"]}
+{"fn": "resolveWorkspacePath", "args": [{"$undefined": true}, "././b"]}
+{"fn": "relativizeToCwd", "args": ["././b", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", {"$undefined": true}, "././b"]}
+{"fn": "resolveWorkspacePath", "args": [{"$undefined": true}, ".\\c"]}
+{"fn": "relativizeToCwd", "args": [".\\c", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", {"$undefined": true}, ".\\c"]}
+{"fn": "resolveWorkspacePath", "args": [{"$undefined": true}, "../d"]}
+{"fn": "relativizeToCwd", "args": ["../d", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", {"$undefined": true}, "../d"]}
+{"fn": "resolveWorkspacePath", "args": [{"$undefined": true}, ".//e"]}
+{"fn": "relativizeToCwd", "args": [".//e", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", {"$undefined": true}, ".//e"]}
+{"fn": "resolveWorkspacePath", "args": [{"$undefined": true}, "f"]}
+{"fn": "relativizeToCwd", "args": ["f", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", {"$undefined": true}, "f"]}
+{"fn": "resolveWorkspacePath", "args": [{"$undefined": true}, "/abs"]}
+{"fn": "relativizeToCwd", "args": ["/abs", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", {"$undefined": true}, "/abs"]}
+{"fn": "resolveWorkspacePath", "args": [{"$undefined": true}, "C:\\abs"]}
+{"fn": "relativizeToCwd", "args": ["C:\\abs", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", {"$undefined": true}, "C:\\abs"]}
+{"fn": "resolveWorkspacePath", "args": [{"$undefined": true}, ""]}
+{"fn": "relativizeToCwd", "args": ["/ws/x", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", {"$undefined": true}, ""]}
+{"fn": "resolveWorkspacePath", "args": [{"$undefined": true}, "."]}
+{"fn": "relativizeToCwd", "args": [".", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", {"$undefined": true}, "."]}
+{"fn": "resolveWorkspacePath", "args": [{"$undefined": true}, "./"]}
+{"fn": "relativizeToCwd", "args": ["./", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", {"$undefined": true}, "./"]}
+{"fn": "resolveWorkspacePath", "args": ["", "./a"]}
+{"fn": "relativizeToCwd", "args": ["./a", ""]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "", "./a"]}
+{"fn": "resolveWorkspacePath", "args": ["", "././b"]}
+{"fn": "relativizeToCwd", "args": ["././b", ""]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "", "././b"]}
+{"fn": "resolveWorkspacePath", "args": ["", ".\\c"]}
+{"fn": "relativizeToCwd", "args": [".\\c", ""]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "", ".\\c"]}
+{"fn": "resolveWorkspacePath", "args": ["", "../d"]}
+{"fn": "relativizeToCwd", "args": ["../d", ""]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "", "../d"]}
+{"fn": "resolveWorkspacePath", "args": ["", ".//e"]}
+{"fn": "relativizeToCwd", "args": [".//e", ""]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "", ".//e"]}
+{"fn": "resolveWorkspacePath", "args": ["", "f"]}
+{"fn": "relativizeToCwd", "args": ["f", ""]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "", "f"]}
+{"fn": "resolveWorkspacePath", "args": ["", "/abs"]}
+{"fn": "relativizeToCwd", "args": ["/abs", ""]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "", "/abs"]}
+{"fn": "resolveWorkspacePath", "args": ["", "C:\\abs"]}
+{"fn": "relativizeToCwd", "args": ["C:\\abs", ""]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "", "C:\\abs"]}
+{"fn": "resolveWorkspacePath", "args": ["", ""]}
+{"fn": "relativizeToCwd", "args": ["/ws/x", ""]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "", ""]}
+{"fn": "resolveWorkspacePath", "args": ["", "."]}
+{"fn": "relativizeToCwd", "args": [".", ""]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "", "."]}
+{"fn": "resolveWorkspacePath", "args": ["", "./"]}
+{"fn": "relativizeToCwd", "args": ["./", ""]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "", "./"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws", "./a"]}
+{"fn": "relativizeToCwd", "args": ["./a", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws", "./a"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws", "././b"]}
+{"fn": "relativizeToCwd", "args": ["././b", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws", "././b"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws", ".\\c"]}
+{"fn": "relativizeToCwd", "args": [".\\c", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws", ".\\c"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws", "../d"]}
+{"fn": "relativizeToCwd", "args": ["../d", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws", "../d"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws", ".//e"]}
+{"fn": "relativizeToCwd", "args": [".//e", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws", ".//e"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws", "f"]}
+{"fn": "relativizeToCwd", "args": ["f", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws", "f"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws", "/abs"]}
+{"fn": "relativizeToCwd", "args": ["/abs", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws", "/abs"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws", "C:\\abs"]}
+{"fn": "relativizeToCwd", "args": ["C:\\abs", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws", "C:\\abs"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws", ""]}
+{"fn": "relativizeToCwd", "args": ["/ws/x", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws", ""]}
+{"fn": "resolveWorkspacePath", "args": ["/ws", "."]}
+{"fn": "relativizeToCwd", "args": [".", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws", "."]}
+{"fn": "resolveWorkspacePath", "args": ["/ws", "./"]}
+{"fn": "relativizeToCwd", "args": ["./", "/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws", "./"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws/", "./a"]}
+{"fn": "relativizeToCwd", "args": ["./a", "/ws/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws/", "./a"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws/", "././b"]}
+{"fn": "relativizeToCwd", "args": ["././b", "/ws/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws/", "././b"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws/", ".\\c"]}
+{"fn": "relativizeToCwd", "args": [".\\c", "/ws/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws/", ".\\c"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws/", "../d"]}
+{"fn": "relativizeToCwd", "args": ["../d", "/ws/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws/", "../d"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws/", ".//e"]}
+{"fn": "relativizeToCwd", "args": [".//e", "/ws/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws/", ".//e"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws/", "f"]}
+{"fn": "relativizeToCwd", "args": ["f", "/ws/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws/", "f"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws/", "/abs"]}
+{"fn": "relativizeToCwd", "args": ["/abs", "/ws/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws/", "/abs"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws/", "C:\\abs"]}
+{"fn": "relativizeToCwd", "args": ["C:\\abs", "/ws/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws/", "C:\\abs"]}
+{"fn": "resolveWorkspacePath", "args": ["/ws/", ""]}
+{"fn": "relativizeToCwd", "args": ["/ws/x", "/ws/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws/", ""]}
+{"fn": "resolveWorkspacePath", "args": ["/ws/", "."]}
+{"fn": "relativizeToCwd", "args": [".", "/ws/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws/", "."]}
+{"fn": "resolveWorkspacePath", "args": ["/ws/", "./"]}
+{"fn": "relativizeToCwd", "args": ["./", "/ws/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/ws/", "./"]}
+{"fn": "resolveWorkspacePath", "args": ["C:\\ws\\", "./a"]}
+{"fn": "relativizeToCwd", "args": ["./a", "C:\\ws\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:\\ws\\", "./a"]}
+{"fn": "resolveWorkspacePath", "args": ["C:\\ws\\", "././b"]}
+{"fn": "relativizeToCwd", "args": ["././b", "C:\\ws\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:\\ws\\", "././b"]}
+{"fn": "resolveWorkspacePath", "args": ["C:\\ws\\", ".\\c"]}
+{"fn": "relativizeToCwd", "args": [".\\c", "C:\\ws\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:\\ws\\", ".\\c"]}
+{"fn": "resolveWorkspacePath", "args": ["C:\\ws\\", "../d"]}
+{"fn": "relativizeToCwd", "args": ["../d", "C:\\ws\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:\\ws\\", "../d"]}
+{"fn": "resolveWorkspacePath", "args": ["C:\\ws\\", ".//e"]}
+{"fn": "relativizeToCwd", "args": [".//e", "C:\\ws\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:\\ws\\", ".//e"]}
+{"fn": "resolveWorkspacePath", "args": ["C:\\ws\\", "f"]}
+{"fn": "relativizeToCwd", "args": ["f", "C:\\ws\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:\\ws\\", "f"]}
+{"fn": "resolveWorkspacePath", "args": ["C:\\ws\\", "/abs"]}
+{"fn": "relativizeToCwd", "args": ["/abs", "C:\\ws\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:\\ws\\", "/abs"]}
+{"fn": "resolveWorkspacePath", "args": ["C:\\ws\\", "C:\\abs"]}
+{"fn": "relativizeToCwd", "args": ["C:\\abs", "C:\\ws\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:\\ws\\", "C:\\abs"]}
+{"fn": "resolveWorkspacePath", "args": ["C:\\ws\\", ""]}
+{"fn": "relativizeToCwd", "args": ["/ws/x", "C:\\ws\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:\\ws\\", ""]}
+{"fn": "resolveWorkspacePath", "args": ["C:\\ws\\", "."]}
+{"fn": "relativizeToCwd", "args": [".", "C:\\ws\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:\\ws\\", "."]}
+{"fn": "resolveWorkspacePath", "args": ["C:\\ws\\", "./"]}
+{"fn": "relativizeToCwd", "args": ["./", "C:\\ws\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:\\ws\\", "./"]}
+{"fn": "resolveWorkspacePath", "args": ["C:/ws", "./a"]}
+{"fn": "relativizeToCwd", "args": ["./a", "C:/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:/ws", "./a"]}
+{"fn": "resolveWorkspacePath", "args": ["C:/ws", "././b"]}
+{"fn": "relativizeToCwd", "args": ["././b", "C:/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:/ws", "././b"]}
+{"fn": "resolveWorkspacePath", "args": ["C:/ws", ".\\c"]}
+{"fn": "relativizeToCwd", "args": [".\\c", "C:/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:/ws", ".\\c"]}
+{"fn": "resolveWorkspacePath", "args": ["C:/ws", "../d"]}
+{"fn": "relativizeToCwd", "args": ["../d", "C:/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:/ws", "../d"]}
+{"fn": "resolveWorkspacePath", "args": ["C:/ws", ".//e"]}
+{"fn": "relativizeToCwd", "args": [".//e", "C:/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:/ws", ".//e"]}
+{"fn": "resolveWorkspacePath", "args": ["C:/ws", "f"]}
+{"fn": "relativizeToCwd", "args": ["f", "C:/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:/ws", "f"]}
+{"fn": "resolveWorkspacePath", "args": ["C:/ws", "/abs"]}
+{"fn": "relativizeToCwd", "args": ["/abs", "C:/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:/ws", "/abs"]}
+{"fn": "resolveWorkspacePath", "args": ["C:/ws", "C:\\abs"]}
+{"fn": "relativizeToCwd", "args": ["C:\\abs", "C:/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:/ws", "C:\\abs"]}
+{"fn": "resolveWorkspacePath", "args": ["C:/ws", ""]}
+{"fn": "relativizeToCwd", "args": ["/ws/x", "C:/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:/ws", ""]}
+{"fn": "resolveWorkspacePath", "args": ["C:/ws", "."]}
+{"fn": "relativizeToCwd", "args": [".", "C:/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:/ws", "."]}
+{"fn": "resolveWorkspacePath", "args": ["C:/ws", "./"]}
+{"fn": "relativizeToCwd", "args": ["./", "C:/ws"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "C:/ws", "./"]}
+{"fn": "resolveWorkspacePath", "args": ["\\\\srv\\share\\", "./a"]}
+{"fn": "relativizeToCwd", "args": ["./a", "\\\\srv\\share\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "\\\\srv\\share\\", "./a"]}
+{"fn": "resolveWorkspacePath", "args": ["\\\\srv\\share\\", "././b"]}
+{"fn": "relativizeToCwd", "args": ["././b", "\\\\srv\\share\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "\\\\srv\\share\\", "././b"]}
+{"fn": "resolveWorkspacePath", "args": ["\\\\srv\\share\\", ".\\c"]}
+{"fn": "relativizeToCwd", "args": [".\\c", "\\\\srv\\share\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "\\\\srv\\share\\", ".\\c"]}
+{"fn": "resolveWorkspacePath", "args": ["\\\\srv\\share\\", "../d"]}
+{"fn": "relativizeToCwd", "args": ["../d", "\\\\srv\\share\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "\\\\srv\\share\\", "../d"]}
+{"fn": "resolveWorkspacePath", "args": ["\\\\srv\\share\\", ".//e"]}
+{"fn": "relativizeToCwd", "args": [".//e", "\\\\srv\\share\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "\\\\srv\\share\\", ".//e"]}
+{"fn": "resolveWorkspacePath", "args": ["\\\\srv\\share\\", "f"]}
+{"fn": "relativizeToCwd", "args": ["f", "\\\\srv\\share\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "\\\\srv\\share\\", "f"]}
+{"fn": "resolveWorkspacePath", "args": ["\\\\srv\\share\\", "/abs"]}
+{"fn": "relativizeToCwd", "args": ["/abs", "\\\\srv\\share\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "\\\\srv\\share\\", "/abs"]}
+{"fn": "resolveWorkspacePath", "args": ["\\\\srv\\share\\", "C:\\abs"]}
+{"fn": "relativizeToCwd", "args": ["C:\\abs", "\\\\srv\\share\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "\\\\srv\\share\\", "C:\\abs"]}
+{"fn": "resolveWorkspacePath", "args": ["\\\\srv\\share\\", ""]}
+{"fn": "relativizeToCwd", "args": ["/ws/x", "\\\\srv\\share\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "\\\\srv\\share\\", ""]}
+{"fn": "resolveWorkspacePath", "args": ["\\\\srv\\share\\", "."]}
+{"fn": "relativizeToCwd", "args": [".", "\\\\srv\\share\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "\\\\srv\\share\\", "."]}
+{"fn": "resolveWorkspacePath", "args": ["\\\\srv\\share\\", "./"]}
+{"fn": "relativizeToCwd", "args": ["./", "\\\\srv\\share\\"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "\\\\srv\\share\\", "./"]}
+{"fn": "resolveWorkspacePath", "args": ["/", "./a"]}
+{"fn": "relativizeToCwd", "args": ["./a", "/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/", "./a"]}
+{"fn": "resolveWorkspacePath", "args": ["/", "././b"]}
+{"fn": "relativizeToCwd", "args": ["././b", "/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/", "././b"]}
+{"fn": "resolveWorkspacePath", "args": ["/", ".\\c"]}
+{"fn": "relativizeToCwd", "args": [".\\c", "/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/", ".\\c"]}
+{"fn": "resolveWorkspacePath", "args": ["/", "../d"]}
+{"fn": "relativizeToCwd", "args": ["../d", "/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/", "../d"]}
+{"fn": "resolveWorkspacePath", "args": ["/", ".//e"]}
+{"fn": "relativizeToCwd", "args": [".//e", "/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/", ".//e"]}
+{"fn": "resolveWorkspacePath", "args": ["/", "f"]}
+{"fn": "relativizeToCwd", "args": ["f", "/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/", "f"]}
+{"fn": "resolveWorkspacePath", "args": ["/", "/abs"]}
+{"fn": "relativizeToCwd", "args": ["/abs", "/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/", "/abs"]}
+{"fn": "resolveWorkspacePath", "args": ["/", "C:\\abs"]}
+{"fn": "relativizeToCwd", "args": ["C:\\abs", "/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/", "C:\\abs"]}
+{"fn": "resolveWorkspacePath", "args": ["/", ""]}
+{"fn": "relativizeToCwd", "args": ["/ws/x", "/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/", ""]}
+{"fn": "resolveWorkspacePath", "args": ["/", "."]}
+{"fn": "relativizeToCwd", "args": [".", "/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/", "."]}
+{"fn": "resolveWorkspacePath", "args": ["/", "./"]}
+{"fn": "relativizeToCwd", "args": ["./", "/"]}
+{"fn": "fileAddressFor", "args": ["s:1/\u00e9", "/", "./"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u", "/home/u"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u/", "/home/u"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u/x", "/home/u"]}
+{"fn": "abbreviateHomePath", "args": ["/home/ux", "/home/u"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u//", "/home/u"]}
+{"fn": "abbreviateHomePath", "args": ["C:\\Users\\u\\x", "/home/u"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u", "/home/u/"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u/", "/home/u/"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u/x", "/home/u/"]}
+{"fn": "abbreviateHomePath", "args": ["/home/ux", "/home/u/"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u//", "/home/u/"]}
+{"fn": "abbreviateHomePath", "args": ["C:\\Users\\u\\x", "/home/u/"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u", "/"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u/", "/"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u/x", "/"]}
+{"fn": "abbreviateHomePath", "args": ["/home/ux", "/"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u//", "/"]}
+{"fn": "abbreviateHomePath", "args": ["C:\\Users\\u\\x", "/"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u", "//"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u/", "//"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u/x", "//"]}
+{"fn": "abbreviateHomePath", "args": ["/home/ux", "//"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u//", "//"]}
+{"fn": "abbreviateHomePath", "args": ["C:\\Users\\u\\x", "//"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u", "C:\\Users\\u"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u/", "C:\\Users\\u"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u/x", "C:\\Users\\u"]}
+{"fn": "abbreviateHomePath", "args": ["/home/ux", "C:\\Users\\u"]}
+{"fn": "abbreviateHomePath", "args": ["/home/u//", "C:\\Users\\u"]}
+{"fn": "abbreviateHomePath", "args": ["C:\\Users\\u\\x", "C:\\Users\\u"]}
+{"fn": "pathPartsOf", "args": [""]}
+{"fn": "workspaceTitleOf", "args": [""]}
+{"fn": "pathPartsOf", "args": ["/"]}
+{"fn": "workspaceTitleOf", "args": ["/"]}
+{"fn": "pathPartsOf", "args": ["\\\\"]}
+{"fn": "workspaceTitleOf", "args": ["\\\\"]}
+{"fn": "pathPartsOf", "args": ["a/b/"]}
+{"fn": "workspaceTitleOf", "args": ["a/b/"]}
+{"fn": "pathPartsOf", "args": ["a\\b\\c"]}
+{"fn": "workspaceTitleOf", "args": ["a\\b\\c"]}
+{"fn": "pathPartsOf", "args": ["/a"]}
+{"fn": "workspaceTitleOf", "args": ["/a"]}
+{"fn": "pathPartsOf", "args": ["x"]}
+{"fn": "workspaceTitleOf", "args": ["x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://xn--.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--a.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://xn--a.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--ls8h.la/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://xn--ls8h.la/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://\u00df.de/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://\u00df.de/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://fa\u00df.de/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://fa\u00df.de/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://-a.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://-a.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://a-.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://a-.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--abc-.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://xn--abc-.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://a..b/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://a..b/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://XN--.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://XN--.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--zz.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://xn--zz.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://\u65e5\u672c.jp/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://\u65e5\u672c.jp/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://1.2.3.4/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://1.2.3.4/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://0x7f.1/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://0x7f.1/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://[::1]/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://[::1]/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://a%41.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://a%41.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://exa mple.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://exa mple.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--55qx5d.cn/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://xn--55qx5d.cn/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://ab--c.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://ab--c.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--a-ecp.ru/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://xn--a-ecp.ru/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://%E2%98%83.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://%E2%98%83.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://a.b./x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://a.b./x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--0.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://xn--0.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--\u00f1.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://xn--\u00f1.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://x\u200d.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["http://x\u200d.com/x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://%78n--a.com/x", "/x y"]}
+{"fn": "fileMediaUrl", "args": ["https://u:p@xn--.com/x", "/x y"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.com:8080/a/b", "/x y"]}
+{"fn": "fileMediaUrl", "args": ["HTTPS://XN--A.COM/", "/x y"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--a.xn--b.com/", "/x y"]}
+{"fn": "fileMediaUrl", "args": ["http:\\\\xn--q.com\\x", "/x y"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--\u00f1.com/x", "/x y"]}
+{"fn": "fileMediaUrl", "args": ["https://a.com/xn--/x", "/x y"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.com?q#f", "/x y"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--99999999999.com/", "/x y"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.com:443/", "/x y"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["C:\\x"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["c:/x"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["C:"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["C:x"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["\\\\srv\\share"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["\\\\?\\C:\\x"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["//srv/share"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["/"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["/x"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["\\x"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["1:\\x"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["\u00e9:\\x"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["Z:/"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["\\\\"]}
+{"fn": "isAbsoluteWorkspacePath", "args": ["x\\\\y"]}
+{"fn": "fileMediaUrl", "args": ["https://%7Aqxnmarker.xn--.com/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.com:%38%30/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://Ü@xn--.com/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://u:p@XN--A.Com:0080/a", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.1/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.0x1f/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.1../", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--a b.com/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--%25.com/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.com./", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.01a/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://ü.xn--.com/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://[::1]:8080/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://a@b@xn--.com/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.com:/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://%78%6E--zz.com/q?a#b", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.com\\x", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://zqhostmarker.xn--.com/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.com/zqhostmarker", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.com/", "/zqhostmarker"]}
+{"fn": "workspaceTitleOf", "args": [{"$utf16": [47, 97, 47, 55296]}]}
+{"fn": "pathPartsOf", "args": [{"$utf16": [47, 97, 56320, 47, 98]}]}
+{"fn": "resolveWorkspacePath", "args": [{"$utf16": [47, 119, 55296]}, {"$utf16": [46, 47, 120, 56320]}]}
+{"fn": "abbreviateHomePath", "args": [{"$utf16": [47, 104, 55296, 47, 120]}, {"$utf16": [47, 104, 55296]}]}
+{"fn": "relativizeToCwd", "args": [{"$utf16": [47, 119, 47, 55296]}, "/w"]}
+{"fn": "isAbsoluteWorkspacePath", "args": [{"$utf16": [55296, 47, 120]}]}
+{"fn": "fileAddressFor", "args": [{"$utf16": [55296]}, "/w", "x"]}
+{"fn": "fileMediaUrl", "args": ["https://a.com/", {"$utf16": [47, 120, 55296]}]}
+{"fn": "fileMediaUrl", "args": ["https://zqhost\tmarker@xn--.com/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://x\nn--.com/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["  https://xn--.com/ ", "/x"]}
+{"fn": "fileMediaUrl", "args": ["\u0001https://xn--a.com/\u001f", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.c\rom:8\t0/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://u\n:p@XN--\tA.com/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://zqhostmarker@xn--.com/zqhostmarker?zqhostmarker#zqhostmarker", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://%7Aqhostmarker.xn--.com/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["https://xn--.com\t/a/b/", "/x"]}
+{"fn": "fileMediaUrl", "args": ["h\tttps://xn--.com/", "/x"]}

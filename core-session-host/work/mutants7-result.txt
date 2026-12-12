@@ -1,0 +1,8 @@
+KILLED: s/\.take\(first_queued\.unwrap_or\(usize::MAX\)\)/.take(usize::MAX)/ -> test plugins::session_host::live_tests::observe_projections_reports_a_change_committed_between_subscribe_and_fold ... FAILED test result: FAILED. 65 passed; 1 failed; 0 ignored; 0 measured; 806 filtered out; finished in 5.58s 
+SURVIVED: s/if created \{/if false {/
+KILLED: s/subscription\.close\(\);
+(\s+)return Some\(Err\(error\.into_ipc\(\)\)\);/let _ = error;
+$1continue;/ -> test plugins::session_host::live_tests::a_framing_error_fails_the_projection_stream ... FAILED test result: FAILED. 65 passed; 1 failed; 0 ignored; 0 measured; 806 filtered out; finished in 5.15s 
+KILLED: s/sessions\.agent_session\(key, agent\.session\.as_ref\(\), None\)\);/sessions.agent_session(key, agent.session.as_ref(), None)).filter(|_| false);/ -> test plugins::session_host::live_tests::agent_disposal_announces_the_session_it_leaves ... FAILED test result: FAILED. 65 passed; 1 failed; 0 ignored; 0 measured; 806 filtered out; finished in 1.28s 
+KILLED: s/generations\.push\(path\.clone\(\)\);// -> test plugins::session_host::live_tests::older_format_revisions_cover_unreadable_generations ... FAILED test result: FAILED. 65 passed; 1 failed; 0 ignored; 0 measured; 806 filtered out; finished in 1.33s 
+MUTANTS-DONE

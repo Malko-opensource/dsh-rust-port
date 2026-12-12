@@ -1,0 +1,37 @@
+6:09:20 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+6:09:23 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/TaskDetailView.svelte:170:0 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+6:09:23 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/TaskDetailView.svelte:170:0 Non-interactive element `<aside>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+6:09:23 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/TaskDetailView.svelte:172:1839 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+DBG {"busy":false,"dirty":false,"valid":true,"failure":null,"auth":true,"executionActive":false,"pending":false,"deletingTask":false,"status":"ready","stored":null,"title":"Check metrics"}
+DBG {"busy":false,"dirty":false,"valid":true,"failure":null,"auth":true,"executionActive":false,"pending":false,"deletingTask":false,"status":"ready","stored":null,"title":"Check metrics"}
+ ❯ tools/ui-test/experimental/client-ui-schedule-task-tab.test.js (34 tests | 1 failed | 33 skipped) 273ms
+   ❯ schedule-task-tab.client.spec.tsx (33)
+     ❯ task tab states (21)
+       × keeps a retained task rendered after its authoritative row disappears 272ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-schedule-task-tab.test.js > schedule-task-tab.client.spec.tsx > task tab states > keeps a retained task rendered after its authoritative row disappears
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/client/ui-schedule/tests/schedule-task-tab.client.spec.tsx:494:38
+    492|     fireEvent.click(within(document.querySelector<HTMLElement>(`.${css…
+    493|       .getByRole('button', { name: en['rule.save'] }))
+    494|     expect(h.props.hostActions.edit).toHaveBeenCalledOnce()
+       |                                      ^
+    495|     h.update({ records: [] })
+    496|     const detail = screen.getByRole('complementary', { name: en['detai…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 33 skipped (34)
+   Start at  06:09:20
+   Duration  5.00s (transform 47%, import 33%, environment 15%, tests 6%)
+

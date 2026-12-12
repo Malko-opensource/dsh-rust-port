@@ -1,0 +1,47 @@
+[?1h=[33mcommit d0c537935ce4504a91c6d3c2def3392b45844fad[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m[m
+Author: Example Dev <dev@example.invalid>[m
+Date:   Fri Dec 11 15:59:29 2026 +0900[m
+[m
+    Snapshot of the DSH Rust/Tauri/Svelte port, 2026-12-11[m
+    [m
+    Includes worker edits in progress at this time (shell IPC, UI primitives,[m
+    runtime spine and leaf units, experimental packages and UI). first-pass/[m
+    and build outputs are ignored; regenerate with npm run port:first.[m
+    [m
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>[m
+[m
+ .gitattributes                                     |      1 [32m+[m[m
+ .gitignore                                         |     10 [32m+[m[m
+ AGENTS.md                                          |      7 [32m+[m[m
+ app/background-notice.html                         |      3 [32m+[m[m
+ app/brand-font-license.mjs                         |     13 [32m+[m[m
+ app/editor-patches/lexical@0.49.0.patch            |     58 [32m+[m[m
+ app/editor-patches/manifest.json                   |      8 [32m+[m[m
+ app/index.html                                     |      2 [32m+[m[m
+ app/licenses/FortuneSheet.txt                      |     21 [32m+[m[m
+ app/mandatory-update.html                          |      5 [32m+[m[m
+ app/pdf-resources.mjs                              |     31 [32m+[m[m
+:[K[K .../@fortune-sheet__core@1.0.4.patch               |     76 [32m+[m[m
+ app/spreadsheet-patches/exceljs@4.4.0.patch        |    806 [32m+[m[m
+ app/spreadsheet-patches/manifest.json              |     14 [32m+[m[m
+ app/spreadsheet-resources.mjs                      |     57 [32m+[m[m
+ app/src/BackgroundNotice.svelte                    |     37 [32m+[m[m
+ app/src/BrowseDirectory.svelte                     |    187 [32m+[m[m
+ app/src/BrowserBody.svelte                         |     41 [32m+[m[m
+ app/src/BrowserChrome.svelte                       |     17 [32m+[m[m
+ app/src/BrowserTitle.svelte                        |     10 [32m+[m[m
+ app/src/ChildOutlet.svelte                         |     67 [32m+[m[m
+ app/src/CompassGlyph.svelte                        |      4 [32m+[m[m
+ app/src/CubeGlyph.svelte                           |      4 [32m+[m[m
+ app/src/DirectoryFlow.svelte                       |     25 [32m+[m[m
+ app/src/DockTabHost.svelte                         |     90 [32m+[m[m
+ app/src/DockTabStrip.svelte                        |     56 [32m+[m[m
+ app/src/EntryMenuContent.svelte                    |     13 [32m+[m[m
+ app/src/FactoryLocal.svelte                        |     24 [32m+[m[m
+ app/src/FactoryOccurrence.svelte                   |     45 [32m+[m[m
+ app/src/FactoryOutlet.svelte                       |     38 [32m+[m[m
+ app/src/ForwardSlot.svelte                         |     14 [32m+[m[m
+ app/src/GuideArtworkBrowser.svelte                 |      5 [32m+[m[m
+ app/src/GuideArtworkFiles.svelte                   |      5 [32m+[m[m
+ app/src/GuideBody.svelte                           |     33 [32m+[m[m
+:[K[K[?1l>

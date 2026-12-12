@@ -1,0 +1,13 @@
+Follow-up review (read-only) of the fs tools port in /Volumes/Backup/dsh-rust-port/runtime/src/plugins/fs/ (search.rs, tool_fs.rs, patch.rs, schema.rs, local.rs, service.rs, paths.rs, read_render.rs, str_replace.rs, mod.rs, fs_sandbox.rs (new), tests.rs, local_tests.rs) against the original /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/fs (tool-fs, tool-fs-search, fs-local, fs-sandbox, str-replace-editor; pinned 841f76d) and harness tool-call-timeout-policy. The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/fs1.out. The check crate is /Volumes/Backup/dsh-rust-port-checks/core-fs (farm.sh).
+For each fs1 finding, give FIXED / PARTLY / NOT FIXED with file:line:
+1. Windows identity from one handle.
+2. working_directory(ctx).ensure at every call site.
+3. Close-before-publish.
+4. rg resolution (a sidecar or a fixed packaged path, no ancestor walk).
+5. Search via ctx.subprocess (the shell worker's SubprocessService), with with_deadline as the timeout-policy port.
+6. patch SandboxError propagation.
+7. Test portability.
+Also check the should-fixes: errno via the libuv UV_ERRNO_MAP plus uv_translate_sys_error (check the Win32 table against your knowledge of libuv win/error.c), config non-object rejection, the 5 ported snapshots, homedir, js_trim, readMaxLineLength saturation, and the spillStore over-cap path.
+New: fs_sandbox.rs (dsh-fs-sandbox) vs fs-sandbox.spec.ts and containment.spec.ts.
+Tests: 53 fs passing; 7/7 mutations caught.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

@@ -1,0 +1,18 @@
+Review (read-only) of the core permissions port in /Volumes/Backup/dsh-rust-port/runtime/src/plugins/permissions/: mod.rs, sandbox.rs, sandbox_policy.rs, user_approval.rs, permission_presets.rs, session_log.rs, tests.rs. It is copied into the shared crate but not registered yet; the check crate is /Volumes/Backup/dsh-rust-port-checks/core-permissions. Original, pinned 841f76d: /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/sandbox/{sandbox,sandbox-policy}/src, packages/interaction/{user-approval,permission-presets}/src, plus the specs and packages/sdk/server/tests/permission-parity.spec.ts. The host API is runtime/src/plugin_host/.
+Assess the fidelity of:
+(1) the escalation ladder, validate_escalation_args/approve_escalation, the markers and descriptions, the 8-locale displayReason, roots (canonical_path, workspace_writable_roots, writable_roots), and the diagnostics;
+(2) sandboxPolicy: config validation, resolve precedence (session override vs default vs approved escalation), register_writable_root, and the sandbox:policy context;
+(3) approval: the open-turn requirement, the asked/decided audit pair, `never` before answerers, the waterfall, panic containment to unavailable, abort to cancelled with the late answer discarded, set_policy and its notice;
+(4) permissionPresets: the config table, the reserved names, derive/current/set, pinning on agent/created, the catalog, set_preset, register_auto, and the /permission command's event sequences and texts;
+(5) the session_log folds vs the original projection units.
+The worker's 9 recorded known differences are in its report. Judge whether each is unavoidable given the current host API, or must be fixed:
+- no sessionProjections;
+- no agent scopes in approval/request dispatch;
+- no Typert Remote;
+- no Agents::list;
+- the command hint is dropped;
+- a provider can't fail;
+- is_runner_spawn_failure without syscall facts;
+- typed listeners;
+- the resumed agents not pinned.
+Also look for lock or async hazards in request(), and check test strength: the 55 tests and the stub AgentHandle cases. Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Don't run cargo.

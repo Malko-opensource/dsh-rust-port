@@ -1,0 +1,3 @@
+- insert:
+    - id: await-sdk-subagents
+      name: file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/test-support/session-snapshot/tests/fixtures/subagent-settlement-barrier.ts

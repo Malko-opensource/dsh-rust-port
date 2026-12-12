@@ -1,0 +1,9 @@
+Follow-up review (read-only) of the UI2 conversation port in /Volumes/Backup/dsh-rust-port/app/src. The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/ui2j.out; for each ui2j finding (1 BLOCKER: stale snapshot after subscribe; SHOULD-FIX: live math streaming, facade bound to an old editor, request inspection losing a page failure, the vitest config path), give FIXED / PARTLY / NOT FIXED with evidence.
+New in this round:
+- the facade's notify(level, text) (original ui-conversation input/facade.ts:682);
+- the queue.steerFailed path, the empty-draft Cmd/Ctrl+Enter queue steering (hub.ts:388-400, view-binding.ts:147-152) via SessionComposer/ComposerBar/OpenedSession steerQueue;
+- the attachments.unavailable unload marks on pagehide/pageshow (hub.ts:69-91, :237);
+- the 'conversation.chat.aside' slot.
+Files: composer/{conversation-session.js, conversation-service.js, SessionComposer.svelte, ComposerBar.svelte, OpenedSession.svelte}, SessionTranscript.svelte, transcript-reasoning/{ChatView.svelte, plugin.js, FenceSlot.svelte, MathFenceLayer.svelte, DiffFenceLayer.svelte, fence-layers.js}; tests tools/ui-test/experimental/ui2-core-*.
+The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client (pinned 841f76d).
+Classify new findings as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review. Do not run the full UI suite.

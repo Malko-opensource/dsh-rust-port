@@ -1,0 +1,14 @@
+Follow-up review (read-only) of the UI primitives worker in /Volumes/Backup/dsh-rust-port (Svelte 5.60.2 port of the React 19.3.1 ui-primitives). Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives (pinned 841f76d). Previous review: /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/prim9.out.
+For each prim9 finding, give FIXED / PARTLY / NOT FIXED with file:line:
+- the ZoomControls keyboard walk (ZoomControls.svelte:50-55, last-reported comparison);
+- inline HoverCard blur from a descendant portal (HoverCard.svelte:274/280);
+- AnimatedRows through ownerCapture (:49);
+- the nits (control-dom.js:40, MenuSurface.svelte:28, the textNode lookup).
+Scrutinise the NEW app-wide secondary-click filter (app/src/primitives/control-dom.js:51-80) hardest. A window capture listener removes the delegated Svelte click handlers along the event path for one dispatch, using Svelte's private handler table, and restores them at the window bubble phase, before the next click, or on a timer. Handlers marked keepsSecondaryClick stay (Checkbox.svelte:16, Input.svelte:55). Look for:
+- handlers that are never restored (stopPropagation before the window bubble, an exception in a handler, a nested synthetic click dispatched from a handler, element removal during the dispatch, shadow roots, iframes);
+- interaction with Svelte re-assigning handlers mid-dispatch;
+- double installation;
+- effects on components outside primitives.
+Is the approach acceptable for integration, or should it be narrowed?
+Also check the two recorded known differences, the ref cleanup on unmount (Svelte destroy order) and the native onclickcapture on a secondary click: are they genuinely unmatchable? The new gate cases are parity-cases :92/:179/:193 and the stateful modal checkbox, animated-rows-portal-key, animated-rows-modal-stop and hovercard-inline-nested-blur cases.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Gate logs: /Volumes/Backup/dsh-rust-port-checks/gate-r10b-run-{1..5}.log. Do not run the full test:ui.

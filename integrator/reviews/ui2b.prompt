@@ -1,0 +1,15 @@
+Follow-up review (read-only) of the experimental UI 2 port in /Volumes/Backup/dsh-rust-port/app/src/experimental/{inspector,session-inspector,webworker-runtime,cua,client-ui-cot-translation,liveshare,deepseek-chat-import,client-ui-sidechat,client-ui-voice-input,client-ui-read-aloud,client-ui-claude-code-mods,timeline} with tests in tools/ui-test/experimental/ (experimental-ui-kit.js, *.test.js). The React/TS original is at /Volumes/Backup/dsh-rust-port-checks/original-841f76d (pinned 841f76d). Timeline UI tests cannot run yet (d3-time unresolved, pending a user decision), so review timeline (TimeScale.js, Schedule.svelte, Panel.svelte, register.js:170-186, actions.js:78) by source only.
+Earlier blockers, each FIXED / PARTLY / NOT FIXED with file:line:
+B2 inspector bootstrap parser (bootstrap-codec.js:25, client-source.js:7/30/40, inspector.test.js:143-172);
+B3 expandAssistantStream (session-inspector/assistant-stream.js:31, session-log-model.js:5, tests :484/:492);
+B4 timeline Schedule/TimeScale/Panel (source only);
+B5 WorkerTunnel and package assets (webworker-runtime/client.js:110, package-assets.js:34/80, index.js:9/11/60, the replayed tunnel-client.spec and load-bundle.spec).
+Should-fixes:
+- the CUA approval outlet (ApplicationApproval.svelte:5-11): it renders nothing without an ApprovalCard port. Is that acceptable, or a product blocker?;
+- the liveshare stale-probe generation counters (share-relay-address.svelte.js:53-63/91-93/150/183). This is a deliberate fix beyond the original: under the "match the original, nothing more" rule, should it be reverted or kept as a recorded difference?;
+- timeline editResponseSchema parsing;
+- stableIds narrowing (experimental-ui-kit.js) and cot-translation's two useId values;
+- focus-marker handling in liveshare and chat-import (ImportDialog.svelte:82 single Modal);
+- positive fixtures for sidechat and timeline;
+- liveshare registration parity.
+Also report new defects. Classify BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate" (timeline aside).

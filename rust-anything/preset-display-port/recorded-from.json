@@ -1,0 +1,67 @@
+{
+  "unit": "packages/preset/agent-preset-registry/src/display.ts",
+  "files": 1,
+  "fingerprint": "e2f3f4d0ad279307",
+  "file_sha256": {
+    "packages/preset/agent-preset-registry/src/display.ts": "9f9892de9bdfd338d961c75374aa05bb891a5ec366d038040fe0ab01c7cf15f0"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 221,
+  "cases_hash": "8336f25e5b649360",
+  "coverage": {
+    "lines": 45,
+    "reached": 35,
+    "files": [
+      {
+        "file": "packages/preset/agent-preset-registry/src/display.ts",
+        "lines": 45,
+        "reached": 35,
+        "missed": "41-50"
+      }
+    ]
+  },
+  "generated": 221,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "packages/preset/agent-preset-registry/src/display.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "preset-display-port",
+      "--inputs",
+      "preset-display-port/inputs.jsonl",
+      "--messages"
+    ],
+    "cwd": ".."
+  }
+}

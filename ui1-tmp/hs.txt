@@ -1,0 +1,156 @@
+11:06:59 PM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/client-ui-forge-host-stream.test.js (6 tests | 4 failed) 2674ms
+   ❯ createHostStream (6)
+     × keeps the latest frame and reports a stream the Host ended, keeping its last frame 13ms
+     × names the Remote error code of a failed stream, and the message of any other failure 11ms
+     × closes the open stream for a new key, shows no frame of the old key, and ignores what the closed stream delivers 11ms
+     × opens the stream again on retry and after a transport reset, keeping the frame of its key 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-host-stream.test.js > createHostStream > keeps the latest frame and reports a stream the Host ended, keeping its last frame
+AssertionError: expected [ { step: 'render', …(3) }, …(4) ] to deeply equal [ { step: 'render', …(3) }, …(4) ]
+
+- Expected
++ Received
+
+@@ -32,11 +32,11 @@
+      "portals": [],
+      "root": [
+        {
+          "attributes": {},
+          "children": [
+-           "{\"frame\":2,\"stopped\":null}",
++           "{\"frame\":null,\"stopped\":null}",
+          ],
+          "tag": "pre",
+        },
+      ],
+      "step": "frames",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-host-stream.test.js:44:133
+     42| const retry=async({framework,dispatch})=>{dispatch(()=>H[framework].re…
+     43| const key=value=>async({update})=>update({streamKey:value});
+     44| const compare=async(initial,steps)=>{const [expected,actual]=await bot…
+       |                                                                                                                                     ^
+     45|
+     46| describe('createHostStream',()=>{
+ ❯ tools/ui-test/experimental/client-ui-forge-host-stream.test.js:52:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-host-stream.test.js > createHostStream > names the Remote error code of a failed stream, and the message of any other failure
+AssertionError: expected [ { step: 'render', …(3) }, …(8) ] to deeply equal [ { step: 'render', …(3) }, …(8) ]
+
+- Expected
++ Received
+
+@@ -115,11 +115,11 @@
+      "portals": [],
+      "root": [
+        {
+          "attributes": {},
+          "children": [
+-           "{\"frame\":3,\"stopped\":{\"code\":\"ended\",\"message\":\"socket closed\"}}",
++           "{\"frame\":null,\"stopped\":null}",
+          ],
+          "tag": "pre",
+        },
+      ],
+      "step": "frame then fail",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-host-stream.test.js:44:133
+     42| const retry=async({framework,dispatch})=>{dispatch(()=>H[framework].re…
+     43| const key=value=>async({update})=>update({streamKey:value});
+     44| const compare=async(initial,steps)=>{const [expected,actual]=await bot…
+       |                                                                                                                                     ^
+     45|
+     46| describe('createHostStream',()=>{
+ ❯ tools/ui-test/experimental/client-ui-forge-host-stream.test.js:55:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-host-stream.test.js > createHostStream > closes the open stream for a new key, shows no frame of the old key, and ignores what the closed stream delivers
+AssertionError: expected [ { step: 'render', …(3) }, …(7) ] to deeply equal [ { step: 'render', …(3) }, …(7) ]
+
+- Expected
++ Received
+
+@@ -32,11 +32,11 @@
+      "portals": [],
+      "root": [
+        {
+          "attributes": {},
+          "children": [
+-           "{\"frame\":1,\"stopped\":null}",
++           "{\"frame\":null,\"stopped\":null}",
+          ],
+          "tag": "pre",
+        },
+      ],
+      "step": "frame",
+@@ -177,11 +177,11 @@
+      "portals": [],
+      "root": [
+        {
+          "attributes": {},
+          "children": [
+-           "{\"frame\":5,\"stopped\":null}",
++           "{\"frame\":null,\"stopped\":null}",
+          ],
+          "tag": "pre",
+        },
+      ],
+      "step": "frame b",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-host-stream.test.js:44:133
+     42| const retry=async({framework,dispatch})=>{dispatch(()=>H[framework].re…
+     43| const key=value=>async({update})=>update({streamKey:value});
+     44| const compare=async(initial,steps)=>{const [expected,actual]=await bot…
+       |                                                                                                                                     ^
+     45|
+     46| describe('createHostStream',()=>{
+ ❯ tools/ui-test/experimental/client-ui-forge-host-stream.test.js:60:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-host-stream.test.js > createHostStream > opens the stream again on retry and after a transport reset, keeping the frame of its key
+AssertionError: expected [ { step: 'render', …(3) }, …(4) ] to deeply equal [ { step: 'render', …(3) }, …(4) ]
+
+- Expected
++ Received
+
+@@ -32,11 +32,11 @@
+      "portals": [],
+      "root": [
+        {
+          "attributes": {},
+          "children": [
+-           "{\"frame\":1,\"stopped\":null}",
++           "{\"frame\":null,\"stopped\":null}",
+          ],
+          "tag": "pre",
+        },
+      ],
+      "step": "frame",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-host-stream.test.js:44:133
+     42| const retry=async({framework,dispatch})=>{dispatch(()=>H[framework].re…
+     43| const key=value=>async({update})=>update({streamKey:value});
+     44| const compare=async(initial,steps)=>{const [expected,actual]=await bot…
+       |                                                                                                                                     ^
+     45|
+     46| describe('createHostStream',()=>{
+ ❯ tools/ui-test/experimental/client-ui-forge-host-stream.test.js:68:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 2 passed (6)
+   Start at  23:06:59
+   Duration  7.42s (transform 56%, tests 38%, environment 5%, import 1%)
+

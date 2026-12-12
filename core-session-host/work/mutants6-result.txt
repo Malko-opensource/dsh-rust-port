@@ -1,0 +1,3 @@
+KILLED: s/persistence\.live\.set_signals\(signals\.clone\(\)\)\?;// -> test plugins::session_host::live_tests::spine_agent_turns_follow_live_through_the_host ... FAILED test result: FAILED. 61 passed; 1 failed; 0 ignored; 0 measured; 793 filtered out; finished in 0.84s 
+KILLED: s/if session\.is_some_and\(\|session\| !Arc::ptr_eq\(session, &writer\)\) \{/if false {/ -> test plugins::session_host::live_tests::agent_sessions_are_captured_only_for_the_agents_own_bound_session ... FAILED test result: FAILED. 61 passed; 1 failed; 0 ignored; 0 measured; 793 filtered out; finished in 2.77s 
+MUTANTS-DONE

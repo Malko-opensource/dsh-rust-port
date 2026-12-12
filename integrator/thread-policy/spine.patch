@@ -1,0 +1,576 @@
+diff -ruN a/runtime/src/plugin_host/context.rs b/runtime/src/plugin_host/context.rs
+--- a/runtime/src/plugin_host/context.rs	2026-12-12 17:36:59
++++ b/runtime/src/plugin_host/context.rs	2026-12-12 17:36:59
+@@ -111,6 +111,7 @@
+ 
+     /// Re-check every fiber's injections until no fiber changes state.
+     pub(super) fn refresh(self: &Arc<Self>) {
++        crate::debug_assert_host_thread!();
+         {
+             let mut refresh = self.refresh.lock().unwrap();
+             if refresh.running {
+@@ -148,6 +149,7 @@
+ 
+     /// Start an asynchronous disposer; [`Root::settle`] joins it.
+     pub(super) fn spawn_cleanup(&self, ancestry: Vec<u64>, cleanup: BoxFuture<'static, ()>) {
++        crate::debug_assert_host_thread!();
+         match tokio::runtime::Handle::try_current() {
+             Ok(runtime) => {
+                 let (done, completion) = tokio::sync::watch::channel(false);
+@@ -337,6 +339,7 @@
+         value: Arc<T>,
+         bridge: Option<Arc<dyn ServiceBridge>>,
+     ) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
+         self.fiber.assert_active()?;
+         let label = self.label(name);
+         let id = self.root.next_id();
+@@ -420,6 +423,7 @@
+ 
+     /// Register a disposer owned by this fiber (`ctx.effect`).
+     pub fn effect(&self, dispose: impl FnOnce() + Send + 'static) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
+         self.push(Disposer::Sync(Box::new(dispose)))
+     }
+ 
+@@ -429,6 +433,7 @@
+         &self,
+         dispose: impl FnOnce() -> BoxFuture<'static, ()> + Send + 'static,
+     ) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
+         self.push(Disposer::Async(Box::new(dispose)))
+     }
+ 
+@@ -450,6 +455,7 @@
+         config: Value,
+         scope: Scope,
+     ) -> Result<Arc<Fiber>, String> {
++        crate::debug_assert_host_thread!();
+         self.child_fiber(plugin, config, scope, false)
+     }
+ 
+@@ -509,6 +515,7 @@
+         config: Value,
+         scope: Scope,
+     ) -> Result<Arc<Fiber>, String> {
++        crate::debug_assert_host_thread!();
+         self.child_fiber(plugin, config, scope, true)
+     }
+ 
+diff -ruN a/runtime/src/plugin_host/events.rs b/runtime/src/plugin_host/events.rs
+--- a/runtime/src/plugin_host/events.rs	2026-12-12 17:36:59
++++ b/runtime/src/plugin_host/events.rs	2026-12-12 17:36:59
+@@ -21,11 +21,13 @@
+ impl Context {
+     /// Register a listener owned by this context's fiber.
+     pub fn on<E: Event>(&self, listener: Arc<E::Listener>) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
+         self.on_with::<E>(listener, false)
+     }
+ 
+     /// Register a listener ahead of the existing ones (`ctx.on(name, cb, true)`).
+     pub fn on_prepend<E: Event>(&self, listener: Arc<E::Listener>) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
+         self.on_with::<E>(listener, true)
+     }
+ 
+@@ -40,12 +42,14 @@
+     /// Current listeners of `E`, in dispatch order, for an event without a
+     /// receiver.
+     pub fn listeners<E: Event>(&self) -> Vec<Arc<E::Listener>> {
++        crate::debug_assert_host_thread!();
+         Self::typed::<E>(self.hooks(E::NAME, None))
+     }
+ 
+     /// Listeners of `E` for an event about `receiver` (an agent id): those
+     /// registered without a receiver and those scoped to it.
+     pub fn listeners_for<E: Event>(&self, receiver: &str) -> Vec<Arc<E::Listener>> {
++        crate::debug_assert_host_thread!();
+         Self::typed::<E>(self.hooks(E::NAME, Some(receiver)))
+     }
+ 
+@@ -77,6 +81,7 @@
+     input: Arc<I>,
+     inner: Next<O>,
+ ) -> crate::plugin_host::BoxFuture<'static, Result<O, String>> {
++    crate::debug_assert_host_thread!();
+     let mut next = inner;
+     for listener in listeners.into_iter().rev() {
+         let input = input.clone();
+diff -ruN a/runtime/src/plugin_host/fiber.rs b/runtime/src/plugin_host/fiber.rs
+--- a/runtime/src/plugin_host/fiber.rs	2026-12-12 17:36:59
++++ b/runtime/src/plugin_host/fiber.rs	2026-12-12 17:36:59
+@@ -282,12 +282,14 @@
+     /// Unload this fiber now and remove it (ending a scope early, such as
+     /// one agent's); its asynchronous disposers join at [`Root::settle`].
+     pub fn stop(self: &Arc<Self>, ctx: &Context) {
++        crate::debug_assert_host_thread!();
+         self.dispose(&ctx.root);
+     }
+ 
+     /// [`Fiber::stop`], then wait for the asynchronous disposers of this
+     /// fiber and its descendants (awaited scope cleanup).
+     pub async fn stop_and_settle(self: &Arc<Self>, ctx: &Context) {
++        crate::debug_assert_host_thread!();
+         self.dispose(&ctx.root);
+         ctx.root.settle_scope(self.id).await;
+     }
+@@ -320,6 +322,7 @@
+ 
+ /// Run one disposer of `owner` with panics contained.
+ pub(super) fn run_disposer(root: &Arc<Root>, owner: &Fiber, dispose: Disposer) {
++    crate::debug_assert_host_thread!();
+     let outcome = catch_unwind(AssertUnwindSafe(|| match dispose {
+         Disposer::Sync(dispose) => dispose(),
+         Disposer::Async(dispose) => root.spawn_cleanup(owner.ancestry(), dispose()),
+diff -ruN a/runtime/src/plugin_host/loader.rs b/runtime/src/plugin_host/loader.rs
+--- a/runtime/src/plugin_host/loader.rs	2026-12-12 17:36:59
++++ b/runtime/src/plugin_host/loader.rs	2026-12-12 17:36:59
+@@ -105,6 +105,7 @@
+     base_url: Option<&str>,
+     report: &mut MountReport,
+ ) {
++    crate::debug_assert_host_thread!();
+     for row in rows {
+         let Some(map) = row.as_object() else {
+             report
+diff -ruN a/runtime/src/plugin_host/registries/commands.rs b/runtime/src/plugin_host/registries/commands.rs
+--- a/runtime/src/plugin_host/registries/commands.rs	2026-12-12 17:36:59
++++ b/runtime/src/plugin_host/registries/commands.rs	2026-12-12 17:36:59
+@@ -129,6 +129,7 @@
+         ctx: &Context,
+         definition: CommandDefinition,
+     ) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
+         let valid = definition
+             .name
+             .starts_with(|c: char| c.is_ascii_lowercase())
+@@ -221,6 +222,7 @@
+         attachments: Vec<Value>,
+         signal: Signal,
+     ) -> Result<Option<CommandExecution>, String> {
++        crate::debug_assert_host_thread!();
+         let Some((name, raw_input)) = parse_command(line) else {
+             return Ok(None);
+         };
+diff -ruN a/runtime/src/plugin_host/registries/llm.rs b/runtime/src/plugin_host/registries/llm.rs
+--- a/runtime/src/plugin_host/registries/llm.rs	2026-12-12 17:36:59
++++ b/runtime/src/plugin_host/registries/llm.rs	2026-12-12 17:36:59
+@@ -104,6 +104,7 @@
+         providers: Vec<String>,
+         adapter: Arc<dyn Adapter>,
+     ) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
+         let id = {
+             let mut next = self.next.lock().unwrap();
+             *next += 1;
+@@ -143,6 +144,7 @@
+ 
+     /// Stream one call through the `llm/stream` waterfall.
+     pub fn stream(self: &Arc<Self>, ctx: &Context, options: GenerateOptions) -> BoxStream {
++        crate::debug_assert_host_thread!();
+         let options = Arc::new(options);
+         let this = self.clone();
+         let inner_options = options.clone();
+diff -ruN a/runtime/src/plugin_host/registries/projections.rs b/runtime/src/plugin_host/registries/projections.rs
+--- a/runtime/src/plugin_host/registries/projections.rs	2026-12-12 17:36:59
++++ b/runtime/src/plugin_host/registries/projections.rs	2026-12-12 17:36:59
+@@ -61,6 +61,7 @@
+         ctx: &Context,
+         definition: P,
+     ) -> Result<ProjectionHandle<P>, String> {
++        crate::debug_assert_host_thread!();
+         let key = definition.key();
+         {
+             let mut registrations = self.registrations.lock().unwrap();
+@@ -110,6 +111,7 @@
+ 
+     /// Drop every folded state of a Session that left its registry.
+     pub fn forget(&self, session_id: &str) {
++        crate::debug_assert_host_thread!();
+         self.cells
+             .lock()
+             .unwrap()
+@@ -136,6 +138,7 @@
+ impl<P: ProjectionDefinition> ProjectionHandle<P> {
+     /// The state at the agent's current committed end (`handle.stateOf`).
+     pub fn state_of(&self, agent: &dyn AgentHandle) -> P::State {
++        crate::debug_assert_host_thread!();
+         let definition = &*self.definition;
+         let key = (agent.id(), definition.key());
+         let mut cells = self.service.cells.lock().unwrap();
+diff -ruN a/runtime/src/plugin_host/registries/skills.rs b/runtime/src/plugin_host/registries/skills.rs
+--- a/runtime/src/plugin_host/registries/skills.rs	2026-12-12 17:36:59
++++ b/runtime/src/plugin_host/registries/skills.rs	2026-12-12 17:36:59
+@@ -30,6 +30,7 @@
+     /// Serve `skill` while `ctx`'s fiber is active; the latest registration
+     /// of a name wins.
+     pub fn register(self: &Arc<Self>, ctx: &Context, skill: Skill) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
+         let id = {
+             let mut next = self.next.lock().unwrap();
+             *next += 1;
+diff -ruN a/runtime/src/plugin_host/registries/system_prompt.rs b/runtime/src/plugin_host/registries/system_prompt.rs
+--- a/runtime/src/plugin_host/registries/system_prompt.rs	2026-12-12 17:36:59
++++ b/runtime/src/plugin_host/registries/system_prompt.rs	2026-12-12 17:36:59
+@@ -181,6 +181,7 @@
+         ctx: &Context,
+         section: PromptSection,
+     ) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
+         self.insert(ctx, |registry, id| registry.sections.push((id, section)))
+     }
+ 
+@@ -190,6 +191,7 @@
+         ctx: &Context,
+         context: PromptContext,
+     ) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
+         if self
+             .registry
+             .lock()
+@@ -213,6 +215,7 @@
+         name: &str,
+         provider: Arc<VariableProvider>,
+     ) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
+         if !valid_variable(name) {
+             return Err(format!(
+                 "prompt variable name \"{name}\" must match /^[a-z][a-z0-9_]*$/"
+@@ -236,6 +239,7 @@
+ 
+     /// Assemble the sections and contexts of one step.
+     pub fn assemble(&self, context: &AssembleContext) -> Result<Assembly, String> {
++        crate::debug_assert_host_thread!();
+         let (sections, contexts, variables) = {
+             let registry = self.registry.lock().unwrap();
+             let mut by_name: Vec<PromptSection> = Vec::new();
+diff -ruN a/runtime/src/plugin_host/registries/tools.rs b/runtime/src/plugin_host/registries/tools.rs
+--- a/runtime/src/plugin_host/registries/tools.rs	2026-12-12 17:36:59
++++ b/runtime/src/plugin_host/registries/tools.rs	2026-12-12 17:36:59
+@@ -364,6 +364,7 @@
+         definition: ToolDefinition,
+         handler: Option<Arc<dyn ToolHandler>>,
+     ) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
+         let id = {
+             let mut next = self.next.lock().unwrap();
+             *next += 1;
+@@ -440,6 +441,7 @@
+         calls: &[Value],
+         signal: &Signal,
+     ) -> Result<ToolBatchResult, String> {
++        crate::debug_assert_host_thread!();
+         let mut contexts = Vec::new();
+         let mut batch = ToolBatchResult::default();
+         for call in calls {
+diff -ruN a/runtime/src/plugins/agent_loop.rs b/runtime/src/plugins/agent_loop.rs
+--- a/runtime/src/plugins/agent_loop.rs	2026-12-12 17:36:59
++++ b/runtime/src/plugins/agent_loop.rs	2026-12-12 17:36:59
+@@ -266,6 +266,7 @@
+     /// nested call (an observer appended) only queues: the outer delivery
+     /// loop reaches the new rows after the ones already queued.
+     pub fn pump(&self) {
++        crate::debug_assert_host_thread!();
+         self.sync();
+         {
+             let mut observed = self.observed.lock().unwrap();
+@@ -295,6 +296,7 @@
+     }
+ 
+     fn deliver(&self, agent: &AgentRef, (notice, snapshot): (Notice, Arc<Snapshot>)) {
++        crate::debug_assert_host_thread!();
+         match notice {
+             Notice::Event(event) => {
+                 self.observed.lock().unwrap().publishing = Some(std::thread::current().id());
+@@ -447,6 +449,7 @@
+     /// `agent/assistant-stream`: one live attempt frame; `body` is the frame
+     /// without its `revision`, which is allocated here.
+     fn emit_frame(&self, mut body: Map<String, Value>) {
++        crate::debug_assert_host_thread!();
+         use std::sync::atomic::Ordering;
+         let revision = self.stream_revision.fetch_add(1, Ordering::SeqCst) + 1;
+         body.insert("revision".into(), revision.into());
+@@ -528,6 +531,7 @@
+     }
+ 
+     fn set_status(&self, status: AgentStatusKind) {
++        crate::debug_assert_host_thread!();
+         let agent = self.handle();
+         for listener in self.listeners::<AgentStatus>() {
+             contained(&self.ctx, AgentStatus::NAME, || {
+@@ -548,6 +552,7 @@
+     /// while the current activity is already aborted cannot join it, so it
+     /// starts the next turn.
+     fn send(&self, message: Value, target: InboxTarget, wakeup: bool) -> Result<(), String> {
++        crate::debug_assert_host_thread!();
+         self.refuse_reentry()?;
+         let message = inbox_message(&message)?;
+         let target = {
+@@ -580,6 +585,7 @@
+     /// wake, so its driver restarts once it ends with input pending. The
+     /// shutdown check and arming happen under the activity lock.
+     pub fn wake(&self) {
++        crate::debug_assert_host_thread!();
+         {
+             let mut activity = self.running.lock().unwrap();
+             if *self.shutdown.borrow() {
+@@ -635,6 +641,7 @@
+     /// `keep_inbox`, queued input is discarded too, from the same activity
+     /// the cancellation reaches. Idle agents only lose their queue.
+     pub fn cancel(&self, cause: CancelCause, keep_inbox: bool) -> Result<(), String> {
++        crate::debug_assert_host_thread!();
+         if !keep_inbox {
+             self.refuse_reentry()?;
+         }
+@@ -670,6 +677,7 @@
+     /// Resolve once the loop is idle, following any activity that replaced
+     /// the one that ended.
+     pub async fn when_idle(&self) {
++        crate::debug_assert_host_thread!();
+         let mut idle = self.idle.subscribe();
+         loop {
+             if idle.wait_for(|idle| *idle).await.is_err() {
+@@ -1526,6 +1534,7 @@
+         source_event_seqs: Option<Vec<u64>>,
+         surface_append: bool,
+     ) -> Result<u64, String> {
++        crate::debug_assert_host_thread!();
+         self.refuse_reentry()?;
+         let input = SessionEventInput {
+             event_type: kind.into(),
+@@ -1543,6 +1552,7 @@
+         Ok(seq)
+     }
+     fn messages(&self) -> Result<Vec<Value>, String> {
++        crate::debug_assert_host_thread!();
+         let history = self.session.request_history(ToolUpdateMode::InHistory)?;
+         history
+             .messages()
+@@ -1554,6 +1564,7 @@
+             .collect()
+     }
+     fn inject(&self, message: Value) -> Result<(), String> {
++        crate::debug_assert_host_thread!();
+         self.send(message, InboxTarget::NextStep, false)
+     }
+     fn event_at(&self, seq: u64) -> Option<Arc<Value>> {
+@@ -1773,6 +1784,7 @@
+ 
+ impl Agents {
+     pub fn get(&self, id: &str) -> Option<Arc<Agent>> {
++        crate::debug_assert_host_thread!();
+         self.agents
+             .lock()
+             .unwrap()
+@@ -1783,6 +1795,7 @@
+ 
+     /// The live agents in registration order.
+     pub fn list(&self) -> Vec<AgentRef> {
++        crate::debug_assert_host_thread!();
+         self.agents
+             .lock()
+             .unwrap()
+@@ -1826,6 +1839,7 @@
+         model: &str,
+         source: SessionStartSource,
+     ) -> Result<Arc<Agent>, String> {
++        crate::debug_assert_host_thread!();
+         let mut header_json = serde_json::to_value(header).unwrap_or(Value::Null);
+         if let Value::Object(map) = &mut header_json {
+             let mut ordered = Map::new();
+@@ -1882,6 +1896,7 @@
+     /// listener panic cancels without releasing queued input and tears the
+     /// agent down (one `agent/disposed`).
+     async fn publish(&self, agent: &Arc<Agent>, restore_claims: bool) -> Result<(), String> {
++        crate::debug_assert_host_thread!();
+         /// Clears `publication` however publication ends; a publication
+         /// abandoned midway (its create/resume future dropped) also tears
+         /// the registered agent down, as no caller will own it.
+@@ -1962,6 +1977,7 @@
+         provider: &str,
+         model: &str,
+     ) -> Result<Arc<Agent>, String> {
++        crate::debug_assert_host_thread!();
+         let _admission = self.admit()?;
+         if self.get(id).is_some() {
+             return Err(format!("agent for session \"{id}\" already exists"));
+@@ -2006,6 +2022,7 @@
+         provider: &str,
+         model: &str,
+     ) -> Result<Arc<Agent>, String> {
++        crate::debug_assert_host_thread!();
+         let _admission = self.admit()?;
+         if self.get(id).is_some() {
+             return Err(format!("SDK session is already open or opening: {id}"));
+@@ -2050,6 +2067,7 @@
+     /// Dispose exactly this agent; every owner awaits the same teardown,
+     /// and a replacement registered under the same id is left alone.
+     pub async fn dispose_agent(&self, agent: &Arc<Agent>) -> Result<(), String> {
++        crate::debug_assert_host_thread!();
+         if !Weak::ptr_eq(&agent.owner, &self.me) {
+             return Err(format!(
+                 "agent \"{}\" belongs to another agents service",
+@@ -2061,6 +2079,7 @@
+ 
+     /// Dispose every agent: abort owned work, wait for each loop, close writers.
+     pub async fn dispose_all(&self) -> Result<(), String> {
++        crate::debug_assert_host_thread!();
+         let started = self.start_teardowns();
+         let mut errors = Vec::new();
+         for teardown in started {
+diff -ruN a/runtime/src/plugins/session_persistence_jsonl.rs b/runtime/src/plugins/session_persistence_jsonl.rs
+--- a/runtime/src/plugins/session_persistence_jsonl.rs	2026-12-12 17:36:59
++++ b/runtime/src/plugins/session_persistence_jsonl.rs	2026-12-12 17:36:59
+@@ -53,6 +53,7 @@
+ 
+     /// Materialize a new Session; an existing id is refused by the store.
+     pub fn create(&self, header: &Header) -> Result<Arc<BufferedSessionEvents>, String> {
++        crate::debug_assert_host_thread!();
+         self.live
+             .create(header, None)?
+             .ok_or_else(|| "session persistence cannot create JSONL sessions".to_owned())
+@@ -60,6 +61,7 @@
+ 
+     /// Open a stored Session for writing, migrating older formats.
+     pub fn open(&self, id: &str) -> Result<Arc<BufferedSessionEvents>, String> {
++        crate::debug_assert_host_thread!();
+         let id = WireText::from(id);
+         let header = self.store.header_for_id(&id)?.ok_or_else(|| {
+             format!(
+@@ -73,6 +75,7 @@
+     }
+ 
+     pub async fn dispose(&self, session: &Arc<BufferedSessionEvents>) -> Result<(), String> {
++        crate::debug_assert_host_thread!();
+         self.live.dispose(session).await
+     }
+ }
+diff -ruN a/runtime/src/sqlite_sessions/buffer.rs b/runtime/src/sqlite_sessions/buffer.rs
+--- a/runtime/src/sqlite_sessions/buffer.rs	2026-12-12 17:36:59
++++ b/runtime/src/sqlite_sessions/buffer.rs	2026-12-12 17:36:59
+@@ -314,12 +314,14 @@
+ 
+     /// Admit already materialized events, such as a seed suffix.
+     pub fn publish(&self, events: Vec<String>) -> WriteResult {
++        crate::debug_assert_host_thread!();
+         let mut log = self.live_log.lock().unwrap();
+         self.accept(log.as_mut().ok_or(HANDLE_CLOSED)?, events)
+     }
+ 
+     /// Snapshot payloads and surface intent, assigning sequences at publication.
+     pub fn append(&self, inputs: Vec<SessionEventInput>) -> Result<Vec<Box<RawValue>>, String> {
++        crate::debug_assert_host_thread!();
+         let mut log = self.live_log.lock().unwrap();
+         self.append_locked(log.as_mut().ok_or(HANDLE_CLOSED)?, inputs)
+     }
+@@ -383,6 +385,7 @@
+     }
+ 
+     pub fn append_inbox(&self, target: InboxTarget, message: InboxMessage) -> WriteResult {
++        crate::debug_assert_host_thread!();
+         let mut log = self.live_log.lock().unwrap();
+         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
+         let tail = log.inbox()?.queue(target).len() as f64;
+@@ -466,11 +469,13 @@
+         delete_count: f64,
+         inserted: Vec<InboxMessage>,
+     ) -> Result<Vec<InboxMessage>, String> {
++        crate::debug_assert_host_thread!();
+         let mut log = self.live_log.lock().unwrap();
+         self.mutate_inbox(log.as_mut().ok_or(HANDLE_CLOSED)?, target, start, delete_count, inserted, true)
+     }
+ 
+     pub fn replace_inbox(&self, id: &WireText, replacement: Option<InboxMessage>) -> Result<bool, String> {
++        crate::debug_assert_host_thread!();
+         let mut log = self.live_log.lock().unwrap();
+         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
+         let Some((target, index)) = log.inbox()?.locate(id) else { return Ok(false) };
+@@ -518,6 +523,7 @@
+     }
+ 
+     pub fn claim_inbox(&self, target: InboxTarget) -> Result<Vec<InboxMessage>, String> {
++        crate::debug_assert_host_thread!();
+         let mut log = self.live_log.lock().unwrap();
+         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
+         let inbox = log.inbox()?;
+@@ -620,6 +626,7 @@
+     }
+ 
+     pub fn clear_inbox(&self) -> WriteResult {
++        crate::debug_assert_host_thread!();
+         let mut log = self.live_log.lock().unwrap();
+         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
+         log.claim_discarded = true;
+@@ -631,6 +638,7 @@
+     }
+ 
+     pub fn return_inbox_claims(&self, interrupted: bool) -> WriteResult {
++        crate::debug_assert_host_thread!();
+         let mut log = self.live_log.lock().unwrap();
+         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
+         if interrupted || !log.claim_discarded {
+@@ -679,10 +687,12 @@
+     }
+ 
+     pub async fn flush(&self, cancellation: Option<WriteCancellation>) -> WriteResult {
++        crate::debug_assert_host_thread!();
+         self.writer.flush(cancellation).await
+     }
+ 
+     pub async fn close(&self) -> WriteResult {
++        crate::debug_assert_host_thread!();
+         self.begin_close();
+         self.writer.close().await
+     }
+diff -ruN a/runtime/src/sqlite_sessions/live.rs b/runtime/src/sqlite_sessions/live.rs
+--- a/runtime/src/sqlite_sessions/live.rs	2026-12-12 17:36:59
++++ b/runtime/src/sqlite_sessions/live.rs	2026-12-12 17:36:59
+@@ -50,6 +50,7 @@
+     }
+ 
+     pub fn open(&self, header: &Header) -> Result<Option<Binding>, String> {
++        crate::debug_assert_host_thread!();
+         self.bind(header, |store| {
+             if let Some(writer) = store.open_sqlite_session(header)? {
+                 return writer.buffered_events(store.read_history(header)?).map(Some);
+@@ -65,6 +66,7 @@
+         header: &Header,
+         inherited_count: Option<u64>,
+     ) -> Result<Option<Binding>, String> {
++        crate::debug_assert_host_thread!();
+         self.bind(header, |store| {
+             if let Some(writer) = store.create_sqlite_session(header, inherited_count)? {
+                 return writer.buffered_events().map(Some);
+@@ -81,6 +83,7 @@
+         inherited_count: Option<u64>,
+         source: ForkSource<'_>,
+     ) -> Result<Option<Binding>, String> {
++        crate::debug_assert_host_thread!();
+         self.bind(header, |store| {
+             if let Some(writer) = store.fork_sqlite_session(header, inherited_count, source)? {
+                 return writer.buffered_events(store.read_history(header)?).map(Some);
+@@ -128,6 +131,7 @@
+ 
+     /// Close the exact session's handle, even if its id is reused later.
+     pub async fn dispose(&self, writer: &Binding) -> Result<(), String> {
++        crate::debug_assert_host_thread!();
+         let result = writer.close().await;
+         let mut state = self.state.lock().unwrap();
+         let id = &writer.owner;
+@@ -140,6 +144,7 @@
+     }
+ 
+     pub async fn flush(&self) -> Result<(), String> {
++        crate::debug_assert_host_thread!();
+         let writers = {
+             let state = self.state.lock().unwrap();
+             if state.closing {
+@@ -163,6 +168,7 @@
+     }
+ 
+     pub async fn close(&self) -> Result<(), String> {
++        crate::debug_assert_host_thread!();
+         self.opening.stop();
+         self.state.lock().unwrap().closing = true;
+         self.opening.drain().await;

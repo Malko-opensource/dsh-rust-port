@@ -1,0 +1,12 @@
+Review (read-only) of the core runtime shell worker's port. The code is in its check crate /Volumes/Backup/dsh-rust-port-checks/core-shell/runtime/src/plugins/shell/ (not yet in the shared tree /Volumes/Backup/dsh-rust-port). The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/{shell/shell, shell/shell-env, shell/bash-local, shell/tool-bash, shell/pwsh-local, shell/tool-pwsh, jobs/jobs, jobs/jobs-local, jobs/tool-jobs, subprocess/subprocess-local (narrowed)} (pinned 841f76d).
+The permissions API used is in /Volumes/Backup/dsh-rust-port-checks/integrator/briefs/permissions-api.md; the shell's call order is validate → resolve standing policy → escalation → workingDirectory.ensure → shellEnv.collect. The worker claims:
+- 59/59 Rust tests, expected values taken from the original specs (tool-bash tools.spec.ts and background.spec.ts: 133 pass in Node);
+- the "shell" ServiceBridge project() returns {"sandboxMode"} or {} when unconfined;
+- 11 known differences: narrowed subprocess-local; ToolOutcome has no error; no pre-execute/finalizeContent hook; no inbox inserted/claimed events; no agent-disposal hook, so jobs are not torn down with their agent; no prompt-section retirement; job controllers unscoped; the abort reason text; no DSH_NODE_EXECUTABLE; no presentCall/presentResult; Windows unverified.
+Check:
+(1) Fidelity of tool output rendering: markers, timeouts, truncation/spill, exit status parsing, background jobs, job_output/job_list/job_kill, completion notices, wakeup budget, steer release.
+(2) Process handling: spawn, cwd ENOENT, kill on abort and timeout, process-group kill, output pumping. Look for deadlocks, leaked processes and zombie risks.
+(3) Is each known difference acceptable, or does it break a guarantee, e.g. jobs outliving their agent, or unscoped job controllers leaking across sessions? Which need host APIs from the spine (name them)?
+(4) The pwsh flavor vs tool-pwsh: description, validation order, path.resolve, spawn-failure naming.
+(5) Test quality: do the tests assert the original's values?
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

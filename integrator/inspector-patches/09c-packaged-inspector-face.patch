@@ -1,0 +1,10 @@
+--- a/tools/packaged-modules.mjs
++++ b/tools/packaged-modules.mjs
+@@ -25,6 +25,7 @@
+   ['ui-sidebar-files','sidebarFiles','workspace-browser/index.js'],
+   ['ui-sidebar-documentpreview','documentPreview','documents/plugin.js'],
+   ['ui-sidebar-browser','sidebarBrowser','sidebar-browser-plugin.js'],
++  ['experimental/inspector','inspector','experimental/inspector/register.js','packages/experimental/inspector'],
+ ];
+ // These client entry points can be supplied by an upstream boot manifest.
+ // Their native profile rows will ship with the theme and workspace providers.

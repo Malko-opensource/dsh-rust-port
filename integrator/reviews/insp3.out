@@ -1,0 +1,189 @@
+[codex] Starting Codex task thread.
+[codex] Starting Codex task thread.
+[codex] Thread ready (01a2658c-434b-7f61-a59d-a8fc9994e589).
+[codex] Turn started (01a2658c-44ef-72a0-becb-6f6b2a3c9891).
+[codex] Assistant message captured: I’ll trace the Rust implementation and proposed call-site patches against the pinned inspecto...
+[codex] Running command: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/insp2.out'
+[codex] Command completed: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/insp2.out' (exit 0)
+[codex] Running command: /bin/zsh -lc 'cat /Users/potatoclone/.codex/plugins/cache/openai-bundled/codex-app-tools/26.1...
+[codex] Command completed: /bin/zsh -lc 'cat /Users/potatoclone/.codex/plugins/cache/openai-bundled/codex-app-tools/26.1... (exit 0)
+[codex] Running command: /bin/zsh -lc 'rg --files runtime/src/experimental/inspector /Volumes/Backup/dsh-rust-port-che...
+[codex] Command completed: /bin/zsh -lc 'rg --files runtime/src/experimental/inspector /Volumes/Backup/dsh-rust-port-che... (exit 0)
+[codex] Running command: /bin/zsh -lc 'for f in frames.rs client_codec.rs source.rs rpc.rs query.rs; do echo $f; nl -b...
+[codex] Command completed: /bin/zsh -lc 'for f in frames.rs client_codec.rs source.rs rpc.rs query.rs; do echo $f; nl -b... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba server.rs | sed -n '158,370p;850,980p;980,1390p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba server.rs | sed -n '158,370p;850,980p;980,1390p'" (exit 0)
+[codex] Running command: /bin/zsh -lc 'for f in *.patch; do echo $f; nl -ba $f; done'
+[codex] Command completed: /bin/zsh -lc 'for f in *.patch; do echo $f; nl -ba $f; done' (exit 0)
+[codex] Running command: /bin/zsh -lc 'npm run task -- packages/experimental/inspector/src/worker/server.ts'
+[codex] Running command: /bin/zsh -lc "rg -l 'append-acknowledged|resnapshot|ingest/accepted' src"
+[codex] Command completed: /bin/zsh -lc "rg -l 'append-acknowledged|resnapshot|ingest/accepted' src" (exit 0)
+[codex] Command completed: /bin/zsh -lc 'npm run task -- packages/experimental/inspector/src/worker/server.ts' (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba server.rs | sed -n '390,659p;1220,1310p'"
+[codex] Running command: /bin/zsh -lc 'nl -ba source.rs'
+[codex] Command completed: /bin/zsh -lc 'nl -ba source.rs' (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba server.rs | sed -n '390,659p;1220,1310p'" (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -l 'append-acknowledged|source/resnapshot|acceptIngest|SourceRegistry' src"
+[codex] Command completed: /bin/zsh -lc "rg -l 'append-acknowledged|source/resnapshot|acceptIngest|SourceRegistry' src" (exit 0)
+[codex] Running command: /bin/zsh -lc 'nl -ba src/client/bridge/dispatcher.ts'
+[codex] Running command: /bin/zsh -lc 'nl -ba frames.rs'
+[codex] Running command: /bin/zsh -lc 'nl -ba src/worker/bridge/endpoint.ts'
+[codex] Command completed: /bin/zsh -lc 'nl -ba src/client/bridge/dispatcher.ts' (exit 0)
+[codex] Command completed: /bin/zsh -lc 'nl -ba frames.rs' (exit 0)
+[codex] Command completed: /bin/zsh -lc 'nl -ba src/worker/bridge/endpoint.ts' (exit 0)
+[codex] Running command: /bin/zsh -lc 'nl -ba src/worker/bridge/hub.ts'
+[codex] Command completed: /bin/zsh -lc 'nl -ba src/worker/bridge/hub.ts' (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba src/worker/bridge/hub.ts | sed -n '155,375p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba src/worker/bridge/hub.ts | sed -n '155,375p'" (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba query.rs; nl -ba host.rs; nl -ba cordis.rs | sed -n '172,285p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba query.rs; nl -ba host.rs; nl -ba cordis.rs | sed -n '172,285p'" (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n '"'^fn |''^ fn '"' ingest_tests.rs; nl -ba config.rs | sed -n '128,174p';...
+[codex] Command completed: /bin/zsh -lc "rg -n '"'^fn |''^ fn '"' ingest_tests.rs; nl -ba config.rs | sed -n '128,174p';... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba capture.rs | sed -n '40,420p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba capture.rs | sed -n '40,420p'" (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba src/worker/inspection/query-router.ts | sed -n '60,280p'; rg -n 'queryTi...
+[codex] Running command: /bin/zsh -lc "nl -ba src/host/inspection/network.ts | sed -n '24,267p'; rg -n 'undici|install...
+[codex] Command completed: /bin/zsh -lc "nl -ba src/worker/inspection/query-router.ts | sed -n '60,280p'; rg -n 'queryTi... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'start_inspector\\(|impl InspectorHost|publish_fibers\\(|console_api\\(|o...
+[codex] Running command: /bin/zsh -lc "rg -n '"'^pub |fn '"' cdp.rs; nl -ba server.rs | sed -n '54,155p;652,695p;745,8...
+[codex] Running command: /bin/zsh -lc "rg --files ../.. ../../../.. -g '"'!**/lib/**'"' -g '"'!**/node_modules/**'"' |...
+[codex] Running command: /bin/zsh -lc 'for f in /Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/*.pa...
+[codex] Command completed: /bin/zsh -lc "rg -n '"'^pub |fn '"' cdp.rs; nl -ba server.rs | sed -n '54,155p;652,695p;745,8... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg --files ../.. ../../../.. -g '"'!**/lib/**'"' -g '"'!**/node_modules/**'"' |... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba ../../host/webserver/src/index.ts | sed -n '627,653p;703,745p'"
+[codex] Running command: /bin/zsh -lc "nl -ba network_domain.rs | head -220; nl -ba ingest_tests.rs | sed -n '770,915p'"
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/deepseek_messages/http.rs | sed -n '314,435p'; rg -n 'fibers...
+[codex] Running command: /bin/zsh -lc "rg -n 'clientSourceId|visible|select' src/worker/cdp/domains/network src/worker...
+[codex] Command completed: /bin/zsh -lc "nl -ba ../../host/webserver/src/index.ts | sed -n '627,653p;703,745p'" (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba network_domain.rs | head -220; nl -ba ingest_tests.rs | sed -n '770,915p'" (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n 'clientSourceId|visible|select' src/worker/cdp/domains/network src/worker... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n 'start_inspector\\(|impl InspectorHost|publish_fibers\\(|console_api\\(|o... (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/deepseek_messages/http.rs | sed -n '314,435p'; rg -n 'fibers... (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba src/host/inspection/network.ts | sed -n '24,267p'; rg -n 'undici|install... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba cdp.rs | sed -n '79,159p'; nl -ba rpc.rs | sed -n '1,120p'; nl -ba tests...
+[codex] Command completed: /bin/zsh -lc "nl -ba cdp.rs | sed -n '79,159p'; nl -ba rpc.rs | sed -n '1,120p'; nl -ba tests... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'source/replace|source/append|parseRecords|function natural|parseSourceOp...
+[codex] Running command: /bin/zsh -lc "nl -ba json.rs | head -180; nl -ba frames.rs | sed -n '175,245p'; nl -ba source...
+[codex] Running command: /bin/zsh -lc "rg -n -i 'undici|diagnostics_channel|installFetchObserver' src ../inspector-pro...
+[codex] Command completed: /bin/zsh -lc "rg -n 'source/replace|source/append|parseRecords|function natural|parseSourceOp... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n -i 'undici|diagnostics_channel|installFetchObserver' src ../inspector-pro... (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba json.rs | head -180; nl -ba frames.rs | sed -n '175,245p'; nl -ba source... (exit 0)
+[codex] Command completed: /bin/zsh -lc 'for f in /Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/*.pa... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba client_codec.rs | head -190; rg -n 'fn |TODO' rpc.rs | tail -105"
+[codex] Running command: /bin/zsh -lc "rg -n 'fetch|redirect' ../../provider*/**/src -g '*.ts' | rg -i 'messages|deeps...
+[codex] Running command: /bin/zsh -lc "nl -ba src/shared/bridge/messages/observation.ts | sed -n '262,393p'; nl -ba sr...
+[codex] Command completed: /bin/zsh -lc "rg -n 'fetch|redirect' ../../provider*/**/src -g '*.ts' | rg -i 'messages|deeps... (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba client_codec.rs | head -190; rg -n 'fn |TODO' rpc.rs | tail -105" (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba src/shared/bridge/messages/observation.ts | sed -n '262,393p'; nl -ba sr... (exit 0)
+[codex] Running command: /bin/zsh -lc "which -a git; cat desktop/Cargo.toml | rg -n 'runtime|reqwest'; rg -n 'bootstra...
+[codex] Command completed: /bin/zsh -lc "which -a git; cat desktop/Cargo.toml | rg -n 'runtime|reqwest'; rg -n 'bootstra... (exit 0)
+[codex] Assistant message captured: The source registry matches the pinned open, replace, append, acknowledgement, and resnapshot...
+[codex] Running command: /bin/zsh -lc "nl -ba cordis.rs | head -172; nl -ba rpc.rs | sed -n '139,196p;198,234p;278,377...
+[codex] Command completed: /bin/zsh -lc "nl -ba cordis.rs | head -172; nl -ba rpc.rs | sed -n '139,196p;198,234p;278,377... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba ws.rs | sed -n '31,140p;239,299p'; rg -n 'serde_json' ../../../../Cargo....
+[codex] Command failed: /bin/zsh -lc "nl -ba ws.rs | sed -n '31,140p;239,299p'; rg -n 'serde_json' ../../../../Cargo.... (exit 2)
+[codex] Running command: /bin/zsh -lc "nl -ba src/worker/bridge/runtime-rpc.ts | sed -n '82,194p;231,346p'; nl -ba src...
+[codex] Command completed: /bin/zsh -lc "nl -ba src/worker/bridge/runtime-rpc.ts | sed -n '82,194p;231,346p'; nl -ba src... (exit 0)
+[codex] Running command: /bin/zsh -lc "ls /Library/Developer/CommandLineTools/usr/bin/git; rg -n 'fetch\\(|globalThis\...
+[codex] Running command: /bin/zsh -lc 'for f in /Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/*.pa...
+[codex] Running command: /bin/zsh -lc "rg -n 'client\\s*=|\\.get\\(|let mut request|let request' desktop/src/{mandator...
+[codex] Running command: /bin/zsh -lc "rg -n 'Client|source_id|request_id' network_store.rs | head -48; rg -n 'depth|1...
+[codex] Running command: /bin/zsh -lc "rg -n 'fetch\\(|globalThis.fetch' ../../provider ../../providers ../../host -g ...
+[codex] Command completed: /bin/zsh -lc "rg -n 'client\\s*=|\\.get\\(|let mut request|let request' desktop/src/{mandator... (exit 0)
+[codex] Command failed: /bin/zsh -lc "rg -n 'fetch\\(|globalThis.fetch' ../../provider ../../providers ../../host -g ... (exit 1)
+[codex] Command completed: /bin/zsh -lc "rg -n 'Client|source_id|request_id' network_store.rs | head -48; rg -n 'depth|1... (exit 0)
+[codex] Command completed: /bin/zsh -lc 'for f in /Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/*.pa... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba network_store.rs | sed -n '130,152p;188,245p;264,323p'; nl -ba server.rs...
+[codex] Command completed: /bin/zsh -lc "nl -ba network_store.rs | sed -n '130,152p;188,245p;264,323p'; nl -ba server.rs... (exit 0)
+[codex] Running command: /bin/zsh -lc "ls /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages; ls /Volumes/...
+[codex] Command completed: /bin/zsh -lc "ls /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages; ls /Volumes/... (exit 0)
+[codex] Running command: /bin/zsh -lc "cat -n src/shared/cordis/model.ts | head -210; rg -n 'sourceId|label|sort\\(' s...
+[codex] Command completed: /bin/zsh -lc "cat -n src/shared/cordis/model.ts | head -210; rg -n 'sourceId|label|sort\\(' s... (exit 0)
+[codex] Command completed: /bin/zsh -lc "ls /Library/Developer/CommandLineTools/usr/bin/git; rg -n 'fetch\\(|globalThis\... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'MAX_DEPTH' src/shared/cordis/snapshot.ts; rg -n 'timeoutMs' src/{shared,...
+[codex] Running command: /bin/zsh -lc "rg --files ../../llm -g '*messages*' -g '"'!**/lib/**'"' | head -60; rg -n 'fet...
+[codex] Running command: /bin/zsh -lc "rg -n 'reqwest::|\\.execute\\(request\\)|request\\.send\\(' runtime/src desktop...
+[codex] Command completed: /bin/zsh -lc "rg --files ../../llm -g '*messages*' -g '"'!**/lib/**'"' | head -60; rg -n 'fet... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n 'MAX_DEPTH' src/shared/cordis/snapshot.ts; rg -n 'timeoutMs' src/{shared,... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'reqwest|\\.send\\(|\\.execute\\(' runtime/src/{live_agents.rs,deepseek_m...
+[codex] Command completed: /bin/zsh -lc "rg -n 'reqwest|\\.send\\(|\\.execute\\(' runtime/src/{live_agents.rs,deepseek_m... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba ../../../apps/desktop/src/main.ts | sed -n '874,910p'; nl -ba ../../llm/...
+[codex] Running command: /bin/zsh -lc "nl -ba rpc.rs | sed -n '169,233p;607,641p'; rg -n 'sourceId|source_id|is_.*\\('...
+[codex] Command completed: /bin/zsh -lc "nl -ba ../../../apps/desktop/src/main.ts | sed -n '874,910p'; nl -ba ../../llm/... (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba rpc.rs | sed -n '169,233p;607,641p'; rg -n 'sourceId|source_id|is_.*\\('... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n 'reqwest::|\\.execute\\(request\\)|request\\.send\\(' runtime/src desktop... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba config.rs | sed -n '93,128p'; rg -n 'fn .*close|fn .*protocol' tests.rs;...
+[codex] Command completed: /bin/zsh -lc "nl -ba config.rs | sed -n '93,128p'; rg -n 'fn .*close|fn .*protocol' tests.rs;... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba src/worker/bridge/runtime-rpc.ts | tail -29; rg -n 'resolveInspectorOpti...
+[codex] Running command: /bin/zsh -lc "rg -n 'TRANSPORT|transport_failed|fn wait' runtime/src/deepseek_messages/{http,...
+[codex] Command failed: /bin/zsh -lc "nl -ba src/worker/bridge/runtime-rpc.ts | tail -29; rg -n 'resolveInspectorOpti... (exit 1)
+[codex] Command completed: /bin/zsh -lc "rg -n 'TRANSPORT|transport_failed|fn wait' runtime/src/deepseek_messages/{http,... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba buffer.rs | sed -n '98,132p'; rg -n 'frame|captureError|maxSessionOutbou...
+[codex] Command completed: /bin/zsh -lc "nl -ba buffer.rs | sed -n '98,132p'; rg -n 'frame|captureError|maxSessionOutbou... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'message_stop|Ok\\(true\\)' runtime/src/deepseek_messages -g '*.rs' | hea...
+[codex] Running command: /bin/zsh -lc "rg -n 'fetch|network|webRequest|install.*Observer' src/client | head -55; nl -b...
+[codex] Command completed: /bin/zsh -lc "rg -n 'message_stop|Ok\\(true\\)' runtime/src/deepseek_messages -g '*.rs' | hea... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n 'fetch|network|webRequest|install.*Observer' src/client | head -55; nl -b... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'name = \"serde_json\"' runtime/Cargo.lock -A2; rg -n '"'^(name|edition)|...
+[codex] Command completed: /bin/zsh -lc "rg -n 'name = \"serde_json\"' runtime/Cargo.lock -A2; rg -n '"'^(name|edition)|... (exit 0)
+[codex] Running command: /bin/zsh -lc "cat -n mod.rs | sed -n '44,161p'; rg -n 'max_session_outbound' config.rs; head ...
+[codex] Command completed: /bin/zsh -lc "cat -n mod.rs | sed -n '44,161p'; rg -n 'max_session_outbound' config.rs; head ... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'CDP|Cordis' ../inspector-profile/src/index.ts | head -35; rg -n 'webRequ...
+[codex] Command failed: /bin/zsh -lc "rg -n 'CDP|Cordis' ../inspector-profile/src/index.ts | head -35; rg -n 'webRequ... (exit 1)
+[codex] Running command: /bin/zsh -lc "rg -n 'Policy::none|redirect' runtime/src/deepseek_messages/http.rs; rg -n 'Obj...
+[codex] Command completed: /bin/zsh -lc "rg -n 'Policy::none|redirect' runtime/src/deepseek_messages/http.rs; rg -n 'Obj... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -in 'undici|desktop|fetch' README.md docs/*md | head -55; rg -n 'send\\(|cat...
+[codex] Command failed: /bin/zsh -lc "rg -in 'undici|desktop|fetch' README.md docs/*md | head -55; rg -n 'send\\(|cat... (exit 1)
+[codex] Running command: /bin/zsh -lc "ls -d /Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/...
+[codex] Command completed: /bin/zsh -lc "ls -d /Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -in 'undici|desktop|fetch' README.md | head -28; rg -n 'first|second|open|sc...
+[codex] Command completed: /bin/zsh -lc "rg -in 'undici|desktop|fetch' README.md | head -28; rg -n 'first|second|open|sc... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'starts|starts_with|scaffold' server.rs | tail -15; nl -ba client_codec.r...
+[codex] Command completed: /bin/zsh -lc "rg -n 'starts|starts_with|scaffold' server.rs | tail -15; nl -ba client_codec.r... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'timeOriginMs' src/host src/client src/worker/cdp/domains/network src/wor...
+[codex] Command completed: /bin/zsh -lc "rg -n 'timeOriginMs' src/host src/client src/worker/cdp/domains/network src/wor... (exit 0)
+[codex] Assistant message captured: **Product integration is blocked by host wiring, provider capture, and the missing DevTools p...
+[codex] Turn completed.
+**Product integration is blocked by host wiring, provider capture, and the missing DevTools projection for ingest clients.** The zero-byte queue defect is fixed. The ordinary `/ingest` handshake and source sequence match `841f76d`, including recovery after a sequence gap.
+
+This was a read-only source review. All seven patch files passed `git apply --check` against the current tree. They remain unapplied. I inspected the fixtures without running builds, socket tests, or Windows integration.
+
+## Part 1 — Previous findings
+
+| Finding | Verdict | Evidence |
+|---|---|---|
+| Zero-byte queue entries | **FIXED · previous BLOCKER** | Every entry costs 64 bytes before payload. Empty Pongs go through the budget check. The stalled-writer fixture checks the exact number admitted before disconnect. [server.rs:68](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:68), [server.rs:107](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:107), [tests.rs:1357](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/tests.rs:1357) |
+| Host wiring | **PARTLY · BLOCKER** | `start_inspector` takes the host’s config, assets, admission, bridge, and fibers. `launch` installs admission and the bridge before accepting connections. The only caller I found uses `FakeHost`. The patches supply neither a production lifecycle owner nor the application bootstrap route and page injection that deliver the endpoint and token. [host.rs:18](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/host.rs:18), [host.rs:41](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/host.rs:41), [server.rs:751](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:751), [tests.rs:1451](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/tests.rs:1451), [original plugin.ts:65](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/host/plugin.ts:65) |
+| Body-reply budget minimum | **FIXED for the reported escaping defect · previous SHOULD-FIX** | The minimum takes the larger of six bytes per request byte and base64 expansion for the response, plus envelope room. The fixture checks the acceptance boundary. There is a separate ingest budget issue below. [config.rs:162](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/config.rs:162), [tests.rs:1374](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/tests.rs:1374) |
+| Denial responses | **FIXED · previous SHOULD-FIX** | Unknown upgrades under the prefix close before admission. HTTP denials use the status-specific body and `no-store`, HEAD suppresses the body, and upgrade denials distinguish carrier refusal from an admitted non-owner. [server.rs:1001](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:1001), [server.rs:1033](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:1033), [server.rs:1043](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:1043), [admission.rs:71](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/admission.rs:71), [original carrier:724](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/host/webserver/src/index.ts:724) |
+| Shutdown registration race | **FIXED · previous SHOULD-FIX** | Accept rechecks `stopping` while holding the socket-map lock. Shutdown drains under that lock, and handler-spawn failure calls `untrack` to remove and shut down the socket. [server.rs:836](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:836), [server.rs:855](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:855), [server.rs:336](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:336) |
+| Independent upload completion | **FIXED in the capture API · previous SHOULD-FIX** | A detached `RequestBodyCapture` can publish bytes and finish after the response ends. An explicit read error marks the retained prefix truncated. The fixture checks both the order and the error metadata. [capture.rs:193](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/capture.rs:193), [capture.rs:258](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/capture.rs:258), [tests.rs:1384](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/tests.rs:1384) |
+| WebSocket close echo and subprotocol | **FIXED for close echo; PARTLY for negotiation · SHOULD-FIX** | Both CDP paths preserve the peer’s code and reason, including an empty close. A single protocol header gets first-offer selection and duplicate-token validation. The HTTP header accessor reads only the first field line. With the token on a second `Sec-WebSocket-Protocol` line, Rust refuses an ingest handshake that the pinned Node carrier evaluates using the combined offer. [server.rs:1198](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:1198), [server.rs:1322](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:1322), [ws.rs:167](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/ws.rs:167), [server.rs:946](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:946), [original endpoint.ts:219](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/worker/bridge/endpoint.ts:219) |
+| Advertised `/ingest` | **FIXED for the former 501; PARTLY end to end · BLOCKER for client inspection** | The route upgrades authorized clients, dispatches queries and source frames, and feeds the stores and RPC routers. The fixture exercises Network over CDP, then switches to a direct Rust call for client evaluation. That switch bypasses the missing product path. [server.rs:1071](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:1071), [server.rs:1223](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:1223), [client_codec.rs:153](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/client_codec.rs:153), [ingest_tests.rs:813](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/ingest_tests.rs:813), [ingest_tests.rs:837](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/ingest_tests.rs:837) |
+
+### Call-site patches
+
+- **BLOCKER — Patch 01 misreports a successful provider stream as aborted.** It starts the observation when constructing the lazy stream, before `fill` sends the request. An unpolled stream can therefore appear as a canceled fetch. More importantly, `message_stop` completes the decoder before a further read sees HTTP EOF. `end` drops the observation, recording a truncated `fetch/end` with `AbortError` for an ordinary successful response. A body read failure can take the same drop path and lose its real error. Before headers, an unfinished drop emits `fetch/error` with `canceled: true`. After headers, it emits `fetch/end` with a capture error. The pinned observer reads a response clone independently. Its provider also uses `redirect: 'error'`, while the patch publishes a redirect response head before rejecting it. [01 patch:20](/Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/01-provider-http.patch:20), [01 patch:56](/Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/01-provider-http.patch:56), [http.rs:391](/Volumes/Backup/dsh-rust-port/runtime/src/deepseek_messages/http.rs:391), [capture.rs:337](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/capture.rs:337), [original observer:123](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/host/inspection/network.ts:123), [original provider:150](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/llm/llm-deepseek/src/adapter.ts:150)
+- **BLOCKER for applying patches 02–05 as proposed — They add desktop traffic to Host Network.** The pinned observer wraps subsequent calls through `globalThis.fetch` in the Host process. Direct Undici calls and earlier fetch references fall outside it. Electron starts that Host as a child process. Desktop image/file actions, mandatory policy, update packages, and feed metadata run on the desktop side. The desktop WebSocket hook modifies headers for the application connection. It publishes no inspector fetch records. Even the proposed response contents differ: patch 02 explicitly finishes redirect hops with zero captured body bytes, and patches 03–05 can drop an observation on a status or local-policy exit. Instrument the corresponding Host fetches and leave these desktop operations outside that producer. [pinned capture contract](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/README.md:138), [host-process.ts:258](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/apps/desktop/src/host-process.ts:258), [desktop hook:883](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/apps/desktop/src/main.ts:883), [02:34](/Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/02-desktop-file-actions.patch:34), [03:22](/Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/03-desktop-mandatory-policy.patch:22), [04:19](/Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/04-desktop-update-download.patch:19), [05:9](/Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/05-desktop-update-feed.patch:9)
+- **PARTLY · BLOCKER for live Cordis inspection — Patches 06a/06b expose a snapshot input but never publish a mutation.** `CordisTreeProducer` builds the root, orders fibers by UID, retains the owned contexts, increments revision, and prunes to the node and byte limits. `start_inspector` publishes once. Patch 06a supplies the parent ID and 06b enumerates fibers and forwards `Context::warn`. Neither calls `publish_fibers` on installation, disposal, or status changes. A running inspector therefore keeps its startup tree. The pinned observer republishes on both plugin and status events. The warning hook also covers only that one Host console producer. [cordis.rs:196](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/cordis.rs:196), [cordis.rs:205](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/cordis.rs:205), [server.rs:928](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:928), [06a:8](/Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/06a-plugin-host-fiber.patch:8), [06b:20](/Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/06b-plugin-host-context.patch:20), [original observer:35](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/shared/cordis/observer.ts:35)
+
+## Part 2 — Ingest protocol and remaining gaps
+
+**The ordinary wire sequence matches.** The pinned browser offers the token, sends `source/open`, and waits for `source/accepted`. Rust checks token and origin, binds frames to their carrier and generation, and starts `expectedSequence` at 1. A replacement sets `nextSequence` and receives no acknowledgement. A valid append accounts for `droppedBefore` and replies with `source/append-acknowledged` carrying the next sequence. A backward or unexplained gap sends `source/resnapshot` with the current expectation and leaves the batch unapplied. The registry fixture also sends the replacement and verifies that appends resume. [original browser transport:173](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/client/bridge/transport.ts:173), [original hub:226](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/worker/bridge/hub.ts:226), [frames.rs:313](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/frames.rs:313), [source.rs:355](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/source.rs:355), [source.rs:409](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/source.rs:409), [ingest_tests.rs:211](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/ingest_tests.rs:211)
+
+| Severity | Finding |
+|---|---|
+| **BLOCKER** | **DevTools cannot inspect an accepted client realm through the advertised Host target.** `Runtime.enable` announces only the Host context. Client evaluation and read-only Sources commands hit the native-Host error, and the Cordis Elements projection is absent. The pinned session routes these operations to the selected client. A separate WebView2 page target cannot satisfy an existing connection to the shared target. This blocker requires client routing and session cleanup, with no requirement to recreate a V8 debugger for native Rust. [cdp.rs:109](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/cdp.rs:109), [server.rs:396](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:396), [rpc.rs:554](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/rpc.rs:554), [original CDP session:38](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/worker/cdp/session.ts:38) |
+| **SHOULD-FIX** | **Valid replacement frames can disconnect the client.** The socket decodes into `serde_json::Value` with the default 128-level recursion limit. A Cordis tree nests a node object and a `children` array at each level, so a tree within the pinned 256-node-depth limit can fail before frame validation. An escaped lone UTF-16 surrogate in an otherwise valid string also fails Rust string decoding. Both cases close with 1008 and “source frame must be JSON.” A client retaining such a snapshot can encounter the same close on reconnect. [server.rs:1257](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:1257), [serde_json decoder:63](/Users/potatoclone/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/de.rs:63), [original depth limit](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/shared/cordis/snapshot.ts:14), [original string validation](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/shared/json.ts:60) |
+| **SHOULD-FIX** | **Tree updates change the order of clients, and same-generation reopen can leave a live tree marked disconnected.** Rust removes and appends a realm on update or close. The pinned `Map.set` keeps its position and tracks disconnection age separately. Rust also skips an equal-revision replacement even when the stored realm is disconnected. The pinned store reinstalls that snapshot as connected. Both differences are visible in `cordis-tree/get`. [cordis.rs:139](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/cordis.rs:139), [cordis.rs:156](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/cordis.rs:156), [original store:76](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/worker/inspection/cordis-store.ts:76), [original store:196](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/worker/inspection/cordis-store.ts:196) |
+| **SHOULD-FIX** | **A permitted outbound budget can disconnect an idle ingest client on its first valid query reply.** With small body limits, the configured budget may be below `maxSourceFrameBytes`. The query router accepts a tree response within its frame limit, then the shared writer rejects that single response on the smaller queue budget. The new ingest use needs room for one permitted frame plus its entry charge. [config.rs:129](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/config.rs:129), [query.rs:138](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/query.rs:138), [server.rs:110](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:110) |
+| **SHOULD-FIX** | **Merged Network timestamps use different origins.** Rust gives the Host a time origin of zero and adds process-relative milliseconds. An ingest client supplies `performance.timeOrigin`. The same Network session consequently puts Host and client events on different time scales. The pinned Host and client both supply `performance.timeOrigin`. [server.rs:762](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:762), [network_store.rs:195](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/network_store.rs:195), [original Host realm:19](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/host/inspection/realm.ts:19), [original client realm:56](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/client/inspection/realm.ts:56) |
+
+Three worker-listed gaps require **no additional integration work for parity**:
+
+- **Hub-side `queryTimeoutMs`** belongs to the requesting transport in the pin. Rust advertises it in bootstrap and answers the committed-tree query synchronously. Worker-to-client Runtime and Sources requests have their own deadline. Delivering bootstrap to the product client remains part of the host-wiring blocker. [server.rs:917](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:917), [query.rs:136](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/query.rs:136), [original client transport:108](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/client/bridge/transport.ts:108), [original Host transport:40](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/host/bridge/transport.ts:40)
+- **Client console events** belong to their realm and DevTools session. Rust already filters by context and session. Wiring that subscription into CDP is part of the projection blocker. Merging events into the Host replay ring would expose them to other sessions. [rpc.rs:328](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/rpc.rs:328), [original Runtime router:268](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/worker/bridge/runtime-rpc.ts:268)
+- **Shutdown without a WebSocket close frame** matches the pin. The original disconnects ingest sources with the shutdown reason and calls `socket.terminate()`. Rust records that reason and shuts down the tracked streams. Peer-initiated close echo is handled separately. [server.rs:667](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/server.rs:667), [original endpoint:78](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector/src/worker/bridge/endpoint.ts:78)
+
+integrate after blockers
+EXIT 0

@@ -1,0 +1,70 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the spill, context, and skill plugins against the previous ctx1 findings and the original packages, read-only. First I'll load the prior review and the port layout so each BLOCKER and SHOULD-FIX can be checked against the current code.
+
+The prior review lists eleven blockers and ten should-fixes. I'll check each against the current port and the pinned originals, then look at the watcher claim separately.
+
+The claimed fixes that do not depend on the host are in the code and match the pinned sources. Four held blockers are still open, and the captured-skill registration was not held and is still wrong. The macOS watcher now sees a root that stays deleted; it can still miss a root that is replaced in place.
+
+### Previous blockers
+
+| Verdict | Item | Evidence |
+|---|---|---|
+| **FIXED** | Spill root `0700` | `spill/local.rs:61-65` sets the tempfile builder to `0o700` before `tempdir_in`. Node `mkdtemp` also starts from `0700` and then applies the umask. |
+| **FIXED** | Windows directory completion | `file_reference.rs:451-467` uses `paths::sep()` for both the `..` check and the walk, and `symlink_metadata` on each segment. `paths.rs:12-17` and `paths.rs:276-286` make `relative` return `..\\` on Windows. |
+| **NOT FIXED** | Spill policy (held, ask 20) | `spill/policy.rs:304-309` validates the cap, builds the environment, and drops it. No `tools/post-execute` listener is registered. |
+| **NOT FIXED** | Nested touches (held, ask 21) | `instructions/mod.rs:181-182` still passes `scope_messages: &[]` and `touched_paths: &[]`. |
+| **NOT FIXED** | Inbox reconciliation (held, ask 39) | `instructions/mod.rs:251-253` returns a rejected step unchanged. Nothing is queued, replaced, or withdrawn. |
+| **NOT FIXED** | Skill scopes (held, ask 38) | `registry.rs:6-7` and `LookupOptions` at `registry.rs:127-130` have no scope. Every registration is global, so a nearer preset does not win. |
+| **NOT FIXED** | Captured skill migration | `captured.rs:165-176` still calls `register` with empty `content` and `user_invocable: true`. That path is rank 250 (`registry.rs:21`, `registry.rs:486`). The originals are bundled providers at rank 600. `extensions/plugin-recommendations/src/skill.ts:84` and `extensions/creation-recommendations/src/skill.ts:15` set `userInvocable: false` and read a real body. Rank 250 beats custom (300) and user (400–500) skills, and `/official-plugins` or `/personalized-pages` injects an empty body. |
+| **FIXED** | Windows system zone | `time_context.rs:245-246` and `time_context.rs:272-302` call `GetDynamicTimeZoneInformation` and read `TimeZoneKeyName` (byte offset 172, matching the Win32 struct). `windows_zones.rs` maps territory 001. An unknown `TZ` id is labelled `undefined` (`time_context.rs:407-410`), which the test at `context/tests.rs:381-384` records. |
+| **FIXED** | Packaged virtual root | `plugins/mod.rs:81` keeps `PACKAGED_ROOT` as `/$dsh-packaged`. `filesystem.rs:136-150` joins children with `/` and does not call the host join. Lookup uses that same prefix (`filesystem.rs:366`, `filesystem.rs:436`). |
+| **FIXED** | Windows test compile | `testkit.rs:13-30` uses `CARGO_MANIFEST_DIR` and `cfg`-split links. `context/tests.rs:513-523` checks `..\\sibling` without a Unix-only symlink. |
+
+### Previous should-fixes
+
+| Verdict | Item | Evidence |
+|---|---|---|
+| **FIXED** | `get` / `list` vs the caller signal | `registry.rs:229-252` races the provider future with `tokio::select`. `registry.rs:413` and `registry.rs:498` use it. |
+| **FIXED** | Cache replace in place | `registry.rs:457-466` assigns over an existing key and evicts only on insert. |
+| **PARTLY** | `skills/change` | `registry.rs:203-209` and `registry.rs:296-302` dispatch the host hook `skills/change`. The comment at `registry.rs:6-8` still says it is a private list. The service is still an empty `Opaque` bridge (`registry.rs:638`), so a non-Rust caller still has no `list` / `get` / `register`. |
+| **FIXED** | `localeCompare` | `filesystem.rs:499-504` sorts with the ICU collator from `js_text.rs:18-29`. The test at `skill/tests.rs:700-721` expects `é.md` before `f.md` and `a.md` before `B.md`. |
+| **NOT FIXED** | Structured `skill` tool result | `tool.rs:253-254` returns only the rendered text. The original `tool-skill/src/index.ts:99-168` returns `{ name, provider, resourceBase, content }` and renders that object for the model. |
+| **FIXED** | Display-zone validation | `time_context.rs:183-210` accepts `+08:00` and rejects `:UTC`. `context/tests.rs:365-379` matches the Node 26 cases. Browser zones stay on the stricter grammar (`time_context.rs:99-115`). |
+| **FIXED** | Stale completion | `file_reference.rs:320-329` returns the settled entries immediately and starts one shared refresh. `file_reference.rs:251-259` lets the first caller’s signal end the wait. `file_reference.rs:350-356` does not publish after dispose. |
+| **NOT FIXED** | Prompt on agents already alive (held, ask 40) | `file_reference.rs:620-624` installs the section only on `AgentCreated`. `file_reference.rs:552-554` returns if `systemPrompt` is missing and never retries. |
+| **FIXED** | `@a@b` as one token | `file_reference.rs:71-81` takes the whitespace-bounded `@`. `js_text.rs:104-110` omits U+0085 and includes U+FEFF. The `/name` scan at `tool.rs:184-196` uses the same predicate. |
+| **FIXED** | Reconciliation lock | `instructions/mod.rs:166-193` copies one agent’s cache entry, probes outside the mutex, and writes that entry back. `instructions/mod.rs:213-217` drops it on `agent/disposed`. |
+
+The old subsequence nit is fixed: `file_reference.rs:518-519` advances one UTF-16 unit after a match.
+
+### Watcher
+
+A root that is removed and stays gone is seen. On macOS, `watch.rs:814-822` stats the anchor every `watchPollIntervalMs` and, when `present` becomes false, rereads, emits `unlinkDir`, and reopens from the ancestor. That closes the notify 8.2.2 hole: `fsevent.rs:289-291` creates the stream with `kFSEventStreamEventIdSinceNow` and without `kFSEventStreamCreateFlagWatchRoot`, so a batch that deletes the watched root produces no event. Chokidar 5 uses Node `fs.watch`, which sets `WatchRoot`, so the same removal is immediate there and up to one poll late here.
+
+The same check does not notice a new directory at the same path. It only compares existence. If `rm` and `mkdir`, or a rename onto the old path, finish between polls, `metadata` still reports a directory, the stream stays on the old inode, and later changes are never reread. Windows does not have this hole: `local_watch/win_io.rs:217-236` compares volume and file index, and `native.rs:450-460` treats a replaced root as remove-then-add.
+
+Symlinked children are covered. On macOS the anchor stream is recursive and is not re-armed (`watch.rs:882-887`, `watch.rs:893-931`). FSEvents does not follow links, so a symlinked child directory gets its own non-recursive stream. notify filters that stream by the canonical target, which is the path FSEvents reports, so a `SKILL.md` in the target is visible at depth 1. With `watchFollowSymlinks: false`, `stamp` does not treat the link as a directory, so it is not descended into. A second event for the same generation is dropped before the reread (`watch.rs:582-590`), and the snapshot is updated before the next diff, so one change produces one invalidation. Root `unlinkDir` plus a successful reopen invalidates twice, which is what the original does on the event and again in `scheduleRewatch`.
+
+Rapid add/remove is a snapshot. If both complete before that reread and the path was absent in the previous reading, no event is synthesized. Chokidar would still emit the pair, or a `change` under `atomic: true`. The catalog’s steady state matches; a `get` that observed the transient file can stay cached until some later change.
+
+The worker is the only thread that mutates watches. Notify callbacks only `send` on an unbounded channel, so `unwatch` joining the FSEvents thread does not deadlock with the callback. The book mutex is released before any wait on the worker. One re-entry is not safe: `watch.rs:625-628` runs `invalidate` on the watcher thread, and `registry.rs:296-302` then runs `skills/change` listeners inline. A listener that calls `list` or `get` reaches `observe_roots` and blocks on `recv` while this thread is inside the listener. The original queues that invalidation as a microtask, so the same listener cannot stick the watcher.
+
+### New findings
+
+**SHOULD-FIX** — `skill/watch.rs:814-822`. The macOS presence poll does not compare directory identity. A root removed and recreated within one poll interval, or renamed onto the same path, stays `present`. The stream keeps the old inode, and the replacement is never watched. Chokidar re-watches the path because Node sets `kFSEventStreamCreateFlagWatchRoot`.
+
+**SHOULD-FIX** — `skill/watch.rs:625-628` and `skill/registry.rs:296-302`. `skills/change` listeners run on the watcher thread. A listener that refreshes the catalog deadlocks in `observe_roots`.
+
+**SHOULD-FIX** — `context/testkit.rs:27-29` and `context/tests.rs:527-534`. If `symlink_dir` fails, the helper creates a junction. `is_symlink()` is false for a junction, so the containment walk enters it and `list("escape/")` is not empty. The suite then fails on a Windows account that cannot create symlinks. Node’s `isSymbolicLink()` is also false for junctions; the fallback does not test the symlink case.
+
+**NIT** — `skill/filesystem.rs:503`. If the ICU collator fails to load, the sort falls back to byte order, which puts `B.md` before `a.md`.
+
+**NIT** — `context/time_context.rs:411-412`. When no system zone can be read, the label is `UTC` and `apply` succeeds. The original throws `failed to resolve the system time zone`. Territory-specific Windows zones are also only the CLDR 001 row (`time_context.rs:259-261`); ICU would also consult the user region.
+
+integrate after blockers
+
+The source search finished and points at the same two files already cited: `extensions/plugin-recommendations/src/skill.ts` and `extensions/creation-recommendations/src/skill.ts`. Both register bundled skills at rank 600 with `userInvocable: false` and a real body. Nothing in that list changes the review.
+
+integrate after blockers
+EXIT 0

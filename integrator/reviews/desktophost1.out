@@ -1,0 +1,35 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the desktop host-thread rework against the thread policy and the original Electron host, read-only. First I'll read the policy, the desktop audit rows, and the port's host-thread surface.
+
+The host thread and mailbox are in place. Next I’ll trace quit, startup recovery, and every path that still touches Host state or waits across the UI thread.
+
+The host thread matches the policy for ordinary Host calls: one `dsh-host` thread, mailbox order, teardown order, and the kept A/C `HostUse::blocking` sites. Quit on a direct `RunEvent::Exit` can still hang, and the first-run Documents lookup parks that thread.
+
+## BLOCKER
+
+**Quit from `RunEvent::Exit` deadlocks if any admission is waiting on the UI thread.** `stop_and_wait` runs `begin_stop` on the caller, then blocks that thread on a std channel while `finish_stop` runs on the Tauri runtime (`quit.rs:189-200`). The Exit handler calls it on the UI thread (`main.rs:871-874`). Teardown then waits until every `HostUse` lease is gone (`backend.rs:470-474`).
+
+Welcome still holds that lease across a main-thread round trip. `handle` takes a `HostUse` and does not drop it until after `on_ui(...).await` (`welcome_flow.rs:235-259`). `on_ui` posts with `run_on_main_thread` and waits on a oneshot (`welcome_flow.rs:78-89`). `select` does the same (`welcome_flow.rs:92-127`). Once Exit is inside `recv`, the event loop does not run that callback, the lease never drops, `drain` never finishes, and the process does not quit. The original `before-quit` path calls `preventDefault` and runs `backend.close()` while the loop is still pumping (`apps/desktop/src/main.ts` `finishQuit`).
+
+Windows confirmation quit avoids this: `quit::request` awaits `stop()` before `exit()` (`quit.rs:167-171`), so the loop is alive for the real teardown and the later Exit `stop_and_wait` is a second close. The three recovery calls (`startup_recovery.rs:245`, `266`, `273`) block the dialog worker, not the UI thread, so the loop can still run window work. The Tauri runtime is multi-thread, so the std-channel wait does not pin the only Tokio worker. The hang is the UI thread not pumping while `drain` waits on it.
+
+## SHOULD-FIX
+
+**First-run Documents lookup blocks the host thread.** `initialize_default_workspace` runs inside `registry` → `HostUse::run`, and the directory callback blocks on `lookup.recv()` (`first_workspace.rs:158-168`) while a Tauri task runs the child process. The schema fallback for that wait is 12345 ms. Until it returns, no other host job runs, including teardown queued behind it, so quit during first workspace creation waits out the lookup. The original `initializeDefault` takes `() => Promise<string>` and the loop keeps serving. The lookup task itself does not need the host thread or the UI thread, so this is a stall, not a permanent deadlock.
+
+## NIT
+
+- **Panic text.** A non-text panic is `"Desktop Host worker panicked"` on the host-fatal path (`host_thread.rs:116-122`) and `"non-text panic payload"` on the mailbox reply. The webview still gets a failed invoke. `HostUse::run` marks the host fatal and then resumes, and the mailbox catches that (`backend.rs:239-248`). `HostUse::spawn` does not mark the host fatal (`backend.rs:255-262`); the loop continues. Sync jobs and async session/schedule jobs are inconsistent here.
+- **Policy task vs close.** `begin_stop` aborts the policy task and `finish_stop` awaits it before `backend.close` (`quit.rs:223-245`). The original `finishQuit` runs `mandatoryPolicy.dispose()` in parallel with `backend.close()`. The task is already aborted and `publish` returns once quit is approved (`mandatory_policy.rs:314-316`), so the webview does not get another policy update.
+
+## Known differences that do not show up
+
+Host calls are serialized on one thread, which is the original loop. Schedule delivery still runs one drive at a time and other host jobs interleave at awaits; the change callback emits on the host thread when `drive` is already there (`backend.rs:192-205`, `runtime/src/schedule_activity/driver.rs:146-170`). `session_model_catalog` is an async Tauri command whose body is still a sync read on the host thread (`native_session.rs:490-505`); the invoke the webview waits on is unchanged.
+
+## A/C rows that stayed off the host thread
+
+They still do not touch Host state. `HostUse::blocking` is only image bytes, document file I/O, the directory picker, drag authorization, and welcome preference files. Drag authorization reads the session store through a new SQLite connection (`sqlite_sessions/recovery.rs:29-59`), not `LiveSqliteSessions` or a listener. Those fields are not `HostOnly`, so a later live-writer call on that path would not trip the debug assert. The B rows that moved (`registry`, session page/tail, streams, mount, schedule history, native session) go through `HostUse::run` or `HostUse::spawn`.
+
+integrate after blockers
+EXIT 0

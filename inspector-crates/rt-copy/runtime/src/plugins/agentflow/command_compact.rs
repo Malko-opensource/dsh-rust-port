@@ -1,0 +1,107 @@
+//! `@deepseek-ai/dsh-command-compact` (packages/compaction/command-compact):
+//! the `/compact` command over `ctx.compaction.compactNow`.
+use super::compaction::{CompactionError, ManualCode};
+use super::compaction_basic::Engine;
+use super::js_trim;
+use crate::plugin_host::fiber::{Inject, Plugin};
+use crate::plugin_host::registries::commands::{
+    CommandDefinition, CommandInvocation, CommandResult, Commands,
+};
+use crate::plugin_host::Context;
+use serde_json::Value;
+use std::sync::Arc;
+
+const USAGE: &str = "Usage: /compact (no arguments)";
+
+/// `expectedFailure(error)` text.
+pub fn expected_failure(code: ManualCode) -> &'static str {
+    match code {
+        ManualCode::Busy => "Compaction is unavailable because this process has an active compaction, or the agent is not idle.",
+        ManualCode::Cancelled => "Compaction cancelled.",
+        ManualCode::Changed => "The history selected for compaction changed before it could be replaced. The attempt is recorded in the session log.",
+        ManualCode::Summary => "Compaction could not produce a useful summary. The attempt is recorded in the session log.",
+        ManualCode::Commit => "Compaction did not finish cleanly; some session history may have changed. Inspect the current session state before retrying.",
+        ManualCode::Persistence => "Compaction finished, but the session could not be saved.",
+    }
+}
+
+/// `executeCompact(ctx, invocation)` over a compaction outcome.
+pub fn settle(
+    outcome: Result<Option<super::compaction::CompactionResult>, CompactionError>,
+    aborted: bool,
+) -> Result<CommandResult, String> {
+    match outcome {
+        Ok(None) => Ok(CommandResult::Success {
+            text: Some("No compactable history yet.".into()),
+            source_event_seq: None,
+        }),
+        Ok(Some(result)) => Ok(CommandResult::Success {
+            text: Some(format!(
+                "Compacted {} history items (~{} tokens).",
+                result.shadowed_seqs.len(),
+                result.shadowed_token_count
+            )),
+            source_event_seq: Some(result.summary_seq),
+        }),
+        Err(_) if aborted => Ok(CommandResult::Error {
+            text: "Compaction cancelled.".into(),
+        }),
+        Err(error) => match error.manual {
+            Some(code) => Ok(CommandResult::Error {
+                text: expected_failure(code).into(),
+            }),
+            None => Err(error.message),
+        },
+    }
+}
+
+struct CommandCompactPlugin;
+
+impl Plugin for CommandCompactPlugin {
+    fn name(&self) -> &str {
+        "@deepseek-ai/dsh-command-compact"
+    }
+    fn inject(&self) -> Inject {
+        Inject::required(&["commands", "compaction"])
+    }
+    fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
+        let commands = ctx
+            .get::<Commands>("commands")
+            .ok_or("commands service is unavailable")?;
+        let engine = ctx
+            .get::<Engine>("compaction")
+            .ok_or("compaction service is unavailable")?;
+        commands.register(
+            ctx,
+            CommandDefinition {
+                definition_id: Some("@deepseek-ai/dsh-command-compact".into()),
+                name: "compact".into(),
+                description: "Compact older conversation history".into(),
+                accepts_attachments: false,
+                record_input: true,
+                handler: Arc::new(move |invocation: CommandInvocation| {
+                    let engine = engine.clone();
+                    Box::pin(async move {
+                        if !js_trim(&invocation.raw_input).is_empty() {
+                            return Ok(CommandResult::Error { text: USAGE.into() });
+                        }
+                        let outcome = engine
+                            .compact_now(
+                                &invocation.agent,
+                                &invocation.signal,
+                                Some(invocation.command_id.clone()),
+                            )
+                            .await;
+                        settle(outcome, *invocation.signal.borrow())
+                    })
+                }),
+            },
+        )?;
+        Ok(())
+    }
+}
+
+pub(super) fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
+    (name == "@deepseek-ai/dsh-command-compact")
+        .then(|| Arc::new(CommandCompactPlugin) as Arc<dyn Plugin>)
+}

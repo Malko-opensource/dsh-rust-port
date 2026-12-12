@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":"req_e5b2b512ed4c4650a3b438ff7df9237a","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-plan-review-7yUk1N","provider":"deepseek-official","model":"deepseek-v4-flash","capabilities":{"userQuestions":true}}}
+{"jsonrpc":"2.0","id":"req_4723e40f173242f9b2e331be8de64bbd","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Reply SDK_PLAN_INITIAL without tools."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_133afd97a7f04d89a62837d17b63d2c5","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"/plan Prepare a plan through exit_plan_mode; revise after feedback and acknowledge approval."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_23d83331b3e04dc69546fc1ac9b08deb","method":"shutdown","params":{}}

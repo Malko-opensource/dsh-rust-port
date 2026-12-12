@@ -1,0 +1,124 @@
+{
+  "productName": "Atlas",
+  "version": "0.1.0",
+  "identifier": "local.atlas.port",
+  "build": {
+    "frontendDist": "../app/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Atlas",
+        "create": false,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src blob: data: ipc: http://ipc.localhost ws://127.0.0.1:* ws://localhost:*; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "capabilities": [
+        {
+          "identifier": "workspace-window",
+          "webviews": [
+            "main"
+          ],
+          "permissions": [
+            "core:event:allow-listen",
+            "core:event:allow-unlisten",
+            "allow-shortcuts-platform",
+            "allow-shortcuts-close-window",
+            "allow-shortcuts-get",
+            "allow-shortcuts-edit",
+            "allow-shortcuts-recording",
+            "allow-browser-acquire",
+            "allow-browser-release",
+            "allow-browser-attach",
+            "allow-browser-bounds",
+            "allow-browser-navigate",
+            "allow-shell-module-bootstrap",
+            "allow-shell-boot-failed",
+            "allow-shell-boot-ready",
+            "allow-experimental-inspector-bootstrap",
+            "allow-shell-onboarding-api-key",
+            "allow-shell-onboarding-active",
+            "allow-host-stream-open",
+            "allow-host-stream-next",
+            "allow-host-stream-close",
+            "allow-shell-update-channel",
+            "allow-shell-update-channel-set",
+            "allow-shell-file-save",
+            "allow-shell-clipboard-image-read",
+            "allow-shell-windows-appearance",
+            "allow-shell-update-status",
+            "allow-shell-update-open",
+            "allow-shell-native-theme",
+            "allow-read-plugin-meta",
+            "allow-shell-device-info",
+            "allow-pick-directory",
+            "allow-workspace-display-title",
+            "allow-list-workspaces",
+            "allow-follow-workspaces",
+            "allow-unfollow-workspaces",
+            "allow-list-workspace-sessions",
+            "allow-open-session-history",
+            "allow-session-history-page",
+            "allow-session-turn-outline",
+            "allow-close-session-history",
+            "allow-read-session-image",
+            "allow-set-session-pin",
+            "allow-unarchive-workspace-session",
+            "allow-begin-workspace-lookup",
+            "allow-close-workspace-lookup",
+            "allow-initialize-default-workspace",
+            "allow-create-workspace",
+            "allow-rename-workspace",
+            "allow-delete-workspace",
+            "allow-order-workspace",
+            "allow-order-workspace-session",
+            "allow-shell-tray-language",
+            "allow-shell-set-language-preference",
+            "allow-shell-startup-language",
+            "allow-file-drag-prepare",
+            "allow-native-document-begin",
+            "allow-native-document-call",
+            "allow-native-document-watch-next",
+            "allow-native-document-end",
+            "allow-file-drag-cancel",
+            "allow-file-drag-start",
+            "allow-file-drag-release"
+          ]
+        },
+        {
+          "identifier": "mandatory-update-window",
+          "webviews": ["mandatory-update-*"],
+          "permissions": [
+            "allow-mandatory-update-status",
+            "allow-mandatory-update-action"
+          ]
+        },
+        {
+          "identifier": "native-welcome",
+          "webviews": ["welcome-*"],
+          "permissions": ["allow-welcome-action"]
+        },
+        {
+          "identifier": "shell-background-notice",
+          "webviews": [
+            "shell-notice-*"
+          ],
+          "permissions": [
+            "allow-shell-notice-status",
+            "allow-shell-notice-respond"
+          ]
+        }
+      ]
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ]
+  }
+}

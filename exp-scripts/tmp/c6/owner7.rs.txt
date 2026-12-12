@@ -1,0 +1,267 @@
+/// The daemon's process tree as subprocess-local's `fallbackOwner` owns it: its process group on POSIX, the tree
+/// under its direct child on Windows. Every probe, every signal and the latching of absence happen under one lock,
+/// as the original's check and synchronous signal share one event-loop turn: once any thread observed the tree
+/// gone, no thread signals its id again (a reused group id included).
+struct TreeOwner {
+    pid: u32,
+    /// The direct child's outcome is known.
+    direct_settled: AtomicBool,
+    probe: Mutex<Probe>,
+}
+
+#[derive(Default)]
+struct Probe {
+    /// The tree's exit was observed (`stopped`).
+    gone: bool,
+    /// A member found executing by an earlier `/proc` scan (`liveMember`).
+    #[cfg(target_os = "linux")]
+    live_member: Option<u32>,
+}
+
+impl TreeOwner {
+    fn new(pid: u32) -> Self {
+        Self {
+            pid,
+            direct_settled: AtomicBool::new(false),
+            probe: Mutex::default(),
+        }
+    }
+
+    fn probe(&self) -> std::sync::MutexGuard<'_, Probe> {
+        self.probe.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn gone(&self) -> bool {
+        self.probe().gone
+    }
+
+    /// `alive()`, latching absence.
+    fn alive(&self) -> bool {
+        let mut probe = self.probe();
+        self.alive_locked(&mut probe)
+    }
+
+    fn alive_locked(&self, probe: &mut Probe) -> bool {
+        if probe.gone {
+            return false;
+        }
+        let alive = self.probe_tree(probe);
+        if !alive {
+            probe.gone = true;
+        }
+        alive
+    }
+
+    /// The group answers signal 0 (EPERM counts as alive, ESRCH as gone). On Linux, once the direct child
+    /// settled, a scan proving only zombie or dead members left counts as gone; a scan proving nothing keeps the
+    /// probe's answer (`linuxProcessGroupLiveMember`).
+    #[cfg(unix)]
+    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
+    fn probe_tree(&self, probe: &mut Probe) -> bool {
+        if unsafe { libc::kill(-(self.pid as i32), 0) } != 0 {
+            return match std::io::Error::last_os_error().raw_os_error() {
+                Some(libc::ESRCH) => false,
+                Some(libc::EPERM) => true,
+                // Not a POSIX group failure the original expects: the direct child decides.
+                _ => !self.direct_settled.load(Ordering::SeqCst),
+            };
+        }
+        #[cfg(target_os = "linux")]
+        if self.direct_settled.load(Ordering::SeqCst) {
+            match linux_group_live_member(self.pid, probe.live_member) {
+                GroupMember::OnlyDead => return false,
+                GroupMember::Live(member) => probe.live_member = Some(member),
+                GroupMember::Unknown => {}
+            }
+        }
+        true
+    }
+
+    /// Windows: alive while the direct child has not exited.
+    #[cfg(not(unix))]
+    fn probe_tree(&self, _probe: &mut Probe) -> bool {
+        !self.direct_settled.load(Ordering::SeqCst)
+    }
+
+    /// `owner.signal(sig)`: nothing once the tree is gone; the check and the signal under the same lock.
+    fn signal(&self, kill: bool) {
+        let mut probe = self.probe();
+        if !self.alive_locked(&mut probe) {
+            return;
+        }
+        #[cfg(unix)]
+        unsafe {
+            let signal = if kill { libc::SIGKILL } else { libc::SIGTERM };
+            // `signalTree`: a failed group signal falls back to the direct child while it is there
+            // (`child.kill`), whose own failure is swallowed.
+            if libc::kill(-(self.pid as i32), signal) != 0
+                && !self.direct_settled.load(Ordering::SeqCst)
+            {
+                libc::kill(self.pid as i32, signal);
+            }
+        }
+        // `taskkillProcessTree`: any signal force-terminates the tree.
+        #[cfg(not(unix))]
+        {
+            let _ = kill;
+            let _ = std::process::Command::new("taskkill")
+                .args(["/PID", &self.pid.to_string(), "/T", "/F"])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+        }
+        drop(probe);
+    }
+}
+
+#[cfg(target_os = "linux")]
+enum GroupMember {
+    Live(u32),
+    /// Every entry of the group is a zombie or dead.
+    OnlyDead,
+    /// `/proc` is unreadable or lists no entry of the group.
+    Unknown,
+}
+
+/// `linuxProcessGroupLiveMember`: an executing member of the group, found first through the member an earlier
+/// scan returned.
+#[cfg(target_os = "linux")]
+fn linux_group_live_member(pgid: u32, known: Option<u32>) -> GroupMember {
+    let quiescent = |state: &str| matches!(state, "Z" | "X" | "x");
+    if let Some(member) = known {
+        if let Some((pgrp, state)) = linux_stat(&member.to_string()) {
+            if pgrp == i64::from(pgid) && !quiescent(&state) {
+                return GroupMember::Live(member);
+            }
+        }
+    }
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return GroupMember::Unknown;
+    };
+    let mut matched = false;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.is_empty() || !name.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        let Some((pgrp, state)) = linux_stat(&name) else {
+            continue;
+        };
+        if pgrp != i64::from(pgid) {
+            continue;
+        }
+        matched = true;
+        if !quiescent(&state) {
+            if let Ok(pid) = name.parse() {
+                return GroupMember::Live(pid);
+            }
+        }
+    }
+    if matched {
+        GroupMember::OnlyDead
+    } else {
+        GroupMember::Unknown
+    }
+}
+
+/// `readLinuxStat` + `parseProcStat`: the group and state of `/proc/<pid>/stat`, read as UTF-8 with
+/// replacement like `readFileSync(path, 'utf8')`; `None` for an unreadable or malformed entry.
+#[cfg(target_os = "linux")]
+fn linux_stat(pid: &str) -> Option<(i64, String)> {
+    let bytes = std::fs::read(format!("/proc/{pid}/stat")).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    let open = text.find('(')?;
+    let close = text.rfind(')')?;
+    if open == 0 || close <= open {
+        return None;
+    }
+    let number = |field: &str| -> Option<i64> {
+        let field = field.trim();
+        if field.is_empty() {
+            return Some(0);
+        }
+        field
+            .parse::<i64>()
+            .ok()
+            .filter(|n| n.unsigned_abs() <= (1 << 53) - 1)
+    };
+    number(&text[..open])?;
+    let rest: Vec<&str> = text.get(close + 2..).unwrap_or("").split_whitespace().collect();
+    let state = rest.first().copied().unwrap_or("");
+    for index in 1..=5 {
+        number(rest.get(index).copied().unwrap_or("x"))?;
+    }
+    if state.encode_utf16().count() != 1 || rest.get(19).is_none() {
+        return None;
+    }
+    Some((number(rest[2])?, state.to_string()))
+}
+
+/// One step of the stderr collector: what the pipe holds, without blocking past a short wait, so the collector
+/// sees its stop at settlement and drops the pipe (`stream.destroy()`) instead of blocking in a read a surviving
+/// descendant can hold forever.
+enum Pulled {
+    Data(usize),
+    Nothing,
+    End,
+}
+
+/// POSIX: `poll` for up to 50 ms, then a read that does not block.
+#[cfg(unix)]
+fn pull(pipe: &mut std::process::ChildStderr, buffer: &mut [u8], wait: bool) -> Pulled {
+    use std::os::fd::AsRawFd;
+    let mut poll = libc::pollfd {
+        fd: pipe.as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    if unsafe { libc::poll(&mut poll, 1, if wait { 50 } else { 0 }) } == 0 {
+        return Pulled::Nothing;
+    }
+    read_into(pipe, buffer)
+}
+
+/// Windows: `PeekNamedPipe` says what is waiting; only that much is read, so the read never blocks. A failed
+/// peek (the write end closed and the pipe drained) lets the read report the end.
+#[cfg(windows)]
+fn pull(pipe: &mut std::process::ChildStderr, buffer: &mut [u8], _wait: bool) -> Pulled {
+    use std::os::windows::io::AsRawHandle;
+    let mut available: u32 = 0;
+    let peeked = unsafe {
+        windows_sys::Win32::System::Pipes::PeekNamedPipe(
+            pipe.as_raw_handle() as _,
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null_mut(),
+            &mut available,
+            std::ptr::null_mut(),
+        )
+    };
+    if peeked != 0 && available == 0 {
+        return Pulled::Nothing;
+    }
+    let take = if peeked == 0 {
+        buffer.len()
+    } else {
+        buffer.len().min(available as usize)
+    };
+    read_into(pipe, &mut buffer[..take])
+}
+
+fn read_into(pipe: &mut std::process::ChildStderr, buffer: &mut [u8]) -> Pulled {
+    match pipe.read(buffer) {
+        Ok(0) => Pulled::End,
+        Ok(n) => Pulled::Data(n),
+        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => Pulled::Nothing,
+        Err(_) => Pulled::End,
+    }
+}
+
+/// Keep the newest `cap` bytes of stderr.
+fn keep_tail(state: &mut ProcessState, chunk: &[u8], cap: usize) {
+    state.stderr.extend_from_slice(chunk);
+    let excess = state.stderr.len().saturating_sub(cap);
+    state.stderr.drain(..excess);
+}
+

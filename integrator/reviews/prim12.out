@@ -1,0 +1,119 @@
+[codex] Starting Codex task thread.
+[codex] Thread ready (01a26635-9684-7383-96c0-b838e81a33da).
+[codex] Turn started (01a26635-9af1-7390-8402-1e91dc868436).
+[codex] Assistant message captured: I’ll trace the prim11 findings through the current port, the pinned React code, and the parit...
+[codex] Running command: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/prim11.out'
+[codex] Command completed: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/prim11.out' (exit 0)
+[codex] Running command: /bin/zsh -lc 'ls app/src/primitives; ls tools/ui-test; cat /Volumes/Backup/dsh-rust-port-chec...
+[codex] Command completed: /bin/zsh -lc 'ls app/src/primitives; ls tools/ui-test; cat /Volumes/Backup/dsh-rust-port-chec... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg --files -uuu -g react-dom-client.development.js -g '"'!**/.git/**'"' /Volume...
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/primitives/control-dom.js | head -150; nl -ba tools/popup-markup...
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/primitives/control-dom.js | head -150; nl -ba tools/popup-markup... (exit 0)
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/primitives/popup-dom.svelte.js | head -330'
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/primitives/popup-dom.svelte.js | head -330' (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba tools/ui-test/primitives-stateful-parity.test.js | sed -n '190,265p;312,...
+[codex] Command completed: /bin/zsh -lc "nl -ba tools/ui-test/primitives-stateful-parity.test.js | sed -n '190,265p;312,... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg --files -uuu -g react-dom-client.development.js -g '"'!**/.git/**'"' /Volume... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/primitives/popup-dom.svelte.js | sed -n '1,275p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/primitives/popup-dom.svelte.js | sed -n '1,275p'" (exit 0)
+[codex] Running command: /bin/zsh -lc 'r=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-prim...
+[codex] Command completed: /bin/zsh -lc 'r=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-prim... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'popupMarkup\\(|primaryClick' tools --glob '*.mjs' | cut -c1-285; ls /Vol...
+[codex] Running command: /bin/zsh -lc "nl -ba tools/ui-test/primitives-stateful-parity.test.js | sed -n '190,250p' nl ...
+[codex] Command completed: /bin/zsh -lc "nl -ba tools/ui-test/primitives-stateful-parity.test.js | sed -n '190,250p' nl ... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n 'popupMarkup\\(|primaryClick' tools --glob '*.mjs' | cut -c1-285; ls /Vol... (exit 0)
+[codex] Running command: /bin/zsh -lc 'cat tools/popup-views.mjs; cat app/src/primitives/MenuRow.svelte; nl -ba app/sr...
+[codex] Command completed: /bin/zsh -lc 'cat tools/popup-views.mjs; cat app/src/primitives/MenuRow.svelte; nl -ba app/sr... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba tools/tsx-projections-timed-buttons.mjs | sed -n '70,188p' rg -n 'onClic...
+[codex] Command completed: /bin/zsh -lc "nl -ba tools/tsx-projections-timed-buttons.mjs | sed -n '70,188p' rg -n 'onClic... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n -o -i '.{0,25}onclick(capture)?=\\{.{0,100}' app/src/primitives | rg -v '...
+[codex] Command completed: /bin/zsh -lc "rg -n -o -i '.{0,25}onclick(capture)?=\\{.{0,100}' app/src/primitives | rg -v '... (exit 0)
+[codex] Searching:
+[codex] Running command: /bin/zsh -lc "nl -ba tools/transcript-actions.mjs | sed -n '1,18p;89,143p'; nl -ba tools/tsx-...
+[codex] Running command: /bin/zsh -lc "rg -n \"onClick(Capture)?=\" /Volumes/Backup/dsh-rust-port-checks/original-841f...
+[codex] Command completed: /bin/zsh -lc "nl -ba tools/transcript-actions.mjs | sed -n '1,18p;89,143p'; nl -ba tools/tsx-... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n \"onClick(Capture)?=\" /Volumes/Backup/dsh-rust-port-checks/original-841f... (exit 0)
+[codex] Assistant message captured: The named click paths now have the guards prim11 requested. I found a separate issue in regen...
+[codex] Running command: /bin/zsh -lc "node --input-type=module -e ' import {readFileSync} from \"node:fs\"; import {a...
+[codex] Running command: /bin/zsh -lc "node --conditions=browser --input-type=module -e ' import {JSDOM} from \"jsdom\...
+[codex] Running command: /bin/zsh -lc "nl -ba tools/tsx-projections-timed-buttons.mjs | sed -n '140,162p'; cat app/src...
+[codex] Command completed: /bin/zsh -lc "nl -ba tools/tsx-projections-timed-buttons.mjs | sed -n '140,162p'; cat app/src... (exit 0)
+[codex] Command completed: /bin/zsh -lc "node --input-type=module -e ' import {readFileSync} from \"node:fs\"; import {a... (exit 0)
+[codex] Command completed: /bin/zsh -lc "node --conditions=browser --input-type=module -e ' import {JSDOM} from \"jsdom\... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/primitives/MenuSurface.svelte | head -100; nl -ba tools/ui-test/...
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/primitives/MenuSurface.svelte | head -100; nl -ba tools/ui-test/... (exit 0)
+[codex] Running command: /bin/zsh -lc "node --input-type=module -e ' import {JSDOM} from \"jsdom\";import {createRequi...
+[codex] Running command: /bin/zsh -lc "node --input-type=module --conditions=browser -e ' import {JSDOM} from \"jsdom\...
+[codex] Command completed: /bin/zsh -lc "node --input-type=module --conditions=browser -e ' import {JSDOM} from \"jsdom\... (exit 0)
+[codex] Command completed: /bin/zsh -lc "node --input-type=module -e ' import {JSDOM} from \"jsdom\";import {createRequi... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'FoldToggle\\.svelte|function FoldToggle|widgetNames.DisclosureRow' tools...
+[codex] Command completed: /bin/zsh -lc "rg -n 'FoldToggle\\.svelte|function FoldToggle|widgetNames.DisclosureRow' tools... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'anchorEvents\\(' app/src --glob '*.svelte' | rg -i -o '"'^.{0,145}onclic...
+[codex] Command completed: /bin/zsh -lc "rg -n 'anchorEvents\\(' app/src --glob '*.svelte' | rg -i -o '"'^.{0,145}onclic... (exit 0)
+[codex] Calling cua_repl/js.
+[codex] Tool cua_repl/js completed.
+[codex] Calling cua_repl/js.
+[codex] Tool cua_repl/js failed.
+[codex] Assistant message captured: ::browser-complete{title="Checked browser verification availability"}
+[codex] Running command: /bin/zsh -lc "rg -n 'disabled|focusout|\\"'!important'"' tools/ui-test/primitives-parity-case...
+[codex] Command completed: /bin/zsh -lc "rg -n 'disabled|focusout|\\"'!important'"' tools/ui-test/primitives-parity-case... (exit 0)
+[codex] Running command: /bin/zsh -lc "node --input-type=module --conditions=browser -e ' import {JSDOM} from \"jsdom\...
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/markdown/Nodes.svelte | head -82 rg -n -i 'onclick|onmouse|nativ...
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/markdown/Nodes.svelte | head -82 rg -n -i 'onclick|onmouse|nativ... (exit 0)
+[codex] Running command: /bin/zsh -lc "node --conditions=browser --input-type=module -e ' import {JSDOM} from \"jsdom\...
+[codex] Running command: /bin/zsh -lc "rg -n 'disabledControl|anchorEvents|onclickcapture' tools/ui-test/primitives-pa...
+[codex] Command completed: /bin/zsh -lc "rg -n 'disabledControl|anchorEvents|onclickcapture' tools/ui-test/primitives-pa... (exit 0)
+[codex] Command completed: /bin/zsh -lc "node --conditions=browser --input-type=module -e ' import {JSDOM} from \"jsdom\... (exit 0)
+[codex] Command completed: /bin/zsh -lc "node --input-type=module --conditions=browser -e ' import {JSDOM} from \"jsdom\... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n '"'^export'"' tools/attachment-views.mjs; rg -n -o 'onclick=\\{.{0,88}' a...
+[codex] Command completed: /bin/zsh -lc "rg -n '"'^export'"' tools/attachment-views.mjs; rg -n -o 'onclick=\\{.{0,88}' a... (exit 0)
+[codex] Running command: /bin/zsh -lc "cat /Volumes/Backup/dsh-rust-port-checks/prim11/FoldToggle.svelte.before; cat /...
+[codex] Command completed: /bin/zsh -lc "cat /Volumes/Backup/dsh-rust-port-checks/prim11/FoldToggle.svelte.before; cat /... (exit 0)
+[codex] Running command: /bin/zsh -lc "node --input-type=module -e ' import {readFileSync} from \"node:fs\"; import {a...
+[codex] Command completed: /bin/zsh -lc "node --input-type=module -e ' import {readFileSync} from \"node:fs\"; import {a... (exit 0)
+[codex] Assistant message captured: **One integration blocker remains in the shared generator.** All eight Svelte files emitted b...
+[codex] Turn completed.
+**One integration blocker remains in the shared generator.** All eight Svelte files emitted by `popupViews` matched the checked-in files when regenerated in memory from `841f76d`. Other callers of `popupMarkup` emitted references to `primaryClick` without importing it. I also reproduced a retained focus-event queue after portal teardown. The review was read-only. The five supplied gate logs report **234/234 passed** each. I did not run the full UI suite. [Generator change](/Volumes/Backup/dsh-rust-port/tools/popup-markup.mjs:103) · [Gate log](/Volumes/Backup/dsh-rust-port-checks/prim11/gate2-run-5.log:1)
+
+### Prim11 click findings
+
+Severity on a **FIXED** row is the severity of the original finding.
+
+| Finding | Disposition | Evidence |
+|---|---|---|
+| MenuRow, Menu, MenuItemButton | **FIXED · BLOCKER** | The final `onclick` in the anchor object wraps `button.onClick`. Menu selection, submenu opening, and MenuItemButton all pass through that row. Explained-disabled rows still omit the action. [MenuRow.svelte:16](/Volumes/Backup/dsh-rust-port/app/src/primitives/MenuRow.svelte:16) · [Menu.svelte:374](/Volumes/Backup/dsh-rust-port/app/src/primitives/Menu.svelte:374) · [MenuItemButton.svelte:5](/Volumes/Backup/dsh-rust-port/app/src/primitives/MenuItemButton.svelte:5) |
+| Toast and ConnectionIndicator | **FIXED · BLOCKER** | Both native buttons wrap the supplied action. The gate dispatches button 2 and then button 0 to each. [Toast.svelte:38](/Volumes/Backup/dsh-rust-port/app/src/primitives/Toast.svelte:38) · [ConnectionIndicator.svelte:33](/Volumes/Backup/dsh-rust-port/app/src/primitives/ConnectionIndicator.svelte:33) · [cases:270](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity-cases.js:270) |
+| Tooltip anchor click | **FIXED · BLOCKER** | The guard encloses the child callback, timer cancellation, focus change, and pin or dismiss decision. The gate covers a secondary click with the tooltip both closed and pinned. [Tooltip.svelte:57](/Volumes/Backup/dsh-rust-port/app/src/primitives/Tooltip.svelte:57) · [cases:279](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity-cases.js:279) |
+| Menu and SubmenuPanel surfaces | **FIXED · SHOULD-FIX** | Both surface wrappers enclose `stopPropagation` and the focus or selection work. The gate’s window listener makes accidental propagation suppression observable. [Menu.svelte:381](/Volumes/Backup/dsh-rust-port/app/src/primitives/Menu.svelte:381) · [SubmenuPanel.svelte:21](/Volumes/Backup/dsh-rust-port/app/src/primitives/SubmenuPanel.svelte:21) · [mouse helper:19](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity-cases.js:19) |
+| FoldToggle and Markdown disclosure | **FIXED · SHOULD-FIX** | Both toggle paths now reject a button-2 `click`. The DiffBlock case checks rendered state after both clicks. The Nodes case checks callback delivery. [FoldToggle.svelte:6](/Volumes/Backup/dsh-rust-port/app/src/ported/packages/client/ui-primitives/src/client/FoldToggle.svelte:6) · [Nodes.svelte:92](/Volumes/Backup/dsh-rust-port/app/src/markdown/Nodes.svelte:92) · [DiffBlock case:85](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity-cases-blocks.js:85) |
+
+### Generator
+
+- **PARTLY · BLOCKER — regeneration breaks existing consumers.** `popup-markup.mjs` emits `primaryClick(...)` for explicit native and MenuSurface clicks in either phase. `popup-views.mjs` supplies the import only for its own modules. From the pinned inputs I reproduced two unbound calls in `MessageIconActions`, two in `MessageImage`, two in `AttachmentRail`, three in `ComposerAttachments`, and two in `FileCard`. Rendering the affected markup can raise `ReferenceError`. The checked-in `FileCard` still has raw retry and remove handlers. The generator needs to communicate its helper dependency to each caller and regenerate the affected outputs. [popup-markup.mjs:103](/Volumes/Backup/dsh-rust-port/tools/popup-markup.mjs:103) · [popup-views.mjs:35](/Volumes/Backup/dsh-rust-port/tools/popup-views.mjs:35) · [transcript-actions.mjs:122](/Volumes/Backup/dsh-rust-port/tools/transcript-actions.mjs:122) · [attachment-views.mjs:120](/Volumes/Backup/dsh-rust-port/tools/attachment-views.mjs:120) · [FileCard.svelte:18](/Volumes/Backup/dsh-rust-port/app/src/attachments/FileCard.svelte:18)
+- **PARTLY · SHOULD-FIX — explicit Tooltip-anchor capture is dropped.** The converter puts `onclickcapture` in the object passed to `anchorEvents`. `Tooltip.events()` returns a fixed set of handlers that omits `onclickcapture`, so an explicit anchor `onClickCapture` would also disappear on a primary click. The pinned MenuRow’s capture **spread** survives through its separate native spread. The modal fixture hand-wraps both phases and therefore cannot verify this converter path. [popup-markup.mjs:122](/Volumes/Backup/dsh-rust-port/tools/popup-markup.mjs:122) · [Tooltip.svelte:46](/Volumes/Backup/dsh-rust-port/app/src/primitives/Tooltip.svelte:46) · [MenuRow.svelte:16](/Volumes/Backup/dsh-rust-port/app/src/primitives/MenuRow.svelte:16) · [stateful fixture:122](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-stateful-probe.svelte:122)
+
+### `ownerBubble`, Tab focus, and cleanup
+
+| Finding | Disposition | Evidence |
+|---|---|---|
+| Browser-driven focus checkpoint | **FIXED · BLOCKER** for the reported race | An unstopped event keeps its document runner across a microtask checkpoint. The runner settles the entry before invoking owners in reverse registration order. This addresses the checkpoint that can occur during browser-driven Tab navigation. `focusAcrossCheckpoint` exercises the old failure by draining intercepted `queueMicrotask` callbacks on `body`. It uses scripted `.focus()` and does not exercise trusted Tab navigation or Promise jobs. Live browser verification was unavailable, so the Tab conclusion is based on dispatch semantics and the regression case. [popup-dom.svelte.js:92](/Volumes/Backup/dsh-rust-port/app/src/primitives/popup-dom.svelte.js:92) · [stateful gate:220](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-stateful-parity.test.js:220) · [HTML checkpoint rule](https://html.spec.whatwg.org/multipage/webappapis.html#clean-up-after-running-script) |
+| Double calls, reuse, and nesting | **FIXED · SHOULD-FIX** for the reported same-window sequences | Successful delivery deletes the entry. On retry after a stop, window capture discards the old entry for that event. A distinct nested event preserves the outer entry while its dispatch is active. The tests check two deliveries on reuse, one on retry, and `inner, outer` on nesting. [settleBubble:107](/Volumes/Backup/dsh-rust-port/app/src/primitives/popup-dom.svelte.js:107) · [watchDispatchStart:123](/Volumes/Backup/dsh-rust-port/app/src/primitives/popup-dom.svelte.js:123) · [reuse gate:424](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-stateful-parity.test.js:424) · [nesting gate:448](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-stateful-parity.test.js:448) |
+| Queue cleanup | **PARTLY · SHOULD-FIX** | After stopping `focusout` on `body` and tearing down the portal, my probe still counted **one document listener and one window listener**. Both survived idle time and a `focusin`. The next `focusout` in that window released them. Until then the module-level `Map` strongly retains the event, handlers, document, and view even if the caller releases the event. Reusing the stopped event in a second document also lost the second owner callback. The gate always sends another same-window event in its stopped-queue cleanup sequence. [pending map:105](/Volumes/Backup/dsh-rust-port/app/src/primitives/popup-dom.svelte.js:105) · [view filter:125](/Volumes/Backup/dsh-rust-port/app/src/primitives/popup-dom.svelte.js:125) · [HoverCard teardown:287](/Volumes/Backup/dsh-rust-port/app/src/primitives/HoverCard.svelte:287) · [gate:454](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-stateful-parity.test.js:454) |
+| Native body listener stops blur | **NOT FIXED · SHOULD-FIX** | The stopped-**descendant** case is correct. A native listener on the portal **container** has different ordering. With a body portal and a later body listener calling `stopPropagation()`, pinned React logged `child, owner, body:stop`. The port’s document runner never received that event. The helper-only test expecting zero owner calls after a body stop cannot establish React parity for this case. [document registration:99](/Volumes/Backup/dsh-rust-port/app/src/primitives/popup-dom.svelte.js:99) · [body-stop test:432](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-stateful-parity.test.js:432) |
+
+### Disabled controls and gate scope
+
+**FIXED · former SHOULD-FIX** for a directly dispatched click on a prop-disabled Button. **Yes, pinned React withholds `onMouseEnter`** on a disabled `button`, `input`, `select`, or `textarea`. Enter/leave extraction uses `getListener`. Its disabled list also contains click, double-click, mouse down, move, and up in both phases. `nativeControlProps` matches that list, including the `dblclick` spelling. The separate SimpleEventPlugin check rejects exactly `click` with `button === 2`. In a pinned React probe, `mouseover` produced `onMouseOver` only, and `pointerdown` from the button’s child still reached the button. [React disabled list:3462](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/node_modules/react-dom/cjs/react-dom-client.development.js:3462) · [enter/leave lookup:21486](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/node_modules/react-dom/cjs/react-dom-client.development.js:21486) · [secondary-click check:21037](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/node_modules/react-dom/cjs/react-dom-client.development.js:21037) · [control-dom.js:62](/Volumes/Backup/dsh-rust-port/app/src/primitives/control-dom.js:62) · [wrapper selection:89](/Volumes/Backup/dsh-rust-port/app/src/primitives/control-dom.js:89)
+
+**PARTLY · SHOULD-FIX** for exact disabled-state parity. React reads the committed `disabled` prop. `disabledControl` reads the live DOM property. I reproduced the difference by imperatively clearing `button.disabled` while the React prop remained true and dispatching a primary click. React suppressed the callback and the port wrapper delivered it. The recorded disabled-ancestor difference is accurate for Svelte’s delegated walk. It skips a disabled ancestor for *every delegated event*, while React still delivers events outside its suppression list, such as `pointerdown`. Both suppress the listed mouse handlers on a prop-disabled control. [control-dom.js:53](/Volumes/Backup/dsh-rust-port/app/src/primitives/control-dom.js:53) · [DOM predicate:59](/Volumes/Backup/dsh-rust-port/app/src/primitives/control-dom.js:59) · [Svelte delegation:396](/Volumes/Backup/dsh-rust-port/node_modules/svelte/src/internal/client/dom/elements/events.js:396)
+
+**FIXED · former SHOULD-FIX** for the narrowed Nodes disclosure regression. `compare:'log'` is acceptable here. The case holds `open` fixed and observes the controlled component’s output, `onToggle`, plus whether the click reaches the window. The secondary-then-primary sequence detects both accidental activation and a dead button. The option is confined to this case. It establishes click parity only. The other DisclosureRow cases retain their DOM comparison. [Nodes case:67](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity-cases.js:67) · [other DisclosureRow cases:56](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity-cases.js:56) · [comparison:225](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity.test.js:225)
+
+The remaining prim11 carry-forwards retain their prior dispositions:
+
+- **FIXED · former BLOCKER/SHOULD-FIX** for Button nested dispatch, callback replacement and clearing, unrelated-root isolation, and the prior window-filter installation and restoration issues. The explicit `undefined` case now exists. ZoomControls keyboard activity, AnimatedRows capture, checkbox restoration, and the previously tested logical-owner mouse and pointer sequences also remain fixed. [Button cases:114](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity-cases.js:114) · [clear case:131](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity-cases.js:131) · [isolation:403](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-stateful-parity.test.js:403) · [zoom gate:234](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity-cases.js:234) · [AnimatedRows:49](/Volumes/Backup/dsh-rust-port/app/src/primitives/AnimatedRows.svelte:49) · [owner cases:338](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-stateful-parity.test.js:338)
+- **PARTLY · SHOULD-FIX** for ZoomControls ref timing coverage. The gate drops the ref while mounted and takes its last snapshot before destruction. **NOT FIXED · NIT** for logical-owner `auxclick`, which remains absent from forwarding. [ref gate:243](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity-cases.js:243) · [teardown:195](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity.test.js:195) · [forwarded events:170](/Volumes/Backup/dsh-rust-port/app/src/primitives/popup-dom.svelte.js:170)
+- **FIXED · NIT** for the style setter, material-variable collision, innermost `textNode` lookup, and media fixture cleanup. **PARTLY · NIT** for string-style priority update/removal coverage. [MenuSurface.svelte:28](/Volumes/Backup/dsh-rust-port/app/src/primitives/MenuSurface.svelte:28) · [style gate:263](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity-cases.js:263) · [text lookup:201](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-stateful-parity.test.js:201) · [media cleanup:51](/Volumes/Backup/dsh-rust-port/tools/ui-test/primitives-parity-helpers.js:51)
+
+integrate after blockers
+EXIT 0

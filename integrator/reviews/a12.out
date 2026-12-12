@@ -1,0 +1,42 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the new relay socket and gateway driver against the pinned original and the 18 recorded `ws` scenarios, without changing any files. First I'll read the port, the original gateway worker, and the recorder.
+
+The uncovered `ws` cases are mostly implemented correctly. Incoming invalid close codes, over-long close payloads, control frames over 125 bytes, RSV bits, a continuation with no start, and UTF-8 split across fragments all follow `ws` 8.21.3. Two behavioral gaps are real, and the new files are not part of the crate, so the replay never runs.
+
+Checked against `ws` 8.21.3 (`websocket.js`, `receiver.js`, `sender.js`) and `worker.ts`. The 18 recordings do not cover these; the code does:
+
+- A ping while `CLOSING` is not answered (`relay_socket.rs:330-334`). `ws` `pong()` goes through `sendAfterClose` when `readyState` is not `OPEN`. A peer `pong` is still delivered (`relay_socket.rs:335`), which matches `receiverOnPong`.
+- An illegal close code becomes `Invalid WebSocket frame: invalid status code N` and status 1002 (`relay_socket.rs:542-544`). `1004`–`1006` and `1015` are rejected; an empty close is `1005` (`relay_socket.rs:538-539`). `valid_status_code` (`relay_socket.rs:430-431`) matches `isValidStatusCode`.
+- A close reason that does not fit in a control frame is rejected from the 7-bit length before the extended length is read (`relay_socket.rs:496-501`), so the text is `invalid payload length 126` or `127`, the same string `receiver.js` `getInfo` uses. Payload `1` is also illegal.
+- RSV2/RSV3 are reported before RSV1 (`relay_socket.rs:472-478`). With no extension negotiated, any RSV1 is `RSV1 must be clear`.
+- Opcode `0` with no open message is `invalid opcode 0` (`relay_socket.rs:482-486`). A new text or binary frame while a message is open is `invalid opcode N`.
+- UTF-8 is checked on the reassembled message (`relay_socket.rs:555-564`), so a code unit split across fragments is accepted when the whole message is valid UTF-8, and rejected with status `1007` when it is not. That matches `dataMessage`.
+- Sends during the handshake are not queued. `send` / `ping` no-op unless `readyState` is `OPEN` (`relay_socket.rs:117-127`), and the handshake loop drops anything that is not close or terminate (`relay_socket.rs:257-262`). After `OPEN`, commands are written one full frame at a time, in channel order. `ws` throws `WebSocket is not open: readyState 0 (CONNECTING)` instead of dropping; `worker.ts` never sends in that state (heartbeat and `sendFrame` both require `OPEN`).
+- Event order matches the recordings and the worker: `unexpected-response`, then `error(BEFORE_ESTABLISHED)`, then `close(1006)`; a protocol error emits `error` and later `close(1006)` while the close frame carries `1002`/`1007`/`1009`; `open` is emitted before any message. `LiveIo::terminate` returns `None`, so `on_error` does not synthesize `close`. The driver applies one socket event per turn.
+- The driver sleeps until `next_due()` and calls `advance_to(clock.now())` before every command, socket event, and timer wake (`gateway_driver.rs:140-163`). That is the contract in `gateway_worker.rs:14-15`: one due heartbeat per wake, rescheduled from the wake time, including after a stall.
+
+## BLOCKER
+
+**The new modules are not in the crate, so the tests do not run.** `mod.rs:5-16` declares the older handshake modules only. `relay_socket.rs`, `gateway_driver.rs`, `gateway_worker.rs`, and `random.rs` (which `relay_socket.rs:162` and `:423` call) are untracked and never declared. `cargo test` does not build `replays_every_recorded_ws_client_scenario` or the two driver tests. The “135 tests” claim is not exercised by this tree.
+
+## SHOULD-FIX
+
+**Fragment cap is missing.** `ws` defaults `maxFragments` to 16384 and then fails with `Too many message fragments` and status `1008` (no `Invalid WebSocket frame:` prefix). `read_frame` (`relay_socket.rs:555-564`) accumulates until `MAX_PAYLOAD` only (`relay_socket.rs:527-531`). A peer can pin the runtime thread with millions of empty continuations. The 100 MiB cap is in place; this cap is not.
+
+**`advance_to` before `on_open` can lose to a timer that Node would not have run yet.** `readyState` becomes `OPEN` before `Open` is queued (`relay_socket.rs:303-307`). The driver then runs every timer due at handling time before `deliver` (`gateway_driver.rs:157-160`). In Node, `setSocket` emits `open` synchronously during poll, and `on_open` clears the one-hour deadline (`worker.ts:213-220`) before the next timer phase. If that deadline is already due when the queued `Open` is handled, `stop_reconnect` runs first and `on_open` no-ops. The same ordering can count a heartbeat miss before a pong that is already queued. Quiet connections do not hit this; a handshake that completes on the deadline, or a second miss with a pong already buffered, does.
+
+## NIT
+
+**A protocol error does not half-close the write side.** `ws` `receiverOnError` calls `close(status)` and, because the receiver has already errored, `socket.end()` after the close frame is queued. `relay_socket.rs:344-347` writes the close frame and emits `error`, but `close` only shuts the writer down when a close frame was received (`relay_socket.rs:400-403`). The live worker then `terminate()`s, which hides this on the current socket. A socket that is no longer current waits out the 30s timer with the write side still open.
+
+**Outgoing `close` / `ping` do not throw the way `ws` does.** Incoming frames are checked. `RelaySocket::close` (`relay_socket.rs:131-138`) will send an illegal code or a reason longer than 123 bytes; `Sender.close` throws `TypeError` / `RangeError` before `setCloseTimer`. The worker only closes with `1000` / `share removed`, and echoes only a payload that already passed the receiver checks.
+
+**`send` / `ping` while `CONNECTING` are dropped, not thrown** (`relay_socket.rs:117-127`). The worker does not call them there. A later caller that did would lose the bytes instead of crashing the turn.
+
+**`Clock::now` is monotonic from `run_gateway` start** (`gateway_driver.rs:59-61`), while Node’s `Date.now()` in `openedAt`, retry-stable, and `elapsedMs` is the wall clock. Timer delays match Node either way. A wall-clock step does not.
+
+Known differences hold: no `Sec-WebSocket-Extensions` offer, and the four errno strings use the URL host and port. A server that still sends `Sec-WebSocket-Extensions` is ignored (`relay_socket.rs:292-297`); `ws` would negotiate permessage-deflate or reject the handshake. That only matters if the relay compresses without an offer, which the claim says it does not.
+
+integrate after blockers
+EXIT 0

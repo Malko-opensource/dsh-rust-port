@@ -1,0 +1,52 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the HMR port against the pinned original and the check crate, read-only, and focus on queue nesting, refresh/disposal, awaitWriteFinish, and polling differences.
+
+The port matches the original on the refresh fingerprint, same-task queue nesting, and both client halves. Two watcher/queue behaviors do not, and both are user-visible.
+
+## BLOCKER
+
+**1. `EXECUTING` does not follow a spawned disposer, so disposal from inside a transaction waits on itself.** `runtime/src/plugins/hmr/mod.rs:236`, `mod.rs:309`, `mod.rs:783`; `runtime/src/plugins/hmr/watch_config.rs:417`.
+
+`EXECUTING` is a tokio task-local set only around the operation future (`mod.rs:394`). `tokio::spawn` does not inherit task-locals. `Invocation::spawn` re-wraps only the invocation id (`runtime/src/plugin_host/invocation.rs:55`). Fiber disposal then runs the effect on a new task (`runtime/src/plugin_host/context.rs:160`) and `settle_async` spawns the disposer future again (`runtime/src/plugin_host/fiber.rs:359`).
+
+`Hmr::close` and `ConfigWatch::dispose` sample `executing()` in the closure, which the cleanup task calls. The flag is false there, so close waits for the queue tail and the watch waits for `idle`. The original samples `AsyncLocalStorage` inside the disposer Cordis awaits on the same turn (`index.ts:269`, `index.ts:361`, `watch-config.ts:100`). `coordination.spec.ts` disposes the fiber from inside `runExclusive` and must return. `stop_and_settle` / `dispose_all` from inside `run_exclusive`, or a refresh that disposes its own watch and awaits it, deadlocks: the operation waits for cleanup, and cleanup waits for the operation.
+
+Same-task nesting, "failure does not block the next operation", and "disposed" checked when the operation starts all match. The tests call `close()` / `dispose()` directly on the executing task (`tests.rs:184`, `tests.rs:225`), so they never take the effect path. A `tokio::spawn` from inside an operation that calls `run_exclusive` is queued beside the operation; an `AsyncLocalStorage` continuation is rejected as nested.
+
+**2. An `awaitWriteFinish` pending write that loses its file never emits again.** `runtime/src/plugins/hmr/watch_config.rs:228`, `watch_config.rs:263`.
+
+While a write is pending, every event only moves `last_change` and is not emitted (`watch_config.rs:228`). A stat of a missing file sets `check_at = None` and leaves the pending entry in place (`watch_config.rs:263`). Later adds are absorbed, and no stability poll is scheduled. Chokidar 5.0.0's `_remove` cancels that wait (`chokidar/index.js:747`). A pending `change` then emits `unlink`; a pending `add` emits nothing, and the entry is removed so a later create starts a new wait (`index.js:749`).
+
+Default stability is 2s. A patch write followed by delete or by an atomic replace whose gap the poll observes leaves that registration silent, including after the file comes back. Overlay remove/restore in `refresh_profile` is correct when the event arrives (ENOENT becomes JSON `null`, `last_inputs` / `last_bundles` advance only after `reconcile_profile` returns). This drops the event, so the fingerprint never runs. `tests.rs:863` asserts the freeze ("absorbs later events"), which is the `_awaitWriteFinish` ENOENT return (`chokidar/index.js:621`) without `_remove`.
+
+Happy-path timing matches: initial `add` before ready emits immediately, later `add`/`change` wait until the size has held for `stabilityThreshold`, and a further event only slides `lastChange`.
+
+## SHOULD-FIX
+
+**Module-root identity ignores inode.** `runtime/src/plugins/hmr/mod.rs:714`, `mod.rs:897`. A poll-to-poll diff is `(len, mtime)`. Chokidar's polling `fs.watchFile` also treats an inode change as `change`. A same-size, same-mtime replace (`rename` over the path, `cp -p`) produces no `hmr/change`. Config watches do include `ino` (`watch_config.rs:151`).
+
+**Post-recompose records use the pre-recompose module list.** `runtime/src/plugins/hmr/mod.rs:509`, `mod.rs:537`. `loaded_modules()` is taken before `recompose`, and `observe` uses that snapshot. The original re-reads `profileModules` in the `finally` after `recomposeProfile` (`index.ts:990`). Modules the recomposer loads stay unrecorded; the next compare treats a recent mtime as stale and then retains them. Cache-less reconciles (`loaded_modules() == None` → `restartReason: module-comparison`) are unchanged. Not replacing modules is the agreed difference; this recording step is separate.
+
+**A failed profile watch leaves the fiber up and never provides `hmr`.** `runtime/src/plugins/hmr/mod.rs:1004`. `watch_profile` errors are logged and the spawn returns. The original `Service.init` failure fails activation. Callers then see a live plugin with no `hmr` service.
+
+## NIT
+
+**Polling versus `fs.watch`, within the agreed polling substitute.** `runtime/src/plugins/hmr/mod.rs:713`. One scan publishes the final stat, so a same-second same-size rewrite, or a write reverted before the next poll, is silent. `fs.watch` would emit; chokidar `usePolling` / `fs.watchFile` misses the same-second case too (`tests.rs:685` already says so). Paths found in one scan are inserted from a `HashMap`, so `hmr/change` order in a batch is not directory order. With `awaitWriteFinish: false` and `interval` under 50ms, config `change` is not held to chokidar's 50ms throttle (`watch_config.rs:241`); default config watches use a 100ms poll and write stabilization, so that throttle does not apply.
+
+**Clock fallback.** `runtime/src/plugins/hmr/module_files.rs:120`. If the marker file cannot be written after the temp directory is created, `now()` uses the system clock. The original `now()` throws, which fails that reconciliation before `lastInputs` advances.
+
+**One realpath spelling.** `runtime/src/plugins/hmr/mod.rs:839`. `profile_roots` keeps a single `canonicalize`. The original also records `realpathSync.native` (`index.ts:1104`). Those differ for Windows 8.3 names, so a module cached under the other spelling is not compared.
+
+**Missing recomposer.** `runtime/src/plugins/hmr/mod.rs:505`. The error text is `HMR profile reconciliation requires profileContext` when the profile is present and the recomposer is not.
+
+## Checked, matches
+
+Refresh decision: a manifest event returns before reading patches when `dsh.profile.bundles` is unchanged (`mod.rs:641`); patch bytes use `ENOENT` → `null` and any other read error fails the refresh without advancing state (`mod.rs:646`); home and overlay paths that share a canonical file are watched once (`mod.rs:573`). Unreadable inputs (the patch path replaced by a directory) log and leave `last_inputs` put, so restoring the previous bytes does not recompose (`tests.rs:420`).
+
+`client_hmr`: one stat poll, dirty retained on `ENOENT` from `rebuilt`, per-follower queues, and `graph_for(principal)` on baseline and graph frames (`client_hmr/mod.rs:126`, `client_hmr/mod.rs:286`). `rebuilt` in the original calls `notifyGraphChanged` synchronously, and the bundle path does not change, so `sync` during `publish` does not retarget the row. `app/src/client-modules/packages/client/hmr/src/client/index.js` matches `packages/client/hmr/src/client/index.ts` (reload codes, snapshot stream, ignored unknown increment).
+
+The dirty loop itself is serial, and a failed refresh does not stop the next event (`watch_config.rs:309`). On the current-thread runtime the `running = false` / `idle = true` handoff does not interleave. The disposal bug is the task-local, not that loop.
+
+integrate after blockers
+EXIT 0

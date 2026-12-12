@@ -1,0 +1,76 @@
+{
+  "unit": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+  "files": 2,
+  "fingerprint": "a7d7ef5f5d009621",
+  "file_sha256": {
+    "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts": "6ff7ae84322dde02003d578c9634d36f89a3af32f21558f3542af7b786b67953",
+    "packages/experimental/liveshare-protocol/src/viewer-states.ts": "e9328b5f304baa919d79ce21077f7fd18c3a929f1db86fbf205db1f4bba6ef4d"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 991,
+  "cases_hash": "cac3bb064f63abbf",
+  "coverage": {
+    "lines": 642,
+    "reached": 636,
+    "files": [
+      {
+        "file": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+        "lines": 597,
+        "reached": 591,
+        "missed": "285-286, 294-297"
+      },
+      {
+        "file": "packages/experimental/liveshare-protocol/src/viewer-states.ts",
+        "lines": 45,
+        "reached": 45,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 991,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+    "packages/experimental/liveshare-protocol/src/viewer-states.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "exp-liveshare-protocol-tunnel-protocol",
+      "--count",
+      "40",
+      "--inputs",
+      "exp-liveshare-protocol-tunnel-protocol/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

@@ -1,0 +1,33 @@
+10:19:32 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/client-ui-schedule-task-manager.test.js (330 tests | 1 failed) 12055ms
+   ❯ task-manager-page.client.spec.tsx (137)
+     ❯ Task manager deletion (10)
+       × bounds long confirmation content separately from the cancel and confirm actions 82ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-schedule-task-manager.test.js > task-manager-page.client.spec.tsx > Task manager deletion > bounds long confirmation content separately from the cancel and confirm actions
+AssertionError: expected '720px' to be 'calc(100dvh - 48px)' // Object.is equality
+
+Expected: "calc(100dvh - 48px)"
+Received: "720px"
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/client/ui-schedule/tests/task-manager-page.client.spec.tsx:2145:48
+    2143|     // of pinning a number that a wrong layer padding could not contra…
+    2144|     installStyles({ confirmDialog: css.confirmDialog, confirmContent: …
+    2145|     expect(getComputedStyle(dialog).maxHeight).toBe(`calc(100dvh - ${M…
+       |                                                ^
+    2146|     expect(getComputedStyle(content).overflowY).toBe('auto')
+    2147|     // The instruction is a three-line excerpt, so a long one cannot s…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 329 passed (330)
+   Start at  10:19:32
+   Duration  14.71s (tests 83%, transform 9%, import 5%, environment 3%)
+

@@ -1,0 +1,2 @@
+dsh: [tool-subagent-dsh-sdk-diagnostic (@deepseek-ai/dsh-tool-subagent)] activation failed: tool "subagent" is already registered
+dsh: [tool-subagent-dsh-sdk-diagnostic-second (@deepseek-ai/dsh-tool-subagent)] activation failed: tool "subagent" is already registered

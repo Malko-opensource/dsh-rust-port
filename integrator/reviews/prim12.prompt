@@ -1,0 +1,13 @@
+Follow-up review (read-only) of the UI primitives port in /Volumes/Backup/dsh-rust-port (app/src/primitives/, plus generated files from tools/popup-views.mjs and popup-markup.mjs), against the original at /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives (React, pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/prim11.out.
+For each prim11 finding, give FIXED / PARTLY / NOT FIXED with file:line:
+- MenuRow/Menu/MenuItemButton (MenuRow.svelte:16);
+- Toast:38 and ConnectionIndicator:33;
+- Tooltip.svelte:57 (whole anchor handler wrapped);
+- ownerBubble without a microtask: popup-dom.svelte.js:86/107/119 (settleBubble, watchDispatchStart, the pending Map). Check it carefully for leaks, double calls and nested-dispatch handling, and against real browser Tab focus semantics;
+- the Menu/SubmenuPanel surfaces;
+- FoldToggle (app/src/ported/packages/client/ui-primitives/src/client/FoldToggle.svelte:6) and markdown/Nodes.svelte:92;
+- queue cleanup.
+New behaviour to verify against React DOM (react-dom-client.development.js getListener ~3462, SimpleEventPlugin): control-dom.js disabledControl :59, primaryClick :62 (also skips a disabled currentTarget), enabledMouse :66, and nativeControlProps :89 wrapping dblclick/mousedown/move/up (with Capture) and mouseenter. Does React really withhold onMouseEnter on disabled controls? Is the recorded known difference (Svelte skips delegated handlers of a disabled ancestor) accurate?
+Generator change: the generated menu/toast/tooltip anchor objects wrap onClick/onClickCapture in primaryClick (/Volumes/Backup/dsh-rust-port-checks/prim11/generator-prim11-only.diff). Is it correct and complete for every translated onClick?
+Gate: tools/ui-test/primitives-parity-cases*.js and primitives-stateful-parity.test.js. The new cases include focusAcrossCheckpoint (:220) and the ownerBubble tests (:424-448). There is also the compare:'log' option in primitives-parity.test.js, used for the Nodes disclosure case. Is that weakening acceptable there?
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not run the full UI suite.

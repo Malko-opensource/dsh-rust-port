@@ -1,0 +1,10 @@
+4:45:52 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+
+ Test Files  1 passed (1)
+      Tests  141 passed (141)
+   Start at  04:45:52
+   Duration  59.59s (transform 54%, import 23%, environment 21%, tests 3%)
+

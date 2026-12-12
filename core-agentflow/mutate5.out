@@ -1,0 +1,19 @@
+a5        2
+lend1        1
+cyc1        1
+pub1        1
+und1        1
+drv1        1
+drv2        1
+ovf1        1
+plan1        1
+== MUT=none agentflow: test result: ok. 55 passed; 0 failed; 1 ignored; 0 measured; 754 filtered out; finished in 16.23s  (exit 0)
+== MUT=a5 agentflow::tests::host::nested_edit_after_an_external_change: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 809 filtered out; finished in 0.08s  (exit 0)
+== MUT=lend1 agentflow::tests::host::observer_joining_a_worker: test plugins::agentflow::tests::host::observer_joining_a_worker_that_mutates_the_agent_completes ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 809 filtered out; finished in 10.09s  (exit 0)
+== MUT=cyc1 agentflow::tests::host::cycle_mutation_into_a_publishing_goal: test plugins::agentflow::tests::host::cycle_mutation_into_a_publishing_goal_is_refused ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 809 filtered out; finished in 0.38s  (exit 0)
+== MUT=pub1 agentflow::tests::host::activation_edge_published_by_the_committer: test plugins::agentflow::tests::host::activation_edge_published_by_the_committer_refuses_mutation ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 809 filtered out; finished in 0.34s  (exit 0)
+== MUT=und1 agentflow::tests::host::activation_edge_published_by_the_committer: test plugins::agentflow::tests::host::activation_edge_published_by_the_committer_refuses_mutation ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 809 filtered out; finished in 0.21s  (exit 0)
+== MUT=drv1 agentflow::tests::host::drive_after_the_unload_snapshot: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 809 filtered out; finished in 1.17s  (exit 0)
+== MUT=drv2 agentflow::tests::host::driver_unload_cancels_a_queued_round: test plugins::agentflow::tests::host::driver_unload_cancels_a_queued_round ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 809 filtered out; finished in 0.62s  (exit 0)
+== MUT=ovf1 agentflow::tests::host::context_overflow_compacts_and_retries: test plugins::agentflow::tests::host::context_overflow_compacts_and_retries ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 809 filtered out; finished in 0.41s  (exit 0)
+== MUT=plan1 agentflow::tests::host::exit_plan_mode_reviews_the_plan: test plugins::agentflow::tests::host::exit_plan_mode_reviews_the_plan ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 809 filtered out; finished in 0.60s  (exit 0)

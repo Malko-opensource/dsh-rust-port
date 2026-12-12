@@ -1,0 +1,169 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/original-841f76d",
+  "unit": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "exp-liveshare-protocol-tunnel",
+  "exports": [
+    {
+      "name": "viewerRequestFields",
+      "file": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+      "line": 219,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "{ readonly op: string; readonly streamId: string }",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parseGatewayFrame",
+      "file": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+      "line": 332,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "(ShareRpcFrame | ShareRpcResFrame | ShareRpcCancelFrame | ShareAccessStateFrame) | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parseRelayFrame",
+      "file": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+      "line": 377,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "(ShareRpcFrame | ShareRpcCancelFrame | ShareAccessStateFrame) | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unsupportedFrameRefusal",
+      "file": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+      "line": 400,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "ShareRpcResFrame | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "rejectedCommandShareId",
+      "file": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+      "line": 443,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parseShareAccessState",
+      "file": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+      "line": 620,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "ShareAccessStateFrame | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parseTunnelWorkerCommand",
+      "file": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+      "line": 459,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parseTunnelWorkerEvent",
+      "file": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+      "line": 498,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "sendFrame",
+      "file": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+      "line": 284,
+      "reason": "uses `FrameSocket`, which has function members"
+    },
+    {
+      "name": "rawText",
+      "file": "packages/experimental/liveshare-protocol/src/tunnel-protocol.ts",
+      "line": 293,
+      "reason": "checks `instanceof`: class identity does not survive the bridge"
+    }
+  ]
+}

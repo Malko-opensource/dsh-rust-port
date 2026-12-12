@@ -1,0 +1,109 @@
+--- a/runtime/src/deepseek_messages/http.rs
++++ b/runtime/src/deepseek_messages/http.rs
+@@ -13,6 +13,9 @@
+     time::Duration,
+ };
+ use tokio::{sync::watch, time::Instant};
++use crate::experimental::inspector::capture::{
++    header_entries, observe_request, ObservedRequest, RequestStart, FETCH_FAILED,
++};
+ 
+ #[derive(Clone, Copy)]
+ pub enum CredentialKind {
+@@ -189,15 +192,28 @@
+         merge_headers(&mut headers, auth.headers);
+         if request.compaction {
+             headers.insert("x-deepseek-harness-compact", HeaderValue::from_static("1"));
++        }
++        let body = request.payload.body.get().to_owned();
++        // Inspector capture (the original observed this request through `globalThis.fetch`).
++        let mut observed = observe_request(RequestStart {
++            url: self.endpoint.as_str(),
++            method: "POST",
++            headers: header_entries(&headers),
++            has_body: true,
++        });
++        if let Some(observed) = observed.as_mut() {
++            observed.request_body(body.as_bytes());
++            observed.request_body_end(None);
+         }
+         let request_builder = self
+             .http
+             .post(self.endpoint.clone())
+             .headers(headers)
+-            .body(request.payload.body.get().to_owned());
++            .body(body);
+         Ok(MessagesStream {
+             request: Some(request_builder),
+             response: None,
++            observed,
+             decoder: MessagesDecoder::new(request.payload.model.clone()),
+             idle: self.idle,
+             signals: Signals {
+@@ -302,6 +318,8 @@
+ pub struct MessagesStream {
+     request: Option<RequestBuilder>,
+     response: Option<Response>,
++    /// Inspector observation; dropping it unfinished records the abort.
++    observed: Option<ObservedRequest>,
+     decoder: MessagesDecoder,
+     signals: Signals,
+     idle: Duration,
+@@ -347,13 +365,29 @@
+     fn end(&mut self, result: Result<(), ProviderFailure>) {
+         self.request = None;
+         self.response = None;
++        self.observed = None;
+         self.terminal = Some(result);
+     }
+ 
+     async fn fill(&mut self) -> Result<bool, ProviderFailure> {
+         let mut deadline = Instant::now() + self.idle;
+         if let Some(request) = self.request.take() {
+-            let response = self.signals.wait(deadline, request.send()).await?;
++            let response = match self.signals.wait(deadline, request.send()).await {
++                Ok(response) => response,
++                Err(failure) => {
++                    // Aborts and the idle timeout drop the observation (AbortError, canceled).
++                    let observed = self.observed.take();
++                    if failure.code == "TRANSPORT" {
++                        if let Some(observed) = observed {
++                            observed.fail(FETCH_FAILED, false);
++                        }
++                    }
++                    return Err(failure);
++                }
++            };
++            if let Some(observed) = self.observed.as_mut() {
++                observed.response_head(&response);
++            }
+             if matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
+                 return Err(transport_failed());
+             }
+@@ -361,6 +395,10 @@
+                 let status = response.status().as_u16();
+                 let headers = response.headers().clone();
+                 let bytes = self.signals.wait(deadline, response.bytes()).await?;
++                if let Some(mut observed) = self.observed.take() {
++                    observed.response_body(&bytes);
++                    observed.finish(None);
++                }
+                 let header = |key: &str| headers.get(key).and_then(|value| value.to_str().ok());
+                 let metadata = ProviderHeaders {
+                     retry_after: header("retry-after"),
+@@ -380,9 +418,15 @@
+         let response = self.response.as_mut().ok_or_else(transport_failed)?;
+         loop {
+             let Some(bytes) = self.signals.wait(deadline, response.chunk()).await? else {
++                if let Some(observed) = self.observed.take() {
++                    observed.finish(None);
++                }
+                 self.decoder.finish()?;
+                 return Ok(true);
+             };
++            if let Some(observed) = self.observed.as_mut() {
++                observed.response_body(&bytes);
++            }
+             let complete = self.decoder.push(
+                 &bytes,
+                 || deadline = Instant::now() + self.idle,

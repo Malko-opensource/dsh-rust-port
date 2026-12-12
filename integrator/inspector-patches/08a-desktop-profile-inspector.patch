@@ -1,0 +1,15 @@
+--- a/runtime/src/desktop_profile.rs
++++ b/runtime/src/desktop_profile.rs
+@@ -322,6 +322,12 @@
+         let max = values["maxResultsPerSession"].as_f64()
+             .ok_or("Invalid trajectory tool result retention limit")?;
+         Ok(Some(max as usize))
++    }
++
++    /// The `experimental-inspector` row's raw configuration (`Value::Null` when it has
++    /// none), or `None` when the profile does not enable the inspector.
++    pub fn inspector_config(&self) -> Result<Option<Value>, String> {
++        Ok(self.tree()?.service_config(crate::experimental::inspector::PACKAGE)?.cloned())
+     }
+ 
+     pub fn gateway_stream_services(&self) -> Result<(bool, bool), String> {

@@ -1,0 +1,631 @@
+4:05:36 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > HostSettings > stages additions and removals, refuses bad hosts, and keeps one host
+An update to HostSettings inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js (95 tests | 1 failed) 17762ms
+   ❯ HostSettings (4)
+     × stages additions and removals, refuses bad hosts, and keeps one host 45ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > HostSettings > stages additions and removals, refuses bad hosts, and keeps one host
+AssertionError: expected [ { step: 'render', …(3) }, …(12) ] to deeply equal [ { step: 'render', …(3) }, …(12) ]
+
+- Expected
++ Received
+
+@@ -669,11 +669,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "not a host",
++                       ":defaultValue": "",
+                        ":value": "not a host",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+@@ -686,10 +686,11 @@
+                      "tag": "input",
+                    },
+                    {
+                      "attributes": {
+                        "class": "button outline md add",
++                       "disabled": "",
+                        "type": "button",
+                      },
+                      "children": [
+                        "Add",
+                      ],
+@@ -914,14 +915,13 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "not a host",
++                       ":defaultValue": "",
+                        ":value": "not a host",
+                        "aria-describedby": "gen1",
+-                       "aria-invalid": "true",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+                        "class": "input",
+                        "placeholder": "gitlab.example.com",
+@@ -932,10 +932,11 @@
+                      "tag": "input",
+                    },
+                    {
+                      "attributes": {
+                        "class": "button outline md add",
++                       "disabled": "",
+                        "type": "button",
+                      },
+                      "children": [
+                        "Add",
+                      ],
+@@ -944,16 +945,15 @@
+                  ],
+                  "tag": "div",
+                },
+                {
+                  "attributes": {
+-                   "class": "invalid",
++                   "class": "hint",
+                    "id": "gen1",
+-                   "role": "alert",
+                  },
+                  "children": [
+-                   "Enter a host name such as gitlab.example.com",
++                   "MR links and Git remotes on these hosts are recognized. After adding a host, sign in to it with glab in a terminal.",
+                  ],
+                  "tag": "p",
+                },
+              ],
+              "tag": "div",
+@@ -1161,11 +1161,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "github.com",
++                       ":defaultValue": "",
+                        ":value": "github.com",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+@@ -1178,10 +1178,11 @@
+                      "tag": "input",
+                    },
+                    {
+                      "attributes": {
+                        "class": "button outline md add",
++                       "disabled": "",
+                        "type": "button",
+                      },
+                      "children": [
+                        "Add",
+                      ],
+@@ -1406,14 +1407,13 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "github.com",
++                       ":defaultValue": "",
+                        ":value": "github.com",
+                        "aria-describedby": "gen1",
+-                       "aria-invalid": "true",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+                        "class": "input",
+                        "placeholder": "gitlab.example.com",
+@@ -1424,10 +1424,11 @@
+                      "tag": "input",
+                    },
+                    {
+                      "attributes": {
+                        "class": "button outline md add",
++                       "disabled": "",
+                        "type": "button",
+                      },
+                      "children": [
+                        "Add",
+                      ],
+@@ -1436,16 +1437,15 @@
+                  ],
+                  "tag": "div",
+                },
+                {
+                  "attributes": {
+-                   "class": "invalid",
++                   "class": "hint",
+                    "id": "gen1",
+-                   "role": "alert",
+                  },
+                  "children": [
+-                   "The GitHub component already uses github.com",
++                   "MR links and Git remotes on these hosts are recognized. After adding a host, sign in to it with glab in a terminal.",
+                  ],
+                  "tag": "p",
+                },
+              ],
+              "tag": "div",
+@@ -1653,11 +1653,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "https://GITLAB.com/x",
++                       ":defaultValue": "",
+                        ":value": "https://GITLAB.com/x",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+@@ -1670,10 +1670,11 @@
+                      "tag": "input",
+                    },
+                    {
+                      "attributes": {
+                        "class": "button outline md add",
++                       "disabled": "",
+                        "type": "button",
+                      },
+                      "children": [
+                        "Add",
+                      ],
+@@ -1898,14 +1899,13 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "https://GITLAB.com/x",
++                       ":defaultValue": "",
+                        ":value": "https://GITLAB.com/x",
+                        "aria-describedby": "gen1",
+-                       "aria-invalid": "true",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+                        "class": "input",
+                        "placeholder": "gitlab.example.com",
+@@ -1916,10 +1916,11 @@
+                      "tag": "input",
+                    },
+                    {
+                      "attributes": {
+                        "class": "button outline md add",
++                       "disabled": "",
+                        "type": "button",
+                      },
+                      "children": [
+                        "Add",
+                      ],
+@@ -1928,16 +1929,15 @@
+                  ],
+                  "tag": "div",
+                },
+                {
+                  "attributes": {
+-                   "class": "invalid",
++                   "class": "hint",
+                    "id": "gen1",
+-                   "role": "alert",
+                  },
+                  "children": [
+-                   "gitlab.com is already in the list",
++                   "MR links and Git remotes on these hosts are recognized. After adding a host, sign in to it with glab in a terminal.",
+                  ],
+                  "tag": "p",
+                },
+              ],
+              "tag": "div",
+@@ -2145,11 +2145,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "gitlab.example.com:8443",
++                       ":defaultValue": "",
+                        ":value": "gitlab.example.com:8443",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+@@ -2162,10 +2162,11 @@
+                      "tag": "input",
+                    },
+                    {
+                      "attributes": {
+                        "class": "button outline md add",
++                       "disabled": "",
+                        "type": "button",
+                      },
+                      "children": [
+                        "Add",
+                      ],
+@@ -2390,11 +2391,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "gitlab.example.com:8443",
++                       ":defaultValue": "",
+                        ":value": "gitlab.example.com:8443",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+@@ -2407,10 +2408,11 @@
+                      "tag": "input",
+                    },
+                    {
+                      "attributes": {
+                        "class": "button outline md add",
++                       "disabled": "",
+                        "type": "button",
+                      },
+                      "children": [
+                        "Add",
+                      ],
+@@ -2592,74 +2594,12 @@
+                              ],
+                              "tag": "span",
+                            },
+                            {
+                              "attributes": {
++                               "aria-disabled": "true",
+                                "aria-label": "Remove gitlab.com",
+-                               "class": "iconButton",
+-                               "type": "button",
+-                             },
+-                             "children": [
+-                               {
+-                                 "attributes": {
+-                                   "aria-hidden": "true",
+-                                   "data-icon": "dsw-icon-trash-outline-regular",
+-                                   "height": "14",
+-                                   "width": "14",
+-                                 },
+-                                 "children": [
+-                                   {
+-                                     "attributes": {
+-                                       "href": "#dsw-icon-trash-outline-regular",
+-                                     },
+-                                     "children": [],
+-                                     "tag": "use",
+-                                   },
+-                                 ],
+-                                 "tag": "svg",
+-                               },
+-                             ],
+-                             "tag": "button",
+-                           },
+-                         ],
+-                         "tag": "div",
+-                       },
+-                     ],
+-                     "tag": "li",
+-                   },
+-                   {
+-                     "attributes": {
+-                       "class": "host",
+-                       "data-forge-host": "gitlab.example.com:8443",
+-                     },
+-                     "children": [
+-                       {
+-                         "attributes": {
+-                           "class": "row",
+-                         },
+-                         "children": [
+-                           {
+-                             "attributes": {
+-                               "class": "name",
+-                             },
+-                             "children": [
+-                               "gitlab.example.com:8443",
+-                             ],
+-                             "tag": "span",
+-                           },
+-                           {
+-                             "attributes": {
+-                               "class": "unsaved",
+-                             },
+-                             "children": [
+-                               "Not saved",
+-                             ],
+-                             "tag": "span",
+-                           },
+-                           {
+-                             "attributes": {
+-                               "aria-label": "Remove gitlab.example.com:8443",
+                                "class": "iconButton",
+                                "type": "button",
+                              },
+                              "children": [
+                                {
+@@ -2698,11 +2638,11 @@
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+                        ":defaultValue": "",
+-                       ":value": "",
++                       ":value": "gitlab.example.com:8443",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+                        "class": "input",
+@@ -2746,10 +2686,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    "class": "save",
++                   "disabled": "",
+                    "type": "button",
+                  },
+                  "children": [
+                    "Save",
+                  ],
+@@ -2839,11 +2780,11 @@
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+                        "class": "host",
+-                       "data-forge-host": "gitlab.example.com:8443",
++                       "data-forge-host": "gitlab.com",
+                      },
+                      "children": [
+                        {
+                          "attributes": {
+                            "class": "row",
+@@ -2852,27 +2793,59 @@
+                            {
+                              "attributes": {
+                                "class": "name",
+                              },
+                              "children": [
+-                               "gitlab.example.com:8443",
++                               "gitlab.com",
+                              ],
+                              "tag": "span",
+                            },
+                            {
+                              "attributes": {
+-                               "class": "unsaved",
++                               "class": "state",
++                               "data-state": "checking",
++                             },
++                             "children": [
++                               {
++                                 "attributes": {
++                                   "aria-hidden": "true",
++                                   "class": "spinner",
++                                   "data-state": "ongoing",
++                                   "height": "14",
++                                   "viewBox": "0 0 24 24",
++                                   "width": "14",
++                                 },
++                                 "children": [
++                                   {
++                                     "attributes": {
++                                       "class": "spinnerMotion",
+                                      },
+                                      "children": [
+-                               "Not saved",
++                                       {
++                                         "attributes": [Object],
++                                         "children": [Array],
++                                         "tag": "circle",
++                                       },
++                                       {
++                                         "attributes": [Object],
++                                         "children": [Array],
++                                         "tag": "circle",
++                                       },
++                                     ],
++                                     "tag": "g",
++                                   },
++                                 ],
++                                 "tag": "svg",
++                               },
++                               "Checking…",
+                              ],
+                              "tag": "span",
+                            },
+                            {
+                              "attributes": {
+                                "aria-disabled": "true",
+-                               "aria-label": "Remove gitlab.example.com:8443",
++                               "aria-label": "Remove gitlab.com",
+                                "class": "iconButton",
+                                "type": "button",
+                              },
+                              "children": [
+                                {
+@@ -2911,11 +2884,11 @@
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+                        ":defaultValue": "",
+-                       ":value": "",
++                       ":value": "gitlab.example.com:8443",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+                        "class": "input",
+@@ -2959,10 +2932,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    "class": "save",
++                   "disabled": "",
+                    "type": "button",
+                  },
+                  "children": [
+                    "Save",
+                  ],
+@@ -3156,11 +3130,11 @@
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+                        ":defaultValue": "",
+-                       ":value": "",
++                       ":value": "gitlab.example.com:8443",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+                        "class": "input",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:32:18
+     30| async function compare(name,file,props,steps,options={}) {
+     31|   const [expected,actual]=await both(await original('src/client/'+file…
+     32|   expect(actual).toEqual(expected);
+       |                  ^
+     33|   return expected;
+     34| }
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:402:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 4 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+ReferenceError: text is not defined
+ ❯ app/src/experimental/client-ui-forge/HostSettings.svelte:23:50
+     21|   }
+     22|   // Reports as React's onChange does, on input and on a scripted chan…
+     23|   const hostChange = textChange((event) => { text = event.target.value…
+       |                                                  ^
+     24| </script>
+     25| <script>
+ ❯ HTMLInputElement.listener app/src/experimental/shared/text-change.js:31:7
+ ❯ HTMLInputElement.callTheUserObjectsOperation node_modules/jsdom/lib/generated/idl/EventListener.js:26:30
+ ❯ innerInvokeEventListeners node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:392:16
+ ❯ invokeEventListeners node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:337:3
+ ❯ HTMLInputElementImpl._dispatch node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:286:9
+ ❯ HTMLInputElementImpl.dispatchEvent node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:142:17
+ ❯ HTMLInputElement.dispatchEvent node_modules/jsdom/lib/generated/idl/EventTarget.js:232:20
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:46:8
+ ❯ flushSync node_modules/svelte/src/internal/client/reactivity/batch.js:1680:13
+
+This error originated in "tools/ui-test/experimental/client-ui-forge-remaining.test.js" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "stages additions and removals, refuses bad hosts, and keeps one host". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+ReferenceError: text is not defined
+ ❯ app/src/experimental/client-ui-forge/HostSettings.svelte:23:50
+     21|   }
+     22|   // Reports as React's onChange does, on input and on a scripted chan…
+     23|   const hostChange = textChange((event) => { text = event.target.value…
+       |                                                  ^
+     24| </script>
+     25| <script>
+ ❯ HTMLInputElement.listener app/src/experimental/shared/text-change.js:31:7
+ ❯ HTMLInputElement.callTheUserObjectsOperation node_modules/jsdom/lib/generated/idl/EventListener.js:26:30
+ ❯ innerInvokeEventListeners node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:392:16
+ ❯ invokeEventListeners node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:337:3
+ ❯ HTMLInputElementImpl._dispatch node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:286:9
+ ❯ HTMLInputElementImpl.dispatchEvent node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:142:17
+ ❯ HTMLInputElement.dispatchEvent node_modules/jsdom/lib/generated/idl/EventTarget.js:232:20
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:46:8
+ ❯ flushSync node_modules/svelte/src/internal/client/reactivity/batch.js:1680:13
+
+This error originated in "tools/ui-test/experimental/client-ui-forge-remaining.test.js" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "stages additions and removals, refuses bad hosts, and keeps one host". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+ReferenceError: text is not defined
+ ❯ app/src/experimental/client-ui-forge/HostSettings.svelte:23:50
+     21|   }
+     22|   // Reports as React's onChange does, on input and on a scripted chan…
+     23|   const hostChange = textChange((event) => { text = event.target.value…
+       |                                                  ^
+     24| </script>
+     25| <script>
+ ❯ HTMLInputElement.listener app/src/experimental/shared/text-change.js:31:7
+ ❯ HTMLInputElement.callTheUserObjectsOperation node_modules/jsdom/lib/generated/idl/EventListener.js:26:30
+ ❯ innerInvokeEventListeners node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:392:16
+ ❯ invokeEventListeners node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:337:3
+ ❯ HTMLInputElementImpl._dispatch node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:286:9
+ ❯ HTMLInputElementImpl.dispatchEvent node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:142:17
+ ❯ HTMLInputElement.dispatchEvent node_modules/jsdom/lib/generated/idl/EventTarget.js:232:20
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:46:8
+ ❯ flushSync node_modules/svelte/src/internal/client/reactivity/batch.js:1680:13
+
+This error originated in "tools/ui-test/experimental/client-ui-forge-remaining.test.js" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "stages additions and removals, refuses bad hosts, and keeps one host". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+ReferenceError: text is not defined
+ ❯ app/src/experimental/client-ui-forge/HostSettings.svelte:23:50
+     21|   }
+     22|   // Reports as React's onChange does, on input and on a scripted chan…
+     23|   const hostChange = textChange((event) => { text = event.target.value…
+       |                                                  ^
+     24| </script>
+     25| <script>
+ ❯ HTMLInputElement.listener app/src/experimental/shared/text-change.js:31:7
+ ❯ HTMLInputElement.callTheUserObjectsOperation node_modules/jsdom/lib/generated/idl/EventListener.js:26:30
+ ❯ innerInvokeEventListeners node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:392:16
+ ❯ invokeEventListeners node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:337:3
+ ❯ HTMLInputElementImpl._dispatch node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:286:9
+ ❯ HTMLInputElementImpl.dispatchEvent node_modules/jsdom/lib/jsdom/living/events/EventTarget-impl.js:142:17
+ ❯ HTMLInputElement.dispatchEvent node_modules/jsdom/lib/generated/idl/EventTarget.js:232:20
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:46:8
+ ❯ flushSync node_modules/svelte/src/internal/client/reactivity/batch.js:1680:13
+
+This error originated in "tools/ui-test/experimental/client-ui-forge-remaining.test.js" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "stages additions and removals, refuses bad hosts, and keeps one host". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 170 passed (171)
+     Errors  4 errors
+   Start at  04:05:36
+   Duration  21.27s (tests 81%, import 10%, environment 5%, transform 4%)
+

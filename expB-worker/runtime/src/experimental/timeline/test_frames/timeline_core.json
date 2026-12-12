@@ -1,0 +1,9093 @@
+{
+ "patch": [
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a"
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "ok": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    }
+   ]
+  },
+  {
+   "prev": [],
+   "patches": [],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "err": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a"
+    },
+    {
+     "id": "b",
+     "title": "T b"
+    },
+    {
+     "id": "c",
+     "title": "T c"
+    }
+   ],
+   "at": 10,
+   "limit": 2,
+   "checkpoint": false,
+   "err": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_big\",\n    \"maximum\": 2,\n    \"inclusive\": true,\n    \"path\": [],\n    \"message\": \"Too big: expected array to have <=2 items\"\n  }\n]"
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "x"
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "err": "[\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"title\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  }\n]"
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "done": [
+      2,
+      1
+     ]
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "err": "Completed units cannot exceed total units"
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a"
+    },
+    {
+     "id": "a",
+     "title": "T a"
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "err": "Duplicate task a"
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "parent": "zz"
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "err": "Unknown parent zz"
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "parent": "b"
+    },
+    {
+     "id": "b",
+     "title": "T b",
+     "parent": "a"
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "err": "Task tree contains a cycle"
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "status": "blocked"
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "err": "Task a needs a reason"
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "status": "blocked",
+     "note": "waiting"
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "ok": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "blocked",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "waiting",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    }
+   ]
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "status": "blocked"
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": true,
+   "ok": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "blocked",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    }
+   ]
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "subtree": true
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "err": "subtree:true requires status:\"retired\" and a note to retire the branch"
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "status": "pending",
+     "done": [
+      1,
+      2
+     ]
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "err": "Pending tasks cannot have completed units"
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "status": "done",
+     "remaining": 5
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "err": "Done tasks have no remaining work"
+  },
+  {
+   "prev": [],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "done": [
+      1,
+      3
+     ],
+     "remaining": 60000
+    },
+    {
+     "id": "b",
+     "title": "T b",
+     "done": [
+      0,
+      2
+     ],
+     "timeShare": 0.5,
+     "mode": "parallel"
+    }
+   ],
+   "at": 10,
+   "limit": 5,
+   "checkpoint": false,
+   "ok": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 60000,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": null,
+     "title": "T b",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      2
+     ],
+     "timeShare": 0.5,
+     "remaining": null,
+     "mode": "parallel",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    }
+   ]
+  },
+  {
+   "prev": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "b",
+     "done": [
+      2,
+      4
+     ]
+    }
+   ],
+   "at": 200,
+   "limit": 50,
+   "checkpoint": false,
+   "err": "Task b needs a note explaining its change"
+  },
+  {
+   "prev": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "b",
+     "done": [
+      2,
+      4
+     ],
+     "note": "half"
+    }
+   ],
+   "at": 200,
+   "limit": 50,
+   "checkpoint": false,
+   "ok": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      2,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "half",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ]
+  },
+  {
+   "prev": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "a",
+     "done": [
+      1,
+      1
+     ],
+     "note": "x"
+    }
+   ],
+   "at": 200,
+   "limit": 50,
+   "checkpoint": false,
+   "err": "Group a derives progress and status from children. Keep the group; retry with state changes only on its leaves."
+  },
+  {
+   "prev": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "a",
+     "status": "retired",
+     "subtree": true,
+     "note": "drop"
+    }
+   ],
+   "at": 200,
+   "limit": 50,
+   "checkpoint": false,
+   "ok": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "retired",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "drop",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "retired",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "retired",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ]
+  },
+  {
+   "prev": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "a",
+     "status": "retired",
+     "note": "drop"
+    }
+   ],
+   "at": 200,
+   "limit": 50,
+   "checkpoint": false,
+   "err": "Retire the subtree or move its children"
+  },
+  {
+   "prev": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "c",
+     "status": "paused",
+     "note": "later"
+    },
+    {
+     "id": "e",
+     "parent": "c",
+     "title": "child"
+    }
+   ],
+   "at": 200,
+   "limit": 50,
+   "checkpoint": false,
+   "err": "Group c derives progress and status from children. Keep the group; retry with state changes only on its leaves."
+  },
+  {
+   "prev": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "b",
+     "title": "  spaced  ",
+     "details": "evidence"
+    }
+   ],
+   "at": 200,
+   "limit": 50,
+   "checkpoint": false,
+   "ok": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "spaced",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "evidence",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ]
+  },
+  {
+   "prev": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "z",
+     "title": "z",
+     "timeShare": 0
+    }
+   ],
+   "at": 200,
+   "limit": 50,
+   "checkpoint": false,
+   "err": "[\n  {\n    \"origin\": \"number\",\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"inclusive\": false,\n    \"path\": [\n      0,\n      \"timeShare\"\n    ],\n    \"message\": \"Too small: expected number to be >0\"\n  }\n]"
+  },
+  {
+   "prev": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "z",
+     "title": ""
+    }
+   ],
+   "at": 200,
+   "limit": 50,
+   "checkpoint": false,
+   "err": "[\n  {\n    \"origin\": \"string\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      0,\n      \"title\"\n    ],\n    \"message\": \"Too small: expected string to have >=1 characters\"\n  }\n]"
+  },
+  {
+   "prev": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "q",
+     "title": "q"
+    }
+   ],
+   "at": 200,
+   "limit": 4,
+   "checkpoint": false,
+   "err": "At most 4 tasks per tree"
+  }
+ ],
+ "measure": [
+  {
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    }
+   ],
+   "history": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": [
+      {
+       "parent": null,
+       "title": "T a",
+       "description": "",
+       "status": "pending",
+       "progress": 0,
+       "done": [
+        0,
+        1
+       ],
+       "weight": 1,
+       "note": "",
+       "details": "",
+       "priority": null,
+       "at": 10,
+       "previousProgress": null
+      }
+     ]
+    }
+   ],
+   "parts": [
+    [
+     "a",
+     {
+      "progress": 0,
+      "remaining": null,
+      "status": "pending",
+      "parts": {
+       "done": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T a"
+        ]
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ],
+    [
+     null,
+     {
+      "progress": 0,
+      "remaining": null,
+      "status": "pending",
+      "parts": {
+       "done": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T a"
+        ]
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ]
+   ],
+   "prioritized": []
+  },
+  {
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "blocked",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "waiting",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    }
+   ],
+   "history": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "blocked",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "waiting",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": [
+      {
+       "parent": null,
+       "title": "T a",
+       "description": "",
+       "status": "blocked",
+       "progress": 0,
+       "done": [
+        0,
+        1
+       ],
+       "weight": 1,
+       "note": "waiting",
+       "details": "",
+       "priority": null,
+       "at": 10,
+       "previousProgress": null
+      }
+     ]
+    }
+   ],
+   "parts": [
+    [
+     "a",
+     {
+      "progress": 0,
+      "remaining": null,
+      "status": "blocked",
+      "parts": {
+       "done": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "blocked": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T a"
+        ]
+       }
+      }
+     }
+    ],
+    [
+     null,
+     {
+      "progress": 0,
+      "remaining": null,
+      "status": "blocked",
+      "parts": {
+       "done": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "blocked": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T a"
+        ]
+       }
+      }
+     }
+    ]
+   ],
+   "prioritized": []
+  },
+  {
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "blocked",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    }
+   ],
+   "history": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "blocked",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": [
+      {
+       "parent": null,
+       "title": "T a",
+       "description": "",
+       "status": "blocked",
+       "progress": 0,
+       "done": [
+        0,
+        1
+       ],
+       "weight": 1,
+       "note": "",
+       "details": "",
+       "priority": null,
+       "at": 10,
+       "previousProgress": null
+      }
+     ]
+    }
+   ],
+   "parts": [
+    [
+     "a",
+     {
+      "progress": 0,
+      "remaining": null,
+      "status": "blocked",
+      "parts": {
+       "done": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "blocked": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T a"
+        ]
+       }
+      }
+     }
+    ],
+    [
+     null,
+     {
+      "progress": 0,
+      "remaining": null,
+      "status": "blocked",
+      "parts": {
+       "done": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "blocked": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T a"
+        ]
+       }
+      }
+     }
+    ]
+   ],
+   "prioritized": []
+  },
+  {
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 60000,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": null,
+     "title": "T b",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      2
+     ],
+     "timeShare": 0.5,
+     "remaining": null,
+     "mode": "parallel",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    }
+   ],
+   "history": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 60000,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": [
+      {
+       "parent": null,
+       "title": "T a",
+       "description": "",
+       "status": "active",
+       "progress": 0.3333333333333333,
+       "done": [
+        1,
+        3
+       ],
+       "weight": 1,
+       "note": "",
+       "details": "",
+       "priority": null,
+       "at": 10,
+       "previousProgress": null
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "parent": null,
+     "title": "T b",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      2
+     ],
+     "timeShare": 0.5,
+     "remaining": null,
+     "mode": "parallel",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": [
+      {
+       "parent": null,
+       "title": "T b",
+       "description": "",
+       "status": "pending",
+       "progress": 0,
+       "done": [
+        0,
+        2
+       ],
+       "weight": 0.5,
+       "note": "",
+       "details": "",
+       "priority": null,
+       "at": 10,
+       "previousProgress": null
+      }
+     ]
+    }
+   ],
+   "parts": [
+    [
+     "a",
+     {
+      "progress": 0.3333333333333333,
+      "remaining": 60000,
+      "status": "active",
+      "parts": {
+       "done": {
+        "fraction": 0.3333333333333333,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0.6666666666666667,
+        "leaves": 1,
+        "titles": [
+         "T a"
+        ]
+       },
+       "pending": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ],
+    [
+     "b",
+     {
+      "progress": 0,
+      "remaining": null,
+      "status": "pending",
+      "parts": {
+       "done": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T b"
+        ]
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ],
+    [
+     null,
+     {
+      "progress": 0.2222222222222222,
+      "remaining": null,
+      "status": "active",
+      "parts": {
+       "done": {
+        "fraction": 0.2222222222222222,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0.44444444444444453,
+        "leaves": 1,
+        "titles": [
+         "T a"
+        ]
+       },
+       "pending": {
+        "fraction": 0.3333333333333333,
+        "leaves": 1,
+        "titles": [
+         "T b"
+        ]
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ]
+   ],
+   "prioritized": [
+    {
+     "tree": "t",
+     "task": "b",
+     "title": "T b",
+     "priority": "P0",
+     "status": "pending"
+    }
+   ]
+  },
+  {
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      2,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "half",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "history": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": [
+      {
+       "parent": null,
+       "title": "T a",
+       "description": "",
+       "status": "active",
+       "progress": 0.3333333333333333,
+       "done": [
+        0,
+        1
+       ],
+       "weight": 1,
+       "note": "",
+       "details": "",
+       "priority": null,
+       "at": 200,
+       "previousProgress": 0.16666666666666666
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      2,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "half",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": [
+      {
+       "parent": "a",
+       "title": "T b",
+       "description": "",
+       "status": "active",
+       "progress": 0.5,
+       "done": [
+        2,
+        4
+       ],
+       "weight": 2,
+       "note": "half",
+       "details": "",
+       "priority": null,
+       "at": 200,
+       "previousProgress": 0.25
+      }
+     ]
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "parts": [
+    [
+     "b",
+     {
+      "progress": 0.5,
+      "remaining": null,
+      "status": "active",
+      "parts": {
+       "done": {
+        "fraction": 0.5,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0.5,
+        "leaves": 1,
+        "titles": [
+         "T b"
+        ]
+       },
+       "pending": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ],
+    [
+     "c",
+     {
+      "progress": 0,
+      "remaining": null,
+      "status": "pending",
+      "parts": {
+       "done": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T c"
+        ]
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ],
+    [
+     "a",
+     {
+      "progress": 0.3333333333333333,
+      "remaining": null,
+      "status": "active",
+      "parts": {
+       "done": {
+        "fraction": 0.3333333333333333,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0.33333333333333337,
+        "leaves": 1,
+        "titles": [
+         "T b"
+        ]
+       },
+       "pending": {
+        "fraction": 0.33333333333333337,
+        "leaves": 1,
+        "titles": [
+         "T c"
+        ]
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ],
+    [
+     "d",
+     {
+      "progress": 1,
+      "remaining": 0,
+      "status": "done",
+      "parts": {
+       "done": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T d"
+        ]
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ],
+    [
+     null,
+     {
+      "progress": 0.6666666666666666,
+      "remaining": null,
+      "status": "active",
+      "parts": {
+       "done": {
+        "fraction": 0.6666666666666666,
+        "leaves": 1,
+        "titles": [
+         "T d"
+        ]
+       },
+       "active": {
+        "fraction": 0.16666666666666669,
+        "leaves": 1,
+        "titles": [
+         "T b"
+        ]
+       },
+       "pending": {
+        "fraction": 0.16666666666666669,
+        "leaves": 1,
+        "titles": [
+         "T c"
+        ]
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ]
+   ],
+   "prioritized": [
+    {
+     "tree": "t",
+     "task": "b",
+     "title": "T b",
+     "priority": "P0",
+     "status": "active"
+    },
+    {
+     "tree": "t",
+     "task": "c",
+     "title": "T c",
+     "priority": "P2",
+     "status": "pending"
+    }
+   ]
+  },
+  {
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "retired",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "drop",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "retired",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "retired",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "history": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "retired",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "drop",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": [
+      {
+       "parent": null,
+       "title": "T a",
+       "description": "",
+       "status": "retired",
+       "progress": 0,
+       "done": [
+        0,
+        1
+       ],
+       "weight": 1,
+       "note": "drop",
+       "details": "",
+       "priority": null,
+       "at": 200,
+       "previousProgress": 0.16666666666666666
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "retired",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": [
+      {
+       "parent": "a",
+       "title": "T b",
+       "description": "",
+       "status": "retired",
+       "progress": 0.25,
+       "done": [
+        1,
+        4
+       ],
+       "weight": 2,
+       "note": "",
+       "details": "",
+       "priority": null,
+       "at": 200,
+       "previousProgress": 0.25
+      }
+     ]
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "retired",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": [
+      {
+       "parent": "a",
+       "title": "T c",
+       "description": "",
+       "status": "retired",
+       "progress": 0,
+       "done": [
+        0,
+        1
+       ],
+       "weight": 1,
+       "note": "",
+       "details": "",
+       "priority": null,
+       "at": 200,
+       "previousProgress": 0
+      }
+     ]
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "parts": [
+    [
+     "d",
+     {
+      "progress": 1,
+      "remaining": 0,
+      "status": "done",
+      "parts": {
+       "done": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T d"
+        ]
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ],
+    [
+     null,
+     {
+      "progress": 1,
+      "remaining": 0,
+      "status": "done",
+      "parts": {
+       "done": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T d"
+        ]
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ]
+   ],
+   "prioritized": []
+  },
+  {
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "spaced",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "evidence",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "history": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "spaced",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "evidence",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": [
+      {
+       "parent": "a",
+       "title": "spaced",
+       "description": "",
+       "status": "active",
+       "progress": 0.25,
+       "done": [
+        1,
+        4
+       ],
+       "weight": 2,
+       "note": "",
+       "details": "evidence",
+       "priority": null,
+       "at": 200,
+       "previousProgress": 0.25
+      }
+     ]
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "parts": [
+    [
+     "b",
+     {
+      "progress": 0.25,
+      "remaining": null,
+      "status": "active",
+      "parts": {
+       "done": {
+        "fraction": 0.25,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0.75,
+        "leaves": 1,
+        "titles": [
+         "spaced"
+        ]
+       },
+       "pending": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ],
+    [
+     "c",
+     {
+      "progress": 0,
+      "remaining": null,
+      "status": "pending",
+      "parts": {
+       "done": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T c"
+        ]
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ],
+    [
+     "a",
+     {
+      "progress": 0.16666666666666666,
+      "remaining": null,
+      "status": "active",
+      "parts": {
+       "done": {
+        "fraction": 0.16666666666666666,
+        "leaves": 0,
+        "titles": []
+       },
+       "active": {
+        "fraction": 0.5000000000000001,
+        "leaves": 1,
+        "titles": [
+         "spaced"
+        ]
+       },
+       "pending": {
+        "fraction": 0.33333333333333337,
+        "leaves": 1,
+        "titles": [
+         "T c"
+        ]
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ],
+    [
+     "d",
+     {
+      "progress": 1,
+      "remaining": 0,
+      "status": "done",
+      "parts": {
+       "done": {
+        "fraction": 1,
+        "leaves": 1,
+        "titles": [
+         "T d"
+        ]
+       },
+       "active": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "pending": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ],
+    [
+     null,
+     {
+      "progress": 0.5833333333333334,
+      "remaining": null,
+      "status": "active",
+      "parts": {
+       "done": {
+        "fraction": 0.5833333333333334,
+        "leaves": 1,
+        "titles": [
+         "T d"
+        ]
+       },
+       "active": {
+        "fraction": 0.24999999999999997,
+        "leaves": 1,
+        "titles": [
+         "spaced"
+        ]
+       },
+       "pending": {
+        "fraction": 0.16666666666666663,
+        "leaves": 1,
+        "titles": [
+         "T c"
+        ]
+       },
+       "blocked": {
+        "fraction": 0,
+        "leaves": 0,
+        "titles": []
+       }
+      }
+     }
+    ]
+   ],
+   "prioritized": [
+    {
+     "tree": "t",
+     "task": "b",
+     "title": "spaced",
+     "priority": "P0",
+     "status": "active"
+    },
+    {
+     "tree": "t",
+     "task": "c",
+     "title": "T c",
+     "priority": "P2",
+     "status": "pending"
+    }
+   ]
+  }
+ ],
+ "receipt": [
+  {
+   "tree": {
+    "id": "tree-1",
+    "title": "Tree",
+    "description": "",
+    "tasks": [],
+    "createdAt": 1
+   },
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a"
+    }
+   ],
+   "at": 10,
+   "receipt": {
+    "ok": {
+     "version": 1,
+     "tree": "tree-1",
+     "title": "Tree",
+     "branch": null,
+     "at": 10,
+     "previousAt": null,
+     "before": 0,
+     "after": 0,
+     "total": 1,
+     "tasks": [
+      {
+       "id": "a",
+       "title": "T a",
+       "note": "",
+       "status": "pending",
+       "before": 0,
+       "after": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tree": {
+    "id": "tree-1",
+    "title": "Tree",
+    "description": "",
+    "tasks": [],
+    "createdAt": 1
+   },
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "blocked",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "waiting",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "status": "blocked",
+     "note": "waiting"
+    }
+   ],
+   "at": 10,
+   "receipt": {
+    "ok": {
+     "version": 1,
+     "tree": "tree-1",
+     "title": "Tree",
+     "branch": null,
+     "at": 10,
+     "previousAt": null,
+     "before": 0,
+     "after": 0,
+     "total": 1,
+     "tasks": [
+      {
+       "id": "a",
+       "title": "T a",
+       "note": "waiting",
+       "status": "blocked",
+       "before": 0,
+       "after": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tree": {
+    "id": "tree-1",
+    "title": "Tree",
+    "description": "",
+    "tasks": [],
+    "createdAt": 1
+   },
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "blocked",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "status": "blocked"
+    }
+   ],
+   "at": 10,
+   "receipt": {
+    "ok": {
+     "version": 1,
+     "tree": "tree-1",
+     "title": "Tree",
+     "branch": null,
+     "at": 10,
+     "previousAt": null,
+     "before": 0,
+     "after": 0,
+     "total": 1,
+     "tasks": [
+      {
+       "id": "a",
+       "title": "T a",
+       "note": "",
+       "status": "blocked",
+       "before": 0,
+       "after": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tree": {
+    "id": "tree-1",
+    "title": "Tree",
+    "description": "",
+    "tasks": [],
+    "createdAt": 1
+   },
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 60000,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": null,
+     "title": "T b",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      2
+     ],
+     "timeShare": 0.5,
+     "remaining": null,
+     "mode": "parallel",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 10,
+     "updatedAt": 10,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "a",
+     "title": "T a",
+     "done": [
+      1,
+      3
+     ],
+     "remaining": 60000
+    },
+    {
+     "id": "b",
+     "title": "T b",
+     "done": [
+      0,
+      2
+     ],
+     "timeShare": 0.5,
+     "mode": "parallel"
+    }
+   ],
+   "at": 10,
+   "receipt": {
+    "ok": {
+     "version": 1,
+     "tree": "tree-1",
+     "title": "Tree",
+     "branch": null,
+     "at": 10,
+     "previousAt": null,
+     "before": 0,
+     "after": 0.2222222222222222,
+     "total": 2,
+     "tasks": [
+      {
+       "id": "a",
+       "title": "T a",
+       "note": "",
+       "status": "active",
+       "before": 0,
+       "after": 0.3333333333333333
+      },
+      {
+       "id": "b",
+       "title": "T b",
+       "note": "",
+       "status": "pending",
+       "before": 0,
+       "after": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tree": {
+    "id": "tree-1",
+    "title": "Tree",
+    "description": "",
+    "tasks": [
+     {
+      "id": "a",
+      "parent": null,
+      "title": "T a",
+      "description": "",
+      "status": "active",
+      "done": [
+       0,
+       1
+      ],
+      "timeShare": 1,
+      "remaining": null,
+      "mode": "serial",
+      "note": "",
+      "details": "",
+      "priority": null,
+      "createdAt": 100,
+      "updatedAt": 100,
+      "history": []
+     },
+     {
+      "id": "b",
+      "parent": "a",
+      "title": "T b",
+      "description": "",
+      "status": "active",
+      "done": [
+       1,
+       4
+      ],
+      "timeShare": 2,
+      "remaining": null,
+      "mode": "serial",
+      "note": "",
+      "details": "",
+      "priority": null,
+      "createdAt": 100,
+      "updatedAt": 100,
+      "history": []
+     },
+     {
+      "id": "c",
+      "parent": "a",
+      "title": "T c",
+      "description": "",
+      "status": "pending",
+      "done": [
+       0,
+       1
+      ],
+      "timeShare": 1,
+      "remaining": null,
+      "mode": "serial",
+      "note": "",
+      "details": "",
+      "priority": null,
+      "createdAt": 100,
+      "updatedAt": 100,
+      "history": []
+     },
+     {
+      "id": "d",
+      "parent": null,
+      "title": "T d",
+      "description": "",
+      "status": "done",
+      "done": [
+       3,
+       3
+      ],
+      "timeShare": 1,
+      "remaining": 0,
+      "mode": "serial",
+      "note": "",
+      "details": "",
+      "priority": null,
+      "createdAt": 100,
+      "updatedAt": 100,
+      "history": []
+     }
+    ],
+    "createdAt": 1
+   },
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "active",
+     "done": [
+      2,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "half",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "b",
+     "done": [
+      2,
+      4
+     ],
+     "note": "half"
+    }
+   ],
+   "at": 200,
+   "receipt": {
+    "ok": {
+     "version": 1,
+     "tree": "tree-1",
+     "title": "Tree",
+     "branch": "T a",
+     "at": 200,
+     "previousAt": null,
+     "before": 0.5833333333333334,
+     "after": 0.6666666666666666,
+     "total": 1,
+     "tasks": [
+      {
+       "id": "b",
+       "title": "T b",
+       "note": "half",
+       "status": "active",
+       "before": 0.25,
+       "after": 0.5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tree": {
+    "id": "tree-1",
+    "title": "Tree",
+    "description": "",
+    "tasks": [
+     {
+      "id": "a",
+      "parent": null,
+      "title": "T a",
+      "description": "",
+      "status": "active",
+      "done": [
+       0,
+       1
+      ],
+      "timeShare": 1,
+      "remaining": null,
+      "mode": "serial",
+      "note": "",
+      "details": "",
+      "priority": null,
+      "createdAt": 100,
+      "updatedAt": 100,
+      "history": []
+     },
+     {
+      "id": "b",
+      "parent": "a",
+      "title": "T b",
+      "description": "",
+      "status": "active",
+      "done": [
+       1,
+       4
+      ],
+      "timeShare": 2,
+      "remaining": null,
+      "mode": "serial",
+      "note": "",
+      "details": "",
+      "priority": null,
+      "createdAt": 100,
+      "updatedAt": 100,
+      "history": []
+     },
+     {
+      "id": "c",
+      "parent": "a",
+      "title": "T c",
+      "description": "",
+      "status": "pending",
+      "done": [
+       0,
+       1
+      ],
+      "timeShare": 1,
+      "remaining": null,
+      "mode": "serial",
+      "note": "",
+      "details": "",
+      "priority": null,
+      "createdAt": 100,
+      "updatedAt": 100,
+      "history": []
+     },
+     {
+      "id": "d",
+      "parent": null,
+      "title": "T d",
+      "description": "",
+      "status": "done",
+      "done": [
+       3,
+       3
+      ],
+      "timeShare": 1,
+      "remaining": 0,
+      "mode": "serial",
+      "note": "",
+      "details": "",
+      "priority": null,
+      "createdAt": 100,
+      "updatedAt": 100,
+      "history": []
+     }
+    ],
+    "createdAt": 1
+   },
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "retired",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "drop",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "T b",
+     "description": "",
+     "status": "retired",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "retired",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "a",
+     "status": "retired",
+     "subtree": true,
+     "note": "drop"
+    }
+   ],
+   "at": 200,
+   "receipt": {
+    "ok": {
+     "version": 1,
+     "tree": "tree-1",
+     "title": "Tree",
+     "branch": null,
+     "at": 200,
+     "previousAt": null,
+     "before": 0.5833333333333334,
+     "after": 1,
+     "total": 3,
+     "tasks": [
+      {
+       "id": "a",
+       "title": "T a",
+       "note": "drop",
+       "status": "retired",
+       "before": 0.16666666666666666,
+       "after": 0
+      },
+      {
+       "id": "b",
+       "title": "T b",
+       "note": "",
+       "status": "retired",
+       "before": 0.25,
+       "after": 0.25
+      },
+      {
+       "id": "c",
+       "title": "T c",
+       "note": "",
+       "status": "retired",
+       "before": 0,
+       "after": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tree": {
+    "id": "tree-1",
+    "title": "Tree",
+    "description": "",
+    "tasks": [
+     {
+      "id": "a",
+      "parent": null,
+      "title": "T a",
+      "description": "",
+      "status": "active",
+      "done": [
+       0,
+       1
+      ],
+      "timeShare": 1,
+      "remaining": null,
+      "mode": "serial",
+      "note": "",
+      "details": "",
+      "priority": null,
+      "createdAt": 100,
+      "updatedAt": 100,
+      "history": []
+     },
+     {
+      "id": "b",
+      "parent": "a",
+      "title": "T b",
+      "description": "",
+      "status": "active",
+      "done": [
+       1,
+       4
+      ],
+      "timeShare": 2,
+      "remaining": null,
+      "mode": "serial",
+      "note": "",
+      "details": "",
+      "priority": null,
+      "createdAt": 100,
+      "updatedAt": 100,
+      "history": []
+     },
+     {
+      "id": "c",
+      "parent": "a",
+      "title": "T c",
+      "description": "",
+      "status": "pending",
+      "done": [
+       0,
+       1
+      ],
+      "timeShare": 1,
+      "remaining": null,
+      "mode": "serial",
+      "note": "",
+      "details": "",
+      "priority": null,
+      "createdAt": 100,
+      "updatedAt": 100,
+      "history": []
+     },
+     {
+      "id": "d",
+      "parent": null,
+      "title": "T d",
+      "description": "",
+      "status": "done",
+      "done": [
+       3,
+       3
+      ],
+      "timeShare": 1,
+      "remaining": 0,
+      "mode": "serial",
+      "note": "",
+      "details": "",
+      "priority": null,
+      "createdAt": 100,
+      "updatedAt": 100,
+      "history": []
+     }
+    ],
+    "createdAt": 1
+   },
+   "tasks": [
+    {
+     "id": "a",
+     "parent": null,
+     "title": "T a",
+     "description": "",
+     "status": "active",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "b",
+     "parent": "a",
+     "title": "spaced",
+     "description": "",
+     "status": "active",
+     "done": [
+      1,
+      4
+     ],
+     "timeShare": 2,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "evidence",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 200,
+     "history": []
+    },
+    {
+     "id": "c",
+     "parent": "a",
+     "title": "T c",
+     "description": "",
+     "status": "pending",
+     "done": [
+      0,
+      1
+     ],
+     "timeShare": 1,
+     "remaining": null,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    },
+    {
+     "id": "d",
+     "parent": null,
+     "title": "T d",
+     "description": "",
+     "status": "done",
+     "done": [
+      3,
+      3
+     ],
+     "timeShare": 1,
+     "remaining": 0,
+     "mode": "serial",
+     "note": "",
+     "details": "",
+     "priority": null,
+     "createdAt": 100,
+     "updatedAt": 100,
+     "history": []
+    }
+   ],
+   "patches": [
+    {
+     "id": "b",
+     "title": "  spaced  ",
+     "details": "evidence"
+    }
+   ],
+   "at": 200,
+   "receipt": {
+    "ok": {
+     "version": 1,
+     "tree": "tree-1",
+     "title": "Tree",
+     "branch": "T a",
+     "at": 200,
+     "previousAt": null,
+     "before": 0.5833333333333334,
+     "after": 0.5833333333333334,
+     "total": 1,
+     "tasks": [
+      {
+       "id": "b",
+       "title": "spaced",
+       "note": "",
+       "status": "active",
+       "before": 0.25,
+       "after": 0.25
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "checkpoint": [
+  {
+   "text": "{\n  \"format\": \"dsh-timeline-tree\",\n  \"version\": 1,\n  \"title\": \"Restore saved plans\",\n  \"description\": \"Complete the interrupted recovery checks.\",\n  \"elapsedMs\": 120000,\n  \"metadata\": {\n    \"plugin\": \"@magolor/dsh-timeline\",\n    \"pluginVersion\": \"0.3.6\",\n    \"exportedAt\": \"2026-10-30T12:04:00.000Z\",\n    \"sourceSessionId\": \"session-example\",\n    \"sourceTreeId\": \"tree-example\",\n    \"treeCreatedAt\": \"2026-10-30T12:00:00.000Z\",\n    \"lastTaskUpdatedAt\": \"2026-10-30T12:02:00.000Z\"\n  },\n  \"tasks\": [\n    { \"id\": \"recovery\", \"title\": \"Recover saved work\", \"priority\": \"P1\" },\n    {\n      \"id\": \"read\",\n      \"parent\": \"recovery\",\n      \"title\": \"Read saved plans\",\n      \"status\": \"done\",\n      \"done\": [3, 3],\n      \"weight\": 0.25,\n      \"note\": \"Saved plans load correctly.\"\n    },\n    {\n      \"id\": \"verify\",\n      \"parent\": \"recovery\",\n      \"title\": \"Verify interrupted saves\",\n      \"status\": \"active\",\n      \"done\": [2, 5],\n      \"weight\": 1.75,\n      \"priority\": \"P0\",\n      \"note\": \"Recovery after restart still needs a check.\",\n      \"details\": \"The saved plan reopens. Verify the last interrupted write before release.\"\n    },\n    {\n      \"id\": \"access\",\n      \"title\": \"Confirm release access\",\n      \"status\": \"blocked\",\n      \"note\": \"Waiting for repository access.\"\n    },\n    {\n      \"id\": \"docs\",\n      \"title\": \"Document installation\",\n      \"status\": \"paused\",\n      \"note\": \"Deferred by the user.\"\n    }\n  ],\n  \"discussions\": [\n    {\n      \"task\": \"verify\",\n      \"text\": \"Check the interrupted write.\",\n      \"createdAt\": 1793352000000,\n      \"reply\": { \"text\": \"The restart check is still open.\", \"createdAt\": 1793352060000 }\n    }\n  ]\n}\n",
+   "json": {
+    "format": "dsh-timeline-tree",
+    "version": 1,
+    "title": "Restore saved plans",
+    "description": "Complete the interrupted recovery checks.",
+    "elapsedMs": 120000,
+    "tasks": [
+     {
+      "id": "recovery",
+      "title": "Recover saved work",
+      "priority": "P1"
+     },
+     {
+      "id": "read",
+      "title": "Read saved plans",
+      "parent": "recovery",
+      "status": "done",
+      "done": [
+       3,
+       3
+      ],
+      "weight": 0.25,
+      "note": "Saved plans load correctly."
+     },
+     {
+      "id": "verify",
+      "title": "Verify interrupted saves",
+      "parent": "recovery",
+      "status": "active",
+      "done": [
+       2,
+       5
+      ],
+      "weight": 1.75,
+      "note": "Recovery after restart still needs a check.",
+      "details": "The saved plan reopens. Verify the last interrupted write before release.",
+      "priority": "P0"
+     },
+     {
+      "id": "access",
+      "title": "Confirm release access",
+      "status": "blocked",
+      "note": "Waiting for repository access."
+     },
+     {
+      "id": "docs",
+      "title": "Document installation",
+      "status": "paused",
+      "note": "Deferred by the user."
+     }
+    ],
+    "discussions": [
+     {
+      "task": "verify",
+      "text": "Check the interrupted write.",
+      "createdAt": 1793352000000,
+      "reply": {
+       "text": "The restart check is still open.",
+       "createdAt": 1793352060000
+      }
+     }
+    ]
+   },
+   "string": "{\n  \"format\": \"dsh-timeline-tree\",\n  \"version\": 1,\n  \"title\": \"Restore saved plans\",\n  \"description\": \"Complete the interrupted recovery checks.\",\n  \"elapsedMs\": 120000,\n  \"tasks\": [\n    {\n      \"id\": \"recovery\",\n      \"title\": \"Recover saved work\",\n      \"priority\": \"P1\"\n    },\n    {\n      \"id\": \"read\",\n      \"title\": \"Read saved plans\",\n      \"parent\": \"recovery\",\n      \"status\": \"done\",\n      \"done\": [\n        3,\n        3\n      ],\n      \"weight\": 0.25,\n      \"note\": \"Saved plans load correctly.\"\n    },\n    {\n      \"id\": \"verify\",\n      \"title\": \"Verify interrupted saves\",\n      \"parent\": \"recovery\",\n      \"status\": \"active\",\n      \"done\": [\n        2,\n        5\n      ],\n      \"weight\": 1.75,\n      \"note\": \"Recovery after restart still needs a check.\",\n      \"details\": \"The saved plan reopens. Verify the last interrupted write before release.\",\n      \"priority\": \"P0\"\n    },\n    {\n      \"id\": \"access\",\n      \"title\": \"Confirm release access\",\n      \"status\": \"blocked\",\n      \"note\": \"Waiting for repository access.\"\n    },\n    {\n      \"id\": \"docs\",\n      \"title\": \"Document installation\",\n      \"status\": \"paused\",\n      \"note\": \"Deferred by the user.\"\n    }\n  ],\n  \"discussions\": [\n    {\n      \"task\": \"verify\",\n      \"text\": \"Check the interrupted write.\",\n      \"createdAt\": 1793352000000,\n      \"reply\": {\n        \"text\": \"The restart check is still open.\",\n        \"createdAt\": 1793352060000\n      }\n    }\n  ],\n  \"metadata\": {\n    \"plugin\": \"@magolor/dsh-timeline\",\n    \"pluginVersion\": \"0.3.6\",\n    \"exportedAt\": \"2026-10-30T12:04:00.000Z\",\n    \"sourceSessionId\": \"session-example\",\n    \"sourceTreeId\": \"tree-example\",\n    \"treeCreatedAt\": \"2026-10-30T12:00:00.000Z\",\n    \"lastTaskUpdatedAt\": \"2026-10-30T12:02:00.000Z\"\n  }\n}\n",
+   "restored": {
+    "tree": {
+     "id": "tree-restored",
+     "title": "Restore saved plans",
+     "description": "Complete the interrupted recovery checks.",
+     "tasks": [
+      {
+       "id": "recovery",
+       "parent": null,
+       "title": "Recover saved work",
+       "description": "",
+       "status": "paused",
+       "done": [
+        0,
+        1
+       ],
+       "timeShare": 1,
+       "remaining": null,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": "P1",
+       "createdAt": 1000000,
+       "updatedAt": 1000000,
+       "history": [
+        {
+         "parent": null,
+         "title": "Recover saved work",
+         "description": "",
+         "status": "paused",
+         "progress": 0.4750000000000001,
+         "done": [
+          0,
+          1
+         ],
+         "weight": 1,
+         "note": "",
+         "details": "",
+         "priority": "P1",
+         "at": 1000000,
+         "previousProgress": 0.4750000000000001
+        }
+       ]
+      },
+      {
+       "id": "read",
+       "parent": "recovery",
+       "title": "Read saved plans",
+       "description": "",
+       "status": "done",
+       "done": [
+        3,
+        3
+       ],
+       "timeShare": 0.25,
+       "remaining": 0,
+       "mode": "serial",
+       "note": "Saved plans load correctly.",
+       "details": "",
+       "priority": null,
+       "createdAt": 1000000,
+       "updatedAt": 1000000,
+       "history": []
+      },
+      {
+       "id": "verify",
+       "parent": "recovery",
+       "title": "Verify interrupted saves",
+       "description": "",
+       "status": "paused",
+       "done": [
+        2,
+        5
+       ],
+       "timeShare": 1.75,
+       "remaining": null,
+       "mode": "serial",
+       "note": "Recovery after restart still needs a check.",
+       "details": "The saved plan reopens. Verify the last interrupted write before release.",
+       "priority": "P0",
+       "createdAt": 1000000,
+       "updatedAt": 1000000,
+       "history": [
+        {
+         "parent": "recovery",
+         "title": "Verify interrupted saves",
+         "description": "",
+         "status": "paused",
+         "progress": 0.4,
+         "done": [
+          2,
+          5
+         ],
+         "weight": 1.75,
+         "note": "Recovery after restart still needs a check.",
+         "details": "",
+         "priority": "P0",
+         "at": 1000000,
+         "previousProgress": 0.4
+        }
+       ]
+      },
+      {
+       "id": "access",
+       "parent": null,
+       "title": "Confirm release access",
+       "description": "",
+       "status": "blocked",
+       "done": [
+        0,
+        1
+       ],
+       "timeShare": 1,
+       "remaining": null,
+       "mode": "serial",
+       "note": "Waiting for repository access.",
+       "details": "",
+       "priority": null,
+       "createdAt": 1000000,
+       "updatedAt": 1000000,
+       "history": []
+      },
+      {
+       "id": "docs",
+       "parent": null,
+       "title": "Document installation",
+       "description": "",
+       "status": "paused",
+       "done": [
+        0,
+        1
+       ],
+       "timeShare": 1,
+       "remaining": null,
+       "mode": "serial",
+       "note": "Deferred by the user.",
+       "details": "",
+       "priority": null,
+       "createdAt": 1000000,
+       "updatedAt": 1000000,
+       "history": []
+      }
+     ],
+     "createdAt": 880000
+    },
+    "resume": [
+     "verify"
+    ],
+    "notes": [
+     {
+      "target": {
+       "kind": "task",
+       "tree": "tree-restored",
+       "task": "verify"
+      },
+      "text": "Check the interrupted write.",
+      "createdAt": 1793352000000,
+      "reply": {
+       "text": "The restart check is still open.",
+       "createdAt": 1793352060000
+      }
+     }
+    ]
+   }
+  },
+  {
+   "text": "{",
+   "err": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+  },
+  {
+   "text": "[]",
+   "err": "Invalid Timeline checkpoint: Invalid input: expected object, received array"
+  },
+  {
+   "text": "{\"format\":\"dsh-timeline-tree\",\"version\":2,\"title\":\"x\",\"tasks\":[]}",
+   "err": "Invalid Timeline checkpoint (version): Invalid input: expected 1"
+  },
+  {
+   "text": "{\"format\":\"dsh-timeline-tree\",\"version\":1,\"title\":\" \",\"tasks\":[]}",
+   "err": "Invalid Timeline checkpoint (title): Too small: expected string to have >=1 characters"
+  },
+  {
+   "text": "{\"format\":\"dsh-timeline-tree\",\"version\":1,\"title\":\"x\",\"tasks\":[{\"id\":\"a\"}]}",
+   "err": "Invalid Timeline checkpoint (tasks.0.title): Invalid input: expected string, received undefined"
+  },
+  {
+   "text": "{\"format\":\"dsh-timeline-tree\",\"version\":1,\"title\":\"x\",\"tasks\":[{\"id\":\"a\",\"title\":\"A\",\"extra\":1}]}",
+   "err": "Invalid Timeline checkpoint (tasks.0): Unrecognized key: \"extra\""
+  },
+  {
+   "text": "{\"format\":\"dsh-timeline-tree\",\"version\":1,\"title\":\"x\",\"tasks\":[{\"id\":\"a\",\"title\":\"A\",\"status\":\"active\",\"done\":[1,2]}],\"discussions\":[{\"task\":\"zz\",\"text\":\"hi\"}]}",
+   "err": "Timeline checkpoint discussion refers to an unknown task"
+  },
+  {
+   "text": "{\"format\":\"dsh-timeline-tree\",\"version\":1,\"title\":\"x\",\"elapsedMs\":5000,\"tasks\":[{\"id\":\"a\",\"title\":\"A\",\"status\":\"active\",\"done\":[1,2],\"weight\":2,\"priority\":\"P1\"},{\"id\":\"b\",\"title\":\"B\",\"parent\":\"a\"}],\"discussions\":[{\"text\":\"hi\",\"createdAt\":5,\"reply\":{\"text\":\"ok\"}}]}",
+   "err": "Group a derives progress and status from children. Keep the group; retry with state changes only on its leaves."
+  },
+  {
+   "text": "{\"format\":\"dsh-timeline-tree\",\"version\":1,\"title\":\"x\",\"tasks\":[{\"id\":\"a\",\"title\":\"A\",\"parent\":\"a\"}]}",
+   "err": "Task tree contains a cycle"
+  }
+ ],
+ "summary": [
+  {
+   "text": "{\"progress\":[\"Done the thing\"],\"uncertainties\":[],\"userActions\":[]}",
+   "language": null,
+   "ok": {
+    "progress": [
+     "Done the thing"
+    ],
+    "uncertainties": [],
+    "userActions": []
+   }
+  },
+  {
+   "text": "```json\n{\"progress\":[\"a\"],\"uncertainties\":[],\"userActions\":[]}\n```",
+   "language": "en",
+   "ok": {
+    "progress": [
+     "a"
+    ],
+    "uncertainties": [],
+    "userActions": []
+   }
+  },
+  {
+   "text": "{\"progress\":[],\"uncertainties\":[],\"userActions\":[]}",
+   "language": null,
+   "issues": "progress: Too small: expected array to have >=1 items"
+  },
+  {
+   "text": "{\"progress\":[\"x\\ny\"],\"uncertainties\":[],\"userActions\":[],\"z\":1}",
+   "language": null,
+   "issues": "progress.0: Use plain text without newlines or code\n: Unrecognized key: \"z\""
+  },
+  {
+   "text": "{\"progress\":[\"漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢\"],\"uncertainties\":[],\"userActions\":[]}",
+   "language": null,
+   "issues": "progress.0: Use at most 160 characters for Chinese or Japanese"
+  },
+  {
+   "text": "{\"progress\":[\"漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢\"],\"uncertainties\":[],\"userActions\":[]}",
+   "language": "ja",
+   "issues": "progress.0: Too big: expected string to have <=160 characters"
+  },
+  {
+   "text": "{\"progress\":[\"  ok  \", \"`code`\"],\"uncertainties\":[\"a\",\"b\",\"c\"]}",
+   "language": null,
+   "issues": "progress.1: Use plain text without newlines or code\nuncertainties: Too big: expected array to have <=2 items\nuserActions: Invalid input: expected array, received undefined"
+  }
+ ],
+ "edit": [
+  {
+   "input": {
+    "action": "import",
+    "sessionId": "s",
+    "id": "i",
+    "content": "{}"
+   },
+   "ok": {
+    "action": "import",
+    "sessionId": "s",
+    "id": "i",
+    "content": "{}",
+    "copy": false,
+    "continue": false
+   },
+   "err": null
+  },
+  {
+   "input": {
+    "action": "import",
+    "sessionId": "s",
+    "id": "i",
+    "content": "{}",
+    "copy": true,
+    "continue": "yes"
+   },
+   "ok": null,
+   "err": "[\n  {\n    \"expected\": \"boolean\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"continue\"\n    ],\n    \"message\": \"Invalid input: expected boolean, received string\"\n  }\n]"
+  },
+  {
+   "input": {
+    "action": "remove",
+    "sessionId": "s",
+    "tree": "tree-1",
+    "draft": true
+   },
+   "ok": {
+    "action": "remove",
+    "sessionId": "s",
+    "tree": "tree-1",
+    "draft": true
+   },
+   "err": null
+  },
+  {
+   "input": {
+    "action": "control",
+    "sessionId": "s",
+    "target": {
+     "kind": "task",
+     "tree": "t",
+     "task": "a"
+    },
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "intent": "pause",
+    "text": "stop"
+   },
+   "ok": {
+    "action": "control",
+    "sessionId": "s",
+    "target": {
+     "kind": "task",
+     "tree": "t",
+     "task": "a"
+    },
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "intent": "pause",
+    "text": "stop"
+   },
+   "err": null
+  },
+  {
+   "input": {
+    "action": "control",
+    "sessionId": "s",
+    "target": {
+     "kind": "report",
+     "report": "r"
+    },
+    "id": "x",
+    "intent": "halt",
+    "text": ""
+   },
+   "ok": null,
+   "err": "[\n  {\n    \"code\": \"invalid_union\",\n    \"errors\": [],\n    \"note\": \"No matching discriminator\",\n    \"discriminator\": \"kind\",\n    \"options\": [\n      \"tree\",\n      \"task\"\n    ],\n    \"path\": [\n      \"target\",\n      \"kind\"\n    ],\n    \"message\": \"Invalid discriminator value. Expected 'tree' | 'task'\"\n  },\n  {\n    \"code\": \"invalid_union\",\n    \"errors\": [\n      [\n        {\n          \"origin\": \"string\",\n          \"code\": \"invalid_format\",\n          \"format\": \"uuid\",\n          \"pattern\": \"/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/\",\n          \"path\": [],\n          \"message\": \"Invalid UUID\"\n        }\n      ],\n      [\n        {\n          \"origin\": \"string\",\n          \"code\": \"invalid_format\",\n          \"format\": \"regex\",\n          \"pattern\": \"/^note-[0-9a-f]{16}$/\",\n          \"path\": [],\n          \"message\": \"Invalid string: must match pattern /^note-[0-9a-f]{16}$/\"\n        }\n      ]\n    ],\n    \"path\": [\n      \"id\"\n    ],\n    \"message\": \"Invalid input\"\n  },\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"pause\",\n      \"resume\"\n    ],\n    \"path\": [\n      \"intent\"\n    ],\n    \"message\": \"Invalid option: expected one of \\\"pause\\\"|\\\"resume\\\"\"\n  },\n  {\n    \"origin\": \"string\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"text\"\n    ],\n    \"message\": \"Too small: expected string to have >=1 characters\"\n  }\n]"
+  },
+  {
+   "input": {
+    "action": "delivery",
+    "sessionId": "s",
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "delivery": "sent"
+   },
+   "ok": null,
+   "err": "[\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"accepted\",\n      \"unknown\"\n    ],\n    \"path\": [\n      \"delivery\"\n    ],\n    \"message\": \"Invalid option: expected one of \\\"accepted\\\"|\\\"unknown\\\"\"\n  }\n]"
+  },
+  {
+   "input": {
+    "action": "annotate",
+    "sessionId": "s",
+    "target": {
+     "kind": "report",
+     "report": "r"
+    },
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "text": "note"
+   },
+   "ok": {
+    "action": "annotate",
+    "sessionId": "s",
+    "target": {
+     "kind": "report",
+     "report": "r"
+    },
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "text": "note"
+   },
+   "err": null
+  },
+  {
+   "input": {
+    "action": "priority",
+    "sessionId": "s",
+    "tree": "t",
+    "task": "a",
+    "priority": null
+   },
+   "ok": {
+    "action": "priority",
+    "sessionId": "s",
+    "tree": "t",
+    "task": "a",
+    "priority": null
+   },
+   "err": null
+  },
+  {
+   "input": {
+    "action": "priority",
+    "sessionId": "s",
+    "tree": "t",
+    "task": "a",
+    "priority": "P7",
+    "extra": 1
+   },
+   "ok": null,
+   "err": "[\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"P0\",\n      \"P1\",\n      \"P2\",\n      \"P3\"\n    ],\n    \"path\": [\n      \"priority\"\n    ],\n    \"message\": \"Invalid option: expected one of \\\"P0\\\"|\\\"P1\\\"|\\\"P2\\\"|\\\"P3\\\"\"\n  },\n  {\n    \"code\": \"unrecognized_keys\",\n    \"keys\": [\n      \"extra\"\n    ],\n    \"path\": [],\n    \"message\": \"Unrecognized key: \\\"extra\\\"\"\n  }\n]"
+  },
+  {
+   "input": {
+    "action": "other"
+   },
+   "ok": null,
+   "err": "[\n  {\n    \"code\": \"invalid_union\",\n    \"errors\": [],\n    \"note\": \"No matching discriminator\",\n    \"discriminator\": \"action\",\n    \"options\": [\n      \"import\",\n      \"remove\",\n      \"control\",\n      \"delivery\",\n      \"annotate\",\n      \"priority\"\n    ],\n    \"path\": [\n      \"action\"\n    ],\n    \"message\": \"Invalid discriminator value. Expected 'import' | 'remove' | 'control' | 'delivery' | 'annotate' | 'priority'\"\n  }\n]"
+  },
+  {
+   "input": "text",
+   "ok": null,
+   "err": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"path\": [],\n    \"message\": \"Invalid input: expected object, received string\"\n  }\n]"
+  }
+ ],
+ "fold": [
+  {
+   "init": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [],
+    "view": {
+     "trees": [],
+     "annotations": [],
+     "activeTreeId": null,
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/tree",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "callId": "c1",
+    "tree": {
+     "id": "tree-1",
+     "title": "Tree",
+     "description": "",
+     "tasks": [
+      {
+       "id": "a",
+       "parent": null,
+       "title": "T a",
+       "description": "",
+       "status": "active",
+       "done": [
+        0,
+        1
+       ],
+       "timeShare": 1,
+       "remaining": null,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      },
+      {
+       "id": "b",
+       "parent": "a",
+       "title": "T b",
+       "description": "",
+       "status": "active",
+       "done": [
+        1,
+        4
+       ],
+       "timeShare": 2,
+       "remaining": null,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      },
+      {
+       "id": "c",
+       "parent": "a",
+       "title": "T c",
+       "description": "",
+       "status": "pending",
+       "done": [
+        0,
+        1
+       ],
+       "timeShare": 1,
+       "remaining": null,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      },
+      {
+       "id": "d",
+       "parent": null,
+       "title": "T d",
+       "description": "",
+       "status": "done",
+       "done": [
+        3,
+        3
+       ],
+       "timeShare": 1,
+       "remaining": 0,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      }
+     ],
+     "createdAt": 100
+    }
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Tree",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/tree",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "callId": "c1",
+    "tree": {
+     "id": "tree-1",
+     "title": "Again",
+     "description": "",
+     "tasks": [
+      {
+       "id": "a",
+       "parent": null,
+       "title": "T a",
+       "description": "",
+       "status": "active",
+       "done": [
+        0,
+        1
+       ],
+       "timeShare": 1,
+       "remaining": null,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      },
+      {
+       "id": "b",
+       "parent": "a",
+       "title": "T b",
+       "description": "",
+       "status": "active",
+       "done": [
+        1,
+        4
+       ],
+       "timeShare": 2,
+       "remaining": null,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      },
+      {
+       "id": "c",
+       "parent": "a",
+       "title": "T c",
+       "description": "",
+       "status": "pending",
+       "done": [
+        0,
+        1
+       ],
+       "timeShare": 1,
+       "remaining": null,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      },
+      {
+       "id": "d",
+       "parent": null,
+       "title": "T d",
+       "description": "",
+       "status": "done",
+       "done": [
+        3,
+        3
+       ],
+       "timeShare": 1,
+       "remaining": 0,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      }
+     ],
+     "createdAt": 100
+    }
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/tree",
+   "data": {
+    "version": 1,
+    "sessionId": "other",
+    "callId": "c9",
+    "tree": {
+     "id": "tree-1",
+     "title": "Tree",
+     "description": "",
+     "tasks": [
+      {
+       "id": "a",
+       "parent": null,
+       "title": "T a",
+       "description": "",
+       "status": "active",
+       "done": [
+        0,
+        1
+       ],
+       "timeShare": 1,
+       "remaining": null,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      },
+      {
+       "id": "b",
+       "parent": "a",
+       "title": "T b",
+       "description": "",
+       "status": "active",
+       "done": [
+        1,
+        4
+       ],
+       "timeShare": 2,
+       "remaining": null,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      },
+      {
+       "id": "c",
+       "parent": "a",
+       "title": "T c",
+       "description": "",
+       "status": "pending",
+       "done": [
+        0,
+        1
+       ],
+       "timeShare": 1,
+       "remaining": null,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      },
+      {
+       "id": "d",
+       "parent": null,
+       "title": "T d",
+       "description": "",
+       "status": "done",
+       "done": [
+        3,
+        3
+       ],
+       "timeShare": 1,
+       "remaining": 0,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      }
+     ],
+     "createdAt": 100
+    }
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/select",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "callId": "c2",
+    "treeId": "tree-1"
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/annotation",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "annotation": {
+     "id": "123e4567-e89b-42d3-a456-426614174000",
+     "target": {
+      "kind": "task",
+      "tree": "tree-1",
+      "task": "b"
+     },
+     "text": "Why?",
+     "createdAt": 200,
+     "reply": null
+    }
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174000",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "b"
+       },
+       "text": "Why?",
+       "createdAt": 200,
+       "reply": null
+      }
+     ],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/annotation",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "annotation": {
+     "id": "123e4567-e89b-42d3-a456-426614174000",
+     "target": {
+      "kind": "tree",
+      "tree": "tree-1"
+     },
+     "text": "Dup",
+     "createdAt": 201,
+     "reply": null
+    }
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174000",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "b"
+       },
+       "text": "Why?",
+       "createdAt": 200,
+       "reply": null
+      }
+     ],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/reply",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "id": "123e4567-e89b-42d3-a456-426614174000",
+    "text": "Because.",
+    "createdAt": 210
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174000",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "b"
+       },
+       "text": "Why?",
+       "createdAt": 200,
+       "reply": {
+        "text": "Because.",
+        "createdAt": 210
+       }
+      }
+     ],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/reply",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "id": "123e4567-e89b-42d3-a456-426614174000",
+    "text": "Other",
+    "createdAt": 211
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174000",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "b"
+       },
+       "text": "Why?",
+       "createdAt": 200,
+       "reply": {
+        "text": "Because.",
+        "createdAt": 210
+       }
+      }
+     ],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/priority",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "treeId": "tree-1",
+    "taskId": "b",
+    "priority": "P0",
+    "createdAt": 220
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P0",
+         "createdAt": 100,
+         "updatedAt": 220,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": "P0",
+           "at": 220,
+           "previousProgress": 0.25
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174000",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "b"
+       },
+       "text": "Why?",
+       "createdAt": 200,
+       "reply": {
+        "text": "Because.",
+        "createdAt": 210
+       }
+      }
+     ],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/priority",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "treeId": "tree-1",
+    "taskId": "b",
+    "priority": "P9",
+    "createdAt": 221
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P0",
+         "createdAt": 100,
+         "updatedAt": 220,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": "P0",
+           "at": 220,
+           "previousProgress": 0.25
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174000",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "b"
+       },
+       "text": "Why?",
+       "createdAt": 200,
+       "reply": {
+        "text": "Because.",
+        "createdAt": 210
+       }
+      }
+     ],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/priority",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "treeId": "tree-1",
+    "taskId": "c",
+    "priority": "P2",
+    "createdAt": 222
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P0",
+         "createdAt": 100,
+         "updatedAt": 220,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": "P0",
+           "at": 220,
+           "previousProgress": 0.25
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P2",
+         "createdAt": 100,
+         "updatedAt": 222,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": "P2",
+           "at": 222,
+           "previousProgress": 0
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174000",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "b"
+       },
+       "text": "Why?",
+       "createdAt": 200,
+       "reply": {
+        "text": "Because.",
+        "createdAt": 210
+       }
+      }
+     ],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/annotation",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "annotation": {
+     "id": "123e4567-e89b-42d3-a456-426614174001",
+     "target": {
+      "kind": "task",
+      "tree": "tree-1",
+      "task": "c"
+     },
+     "text": "Pause it",
+     "createdAt": 230,
+     "reply": null,
+     "control": {
+      "action": "pause",
+      "delivery": "sending",
+      "outcome": null
+     }
+    }
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P0",
+         "createdAt": 100,
+         "updatedAt": 220,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": "P0",
+           "at": 220,
+           "previousProgress": 0.25
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P2",
+         "createdAt": 100,
+         "updatedAt": 222,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": "P2",
+           "at": 222,
+           "previousProgress": 0
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174000",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "b"
+       },
+       "text": "Why?",
+       "createdAt": 200,
+       "reply": {
+        "text": "Because.",
+        "createdAt": 210
+       }
+      },
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174001",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "c"
+       },
+       "text": "Pause it",
+       "createdAt": 230,
+       "reply": null,
+       "control": {
+        "action": "pause",
+        "delivery": "sending",
+        "outcome": null
+       }
+      }
+     ],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/delivery",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "id": "123e4567-e89b-42d3-a456-426614174001",
+    "delivery": "accepted"
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P0",
+         "createdAt": 100,
+         "updatedAt": 220,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": "P0",
+           "at": 220,
+           "previousProgress": 0.25
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P2",
+         "createdAt": 100,
+         "updatedAt": 222,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": "P2",
+           "at": 222,
+           "previousProgress": 0
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174000",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "b"
+       },
+       "text": "Why?",
+       "createdAt": 200,
+       "reply": {
+        "text": "Because.",
+        "createdAt": 210
+       }
+      },
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174001",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "c"
+       },
+       "text": "Pause it",
+       "createdAt": 230,
+       "reply": null,
+       "control": {
+        "action": "pause",
+        "delivery": "accepted",
+        "outcome": null
+       }
+      }
+     ],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/import",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "callId": "c3",
+    "tree": {
+     "id": "tree-2",
+     "title": "Second",
+     "description": "d",
+     "tasks": [
+      {
+       "id": "a",
+       "parent": null,
+       "title": "T a",
+       "description": "",
+       "status": "active",
+       "done": [
+        0,
+        1
+       ],
+       "timeShare": 1,
+       "remaining": null,
+       "mode": "serial",
+       "note": "",
+       "details": "",
+       "priority": null,
+       "createdAt": 100,
+       "updatedAt": 100,
+       "history": []
+      }
+     ],
+     "createdAt": 150
+    },
+    "annotations": [],
+    "prepared": true
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": {
+     "version": 1,
+     "sessionId": "s",
+     "callId": "c3",
+     "tree": {
+      "id": "tree-2",
+      "title": "Second",
+      "description": "d",
+      "tasks": [
+       {
+        "id": "a",
+        "parent": null,
+        "title": "T a",
+        "description": "",
+        "status": "active",
+        "done": [
+         0,
+         1
+        ],
+        "timeShare": 1,
+        "remaining": null,
+        "mode": "serial",
+        "note": "",
+        "details": "",
+        "priority": null,
+        "createdAt": 100,
+        "updatedAt": 100,
+        "history": []
+       }
+      ],
+      "createdAt": 150
+     },
+     "annotations": [],
+     "prepared": true
+    },
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P0",
+         "createdAt": 100,
+         "updatedAt": 220,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": "P0",
+           "at": 220,
+           "previousProgress": 0.25
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P2",
+         "createdAt": 100,
+         "updatedAt": 222,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": "P2",
+           "at": 222,
+           "previousProgress": 0
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174000",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "b"
+       },
+       "text": "Why?",
+       "createdAt": 200,
+       "reply": {
+        "text": "Because.",
+        "createdAt": 210
+       }
+      },
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174001",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "c"
+       },
+       "text": "Pause it",
+       "createdAt": 230,
+       "reply": null,
+       "control": {
+        "action": "pause",
+        "delivery": "accepted",
+        "outcome": null
+       }
+      }
+     ],
+     "activeTreeId": "tree-1",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/import-ready",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "callId": "c3"
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c3",
+      "tree": "tree-2"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P0",
+         "createdAt": 100,
+         "updatedAt": 220,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": "P0",
+           "at": 220,
+           "previousProgress": 0.25
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P2",
+         "createdAt": 100,
+         "updatedAt": 222,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": "P2",
+           "at": 222,
+           "previousProgress": 0
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      },
+      {
+       "id": "tree-2",
+       "title": "Second",
+       "description": "d",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": []
+        }
+       ],
+       "createdAt": 150
+      }
+     ],
+     "annotations": [
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174000",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "b"
+       },
+       "text": "Why?",
+       "createdAt": 200,
+       "reply": {
+        "text": "Because.",
+        "createdAt": 210
+       }
+      },
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174001",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "c"
+       },
+       "text": "Pause it",
+       "createdAt": 230,
+       "reply": null,
+       "control": {
+        "action": "pause",
+        "delivery": "accepted",
+        "outcome": null
+       }
+      }
+     ],
+     "activeTreeId": "tree-2",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/import-ready",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "callId": "c3"
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c3",
+      "tree": "tree-2"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-1",
+       "title": "Again",
+       "description": "",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T a",
+           "description": "",
+           "status": "active",
+           "progress": 0.16666666666666666,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "parent": "a",
+         "title": "T b",
+         "description": "",
+         "status": "active",
+         "done": [
+          1,
+          4
+         ],
+         "timeShare": 2,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P0",
+         "createdAt": 100,
+         "updatedAt": 220,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T b",
+           "description": "",
+           "status": "active",
+           "progress": 0.25,
+           "done": [
+            1,
+            4
+           ],
+           "weight": 2,
+           "note": "",
+           "details": "",
+           "priority": "P0",
+           "at": 220,
+           "previousProgress": 0.25
+          }
+         ]
+        },
+        {
+         "id": "c",
+         "parent": "a",
+         "title": "T c",
+         "description": "",
+         "status": "pending",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": "P2",
+         "createdAt": 100,
+         "updatedAt": 222,
+         "history": [
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          },
+          {
+           "parent": "a",
+           "title": "T c",
+           "description": "",
+           "status": "pending",
+           "progress": 0,
+           "done": [
+            0,
+            1
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": "P2",
+           "at": 222,
+           "previousProgress": 0
+          }
+         ]
+        },
+        {
+         "id": "d",
+         "parent": null,
+         "title": "T d",
+         "description": "",
+         "status": "done",
+         "done": [
+          3,
+          3
+         ],
+         "timeShare": 1,
+         "remaining": 0,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": [
+          {
+           "parent": null,
+           "title": "T d",
+           "description": "",
+           "status": "done",
+           "progress": 1,
+           "done": [
+            3,
+            3
+           ],
+           "weight": 1,
+           "note": "",
+           "details": "",
+           "priority": null,
+           "at": 100,
+           "previousProgress": null
+          }
+         ]
+        }
+       ],
+       "createdAt": 100
+      },
+      {
+       "id": "tree-2",
+       "title": "Second",
+       "description": "d",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": []
+        }
+       ],
+       "createdAt": 150
+      }
+     ],
+     "annotations": [
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174000",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "b"
+       },
+       "text": "Why?",
+       "createdAt": 200,
+       "reply": {
+        "text": "Because.",
+        "createdAt": 210
+       }
+      },
+      {
+       "id": "123e4567-e89b-42d3-a456-426614174001",
+       "target": {
+        "kind": "task",
+        "tree": "tree-1",
+        "task": "c"
+       },
+       "text": "Pause it",
+       "createdAt": 230,
+       "reply": null,
+       "control": {
+        "action": "pause",
+        "delivery": "accepted",
+        "outcome": null
+       }
+      }
+     ],
+     "activeTreeId": "tree-2",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/remove",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "treeId": "tree-1"
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c3",
+      "tree": "tree-2"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-2",
+       "title": "Second",
+       "description": "d",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": []
+        }
+       ],
+       "createdAt": 150
+      }
+     ],
+     "annotations": [],
+     "activeTreeId": "tree-2",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/remove",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "treeId": "tree-1"
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c3",
+      "tree": "tree-2"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-2",
+       "title": "Second",
+       "description": "d",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": []
+        }
+       ],
+       "createdAt": 150
+      }
+     ],
+     "annotations": [],
+     "activeTreeId": "tree-2",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/unknown",
+   "data": {
+    "version": 1,
+    "sessionId": "s"
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c3",
+      "tree": "tree-2"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-2",
+       "title": "Second",
+       "description": "d",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": []
+        }
+       ],
+       "createdAt": 150
+      }
+     ],
+     "annotations": [],
+     "activeTreeId": "tree-2",
+     "reports": [],
+     "error": null
+    }
+   }
+  },
+  {
+   "type": "plugin:timeline/tree",
+   "data": {
+    "version": 1,
+    "sessionId": "s",
+    "callId": "c4",
+    "tree": {
+     "id": "tree-3",
+     "title": "Tree",
+     "description": "",
+     "tasks": [],
+     "createdAt": 100
+    }
+   },
+   "state": {
+    "sessionId": "s",
+    "inherited": 0,
+    "hasTurn": false,
+    "toolCount": 0,
+    "covered": 0,
+    "lastReportEnd": 0,
+    "activity": {
+     "start": 0,
+     "olderWorkMs": 0,
+     "ranges": [],
+     "open": null
+    },
+    "preparedImport": null,
+    "calls": [
+     {
+      "id": "c1",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c2",
+      "tree": "tree-1"
+     },
+     {
+      "id": "c3",
+      "tree": "tree-2"
+     },
+     {
+      "id": "c4",
+      "tree": "tree-3"
+     }
+    ],
+    "view": {
+     "trees": [
+      {
+       "id": "tree-2",
+       "title": "Second",
+       "description": "d",
+       "tasks": [
+        {
+         "id": "a",
+         "parent": null,
+         "title": "T a",
+         "description": "",
+         "status": "active",
+         "done": [
+          0,
+          1
+         ],
+         "timeShare": 1,
+         "remaining": null,
+         "mode": "serial",
+         "note": "",
+         "details": "",
+         "priority": null,
+         "createdAt": 100,
+         "updatedAt": 100,
+         "history": []
+        }
+       ],
+       "createdAt": 150
+      },
+      {
+       "id": "tree-3",
+       "title": "Tree",
+       "description": "",
+       "tasks": [],
+       "createdAt": 100
+      }
+     ],
+     "annotations": [],
+     "activeTreeId": "tree-3",
+     "reports": [],
+     "error": null
+    }
+   }
+  }
+ ]
+}

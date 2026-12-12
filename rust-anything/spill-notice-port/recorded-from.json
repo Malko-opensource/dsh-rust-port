@@ -1,0 +1,74 @@
+{
+  "unit": "packages/spill/spill-policy/src/notice.ts",
+  "files": 2,
+  "fingerprint": "b27955c6e350b69a",
+  "file_sha256": {
+    "packages/spill/spill-policy/src/notice.ts": "89d9e6caba1388ecbe7eb5149bc4adbd0e270f4683ebfd26d1b3138d0ce9de98",
+    "packages/util/output-retention/src/index.ts": "fbe1c6ff8c6fc09e62c5b90fb98bcaba2ccddfd4cfe1c8e717a97a085ed405d4"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 1822,
+  "cases_hash": "54bdc7ab7e1edcb6",
+  "coverage": {
+    "lines": 484,
+    "reached": 294,
+    "files": [
+      {
+        "file": "packages/spill/spill-policy/src/notice.ts",
+        "lines": 55,
+        "reached": 52,
+        "missed": "22-24"
+      },
+      {
+        "file": "packages/util/output-retention/src/index.ts",
+        "lines": 429,
+        "reached": 242,
+        "missed": "130-134, 148-150, 153-156, 166-179, 186-197, 211-222, 228-233, 249-254, 257-276, 287-290, 292-298, 300-324, 326-335, 339-342, 350-352, 354-355, 357-370, 372-377, 379-386, 390-400, 437-443, 457-460"
+      }
+    ]
+  },
+  "generated": 1822,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "packages/spill/spill-policy/src/notice.ts",
+    "packages/util/output-retention/src/index.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "spill-notice-port",
+      "--inputs",
+      "spill-notice-port/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

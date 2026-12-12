@@ -1,0 +1,134 @@
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"mutate",[{"op":"unset","path":["options","__proto__"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2}},"live":{"__proto__":{},"n":1}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"mutate",[{"op":"unset","path":["options","constructor"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2}},"live":{"__proto__":{},"n":1}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"mutate",[{"op":"unset","path":["options","a"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"b":{"c":2}},"live":{"__proto__":{},"n":1}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"mutate",[{"op":"set","path":["options","x"],"value":1},{"op":"unset","path":["options","x"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2}},"live":{"__proto__":{},"n":1}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"mutate",[{"op":"set","path":["options","__proto__"],"value":{"z":1}}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2},"__proto__":{"z":1}},"live":{"__proto__":{},"n":1}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"mutate",[{"op":"unset","path":["live","__proto__"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2}},"live":{"__proto__":{},"n":1}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"mutate",[{"op":"unset","path":["live","__proto__","a"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2}},"live":{"__proto__":{},"n":1}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"mutate",[{"op":"unset","path":["live","constructor"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2}},"live":{"__proto__":{},"n":1}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"mutate",[{"op":"set","path":["live","n"],"value":2}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2}},"live":{"__proto__":{},"n":2}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"mutate",[{"op":"set","path":["live","x"],"value":5}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2}},"live":{"__proto__":{},"n":1,"x":5}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"mutate",[{"op":"unset","path":[]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{},"live":{"__proto__":{}}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"update",{"options":{"q":1}}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2},"q":1},"live":{"__proto__":{},"n":1}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"update",{"options":{"__proto__":{"q":1}}}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2},"__proto__":{"q":1}},"live":{"__proto__":{},"n":1}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"update",{"live":{"n":3}}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2}},"live":{"__proto__":{},"n":3}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"update",{"dead":1}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"error":"Config field \"dead\" is not volatile"}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"update",{"a":"n","live":{"x":3}}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"error":"Config field \"a\" is not volatile"}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"replace",{"options":{"q":1}}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{"q":1},"live":{"__proto__":{}}}}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"replace",{"a":"n"}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"error":"Config field \"a\" is not volatile"}
+MISMATCH edit volDict [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"replace",{}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"options":{},"live":{"__proto__":{}}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"mutate",[{"op":"unset","path":["options","__proto__"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}},"options":{}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"mutate",[{"op":"unset","path":["options","constructor"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}},"options":{}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"mutate",[{"op":"unset","path":["options","a"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}},"options":{}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"mutate",[{"op":"set","path":["options","x"],"value":1},{"op":"unset","path":["options","x"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}},"options":{}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"mutate",[{"op":"set","path":["options","__proto__"],"value":{"z":1}}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}},"options":{"__proto__":{"z":1}}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"mutate",[{"op":"unset","path":["live","__proto__"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"mutate",[{"op":"unset","path":["live","__proto__","a"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"mutate",[{"op":"unset","path":["live","constructor"]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"mutate",[{"op":"set","path":["live","n"],"value":2}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{},"n":2}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"mutate",[{"op":"set","path":["live","x"],"value":5}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{},"x":5}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"mutate",[{"op":"unset","path":[]}]] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"update",{"options":{"q":1}}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}},"options":{"q":1}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"update",{"options":{"__proto__":{"q":1}}}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}},"options":{"__proto__":{"q":1}}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"update",{"live":{"n":3}}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{},"n":3}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"update",{"dead":1}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"error":"Config field \"dead\" is not volatile"}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"update",{"a":"n","live":{"x":3}}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"error":"Config field \"a\" is not volatile"}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"replace",{"options":{"q":1}}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}},"options":{"q":1}}}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"replace",{"a":"n"}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"error":"Config field \"a\" is not volatile"}
+MISMATCH edit volDict [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"replace",{}] 
+  original {"error":"Config $.live.constructor contains a function"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"__proto__":{}}}}
+MISMATCH edit volNested [{},{},"mutate",[{"op":"unset","path":["live","__proto__","a"]}]] 
+  original {"error":"Cannot read properties of undefined (reading 'default')"} 
+  rust     {"ok":{"live":{"__proto__":{}}}}
+MISMATCH edit volNested [{"options":{"a":1,"b":{"c":2}},"live":{"n":1}},{"options":{},"live":{}},"mutate",[{"op":"unset","path":["live","__proto__","a"]}]] 
+  original {"error":"Cannot read properties of undefined (reading 'default')"} 
+  rust     {"ok":{"options":{"a":1,"b":{"c":2}},"live":{"__proto__":{}}}}
+MISMATCH edit volNested [{"options":{"__proto__":{"x":1},"a":1}},{"options":{"__proto__":{"y":2}}},"mutate",[{"op":"unset","path":["live","__proto__","a"]}]] 
+  original {"error":"Cannot read properties of undefined (reading 'default')"} 
+  rust     {"ok":{"options":{"__proto__":{"x":1},"a":1},"live":{"__proto__":{}}}}
+MISMATCH edit volNested [{"a":"r","s":"sec","o":{"p":"pp"},"live":{"x":4,"s":"q"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"}},{"a":"base","o":{"p":"bp"},"live":{"x":9},"u":{"t":"y","keep":1}},"mutate",[{"op":"unset","path":["live","__proto__","a"]}]] 
+  original {"error":"Cannot read properties of undefined (reading 'default')"} 
+  rust     {"ok":{"a":"r","s":"sec","o":{"p":"pp"},"dead":"d","deep":{"inner":[{"k":"a"},{"k":"b"}]},"u":{"t":"z"},"live":{"x":4,"s":"q","__proto__":{}}}}
+redact: 500/500
+projectForm: 480/480
+volatileForm: 20/20
+isVolatilePath: 300/300
+edit: 498/540
+1798/1840 match; 20 projectForm(undefined) cases outside the Rust signature, not compared
+(node:94275) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)

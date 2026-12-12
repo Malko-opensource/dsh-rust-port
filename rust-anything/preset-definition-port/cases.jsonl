@@ -1,0 +1,237 @@
+{"fn":"entryListProblem","args":[{"a":"b"},{"$undefined":true}],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,""],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"ΣΊΣΥΦΟΣ"],"ok":"group ΣΊΣΥΦΟΣ must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"trailing."],"ok":"group trailing. must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"İstanbul"],"ok":"group İstanbul must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","key_name-1"],"ok":"group key_name-1 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"straße"],"ok":"group straße must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"a:b:ca:b:c"],"ok":"a:b:ca:b:c row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"{name} has {count} itemsa:b:c"],"ok":"group {name} has {count} itemsa:b:c must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"key_name-1é"],"ok":"group key_name-1é must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"﻿bom"],"ok":"﻿bom row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},{"$undefined":true}],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x",{"$undefined":true}],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},":"],"ok":"group : must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"İstanbul"],"ok":"group İstanbul must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"hello"],"ok":"group hello must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","a:b:c"],"ok":"group a:b:c must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"﻿bom"],"ok":"group ﻿bom must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","a"],"ok":"group a must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"a:b:c"],"ok":"group a:b:c must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"  padded  "],"ok":"group   padded   must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1]],"ok":"row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[[],""],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[["a",1],"tab\tseparated"],"ok":"tab\tseparated row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"./x/**/*.jsona😀b😀c"],"ok":"group ./x/**/*.jsona😀b😀c must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","emoji 👍🏽 mix"],"ok":"group emoji 👍🏽 mix must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,{"$undefined":true}],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"hello world"],"ok":"group hello world must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],".leading"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":["x","ab"],"ok":"group ab must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"src/a/b.ts😀"],"ok":"group src/a/b.ts😀 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"😀"],"ok":"group 😀 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"İstanbul"],"ok":"group İstanbul must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"ünïcödé"],"ok":"group ünïcödé must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","ünïcödéab"],"ok":"group ünïcödéab must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"Hello Worlda..b"],"ok":"group Hello Worlda..b must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},{"$undefined":true}],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],{"$undefined":true}],"ok":"row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[true,"😀"],"ok":"group 😀 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"hello"],"ok":"group hello must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,":  padded  "],"ok":"group :  padded   must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[true,{"$undefined":true}],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"line1\nline2"],"ok":"group line1\nline2 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"😀"],"ok":"group 😀 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],""],"ok":"row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":["x","line1\nline2"],"ok":"group line1\nline2 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","ΣΊΣΥΦΟΣemoji 👍🏽 mix"],"ok":"group ΣΊΣΥΦΟΣemoji 👍🏽 mix must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["b😀c","a😀b😀c"],"ok":"group a😀b😀c must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"ns:key.path"],"ok":"ns:key.path row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[null,"hello:"],"ok":"group hello: must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"  padded  emoji 👍🏽 mix"],"ok":"  padded  emoji 👍🏽 mix row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":["x","a😀b😀c"],"ok":"group a😀b😀c must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}}],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],"Hello World"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"İstanbul"],"ok":"group İstanbul must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"}],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"a..b"],"ok":"group a..b must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","ns:key.path./x/**/*.json"],"ok":"group ns:key.path./x/**/*.json must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"line1\nline2"],"ok":"line1\nline2 row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"hello world"],"ok":"group hello world must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"ab"],"ok":"ab row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[null,":"],"ok":"group : must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,{"$undefined":true}],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],"a:b:c"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[{},":日本語のテキスト"],"ok":"group :日本語のテキスト must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"a..b"],"ok":"group a..b must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},":emoji 👍🏽 mix"],"ok":"group :emoji 👍🏽 mix must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],"ab"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[{},"ns:key.path"],"ok":"group ns:key.path must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[]],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[{},"{name} has {count} items"],"ok":"group {name} has {count} items must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],"ns:key.path"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":["x",":"],"ok":"group : must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"hello"],"ok":"hello row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[null,"hello world"],"ok":"group hello world must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},":a..b"],"ok":"group :a..b must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"Hello World"],"ok":"group Hello World must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"😀a:b:c"],"ok":"group 😀a:b:c must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"hello world"],"ok":"group hello world must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"日本語のテキスト"],"ok":"group 日本語のテキスト must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,""],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"./x/**/*.json"],"ok":"group ./x/**/*.json must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"  padded  "],"ok":"group   padded   must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],"日本語のテキスト"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[{},"hello worldline1\nline2"],"ok":"group hello worldline1\nline2 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"İstanbula..b"],"ok":"group İstanbula..b must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x"],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"a😀b😀c﻿bom"],"ok":"group a😀b😀c﻿bom must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"{name} has {count} itemsHELLO"],"ok":"group {name} has {count} itemsHELLO must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["é","é"],"ok":"group é must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{}],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"a😀b😀c"],"ok":"group a😀b😀c must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"{name} has {count} itemsHELLO"],"ok":"group {name} has {count} itemsHELLO must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},".leading"],"ok":"group .leading must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"a"],"ok":"group a must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,"a..b"],"ok":"group a..b must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"abc"],"ok":"group abc must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"a😀b😀c日本語のテキスト"],"ok":"group a😀b😀c日本語のテキスト must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,"trailing."],"ok":"group trailing. must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"abchello world"],"ok":"group abchello world must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"éé"],"ok":"éé row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[true,"a:b:c{name} has {count} items"],"ok":"group a:b:c{name} has {count} items must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"hello"],"ok":"group hello must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"src/a/b.ts"],"ok":"group src/a/b.ts must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},".leading"],"ok":"group .leading must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"日本語のテキスト"],"ok":"group 日本語のテキスト must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,"abc"],"ok":"group abc must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],"hello world"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[["a",1],"trailing."],"ok":"trailing. row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[null,"İstanbul"],"ok":"group İstanbul must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"  padded  "],"ok":"group   padded   must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,":"],"ok":"group : must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","key_name-1ünïcödé"],"ok":"group key_name-1ünïcödé must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"emoji 👍🏽 mix"],"ok":"group emoji 👍🏽 mix must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],{"$undefined":true}],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[null,"ΣΊΣΥΦΟΣ"],"ok":"group ΣΊΣΥΦΟΣ must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"ns:key.pathtab\tseparated"],"ok":"group ns:key.pathtab\tseparated must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[true,"hello world"],"ok":"group hello world must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","hello"],"ok":"group hello must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[true,"./x/**/*.json"],"ok":"group ./x/**/*.json must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"😀"],"ok":"group 😀 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[true,"﻿bom"],"ok":"group ﻿bom must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"a:b:c:"],"ok":"group a:b:c: must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,"ünïcödé"],"ok":"group ünïcödé must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"key_name-1"],"ok":"group key_name-1 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"{name} has {count} itemsabc"],"ok":"group {name} has {count} itemsabc must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"./x/**/*.jsonns:key.path"],"ok":"group ./x/**/*.jsonns:key.path must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"{name} has {count} itemsünïcödé"],"ok":"{name} has {count} itemsünïcödé row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"﻿bom"],"ok":"group ﻿bom must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},""],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","  padded  "],"ok":"group   padded   must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"é"],"ok":"group é must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],"./x/**/*.jsona😀b😀c"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[true,"a..b"],"ok":"group a..b must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[true],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,"./x/**/*.json"],"ok":"group ./x/**/*.json must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"HELLO"],"ok":"group HELLO must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["B😀","a😀b😀c"],"ok":"group a😀b😀c must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"hello world  padded  "],"ok":"group hello world  padded   must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"./x/**/*.json"],"ok":"./x/**/*.json row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[["a",1],"ababc"],"ok":"ababc row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"key_name-1"],"ok":"group key_name-1 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,"日本語のテキスト"],"ok":"group 日本語のテキスト must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"straße.leading"],"ok":"straße.leading row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[["a",1],"{name} has {count} items"],"ok":"{name} has {count} items row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[[],"emoji 👍🏽 mix"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":["x","é"],"ok":"group é must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"abc"],"ok":"group abc must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"a😀b😀c"],"ok":"group a😀b😀c must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,"﻿bom"],"ok":"group ﻿bom must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","HELLO"],"ok":"group HELLO must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"emoji 👍🏽 mix"],"ok":"group emoji 👍🏽 mix must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"ab"],"ok":"group ab must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","İstanbul"],"ok":"group İstanbul must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","﻿bom"],"ok":"group ﻿bom must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"İstanbula:b:c"],"ok":"group İstanbula:b:c must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","tab\tseparated"],"ok":"group tab\tseparated must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"./x/**/*.json﻿bom"],"ok":"./x/**/*.json﻿bom row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[["a",1],"é"],"ok":"é row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[{},"line1\nline2"],"ok":"group line1\nline2 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,"straße"],"ok":"group straße must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"trailing."],"ok":"group trailing. must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],"a😀b😀c"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[[],"a.b.c"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"a"],"ok":"group a must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],"{name} has {count} items﻿bom"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[true,"{name} has {count} items"],"ok":"group {name} has {count} items must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"a..b{name} has {count} items"],"ok":"group a..b{name} has {count} items must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"key_name-1emoji 👍🏽 mix"],"ok":"group key_name-1emoji 👍🏽 mix must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"ΣΊΣΥΦΟΣ"],"ok":"group ΣΊΣΥΦΟΣ must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"emoji 👍🏽 mix"],"ok":"group emoji 👍🏽 mix must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,".leading"],"ok":"group .leading must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[true,"İstanbul"],"ok":"group İstanbul must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"tab\tseparated"],"ok":"group tab\tseparated must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","x"],"ok":"group x must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[0,"ünïcödé"],"ok":"group ünïcödé must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[true,"key_name-1"],"ok":"group key_name-1 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[true,"ab"],"ok":"group ab must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"key_name-1"],"ok":"group key_name-1 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[true,"İstanbul﻿bom"],"ok":"group İstanbul﻿bom must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ"],"ok":"group ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,"é"],"ok":"group é must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":{"b":"c"}},"{name} has {count} items"],"ok":"group {name} has {count} items must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],".leadinghello world"],"ok":".leadinghello world row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":["b","ab"],"ok":"group ab must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"./x/**/*.jsonHello World"],"ok":"group ./x/**/*.jsonHello World must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"line1\nline2"],"ok":"group line1\nline2 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],"a..b"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[0,"trailing.a"],"ok":"group trailing.a must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[],"😀a.b.c"],"ok":{"$undefined":true},"post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"straße"],"ok":"group straße must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[true,"emoji 👍🏽 mix"],"ok":"group emoji 👍🏽 mix must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,".leading"],"ok":"group .leading must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[null,"a.b.c"],"ok":"group a.b.c must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["x","X"],"ok":"group X must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{},"ünïcödé😀"],"ok":"group ünïcödé😀 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":["a..","a..b"],"ok":"group a..b must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[["a",1],"key_name-1"],"ok":"key_name-1 row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6},{"$undefined":true}],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7},{"$undefined":true}],"ok":"the composition must be a top-level list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[3,1,2],{"$undefined":true}],"ok":"row 1 is not a plugin row (expected a map with a \"name\")","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"héllo wörld"],"ok":"group héllo wörld must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"👍🏽 thumbs"],"ok":"group 👍🏽 thumbs must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"日本語"],"ok":"group 日本語 must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"é"],"ok":"group é must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"ılık ırmak"],"ok":"group ılık ırmak must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"👨‍👩‍👧 family"],"ok":"group 👨‍👩‍👧 family must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"a b"],"ok":"group a b must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"a😀b"],"ok":"group a😀b must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"a²b x½ y①"],"ok":"group a²b x½ y① must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"aⅠb Ⅻ"],"ok":"group aⅠb Ⅻ must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"a𐐀b 𝐀bc"],"ok":"group a𐐀b 𝐀bc must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[{"a":"b"},"कि ٣٤"],"ok":"group कि ٣٤ must hold a list of plugin rows","post":true}
+{"fn":"entryListProblem","args":[[{"name":"a"},{"name":"g","group":true,"config":[{"name":"b"},{"name":""}]}]],"ok":"row 2 row 2 names no plugin (a \"name\" string is required)","post":true,"from":{"source":"inputs","line":1,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[{"name":"g","group":true,"config":{"x":1}}],"outer"],"ok":"group outer row 1 must hold a list of plugin rows","post":true,"from":{"source":"inputs","line":2,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[{"name":"g","group":true,"config":{"$undefined":true}}]],"ok":"group row 1 must hold a list of plugin rows","post":true,"from":{"source":"inputs","line":3,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[{"name":"g","group":"true","config":5}]],"ok":{"$undefined":true},"post":true,"from":{"source":"inputs","line":4,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[{"name":"g","group":true,"config":[{"name":"h","group":true,"config":[[]]}]}]],"ok":"row 1 row 1 row 1 is not a plugin row (expected a map with a \"name\")","post":true,"from":{"source":"inputs","line":5,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[null]],"ok":"row 1 is not a plugin row (expected a map with a \"name\")","post":true,"from":{"source":"inputs","line":6,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[[]]],"ok":"row 1 is not a plugin row (expected a map with a \"name\")","post":true,"from":{"source":"inputs","line":7,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[["x"]],"ok":"row 1 is not a plugin row (expected a map with a \"name\")","post":true,"from":{"source":"inputs","line":8,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[{"name":5}]],"ok":"row 1 names no plugin (a \"name\" string is required)","post":true,"from":{"source":"inputs","line":9,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[{"name":{"$undefined":true}}]],"ok":"row 1 names no plugin (a \"name\" string is required)","post":true,"from":{"source":"inputs","line":10,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[{}]],"ok":"row 1 names no plugin (a \"name\" string is required)","post":true,"from":{"source":"inputs","line":11,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[{}],"ok":"the composition must be a top-level list of plugin rows","post":true,"from":{"source":"inputs","line":12,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":["x"],"ok":"the composition must be a top-level list of plugin rows","post":true,"from":{"source":"inputs","line":13,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[null],"ok":"the composition must be a top-level list of plugin rows","post":true,"from":{"source":"inputs","line":14,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[{"$undefined":true}],"ok":"the composition must be a top-level list of plugin rows","post":true,"from":{"source":"inputs","line":15,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[],"p"],"ok":{"$undefined":true},"post":true,"from":{"source":"inputs","line":16,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[{},"p"],"ok":"group p must hold a list of plugin rows","post":true,"from":{"source":"inputs","line":17,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[{"name":"a"}],""],"ok":{"$undefined":true},"post":true,"from":{"source":"inputs","line":18,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[{"name":"a","group":true,"config":[]}],"z"],"ok":{"$undefined":true},"post":true,"from":{"source":"inputs","line":19,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[{"name":{"$utf16":"\\ud800"}}]],"ok":{"$undefined":true},"post":true,"from":{"source":"inputs","line":20,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[{"$map":[]}]],"ok":"row 1 names no plugin (a \"name\" string is required)","post":true,"from":{"source":"inputs","line":21,"file":"preset-definition-port/inputs.jsonl"}}
+{"fn":"entryListProblem","args":[[{"name":"a"},{"name":"a"},{"name":"a"},1]],"ok":"row 4 is not a plugin row (expected a map with a \"name\")","post":true,"from":{"source":"inputs","line":22,"file":"preset-definition-port/inputs.jsonl"}}

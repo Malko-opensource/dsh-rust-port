@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":"req_2410cb2236cd43fb8e31b6966f278f4c","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-goal-rounds-sWK2TI","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_8e2ba29a4c2d4429a7954d8f343f08b0","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Reply SDK_GOAL_READY without tools."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_6805b1287841430dad28c6e06d1b4f02","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"/goal Verify this task over two rounds without changing files."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_9b5c0dfbb1c248beb6780652e49b3105","method":"shutdown","params":{}}

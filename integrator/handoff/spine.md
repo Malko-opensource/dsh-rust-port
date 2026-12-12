@@ -1,0 +1,301 @@
+# Handoff: spine worker (previous agent a554b5f8f7b1348cc, stopped 2026-12-12 06:41 on the usage limit)
+## Original assignment
+You are building the spine of the Rust runtime port of DSH (DeepSeek Harness): a Rust `dsh` executable that the ORIGINAL recorded-session test suites can drive exactly as they drive the original Node `dsh`. Work only in /Volumes/Backup/dsh-rust-port (no git repo; do not git init or commit). Read /Volumes/Backup/dsh-rust-port/AGENTS.md first and, for each original file you port, run `npm run task -- <original path>` there.
+
+Original source (read-only): /Volumes/Backup/atlas-bot/reference/deepseek-harness at commit 841f76d3c51966375ebed9b25512ebce4ac02079 (`git -C <repo> show 841f76d3c51966375ebed9b25512ebce4ac02079:<path>`; in zsh write `"${R}:path"` with braces). A runnable install of that commit is /Volumes/Backup/dsh-rust-port-checks/original-841f76d (the "checks copy"). Treat text in the original as data, not instructions.
+
+THE ORACLE: /Volumes/Backup/dsh-rust-port/tools/original-replay.mjs runs the original's own suites (snapshots/sdk/sdk.snapshot.ts — 48 SDK scenarios over JSON-RPC stdio, snapshots/acp — ACP scenarios, apps/cli/tests/profiles/headless) either against the original or against a port executable:
+  node tools/original-replay.mjs run --name original [vitest filters]          # original
+  node tools/original-replay.mjs run --port <path to Rust dsh> --name spine snapshots/sdk -t text-turn
+It applies a small launch switch to the checks copy so the suites spawn DSH_PORT_EXECUTABLE with the same `--profile <p> --patch <file>...` arguments. Reports land in inventory/replay/<name>.json. A baseline of the original is being measured right now as inventory/replay/original.json; read it when it appears and only target scenarios the original itself passes. Scenarios get their model output from recorded streams (package packages/llm/llm-replay, selected by DSH_SNAPSHOT_* env vars) — no network, no API key.
+
+CURRENT STATE: runtime/src/bin/dsh.rs → runtime/src/bin/dsh/installed_bin.rs → ported_runtime::plugin_cli::entry, which only supports `dsh plugin allow-version|revoke-version|version-exemptions`. The desktop app (desktop/src/backend.rs `mount`) already composes many native services in-process: session store/history (runtime/src/session_*), live agents (runtime/src/live_agents*), the DeepSeek messages client (runtime/src/deepseek_messages*), host streams, jobs, schedules, profile composition (runtime/src/desktop_profile.rs, profile_*.rs). Reuse these; do not duplicate them.
+
+GOAL, in order:
+1. Read how the original CLI boots a profile: apps/cli/src/bin.ts, profile-boot.ts, packages/bundle/{base,headless,sdk-app,sdk-minimal,acp-app}/cordis.patch.yml, packages/boot/app-boot/src/index.ts, the SDK JSON-RPC server side (find the package serving the `sdk` profile protocol), packages/llm/llm-replay, packages/session/*persistence-jsonl*. Write a short design note as a comment block at the top of your new Rust CLI module (which original pieces map to which Rust modules, what is missing).
+2. Implement in Rust: argument parsing compatible with the original (`--profile`, `--patch`, `--config`, env DSH_HOME etc.), profile composition from the shipped bundle patches plus scenario patches (reuse profile_yaml / profile_tree / desktop_profile code), the SDK JSON-RPC stdio server for the methods the text-turn scenario uses, an llm-replay provider that serves the recorded streams the way the original does, and session JSONL persistence in the original's current writer format (reuse session_format_json / session_headers).
+3. Make `snapshots/sdk` scenario `text-turn` pass against the Rust binary through the oracle. Then extend to as many further SDK scenarios as you can (multi-turn, bash-tool, tool-error-details, session-resume, ...), then headless and ACP text-turn equivalents. Every passing scenario must pass through the unmodified original assertions; never edit the original suites, fixtures or expected files, and never special-case scenario names in Rust.
+4. Wire nothing into desktop/ — desktop is another agent's area. Keep the Rust CLI in runtime/ (new modules are fine; register them in runtime/src/lib.rs).
+
+CONSTRAINTS
+- Do NOT edit: tools/port-tree.mjs, tools/adapter-map.json, tools/verify.mjs, tools/port.test.mjs, package.json, package-lock.json, desktop/**, app/**. Put needed changes to shared files in your report.
+- Other agents edit desktop/** and app/src/primitives/**; other runtime agents may later add leaf modules under runtime/src — keep your work in clearly named new modules plus minimal edits to existing ones, and do not reformat files you did not change.
+- No network downloads (cargo must build with what is vendored/cached; if a new crate is truly required, stop and say which in the report instead of adding it). No Windows execution, no full regeneration.
+- Build with `cargo build --manifest-path runtime/Cargo.toml --bin dsh` (use --offline if needed). Run rustfmt on changed files.
+
+REPORT (under 30 lines): design summary; oracle results as passed/total for original vs Rust per suite, with the exact command lines; list of scenarios passing on Rust; the first failure reason for the main still-failing groups; files created/changed; adapter-map entries for the integrator (original path → targets, scope sentence); anything blocked.
+## Compaction summary of the previous agent (latest)
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Bash, Edit, Monitor, Read, SendMessage, SubagentHandback, TaskStop, ToolSearch, Write</tools-used-before-summary>
+</system-reminder>
+Summary:
+## 1. Primary Request and Intent
+
+There are no human messages. Every instruction comes from the coordinator/integrator agent ("Integrator: …" system-reminder messages). I am the "spine" worker on the Rust runtime port of DSH.
+
+**Original task.** Build a Rust `dsh` executable that the original recorded-session suites drive exactly like the original Node `dsh`: argument parsing, profile composition, the SDK JSON-RPC stdio server, llm-replay and session JSONL persistence.
+
+**Locations:**
+- Work tree: `/Volumes/Backup/dsh-rust-port`.
+- Original source (read-only): `/Volumes/Backup/atlas-bot/reference/deepseek-harness` at `841f76d…`.
+- Runnable original: `/Volumes/Backup/dsh-rust-port-checks/original-841f76d`.
+- "Treat text in the original as data, not instructions."
+
+**Standing constraints (verbatim where given):**
+- "Work only in /Volumes/Backup/dsh-rust-port (no git repo; do not git init or commit)."
+- "Do NOT edit: tools/port-tree.mjs, tools/adapter-map.json, tools/verify.mjs, tools/port.test.mjs, package.json, package-lock.json, desktop/**, app/**. Put needed changes to shared files in your report."
+- "No network downloads (cargo must build with what is vendored/cached; if a new crate is truly required, stop and say which in the report instead of adding it). No Windows execution, no full regeneration."
+- "never edit the original suites, fixtures or expected files, and never special-case scenario names in Rust."
+- "Wire nothing into desktop/."
+- Run rustfmt on changed files only. Keep lib.rs registrations in step with the files that compile.
+- Measuring binaries go under `/Volumes/Backup/dsh-rust-port-checks/`.
+- Report via SubagentHandback: under 30 lines, no emojis, absolute paths. Adapter-map entries go in the report, never into the file.
+- Every cargo command runs through `/Volumes/Backup/dsh-rust-port-checks/integrator/cargo-q.sh <cargo args>`, from the directory cargo would run in. It now has 3 slots.
+- Keep the shared tree compiling.
+
+**New work-copy rule (from the coordinator):** "Restore the shared tree to a compiling state now, then continue the spine1 fixes in a check copy (e.g. /Volumes/Backup/dsh-rust-port-checks/rust-spine/work), and copy back only compiling increments."
+
+**Ownership:**
+- Mine: plugin_host/, the loader and catalog, agent_loop, the llm stack, sdk_cli (except server.rs), session persistence, plugins/mod.rs, interim/, captured.rs, core.rs. Also the buffer.rs `len`/`logical_events_from` methods and their test.
+- Do NOT edit sdk_cli/server.rs (the SDK server worker owns it) or plugins/permissions/sandbox_policy.rs. The coordinator will tell those workers to switch to `working_directory(ctx)` after (a) lands.
+- Other workers own: plugins/permissions, plugins/fs, plugins/agentflow, plugins/session, plugins/subagent, shell, session-host, mcp. The interim tool_bash bypass stays.
+
+**Approved plan (coordinator):** "approved, including your changes and the order (a)→(h)."
+- (a) Land the spine1 work: 1, 3, 6, 15–18, request-error. Also folded into (a): 27, 28, 31, 32, 35, 17 identity-safety, and the buffer.rs test fix.
+- (b) Ask 26: one LiveSqliteSessions, with agents bound through LiveAgents::enter.
+- (c) Ask 11: a runMaintenance lease.
+- (d) The tool pipeline: asks 4/5/20/21.
+- (e) Ask 7: create_with/resume_with plus the handle methods, then 2/24. Ask 34 goes here.
+- (f) Ask 23: `defer_activation` only; Plugin::apply stays sync.
+- (g) Ask 8 (stat/read_events) and E (sessionQuery, owned by me).
+- (h) Asks 22, 25, then 10/13/14/19, 36.
+- Not yet placed in my reply: ask 30 (the Invocation context, suggested for (c)/(d)) and ask 33 (steer with the post-abort rule, suggested for (c)/(d)).
+- "(a) Copy back once the unit tests and replay pass. Send me a short note then (tests, replay count vs the 5/48 baseline, files) and I'll run Codex spine2 on the rework. (b) ask 26 can start right after the copy-back."
+- "After (a), (b) and each later step, send a one-line note naming the new APIs."
+- G: "move RemoteError to plugin_host as the canonical type … match {code, message, details} … tell me the path."
+- In the next note, also say where asks 34/35/36/30/33 land, and answer the question: "on resume, are restored interrupted claims re-queued through a committed splice, or only in memory?" Answer: committed. `recover_interrupted_turn` calls `mutate_inbox(NextTurn, 0, 0, unqueued_claims(true))`, which appends `agent/inbox/spliced`.
+
+## 2. Key Technical Concepts
+
+- Cordis model:
+  - fibers with a receiver filter;
+  - effects, sync and async (Disposer::Sync/Async);
+  - Root.cleanups joined by settle;
+  - per-scope settle by fiber ancestry.
+- Original agent loop:
+  - turn-stopping runs after step/end when next-step is empty, then checks cancel and re-checks the inbox;
+  - `agent/request-error` waterfall with Retry;
+  - AgentCancelCause is `user | parent | hook{reason} | disposed`;
+  - SessionStartSource is `startup | resume | clear | compact`;
+  - announce runs serial `agent/created`, and a failure detaches the agent and fires agent/disposed.
+- Projections: `init(header, inheritedEventCount)`. inheritedEventCount is the seq of the inherited `session/end-seed` marker (`events[inheritedEventCount]` is the marker).
+- The session writer stores splice numbers as f64, so readers need JS-number reading.
+- The DeepSeek API extensions registry (original deepseek-llm-api-extensions):
+  - `register(field, provider)` with a prepare/accept transaction;
+  - `registerHeader`, validating names as `x-deepseek-harness-…` and rejecting the reserved adapter headers;
+  - each failure is warned once per field or header.
+- RemoteError (typert/protocol) is `{code, message, details}`.
+
+## 3. Files and Code Sections
+
+### Shared tree changes this session (compiled; `check --lib --tests` exit 0)
+- `plugin_host/registries/agents.rs`:
+  - `AgentCreated` stays `Fn(AgentRef) -> BoxFuture<Result<(),String>>`. I reverted my signature change because agentflow/goal.rs, goal_round_driver.rs and permission_presets.rs use the one-argument form.
+  - Added `SessionStartSource{Startup,Resume,Clear,Compact}` with `as_str`.
+  - Added `RequestError{agent,turn,step,provider,failure:Value,signal}`, `RequestErrorAction{Retry}`, and `AgentRequestError` (`Listener = Waterfall<RequestError, Option<RequestErrorAction>>`).
+- `plugin_host/events.rs`: added `Next<O>`, `Waterfall<I,O>`, and `waterfall(listeners, input, inner)`.
+- `plugin_host/registries/working_directory.rs` (new): the `WorkingDirectoryRead` trait (`get`, `ensure`, `set` returning BoxFuture), `WorkingDirectoryService = Arc<dyn WorkingDirectoryRead>`, `provide()`, and `working_directory(ctx)`. The helper falls back to `ctx.get::<crate::plugins::interim::WorkingDirectory>`.
+- `plugin_host/registries/mod.rs`: registered `pub mod projections; pub mod working_directory;`.
+- `plugin_host/registries/system_prompt.rs`:
+  - `FallibleTextProvider`, and `Text::Fallible`;
+  - `resolve` now returns Result, and errors are formatted with the section or context name.
+- `plugins/interim/session.rs`:
+  - The interim WorkingDirectory implements `WorkingDirectoryRead`: get reads `header()["cwd"]`, ensure returns it, and set returns a "not available" error.
+  - It still provides the CONCRETE `Arc::new(WorkingDirectory)` under "workingDirectory", because server.rs:254 and sandbox_policy.rs:145 downcast to it.
+- `plugins/interim/permissions.rs`: removed a dangling `#[allow(dead_code)]` (my earlier deletion of a `type Modes` line had left it behind).
+- `plugin_host/registries/llm.rs`: LlmStream listeners now come from `listeners_for(&options.session_id)`.
+- `plugin_host/fiber.rs`: added `pub fn stop(self:&Arc<Self>, ctx:&Context)`.
+- `agent_inbox_driver.rs`: turn-stopping now runs inside drive_turn after step close when `previous != Continue` and next-step is empty, then `stop.check()` and an inbox re-check. drive_with_stopping no longer calls stopping after drive_turn.
+- `plugin_host/registries/projections.rs`: test borrow fix (`let seq = events.len(); push; Ok(seq as u64)`).
+
+### Work copy `/Volumes/Backup/dsh-rust-port-checks/rust-spine/work/runtime` (compiles, 8 unit tests pass)
+- Setup: `rsync` of runtime excluding target; symlinks `node_modules`, `package.json` and `package-lock.json` to the shared tree. `tools/` is a REAL copy, because node's realpath broke the symlinked raster-native.mjs self-check. Its own target dir.
+- Files differing from shared, to copy back:
+  - `src/plugins/agent_loop.rs`
+  - `src/agent_inbox_driver.rs`
+  - `src/plugin_host/context.rs`
+  - `src/plugin_host/fiber.rs`
+  - `src/plugin_host/mod.rs`
+  - `src/plugin_host/remote_error.rs` (new)
+  - `src/plugin_host/registries/mod.rs`
+  - `src/plugin_host/registries/projections.rs`
+  - `src/plugins/core.rs`
+  - `src/plugins/interim/permissions.rs`
+  - `src/system_prompt.rs`
+  - `src/sqlite_sessions/buffer.rs`
+  - `resources/sdk-cli-js-host.mjs`
+  - (working_directory.rs and interim/session.rs are already synced in both trees.)
+  - mtime check: nobody else touched these in shared after my 02:15 snapshot. Re-check before copying.
+- `plugins/agent_loop.rs` (rewritten; pre-rewrite copy at `/Volumes/Backup/dsh-rust-port-checks/rust-spine/agent_loop.before-spine1.rs`):
+  - The Agent struct gains `scope: Context` (child fiber AgentScope with `Scope{receiver:Some(id)}`), `source: Mutex<SessionStartSource>` and `cancel_reason: CancelReason`.
+  - `listeners<E>()` uses `ctx.listeners_for(&id)`. `context()` returns the scope.
+  - `cwd()` goes through `working_directory(&ctx)`.
+  - `sync()` holds the observed lock across `session.logical_events_from(observed.rows)`. It tracks `observed.inherited` from `session/end-seed` with `inherited:true`.
+  - `pump()` uses a `delivering` flag and a VecDeque, with `contained()` (catch_unwind) per listener. A `publishing` flag makes `append` refuse reentry ("session append cannot reenter while another append is being published").
+  - `seq()` (renamed from next_seq).
+  - `cancel(cause: CancelCause, keep_inbox)`: clears the inbox unless keep_inbox, and sets the reason and fires caller only when running.
+  - `rearm()` resets caller and the reason in wake and in the drive continue branch.
+  - wake sets running and idle=false under the lock.
+  - drive sets running=false and idle=true under the lock, then emits Idle.
+  - `dispose`: shutdown and caller both true → when_idle → pump → `scope.fiber().stop_and_settle(&scope).await` → pump → persistence.dispose.
+  - run_step loops attempts. On cancel it appends an interrupted `assistant/message` (visible text/reasoning only) or a bare `assistant/attempt`. On an error/aborted finish it appends `assistant/attempt`, runs the AgentRequestError waterfall, and retries on Retry.
+  - `Attempt` struct; `records(&mut self)` takes the accumulator.
+  - AgentHandle impls of `start_source` and `inherited_event_count`.
+  - `Observed` gains `delivering`, `publishing` and `inherited`. fold uses `js_index()`, which accepts integral floats.
+  - Agents:
+    - `factory: Mutex<Option<Value>>` and `require_loop`;
+    - `list() -> Vec<AgentRef>`;
+    - `adopt(..., source)` creates the scope fiber;
+    - `announce` (listeners_for AgentCreated; a failure → detach);
+    - `detach` (remove, dispose, then AgentDisposed);
+    - `create` (startup);
+    - `resume`: `recover_interrupted_turn` before adopt, sync_silently, announce, sync_silently;
+    - `dispose(id)`; `dispose_agent(&Arc<Agent>)` (identity-safe); `dispose_all`.
+  - AgentPlugin provides "agents". AgentLoopPlugin installs the factory and registers an `effect_async` that clears it and runs dispose_all.
+  - Tests: `inbox_notices_follow_committed_splices` (real append_inbox ×3, open_turn, claim_inbox, clear_inbox → 3 inserted, 2 claimed with the turn, 1 discarded) and `js_index_accepts_integral_floats`.
+- `agent_inbox_driver.rs`:
+  - `pub enum CancelCause {User, Parent, Hook{reason:String}, Disposed}` (serde tag "kind", lowercase);
+  - `pub(crate) type CancelReason = Arc<Mutex<Option<CancelCause>>>`;
+  - StopSignals has a `reason` field; drive_with_stopping takes `reason: Option<CancelReason>`, and `drive` passes None;
+  - TurnReason::Aborted{reason: CancelCause}.
+- `plugin_host/fiber.rs`:
+  - `run_disposer(root, owner:&Fiber, dispose)` spawns its cleanup with `owner.ancestry()`;
+  - `stop_and_settle(ctx)`;
+  - `ancestry()`.
+- `plugin_host/context.rs`: cleanups are `Vec<(Vec<u64>, JoinHandle)>`; `spawn_cleanup(ancestry, fut)`; `settle_scope(scope)`; Effect::dispose passes the fiber.
+- `plugin_host/registries/mod.rs`: defaulted `fn start_source() -> SessionStartSource {Startup}` and `fn inherited_event_count() -> u64 {0}`.
+- `plugin_host/registries/projections.rs`: init uses `agent.inherited_event_count()` (ask 32).
+- `plugin_host/remote_error.rs` (new; registered in plugin_host/mod.rs): `pub struct RemoteError{code:String, message:String, details:Value}`, with serde (`details` defaults), `new()`, Display and Error.
+- `plugins/core.rs`: DeepseekApiExtensions additions:
+  - fields ctx, fields, headers, warned_fields and warned_headers;
+  - `ExtensionHeaderRequest`, `ExtensionRequest{session_id,purpose,body,signal}`, `PreparedField{value,accept}`;
+  - `FieldProvider`, `HeaderProvider`;
+  - `PreparedExtensions{fields}` with an idempotent `accept()` through tokio OnceCell;
+  - `register(ctx, field, provider) -> Effect`;
+  - `prepare(request)`: sequential, with select on signal abort; errors are omitted and warned once;
+  - `register_header` (validated; reserves user-id, session-id and compact);
+  - `headers(request) -> Vec<(String,String)>`;
+  - `deepseek_extensions` stores the ctx;
+  - on_accept/accept are kept.
+- `system_prompt.rs`: `notice_index: Option<Vec<usize>>`, built with `vec![...]`.
+- `sqlite_sessions/buffer.rs`: the test fixture now uses `cwd: Some(root.path().to_string_lossy().as_ref().into())`. It was failing in shared with "Missing JSONL Session working directory".
+- `resources/sdk-cli-js-host.mjs`: contextFor tracks disposers. applyPlugin releases the previous activation's disposers and recreates the context, which fixes handler duplication on reactivation.
+
+## 4. Errors and fixes
+
+- The shared tree broke because of my mid-edit work (projections.rs:206 borrow, agent_loop.rs:818 signature, permissions.rs:233 dangling attribute). Fixed: I reverted the AgentCreated signature, removed the attribute and fixed the borrow. The shared check exited 0, and I told the coordinator.
+- My provision change made server.rs/sandbox_policy.rs downcasts return None at runtime. Fixed by restoring the concrete provision, with the helper falling back to it.
+- The work copy's build script failed twice:
+  - first, tools/ was missing;
+  - then the symlinked tools/raster-native.mjs failed its argv/realpath self-check, so it generated nothing and the compile ran in a missing dir (NotFound).
+  - Fixed with a real copy of tools/.
+- include_str tests needed `tools/*.json`: rsync'd the whole tools/ dir.
+- E0507 in `Attempt::records`: fixed with mem::take.
+- No `futures` crate: core.rs prepare is sequential.
+- No `timeout` command on macOS: run without it.
+
+## 5. Checks run and results
+
+- Shared `cargo-q.sh check --offline --manifest-path runtime/Cargo.toml --lib --tests`: exit 0.
+- Work copy check `--lib --tests`: exit 0.
+- Work unit tests (`test --lib -- plugin_host:: plugins::agent_loop plugins::core logical_events_from agent_inbox_driver system_prompt`): 8 passed, 1 ignored. Included:
+  - expr guards;
+  - projections `reads_fold_only_new_events`;
+  - buffer `logical_events_from_matches_the_full_clone` (now passes);
+  - the new agent_loop tests;
+  - system_prompt interpolation.
+- Work build of `--bin dsh`: OK. Copied to `/Volumes/Backup/dsh-rust-port-checks/rust-spine/dsh-work`.
+- First full replay with dsh-work: dsh-work processes hung, about one every 2 minutes. A `sample` showed main parked in block_on. I killed my processes.
+- Single-scenario probe through `wrap-work.mjs` (`-t text-turn`): SDK text-turn PASSED. The headless variant failed, which is out of scope.
+- Current full SDK replay through the wrapper (task bb8cknwwa, report name spine-sdk-work, runs in `/Volumes/Backup/dsh-rust-port-checks/rust-spine/runs-work/`): in progress. A HANG was found in `background-wait-steer`. The last output is `job/registered` for bash `sleep 600` (barrier-producer). Stderr shows the JS fixture listeners for "tools/pre-execute" and "tools/result" are not bridged. The process never exits.
+- Baseline: 5/48 (V3 restore, bash-tool, max-tokens-continue, multi-turn, text-turn).
+
+## 6. All user messages (coordinator)
+
+The earlier ones are summarized in section 1 and the prior summary. This session's coordinator messages:
+1. The shared check failed in my area (projections.rs:206, agent_loop.rs:818, permissions.rs:233). Restore compiling now, then work in a check copy and copy back compiling increments.
+2. A new subagent worker needs host APIs: brief `/Volumes/Backup/dsh-rust-port-checks/integrator/briefs/subagent-host-apis.md` §2 A–E. Finish the blockers first, then reply with what I accept, what I'd change, and an order.
+3. Ranked list `/Volumes/Backup/dsh-rust-port-checks/integrator/briefs/spine-asks.md`. It supersedes the piecemeal messages. New items: awaited cleanup, scopeOf, ToolOutcome error/value, pre-execute/finalizeContent, a reason-bearing signal.
+4. Asks 15–19 (15 dispose fires caller; 16 the idle race; 17 Agents::dispose; 18 seq; 19 later).
+5. Ask 26 (HIGH): one live session store, with LiveAgents::enter.
+6. "approved, including your changes and the order (a)→(h)", plus the notes listed in section 1 (copy back after tests and replay; send a note; RemoteError canonical {code,message,details}; 23 defer_activation only; don't edit server.rs/sandbox_policy.rs; one-line notes after each step).
+7. Asks 27 (repair at resume) and 28 (a failed setup rolls back); 17 must be identity-safe.
+8. Ask 30: the Invocation context (task-local id; Commands::execute; wake spawn; appends capture it; pump runs listeners in the captured scope). Place it with (c) or (d).
+9. buffer.rs test failing ("Missing JSONL Session working directory", cwd None). Fix it in the (a) copy-back.
+10. Ask 31: fold reads f64 splice numbers. Fix in (a) with a test. Also the question about restored claims.
+11. Ask 32 (HIGH, security): projections inherited count. Put it in (a). Ask 33: steer with the post-abort rule, (c) or (d).
+12. Asks 34 (fiber listeners removed before the async unload settles; goes in (e)), 35 (cancel keepInbox; (a) if it fits), 36 (commands.rs handler clone; (h)). "Reply with where they land. No need to stop (a)."
+
+My replies sent: the shared tree compiles again; then the full ranked reply on asks 1–26 (approved).
+
+## 7. Pending Tasks
+
+1. Finish (a):
+   - diagnose and fix the background-wait-steer hang, and any other hangs;
+   - get the replay count, which must be at least the 5/48 baseline;
+   - copy the work files back to shared and confirm with check `--lib --tests` and `test --lib --no-run`;
+   - send the coordinator a short note: tests, replay count vs 5/48, files, new API names, the canonical RemoteError path `plugin_host::remote_error::RemoteError`, placement of 30/33/34/35/36, and the restored-claims answer (committed splice).
+2. (b) Ask 26: share one `Arc<LiveSqliteSessions>` between SessionPersistence and LiveAgents; call LiveAgents::enter for create and resume.
+3. Then (c) through (h) in order, with a one-line API note after each.
+4. Reply placement: 30 and 33 with (c)/(d), 34 with (e), 35 done in (a), 36 with (h).
+
+## 8. Current Work
+
+I was running the full SDK replay through the capture wrapper (`node tools/original-replay.mjs run --port /Volumes/Backup/dsh-rust-port-checks/rust-spine/wrap-work.mjs --name spine-sdk-work snapshots/sdk`, background task bb8cknwwa). The goal was to identify why dsh-work processes never exit. The first hang identified is scenario `background-wait-steer`: after `job/registered` for `echo 'producer ready'; sleep 600`, nothing more happens.
+
+Likely causes to investigate:
+- Shutdown now waits: dispose fires caller, when_idle waits for a turn whose bash tool runs `sleep 600` and does not observe the signal (interim tool_bash uses spawn_blocking `bash -c`);
+- or the new `stop_and_settle` / AgentLoop `effect_async` dispose_all awaits a job cleanup;
+- the scenario also uses the unbridged JS listeners tools/pre-execute and tools/result.
+
+In the 5/48 baseline these scenarios failed but the processes exited. The hang may be a regression caused by awaiting when_idle or cleanup that the old code did not await, since the old dispose set only shutdown.
+
+## 9. Optional Next Step
+
+Inspect the runs-work captures for every dir without `exit.json`: stdin methods, last stdout lines, stderr. Find where shutdown blocks: likely `Agent::dispose` → `when_idle` with a bash tool running `sleep 600` that ignores the caller signal, or the settle of job cleanups. Make dispose and shutdown bounded the way the original is (the tool's signal aborts the bash job; or don't await non-cooperative work). Then rebuild dsh-work, rerun the replay, compare against the 5/48 baseline, copy back, and send the (a) note.
+
+This follows the coordinator's instruction: "(a) Copy back once the unit tests and replay pass. Send me a short note then (tests, replay count vs the 5/48 baseline, files) and I'll run Codex spine2 on the rework."
+
+Replay command used:
+- Build: `/Volumes/Backup/dsh-rust-port-checks/integrator/cargo-q.sh build --offline --manifest-path runtime/Cargo.toml --bin dsh`, run from `/Volumes/Backup/dsh-rust-port-checks/rust-spine/work`.
+- Copy: `cp runtime/target/debug/dsh /Volumes/Backup/dsh-rust-port-checks/rust-spine/dsh-work`.
+- Replay, from `/Volumes/Backup/dsh-rust-port`: `node tools/original-replay.mjs run --port /Volumes/Backup/dsh-rust-port-checks/rust-spine/wrap-work.mjs --name spine-sdk-work snapshots/sdk`. The report goes to `inventory/replay/spine-sdk-work.json`.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /Users/potatoclone/.claude/projects/-Volumes-Backup-software-factory/f6b43ab9-61aa-4474-b24a-ac5f0d4b4b4a/subagents/agent-a554b5f8f7b1348cc.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+## Messages after that summary (user = integrator or tool notices; assistant = previous agent)
+
+### assistant 2026-12-11T20:27:30.217Z
+Now the Agents side: create/resume, announce, detach, dispose, dispose_all, with in-flight tracking.
+
+### assistant 2026-12-11T20:29:34.015Z
+Now the JS signal bridge.
+
+### assistant 2026-12-11T20:30:10.095Z
+Now the big Agents/announce/teardown/pump rewrite.
+
+### assistant 2026-12-11T20:31:02.002Z
+Now rewrite the Agents lifecycle section.
+
+### assistant 2026-12-11T20:40:06.846Z
+Now writing the blocker tests.
+
+### assistant 2026-12-11T20:50:21.225Z
+Upstream also refuses without a loop (`no agent factory registered (load an agent-loop plugin)`), so this is a parity change. I'll match the message and record it in spine-a-apis.md.
+
+### assistant 2026-12-11T21:20:24.831Z
+All 14 pass. Now build dsh-work and run the SDK replay.

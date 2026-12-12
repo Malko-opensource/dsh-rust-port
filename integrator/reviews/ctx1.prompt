@@ -1,0 +1,15 @@
+Review (read-only) of the spill / context / skill port in /Volumes/Backup/dsh-rust-port/runtime/src/plugins/{spill,context,skill}/ (unregistered in the shared crate; the building check crate is /Volumes/Backup/dsh-rust-port-checks/core-context/runtime). The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/{spill/spill, spill/spill-policy, spill/spill-local, context/time-context, context/agent-instructions, context/file-reference, context/file-reference-local, skill/skill, skill/skill-filesystem, skill/tool-skill} (pinned 841f76d).
+Mapping:
+- spill → spill/mod.rs (the service), policy.rs, retention.rs, local.rs, cleanup.rs, interim_host.rs (a seam for post-execute / tools/result);
+- time-context → context/time_context.rs;
+- agent-instructions → context/instructions/{mod,files,render,state}.rs;
+- file-reference(-local) → context/file_reference.rs;
+- skill → skill/registry.rs; skill-filesystem → skill/filesystem.rs; tool-skill → skill/tool.rs.
+The recorded test data comes from the original under Node 26: spill/testdata/policy-expected.json, context/testdata/instructions-render.json (1002 baselines, 350 change cases) and instructions-files.json (17). Tests: 102 pass; 7/7 mutations caught.
+Check:
+(1) Fidelity: spill decisions and notice text, head/tail retention (UTF-16 safe), the private root and permissions, the cleanup sweep; time-context zones, throttle and formatting; agent-instructions discovery, render, digest and reconcile; file-reference grammar and ranking; the skill registry ranks, cache and change notification; filesystem roots, front matter and invocation policy; the skill tool's /name invocation and catalog updates.
+(2) Security: spill dir and file permissions, path traversal in file-reference / skill roots / spill locators, symlinks.
+(3) Concurrency: the sweep thread, registry caching, time-context throttle.
+(4) The listed known differences (in /Volumes/Backup/dsh-rust-port-checks/integrator/integration-todo.md and the worker's notes): acceptable, or a broken guarantee? Especially "every skill global (no scope layers)", "localeCompare approximation", "captured skills as runtime rank 250", "reject path injects once per payload", and "offset zones not accepted / unknown zone → UTC".
+(5) Test quality.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

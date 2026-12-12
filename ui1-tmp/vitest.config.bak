@@ -1,0 +1,66 @@
+// Parity tests of the experimental client UI ports. Extends the shared UI test config with this folder's tests and
+// resolves the original's workspace package names (tsconfig.base.json paths) for files inside the original checkout.
+import {existsSync,readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {join,resolve,sep} from 'node:path';
+import base from '../vitest.config.mjs';
+
+export const ORIGINAL=resolve(process.env.DSH_ORIGINAL_ROOT ?? '/Volumes/Backup/dsh-rust-port-checks/original-841f76d');
+const tsconfig=JSON.parse(readFileSync(ORIGINAL+'/tsconfig.base.json','utf8').replace(/^\s*\/\/.*$/gm,''));
+const paths=tsconfig.compilerOptions.paths;
+const exact=new Map(),wildcard=[];
+for(const [key,[target]] of Object.entries(paths)) {
+  if(key.endsWith('/*')) wildcard.push([key.slice(0,-1),resolve(ORIGINAL,target.slice(0,-1))]);
+  else exact.set(key,resolve(ORIGINAL,target));
+}
+const originalRoot=ORIGINAL+sep;
+// Dependencies of the util-time port (app/src/experimental/shared/util-time) that the product's package.json does not
+// list yet: tests resolve them as the original util-time source does, to the same module instances, the versions packages/util/time/package.json pins.
+const UTIL_TIME_IMPORTER=ORIGINAL+'/packages/util/time/src/index.ts';
+const utilTimeDependencies=new Set(['@js-temporal/polyfill','rrule']);
+// The original's source-mode test configs transform standard TypeScript decorators before Vite parses a file
+// (vitest.shared.ts standardDecoratorPlugin); its decorated packages (for example dsh-llm, which the ui-schedule specs
+// reach) need the same transform here, with the original's own TypeScript.
+const decoratorSyntax=/^\s*@[A-Za-z_$][\w$]*/m;
+let typescript;
+const standardDecorators={
+  name:'original-standard-decorators',
+  enforce:'pre',
+  transform(code,id) {
+    const file=id.split('?',1)[0];
+    if(!file.startsWith(originalRoot) || !/\.[cm]?tsx?$/.test(file) || !decoratorSyntax.test(code)) return;
+    typescript??=createRequire(ORIGINAL+'/package.json')('typescript');
+    const result=typescript.transpileModule(code,{fileName:file,compilerOptions:{
+      target:typescript.ScriptTarget.ES2024,module:typescript.ModuleKind.ESNext,
+      jsx:file.endsWith('x')?typescript.JsxEmit.ReactJSX:undefined,sourceMap:true,
+    }});
+    return {code:result.outputText.replace(/\n?\/\/# sourceMappingURL=.*$/u,'\n'),map:result.sourceMapText};
+  },
+};
+
+export default {
+  ...base,
+  // Own optimizer cache so parallel UI test runs of other agents do not race on node_modules/.vite.
+  cacheDir:'node_modules/.vite-experimental-ui',
+  plugins:[{
+    name:'original-workspace-paths',
+    enforce:'pre',
+    async resolveId(source,importer) {
+      if(importer && utilTimeDependencies.has(source) && !importer.startsWith(originalRoot))
+        return (await this.resolve(source,UTIL_TIME_IMPORTER,{skipSelf:true}))?.id ?? null;
+      if(!importer || !importer.startsWith(originalRoot)) return null;
+      let target=exact.get(source);
+      // `resolve` drops the mapping's trailing separator, so the suffix is joined as a path segment (src/* + foo -> src/foo).
+      if(!target) for(const [prefix,dir] of wildcard) if(source.startsWith(prefix)) { target=join(dir,source.slice(prefix.length)); break; }
+      // A package mapped to its src/ directory whose `/client` entry tsconfig does not list (dsh-client-locale): the
+      // checkout's lib/ holds the runnable install's loader bundles, so the entry resolves to src/client/index.ts.
+      if(!target && source.endsWith('/client')) {
+        const root=exact.get(source.slice(0,-'/client'.length));
+        if(root && existsSync(join(root,'client/index.ts'))) target=join(root,'client/index.ts');
+      }
+      if(!target) return null;
+      return (await this.resolve(target,importer,{skipSelf:true}))?.id ?? target;
+    },
+  },standardDecorators,...base.plugins],
+  test:{...base.test,include:['tools/ui-test/experimental/*.test.js'],testTimeout:180000,hookTimeout:180000},
+};

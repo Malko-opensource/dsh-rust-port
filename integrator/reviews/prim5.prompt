@@ -1,0 +1,8 @@
+Narrow follow-up review (read-only) of the Svelte UI primitives port in /Volumes/Backup/dsh-rust-port/app/src/primitives, compared with the React 19 original at /Volumes/Backup/dsh-rust-port-checks/original-841f76d (pinned 841f76d). Round 4's text is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/prim4.out.
+For each item give FIXED / PARTLY / NOT FIXED with file:line:
+(1) BLOCKER: a stopped checkbox click reported the opposite value. The new afterClickHandlers is at control-dom.js:114/121/135/136/148. It relies on Svelte 5.60.2's internal delegation (handle_event_propagation) reading event.cancelBubble after each handler, and it defines a per-event cancelBubble getter and wraps stopPropagation. Judge the robustness: dependence on Svelte internals, behaviour on a minor Svelte upgrade, events dispatched outside a delegated walk, nested mount roots, portals, and the known difference that native listeners above the mount root run before onChange. Is the package's Svelte version pinned exactly? Is there a less fragile design that still finishes during dispatch?
+(2) Input.svelte:42: toggle detection before the consumer's onClick.
+(3) Uncontrolled defaultChecked (Input.svelte:65/70).
+(4) Radio group restore (Input.svelte:3/55): the name escaping, the form scoping, and skipping non-primitive peers where React throws.
+(5) The 6 new stateful scenarios at primitives-stateful-parity.test.js:63-69/174-182, and the clickReturning step.
+Also report new defects. Scope rule: match the original, nothing more. Classify BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

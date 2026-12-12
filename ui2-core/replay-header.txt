@@ -1,0 +1,19 @@
+// Replays the ORIGINAL client specs (run in place from the original install) against the product port.
+// Usage, from the product root:
+//   npx vitest run --config tools/ui-test/experimental/session-controller/replay.config.mts --maxWorkers=2 <spec name filter>
+// Full result: 18 spec files run under the product's vitest (5.1.2). sessions-service.client.spec.ts must run under
+// the original's pinned vitest 4.1.11, because vitest 5 reserves the test-context name `bench` that the spec uses
+// for its own `.extend` fixture (every test fails before its body under 5.x):
+//   /Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/.bin/vitest run \
+//     --config tools/ui-test/experimental/session-controller/replay.config.mts sessions-service
+// (586 + 48 = 634 tests, equal to the original's own counts.)
+// Code under test: every module the specs reach under the original's
+//   packages/api/session-controller/src/client/** and packages/api/remote-access/src/client/**
+// resolves to the product port (first existing of the PORTS candidates).
+// SINGLETONS: only cordis and the client store are forced to ONE copy, the product's, so original test-support code
+// and the port share one cordis Context and one store. Nothing else is unified: the specs and their test support
+// import the ORIGINAL Typert protocol and the ORIGINAL gateway client, while the port imports the product copies
+// (app/src/gateway/protocol, app/src/gateway/client). In particular transport.client.spec.ts wraps the ported
+// adapter in the ORIGINAL RemoteStream, so the product gateway's RemoteStream retry/reconnect loop is NOT covered by
+// that spec. Everything else (vitest, remote-mock, client-test-runtime, brand, llm, ...) is the original.
+// Set REPLAY_TRACE=1 to print each redirect. To extend, ADD lines to PORTS/SINGLETONS only.

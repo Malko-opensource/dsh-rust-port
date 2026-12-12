@@ -1,0 +1,12 @@
+Follow-up review (read-only) of experimental runtime worker A in /Volumes/Backup/dsh-rust-port/runtime/src/experimental/{liveshare,liveshare_protocol,timeline}. It is a port of the original at /Volumes/Backup/dsh-rust-port-checks/original-841f76d (pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/a4.out; the handoff is integrator/briefs/expA-remaining.md (a4 section).
+For each a4 finding, give FIXED / PARTLY / NOT FIXED with file:line:
+1. Host zone: the Unix libc standard offset fallback for an unknown ICU id or path (js_date.rs:117/147); the Windows registry recovery and the user territory before 001 (:334/:408); the full windowsZones table.
+2. Lone surrogates:
+   - the JsJson held type (js_json.rs:45) with iterative Drop/Clone;
+   - parse_plain/stringify_plain;
+   - send_frame typed;
+   - sha256_hex over the JSON text bytes vs sha256_hex_held for request ids (records.rs:307/317) — does this match the original hashing exactly?
+3. Depth: no null substitution; STACK_DEPTH 2000 in the timeline, with "Maximum call stack size exceeded". Is a fixed constant an acceptable stand-in for the original's stack-overflow behaviour, given that Node versions differ (24: ~1600/1850, 26: 2000/2050)? Which Node version does the original pin?
+4. Replay through projection::apply (storage.rs:309/321).
+Also check the should-fixes: 1e400 as Infinity, __proto__ dropping, the unlink errors, URI malformed, the wire_json status checks, and continuation_failed.
+New defects: does the iterative JsJson Drop/Clone hold, and are there regressions in modules using the removed js_json APIs? Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Don't run cargo.

@@ -1,0 +1,58 @@
+{
+  "unit": "packages/util/plugin-detail/src/document.ts",
+  "files": 2,
+  "fingerprint": "39779d4761dd6f65",
+  "file_sha256": {
+    "packages/util/plugin-detail/src/document.ts": "c0c8af5d31bfbf0075da0355c5d61213cf036d2792c83e4a52e4472b4fdd7430",
+    "packages/util/plugin-detail/src/files.ts": "9e53e21a04f9ce5d2cc8803af701b2db86acb03fa566f90dc82800567749cd13"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 989,
+  "cases_hash": "9de7bc972d5e8999",
+  "generated": 989,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "packages/util/plugin-detail/src/document.ts",
+    "packages/util/plugin-detail/src/files.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "plugin-document-port",
+      "--node-arg=--import=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/tsx/dist/esm/index.mjs",
+      "--inputs",
+      "plugin-document-port/inputs.jsonl",
+      "--messages"
+    ],
+    "cwd": ".."
+  }
+}

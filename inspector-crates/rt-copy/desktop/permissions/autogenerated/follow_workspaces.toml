@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-follow-workspaces"
+description = "Enables the follow_workspaces command without any pre-configured scope."
+commands.allow = ["follow_workspaces"]
+
+[[permission]]
+identifier = "deny-follow-workspaces"
+description = "Denies the follow_workspaces command without any pre-configured scope."
+commands.deny = ["follow_workspaces"]

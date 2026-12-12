@@ -1,0 +1,53 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the subagent port against the sub2 findings and the original packages, read-only, and classify each remaining issue.
+
+The sub2 review left one blocker and several should-fixes. I’ll check those claims against the pin and the current port, starting with name release and the slot guard.
+
+The sub2 name-release blocker is fixed, and the slot no longer stays taken if startup is dropped before an activation exists. One capacity window is still early, and image admission is still the deferred spine error.
+
+## Previous blocker
+
+**FIXED.** A sibling name is removed once. `release` takes the `FnOnce` out of the mutex, and `Drop` calls that same path, so the explicit release in `start_local` / `start_external` and the later drop cannot delete a name another creation has claimed.
+
+```59:64:runtime/src/plugins/subagent/names.rs
+pub fn release(&self) {
+    let release = self.release.lock().unwrap().take();
+    if let Some(release) = release {
+        release()
+    }
+}
+```
+
+`names.rs:52` · `names.rs:67` · `manager.rs:605` · `manager.rs:814`
+
+Dropping `start_local` or `start_external` at their only await still releases through `Drop`. The catalog append sits after that await returns and before `release`, in the same poll, so a cancel cannot free a name that was already committed, and a failed start cannot leave it held.
+
+## Previous should-fixes
+
+**FIXED.** A capacity slot reserved before an activation exists is returned if that future is dropped. `SlotHold` calls the slot release on drop, and the success path disarms it only after `materialize_tracked` returns. `manager.rs:183` · `manager.rs:1436`
+
+**FIXED.** `wait_agent` validates `timeout_ms` before the missing-root-call refusal, and the pipeline body is `execute_in` on `tools/execute` (`exec.root_call_id`, `exec.signal`), rendered with compact JSON (`{"timedOut":false}`). `tool_control.rs:333` · `tool_control.rs:437` · `tool_plugins.rs:89`
+
+**FIXED.** `policy_facts` returns empty overrides when `permissionPresets` and `sandboxPolicy` are absent, and pins `approval` to `never` when that service is composed. If either permissions service is composed, it refuses by name instead of pretending the service is missing. `interim_host.rs:769`
+
+**NOT FIXED.** `assert_image_capable` still does `agent.model_current()?`. Spine agents always return the ask-7 unavailable error, so an image is refused. The original returns immediately when `model.current()` is undefined or `llm` is absent. Kept until asks 7/19, as claimed. `manager.rs:2378` · `interim_host.rs:703`
+
+**FIXED.** `is_active` is `fiber.state() == Active`. A detached handle is inactive, so a settlement notice is not injected into a parent whose fiber is no longer active. `interim_host.rs:712` · `manager.rs:2071`
+
+**PARTLY.** `inbox_pending` is the next-step queue plus the next-turn queue, and `next_step_ids` is the next-step ids. A healthy empty inbox is not pending, so settlement can go ready and `wait_for_tree_work` waits on it. An inbox read error is still treated as pending: settlement waits on a poke that will not come, and tree-wait treats that child as a parked inbox and returns. `interim_host.rs:656` · `interim_host.rs:764` · `manager.rs:254`
+
+The control-value gap sub2 left open is **FIXED**. Success keeps `ToolOutcome.value` (`send_message` `{messageId}`, `interrupt_agent` `{accepted:true}`, `wait_agent` `{timedOut}`, `list_agents` `{running,limit,agents}`). Failures keep `{name,code}` (`AgentWaitError` / `WAIT_INVALID_TIMEOUT` and `WAIT_UNAVAILABLE`, `SubagentError`, `ToolArgsError` / `INVALID_ARGS`). Abort still becomes `AbortError` / `ABORTED`. `tool_control.rs:25` · `tool_control.rs:55`
+
+## This round
+
+**SHOULD-FIX.** The slot guard stays armed after the activation is inserted. Cancelling `materialize` during the duplicate-id dispose await or the rollback await runs that release while disposal is still in progress. The closure deletes one slot id, and a second call is a no-op, so it does not free some other child’s slot. It does let a new child take capacity while this one is still stopping. On the non-cancel path the slot stays held until after dispose. `manager.rs:1440` · `manager.rs:1719` · `manager.rs:1772`
+
+`run_maintenance` matches the original lease. A busy agent fails in the synchronous prefix of `Agent::run_maintenance`, and `SpineAgent::run_maintenance` polls once before returning, so the settlement watch retries without awaiting. The job starts `close` and then finishes, which drops the lease before `finish_disposal` is awaited. A host-unavailable lease still stops the watch; a busy agent does not. `interim_host.rs:687` · `agent_loop.rs:364` · `manager.rs:1878`
+
+`wait_agent` matches the original wait on the points the spine can express. A bad timeout fails before any inbox read. Unload is checked before the live-agent check. An already-aborted signal loses to neither pending input nor a bad timeout. Disposal and unload are `WAIT_UNAVAILABLE`. Listeners are dropped on every exit, including `next_step_ids` failing. Only the caller’s next-step queue completes the wait; next-turn input wakes the loop and does not settle it. Concurrent waits all see already-pending input. A second wait with the same `root_call_id` does not report those ids again; a different root call does. An agent that is already gone fails the exact-live check. `tool_control.rs:333` · `tool_control.rs:346` · `tool_control.rs:384`
+
+**NIT.** Caller cancellation becomes `ABORTED` / `tool call aborted`. The original rejects with `signal.reason` (`CALLER_STOPPED` in its spec). `ToolExecution.signal` is only a flag, and `tool_failure` replaces any error with `ABORTED` once that flag is set, including a disposal that won the race. `tool_control.rs:381` · `tool_control.rs:443`
+
+integrate
+EXIT 0

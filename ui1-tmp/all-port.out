@@ -1,0 +1,1374 @@
+6:13:09 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+stderr | tools/ui-test/experimental/client-ui-schedule-task-manager.test.js > host-task-editor.client.spec.tsx > Host task editor on the existing manager > names when Run now returns after the minimum run interval, then offers it
+[svelte] binding_property_non_reactive
+`bind:this={clockAnchor.current}` (app/src/experimental/ui-schedule/TaskEditorFields.svelte:69:2134) is binding to a non-reactive property
+https://svelte.dev/e/binding_property_non_reactive
+
+stderr | tools/ui-test/experimental/client-ui-schedule-task-manager.test.js > host-task-editor.client.spec.tsx > Host task editor on the existing manager > names when Run now returns after the minimum run interval, then offers it
+[svelte] binding_property_non_reactive
+`bind:this={clockAnchor.current}` (app/src/experimental/ui-schedule/TaskEditorFields.svelte:69:2134) is binding to a non-reactive property
+https://svelte.dev/e/binding_property_non_reactive
+
+stderr | tools/ui-test/experimental/client-ui-schedule-task-manager.test.js > task-manager-page.client.spec.tsx > Task manager deletion > bounds long confirmation content separately from the cancel and confirm actions
+[svelte] binding_property_non_reactive
+`bind:this={dateAnchor.current}` (app/src/experimental/ui-schedule/TaskEditorFields.svelte:69:1249) is binding to a non-reactive property
+https://svelte.dev/e/binding_property_non_reactive
+[svelte] binding_property_non_reactive
+`bind:this={clockAnchor.current}` (app/src/experimental/ui-schedule/TaskEditorFields.svelte:69:2134) is binding to a non-reactive property
+https://svelte.dev/e/binding_property_non_reactive
+
+ ❯ tools/ui-test/experimental/client-ui-schedule-task-manager.test.js (330 tests | 3 failed) 23734ms
+   ❯ host-task-editor.client.spec.tsx (192)
+     ❯ Host task editor on the existing manager (96)
+       × names when Run now returns after the minimum run interval, then offers it 227ms
+       × names when Run now returns after the minimum run interval, then offers it 150ms
+   ❯ task-manager-page.client.spec.tsx (137)
+     ❯ Task manager deletion (10)
+       × bounds long confirmation content separately from the cancel and confirm actions 144ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-schedule-task-manager.test.js > host-task-editor.client.spec.tsx > Host task editor on the existing manager > names when Run now returns after the minimum run interval, then offers it
+TestingLibraryElementError: Unable to find an accessible element with the role "tooltip"
+
+Here are the accessible roles:
+
+  region:
+
+  Name "Automation tasks":
+  [36m<section[39m
+    [33maria-label[39m=[32m"Automation tasks"[39m
+    [33mclass[39m=[32m"_page_4d6952 _hasDetails_4d6952"[39m
+    [33mdata-testid[39m=[32m"task-manager-page"[39m
+  [36m/>[39m
+
+  Name "Run time":
+  [36m<section[39m
+    [33maria-label[39m=[32m"Run time"[39m
+    [33mclass[39m=[32m"_editorField_4d6952"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  heading:
+
+  Name "Automation tasks":
+  [36m<h1[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m/>[39m
+
+  Name "Daily report":
+  [36m<h2[39m
+    [33mclass[39m=[32m"_readonlyName_4d6952"[39m
+  [36m/>[39m
+
+  Name "Run time":
+  [36m<h3 />[39m
+
+  --------------------------------------------------
+  group:
+
+  Name "Create":
+  [36m<span[39m
+    [33maria-label[39m=[32m"Create"[39m
+    [33mclass[39m=[32m"_createGroup_4d6952"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "Task status":
+  [36m<div[39m
+    [33maria-label[39m=[32m"Task status"[39m
+    [33mclass[39m=[32m"_filterTabs_4d6952"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<fieldset[39m
+    [33mclass[39m=[32m"_taskEditor_4d6952"[39m
+  [36m/>[39m
+
+  Name "Weekday":
+  [36m<div[39m
+    [33maria-labelledby[39m=[32m"c937-weekday"[39m
+    [33mclass[39m=[32m"_ruleWeekdays_4d6952 _ruleControl_4d6952"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "New":
+  [36m<button[39m
+    [33mclass[39m=[32m"_button_2bae3c _primary_2bae3c _sm_2bae3c _headerAction_4d6952 _createPrimary_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Choose a creation method":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"Choose a creation method"[39m
+    [33mclass[39m=[32m"_button_2bae3c _primary_2bae3c _sm_2bae3c _createMore_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Enabled":
+  [36m<button[39m
+    [33maria-pressed[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_filterTab_4d6952 _filterTabActive_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Paused":
+  [36m<button[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_filterTab_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Ended":
+  [36m<button[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_filterTab_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "All":
+  [36m<button[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_filterTab_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Daily report":
+  [36m<button[39m
+    [33maria-controls[39m=[32m"c933"[39m
+    [33maria-describedby[39m=[32m"c933-metadata-host-task"[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Daily report"[39m
+    [33mclass[39m=[32m"_button_2bae3c _ghost_2bae3c _md_2bae3c _row_4d6952 _selectedRow_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Pause":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Pause"[39m
+    [33mclass[39m=[32m"_button_2bae3c _ghost_2bae3c _sm_2bae3c _detailIconButton_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Automation task actions":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"Automation task actions"[39m
+    [33mclass[39m=[32m"_button_2bae3c _ghost_2bae3c _sm_2bae3c _detailIconButton_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Close details":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Close details"[39m
+    [33mclass[39m=[32m"_button_2bae3c _ghost_2bae3c _sm_2bae3c _detailIconButton_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Run in Create a session and reuse it":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"_ruleValue_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Linked workspace Ungrouped":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"_ruleValue_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Repeat Weekly":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"_ruleValue_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Increase interval":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Increase interval"[39m
+    [33mclass[39m=[32m"_ruleIntervalArrow_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Decrease interval":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Decrease interval"[39m
+    [33mclass[39m=[32m"_ruleIntervalArrow_4d6952"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Weekday Mon":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Weekday Mon"[39m
+    [33maria-pressed[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _active_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Weekday Tue":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Weekday Tue"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Weekday Wed":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Weekday Wed"[39m
+    [33maria-pressed[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _active_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Weekday Thu":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Weekday Thu"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Weekday Fri":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Weekday Fri"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Weekday Sat":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Weekday Sat"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Weekday Sun":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Weekday Sun"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Time":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"dialog"[39m
+    [33maria-label[39m=[32m"Time"[39m
+    [33mclass[39m=[32m"_ruleInput_4d6952 _ruleControl_4d6952 _pickerTrigger_4d6952"[39m
+    [33mid[39m=[32m"c937-time"[39m
+    [33mstyle[39m=[32m"anchor-name: --dsh-schedule-clock-c937;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Time zone UTC+00:00":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"_ruleValue_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Linked session Report conversation: open linked session":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Linked session Report conversation: open linked session"[39m
+    [33mclass[39m=[32m"_button_2bae3c _outline_2bae3c _md_2bae3c"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Discard":
+  [36m<button[39m
+    [33mclass[39m=[32m"_button_2bae3c _ghost_2bae3c _md_2bae3c"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Save changes":
+  [36m<button[39m
+    [33mclass[39m=[32m"_button_2bae3c _primary_2bae3c _md_2bae3c"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  searchbox:
+
+  Name "Search tasks":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Search tasks"[39m
+    [33mclass[39m=[32m"_input_234777"[39m
+    [33mplaceholder[39m=[32m"Search automation tasks"[39m
+    [33mtype[39m=[32m"search"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  list:
+
+  Name "Task catalog":
+  [36m<ul[39m
+    [33maria-busy[39m=[32m"false"[39m
+    [33maria-label[39m=[32m"Task catalog"[39m
+    [33mclass[39m=[32m"_listRows_4d6952"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  listitem:
+
+  Name "":
+  [36m<li />[39m
+
+  --------------------------------------------------
+  time:
+
+  Name "":
+  [36m<time[39m
+    [33mdatetime[39m=[32m"2099-01-05T10:00:00.000Z"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<time[39m
+    [33mdatetime[39m=[32m"2099-01-05T10:00:00.000Z"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  complementary:
+
+  Name "Task details":
+  [36m<aside[39m
+    [33maria-busy[39m=[32m"false"[39m
+    [33maria-label[39m=[32m"Task details"[39m
+    [33mclass[39m=[32m"_detail_4d6952"[39m
+    [33mid[39m=[32m"c933"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  tablist:
+
+  Name "Task detail views":
+  [36m<div[39m
+    [33maria-label[39m=[32m"Task detail views"[39m
+    [33mclass[39m=[32m"_detailTabs_4d6952"[39m
+    [33mrole[39m=[32m"tablist"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  tab:
+
+  Name "Rules":
+  [36m<button[39m
+    [33maria-controls[39m=[32m"c933-rule-panel"[39m
+    [33maria-selected[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_detailTab_4d6952"[39m
+    [33mid[39m=[32m"c933-rule-tab"[39m
+    [33mrole[39m=[32m"tab"[39m
+    [33mtabindex[39m=[32m"0"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Records":
+  [36m<button[39m
+    [33maria-controls[39m=[32m"c933-records-panel"[39m
+    [33maria-selected[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_detailTab_4d6952"[39m
+    [33mid[39m=[32m"c933-records-tab"[39m
+    [33mrole[39m=[32m"tab"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  tabpanel:
+
+  Name "Rules":
+  [36m<div[39m
+    [33maria-labelledby[39m=[32m"c933-rule-tab"[39m
+    [33mclass[39m=[32m"_detailScroll_4d6952"[39m
+    [33mid[39m=[32m"c933-rule-panel"[39m
+    [33mrole[39m=[32m"tabpanel"[39m
+    [33mstyle[39m=[32m"--detail-scrollbar-space: 0px;"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  banner:
+
+  Name "":
+  [36m<header[39m
+    [33mclass[39m=[32m"_detailHeader_4d6952"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p />[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Automation task name":
+  [36m<input[39m
+    [33maria-required[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_input_234777"[39m
+    [33mmaxlength[39m=[32m"120"[39m
+    [33mplaceholder[39m=[32m"E.g. Daily reading digest"[39m
+    [33mvalue[39m=[32m"Daily report"[39m
+  [36m/>[39m
+
+  Name "Automation task instruction":
+  [36m<textarea[39m
+    [33maria-required[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_instruction_4d6952"[39m
+    [33mplaceholder[39m=[32m"Describe the task and result.
+  E.g. Summarize my reading list with source links."[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  spinbutton:
+
+  Name "Interval":
+  [36m<input[39m
+    [33mclass[39m=[32m"_ruleInput_4d6952 _ruleControl_4d6952 _ruleIntervalInput_4d6952"[39m
+    [33mid[39m=[32m"c937-interval"[39m
+    [33mmax[39m=[32m"9007199254740991"[39m
+    [33mmin[39m=[32m"1"[39m
+    [33mstep[39m=[32m"1"[39m
+    [33mtype[39m=[32m"number"[39m
+    [33mvalue[39m=[32m"1"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  contentinfo:
+
+  Name "":
+  [36m<footer[39m
+    [33mclass[39m=[32m"_hostSessionFooter_4d6952"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<footer[39m
+    [33mclass[39m=[32m"_saveFooter_4d6952"[39m
+  [36m/>[39m
+
+  --------------------------------------------------menu:
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"_surface_dd3295 _list_2a33f4 _scrollable_2a33f4 _portal_2a33f4"[39m
+    [33mdata-anchor-align[39m=[32m"end"[39m
+    [33mdata-anchor-side[39m=[32m"bottom"[39m
+    [33mdata-menu-material[39m=[32m"translucent"[39m
+    [33mrole[39m=[32m"menu"[39m
+    [33mstyle[39m=[32m"position-anchor: --dsh-menu-trigger-c936; --dsh-menu-anchor: --dsh-menu-c943; --dsh-menu-enter: 40ms; --dsh-menu-dismiss: 80ms; --dsh-menu-replace: 10ms;"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  presentation:
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"_viewport_2a33f4"[39m
+    [33mrole[39m=[32m"presentation"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  menuitem:
+
+  Name "Run now":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"c944"[39m
+    [33maria-disabled[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_item_2a33f4"[39m
+    [33mdata-dsh-automatic-focus[39m=[32m""[39m
+    [33mrole[39m=[32m"menuitem"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Delete task":
+  [36m<button[39m
+    [33mclass[39m=[32m"_item_2a33f4"[39m
+    [33mrole[39m=[32m"menuitem"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Automation tasks"[39m
+      [33mclass[39m=[32m"_page_4d6952 _hasDetails_4d6952"[39m
+      [33mdata-testid[39m=[32m"task-manager-page"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_listPane_4d6952"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_pageScroll_4d6952"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_pageContent_4d6952"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_pageHeading_4d6952"[39m
+            [36m>[39m
+              [36m<h1[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mAutomation tasks[0m
+              [36m</h1>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"_creationActions_4d6952"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33maria-label[39m=[32m"Create"[39m
+                  [33mclass[39m=[32m"_createGroup_4d6952"[39m
+                  [33mrole[39m=[32m"group"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"_button_2bae3c _primary_2bae3c _sm_2bae3c _headerAction_4d6952 _createPrimary_4d6952"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"_icon_2bae3c"[39m
+                    [36m>[39m
+                      [36m<svg[39m
+                        [33maria-hidden[39m=[32m"true"[39m
+                        [33mdata-icon[39m=[32m"dsw-icon-plus-outline-regular"[39m
+                        [33mheight[39m=[32m"13"[39m
+                        [33mwidth[39m=[32m"13"[39m
+                      [36m>[39m
+                        [36m<use[39m
+                          [33mhref[39m=[32m"#dsw-icon-plus-outline-regular"[39m
+                        [36m/>[39m
+                      [36m</svg>[39m
+                      [0m[0m
+                      [0m[0m
+                    [36m</span>[39m
+                    [0mNew[0m
+                    [0m[0m
+                    [0m[0m
+                  [36m</button>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"_root_2a33f4"[39m
+                    [33mstyle[39m=[32m"anchor-name: --dsh-menu-trigger-c934;"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33maria-expanded[39m=[32m"false"[39m
+                      [33maria-haspopup[39m=[32m"menu"[39m
+                      [33maria-label[39m=[32m"Choose a creation method"[39m
+                      [33mclass[39m=[32m"_button_2bae3c _primary_2bae3c _sm_2bae3c _createMore_4d6952"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [36m<svg[39m
+                        [33maria-hidden[39m=[32m"true"[39m
+                        [33mdata-icon[39m=[32m"dsw-icon-chevron-down-outline-regular"[39m
+                        [33mheight[39m=[32m"12"[39m
+                        [33mwidth[39m=[32m"12"[39m
+                      [36m>[39m
+                        [36m<use[39m
+                          [33mhref[39m=[32m"#dsw-icon-chevron-down-outline-regular"[39m
+                        [36m/>[39m
+                      [36m</svg>[39m
+                      [0m[0m
+                      [0m[0m
+                    [36m</button>[39m
+                    [0m[0m
+                    [0m[0m
+                    [0m[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_filters_4d6952"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33maria-label[39m=[32m"Task status"[39m
+                [33mclass[39m=[32m"_filterTabs_4d6952"[39m
+                [33mrole[39m=[32m"group"[39m
+              [36m>[39m
+                [36m<button[39m
+                  [33maria-pressed[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"_filterTab_4d6952 _filterTabActive_4d6952"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mEnabled[0m
+                [36m</button>[39m
+                [36m<button[39m
+                  [33maria-pressed[39m=[32m"false"[39m
+                  [33mclass[39m=[32m"_filterTab_4d6952"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mPaused[0m
+                [36m</button>[39m
+                [36m<button[39m
+                  [33maria-pressed[39m=[32m"false"[39m
+                  [33mclass[39m=[32m"_filterTab_4d6952"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mEnded[0m
+                [36m</button>[39m
+                [36m<button[39m
+                  [33maria-pressed[39m=[32m"false"[39m
+                  [33mclass[39m=[32m"_filterTab_4d6952"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mAll[0m
+                [36m</button>[39m
+                [0m[0m
+              [36m</div>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_searchTools_4d6952"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"_searchField_4d6952"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"_wrap_234777"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"_icon_234777"[39m
+                  [36m>[39m
+                    [36m<svg[39m
+                      [33maria-hidden[39m=[32m"true"[39m
+                      [33mdata-icon[39m=[32m"dsw-icon-search-outline-regular"[39m
+                      [33mheight[39m=[32m"16"[39m
+                      [33mwidth[39m=[32m"16"[39m
+                    [36m>[39m
+                      [36m<use[39m
+                        [33mhref[39m=[32m"#dsw-icon-search-outline-regular"[39m
+                      [36m/>[39m
+                    [36m</svg>[39m
+                    [0m[0m
+                    [0m[0m
+                  [36m</span>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Search tasks"[39m
+                    [33mclass[39m=[32m"_input_234777"[39m
+                    [33mplaceholder[39m=[32m"Search automation tasks"[39m
+                    [33mtype[39m=[32m"search"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+              ...
+ ❯ Object.getElementError ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/client/ui-schedule/tests/host-task-editor.client.spec.tsx:933:19
+    931|     fireEvent.pointerEnter(run, { pointerType: 'mouse' })
+    932|     act(() => { vi.advanceTimersByTime(500) })
+    933|     expect(screen.getByRole('tooltip').textContent).toBe(reason)
+       |                   ^
+    934|     // The interval ends between two clock periods; Run now returns at…
+    935|     act(() => { vi.advanceTimersByTime(29_499) })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-schedule-task-manager.test.js > host-task-editor.client.spec.tsx > Host task editor on the existing manager > names when Run now returns after the minimum run interval, then offers it
+TestingLibraryElementError: Unable to find an accessible element with the role "tooltip"
+
+Here are the accessible roles:
+
+  region:
+
+  Name "自动化任务":
+  [36m<section[39m
+    [33maria-label[39m=[32m"自动化任务"[39m
+    [33mclass[39m=[32m"_page_4d6952 _hasDetails_4d6952"[39m
+    [33mdata-testid[39m=[32m"task-manager-page"[39m
+  [36m/>[39m
+
+  Name "运行时间":
+  [36m<section[39m
+    [33maria-label[39m=[32m"运行时间"[39m
+    [33mclass[39m=[32m"_editorField_4d6952"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  heading:
+
+  Name "自动化任务":
+  [36m<h1[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m/>[39m
+
+  Name "Daily report":
+  [36m<h2[39m
+    [33mclass[39m=[32m"_readonlyName_4d6952"[39m
+  [36m/>[39m
+
+  Name "运行时间":
+  [36m<h3 />[39m
+
+  --------------------------------------------------
+  group:
+
+  Name "创建":
+  [36m<span[39m
+    [33maria-label[39m=[32m"创建"[39m
+    [33mclass[39m=[32m"_createGroup_4d6952"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "任务状态":
+  [36m<div[39m
+    [33maria-label[39m=[32m"任务状态"[39m
+    [33mclass[39m=[32m"_filterTabs_4d6952"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<fieldset[39m
+    [33mclass[39m=[32m"_taskEditor_4d6952"[39m
+  [36m/>[39m
+
+  Name "星期":
+  [36m<div[39m
+    [33maria-labelledby[39m=[32m"c952-weekday"[39m
+    [33mclass[39m=[32m"_ruleWeekdays_4d6952 _ruleControl_4d6952"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "新建":
+  [36m<button[39m
+    [33mclass[39m=[32m"_button_2bae3c _primary_2bae3c _sm_2bae3c _headerAction_4d6952 _createPrimary_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "选择创建方式":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"选择创建方式"[39m
+    [33mclass[39m=[32m"_button_2bae3c _primary_2bae3c _sm_2bae3c _createMore_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "已开启":
+  [36m<button[39m
+    [33maria-pressed[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_filterTab_4d6952 _filterTabActive_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "已暂停":
+  [36m<button[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_filterTab_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "已结束":
+  [36m<button[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_filterTab_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "全部":
+  [36m<button[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_filterTab_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Daily report":
+  [36m<button[39m
+    [33maria-controls[39m=[32m"c948"[39m
+    [33maria-describedby[39m=[32m"c948-metadata-host-task"[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Daily report"[39m
+    [33mclass[39m=[32m"_button_2bae3c _ghost_2bae3c _md_2bae3c _row_4d6952 _selectedRow_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "暂停任务":
+  [36m<button[39m
+    [33maria-label[39m=[32m"暂停任务"[39m
+    [33mclass[39m=[32m"_button_2bae3c _ghost_2bae3c _sm_2bae3c _detailIconButton_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "自动化任务操作":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"自动化任务操作"[39m
+    [33mclass[39m=[32m"_button_2bae3c _ghost_2bae3c _sm_2bae3c _detailIconButton_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "关闭详情":
+  [36m<button[39m
+    [33maria-label[39m=[32m"关闭详情"[39m
+    [33mclass[39m=[32m"_button_2bae3c _ghost_2bae3c _sm_2bae3c _detailIconButton_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "执行位置 新建会话并复用":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"_ruleValue_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "关联工作区 未分组":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"_ruleValue_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "重复 每周":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"_ruleValue_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "增大间隔":
+  [36m<button[39m
+    [33maria-label[39m=[32m"增大间隔"[39m
+    [33mclass[39m=[32m"_ruleIntervalArrow_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "减小间隔":
+  [36m<button[39m
+    [33maria-label[39m=[32m"减小间隔"[39m
+    [33mclass[39m=[32m"_ruleIntervalArrow_4d6952"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "星期一":
+  [36m<button[39m
+    [33maria-label[39m=[32m"星期一"[39m
+    [33maria-pressed[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _active_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "星期二":
+  [36m<button[39m
+    [33maria-label[39m=[32m"星期二"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "星期三":
+  [36m<button[39m
+    [33maria-label[39m=[32m"星期三"[39m
+    [33maria-pressed[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _active_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "星期四":
+  [36m<button[39m
+    [33maria-label[39m=[32m"星期四"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "星期五":
+  [36m<button[39m
+    [33maria-label[39m=[32m"星期五"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "星期六":
+  [36m<button[39m
+    [33maria-label[39m=[32m"星期六"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "星期日":
+  [36m<button[39m
+    [33maria-label[39m=[32m"星期日"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_pill_240b00 _interactive_240b00 _ruleControl_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "时间":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"dialog"[39m
+    [33maria-label[39m=[32m"时间"[39m
+    [33mclass[39m=[32m"_ruleInput_4d6952 _ruleControl_4d6952 _pickerTrigger_4d6952"[39m
+    [33mid[39m=[32m"c952-time"[39m
+    [33mstyle[39m=[32m"anchor-name: --dsh-schedule-clock-c952;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "时区 UTC+00:00":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"_ruleValue_4d6952"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "关联会话 Report conversation：打开关联会话":
+  [36m<button[39m
+    [33maria-label[39m=[32m"关联会话 Report conversation：打开关联会话"[39m
+    [33mclass[39m=[32m"_button_2bae3c _outline_2bae3c _md_2bae3c"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "放弃":
+  [36m<button[39m
+    [33mclass[39m=[32m"_button_2bae3c _ghost_2bae3c _md_2bae3c"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "保存修改":
+  [36m<button[39m
+    [33mclass[39m=[32m"_button_2bae3c _primary_2bae3c _md_2bae3c"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  searchbox:
+
+  Name "搜索任务":
+  [36m<input[39m
+    [33maria-label[39m=[32m"搜索任务"[39m
+    [33mclass[39m=[32m"_input_234777"[39m
+    [33mplaceholder[39m=[32m"搜索自动化任务"[39m
+    [33mtype[39m=[32m"search"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  list:
+
+  Name "任务列表":
+  [36m<ul[39m
+    [33maria-busy[39m=[32m"false"[39m
+    [33maria-label[39m=[32m"任务列表"[39m
+    [33mclass[39m=[32m"_listRows_4d6952"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  listitem:
+
+  Name "":
+  [36m<li />[39m
+
+  --------------------------------------------------
+  time:
+
+  Name "":
+  [36m<time[39m
+    [33mdatetime[39m=[32m"2099-01-05T10:00:00.000Z"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<time[39m
+    [33mdatetime[39m=[32m"2099-01-05T10:00:00.000Z"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  complementary:
+
+  Name "任务详情":
+  [36m<aside[39m
+    [33maria-busy[39m=[32m"false"[39m
+    [33maria-label[39m=[32m"任务详情"[39m
+    [33mclass[39m=[32m"_detail_4d6952"[39m
+    [33mid[39m=[32m"c948"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  tablist:
+
+  Name "任务详情视图":
+  [36m<div[39m
+    [33maria-label[39m=[32m"任务详情视图"[39m
+    [33mclass[39m=[32m"_detailTabs_4d6952"[39m
+    [33mrole[39m=[32m"tablist"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  tab:
+
+  Name "规则":
+  [36m<button[39m
+    [33maria-controls[39m=[32m"c948-rule-panel"[39m
+    [33maria-selected[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_detailTab_4d6952"[39m
+    [33mid[39m=[32m"c948-rule-tab"[39m
+    [33mrole[39m=[32m"tab"[39m
+    [33mtabindex[39m=[32m"0"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "任务运行记录":
+  [36m<button[39m
+    [33maria-controls[39m=[32m"c948-records-panel"[39m
+    [33maria-selected[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_detailTab_4d6952"[39m
+    [33mid[39m=[32m"c948-records-tab"[39m
+    [33mrole[39m=[32m"tab"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  tabpanel:
+
+  Name "规则":
+  [36m<div[39m
+    [33maria-labelledby[39m=[32m"c948-rule-tab"[39m
+    [33mclass[39m=[32m"_detailScroll_4d6952"[39m
+    [33mid[39m=[32m"c948-rule-panel"[39m
+    [33mrole[39m=[32m"tabpanel"[39m
+    [33mstyle[39m=[32m"--detail-scrollbar-space: 0px;"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  banner:
+
+  Name "":
+  [36m<header[39m
+    [33mclass[39m=[32m"_detailHeader_4d6952"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p />[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "自动化任务名称":
+  [36m<input[39m
+    [33maria-required[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_input_234777"[39m
+    [33mmaxlength[39m=[32m"120"[39m
+    [33mplaceholder[39m=[32m"例如：每日阅读摘要"[39m
+    [33mvalue[39m=[32m"Daily report"[39m
+  [36m/>[39m
+
+  Name "自动化任务内容":
+  [36m<textarea[39m
+    [33maria-required[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_instruction_4d6952"[39m
+    [33mplaceholder[39m=[32m"说明任务内容和预期结果
+  例如：汇总阅读清单中的新文章，并附原文链接"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  spinbutton:
+
+  Name "重复间隔":
+  [36m<input[39m
+    [33mclass[39m=[32m"_ruleInput_4d6952 _ruleControl_4d6952 _ruleIntervalInput_4d6952"[39m
+    [33mid[39m=[32m"c952-interval"[39m
+    [33mmax[39m=[32m"9007199254740991"[39m
+    [33mmin[39m=[32m"1"[39m
+    [33mstep[39m=[32m"1"[39m
+    [33mtype[39m=[32m"number"[39m
+    [33mvalue[39m=[32m"1"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  contentinfo:
+
+  Name "":
+  [36m<footer[39m
+    [33mclass[39m=[32m"_hostSessionFooter_4d6952"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<footer[39m
+    [33mclass[39m=[32m"_saveFooter_4d6952"[39m
+  [36m/>[39m
+
+  --------------------------------------------------menu:
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"_surface_dd3295 _list_2a33f4 _scrollable_2a33f4 _portal_2a33f4"[39m
+    [33mdata-anchor-align[39m=[32m"end"[39m
+    [33mdata-anchor-side[39m=[32m"bottom"[39m
+    [33mdata-menu-material[39m=[32m"translucent"[39m
+    [33mrole[39m=[32m"menu"[39m
+    [33mstyle[39m=[32m"position-anchor: --dsh-menu-trigger-c951; --dsh-menu-anchor: --dsh-menu-c958; --dsh-menu-enter: 40ms; --dsh-menu-dismiss: 80ms; --dsh-menu-replace: 10ms;"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  presentation:
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"_viewport_2a33f4"[39m
+    [33mrole[39m=[32m"presentation"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  menuitem:
+
+  Name "立即执行":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"c959"[39m
+    [33maria-disabled[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_item_2a33f4"[39m
+    [33mdata-dsh-automatic-focus[39m=[32m""[39m
+    [33mrole[39m=[32m"menuitem"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "删除任务":
+  [36m<button[39m
+    [33mclass[39m=[32m"_item_2a33f4"[39m
+    [33mrole[39m=[32m"menuitem"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"自动化任务"[39m
+      [33mclass[39m=[32m"_page_4d6952 _hasDetails_4d6952"[39m
+      [33mdata-testid[39m=[32m"task-manager-page"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_listPane_4d6952"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_pageScroll_4d6952"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_pageContent_4d6952"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_pageHeading_4d6952"[39m
+            [36m>[39m
+              [36m<h1[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0m自动化任务[0m
+              [36m</h1>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"_creationActions_4d6952"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33maria-label[39m=[32m"创建"[39m
+                  [33mclass[39m=[32m"_createGroup_4d6952"[39m
+                  [33mrole[39m=[32m"group"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"_button_2bae3c _primary_2bae3c _sm_2bae3c _headerAction_4d6952 _createPrimary_4d6952"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"_icon_2bae3c"[39m
+                    [36m>[39m
+                      [36m<svg[39m
+                        [33maria-hidden[39m=[32m"true"[39m
+                        [33mdata-icon[39m=[32m"dsw-icon-plus-outline-regular"[39m
+                        [33mheight[39m=[32m"13"[39m
+                        [33mwidth[39m=[32m"13"[39m
+                      [36m>[39m
+                        [36m<use[39m
+                          [33mhref[39m=[32m"#dsw-icon-plus-outline-regular"[39m
+                        [36m/>[39m
+                      [36m</svg>[39m
+                      [0m[0m
+                      [0m[0m
+                    [36m</span>[39m
+                    [0m新建[0m
+                    [0m[0m
+                    [0m[0m
+                  [36m</button>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"_root_2a33f4"[39m
+                    [33mstyle[39m=[32m"anchor-name: --dsh-menu-trigger-c949;"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33maria-expanded[39m=[32m"false"[39m
+                      [33maria-haspopup[39m=[32m"menu"[39m
+                      [33maria-label[39m=[32m"选择创建方式"[39m
+                      [33mclass[39m=[32m"_button_2bae3c _primary_2bae3c _sm_2bae3c _createMore_4d6952"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [36m<svg[39m
+                        [33maria-hidden[39m=[32m"true"[39m
+                        [33mdata-icon[39m=[32m"dsw-icon-chevron-down-outline-regular"[39m
+                        [33mheight[39m=[32m"12"[39m
+                        [33mwidth[39m=[32m"12"[39m
+                      [36m>[39m
+                        [36m<use[39m
+                          [33mhref[39m=[32m"#dsw-icon-chevron-down-outline-regular"[39m
+                        [36m/>[39m
+                      [36m</svg>[39m
+                      [0m[0m
+                      [0m[0m
+                    [36m</button>[39m
+                    [0m[0m
+                    [0m[0m
+                    [0m[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_filters_4d6952"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33maria-label[39m=[32m"任务状态"[39m
+                [33mclass[39m=[32m"_filterTabs_4d6952"[39m
+                [33mrole[39m=[32m"group"[39m
+              [36m>[39m
+                [36m<button[39m
+                  [33maria-pressed[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"_filterTab_4d6952 _filterTabActive_4d6952"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0m已开启[0m
+                [36m</button>[39m
+                [36m<button[39m
+                  [33maria-pressed[39m=[32m"false"[39m
+                  [33mclass[39m=[32m"_filterTab_4d6952"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0m已暂停[0m
+                [36m</button>[39m
+                [36m<button[39m
+                  [33maria-pressed[39m=[32m"false"[39m
+                  [33mclass[39m=[32m"_filterTab_4d6952"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0m已结束[0m
+                [36m</button>[39m
+                [36m<button[39m
+                  [33maria-pressed[39m=[32m"false"[39m
+                  [33mclass[39m=[32m"_filterTab_4d6952"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0m全部[0m
+                [36m</button>[39m
+                [0m[0m
+              [36m</div>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_searchTools_4d6952"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"_searchField_4d6952"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"_wrap_234777"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"_icon_234777"[39m
+                  [36m>[39m
+                    [36m<svg[39m
+                      [33maria-hidden[39m=[32m"true"[39m
+                      [33mdata-icon[39m=[32m"dsw-icon-search-outline-regular"[39m
+                      [33mheight[39m=[32m"16"[39m
+                      [33mwidth[39m=[32m"16"[39m
+                    [36m>[39m
+                      [36m<use[39m
+                        [33mhref[39m=[32m"#dsw-icon-search-outline-regular"[39m
+                      [36m/>[39m
+                    [36m</svg>[39m
+                    [0m[0m
+                    [0m[0m
+                  [36m</span>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"搜索任务"[39m
+                    [33mclass[39m=[32m"_input_234777"[39m
+                    [33mplaceholder[39m=[32m"搜索自动化任务"[39m
+                    [33mtype[39m=[32m"search"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+      ...
+ ❯ Object.getElementError ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/client/ui-schedule/tests/host-task-editor.client.spec.tsx:933:19
+    931|     fireEvent.pointerEnter(run, { pointerType: 'mouse' })
+    932|     act(() => { vi.advanceTimersByTime(500) })
+    933|     expect(screen.getByRole('tooltip').textContent).toBe(reason)
+       |                   ^
+    934|     // The interval ends between two clock periods; Run now returns at…
+    935|     act(() => { vi.advanceTimersByTime(29_499) })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-schedule-task-manager.test.js > task-manager-page.client.spec.tsx > Task manager deletion > bounds long confirmation content separately from the cancel and confirm actions
+AssertionError: expected '720px' to be 'calc(100dvh - 48px)' // Object.is equality
+
+Expected: "calc(100dvh - 48px)"
+Received: "720px"
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/client/ui-schedule/tests/task-manager-page.client.spec.tsx:2145:48
+    2143|     // of pinning a number that a wrong layer padding could not contra…
+    2144|     installStyles({ confirmDialog: css.confirmDialog, confirmContent: …
+    2145|     expect(getComputedStyle(dialog).maxHeight).toBe(`calc(100dvh - ${M…
+       |                                                ^
+    2146|     expect(getComputedStyle(content).overflowY).toBe('auto')
+    2147|     // The instruction is a three-line excerpt, so a long one cannot s…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed | 7 passed (8)
+      Tests  3 failed | 1043 passed (1046)
+   Start at  06:13:10
+   Duration  34.99s (transform 35%, tests 33%, import 22%, environment 10%)
+

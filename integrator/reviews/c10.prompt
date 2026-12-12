@@ -1,0 +1,6 @@
+FINAL follow-up review (read-only) of experimental runtime worker C, limited to the c9 findings. Files: /Volumes/Backup/dsh-rust-port/runtime/src/experimental/environment/daemon.rs (exited_unreaped :834 unix, :855 Windows; reap under lock :964; js_space :691; field split :727) and tests.rs (:1163, the new terminate test). The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/{experimental/environment, subprocess/subprocess-local} (pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/c9.out.
+Verify:
+(1) B2 on Windows and Unix. The waiter proves exit without holding the lock (WaitForSingleObject / waitid WNOWAIT); without proof it polls try_wait, releasing the lock between tries; the child handle stays open until the outcome is published. Is PID reuse still impossible for the fallback kill? Can terminate() always get its signal through? Any new deadlock, busy-loop or lost settlement?
+(2) The parseProcStat separators now match JS (js_space = White_Space minus U+0085 plus U+FEFF; skip one char after ')').
+(3) The new test's validity on both platforms.
+Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

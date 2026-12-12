@@ -1,0 +1,63 @@
+--- a/runtime/src/plugin_host/context.rs
++++ b/runtime/src/plugin_host/context.rs
+@@ -60,6 +60,22 @@
+     dirty: bool,
+ }
+ 
++/// Inspector Cordis tree input: every registered plugin fiber and the fiber that created it
++/// (`None` for children of the root fiber).
++impl crate::experimental::inspector::FiberSource for Root {
++    fn fiber_records(&self) -> Vec<crate::experimental::inspector::FiberRecord> {
++        self.fibers
++            .lock()
++            .unwrap()
++            .iter()
++            .map(|fiber| crate::experimental::inspector::FiberRecord {
++                uid: fiber.id,
++                parent: fiber.parent_id().filter(|id| *id != 0),
++            })
++            .collect()
++    }
++}
++
+ /// State shared by every context of one application.
+ pub struct Root {
+     pub facts: RootFacts,
+@@ -104,6 +120,14 @@
+         self.next.fetch_add(1, Ordering::Relaxed)
+     }
+ 
++    /// A fiber was added, removed or changed status (the original observer's
++    /// `internal/plugin` and `internal/status` events). An inspector inspecting this root
++    /// marks its Host Cordis tree dirty and re-collects it on its own thread; otherwise this
++    /// does nothing. Safe to call with `fibers` locked.
++    pub(super) fn fibers_changed(&self) {
++        crate::experimental::inspector::fibers_changed(self);
++    }
++
+     /// Re-check every fiber's injections until no fiber changes state.
+     pub(super) fn refresh(self: &Arc<Self>) {
+         {
+@@ -436,6 +460,7 @@
+                 .or_else(|| self.fiber.receiver.clone()),
+         );
+         self.root.fibers.lock().unwrap().push(fiber.clone());
++        self.root.fibers_changed();
+         let child = Arc::downgrade(&fiber);
+         let root = Arc::downgrade(&self.root);
+         self.effect(move || {
+@@ -457,7 +482,13 @@
+ 
+     /// Report a non-fatal problem attributed to this fiber.
+     pub fn warn(&self, message: impl std::fmt::Display) {
+-        eprintln!("dsh: [{}] {message}", self.fiber.label());
++        let line = format!("[{}] {message}", self.fiber.label());
++        eprintln!("dsh: {line}");
++        // Inspector Host Console (no-op unless an inspector is running).
++        crate::experimental::inspector::console::console_api(
++            crate::experimental::inspector::console::ConsoleLevel::Warning,
++            &[&line],
++        );
+     }
+ 
+     /// Dispose every fiber below the root, newest first, then the root's

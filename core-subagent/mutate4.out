@@ -1,0 +1,5 @@
+test plugins::subagent::tests_manager::a_child_disposed_by_another_owner_settles_its_activation ... FAILED
+test plugins::subagent::tests_manager::a_slot_stays_held_while_a_cancelled_rollback_disposes ... FAILED
+test result: FAILED. 4 passed; 2 failed; 0 ignored; 0 measured; 868 filtered out; finished in 0.04s
+error: test failed, to rerun pass `--lib`
+EXIT 0

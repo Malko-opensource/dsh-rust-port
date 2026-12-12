@@ -1,0 +1,20 @@
+l1        1
+r1        1
+j1        1
+s1        1
+h1        1
+h2        1
+h3        1
+== MUT=none agentflow: test result: ok. 47 passed; 0 failed; 1 ignored; 0 measured; 746 filtered out; finished in 17.44s  (exit 0)
+== MUT=none agentflow::tests::dispatcher_never_strands: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 793 filtered out; finished in 0.14s  (exit 0)
+== MUT=none agentflow::tests::dispatcher_never_strands: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 793 filtered out; finished in 0.12s  (exit 0)
+== MUT=none agentflow::tests::dispatcher_never_strands: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 793 filtered out; finished in 0.13s  (exit 0)
+== MUT=l1 agentflow::tests::dispatcher_never_strands: test plugins::agentflow::tests::dispatcher_never_strands_an_offered_event ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 793 filtered out; finished in 0.15s  (exit 0)
+== MUT=l1 agentflow::tests::dispatcher_never_strands: test plugins::agentflow::tests::dispatcher_never_strands_an_offered_event ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 793 filtered out; finished in 0.12s  (exit 0)
+== MUT=l1 agentflow::tests::dispatcher_never_strands: test plugins::agentflow::tests::dispatcher_never_strands_an_offered_event ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 793 filtered out; finished in 0.13s  (exit 0)
+== MUT=r1 agentflow::tests::repeat_chains_are_per_agent_instance: test plugins::agentflow::tests::repeat_chains_are_per_agent_instance ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 793 filtered out; finished in 0.00s  (exit 0)
+== MUT=j1 agentflow::tests::tool_history_redeclaration: test plugins::agentflow::tests::tool_history_redeclaration_uses_javascript_stringify ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 793 filtered out; finished in 0.00s  (exit 0)
+== MUT=s1 agentflow::tests::host::summarizer_fails_on_the_first_invalid_chunk: test plugins::agentflow::tests::host::summarizer_fails_on_the_first_invalid_chunk ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 793 filtered out; finished in 10.17s  (exit 0)
+== MUT=h1 agentflow::tests::host::driver_unload_awaits: test plugins::agentflow::tests::host::driver_unload_awaits_retiring_and_replacement_tasks ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 793 filtered out; finished in 0.07s  (exit 0)
+== MUT=h2 agentflow::tests::host::driver_unload_awaits: test plugins::agentflow::tests::host::driver_unload_awaits_retiring_and_replacement_tasks ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 793 filtered out; finished in 0.05s  (exit 0)
+== MUT=h3 agentflow::tests::host::driver_unload_awaits: test plugins::agentflow::tests::host::driver_unload_awaits_retiring_and_replacement_tasks ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 793 filtered out; finished in 0.04s  (exit 0)

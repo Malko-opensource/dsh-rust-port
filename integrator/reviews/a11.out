@@ -1,0 +1,32 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the live-share fixes against review a10 and the original, read-only, starting with the prior findings and the timer/HTTP changes they claim to fix.
+
+The a10 blocker was the heartbeat catching up in a burst. I'll read the timer model, the Relay POST path, and the original worker next to Node's timer rules.
+
+The timer wheel is the part that can still diverge from Node. I’ll compare it with Node’s list rules and check the Relay timeout, `op` text, and duplicate-id path against the original.
+
+The a10 blocker is fixed. The heartbeat now runs once per wake and is re-armed from that wake, and the other three findings match the original as well.
+
+## Previous findings
+
+**FIXED** — blocker, heartbeat burst. `gateway_worker.rs:319` runs a timer only when `now - start >= duration`, and `gateway_worker.rs:347` re-inserts the interval once with `start` equal to the wake time unless the callback cleared it. A jump across 80 s pings once; the next miss is one period later, and terminate is the period after that. That is the stall recording (ping on wake, miss at +25 s, `share-closed` at +50 s).
+
+**FIXED** — should-fix, Relay POST. `owner_http_routes.rs:69` carries `content_type: "application/json"` and `timeout_ms`. `owner_http_routes.rs:415` stops waiting after that deadline. A poll error returns at `owner_http_routes.rs:449` without settling, so the transaction stays awaiting. An exchange error becomes `owner-login-failed` at `owner_http_routes.rs:519` and is settled by the caller.
+
+**FIXED** — nit, lone unit in `op`. `tunnel_protocol.rs:73` returns the held `op` unchanged. `gateway_worker_tests.rs:259` compares that held text with `js_str`, so the recorded `\udc00` is what the assert locks.
+
+**FIXED** — nit, duplicate pending id. `pending_rpc.rs:80` returns `Err("Error: Relay request id is already pending on this socket")`, and `gateway_worker.rs:787` propagates it with `?`. `cancel` still runs first.
+
+## Timer cases the recording does not cover
+
+Checked against Node 22 `lib/internal/timers.js` (`insert`, `listOnTimeout`, the `Timeout` constructor). The worker’s real timers are the 25 s interval, the 1 h deadline, and retry delays of 500…180_000. None of these diverge.
+
+Timers added during a callback get `start` equal to the wake time and a duration of at least 1, so their expiry is `now + duration` and they do not run in that same wake. `clearInterval` on the running heartbeat (synchronous `terminate` → `on_close`) sets the flag at `gateway_worker.rs:280` before the map lookup misses, so the interval is not re-inserted and the retry timeout is the one that remains. Equal expiry is ordered by `(expiry, id)` at `gateway_worker.rs:307`, and a not-yet-due list gets a new id at `gateway_worker.rs:320`, which is Node’s tie-break. The 1 h deadline and the 144th heartbeat share a timestamp only while the socket is still connecting; the heartbeat then returns without a ping, and the deadline’s `remove_share` clears it either way. `setTimeout(0)` and any delay below 1 become 1 ms at `gateway_worker.rs:236`, then truncate, which is the `Timeout` constructor. The worker never passes a delay above `2^31 - 1`. `unref` only changes whether a timer keeps the process alive; this worker never calls it, and fire order is unchanged while IPC and the socket keep the loop up.
+
+`next_due` is the earliest list expiry, so a driver that wakes then calls `advance_to` gets the recording’s 105 s miss and 130 s terminate. The stall test’s later snapshots jump to +30 s and +55 s, which still shows one ping and then terminate, without asserting those two console timestamps.
+
+No new blocker, should-fix, or nit.
+
+integrate
+EXIT 0

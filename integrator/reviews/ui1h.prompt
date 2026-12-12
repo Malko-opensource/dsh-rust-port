@@ -1,0 +1,21 @@
+Review (read-only) of experimental UI worker 1 in /Volumes/Backup/dsh-rust-port. It is a Svelte 5.60.2 port of React packages; the original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/{client-ui-forge, client-ui-office-frame-forwarding} (pinned 841f76d). The previous review is integrator/reviews/ui1g.out.
+Part 1: give each ui1g finding FIXED / PARTLY / NOT FIXED with file:line.
+- app/src/experimental/shared/rendered.svelte.js:14: a tracking read publishes, an untracked read returns the last published value. Is it now correct vs React render identity for an earlier reader?
+- local-writes.svelte.js:45/104.
+- thread-state.svelte.js:54-55/99.
+- review-page/host-stream.svelte.js:59-91: $effect.pre cleanups and $effect setups linked by `pending`; two instances.
+- withClock.
+Part 2: the NEW Office port, app/src/experimental/client-ui-office-frame-forwarding/:
+- View, DocumentSurface, Preview, FrameForwardingAttempt, HeldAttempt, RetainedViews, HeldPortal, office-selection, SelectionOverlay, preview-interaction, PreviewOverlay, floating-toolbar, service.js, register.js, plus the earlier SheetTabs, ToolbarButton, FileToolbar, PresentationAction and connection.
+- The worker's claimed fixes:
+  - {@attach} for refs before effects (View.svelte:481, DocumentSurface.svelte:33);
+  - unmount order (View.svelte:43);
+  - DocumentSurface's deriveds (:30);
+  - disabled FileToolbarButton mouse filtering (:9);
+  - boolean data attributes;
+  - a per-view mount in HeldPortal to work around a Svelte 5.60 bug.
+  Verify each against React semantics. Is the claimed Svelte bug real, or a misuse? Is the workaround sound?
+- Parity: the original specs run with swap mocks (tools/ui-test/experimental/office-swap.js, office-bridge.svelte.js, ReactHost.svelte). Results: view 189/190 for both port and original (a jsdom clipPath difference), multi-view 22/22, tab-lifetime 11/11, preview 7/7, and the 17 original snapshots identical. Check that the swap really substitutes the port for every reached module, so that a pass proves something. Are snapshots written by the original and then compared with the port, or self-written?
+- viewport-sizing was not run by swap (it mocks View itself); file-toolbar and editor-styles were not swapped.
+- The surviving mutants: the register.js slot id rename, the service clientId, and the DocumentSurface info dependency. Is the slot id actually the original's?
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not run the full UI suite.

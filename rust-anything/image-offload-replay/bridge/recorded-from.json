@@ -1,0 +1,76 @@
+{
+  "unit": "src/compare.ts",
+  "files": 2,
+  "fingerprint": "1ceea8d6ad85d8bd",
+  "file_sha256": {
+    "src/compare.ts": "4e83a5e180bd72cfb39cf5b973d4ebab94a4ecb8d876eaae674b816d231c2ec1",
+    "src/image-offload.ts": "e41285733e5c748b67055c74441170b5a959b9032820e1c5e9cf27a583e31b6a"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": "C.UTF-8",
+    "LC_CTYPE": "C.UTF-8",
+    "LC_MESSAGES": null,
+    "LANG": "C.UTF-8"
+  },
+  "cases": 425,
+  "cases_hash": "dcc8db0aff0fb4c9",
+  "coverage": {
+    "lines": 57,
+    "reached": 57,
+    "files": [
+      {
+        "file": "src/compare.ts",
+        "lines": 13,
+        "reached": 13,
+        "missed": ""
+      },
+      {
+        "file": "src/image-offload.ts",
+        "lines": 44,
+        "reached": 44,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 425,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/compare.ts",
+    "src/image-offload.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "/Volumes/Backup/dsh-rust-port-checks/rust-anything/image-offload-replay/bridge",
+      "--count",
+      "0",
+      "--inputs",
+      "/Volumes/Backup/dsh-rust-port-checks/rust-anything/image-offload-replay/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

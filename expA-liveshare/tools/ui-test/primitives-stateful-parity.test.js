@@ -1,0 +1,278 @@
+// Parity of primitives inside stateful owners: the same owner logic written once with React state around the pinned
+// originals and once with Svelte state around the ports (primitives-stateful-probe.svelte). Each scenario records
+// focus (which element, and which carry data-dsh-automatic-focus), callback logs and the DOM after each step.
+// Run: npx vitest run --config tools/ui-test/primitives-parity.config.mjs tools/ui-test/primitives-stateful-parity.test.js
+import {afterEach,beforeAll,expect,it} from 'vitest';
+import {flushSync} from 'svelte';
+import {mountComponent} from './mount.svelte.js';
+import Probe from './primitives-stateful-probe.svelte';
+
+const PACKAGE='/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/';
+const base='../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/src/client/';
+const originals=import.meta.glob('../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives/src/client/{Menu,Modal,RiskConfirmation,Input,ImageLightbox,Checkbox,HoverCard}.tsx');
+let React,act,createRoot,createPortal,O={};
+beforeAll(async()=>{
+  React=(await import(/* @vite-ignore */PACKAGE+'node_modules/react/index.js')).default;
+  act=React.act;
+  ({createRoot}=await import(/* @vite-ignore */PACKAGE+'node_modules/react-dom/client.js'));
+  ({createPortal}=await import(/* @vite-ignore */PACKAGE+'node_modules/react-dom/index.js'));
+  globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+  globalThis.ResizeObserver??=class {observe(){} unobserve(){} disconnect(){}};
+  for(const name of ['Menu','Modal','RiskConfirmation','Input','ImageLightbox','Checkbox','HoverCard']) Object.assign(O,await originals[base+name+'.tsx']());
+},60000);
+afterEach(()=>{document.body.replaceChildren();});
+
+function ReactOwner({scenario,log}) {
+  const h=React.createElement, {useState}=React;
+  const [menu,setMenu]=useState(false), [dialog,setDialog]=useState(false), [risk,setRisk]=useState(false), [text,setText]=useState('a');
+  const capture=name=>event=>{log(name+':'+event.key);};
+  const stop=name=>event=>{log(name+':'+event.key);event.stopPropagation();};
+  const prevent=event=>{log('click:'+event.target.checked);event.preventDefault();};
+  const change=event=>{log(event.type+':'+event.target.checked);};
+  const stopAndPrevent=event=>{log('click:'+event.target.checked);event.stopPropagation();event.preventDefault();};
+  const stopOnly=event=>{log('click:'+event.target.checked);event.stopPropagation();};
+  const writeBack=event=>{log('click:'+event.target.checked);event.target.checked=false;};
+  // Known-difference probes (Codex round 5): an ancestor click handler that reads cancelBubble, and one behind an
+  // intermediate listener, both writing the control.
+  const readsCancelBubble=event=>{log('before:'+event.target.checked);void event.cancelBubble;event.target.checked=false;log('after:'+event.target.checked);};
+  const outerWrites=event=>{log('outer:'+event.target.checked);event.target.checked=false;};
+  const nativeNoop=node=>{node?.addEventListener('click',()=>{});};
+  const declineB=event=>{log(event.type+':'+event.target.value+':'+event.target.checked);if(event.target.value!=='b') setChoice(event.target.value);};
+  const [defaultOn,setDefaultOn]=useState(false), [choice,setChoice]=useState('a');
+  switch(scenario) {
+    case 'menu-modal': return h(React.Fragment,null,
+      h(O.Menu,{open:menu,items:[{id:'delete',label:'Delete'}],onSelect:()=>{setMenu(false);setDialog(true);},onClose:()=>setMenu(false),
+        anchor:h('button',{type:'button',onClick:()=>setMenu(true)},'Actions')}),
+      h(O.Modal,{open:dialog,title:'Delete?',closeLabel:'Close',onClose:()=>setDialog(false),footer:h('button',{type:'button'},'Cancel')}));
+    case 'modal-risk': return h(React.Fragment,null,
+      h(O.Modal,{open:true,title:'Tree',closeLabel:'Close',onClose:()=>{}},h('button',{type:'button',onClick:()=>setRisk(true)},'Delete tree')),
+      h(O.RiskConfirmation,{open:risk,title:'Delete?',description:'Gone for good',acknowledgeLabel:'I understand',cancelLabel:'Cancel',closeLabel:'Close',
+        confirmLabel:'Delete',acknowledged:false,onAcknowledgedChange:()=>{},onCancel:()=>setRisk(false),onConfirm:()=>{}}));
+    case 'nested-capture': return h(O.Modal,{open:true,title:'Outer',closeLabel:'Close',onClose:()=>log('outer close'),onKeyDownCapture:capture('outer')},
+      h(O.Modal,{open:true,title:'Inner',closeLabel:'Close',onClose:()=>log('inner close'),onKeyDownCapture:capture('inner')},
+        h(O.Menu,{open:true,portal:true,items:[{id:'a',label:'Alpha'}],onSelect:()=>{},onClose:()=>log('menu close'),anchor:h('button',{type:'button'},'More')})));
+    // The outer dialog stops the key in its capture handler: neither the inner dialog nor the menu sees it.
+    case 'nested-capture-stop': return h(O.Modal,{open:true,title:'Outer',closeLabel:'Close',onClose:()=>log('outer close'),onKeyDownCapture:stop('outer')},
+      h(O.Modal,{open:true,title:'Inner',closeLabel:'Close',onClose:()=>log('inner close'),onKeyDownCapture:capture('inner')},
+        h(O.Menu,{open:true,portal:true,items:[{id:'a',label:'Alpha'}],onSelect:()=>log('select'),onClose:()=>log('menu close'),anchor:h('button',{type:'button'},'More')})));
+    case 'modal-autofocus': return h(React.Fragment,null,h('button',{type:'button',onClick:()=>setDialog(true)},'Rename'),
+      h(O.Modal,{open:dialog,title:'Rename',closeLabel:'Close',onClose:()=>setDialog(false)},h('input',{'aria-label':'New name','data-modal-autofocus':''})));
+    case 'lightbox': return h(React.Fragment,null,h('button',{type:'button',onClick:()=>setDialog(true)},'View'),
+      dialog && h(O.ImageLightbox,{src:'data:image/png;base64,AA==',alt:'pic',labels:{dialog:'Image',close:'Close'},onClose:()=>setDialog(false)}));
+    case 'input-text': return h(O.Input,{'aria-label':'name',value:text,onChange:event=>{log(event.type+':'+event.target.value);const next=event.target.value;if(next!=='skip') setText(next.toUpperCase());}});
+    case 'input-number': return h(O.Input,{'aria-label':'count',type:'number',value:1,onChange:event=>{log(event.type+':'+event.target.value);}});
+    case 'input-checkbox': return h(O.Input,{'aria-label':'flag',type:'checkbox',checked:false,onChange:event=>{log(event.type+':'+event.target.checked);}});
+    case 'input-checkbox-reset': return h('form',null,h(O.Input,{'aria-label':'flag',type:'checkbox',checked:true,onChange:change}));
+    case 'input-checkbox-prevented': return h(O.Input,{'aria-label':'flag',type:'checkbox',checked:false,onClick:prevent,onChange:change});
+    case 'checkbox-reset': return h('form',null,h(O.Checkbox,{label:'Use',checked:true,onChange:next=>log('change:'+next)}));
+    case 'checkbox-prevented': return h('div',{onClick:prevent},h(O.Checkbox,{label:'Use',checked:false,onChange:next=>log('change:'+next)}));
+    case 'input-checkbox-stopped': return h(O.Input,{'aria-label':'flag',type:'checkbox',checked:false,onClick:stopAndPrevent,onChange:change});
+    case 'input-checkbox-stop-only': return h(O.Input,{'aria-label':'flag',type:'checkbox',checked:false,onClick:stopOnly,onChange:change});
+    case 'checkbox-stopped': return h('div',{onClick:stopAndPrevent},h(O.Checkbox,{label:'Use',checked:false,onChange:next=>log('change:'+next)}));
+    case 'input-checkbox-writes': return h(O.Input,{'aria-label':'flag',type:'checkbox',checked:false,onClick:writeBack,onChange:change});
+    case 'input-checkbox-default': return h('form',null,h('button',{type:'button',onClick:()=>setDefaultOn(true)},'Default on'),
+      h(O.Input,{'aria-label':'flag',type:'checkbox',defaultChecked:defaultOn,onChange:change}));
+    case 'radio-declined': return h('form',null,...['a','b'].map(id=>h(O.Input,{key:id,'aria-label':id,type:'radio',name:'pick',value:id,checked:choice===id,
+      onChange:event=>{log(event.type+':'+event.target.value+':'+event.target.checked);if(event.target.value!=='b') setChoice(event.target.value);}})));
+    case 'radio-renamed': return h('form',null,...['a','b'].map(id=>h(O.Input,{key:id,'aria-label':id,type:'radio',name:'pick',value:id,checked:choice===id,
+      onChange:event=>{event.target.name='other';declineB(event);}})));
+    case 'radio-empty-name': return h('form',null,...['a','b'].map(id=>h(O.Input,{key:id,'aria-label':id,type:'radio',name:'',value:id,checked:choice===id,onChange:declineB})));
+    case 'checkbox-reads-cancel-bubble': return h('div',{onClick:readsCancelBubble},h(O.Checkbox,{label:'Use',checked:false,onChange:next=>log('change:'+next)}));
+    case 'checkbox-intermediate-listener': return h('div',{onClick:outerWrites},h('div',{ref:nativeNoop},h(O.Checkbox,{label:'Use',checked:false,onChange:next=>log('change:'+next)})));
+    // React delivers a click inside the portaled dialog to its owners outside it (the dock pane's click-to-focus).
+    case 'modal-click-owner': return h('section',{onClick:event=>log('pane:'+event.target.textContent)},
+      h(O.Modal,{open:true,title:'Rename',closeLabel:'Close',onClose:()=>log('close')},
+        h('button',{type:'button',onClick:()=>log('inside')},'Inside'),
+        h('button',{type:'button',onClick:event=>{log('stop');event.stopPropagation();}},'Stop'),
+        h(O.Checkbox,{label:'Use',checked:false,onChange:next=>log('change:'+next)})));
+    // An owner whose click handler throws: React reports the error and still runs the owners above it.
+    case 'modal-click-owner-throws': return h('section',{onClick:()=>log('outer')},h('article',{onClick:()=>{log('throw');throw new Error('owner failed');}},
+      h(O.Modal,{open:true,title:'Rename',closeLabel:'Close',onClose:()=>log('close')},h('button',{type:'button',onClick:()=>log('inside')},'Inside'))));
+    // A hover card's portaled card: React delivers its unstopped clicks to the anchor's owners. The port's markdown
+    // FileLinkPreview (render.tsx:662 renders this as <HoverCard inline>) is compared on the log only.
+    case 'hovercard-click-owner': case 'file-link-preview-click-owner': return h('section',{onClick:event=>log('owner:'+event.target.textContent)},
+      h(O.HoverCard,{inline:true,openDelayMs:0,anchor:h('a',{href:'#f'},'file.ts'),
+        content:h('span',null,h('span',null,'preview text'),h('button',{type:'button',onClick:event=>{log('stop');event.stopPropagation();}},'Stop'))}));
+    // The original document portal: a display:contents wrapper portaled to <body> (useDocumentPortal owners).
+    case 'portal': return h(React.Fragment,null,h('span',null,'before'),
+      createPortal(h('div',{'data-document-portal':'',style:{display:'contents'}},h('p',null,'ported')),document.body),h('span',null,'after'));
+  }
+}
+
+const moduleClass=/_([A-Za-z][\w-]*)_[0-9a-f]{6}/g;
+const describe=node=>node===null||node===document.body?String(node?.tagName ?? null):`${node.tagName.toLowerCase()}:${node.getAttribute('aria-label') ?? node.textContent.trim().slice(0,20)}`;
+// Structural form of a node: tag, sorted attributes (CSS-module hashes and generated ids removed), non-empty children.
+function html(node) {
+  if(node.nodeType===3) return node.data;
+  const attributes=[...node.attributes].map(({name,value})=>[name,value.replace(moduleClass,'$1').replace(/--dsh-menu-c?\w+/g,'--dsh-menu-ID').replace(/_r_\w+_|\bc\d+(?:x\d+)?\b|«r\w+»/g,'ID')])
+    .filter(([name,value])=>!(name==='style' && value===''))
+    .sort(([a],[b])=>a<b?-1:1).map(([name,value])=>`${name}="${value}"`).join(' ');
+  const children=[...node.childNodes].filter(child=>child.nodeType===1 || (child.nodeType===3 && child.data!=='')).map(html).join('');
+  return `<${node.localName}${attributes?' '+attributes:''}>${children}</${node.localName}>`;
+}
+function state(target,log) {
+  // Visible text directly under the source container or <body> (Svelte's empty anchor text nodes are not visible).
+  const textNodes=node=>[...node.childNodes].filter(child=>child.nodeType===3 && child.data!=='').map(child=>JSON.stringify(child.data));
+  return {
+    active:describe(document.activeElement),
+    automatic:[...document.querySelectorAll('[data-dsh-automatic-focus]')].map(describe),
+    log:[...log],
+    controls:[...document.querySelectorAll('input')].map(input=>({value:input.value,checked:input.checked,defaultChecked:input.defaultChecked,attribute:input.getAttribute('value')})),
+    sourceText:textNodes(target),
+    bodyText:textNodes(document.body),
+    portals:[...document.body.children].filter(node=>node!==target && node.tagName!=='TEMPLATE').map(html).sort(),
+  };
+}
+const edit=(selector,text)=>({query,dispatch})=>{
+  const input=query(selector);
+  dispatch(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,text);input.dispatchEvent(new Event('input',{bubbles:true}));});
+};
+const click=selector=>({query,dispatch})=>{const node=query(selector);dispatch(()=>{node.focus();node.click();});};
+const key=(selector,name)=>({query,dispatch})=>{dispatch(()=>query(selector).dispatchEvent(new KeyboardEvent('keydown',{key:name,bubbles:true,cancelable:true})));};
+const button=text=>`//${text}`;
+// Pointer entry as a browser sends it (pen skips the any-hover media query jsdom lacks); a pause lets timers run.
+const hover=selector=>({query,dispatch})=>{
+  const target=query(selector);
+  const make=(type,bubbles)=>{const event=new MouseEvent(type,{bubbles,cancelable:true,relatedTarget:null});Object.defineProperty(event,'pointerType',{value:'pen'});return event;};
+  const path=[];
+  for(let node=target;node!==null && node!==document.body;node=node.parentElement) path.push(node);
+  dispatch(()=>{target.dispatchEvent(make('pointerover',true));for(const node of path.reverse()) node.dispatchEvent(make('pointerenter',false));});
+};
+const pause=ms=>async({framework,dispatch})=>{
+  const sleep=()=>new Promise(resolve=>setTimeout(resolve,ms));
+  if(framework==='react') await act(sleep); else {await sleep();dispatch(()=>{});}
+};
+const clickText=text=>({dispatch})=>{
+  const node=[...document.querySelectorAll('span')].find(span=>span.textContent===text);
+  dispatch(()=>node.click());
+};
+const reset=({query,dispatch})=>{dispatch(()=>query('form').reset());};
+const clickReturning=selector=>({query,dispatch,log})=>{const node=query(selector);dispatch(()=>{node.click();log.push('returned:'+node.checked);});};
+
+// A scenario name ending in @body mounts the owner directly on <body> instead of a container inside it. Errors a
+// handler reports (React's reportError, the port's forwarding) are logged instead of failing the run.
+async function run(framework,scenarioName,steps) {
+  const [scenario,mount]=scenarioName.split('@');
+  const target=mount==='body'?document.body:document.createElement('div');
+  if(target!==document.body) document.body.append(target);
+  const log=[];
+  const props={scenario,log:entry=>log.push(entry)};
+  const onError=event=>{event.preventDefault();log.push('error:'+(event.error?.message ?? event.message));};
+  window.addEventListener('error',onError);
+  let destroy;
+  if(framework==='react') {
+    const root=createRoot(target);
+    act(()=>root.render(React.createElement(ReactOwner,props)));
+    destroy=()=>act(()=>root.unmount());
+  } else {
+    const app=mountComponent(Probe,target,props);
+    destroy=()=>app.destroy();
+  }
+  const settle=async()=>{if(framework==='react') await act(async()=>{await Promise.resolve();}); else {await Promise.resolve();flushSync();await Promise.resolve();flushSync();}};
+  const dispatch=fn=>framework==='react'?act(fn):flushSync(fn);
+  const query=selector=>selector.startsWith('//')
+    ?[...document.querySelectorAll('button,[role="menuitem"]')].find(node=>node.textContent.trim()===selector.slice(2))
+    :document.body.querySelector(selector);
+  const records=[];
+  try {
+    await settle();
+    records.push({step:'render',...state(target,log)});
+    for(const [label,step] of steps) {
+      await step({query,dispatch,log,framework});
+      await settle();
+      records.push({step:label,...state(target,log)});
+    }
+  } finally {
+    window.removeEventListener('error',onError);
+    if(framework==='react') destroy(); else await destroy();
+    document.body.replaceChildren();
+  }
+  return records;
+}
+
+const scenarios={
+  // A menu item that opens a dialog: focus moves into the dialog and the trigger keeps no automatic-focus marker.
+  'menu-modal':[['open menu',click(button('Actions'))],['select delete',click('[role="menuitem"]')]],
+  // A dialog whose field is marked data-modal-autofocus: the field keeps focus after the dialog moves to <body>.
+  'modal-autofocus':[['open',click(button('Rename'))],['escape',key('input','Escape')]],
+  // The lightbox focuses its close button once it is in <body>, and Escape returns focus to the opener.
+  'lightbox':[['open',click(button('View'))],['escape',key('[aria-label="Close"]','Escape')]],
+  // A confirmation over an open dialog (the timeline tree-delete path): focus moves to the confirmation.
+  'modal-risk':[['open confirmation',click(button('Delete tree'))],['cancel',click(button('Cancel'))]],
+  // Keys pressed in a menu portaled from a dialog nested in a dialog reach the capture handlers outer first.
+  'nested-capture':[['key in menu',key('[role="menuitem"]','ArrowDown')],['key in inner dialog',key('[aria-label="Inner"] button','ArrowDown')]],
+  // An outer capture handler's stopPropagation() keeps the key from the inner dialog's handler and from the menu.
+  'nested-capture-stop':[['key in menu',key('[role="menuitem"]','ArrowDown')],['key in inner dialog',key('[aria-label="Inner"] button','ArrowDown')],
+    ['escape in menu',key('[role="menuitem"]','Escape')]],
+  // onChange per edit with React's change event type; the owner transforms the value, then declines an edit.
+  'input-text':[['type b',edit('input','ab')],['type skip',edit('input','skip')]],
+  // A number input keeps "1.0" while it equals the controlled 1 (React compares loosely), and restores "2".
+  'input-number':[['type 1.0',edit('input','1.0')],['type 2',edit('input','2')]],
+  // A controlled checkbox the owner does not update goes back to unchecked.
+  'input-checkbox':[['click',click('input')]],
+  // A form reset returns a controlled checkbox to its first checked state (React sets defaultChecked from it).
+  'input-checkbox-reset':[['reset',reset]],
+  'checkbox-reset':[['reset',reset]],
+  // A click whose default an onClick handler prevents still reports the toggled state (click handlers first).
+  'input-checkbox-prevented':[['click',click('input')]],
+  'checkbox-prevented':[['click',click('input')]],
+  // A click handler that stops (and prevents) the click: onChange still reports the toggled state, before click()
+  // returns ('returned' is logged right after it).
+  'input-checkbox-stopped':[['click',clickReturning('input')]],
+  'input-checkbox-stop-only':[['click',clickReturning('input')]],
+  'checkbox-stopped':[['click',clickReturning('input')]],
+  // The toggle is detected before onClick runs: a handler that writes checked=false still gets onChange (with false).
+  'input-checkbox-writes':[['click',clickReturning('input')]],
+  // A new uncontrolled defaultChecked changes only the reset default; the next click still reports.
+  'input-checkbox-default':[['default on',click(button('Default on'))],['click',clickReturning('input')],['reset',reset]],
+  // A controlled radio group whose owner declines b: React restores b and its checked peer a.
+  'radio-declined':[['click b',clickReturning('[aria-label="b"]')]],
+  // Clicks in the dialog reach the owner after the dialog's own handlers; a stopped click does not; a checkbox reports
+  // after the owner.
+  'modal-click-owner':[['click inside',click(button('Inside'))],['click stop',click(button('Stop'))],['click checkbox',clickReturning('input')]],
+  // The same owner with the app mounted directly on <body>, where the dialog root sits right under the delegation root.
+  'modal-click-owner@body':[['click inside',click(button('Inside'))],['click stop',click(button('Stop'))],['click checkbox',clickReturning('input')]],
+  'modal-click-owner-throws':[['click inside',click(button('Inside'))]],
+  'hovercard-click-owner':[['hover',hover('a')],['dwell',pause(20)],['click card text',clickText('preview text')],['click stop',click(button('Stop'))]],
+  'file-link-preview-click-owner':[['hover',hover('a')],['dwell',pause(20)],['click card text',clickText('preview text')],['click stop',click(button('Stop'))]],
+  // React restores from the props: the prop name (a handler renamed the radio) and an empty name both count.
+  'radio-renamed':[['click b',clickReturning('[aria-label="b"]')]],
+  'radio-empty-name':[['click b',clickReturning('[aria-label="b"]')]],
+  // The document portal leaves no text nodes at its source or in <body>.
+  'portal':[],
+};
+// Accepted differences, pinned so a change in either implementation shows up. No pinned product caller reaches them
+// (survey 2026-12-11: no cancelBubble read in packages/**, no svelte/events listener in app/src, and the native click
+// listeners in packages/client|experimental sit on document/window or on non-ancestor buttons). Each entry is the
+// click step's log in each implementation.
+const knownDifferences={
+  // The port runs onChange when Svelte reads cancelBubble after a handler, so a consumer's own read inside an ancestor
+  // handler runs it mid-handler; React runs it after the handler.
+  'checkbox-reads-cancel-bubble':{steps:[['click',clickReturning('input')]],
+    react:['before:true','after:false','change:false','returned:false'],svelte:['before:true','change:true','after:false','returned:false']},
+  // The port runs onChange at the end of each Svelte delegation walk; a listener from svelte/events (on) between the
+  // control and an outer handler ends a walk early. React runs every onClick in the root first.
+  'checkbox-intermediate-listener':{steps:[['click',clickReturning('input')]],
+    react:['outer:true','change:false','returned:false'],svelte:['change:true','outer:false','returned:false']},
+};
+for(const [scenario,{steps,react,svelte}] of Object.entries(knownDifferences)) {
+  it('known difference: '+scenario,async()=>{
+    const last=records=>records.at(-1).log;
+    expect(last(await run('react',scenario,steps))).toEqual(react);
+    expect(last(await run('svelte',scenario,steps))).toEqual(svelte);
+  },60000);
+}
+// Scenarios whose port is a different component from the original (markdown FileLinkPreview for HoverCard inline):
+// only the callback log is compared.
+// FileLinkPreview (markdown) is its own port of the HoverCard card: its portal markup differs (role="presentation",
+// a whitespace text node, max-height in place of max-size). Everything else (focus, logs, controls, text) is compared.
+const withoutPortalMarkup=new Set(['file-link-preview-click-owner','file-link-preview-mouse-owner']);
+const comparable=(scenario,records)=>withoutPortalMarkup.has(scenario)?records.map(({portals,...rest})=>({...rest,portals:portals.length})):records;
+for(const [scenario,steps] of Object.entries(scenarios)) {
+  it(scenario,async()=>{
+    const expected=await run('react',scenario,steps);
+    const actual=await run('svelte',scenario,steps);
+    if(process.env.PARITY_DEBUG) console.log(scenario,JSON.stringify(expected.map(r=>[r.step,r.active,r.automatic])));
+    expect(comparable(scenario,actual)).toEqual(comparable(scenario,expected));
+  },60000);
+}

@@ -1,0 +1,6 @@
+KILLED: s/(Address::Session \{ \.\. \} => \{
+\s+if) header/$1 false \&\& header/ -> test plugins::session_host::tests::origin_sessions_open_as_the_original_admits_them ... FAILED test result: FAILED. 36 passed; 1 failed; 0 ignored; 0 measured; 715 filtered out; finished in 0.28s 
+KILLED: s/if title\.0\.is_empty\(\)/if false/ -> test plugins::session_host::live_tests::rename_appends_a_normalized_user_title_and_maps_failures ... FAILED test result: FAILED. 36 passed; 1 failed; 0 ignored; 0 measured; 715 filtered out; finished in 0.25s 
+KILLED: s/query\.replace\([^)]*\)/query.to_string()/ -> test plugins::session_host::search_tests::the_engine_replays_the_recorded_original_searches ... FAILED test result: FAILED. 36 passed; 1 failed; 0 ignored; 0 measured; 715 filtered out; finished in 0.24s 
+KILLED: s/count\.map_or\(available, \|count\| count\.min\(available\)\)/count.map_or(available, |_| available)/ -> test plugins::session_host::live_tests::follow_streams_hand_bound_assistant_frames_for_side_and_subagent_children ... FAILED test result: FAILED. 36 passed; 1 failed; 0 ignored; 0 measured; 715 filtered out; finished in 0.26s 
+MUTANTS-DONE

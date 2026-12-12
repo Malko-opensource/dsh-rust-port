@@ -1,0 +1,13 @@
+Follow-up review (read-only) of experimental runtime worker B in /Volumes/Backup/dsh-rust-port/runtime/src/experimental/{cua,cua_windows,webworker_packer,webworker_runtime,frame_forwarding,bundles}. Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/<pkg> (pinned 841f76d). The previous review is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/b3.out. The worker is now stopped; its handoff note is at /Volumes/Backup/dsh-rust-port-checks/integrator/briefs/expB-remaining.md.
+Part 1, each b3 item FIXED / PARTLY / NOT FIXED with file:line:
+- B1 reader try_send plus a close-aware wait;
+- B2 FILE_FLAG_OVERLAPPED, with an overlapped::Half per direction and CancelIoEx (source review only; it was checked only with cargo check/clippy for msvc in a temp crate);
+- B3 StartupSignal in the readiness and EOF loops, and the re-check before publishing;
+- B4 permission_store node_realpath (\\?\ and \\?\UNC\);
+- application_access execute_operation and select_application vs index.ts:368/453;
+- native_wire per-call tickets, atomic cleanup admission, cleanup error propagation, listener removal;
+- held_inputs InputOwner/HeldInputOwners vs held-inputs.ts:99;
+- schema.rs record-key issues;
+- abort first reason; numeric generations; mouseMove relative; native_protocol_with by name; the Number() length coercion.
+Also the webworker_packer extglob port (extglob_cases.json, 46 cases): it still refuses nested extglobs, a leading `!(…)` or one after a wildcard, and multiple negations. Is that refusal a fidelity BLOCKER for packing real packages, or acceptable as a recorded known difference? Check which `files` patterns the original's packages actually use.
+Part 2: new defects. Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

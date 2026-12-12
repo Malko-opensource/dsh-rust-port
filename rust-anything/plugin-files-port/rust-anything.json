@@ -1,0 +1,128 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/original-841f76d",
+  "unit": "packages/util/plugin-detail/src/files.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "files-rs",
+  "exports": [
+    {
+      "name": "joinPath",
+      "file": "packages/util/plugin-detail/src/files.ts",
+      "line": 64,
+      "params": [
+        {
+          "name": "dir",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "readmeName",
+      "file": "packages/util/plugin-detail/src/files.ts",
+      "line": 73,
+      "params": [
+        {
+          "name": "names",
+          "ts_type": "readonly string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "npmFileSourceOrder",
+      "file": "packages/util/plugin-detail/src/files.ts",
+      "line": 232,
+      "params": [
+        {
+          "name": "configured",
+          "ts_type": "readonly ('jsdelivr' | 'unpkg' | 'npmmirror')[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "preferred",
+          "ts_type": "readonly string[]",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "('jsdelivr' | 'unpkg' | 'npmmirror')[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "encodePath",
+      "file": "packages/util/plugin-detail/src/files.ts",
+      "line": 242,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "DetailFailure",
+      "file": "packages/util/plugin-detail/src/files.ts",
+      "line": 11,
+      "reason": "class: extends another class, public parameter properties"
+    },
+    {
+      "name": "readmeByName",
+      "file": "packages/util/plugin-detail/src/files.ts",
+      "line": 94,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "localFiles",
+      "file": "packages/util/plugin-detail/src/files.ts",
+      "line": 115,
+      "reason": "checks `instanceof`: class identity does not survive the bridge"
+    },
+    {
+      "name": "fetchBody",
+      "file": "packages/util/plugin-detail/src/files.ts",
+      "line": 179,
+      "reason": "checks `instanceof`: class identity does not survive the bridge"
+    },
+    {
+      "name": "npmFiles",
+      "file": "packages/util/plugin-detail/src/files.ts",
+      "line": 261,
+      "reason": "checks `instanceof`: class identity does not survive the bridge"
+    }
+  ],
+  "messages": true
+}

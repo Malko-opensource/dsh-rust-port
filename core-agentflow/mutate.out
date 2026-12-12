@@ -1,0 +1,7 @@
+5
+test plugins::agentflow::tests::goal_fold_matches_original ... FAILED
+test plugins::agentflow::tests::compaction_target_policy_and_spec_match_original ... FAILED
+test plugins::agentflow::tests::pruner_matches_original ... FAILED
+test plugins::agentflow::tests::todo_reminder_matches_original ... FAILED
+test plugins::agentflow::tests::tool_pairing_balance ... FAILED
+test result: FAILED. 21 passed; 5 failed; 0 ignored; 0 measured; 677 filtered out; finished in 0.10s

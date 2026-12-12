@@ -1,0 +1,21 @@
+{"fn": "isBuiltInPreset", "args": [{"id": "standard"}]}
+{"fn": "isBuiltInPreset", "args": [{"id": "ptc", "name": "Mine"}]}
+{"fn": "isBuiltInPreset", "args": [{"id": "minimal", "name": {"$undefined": true}}]}
+{"fn": "isBuiltInPreset", "args": [{"id": "cordis", "description": "x"}]}
+{"fn": "isBuiltInPreset", "args": [{"id": "constructor"}]}
+{"fn": "isBuiltInPreset", "args": [{"id": "__proto__"}]}
+{"fn": "isBuiltInPreset", "args": [{"id": "toString"}]}
+{"fn": "isBuiltInPreset", "args": [{"id": "hasOwnProperty"}]}
+{"fn": "isBuiltInPreset", "args": [{"id": "Standard"}]}
+{"fn": "isBuiltInPreset", "args": [{"id": "standard", "name": null}]}
+{"fn": "isBuiltInPreset", "args": [{"id": "custom"}]}
+{"fn": "isBuiltInPreset", "args": [{}]}
+{"fn": "isBuiltInPreset", "args": [{"name": "x"}]}
+{"fn": "isBuiltInPreset", "args": [[]]}
+{"fn": "isBuiltInPreset", "args": ["standard"]}
+{"fn": "isBuiltInPreset", "args": [0]}
+{"fn": "isBuiltInPreset", "args": [null]}
+{"fn": "isBuiltInPreset", "args": [{"id": ["standard"]}]}
+{"fn": "isBuiltInPreset", "args": [{"id": "valueOf", "name": ""}]}
+{"fn": "isBuiltInPreset", "args": [{"id": {"$utf16": [112, 116, 99, 55296]}}]}
+{"fn": "isBuiltInPreset", "args": [{"id": {"$utf16": [56320]}, "name": {"$utf16": [55296]}}]}

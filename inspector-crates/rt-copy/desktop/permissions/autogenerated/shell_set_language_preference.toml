@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shell-set-language-preference"
+description = "Enables the shell_set_language_preference command without any pre-configured scope."
+commands.allow = ["shell_set_language_preference"]
+
+[[permission]]
+identifier = "deny-shell-set-language-preference"
+description = "Denies the shell_set_language_preference command without any pre-configured scope."
+commands.deny = ["shell_set_language_preference"]

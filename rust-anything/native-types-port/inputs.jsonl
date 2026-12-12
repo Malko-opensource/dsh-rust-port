@@ -1,0 +1,31 @@
+{"fn": "parseNativeFileApplications", "args": [[]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": null}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": null}, {"id": "b", "name": "App", "default": false, "icon": "data:image/png;base64,iVBORw0KGgo="}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": "data:image/svg+xml;base64,PHN2Zy8+"}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "", "name": "App", "default": true, "icon": null}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": 1, "default": true, "icon": null}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": "true", "icon": null}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": "data:image/jpeg;base64,AA"}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": "data:image/png;base64,"}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": "data:image/png;base64,AA\n"}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": "data:image/png;base64,iVBORw0KGgo= "}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "a", "name": "n", "default": true}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "a", "name": "n", "icon": null}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "a", "default": true, "icon": null}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"name": "n", "default": true, "icon": null}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": null, "extra": 1}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"icon": null, "default": false, "name": "N", "id": "x"}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": null}, null]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": null}, "x"]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": null}, []]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": {"$undefined": true}}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": {"$undefined": true}, "name": "App", "default": true, "icon": null}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": "data:image/svg+xml;base64,A-B"}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "", "default": true, "icon": null}]]}
+{"fn": "parseNativeFileApplications", "args": [{"0": {"id": "org.app", "name": "App", "default": true, "icon": null}, "length": 1}]}
+{"fn": "parseNativeFileApplications", "args": ["x"]}
+{"fn": "parseNativeFileApplications", "args": [null]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": "DATA:image/png;base64,AA"}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "a", "name": {"$utf16": [55296]}, "default": false, "icon": null}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": "org.app", "name": "App", "default": true, "icon": null}, {"id": {"$utf16": [97, 56320]}, "name": {"$utf16": [55357, 56832, 55296]}, "default": true, "icon": null}]]}
+{"fn": "parseNativeFileApplications", "args": [[{"id": {"$utf16": [56320]}, "name": "x", "default": true, "icon": {"$utf16": [55296]}}]]}

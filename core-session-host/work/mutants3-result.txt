@@ -1,0 +1,14 @@
+SURVIVED: s/\.skip\(before\)/.skip(0)/
+KILLED: s/self\.assistant && ordinal > self\.cut/self.assistant/ -> test plugins::session_host::live_tests::assistant_follow_snapshots_the_accumulator_after_the_history_opening ... FAILED test result: FAILED. 57 passed; 1 failed; 1 ignored; 0 measured; 754 filtered out; finished in 0.86s 
+KILLED: s/if attached\.is_some_and\(\|writer\| !closed/if false \&\& attached.is_some_and(|writer| !closed/ -> test plugins::session_host::live_tests::a_writer_attaching_during_the_cold_read_wins_the_observation ... FAILED test result: FAILED. 57 passed; 1 failed; 1 ignored; 0 measured; 754 filtered out; finished in 0.88s 
+SURVIVED: s/\.filter\(\|registry\| registry\.has\("subagent"\)\)/.filter(|_| true)/
+SURVIVED: s/self\.only\.as_ref\(\)\.is_some_and\(\|only\| only != signal\.session_id\(\)\)/false/
+KILLED: s/if !same_listing\(&before, &after\) \{/if false {/ -> test plugins::session_host::search_tests::a_durable_change_during_the_cold_reads_is_observed_again ... FAILED test result: FAILED. 57 passed; 1 failed; 1 ignored; 0 measured; 756 filtered out; finished in 0.85s 
+KILLED: s/compatible\(&header, durable\)\?;/let _ = compatible(\&header, durable);/ -> test plugins::session_host::search_tests::a_live_header_incompatible_with_the_durable_one_is_a_source_conflict ... FAILED test result: FAILED. 57 passed; 1 failed; 1 ignored; 0 measured; 756 filtered out; finished in 0.86s 
+KILLED: s/values\.sort\(\);
+(\s+)values
+/values
+/ -> test plugins::session_host::search_tests::reordered_filter_values_continue_the_same_cursor ... FAILED test result: FAILED. 57 passed; 1 failed; 1 ignored; 0 measured; 756 filtered out; finished in 1.26s 
+COMPILE ERROR (mutant not viable): s/flag\.load\(Ordering::Acquire\)/false/
+COMPILE ERROR (mutant not viable): s/\.filter\(\|\(_, entry\)\| entry\.is_some\(\)\)/.filter(|_| false)/
+COMPILE ERROR (mutant not viable): s/if error == held \{/if false {/

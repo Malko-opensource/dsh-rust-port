@@ -1,0 +1,10 @@
+Follow-up review (read-only) of the leaf-unit worker's round 3 in /Volumes/Backup/dsh-rust-port/runtime/src/leaf_modules/. Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d (pinned 841f76d). The previous review is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/leaf2.out. The comparison crates are under /Volumes/Backup/dsh-rust-port-checks/rust-anything/ (one per unit, plus leaf-shared).
+Part 1, previous blockers, each FIXED / PARTLY / NOT FIXED with file:line:
+1. workspace_path URL authority: only the hostname is replaced by a placeholder; userinfo and port go through the url crate's WHATWG parsing; a percent-decoded ASCII host gets the forbidden-code-point and ends-in-a-number checks. Check the `%7A` host, the `%38%30` port and the `Ü@` userinfo against Node.
+2. DetailFailure instanceof at the JS boundary: plugin-document-port/detail-failure.cjs plus detail-failure-hook.mjs (a registerHooks loader). Is this a sound way to verify that the original's callers see the same error class? Does it hide anything?
+Also the should-fixes: lone surrogates as UTF-16 (detailPath, joinPath, readmeName, encodeSegment/sessionDir, workspace_path, preset id/name/description), the t-probe, and the empty recovery probe.
+Part 2:
+- output_retention.rs now takes a JS-value `Chunk` input, with the new js_data.rs (Data, js_string, to_number, to_uint8). Does push/finish follow the original step for step (NaN totals, the subarray TypeErrors, concat's RangeError, ToNumber/ToUint8)? The worker reports the diff at 1874/1874 and held-out passing on fresh seeds.
+- The new unit 33, storage_json_format.rs, plus storage-error.cjs and its hook.
+- preset_display.rs, now on &[u16], and the move of the prototype table to js_ops::OBJECT_PROTOTYPE_MEMBERS.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

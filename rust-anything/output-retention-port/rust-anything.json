@@ -1,0 +1,120 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/original-841f76d",
+  "unit": "packages/util/output-retention/src/index.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "index-rs",
+  "exports": [
+    {
+      "name": "describeOmitted",
+      "file": "packages/util/output-retention/src/index.ts",
+      "line": 412,
+      "params": [
+        {
+          "name": "omitted",
+          "ts_type": "(| { kind: 'none' }\n  | { kind: 'exact'; count: number }\n  | { kind: 'unknown' })",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "unit",
+          "ts_type": "RetentionNotice['unit']",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "truncateWithoutSplittingSurrogatePair",
+      "file": "packages/util/output-retention/src/index.ts",
+      "line": 456,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "maxChars",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [
+    {
+      "name": "TextRetainer",
+      "file": "packages/util/output-retention/src/index.ts",
+      "line": 247,
+      "constructor": [
+        {
+          "name": "strategy",
+          "ts_type": "(| {\n    /** Keep the first `maxBytes` bytes. */\n    kind: 'head'\n    maxBytes: number\n  }\n  | {\n    /** Keep the final `maxBytes` bytes. Requires reading to the end. */\n    kind: 'tail'\n    maxBytes: number\n  }\n  | {\n    /** Keep a stable prefix and suffix, omitting the middle. Requires reading to the end. */\n    kind: 'headTail'\n    headBytes: number\n    tailBytes: number\n  })",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "methods": [
+        {
+          "name": "push",
+          "file": "packages/util/output-retention/src/index.ts",
+          "line": 287,
+          "params": [
+            {
+              "name": "chunk",
+              "ts_type": "Uint8Array | string",
+              "optional": false,
+              "rest": false
+            }
+          ],
+          "returns": "PushDecision",
+          "is_async": false,
+          "is_generator": false,
+          "type_params": [],
+          "uses_instanceof": false
+        },
+        {
+          "name": "finish",
+          "file": "packages/util/output-retention/src/index.ts",
+          "line": 350,
+          "params": [],
+          "returns": "RetainedText",
+          "is_async": false,
+          "is_generator": false,
+          "type_params": [],
+          "uses_instanceof": false
+        }
+      ],
+      "blocker": null
+    }
+  ],
+  "js_only": [
+    {
+      "name": "ItemRetainer",
+      "file": "packages/util/output-retention/src/index.ts",
+      "line": 146,
+      "reason": "class: `push`: uses `T`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    },
+    {
+      "name": "formatRetentionNotice",
+      "file": "packages/util/output-retention/src/index.ts",
+      "line": 436,
+      "reason": "takes or returns a function"
+    }
+  ],
+  "messages": true
+}

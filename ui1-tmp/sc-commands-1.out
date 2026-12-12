@@ -1,0 +1,40 @@
+6:35:14 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/client-ui-shortcuts-commands.test.js (3 tests | 2 failed) 265ms
+   ❯ commands.client.spec.ts (2)
+     ❯ assembled shortcut command owners (2)
+       × keeps desktop defaults out of Web and removes commands on owner unload 67ms
+       × toggles foreground dialogs, permits shortcuts above settings, and blocks settings behind shortcuts 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-shortcuts-commands.test.js > commands.client.spec.ts > assembled shortcut command owners > keeps desktop defaults out of Web and removes commands on owner unload
+ FAIL  tools/ui-test/experimental/client-ui-shortcuts-commands.test.js > commands.client.spec.ts > assembled shortcut command owners > toggles foreground dialogs, permits shortcuts above settings, and blocks settings behind shortcuts
+Error: client-test-runtime: cannot import @deepseek-ai/dsh-typert-registry/client: Error: Cannot find package '@deepseek-ai/dsh-typert-registry/client' imported from /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/assembly/modules.ts
+ ❯ importClient ../dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/assembly/modules.ts:46:11
+     44|     namespace = await import(/* @vite-ignore */ `${name}/client`)
+     45|   } catch (error) {
+     46|     throw new Error(`client-test-runtime: cannot import ${name}/client…
+       |           ^
+     47|   }
+     48|   return namespace as ClientPluginModule
+ ❯ loadPluginModules ../dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/assembly/modules.ts:36:35
+ ❯ TestClient.start ../dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/assembly/test-client.ts:241:31
+
+Caused by: Error: Cannot find package '@deepseek-ai/dsh-typert-registry/client' imported from /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/assembly/modules.ts
+ ❯ importClient ../dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/assembly/modules.ts:44:17
+ ❯ loadPluginModules ../dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/assembly/modules.ts:36:35
+ ❯ TestClient.start ../dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/assembly/test-client.ts:241:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_MODULE_NOT_FOUND' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  06:35:15
+   Duration  14.02s (import 71%, transform 24%, environment 2%, tests 2%)
+

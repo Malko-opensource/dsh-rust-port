@@ -1,0 +1,57 @@
+FAIL  tools/ui-test/experimental/action-cards-parity.test.js [ tools/ui-test/experimental/action-cards-parity.test.js ]
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > aborts a pending pairing read and decision when the shared plugin unloads
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > preserves QR navigation while refusing pairing controls and reads without owner access
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > aborts an outstanding loginUrl RPC and drains plugin teardown without its network response
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > aborts an outstanding status RPC and drains plugin teardown without its network response
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > activates early replacement registrations with the owner and delegates creation and cancellation
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > appends ordered options without replacing the cards and keeps other entries and login state when one unloads
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > copies the clean address after a credential read fails and reports clipboard outcomes in en
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > copies the clean address after a credential read fails and reports clipboard outcomes in zh
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > keeps a late clipboard outcome in the shell without warning a reopened settings panel
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > keeps copy feedback in the shell after the settings panel closes and localizes failures
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > keeps one navigation entry and replaces QR, link login, and pairing approvals together
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > keeps plugin disposal pending until a clipboard write settles
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > keeps the clipboard unchanged when a registered copy action runs before the deployment is read
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > registers localized content and removes the section and generated namespace when unloaded
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > requests a new link when the advertised address changes between eligible addresses
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > shares an existing invitation with replacement content and restores its remaining lifetime on unload
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > remote connection settings registration > shows and copies a loopback login link, then drops it when the Host stops permitting it
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > shares owner approval with appended options across panel replacement
+FAIL  tools/ui-test/experimental/client-remote-connection.test.js > submits approval through the shared namespace and keeps its notice outside Settings
+FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab local reads > names the old path of a file that only moved to another directory
+FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab local reads > waits for the panel state, then reads the branch scope and draws its files
+FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab local writes > offers staging and restoring in the unstaged scope, unstaging in the staged scope, and no write in another scope
+FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab review threads > reads threads at the head of the latest status and places them on rows, gaps, files, and outdated sections
+FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab tooltips > names only a renamed tree row in a tooltip after 500ms and crawls a name the row clips
+FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab tooltips > shows toolbar and viewed hints after 500ms of hover and at once on keyboard focus, with no native titles
+FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab viewed marks the host keeps > keeps the marks of chosen commits in the browser without reading the host
+FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab viewed marks the host keeps > locks every mark and offers to read again when the host's marks cannot be read
+FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab viewed marks the host keeps > reads the marks with the diff, saves each mark on the host at once, and keeps the browser's marks apart
+FAIL  tools/ui-test/experimental/client-ui-office-view.test.js > style-mutations > video scroll frames leave unchanged scale and page extents alone; zoom writes each once
+FAIL  tools/ui-test/experimental/client-ui-open-in-app-controls.test.js > file-route-action.client.spec.tsx > queries the authorized route, selects a handler, and keeps reveal last
+FAIL  tools/ui-test/experimental/client-ui-open-in-app-controls.test.js > open-toast.client.spec.tsx > open-in-app toast source > announces successes only for mobile devices: Electron desktop
+FAIL  tools/ui-test/experimental/client-ui-open-in-app-controls.test.js > open-toast.client.spec.tsx > open-in-app toast source > announces successes only for mobile devices: desktop browser
+FAIL  tools/ui-test/experimental/client-ui-open-in-app-controls.test.js > open-toast.client.spec.tsx > open-in-app toast source > announces successes only for mobile devices: narrow desktop browser
+FAIL  tools/ui-test/experimental/client-ui-open-in-app-controls.test.js > open-toast.client.spec.tsx > open-in-app toast source > announces successes only for mobile devices: touch Windows desktop
+FAIL  tools/ui-test/experimental/client-ui-schedule-task-manager.test.js > host-task-editor.client.spec.tsx > Host task editor on the existing manager > names when Run now returns after the minimum run interval, then offers it
+FAIL  tools/ui-test/experimental/client-ui-schedule-task-manager.test.js > task-manager-page.client.spec.tsx > Task manager deletion > bounds long confirmation content separately from the cancel and confirm actions
+FAIL  tools/ui-test/experimental/session-panel-parity.test.js > ProjectRow > shows a Windows path, its tooltip on focus, and opens the directory menu
+FAIL  tools/ui-test/experimental/session-panel-parity.test.js > ProjectRow > shows a drive root, its tooltip on focus, and opens the directory menu
+FAIL  tools/ui-test/experimental/session-panel-parity.test.js > ProjectRow > shows a worktree under home, its tooltip on focus, and opens the directory menu
+FAIL  tools/ui-test/experimental/session-panel-parity.test.js > ProjectRow > shows home itself, its tooltip on focus, and opens the directory menu
+FAIL  tools/ui-test/experimental/session-panel-parity.test.js > ProjectRow > shows the creation directory, its tooltip on focus, and opens the directory menu
+FAIL  tools/ui-test/experimental/session-panel-parity.test.js > ProjectRow > shows the listing Workspace at the root, its tooltip on focus, and opens the directory menu
+FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > a running step's math fence streams as its source, and renders as display math once the step settles (AssistantNodeView.tsx:54)
+FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > folds the recorded assistant stream through the Session into the Chat target's running step
+FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > pages older history through the Session (session/page by its address), prepending durable records
+FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > request inspection reports a failed older page instead of "not recorded" (RequestInspection error)
+FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > retains the Session with the conversation facet and reads its Chat rows from the public Chat target, not the lease history
+FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > stops paging on a failed or non-advancing older page and offers the original's retry at the history edge
+FAIL  tools/ui-test/experimental/ui2-core-desktop.test.js > assistant occupants get the projected node and the shared owner props; the live step is the projection's own node from useChat, folded from the follow stream's true deltas
+FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > a subagent child reads session/follow and session/page by its subagent address, streams its live step, and continues through subagents.prompt
+FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > an embedded side child gets its own transcript and draft: it reads session/follow by its session address and sends its own message
+FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > an ordinary Session two Workspaces list opens under the FIRST such Workspace, before any creator (tree.ts:545)
+FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > an ordinary slot entry that declares a Session-scoped child receives SessionProvider beside renderSlot from the renderer (scoped-slots.tsx:653-660)
+FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > every Markdown fence in the Chat flow renders through the conversation.chat.markdown.fence Slot keyed by its language (ChatView.tsx:116-122, fence/register.ts)
+FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > the Chat view declares conversation.chat.aside and renders its occupant once in the zero-height aside layer (ChatAside.tsx, apply.ts:266)
+FAIL  tools/ui-test/experimental/zz-sp-debug.test.js > debug

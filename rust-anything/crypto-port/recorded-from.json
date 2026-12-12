@@ -1,0 +1,66 @@
+{
+  "unit": "packages/util/crypto/src/index.ts",
+  "files": 1,
+  "fingerprint": "a43f75327df93ae0",
+  "file_sha256": {
+    "packages/util/crypto/src/index.ts": "6d314b677a163808a732c53fc509eebea1f8b8cc34b67031644dcfa4a97e28f0"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 222,
+  "cases_hash": "5a5cc9a7da4b8847",
+  "coverage": {
+    "lines": 38,
+    "reached": 30,
+    "files": [
+      {
+        "file": "packages/util/crypto/src/index.ts",
+        "lines": 38,
+        "reached": 30,
+        "missed": "34-41"
+      }
+    ]
+  },
+  "generated": 222,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "packages/util/crypto/src/index.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "crypto-port",
+      "--inputs",
+      "crypto-port/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

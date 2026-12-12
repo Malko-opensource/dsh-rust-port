@@ -1,0 +1,6 @@
+["hop","now"] start a start b b a
+["now","hop"] start a start b a b
+["now","now"] start a start b a b
+["hop2","hop","now"] start a start b start c c b a
+["twice","now"] start a start b a b a2
+["hop","hop"] start a start b a b

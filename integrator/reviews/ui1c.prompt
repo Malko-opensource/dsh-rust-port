@@ -1,0 +1,10 @@
+Narrow follow-up review (read-only) of the experimental UI 1 port in /Volumes/Backup/dsh-rust-port/app/src/experimental/{client-ui-forge,office,...} with tests in tools/ui-test/experimental/ (parity.js, client-ui-forge*.test.js, client-ui-connectors.test.js, client-ui-office-frame-forwarding.test.js). The React original is at /Volumes/Backup/dsh-rust-port-checks/original-841f76d (pinned 841f76d). The previous round is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/ui1b.out. For each item give FIXED / PARTLY / NOT FIXED with file:line:
+- the ThreadCard effect loop (ThreadCard.svelte:27-34, test forge-remaining.test.js:563);
+- the FileTreePane ResizeObserver (FileTreePane.svelte:18, test :266);
+- the focus exemptions removed, plus the new clickSettled/rendering helpers (:51-58). Do they hide real focus differences?;
+- defaultValue/defaultChecked recording, and controlledDefaults (parity.js:54-61/190/215), including the ReviewComposer default;
+- generated-id renaming (parity.js:94-98);
+- the checks-read keying (overview.svelte.js:103-108);
+- the ChangedFileRow tooltip click;
+- the vacuous-test fixes (client-ui-forge.test.js:24-29, forge-remaining :879, office.test.js:97-110).
+Also report new defects. Scope rule: match the original, nothing more. Classify BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

@@ -1,0 +1,39 @@
+
+running 34 tests
+test plugins::agentflow::tests::compaction_instruction_matches_original ... ok
+test plugins::agentflow::tests::goal_round_prompt_matches_original ... ok
+test plugins::agentflow::tests::checkpoint_framing_matches_original ... ok
+test plugins::agentflow::tests::compaction_config_defaults_match_original ... ok
+test plugins::agentflow::tests::goal_command_parse_and_render_match_original ... ok
+test plugins::agentflow::tests::host::derived_messages_skip_empty_and_keep_developer ... ok
+test plugins::agentflow::tests::host::goal_round_is_admitted_behind_competing_human_input ... ignored, host: agent_loop.rs Observed::fold reads the splice's removedCount (written as 1.0) with as_u64, so agent/inbox/claimed never fires and the round is rejected at its step
+test plugins::agentflow::tests::argument_validation_matches_original ... ok
+test plugins::agentflow::tests::compaction_config_errors_match_original ... ok
+test plugins::agentflow::tests::compaction_target_policy_and_spec_match_original ... ok
+test plugins::agentflow::tests::host::assembler_keeps_first_seen_order_and_first_close ... ok
+test plugins::agentflow::tests::goal_transition_errors_match_original ... ok
+test plugins::agentflow::tests::host::repeat_identity_matches_javascript_stringify ... ok
+test plugins::agentflow::tests::goal_decode_errors_match_original ... ok
+test plugins::agentflow::tests::goal_fold_matches_original ... ok
+test plugins::agentflow::tests::host::todo_description_follows_parallel_policy ... ok
+test plugins::agentflow::tests::host::todo_write_records_the_list_and_counts ... ok
+test plugins::agentflow::tests::plan_config_errors_match_original ... ok
+test plugins::agentflow::tests::plan_projection_matches_original ... ok
+test plugins::agentflow::tests::pruner_config_matches_original ... ok
+test plugins::agentflow::tests::pruner_matches_original ... ok
+test plugins::agentflow::tests::repeat_tool_texts_match_original ... ok
+test plugins::agentflow::tests::todo_reminder_matches_original ... ok
+test plugins::agentflow::tests::host::goal_changes_publish_after_the_append ... ok
+test plugins::agentflow::tests::token_estimates_match_original ... ok
+test plugins::agentflow::tests::tool_pairing_balance ... ok
+test plugins::agentflow::tests::host::goal_service_commits_replayable_changes ... ok
+test plugins::agentflow::tests::host::pruner_replaces_oversized_tool_results_on_the_surface ... ok
+test plugins::agentflow::tests::host::todo_write_rejects_invalid_lists_without_logging ... ok
+test plugins::agentflow::tests::host::manual_compaction_without_history_is_a_no_op ... ok
+test plugins::agentflow::tests::host::todo_write_stores_trimmed_content_and_replaces ... ok
+test plugins::agentflow::tests::host::goal_round_is_reserved_only_behind_competing_human_input ... ok
+test plugins::agentflow::tests::host::manual_compaction_replaces_history_closes_and_flushes ... ok
+test plugins::agentflow::tests::host::dropped_compaction_closes_before_the_next_one ... ok
+
+test result: ok. 33 passed; 0 failed; 1 ignored; 0 measured; 706 filtered out; finished in 0.53s
+

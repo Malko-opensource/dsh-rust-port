@@ -1,0 +1,13 @@
+Follow-up review (read-only) of experimental runtime worker B in /Volumes/Backup/dsh-rust-port/runtime/src/experimental (cua/held_inputs.rs, cua/native_wire.rs, cua/abort.rs, cua_windows/runtime.rs, webworker_packer/glob.rs). It is a port of the original at /Volumes/Backup/dsh-rust-port-checks/original-841f76d (pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/b5.out; the handoff is integrator/briefs/expB-remaining.md.
+For each b5 finding, give FIXED / PARTLY / NOT FIXED with file:line:
+1. ready(): a single observation of the owner state under the owner mutex within the registry lock. Check the lock order for deadlock against begin_close and settled().
+2. NativeConnection wait_for_close: run once, shared; dispose awaits it; request_cleanup awaits it.
+3. release_if_drained from the guard and the watchdog.
+4. A fatal request and the closed-connection refusal start and join disposal (native-client.ts:228; spec :354/:368).
+Also check the should-fixes:
+- the early-exit stderr deadline giving NATIVE_CONNECT_TIMEOUT;
+- AbortSignal::any snapshot;
+- glob quantifiers and refusals vs picomatch;
+- dispose order: the cancel frame first, then the wait for the writer flush within grace;
+- cleanups in registration order, failure identity, and combine_failures "aggregate includes".
+New defects: deadlocks between the cleanup-ordering wait and request_cleanup, the flush wait, and threads that never exit. Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Don't run cargo.

@@ -1,0 +1,62 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the spine read-only against the previous blockers, the afternoon asks, and the original maintenance and tool-result behavior.
+
+The afternoon account claims the four spine4 blockers are fixed. I'll read the thread policy and the current spine against the original maintenance and tool-result contracts.
+
+The drop guard and the maintenance lease interact on future cancellation. I'll check Rust's drop order and the original maintenance and tool-result contracts before calling that a blocker.
+
+I'll confirm the line numbers for the spine4 items and the ask 4 / 11 claims, then write the review.
+
+The four spine4 blockers are fixed on the runtime thread. Nothing new blocks integration. Tests were not re-run.
+
+## Spine4 blockers
+
+**FIXED** — dropped create/resume clears publication and tears the agent down. `Publishing::drop` sets `publication` false, cancels `Disposed` with the inbox kept, and spawns teardown (`agent_loop.rs:1882-1894`). Teardown waits on that watch (`agent_loop.rs:739-740`), which is already false. A listener `Err` cancels `Disposed` inside the maintenance job (`agent_loop.rs:1924-1927`) before `end_maintenance`, so a rejected creation does not replay a latched wake.
+
+**FIXED** — `agent/created` runs as maintenance (`agent_loop.rs:1902-1929`, original `index.ts:621`). `wake` latches while `maintenance` is set (`agent_loop.rs:590-596`). `end_maintenance` replays only when the cause is not `Disposed`, the queue is pending, and shutdown is false (`agent_loop.rs:394-408`).
+
+**FIXED** — writers stay open through agent-loop teardown. The loop takes `PersistenceHold` in `apply` (`agent_loop.rs:2183`) and drops it only after teardowns join (`agent_loop.rs:2105-2106`). Persistence waits for the hold count to reach 0, then `live.close()` (`session_persistence_jsonl.rs:112-118`). Per-session `dispose` runs inside teardown after `when_idle` (`agent_loop.rs:753-757`).
+
+**FIXED** — the hook frame is written and flushed in `start_request` before `select` (`js_host.rs:211-220`, `js_host.rs:267-288`). The select is `biased`, so the request arm wins over abort. The JS host registers the `AbortController` before its first await (`sdk-cli-js-host.mjs:129-136`).
+
+## Spine4 should-fixes
+
+**FIXED** — first cancel cause survives into `turn/end`. A fired caller signal wins over shutdown, and the recorded reason wins over the `User` / `Disposed` fallback (`agent_inbox_driver.rs:65-74`).
+
+**NOT FIXED** — commit-to-snapshot gap. `sync` still snapshots listeners before the read and queues that snapshot (`agent_loop.rs:197-205`, `agent_loop.rs:251-254`). A listener removed after append and before pump misses the row; a callback that removes an inbox listener is still invoked. The spine account agrees this was left.
+
+**PARTLY** — agentflow steer / remove / prepend. `steer` now calls `Agent::steer` (`interim_host.rs:306`). `inbox_remove` and `inbox_prepend_next_step` call `refuse_reentry` (`interim_host.rs:323-326`, `interim_host.rs:348-353`). Prepend pumps; remove does not, so `session/event` and inbox notices wait for a later pump. `cancel` still returns before abort when `refuse_reentry` fails (`agent_loop.rs:634-637`); the original `cancel` aborts in `finally` (`agent.ts:188-197`). `interim_host.rs` is not in the compiled plugin list (`plugins/mod.rs:19-24`).
+
+**FIXED** — an attempt aborted before start emits no frames and no assistant/attempt (`agent_loop.rs:1095-1102`). `close_step` still runs on the driver error path, matching the original `step/end` in `finally`.
+
+**FIXED** — a manual JS `effect` release that returns a thenable is added to `settling`, and `releasePlugin` awaits that set after the disposers (`sdk-cli-js-host.mjs:63-76`, `sdk-cli-js-host.mjs:106-115`).
+
+## Ask 11
+
+The maintenance lease matches the original for the paths ask 11 names. Admission is refused while `running` (`agent_loop.rs:365-367`). The job, including an awaited flush inside it, runs before `Settle` drops and `end_maintenance` runs (`agent_loop.rs:375-383`). Status stays idle (`agent_loop.rs:1572-1578`); no `agent/status` transition. `when_idle` waits on the idle watch, which is false for the whole job (`agent_loop.rs:372`). `cancel` aborts the job signal (`agent_loop.rs:617-628`). Disposal sets shutdown and `Disposed`; `end_maintenance` does not restart (`agent_loop.rs:394-398`). A wake during maintenance latches and replays once unless disposed or the queue is empty.
+
+**SHOULD-FIX** — `run_maintenance` also refuses while `settling` (`agent_loop.rs:365`). The driver publishes `idle` with `settling` still true (`agent_loop.rs:852-855`), then starts the latched wake (`agent_loop.rs:856-873`). The original `kick` `finally` does `setPhase('idle')` synchronously and then `wakeDriver` (`agent.ts:277-280`), so an `agent/status` idle listener can `runMaintenance` and the trailing wake latches onto that maintenance (`agent.ts:233-240`). Here that listener is refused and the turn starts. Compaction started from that idle callback would lose the lease.
+
+`append_if_seq` is atomic. `append_if_len` holds `live_log` across the length check and `append_locked` (`buffer.rs:329-339`). `Agent::seq` is `observed.events.len()` after `sync` (`agent_loop.rs:187-191`). The JSONL header is a physical header, not a `type: "session"` row, so `seq()` and `log.len()` agree on a normal log. A successful compare-and-swap is untested; the existing test only expects `None` after a stale length.
+
+**NIT** — `sync` counts an unreadable row in `observed.rows` and skips it in `events` (`agent_loop.rs:211-216`), so `append_if_seq(agent.seq())` then always misses. `expected as usize` (`agent_loop.rs:433`) truncates on 32-bit.
+
+## Ask 4
+
+On the compiled spine, `tool/result` matches `batch.ts`: `data.error` is `{name, code, reason?}` only, `value` is never written, `meta` is optional, content is `Error: {message}` (`tools.rs:284-299`). Pre-dispatch abort is `Error: tool call aborted before dispatch` with `AbortError` / `ABORTED_BEFORE_DISPATCH` (`tools.rs:246-254`). Unknown tool is `unknown tool "<name>"` with `ToolNotFoundError` / `UNKNOWN_TOOL` (`tools.rs:257-264`). `ToolOutcome::error` has no identity, so those results omit `error`, matching a non-harness error. The callable-list variant of the unknown-tool text is not ported.
+
+**SHOULD-FIX** — fs and shell still drop that identity, and they are outside `plugins/mod.rs`, so this crate does not typecheck them. `fs/schema.rs:41-49` still builds the outcome with `..default()` and the comment says there is no slot for `{name, code}`. `shell/tool_support.rs:174-179` and `text_outcome` at `193-198` name only `content`, `is_error`, and `meta`, which will not compile once `mod shell` is included, and `error_value` (`183-188`) wraps `{message, info}` rather than the persisted info object. `agentflow/mod.rs:82-84` still says the registry has no error-info field; `tool_failure` at `93-99` does fill it.
+
+## Also checked
+
+`session_history::publish` projects `image/offload` once in the batch loop and `commit` does not project again (`session_history.rs:657-680`).
+
+**SHOULD-FIX** (thread policy, not a correctness blocker) — `run_maintenance` and `end_maintenance` take the activity `Mutex` across `idle.send_replace` and `rearm`, and `rearm` locks `cancel_reason` (`agent_loop.rs:364-373`, `agent_loop.rs:386-405`, `agent_loop.rs:610-612`). `end_maintenance`'s `Drop` calls `wake`, which `tokio::spawn`s the driver (`agent_loop.rs:377-383`, `agent_loop.rs:606`). Dropping the maintenance future drops `Settle` before `Publishing`, so a followup during `agent/created` can spawn `drive` before the disposed cancel in `Publishing::drop`. On the current-thread runtime that drive is not polled until the cancel has run, and `drive`'s first stop check returns before `open_turn`. A multi-thread runtime (the default for `#[tokio::test]`) can open the turn first. `rearm` can also clear a disposal signal if maintenance is entered while idle during teardown. Host state still moves under this lock and through `tokio::spawn`, which is the pattern `thread-policy.md` is replacing.
+
+**SHOULD-FIX** — `agent/created` listeners take only `AgentRef` (`registries/agents.rs:35`). Original `announce` passes the factory abort signal (`agent/src/index.ts:575-578`, called from `agent-loop/src/index.ts:640`). A listener written to return on that signal cannot; unload waits until it returns on its own. The drop guard covers a dropped create/resume future, not this.
+
+**NIT** — if `Handle::try_current()` fails, `Publishing::drop` does not spawn teardown (`agent_loop.rs:1888-1892`). If `unload` panics before `hold.take()`, the persistence close waits forever (`agent_loop.rs:2106`, `session_persistence_jsonl.rs:115`).
+
+integrate
+EXIT 0

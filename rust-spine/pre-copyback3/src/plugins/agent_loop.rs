@@ -1,0 +1,2143 @@
+//! `@deepseek-ai/dsh-agent` and `@deepseek-ai/dsh-agent-loop`: the `agents`
+//! service and the turn loop of each agent.
+//!
+//! The loop runs on the reused durable pieces: `agent_inbox_driver` owns
+//! turn and step boundaries over the inbox, `BufferedSessionEvents` owns
+//! sequence assignment, system-prompt admission and the request header and
+//! context (`step_request::plan`), and `runtime_context::Projection` decides
+//! when a runtime-context snapshot is due. Every step reads the live
+//! registries: the system prompt and runtime contexts from `systemPrompt`,
+//! the tool definitions from `tools`, the model route from `llm`, and the
+//! `agent/pre-step`, `agent/request-error`, `agent/turn-stopping` and
+//! `llm/stream` listeners.
+//!
+//! Each agent owns a child fiber whose receiver is its Session id: listeners
+//! registered through `agent.context()` hear only that agent and unload with
+//! it, and every dispatch about an agent is receiver-filtered. The
+//! `dsh-agent-loop` row installs the loop factory as its owned effect; with
+//! it unloaded, agents cannot be created and the live ones are disposed.
+//!
+//! Observation: every committed row enters the agent's event mirror once, in
+//! order, read incrementally from the Session (`logical_events_from`).
+//! Notifications (`session/event`, then the inbox events a splice implies)
+//! are delivered from one queue, in log order, with each observer's panic
+//! contained. Appending through the agent while its `session/event`
+//! observers run is refused, as in the original Session.
+use super::session_persistence_jsonl::SessionPersistence;
+use crate::agent_inbox_driver::{
+    self, CancelCause, CancelReason, ClaimedStep, StepAdmission, StepProgress,
+};
+use crate::assistant_attempt::AttemptFailure;
+use crate::deepseek_messages::{ProviderFailure, ToolDefinition};
+use crate::plugin_host::context::Scope;
+use crate::plugin_host::events::{waterfall, Next};
+use crate::plugin_host::fiber::{Inject, Plugin};
+use crate::plugin_host::registries::agents::{
+    pre_step_chain, AgentCreated, AgentDisposed, AgentError, AgentInboxClaimed,
+    AgentInboxDiscarded, AgentInboxInserted, AgentPreStep, AgentRequestError, AgentStatus,
+    AgentTurnStopping, PreStep, PreStepDecision, PreStepNext, RequestError, RequestErrorAction,
+    SessionEvent, SessionStartSource,
+};
+use crate::plugin_host::registries::llm::{GenerateOptions, Llm};
+use crate::plugin_host::registries::system_prompt::{AssembleContext, SystemPrompt};
+use crate::plugin_host::registries::tools::Tools;
+use crate::plugin_host::registries::working_directory::working_directory;
+use crate::plugin_host::registries::{aborted, AgentHandle, AgentRef, AgentStatusKind};
+use crate::plugin_host::{Context, Event, ServiceBridge};
+use crate::request_history::ToolUpdateMode;
+use crate::session_files::Header;
+use crate::session_history::Fields;
+use crate::session_inbox::{InboxMessage, InboxTarget};
+use crate::sqlite_sessions::{BufferedSessionEvents, SessionEventInput, SessionSurfaceOperation};
+use crate::wire::{WireNumber, WireText};
+use crate::wire_records::port_call_config_36dc490ab4d6::{
+    T_LlmCallConfig, T_LlmCallConfigAdapterDefaults,
+};
+use serde_json::{json, value::to_raw_value, Map, Value};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::{Arc, Mutex, Weak};
+use tokio::sync::watch;
+
+fn settlement(error: impl std::fmt::Display) -> AttemptFailure {
+    AttemptFailure::Settlement(error.to_string())
+}
+
+/// The terminal provider failure with every recorded fact
+/// (`LlmError.fromFailure`).
+fn provider_failure(failure: &Value) -> ProviderFailure {
+    let mut terminal = ProviderFailure::new(
+        failure["code"].as_str().unwrap_or("UNKNOWN"),
+        failure["message"].as_str().unwrap_or("model call failed"),
+    );
+    terminal.status = failure["status"].as_u64().map(|status| status as u16);
+    terminal.request_id = failure["requestId"].as_str().map(str::to_owned);
+    terminal.provider_retry_after_ms = failure["providerRetryAfterMs"].as_f64();
+    terminal.offload_images = failure["offloadImages"].as_u64();
+    terminal
+}
+
+fn canceled() -> AttemptFailure {
+    AttemptFailure::Provider(ProviderFailure::new("ABORTED", "Agent turn canceled"))
+}
+
+fn inbox_message(value: &Value) -> Result<InboxMessage, String> {
+    InboxMessage::from_json(to_raw_value(value).map_err(|error| error.to_string())?)
+}
+
+/// The agent's activity (`phase`): whether a driver runs, and whether a
+/// wake arrived while it ran.
+#[derive(Default)]
+struct Activity {
+    running: bool,
+    /// A wake latched during the activity (`wakeRequested`).
+    wake_requested: bool,
+    /// Counts activities; a cancellation reaches only the current one.
+    generation: u64,
+}
+
+/// Poll a future with its panics turned into an error.
+struct CatchUnwind<F>(F);
+impl<F: std::future::Future + Unpin> std::future::Future for CatchUnwind<F> {
+    type Output = Result<F::Output, ()>;
+    fn poll(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Self::Output> {
+        let inner = &mut self.0;
+        match catch_unwind(AssertUnwindSafe(|| std::pin::Pin::new(inner).poll(cx))) {
+            Ok(std::task::Poll::Ready(value)) => std::task::Poll::Ready(Ok(value)),
+            Ok(std::task::Poll::Pending) => std::task::Poll::Pending,
+            Err(_) => std::task::Poll::Ready(Err(())),
+        }
+    }
+}
+
+/// Run one observer with its panic contained and reported.
+fn contained(ctx: &Context, what: &str, call: impl FnOnce()) {
+    if catch_unwind(AssertUnwindSafe(call)).is_err() {
+        ctx.warn(format!("{what} listener panicked"));
+    }
+}
+
+pub struct Agent {
+    me: Weak<Agent>,
+    /// The `agents` service context.
+    ctx: Context,
+    /// This agent's own fiber: receiver-scoped listeners and effects.
+    scope: Context,
+    id: String,
+    header: Value,
+    source: Mutex<SessionStartSource>,
+    session: Arc<BufferedSessionEvents>,
+    observed: Mutex<Observed>,
+    selection: Mutex<(String, String)>,
+    request: Mutex<crate::step_request::RequestState>,
+    projection: Mutex<crate::runtime_context::Projection>,
+    /// The current activity (`phase`): wake, cancel and disposal change it
+    /// under this lock.
+    running: Mutex<Activity>,
+    idle: watch::Sender<bool>,
+    shutdown: watch::Sender<bool>,
+    /// The current run's cancel signal; reset when a run starts.
+    caller: watch::Sender<bool>,
+    cancel_reason: CancelReason,
+    /// The memoized teardown every disposing owner awaits (`Some` once
+    /// started; the value is the result once settled).
+    teardown: Mutex<Option<watch::Receiver<Option<Result<(), String>>>>>,
+    /// `agent/created` listeners are running (`publication`): teardown
+    /// waits for them before it releases the Session.
+    publication: watch::Sender<bool>,
+    /// `agent/created` completed: disposal then discards queued input.
+    ready: std::sync::atomic::AtomicBool,
+    /// Signaled whenever a delivery loop ends.
+    drained: tokio::sync::Notify,
+}
+
+impl Agent {
+    fn handle(&self) -> AgentRef {
+        self.me.upgrade().expect("live agent") as AgentRef
+    }
+
+    pub fn session(&self) -> &Arc<BufferedSessionEvents> {
+        &self.session
+    }
+
+    /// Listeners of `E` for this agent (the receiver filter).
+    fn listeners<E: Event>(&self) -> Vec<Arc<E::Listener>> {
+        self.ctx.listeners_for::<E>(&self.id)
+    }
+
+    /// The sequence number the next committed event receives, i.e. the
+    /// number of committed events (`agent.seq`).
+    pub fn seq(&self) -> u64 {
+        self.sync();
+        self.observed.lock().unwrap().events.len() as u64
+    }
+
+    /// Read newly committed rows into the event mirror, the runtime-context
+    /// projection and the inbox mirror, queueing their notifications. The
+    /// mirror lock is held across the read, so the cursor only advances.
+    fn sync(&self) {
+        // Observers are selected before the rows are read (upstream
+        // collects callbacks before commit): a notice keeps its snapshot.
+        let snapshot = Arc::new(Snapshot {
+            event: self.listeners::<SessionEvent>(),
+            inserted: self.listeners::<AgentInboxInserted>(),
+            claimed: self.listeners::<AgentInboxClaimed>(),
+            discarded: self.listeners::<AgentInboxDiscarded>(),
+        });
+        let mut observed = self.observed.lock().unwrap();
+        let rows = match self.session.logical_events_from(observed.rows) {
+            Ok(rows) => rows,
+            Err(error) => return self.ctx.warn(format!("session {}: {error}", self.id)),
+        };
+        observed.rows += rows.len();
+        for text in rows {
+            let Ok(event) = serde_json::from_str::<Value>(&text) else {
+                self.ctx
+                    .warn(format!("session {}: unreadable event row", self.id));
+                continue;
+            };
+            if event["type"] == "session" {
+                continue;
+            }
+            let seq = event["seq"].as_u64().unwrap_or_default() as usize;
+            if seq != observed.events.len() {
+                self.ctx.warn(format!(
+                    "session {}: event seq {seq} does not follow {}",
+                    self.id,
+                    observed.events.len()
+                ));
+            }
+            if let Ok(row) = serde_json::from_str::<Fields>(&text) {
+                let sources: Option<Vec<usize>> = event["sourceEventSeqs"].as_array().map(|seqs| {
+                    seqs.iter()
+                        .filter_map(Value::as_u64)
+                        .map(|seq| seq as usize)
+                        .collect()
+                });
+                self.projection.lock().unwrap().observe(
+                    seq,
+                    event["type"].as_str().unwrap_or_default(),
+                    &row,
+                    sources.as_deref(),
+                );
+            }
+            if event["type"] == "session/end-seed" && event["data"]["inherited"] == true {
+                observed.inherited = seq as u64;
+            }
+            let event = Arc::new(event);
+            observed.fold(&event);
+            observed.events.push(event);
+        }
+        observed.release_claims();
+        let staged: Vec<Notice> = observed.pending.drain(..).collect();
+        observed
+            .queue
+            .extend(staged.into_iter().map(|notice| (notice, snapshot.clone())));
+    }
+
+    /// Mark everything read so far as delivered (events of announcement and
+    /// of a restored log are not notified).
+    fn sync_silently(&self) {
+        self.sync();
+        self.observed.lock().unwrap().queue.clear();
+    }
+
+    /// Observe new rows and deliver their notifications in log order. A
+    /// nested call (an observer appended) only queues: the outer delivery
+    /// loop reaches the new rows after the ones already queued.
+    pub fn pump(&self) {
+        self.sync();
+        {
+            let mut observed = self.observed.lock().unwrap();
+            if observed.delivering || observed.queue.is_empty() {
+                return;
+            }
+            observed.delivering = true;
+        }
+        let agent = self.handle();
+        loop {
+            let notice = {
+                let mut observed = self.observed.lock().unwrap();
+                match observed.queue.pop_front() {
+                    Some(notice) => notice,
+                    None => {
+                        observed.delivering = false;
+                        drop(observed);
+                        self.drained.notify_waiters();
+                        break;
+                    }
+                }
+            };
+            self.deliver(&agent, notice);
+            self.sync();
+        }
+    }
+
+    fn deliver(&self, agent: &AgentRef, (notice, snapshot): (Notice, Arc<Snapshot>)) {
+        match notice {
+            Notice::Event(event) => {
+                self.observed.lock().unwrap().publishing = Some(std::thread::current().id());
+                for listener in &snapshot.event {
+                    contained(&self.ctx, SessionEvent::NAME, || listener(agent, &event));
+                }
+                self.observed.lock().unwrap().publishing = None;
+            }
+            Notice::Inserted(message) => {
+                for listener in &snapshot.inserted {
+                    contained(&self.ctx, AgentInboxInserted::NAME, || {
+                        listener(agent, &message)
+                    });
+                }
+            }
+            Notice::Claimed(message, turn) => {
+                for listener in &snapshot.claimed {
+                    contained(&self.ctx, AgentInboxClaimed::NAME, || {
+                        listener(agent, &message, turn)
+                    });
+                }
+            }
+            Notice::Discarded(message) => {
+                for listener in &snapshot.discarded {
+                    contained(&self.ctx, AgentInboxDiscarded::NAME, || {
+                        listener(agent, &message)
+                    });
+                }
+            }
+        }
+    }
+
+    /// Whether this thread is inside this agent's `session/event`
+    /// publication: an append here would reenter it and is refused. Appends
+    /// from other threads commit, and the running delivery loop reaches them.
+    pub fn publishing_on_current_thread(&self) -> bool {
+        self.observed.lock().unwrap().publishing == Some(std::thread::current().id())
+    }
+
+    fn cancelled(&self) -> bool {
+        *self.shutdown.borrow() || *self.caller.borrow()
+    }
+
+    fn report_error(&self, turn: u64, step: u64, failure: &AttemptFailure) {
+        if self.cancelled() {
+            return;
+        }
+        let agent = self.handle();
+        let text = failure.to_string();
+        for listener in self.listeners::<AgentError>() {
+            contained(&self.ctx, AgentError::NAME, || {
+                listener(&agent, turn, step, &text)
+            });
+        }
+    }
+
+    fn set_status(&self, status: AgentStatusKind) {
+        let agent = self.handle();
+        for listener in self.listeners::<AgentStatus>() {
+            contained(&self.ctx, AgentStatus::NAME, || {
+                listener(&agent, status.as_str())
+            });
+        }
+    }
+
+    fn refuse_reentry(&self) -> Result<(), String> {
+        if self.publishing_on_current_thread() {
+            Err("session append cannot reenter while another append is being published".into())
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Queue input and wake the loop (`agent.send`). Waking input received
+    /// while the current activity is already aborted cannot join it, so it
+    /// starts the next turn.
+    fn send(&self, message: Value, target: InboxTarget, wakeup: bool) -> Result<(), String> {
+        self.refuse_reentry()?;
+        let message = inbox_message(&message)?;
+        let target = {
+            let activity = self.running.lock().unwrap();
+            if wakeup && activity.running && *self.caller.borrow() {
+                InboxTarget::NextTurn
+            } else {
+                target
+            }
+        };
+        self.session.append_inbox(target, message)?;
+        self.pump();
+        if wakeup {
+            self.wake();
+        }
+        Ok(())
+    }
+
+    /// Queue a user message for the next turn and run the loop (`agent.followup`).
+    pub fn followup(&self, message: Value) -> Result<(), String> {
+        self.send(message, InboxTarget::NextTurn, true)
+    }
+
+    /// Queue a message for the next step and run the loop (`agent.steer`).
+    pub fn steer(&self, message: Value) -> Result<(), String> {
+        self.send(message, InboxTarget::NextStep, true)
+    }
+
+    /// Start the loop unless it is running; a running activity latches the
+    /// wake, so its driver restarts once it ends with input pending. The
+    /// shutdown check and arming happen under the activity lock.
+    pub fn wake(&self) {
+        {
+            let mut activity = self.running.lock().unwrap();
+            if *self.shutdown.borrow() {
+                return;
+            }
+            if activity.running {
+                activity.wake_requested = true;
+                return;
+            }
+            activity.running = true;
+            activity.wake_requested = false;
+            activity.generation += 1;
+            self.idle.send_replace(false);
+            self.rearm();
+        }
+        self.set_status(AgentStatusKind::Running);
+        let agent = self.me.upgrade().expect("live agent");
+        tokio::spawn(async move { agent.drive().await });
+    }
+
+    /// A fresh cancel signal for the next run (call under the activity lock).
+    fn rearm(&self) {
+        *self.cancel_reason.lock().unwrap() = None;
+        self.caller.send_replace(false);
+    }
+
+    /// Abort the current activity with `cause` under the activity lock; the
+    /// first cause of an activity wins.
+    fn abort_activity(&self, activity: &mut Activity, cause: CancelCause, keep_inbox: bool) {
+        if !keep_inbox {
+            activity.wake_requested = false;
+        }
+        if activity.running {
+            let mut reason = self.cancel_reason.lock().unwrap();
+            if reason.is_none() {
+                *reason = Some(cause);
+            }
+            drop(reason);
+            self.caller.send_replace(true);
+        }
+    }
+
+    /// Cancel admitted work with `cause` (`agent.cancel`); unless
+    /// `keep_inbox`, queued input is discarded too, from the same activity
+    /// the cancellation reaches. Idle agents only lose their queue.
+    pub fn cancel(&self, cause: CancelCause, keep_inbox: bool) -> Result<(), String> {
+        if !keep_inbox {
+            self.refuse_reentry()?;
+        }
+        let cleared = {
+            let mut activity = self.running.lock().unwrap();
+            let cleared = if keep_inbox {
+                Ok(())
+            } else {
+                self.session.clear_inbox()
+            };
+            self.abort_activity(&mut activity, cause, keep_inbox);
+            cleared
+        };
+        self.pump();
+        cleared
+    }
+
+    /// Why the current activity was canceled, once it was (the reason its
+    /// signal carries).
+    pub fn cancel_cause(&self) -> Option<CancelCause> {
+        if !*self.caller.borrow() {
+            return None;
+        }
+        Some(
+            self.cancel_reason
+                .lock()
+                .unwrap()
+                .clone()
+                .unwrap_or(CancelCause::User),
+        )
+    }
+
+    /// Resolve once the loop is idle, following any activity that replaced
+    /// the one that ended.
+    pub async fn when_idle(&self) {
+        let mut idle = self.idle.subscribe();
+        loop {
+            if idle.wait_for(|idle| *idle).await.is_err() {
+                return;
+            }
+            if !self.running.lock().unwrap().running {
+                return;
+            }
+            if idle.changed().await.is_err() {
+                return;
+            }
+        }
+    }
+
+    /// Tear the agent down once, whoever asks (`teardown`): wait for
+    /// `agent/created` publication, cancel with cause `disposed` (clearing
+    /// the queue of a published agent), wait for the loop, end the scope
+    /// with its cleanups awaited, close the Session writer, then leave the
+    /// registry and fire `agent/disposed`. Every caller gets the result.
+    async fn teardown(self: &Arc<Self>, agents: Arc<Agents>) -> Result<(), String> {
+        let mut done = {
+            let mut slot = self.teardown.lock().unwrap();
+            match &*slot {
+                Some(done) => done.clone(),
+                None => {
+                    let (sender, done) = watch::channel(None);
+                    *slot = Some(done.clone());
+                    let agent = self.clone();
+                    tokio::spawn(async move {
+                        let result = agent.run_teardown(&agents).await;
+                        sender.send_replace(Some(result));
+                    });
+                    done
+                }
+            }
+        };
+        let settled = done
+            .wait_for(|result| result.is_some())
+            .await
+            .map_err(|_| "agent teardown was abandoned".to_owned())?;
+        settled.clone().unwrap_or(Ok(()))
+    }
+
+    /// Whether teardown started (`abort.signal.aborted` of the lifecycle).
+    fn disposing(&self) -> bool {
+        self.teardown.lock().unwrap().is_some()
+    }
+
+    /// Deliver queued notices and wait until no delivery loop runs on any
+    /// thread, so listeners are not released underneath one.
+    async fn drain(&self) {
+        loop {
+            let drained = self.drained.notified();
+            tokio::pin!(drained);
+            drained.as_mut().enable();
+            self.pump();
+            {
+                let observed = self.observed.lock().unwrap();
+                if !observed.delivering && observed.queue.is_empty() {
+                    return;
+                }
+            }
+            drained.await;
+        }
+    }
+
+    async fn run_teardown(self: &Arc<Self>, agents: &Agents) -> Result<(), String> {
+        let ready = self.ready.load(std::sync::atomic::Ordering::SeqCst);
+        let mut failures = Vec::new();
+        let mut publication = self.publication.subscribe();
+        let _ = publication.wait_for(|running| !*running).await;
+        {
+            let mut activity = self.running.lock().unwrap();
+            self.shutdown.send_replace(true);
+            if ready {
+                if let Err(error) = self.session.clear_inbox() {
+                    failures.push(error);
+                }
+            }
+            self.abort_activity(&mut activity, CancelCause::Disposed, !ready);
+            // An idle agent has no activity to abort; its signal still fires.
+            self.caller.send_replace(true);
+        }
+        self.when_idle().await;
+        self.drain().await;
+        self.scope.fiber().stop_and_settle(&self.scope).await;
+        self.drain().await;
+        if let Err(error) = agents.persistence.dispose(&self.session).await {
+            failures.push(error);
+        }
+        agents
+            .agents
+            .lock()
+            .unwrap()
+            .retain(|live| !std::ptr::eq(Arc::as_ptr(live), Arc::as_ptr(self)));
+        let handle = self.handle();
+        for listener in agents.ctx.listeners_for::<AgentDisposed>(&self.id) {
+            contained(&agents.ctx, AgentDisposed::NAME, || listener(&handle));
+        }
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(format!(
+                "agent \"{}\" disposal failed: {}",
+                self.id,
+                failures.join("; ")
+            ))
+        }
+    }
+
+    async fn drive(self: Arc<Self>) {
+        loop {
+            let prepare = {
+                let agent = self.clone();
+                move |claimed: ClaimedStep| {
+                    let agent = agent.clone();
+                    async move {
+                        let (turn, step) = (claimed.turn, claimed.step);
+                        let result = agent.clone().prepare(claimed).await;
+                        if let Err(failure) = &result {
+                            agent.report_error(turn, step, failure);
+                        }
+                        result
+                    }
+                }
+            };
+            let run = {
+                let agent = self.clone();
+                move |turn: u64, step: u64| {
+                    let agent = agent.clone();
+                    async move {
+                        let result = agent.clone().run_step(turn, step).await;
+                        if let Err(failure) = &result {
+                            agent.report_error(turn, step, failure);
+                        }
+                        result
+                    }
+                }
+            };
+            let stopping = {
+                let agent = self.clone();
+                move |turn: u64| {
+                    let agent = agent.clone();
+                    async move {
+                        let result = agent.clone().turn_stopping(turn).await;
+                        if let Err(failure) = &result {
+                            agent.report_error(turn, 0, failure);
+                        }
+                        result
+                    }
+                }
+            };
+            let result = agent_inbox_driver::drive_with_stopping(
+                &self.session,
+                self.shutdown.subscribe(),
+                Some(self.caller.subscribe()),
+                Some(self.cancel_reason.clone()),
+                prepare,
+                run,
+                stopping,
+            )
+            .await;
+            self.pump();
+            if let Err(error) = result {
+                self.ctx.warn(format!("session {}: {error}", self.id));
+            }
+            if let Err(error) = self.session.flush(None).await {
+                self.ctx.warn(format!("session {}: {error}", self.id));
+            }
+            {
+                // Only a wake latched during the activity restarts the
+                // driver (`kick`): input returned by a cancel stays queued.
+                let mut activity = self.running.lock().unwrap();
+                let pending = self
+                    .session
+                    .inbox()
+                    .map(|inbox| inbox.has_pending())
+                    .unwrap_or(false);
+                if activity.wake_requested && pending && !*self.shutdown.borrow() {
+                    activity.wake_requested = false;
+                    activity.generation += 1;
+                    self.rearm();
+                    continue;
+                }
+                activity.running = false;
+                activity.wake_requested = false;
+                self.idle.send_replace(true);
+            }
+            break;
+        }
+        self.set_status(AgentStatusKind::Idle);
+    }
+
+    fn assemble_context(&self) -> AssembleContext {
+        let (provider, model) = self.selection.lock().unwrap().clone();
+        AssembleContext {
+            agent: Some(self.handle()),
+            provider,
+            model,
+        }
+    }
+
+    async fn prepare(
+        self: Arc<Self>,
+        claimed: ClaimedStep,
+    ) -> Result<StepAdmission, AttemptFailure> {
+        self.pump();
+        let messages = claimed
+            .messages
+            .iter()
+            .map(|message| serde_json::from_str::<Value>(message.json().get()))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(settlement)?;
+        let context = self.assemble_context();
+        let assembly = match self.ctx.get::<SystemPrompt>("systemPrompt") {
+            Some(prompt) => Some(prompt.assemble(&context).map_err(settlement)?),
+            None => None,
+        };
+        let input = Arc::new(PreStep {
+            agent: self.handle(),
+            turn: claimed.turn,
+            step: claimed.step,
+            messages,
+            provider: context.provider.clone(),
+            model: context.model.clone(),
+            signal: self.caller.subscribe(),
+        });
+        let contexts: Vec<(String, String)> = assembly
+            .as_ref()
+            .map(|assembly| {
+                assembly
+                    .contexts
+                    .iter()
+                    .map(|c| (c.name.clone(), c.text.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let default_input = input.clone();
+        let agent = self.clone();
+        // The innermost step admits the claimed messages and, when it
+        // changed, the runtime-context snapshot after them.
+        let inner: PreStepNext = Box::new(move || {
+            Box::pin(async move {
+                let mut messages = default_input.messages.clone();
+                if let Some(snapshot) = agent.runtime_context(&contexts)? {
+                    messages.push(snapshot);
+                }
+                Ok(PreStepDecision::Enter { messages })
+            })
+        });
+        let decision = pre_step_chain(self.listeners::<AgentPreStep>(), input, inner)
+            .await
+            .map_err(settlement)?;
+        self.pump();
+        if self.cancelled() {
+            return Err(canceled());
+        }
+        let PreStepDecision::Enter { messages } = decision else {
+            return Ok(StepAdmission::Blocked);
+        };
+        let messages = messages
+            .iter()
+            .map(inbox_message)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(settlement)?;
+        let system_prompt = assembly.map(|assembly| {
+            crate::system_prompt::Presentation::from_sections(
+                assembly
+                    .sections
+                    .into_iter()
+                    .map(|section| (section.name, section.order, section.text)),
+            )
+        });
+        Ok(StepAdmission::Enter {
+            messages,
+            system_prompt,
+        })
+    }
+
+    /// The runtime-context user message, when the snapshot changed.
+    fn runtime_context(&self, contexts: &[(String, String)]) -> Result<Option<Value>, String> {
+        let sections = contexts
+            .iter()
+            .map(|(name, text)| crate::runtime_context::Section::new(name, text))
+            .collect();
+        let Some(input) = self.projection.lock().unwrap().project(sections)? else {
+            return Ok(None);
+        };
+        serde_json::from_str(input.data.get())
+            .map(Some)
+            .map_err(|error| error.to_string())
+    }
+
+    fn append_attempt(&self, turn: u64, step: u64, attempt: &mut Attempt) -> Result<(), String> {
+        let stream = attempt.records()?;
+        self.append(
+            "assistant/attempt",
+            json!({"turn": turn, "step": step, "stream": stream}),
+            None,
+            false,
+        )
+        .map(drop)
+    }
+
+    async fn run_step(
+        self: Arc<Self>,
+        turn: u64,
+        step: u64,
+    ) -> Result<StepProgress, AttemptFailure> {
+        self.pump();
+        let (provider, model) = self.selection.lock().unwrap().clone();
+        let llm = self
+            .ctx
+            .get::<Llm>("llm")
+            .ok_or_else(|| settlement("the llm service is unavailable"))?;
+        let definitions = self
+            .ctx
+            .get::<Tools>("tools")
+            .map(|tools| tools.definitions())
+            .unwrap_or_default();
+        let info = llm.model_info(&provider, &model).unwrap_or_default();
+        // Typed request snapshot for `request/header` and `request/context`.
+        let names: Vec<WireText> = definitions
+            .iter()
+            .map(|tool| tool.name.as_str().into())
+            .collect();
+        let descriptions: Vec<WireText> = definitions
+            .iter()
+            .map(|tool| tool.description.as_str().into())
+            .collect();
+        let parameters = definitions
+            .iter()
+            .map(|tool| to_raw_value(&tool.parameters))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(settlement)?;
+        let tool_definitions: Vec<ToolDefinition<'_>> = definitions
+            .iter()
+            .enumerate()
+            .map(|(index, tool)| ToolDefinition {
+                name: &names[index],
+                description: &descriptions[index],
+                parameters: &parameters[index],
+                defer_loading: tool.defer_loading,
+            })
+            .collect();
+        let config: T_LlmCallConfig =
+            serde_json::from_value(json!({"provider": provider, "model": model}))
+                .map_err(settlement)?;
+        let defaults: T_LlmCallConfigAdapterDefaults =
+            serde_json::from_value(if info.defaults.is_object() {
+                info.defaults.clone()
+            } else {
+                json!({})
+            })
+            .map_err(settlement)?;
+        let resolved = crate::step_request::ResolvedStepRequest {
+            config: &config,
+            defaults: &defaults,
+            tools: &tool_definitions,
+            context_window: info
+                .context_window
+                .and_then(|window| WireNumber::from_finite(window as f64)),
+            system_updates_in_history: info.system_updates_in_history,
+            tool_update: match info.tool_update.as_deref() {
+                Some("in-history") => ToolUpdateMode::InHistory,
+                Some("addition-only") => ToolUpdateMode::AdditionOnly,
+                _ => ToolUpdateMode::Unsupported,
+            },
+            starts_series: false,
+        };
+        let tools: Vec<Value> = definitions.iter().map(|tool| tool.to_json()).collect();
+        // One attempt per iteration; `agent/request-error` may ask for another.
+        loop {
+            let history = {
+                let mut state = *self.request.lock().unwrap();
+                let history = self
+                    .session
+                    .record_step_request(
+                        &mut state,
+                        (turn, step),
+                        &resolved,
+                        crate::runtime_context::Context::Disabled,
+                    )
+                    .map_err(settlement)?;
+                *self.request.lock().unwrap() = state;
+                history
+            };
+            self.pump();
+            let messages = history
+                .messages()
+                .iter()
+                .map(|raw| serde_json::from_str::<Value>(raw.get()))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(settlement)?;
+            let mut caller = self.caller.subscribe();
+            let mut shutdown = self.shutdown.subscribe();
+            let options = GenerateOptions {
+                provider: provider.clone(),
+                model: model.clone(),
+                body: json!({
+                    "provider": provider,
+                    "model": model,
+                    "messages": messages,
+                    "tools": tools,
+                    "sessionId": self.id,
+                }),
+                session_id: self.id.clone(),
+                signal: self.caller.subscribe(),
+            };
+            let mut stream = llm.stream(&self.ctx, options);
+            self.pump();
+            let mut attempt = Attempt::default();
+            loop {
+                let next = tokio::select! {
+                    biased;
+                    _ = aborted(&mut shutdown) => None,
+                    _ = aborted(&mut caller) => None,
+                    next = stream.next() => next,
+                };
+                self.pump();
+                let Some(chunk) = next else { break };
+                if let Err(error) = attempt.push(&chunk) {
+                    // A started attempt settles before its failure surfaces.
+                    drop(stream);
+                    if let Err(settling) = self.append_attempt(turn, step, &mut attempt) {
+                        return Err(settlement(format!(
+                            "{error}; its durable settlement was rejected: {settling}"
+                        )));
+                    }
+                    return Err(settlement(error));
+                }
+            }
+            drop(stream);
+            if self.cancelled() {
+                // A started attempt settles before the cancellation surfaces:
+                // its interrupted content, or the bare attempt.
+                let content = attempt.interrupted_content();
+                if content.is_empty() {
+                    self.append_attempt(turn, step, &mut attempt)
+                        .map_err(settlement)?;
+                } else {
+                    let message = json!({
+                        "role": "assistant",
+                        "content": content,
+                        "source": attempt.source(&provider, &model, &[]),
+                        "id": super::new_id(),
+                    });
+                    let mut data = Map::new();
+                    data.insert("turn".into(), turn.into());
+                    data.insert("step".into(), step.into());
+                    data.insert("message".into(), message);
+                    data.insert("interrupted".into(), true.into());
+                    if let Some(usage) = attempt.usage.clone() {
+                        data.insert("usage".into(), usage);
+                    }
+                    data.insert("stream".into(), attempt.records().map_err(settlement)?);
+                    self.append("assistant/message", Value::Object(data), None, true)
+                        .map_err(settlement)?;
+                }
+                return Err(canceled());
+            }
+            let finish = attempt
+                .finish
+                .clone()
+                .unwrap_or_else(|| json!({"type": "finish", "reason": {"kind": "stop"}}));
+            let kind = finish["reason"]["kind"]
+                .as_str()
+                .unwrap_or("stop")
+                .to_owned();
+            if kind == "error" || kind == "aborted" {
+                self.append_attempt(turn, step, &mut attempt)
+                    .map_err(settlement)?;
+                let failure = finish["reason"]["failure"].clone();
+                let input = Arc::new(RequestError {
+                    agent: self.handle(),
+                    turn,
+                    step,
+                    provider: provider.clone(),
+                    failure: failure.clone(),
+                    retry_policy: info.retry_policy.clone(),
+                    signal: self.caller.subscribe(),
+                });
+                let inner: Next<Option<RequestErrorAction>> =
+                    Box::new(|| Box::pin(async { Ok(None) }));
+                let action = waterfall(self.listeners::<AgentRequestError>(), input, inner)
+                    .await
+                    .map_err(settlement)?;
+                self.pump();
+                if self.cancelled() {
+                    return Err(canceled());
+                }
+                if action == Some(RequestErrorAction::Retry) {
+                    continue;
+                }
+                return Err(AttemptFailure::Provider(provider_failure(&failure)));
+            }
+            let content: Vec<Value> = attempt.blocks.values().cloned().collect();
+            let calls = content_calls(&content);
+            let message = json!({
+                "role": "assistant",
+                "content": content,
+                "source": attempt.source(&provider, &model, &content),
+                "id": super::new_id(),
+            });
+            let mut data = Map::new();
+            data.insert("turn".into(), turn.into());
+            data.insert("step".into(), step.into());
+            data.insert("message".into(), message);
+            if let Some(usage) = attempt.usage.clone() {
+                data.insert("usage".into(), usage);
+            }
+            data.insert("stream".into(), attempt.records().map_err(settlement)?);
+            self.append("assistant/message", Value::Object(data), None, true)
+                .map_err(settlement)?;
+            if kind == "max-tokens" {
+                return Ok(StepProgress::MaxTokens);
+            }
+            if calls.is_empty() {
+                return Ok(StepProgress::Completed);
+            }
+            let tools = self
+                .ctx
+                .get::<Tools>("tools")
+                .ok_or_else(|| settlement("the tools service is unavailable"))?;
+            // Fires on the caller's cancel and on shutdown (dispose sets both).
+            let signal = self.caller.subscribe();
+            tools
+                .execute(&self.handle(), turn, step, &calls, &signal)
+                .await
+                .map_err(settlement)?;
+            return Ok(StepProgress::Continue);
+        }
+    }
+
+    async fn turn_stopping(self: Arc<Self>, turn: u64) -> Result<(), AttemptFailure> {
+        self.pump();
+        for listener in self.listeners::<AgentTurnStopping>() {
+            let result = listener(self.handle(), turn, self.caller.subscribe()).await;
+            self.pump();
+            result.map_err(settlement)?;
+        }
+        Ok(())
+    }
+}
+
+/// One model attempt as streamed: its records, closed blocks, open text, usage
+/// and finish.
+#[derive(Default)]
+struct Attempt {
+    accumulator: crate::session_generation::AssistantStreamAccumulator,
+    blocks: BTreeMap<u64, Value>,
+    /// Text and reasoning still streaming, by block index.
+    partial: BTreeMap<u64, (String, String)>,
+    usage: Option<Value>,
+    finish: Option<Value>,
+}
+
+impl Attempt {
+    fn push(&mut self, chunk: &Value) -> Result<(), String> {
+        let raw = to_raw_value(chunk).map_err(|error| error.to_string())?;
+        self.accumulator.chunk(super::now_ms(), &raw)?;
+        let index = chunk["index"].as_u64().unwrap_or(0);
+        match chunk["type"].as_str().unwrap_or_default() {
+            "block-start" => {
+                let kind = chunk["blockType"].as_str().unwrap_or_default().to_owned();
+                self.partial.insert(index, (kind, String::new()));
+            }
+            kind @ ("text-delta" | "reasoning-delta") => {
+                let block = if kind == "text-delta" {
+                    "text"
+                } else {
+                    "reasoning"
+                };
+                self.partial
+                    .entry(index)
+                    .or_insert_with(|| (block.to_owned(), String::new()))
+                    .1
+                    .push_str(chunk["text"].as_str().unwrap_or_default());
+            }
+            "block-end" => {
+                self.partial.remove(&index);
+                self.blocks.insert(index, chunk["block"].clone());
+            }
+            "usage" => self.usage = Some(chunk["usage"].clone()),
+            "finish" => self.finish = Some(chunk.clone()),
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// The attempt's stream records; read once, when the attempt settles.
+    fn records(&mut self) -> Result<Value, String> {
+        let accumulator = std::mem::take(&mut self.accumulator);
+        serde_json::to_value(accumulator.serialize()?).map_err(|error| error.to_string())
+    }
+
+    /// Content an interrupted attempt keeps: closed and open text and
+    /// reasoning with visible text; never tool calls.
+    fn interrupted_content(&self) -> Vec<Value> {
+        let indexes: BTreeSet<u64> = self
+            .blocks
+            .keys()
+            .chain(self.partial.keys())
+            .copied()
+            .collect();
+        let mut content = Vec::new();
+        for index in indexes {
+            let block = match (self.blocks.get(&index), self.partial.get(&index)) {
+                (Some(block), _) => block.clone(),
+                (None, Some((kind, text))) if kind == "text" || kind == "reasoning" => {
+                    json!({"type": kind, "text": text})
+                }
+                _ => continue,
+            };
+            let visible = block["text"]
+                .as_str()
+                .is_some_and(|text| !text.trim().is_empty());
+            if matches!(block["type"].as_str(), Some("text" | "reasoning")) && visible {
+                content.push(block);
+            }
+        }
+        content
+    }
+
+    fn source(&self, provider: &str, model: &str, content: &[Value]) -> Value {
+        let mut source = json!({"kind": "model", "provider": provider, "model": model});
+        if let Some(state) = self
+            .finish
+            .as_ref()
+            .and_then(|finish| finish.get("replayState"))
+        {
+            let retained: Vec<Value> = content
+                .iter()
+                .map(|block| json!({"type": block["type"]}))
+                .collect();
+            source["replayState"] = json!({"response": state["response"], "blocks": retained});
+        }
+        source
+    }
+}
+
+fn content_calls(content: &[Value]) -> Vec<Value> {
+    content
+        .iter()
+        .filter(|block| block["type"] == "tool-call")
+        .cloned()
+        .collect()
+}
+
+impl AgentHandle for Agent {
+    fn id(&self) -> String {
+        self.id.clone()
+    }
+    fn header(&self) -> Value {
+        self.header.clone()
+    }
+    /// The `workingDirectory` service's answer, else the header directory.
+    fn cwd(&self) -> String {
+        match working_directory(&self.ctx) {
+            Some(service) => service.get(self),
+            None => self.header["cwd"].as_str().unwrap_or_default().to_owned(),
+        }
+    }
+    fn context(&self) -> Context {
+        self.scope.clone()
+    }
+    /// Commit one event; once committed, the sequence number is returned
+    /// whatever its observers do.
+    fn append(
+        &self,
+        kind: &str,
+        data: Value,
+        source_event_seqs: Option<Vec<u64>>,
+        surface_append: bool,
+    ) -> Result<u64, String> {
+        self.refuse_reentry()?;
+        let input = SessionEventInput {
+            event_type: kind.into(),
+            data: to_raw_value(&data).map_err(|error| error.to_string())?,
+            source_event_seqs,
+            surface_op: surface_append.then_some(SessionSurfaceOperation::Append),
+        };
+        let committed = self.session.append(vec![input])?;
+        let seq = committed
+            .first()
+            .and_then(|raw| serde_json::from_str::<Value>(raw.get()).ok())
+            .and_then(|event| event["seq"].as_u64())
+            .ok_or("appended event has no sequence")?;
+        self.pump();
+        Ok(seq)
+    }
+    fn messages(&self) -> Result<Vec<Value>, String> {
+        let history = self.session.request_history(ToolUpdateMode::InHistory)?;
+        history
+            .messages()
+            .iter()
+            .map(|raw| {
+                serde_json::from_str(raw.get())
+                    .map_err(|error: serde_json::Error| error.to_string())
+            })
+            .collect()
+    }
+    fn inject(&self, message: Value) -> Result<(), String> {
+        self.send(message, InboxTarget::NextStep, false)
+    }
+    fn event_at(&self, seq: u64) -> Option<Arc<Value>> {
+        self.sync();
+        self.observed
+            .lock()
+            .unwrap()
+            .events
+            .get(seq as usize)
+            .cloned()
+    }
+    fn snapshot_events(&self, from: u64, to: Option<u64>) -> Vec<Arc<Value>> {
+        self.sync();
+        let observed = self.observed.lock().unwrap();
+        let end = to.map_or(observed.events.len(), |to| {
+            (to as usize).min(observed.events.len())
+        });
+        observed
+            .events
+            .get((from as usize).min(end)..end)
+            .unwrap_or_default()
+            .to_vec()
+    }
+    fn status(&self) -> AgentStatusKind {
+        if self.running.lock().unwrap().running {
+            AgentStatusKind::Running
+        } else {
+            AgentStatusKind::Idle
+        }
+    }
+    fn start_source(&self) -> SessionStartSource {
+        *self.source.lock().unwrap()
+    }
+    fn inherited_event_count(&self) -> u64 {
+        self.sync();
+        self.observed.lock().unwrap().inherited
+    }
+    fn cancel_cause(&self) -> Option<CancelCause> {
+        Agent::cancel_cause(self)
+    }
+}
+
+/// A notification read from the log, delivered by [`Agent::pump`].
+enum Notice {
+    Event(Arc<Value>),
+    Inserted(Value),
+    Claimed(Value, u64),
+    Discarded(Value),
+}
+
+/// The observers selected for the notices of one read.
+struct Snapshot {
+    event: Vec<Arc<<SessionEvent as Event>::Listener>>,
+    inserted: Vec<Arc<<AgentInboxInserted as Event>::Listener>>,
+    claimed: Vec<Arc<<AgentInboxClaimed as Event>::Listener>>,
+    discarded: Vec<Arc<<AgentInboxDiscarded as Event>::Listener>>,
+}
+
+/// The agent's view of its committed log: every event by seq, the pending
+/// lists replayed from `agent/inbox/spliced`, and undelivered notices.
+#[derive(Default)]
+struct Observed {
+    /// Logical rows read, the header included.
+    rows: usize,
+    events: Vec<Arc<Value>>,
+    next_step: Vec<Value>,
+    next_turn: Vec<Value>,
+    open_turn: u64,
+    /// Notices of the rows being folded.
+    pending: VecDeque<Notice>,
+    /// `agent/inbox/claimed` notices of a claim whose splices are still
+    /// being read: both splices publish before either claim notice.
+    held: Vec<Notice>,
+    /// Notices awaiting delivery, with their observers.
+    queue: VecDeque<(Notice, Arc<Snapshot>)>,
+    /// A delivery loop is running.
+    delivering: bool,
+    /// The thread running `session/event` observers, while they run.
+    publishing: Option<std::thread::ThreadId>,
+    /// The fork-inherited prefix length: the seq of the last inherited
+    /// `session/end-seed` marker.
+    inherited: u64,
+}
+
+impl Observed {
+    /// Advance the inbox mirror by one event and queue its notices
+    /// (packages/core/agent-loop/src/inbox.ts `mutate` and `claim`).
+    fn fold(&mut self, event: &Arc<Value>) {
+        let data = &event["data"];
+        let claim = event["type"] == "agent/inbox/spliced"
+            && data["outcome"] != "canceled"
+            && data["inserted"].as_array().is_none_or(Vec::is_empty)
+            && js_index(&data["removedCount"]) > 0;
+        let completes_claim = claim && data["target"] != "next-step";
+        if !completes_claim {
+            self.release_claims();
+        }
+        self.pending.push_back(Notice::Event(event.clone()));
+        match event["type"].as_str() {
+            Some("turn/start") => self.open_turn = js_index(&event["data"]["turn"]) as u64,
+            Some("agent/inbox/spliced") => {
+                let data = &event["data"];
+                let queue = if data["target"] == "next-step" {
+                    &mut self.next_step
+                } else {
+                    &mut self.next_turn
+                };
+                let start = js_index(&data["start"]).min(queue.len());
+                let count = js_index(&data["removedCount"]).min(queue.len() - start);
+                let inserted: Vec<Value> = data["inserted"].as_array().cloned().unwrap_or_default();
+                let removed: Vec<Value> = queue
+                    .splice(start..start + count, inserted.clone())
+                    .collect();
+                if data["outcome"] == "canceled" {
+                    self.pending
+                        .extend(removed.into_iter().map(Notice::Discarded));
+                } else {
+                    let turn = self.open_turn;
+                    let notices = removed
+                        .into_iter()
+                        .map(|message| Notice::Claimed(message, turn));
+                    if claim {
+                        self.held.extend(notices);
+                    } else {
+                        self.pending.extend(notices);
+                    }
+                }
+                self.pending
+                    .extend(inserted.into_iter().map(Notice::Inserted));
+            }
+            _ => {}
+        }
+        if completes_claim {
+            self.release_claims();
+        }
+    }
+
+    /// Queue the held claim notices after their splices.
+    fn release_claims(&mut self) {
+        let held = std::mem::take(&mut self.held);
+        self.pending.extend(held);
+    }
+}
+
+/// A non-negative integral JSON number as an index, whether the writer
+/// stored it as an integer or as a float such as `1.0` (JS numbers);
+/// anything else reads as 0.
+fn js_index(value: &Value) -> usize {
+    value
+        .as_f64()
+        .filter(|number| number.is_finite() && *number >= 0.0 && number.fract() == 0.0)
+        .map_or(0, |number| number as usize)
+}
+
+/// The scope fiber of one agent: no runtime of its own.
+struct AgentScope;
+impl Plugin for AgentScope {
+    fn name(&self) -> &str {
+        "@deepseek-ai/dsh-agent#scope"
+    }
+    fn apply(&self, _ctx: &Context, _config: Value) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// The `agents` service: live agents by id.
+pub struct Agents {
+    me: Weak<Agents>,
+    ctx: Context,
+    persistence: Arc<SessionPersistence>,
+    agents: Mutex<Vec<Arc<Agent>>>,
+    /// The installed loop configuration (`dsh-agent-loop`), when installed.
+    factory: Mutex<Option<Value>>,
+    /// Admitted create/resume calls still running (`ownership.track`):
+    /// unloading the loop waits for them.
+    inflight: watch::Sender<usize>,
+}
+
+/// One admitted create/resume; dropping it releases the admission.
+struct Admission<'a>(&'a Agents);
+impl Drop for Admission<'_> {
+    fn drop(&mut self) {
+        self.0.inflight.send_modify(|count| *count -= 1);
+    }
+}
+
+impl Agents {
+    pub fn get(&self, id: &str) -> Option<Arc<Agent>> {
+        self.agents
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|agent| agent.id == id)
+            .cloned()
+    }
+
+    /// The live agents in registration order.
+    pub fn list(&self) -> Vec<AgentRef> {
+        self.agents
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|agent| agent.clone() as AgentRef)
+            .collect()
+    }
+
+    /// Admit one create/resume while the loop is installed.
+    fn admit(&self) -> Result<Admission<'_>, String> {
+        let factory = self.factory.lock().unwrap();
+        if factory.is_none() {
+            return Err("no agent factory registered (load an agent-loop plugin)".into());
+        }
+        self.inflight.send_modify(|count| *count += 1);
+        drop(factory);
+        Ok(Admission(self))
+    }
+
+    fn me(&self) -> Arc<Agents> {
+        self.me.upgrade().expect("live agents service")
+    }
+
+    /// Fail an admitted create/resume once its agent is being disposed or
+    /// the loop was unloaded (`assertLive`).
+    fn assert_live(&self, agent: &Agent) -> Result<(), String> {
+        if agent.disposing() {
+            return Err(format!("agent \"{}\" lifecycle disposed", agent.id));
+        }
+        if self.factory.lock().unwrap().is_none() {
+            return Err("agent loop is not active".into());
+        }
+        Ok(())
+    }
+
+    fn adopt(
+        &self,
+        header: &Header,
+        session: Arc<BufferedSessionEvents>,
+        provider: &str,
+        model: &str,
+        source: SessionStartSource,
+    ) -> Result<Arc<Agent>, String> {
+        let mut header_json = serde_json::to_value(header).unwrap_or(Value::Null);
+        if let Value::Object(map) = &mut header_json {
+            let mut ordered = Map::new();
+            ordered.insert("type".into(), "session".into());
+            ordered.extend(std::mem::take(map));
+            *map = ordered;
+        }
+        let id = String::from_utf16_lossy(&header.id.0);
+        let fiber = self.ctx.owned_plugin(
+            Arc::new(AgentScope),
+            Value::Null,
+            Scope {
+                receiver: Some(id.clone()),
+                ..Scope::default()
+            },
+        )?;
+        let scope = self.ctx.for_fiber(fiber);
+        let request = session.request_state().unwrap_or_default();
+        let agent = Arc::new_cyclic(|me| Agent {
+            me: me.clone(),
+            ctx: self.ctx.clone(),
+            scope,
+            id,
+            header: header_json,
+            source: Mutex::new(source),
+            session,
+            observed: Mutex::default(),
+            selection: Mutex::new((provider.to_owned(), model.to_owned())),
+            request: Mutex::new(request),
+            projection: Mutex::default(),
+            running: Mutex::new(Activity::default()),
+            idle: watch::channel(true).0,
+            shutdown: watch::channel(false).0,
+            caller: watch::channel(false).0,
+            cancel_reason: CancelReason::default(),
+            teardown: Mutex::default(),
+            publication: watch::channel(false).0,
+            ready: Default::default(),
+            drained: Default::default(),
+        });
+        // The stored log is history: only rows committed after adoption
+        // are notified.
+        agent.sync_silently();
+        self.agents.lock().unwrap().push(agent.clone());
+        Ok(agent)
+    }
+
+    /// Publish an adopted agent (`initializeAgent`): restore an interrupted
+    /// claim (resume), then run `agent/created` serially with the Session
+    /// retained; check liveness after the listeners settle. A failure or a
+    /// listener panic cancels without releasing queued input and tears the
+    /// agent down (one `agent/disposed`).
+    async fn publish(&self, agent: &Arc<Agent>, restore_claims: bool) -> Result<(), String> {
+        agent.publication.send_replace(true);
+        let result = async {
+            self.assert_live(agent)?;
+            if restore_claims {
+                agent.session.restore_interrupted_claims()?;
+                agent.pump();
+            }
+            for listener in self.ctx.listeners_for::<AgentCreated>(&agent.id) {
+                self.assert_live(agent)?;
+                let called = catch_unwind(AssertUnwindSafe(|| listener(agent.handle())))
+                    .map_err(|_| format!("{} listener panicked", AgentCreated::NAME))?;
+                CatchUnwind(called)
+                    .await
+                    .map_err(|()| format!("{} listener panicked", AgentCreated::NAME))??;
+            }
+            self.assert_live(agent)
+        }
+        .await;
+        if let Err(error) = result {
+            let _ = agent.cancel(CancelCause::Disposed, true);
+            agent.publication.send_replace(false);
+            if let Err(disposal) = agent.teardown(self.me()).await {
+                self.ctx.warn(format!("agent {}: {disposal}", agent.id));
+            }
+            return Err(error);
+        }
+        agent.ready.store(true, std::sync::atomic::Ordering::SeqCst);
+        agent.publication.send_replace(false);
+        Ok(())
+    }
+
+    /// Create an agent over a new Session (`agents.create`); events its
+    /// `agent/created` listeners append are notified like any other.
+    pub async fn create(
+        &self,
+        id: &str,
+        cwd: &str,
+        provider: &str,
+        model: &str,
+    ) -> Result<Arc<Agent>, String> {
+        let _admission = self.admit()?;
+        if self.get(id).is_some() {
+            return Err(format!("agent for session \"{id}\" already exists"));
+        }
+        let header = Header {
+            version: crate::session_files::CURRENT,
+            stored_version: crate::session_files::CURRENT,
+            id: id.into(),
+            created_at: super::now_ms() as u64,
+            cwd: Some(cwd.into()),
+            parent: None,
+            seeded: false,
+            origin: None,
+            delegation_depth: 0,
+            agent_preset: None,
+        };
+        let session = self.persistence.create(&header)?;
+        let agent = match self.adopt(
+            &header,
+            session.clone(),
+            provider,
+            model,
+            SessionStartSource::Startup,
+        ) {
+            Ok(agent) => agent,
+            Err(error) => {
+                self.persistence.dispose(&session).await?;
+                return Err(error);
+            }
+        };
+        self.publish(&agent, false).await?;
+        Ok(agent)
+    }
+
+    /// Restore a stored Session (`agents.resume`): an interrupted turn is
+    /// closed durably before the agent exists; its interrupted claim
+    /// returns to the queue (observably) before `agent/created` runs with
+    /// source `resume`.
+    pub async fn resume(
+        &self,
+        id: &str,
+        provider: &str,
+        model: &str,
+    ) -> Result<Arc<Agent>, String> {
+        let _admission = self.admit()?;
+        if self.get(id).is_some() {
+            return Err(format!("SDK session is already open or opening: {id}"));
+        }
+        let header = self
+            .persistence
+            .store
+            .header_for_id(&id.into())?
+            .ok_or_else(|| format!("session \"{id}\" was not found"))?;
+        let session = self.persistence.open(id)?;
+        let repaired = match session.close_interrupted_turn() {
+            Ok(()) => session.flush(None).await,
+            Err(error) => Err(error),
+        };
+        if let Err(error) = repaired {
+            self.persistence.dispose(&session).await?;
+            return Err(error);
+        }
+        let agent = match self.adopt(
+            &header,
+            session.clone(),
+            provider,
+            model,
+            SessionStartSource::Resume,
+        ) {
+            Ok(agent) => agent,
+            Err(error) => {
+                self.persistence.dispose(&session).await?;
+                return Err(error);
+            }
+        };
+        self.publish(&agent, true).await?;
+        Ok(agent)
+    }
+
+    /// Dispose the agent registered under `id` now (`agents.dispose`).
+    pub async fn dispose(&self, id: &str) -> Result<(), String> {
+        let agent = self.get(id).ok_or_else(|| format!("unknown agent {id}"))?;
+        agent.teardown(self.me()).await
+    }
+
+    /// Dispose exactly this agent; every owner awaits the same teardown,
+    /// and a replacement registered under the same id is left alone.
+    pub async fn dispose_agent(&self, agent: &Arc<Agent>) -> Result<(), String> {
+        agent.teardown(self.me()).await
+    }
+
+    /// Dispose every agent: abort owned work, wait for each loop, close writers.
+    pub async fn dispose_all(&self) -> Result<(), String> {
+        let agents: Vec<Arc<Agent>> = self.agents.lock().unwrap().clone();
+        let mut errors = Vec::new();
+        for agent in agents {
+            if let Err(error) = agent.teardown(self.me()).await {
+                errors.push(error);
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("; "))
+        }
+    }
+
+    /// Unload the loop: refuse new admissions, let admitted calls finish
+    /// (their liveness checks fail them), then dispose every agent.
+    async fn unload(&self) -> Result<(), String> {
+        *self.factory.lock().unwrap() = None;
+        let mut inflight = self.inflight.subscribe();
+        let _ = inflight.wait_for(|count| *count == 0).await;
+        self.dispose_all().await
+    }
+}
+
+/// Resolve a JavaScript agent argument (`{ id }`) to the live agent.
+pub(crate) fn agent_arg(ctx: &Context, value: Option<&Value>) -> Result<AgentRef, String> {
+    let id = value
+        .and_then(|value| value.get("id").or(Some(value)))
+        .and_then(Value::as_str)
+        .ok_or("expected an agent argument")?;
+    let agents = ctx
+        .get::<Agents>("agents")
+        .ok_or("the agents service is unavailable")?;
+    let agent = agents
+        .get(id)
+        .ok_or_else(|| format!("unknown agent {id}"))?;
+    Ok(agent.handle())
+}
+
+struct Opaque;
+impl ServiceBridge for Opaque {}
+
+/// `@deepseek-ai/dsh-agent`: the `agents` service.
+struct AgentPlugin;
+
+impl Plugin for AgentPlugin {
+    fn name(&self) -> &str {
+        "@deepseek-ai/dsh-agent"
+    }
+    fn inject(&self) -> Inject {
+        Inject::required(&["sessionPersistence", "llm"])
+    }
+    fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
+        let persistence = ctx
+            .get::<SessionPersistence>("sessionPersistence")
+            .ok_or("the sessionPersistence service is unavailable")?;
+        let agents = Arc::new_cyclic(|me| Agents {
+            me: me.clone(),
+            ctx: ctx.clone(),
+            persistence,
+            agents: Mutex::default(),
+            factory: Mutex::default(),
+            inflight: watch::channel(0).0,
+        });
+        ctx.provide("agents", agents, Some(Arc::new(Opaque)))?;
+        Ok(())
+    }
+}
+
+/// `@deepseek-ai/dsh-agent-loop`: installs the loop factory as its owned
+/// effect; unloading it disposes the agents it drives.
+struct AgentLoopPlugin;
+
+impl Plugin for AgentLoopPlugin {
+    fn name(&self) -> &str {
+        "@deepseek-ai/dsh-agent-loop"
+    }
+    fn inject(&self) -> Inject {
+        Inject::required(&["agents"])
+    }
+    fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
+        let agents = ctx
+            .get::<Agents>("agents")
+            .ok_or("the agents service is unavailable")?;
+        {
+            let mut factory = agents.factory.lock().unwrap();
+            if factory.is_some() {
+                return Err("an agent loop is already installed".into());
+            }
+            *factory = Some(config);
+        }
+        let owner = ctx.clone();
+        ctx.effect_async(move || {
+            Box::pin(async move {
+                if let Err(error) = agents.unload().await {
+                    owner.warn(format!("disposing agents: {error}"));
+                }
+            })
+        })?;
+        Ok(())
+    }
+}
+
+pub(super) fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
+    match name {
+        "@deepseek-ai/dsh-agent" => Some(Arc::new(AgentPlugin)),
+        "@deepseek-ai/dsh-agent-loop" => Some(Arc::new(AgentLoopPlugin)),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn inbox_notices_follow_committed_splices() {
+        use crate::session_files::{Encoding, SessionStore, CURRENT};
+        let root = tempfile::tempdir().unwrap();
+        let sessions = crate::sqlite_sessions::LiveSqliteSessions::new(Arc::new(SessionStore {
+            root: root.path().join("sessions"),
+            encoding: Encoding::Plain,
+            cache: None,
+        }));
+        let header = Header {
+            version: CURRENT,
+            stored_version: CURRENT,
+            id: WireText::from("notices"),
+            created_at: 1,
+            cwd: Some(root.path().to_string_lossy().as_ref().into()),
+            parent: None,
+            seeded: false,
+            origin: None,
+            delegation_depth: 0,
+            agent_preset: None,
+        };
+        let session = sessions.create(&header, None).unwrap().unwrap();
+        let message = |text: &str| InboxMessage::schedule_reminder(&WireText::from(text)).unwrap();
+        session
+            .append_inbox(InboxTarget::NextTurn, message("a"))
+            .unwrap();
+        session
+            .append_inbox(InboxTarget::NextTurn, message("b"))
+            .unwrap();
+        session
+            .append_inbox(InboxTarget::NextStep, message("c"))
+            .unwrap();
+        let turn = session.open_turn().unwrap();
+        assert_eq!(session.claim_inbox(InboxTarget::NextTurn).unwrap().len(), 2);
+        session.clear_inbox().unwrap();
+
+        let mut observed = Observed::default();
+        for text in session.logical_events().unwrap() {
+            let event: Value = serde_json::from_str(&text).unwrap();
+            if event["type"] != "session" {
+                observed.fold(&Arc::new(event));
+            }
+        }
+        observed.release_claims();
+        let (mut inserted, mut claimed, mut discarded) = (0, Vec::new(), 0);
+        for notice in observed.pending {
+            match notice {
+                Notice::Inserted(_) => inserted += 1,
+                Notice::Claimed(_, turn) => claimed.push(turn),
+                Notice::Discarded(_) => discarded += 1,
+                Notice::Event(_) => {}
+            }
+        }
+        assert_eq!(inserted, 3);
+        assert_eq!(claimed, vec![turn, turn]);
+        assert_eq!(discarded, 1);
+        assert!(observed.next_turn.is_empty() && observed.next_step.is_empty());
+        sessions.dispose(&session).await.unwrap();
+        sessions.close().await.unwrap();
+    }
+
+    #[test]
+    fn js_index_accepts_integral_floats() {
+        assert_eq!(js_index(&json!(1.0)), 1);
+        assert_eq!(js_index(&json!(3)), 3);
+        assert_eq!(js_index(&json!(1.5)), 0);
+        assert_eq!(js_index(&json!(-1.0)), 0);
+        assert_eq!(js_index(&Value::Null), 0);
+    }
+
+    /// Lifecycle interleavings from the spine2 review, on a real host.
+    mod lifecycle {
+        use super::*;
+        use crate::plugin_host::registries::agents::PreStepDecision;
+        use crate::plugin_host::{FiberState, Root, RootFacts};
+        use std::collections::HashMap;
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+        use std::time::Duration;
+
+        struct Host {
+            ctx: Context,
+            _dir: tempfile::TempDir,
+        }
+
+        fn package(name: &str) -> Arc<dyn Plugin> {
+            crate::plugins::core::plugin(name)
+                .or_else(|| super::super::plugin(name))
+                .or_else(|| crate::plugins::session_persistence_jsonl::plugin(name))
+                .unwrap_or_else(|| panic!("no plugin {name}"))
+        }
+
+        fn host() -> Host {
+            let dir = tempfile::tempdir().unwrap();
+            let ctx = Root::new(RootFacts {
+                home: dir.path().to_path_buf(),
+                cwd: dir.path().to_string_lossy().into_owned(),
+                env: HashMap::new(),
+                platform: "darwin",
+                resolve_package: Box::new(|_| None),
+            });
+            let root = dir.path().join("sessions").to_string_lossy().into_owned();
+            for (name, config) in [
+                (
+                    "@deepseek-ai/dsh-session-persistence-jsonl",
+                    json!({"root": root, "compression": "none"}),
+                ),
+                ("@deepseek-ai/dsh-llm", json!({})),
+                ("@deepseek-ai/dsh-agent", json!({})),
+                ("@deepseek-ai/dsh-agent-loop", json!({})),
+            ] {
+                let fiber = ctx.plugin(package(name), config, Scope::default()).unwrap();
+                assert_eq!(
+                    fiber.state(),
+                    FiberState::Active,
+                    "{name}: {:?}",
+                    fiber.error()
+                );
+            }
+            Host { ctx, _dir: dir }
+        }
+
+        impl Host {
+            fn agents(&self) -> Arc<Agents> {
+                self.ctx.get::<Agents>("agents").unwrap()
+            }
+            async fn create(&self, id: &str) -> Result<Arc<Agent>, String> {
+                let cwd = self._dir.path().to_string_lossy().into_owned();
+                self.agents().create(id, &cwd, "mock", "mock").await
+            }
+            fn count_disposed(&self) -> Arc<AtomicUsize> {
+                let count = Arc::new(AtomicUsize::new(0));
+                let seen = count.clone();
+                self.ctx
+                    .on::<AgentDisposed>(Arc::new(move |_: &AgentRef| {
+                        seen.fetch_add(1, Ordering::SeqCst);
+                    }))
+                    .unwrap();
+                count
+            }
+        }
+
+        fn reminder(text: &str) -> Value {
+            let message = InboxMessage::schedule_reminder(&WireText::from(text)).unwrap();
+            serde_json::from_str(message.json().get()).unwrap()
+        }
+
+        /// Blocker 1: racing owners await one teardown, which waits for the
+        /// scope's pending cleanup before the writer closes; one disposal event.
+        #[tokio::test]
+        async fn racing_disposers_share_one_teardown() {
+            let host = host();
+            let disposed = host.count_disposed();
+            let agent = host.create("t1").await.unwrap();
+            let (release, gate) = watch::channel(false);
+            let (started_tx, mut started) = watch::channel(false);
+            let cleaned = Arc::new(AtomicBool::new(false));
+            let flag = cleaned.clone();
+            agent
+                .context()
+                .effect_async(move || {
+                    Box::pin(async move {
+                        started_tx.send_replace(true);
+                        let mut gate = gate;
+                        let _ = gate.wait_for(|open| *open).await;
+                        flag.store(true, Ordering::SeqCst);
+                    })
+                })
+                .unwrap();
+            let agents = host.agents();
+            let first = tokio::spawn({
+                let (agents, agent) = (agents.clone(), agent.clone());
+                async move { agents.dispose_agent(&agent).await }
+            });
+            let second = tokio::spawn({
+                let agents = agents.clone();
+                async move { agents.dispose("t1").await }
+            });
+            let _ = started.wait_for(|started| *started).await;
+            let settle = tokio::spawn({
+                let ctx = host.ctx.clone();
+                async move { ctx.root().settle().await }
+            });
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            assert!(!first.is_finished() && !second.is_finished());
+            assert!(!settle.is_finished(), "a settler stole the pending cleanup");
+            release.send_replace(true);
+            first.await.unwrap().unwrap();
+            second.await.unwrap().unwrap();
+            settle.await.unwrap();
+            assert!(cleaned.load(Ordering::SeqCst));
+            assert_eq!(disposed.load(Ordering::SeqCst), 1);
+            assert!(agents.get("t1").is_none());
+        }
+
+        /// Blocker 2: unloading the loop while `agent/created` runs fails
+        /// the admitted create once its listener settles; one disposal event.
+        #[tokio::test]
+        async fn unload_during_created_listener_fails_the_create() {
+            let host = host();
+            let disposed = host.count_disposed();
+            let (release, gate) = watch::channel(false);
+            host.ctx
+                .on::<AgentCreated>(Arc::new(move |_agent: AgentRef| {
+                    let mut gate = gate.clone();
+                    Box::pin(async move {
+                        let _ = gate.wait_for(|open| *open).await;
+                        Ok(())
+                    })
+                }))
+                .unwrap();
+            let creating = tokio::spawn({
+                let agents = host.agents();
+                let cwd = host._dir.path().to_string_lossy().into_owned();
+                async move { agents.create("t2", &cwd, "mock", "mock").await.map(drop) }
+            });
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            let unloading = tokio::spawn({
+                let agents = host.agents();
+                async move { agents.unload().await }
+            });
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            assert!(
+                !unloading.is_finished(),
+                "unload must wait for the admitted create"
+            );
+            release.send_replace(true);
+            assert!(creating.await.unwrap().is_err());
+            unloading.await.unwrap().unwrap();
+            assert!(host.agents().get("t2").is_none());
+            assert_eq!(disposed.load(Ordering::SeqCst), 1);
+        }
+
+        /// Blocker 2: a panicking `agent/created` listener rolls back.
+        #[tokio::test]
+        async fn panicking_created_listener_rolls_back() {
+            let host = host();
+            let disposed = host.count_disposed();
+            host.ctx
+                .on::<AgentCreated>(Arc::new(|_agent: AgentRef| {
+                    Box::pin(async { panic!("listener failure") })
+                }))
+                .unwrap();
+            let error = host.create("t3").await.err().unwrap();
+            assert!(error.contains("panicked"), "{error}");
+            assert!(host.agents().get("t3").is_none());
+            assert_eq!(disposed.load(Ordering::SeqCst), 1);
+        }
+
+        /// Blockers 3 and 4: a pre-step callback is awaited through its
+        /// cancellation cleanup; cancel(keep_inbox) returns the claim
+        /// without restarting the driver; the first cause wins.
+        #[tokio::test]
+        async fn kept_input_waits_for_a_wake() {
+            let host = host();
+            let calls = Arc::new(AtomicUsize::new(0));
+            let cleaned = Arc::new(AtomicBool::new(false));
+            let (entered, mut entering) = watch::channel(0usize);
+            host.ctx
+                .on::<AgentPreStep>(Arc::new({
+                    let (calls, cleaned) = (calls.clone(), cleaned.clone());
+                    move |input: Arc<PreStep>, _next| {
+                        let (calls, cleaned, entered) =
+                            (calls.clone(), cleaned.clone(), entered.clone());
+                        Box::pin(async move {
+                            let call = calls.fetch_add(1, Ordering::SeqCst) + 1;
+                            entered.send_replace(call);
+                            if call == 1 {
+                                let mut signal = input.signal.clone();
+                                let _ = signal.wait_for(|fired| *fired).await;
+                                tokio::time::sleep(Duration::from_millis(30)).await;
+                                cleaned.store(true, Ordering::SeqCst);
+                            }
+                            Ok(PreStepDecision::Reject)
+                        })
+                    }
+                }))
+                .unwrap();
+            let agent = host.create("t4").await.unwrap();
+            agent.followup(reminder("queued")).unwrap();
+            let _ = entering.wait_for(|calls| *calls == 1).await;
+            agent
+                .cancel(
+                    CancelCause::Hook {
+                        reason: "first".into(),
+                    },
+                    true,
+                )
+                .unwrap();
+            agent.cancel(CancelCause::User, true).unwrap();
+            assert_eq!(
+                agent.cancel_cause(),
+                Some(CancelCause::Hook {
+                    reason: "first".into()
+                })
+            );
+            agent.when_idle().await;
+            assert!(
+                cleaned.load(Ordering::SeqCst),
+                "pre-step cleanup was dropped"
+            );
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            assert_eq!(
+                calls.load(Ordering::SeqCst),
+                1,
+                "kept input restarted the driver"
+            );
+            assert_eq!(AgentHandle::status(&*agent), AgentStatusKind::Idle);
+            assert!(agent.session().inbox().unwrap().has_pending());
+            agent.wake();
+            let _ = entering.wait_for(|calls| *calls == 2).await;
+            agent.when_idle().await;
+            host.agents().dispose_agent(&agent).await.unwrap();
+            // Blocker 4: no driver starts once teardown began.
+            agent.wake();
+            assert_eq!(AgentHandle::status(&*agent), AgentStatusKind::Idle);
+        }
+
+        /// Blocker 5: a notice keeps the observers selected when its row was
+        /// read; a cross-thread append during delivery is not lost when the
+        /// observer is removed meanwhile. Blocker 7 (ask 43): a same-thread
+        /// inbox mutation from an observer is refused.
+        #[tokio::test]
+        async fn notices_survive_listener_removal_mid_delivery() {
+            let host = host();
+            let agent = host.create("t5").await.unwrap();
+            let seen = Arc::new(Mutex::new(Vec::<u64>::new()));
+            let reentry = Arc::new(Mutex::new(Vec::<bool>::new()));
+            let (entered_tx, entered_rx) = std::sync::mpsc::channel::<()>();
+            let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+            let release_rx = Mutex::new(release_rx);
+            let entered_tx = Mutex::new(entered_tx);
+            let effect = host
+                .ctx
+                .on::<SessionEvent>(Arc::new({
+                    let (seen, reentry) = (seen.clone(), reentry.clone());
+                    move |agent: &AgentRef, event: &Value| {
+                        if event["type"] != "agent/inbox/spliced" {
+                            return;
+                        }
+                        let first = {
+                            let mut seen = seen.lock().unwrap();
+                            seen.push(event["seq"].as_u64().unwrap());
+                            seen.len() == 1
+                        };
+                        if first {
+                            reentry
+                                .lock()
+                                .unwrap()
+                                .push(agent.inject(reminder("nested")).is_err());
+                            entered_tx.lock().unwrap().send(()).unwrap();
+                            release_rx.lock().unwrap().recv().unwrap();
+                        }
+                    }
+                }))
+                .unwrap();
+            let delivering = std::thread::spawn({
+                let agent = agent.clone();
+                move || AgentHandle::inject(&*agent, reminder("first")).unwrap()
+            });
+            entered_rx.recv().unwrap();
+            AgentHandle::inject(&*agent, reminder("second")).unwrap();
+            effect.dispose();
+            release_tx.send(()).unwrap();
+            delivering.join().unwrap();
+            assert_eq!(seen.lock().unwrap().len(), 2, "the queued notice was lost");
+            assert_eq!(*reentry.lock().unwrap(), vec![true]);
+            host.agents().dispose_agent(&agent).await.unwrap();
+        }
+
+        /// Blocker 5: both splices of a claim publish before either claim.
+        #[tokio::test]
+        async fn claim_splices_publish_before_claims() {
+            use crate::session_files::{Encoding, SessionStore, CURRENT};
+            let root = tempfile::tempdir().unwrap();
+            let sessions =
+                crate::sqlite_sessions::LiveSqliteSessions::new(Arc::new(SessionStore {
+                    root: root.path().join("sessions"),
+                    encoding: Encoding::Plain,
+                    cache: None,
+                }));
+            let header = Header {
+                version: CURRENT,
+                stored_version: CURRENT,
+                id: WireText::from("claims"),
+                created_at: 1,
+                cwd: Some(root.path().to_string_lossy().as_ref().into()),
+                parent: None,
+                seeded: false,
+                origin: None,
+                delegation_depth: 0,
+                agent_preset: None,
+            };
+            let session = sessions.create(&header, None).unwrap().unwrap();
+            let message =
+                |text: &str| InboxMessage::schedule_reminder(&WireText::from(text)).unwrap();
+            session
+                .append_inbox(InboxTarget::NextTurn, message("turn"))
+                .unwrap();
+            session
+                .append_inbox(InboxTarget::NextStep, message("step"))
+                .unwrap();
+            session.open_turn().unwrap();
+            session.claim_inbox(InboxTarget::NextTurn).unwrap();
+            let mut observed = Observed::default();
+            for text in session.logical_events().unwrap() {
+                let event: Value = serde_json::from_str(&text).unwrap();
+                if event["type"] != "session" {
+                    observed.fold(&Arc::new(event));
+                }
+            }
+            observed.release_claims();
+            let claim = observed.pending.len() - 4;
+            observed.pending.drain(..claim);
+            let kinds: Vec<&str> = observed
+                .pending
+                .iter()
+                .map(|notice| match notice {
+                    Notice::Event(_) => "event",
+                    Notice::Claimed(..) => "claimed",
+                    Notice::Inserted(_) => "inserted",
+                    Notice::Discarded(_) => "discarded",
+                })
+                .collect();
+            assert_eq!(kinds, ["event", "event", "claimed", "claimed"]);
+            sessions.dispose(&session).await.unwrap();
+            sessions.close().await.unwrap();
+        }
+    }
+}

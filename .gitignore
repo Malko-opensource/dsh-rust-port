@@ -1,0 +1,37 @@
+# Private backup of the port's worker check areas and integrator notes (2026-12-12).
+# Not included: the pinned original checkout, dependencies, build output, logs and binaries.
+original-841f76d/
+node_modules/
+target
+target/
+target.*
+first-pass/
+.vite-temp/
+*.log
+*-bin
+/*/dsh
+/*/runtime/dsh
+.DS_Store
+*.dylib
+*.so
+*.rlib
+*.rmeta
+errno-work/
+# nested git checkouts (separate repos)
+rust-anything/request-projection/
+rust-anything/scalar-switch-replay/original/
+rust-anything/image-offload-replay/original/
+# build output under other names
+wintarget/
+*target*/debug/
+*target*/release/
+*.rcgu.o
+*.o
+*.a
+*.d
+/core-context/work/fsprobe/probe
+/core-sdk-server/bisect/dsh
+/core-session/work/out/flag_check
+/rust-anything/mandatory-policy-replay/actual
+/rust-anything/scalar-switch-replay/compare
+/rust-spine/dsh-work

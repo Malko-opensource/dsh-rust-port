@@ -1,0 +1,67 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the spill, context, and skill plugins against the original and the previous ctx2 findings, read-only. First I'll load that review and the ported sources.
+
+The prior review is loaded. Next I’ll read the ported skill, spill, and context code against the pinned originals, starting with the files the claims and the old blockers name.
+
+The ctx2 watcher and tool fixes are in the ported sources. One live registration is still wrong, so this should not land as-is.
+
+### Previous blockers
+
+| Verdict | Item | Evidence |
+|---|---|---|
+| **FIXED** | Spill root `0700` | `spill/local.rs:61-65` still sets the tempfile builder to `0o700` before `tempdir_in`. |
+| **FIXED** | Windows directory completion | `file_reference.rs` containment still walks each segment with `paths::sep()`. `context/tests.rs:519-522` checks `..\\sibling`. |
+| **NOT FIXED** | Spill policy (held, ask 20) | `spill/policy.rs:301-309` validates the cap, builds the environment, and drops it. No `tools/post-execute` listener is registered. |
+| **NOT FIXED** | Nested touches (held, ask 21) | `instructions/mod.rs:181-182` still passes `scope_messages: &[]` and `touched_paths: &[]`. |
+| **NOT FIXED** | Inbox reconciliation (held, ask 39) | `instructions/mod.rs:251-253` returns a rejected step unchanged. |
+| **NOT FIXED** | Skill scopes (held, ask 38) | `registry.rs:6-7` and `LookupOptions` at `registry.rs:128-131` have no scope. Rank decides duplicates in one global pool. |
+| **PARTLY** | Captured skill migration | `captured.rs:164-186` now sets provider `dsh-official-plugins` / `dsh-personalized-pages` / `dsh-office` and `user_invocable` false for the two recommendation skills. Content is still `String::new()`, and the call is flat `Skills::register` (`plugin_host/registries/skills.rs:32-56`), which has no rank and no source. The ported registry’s `register` shim would file them at rank 250, source `runtime` (`registry.rs:487`, `registry.rs:626`). |
+| **FIXED** | Windows system zone | `time_context.rs:245-246` and `windows_iana_name` at `time_context.rs:262-268` still read `TimeZoneKeyName` and map territory 001. |
+| **FIXED** | Packaged virtual root | `plugins/mod.rs:81` keeps `PACKAGED_ROOT` as `/$dsh-packaged`. |
+| **FIXED** | Windows test compile | `testkit.rs:13-40` uses `CARGO_MANIFEST_DIR` and returns false for a junction. `context/tests.rs:531-533` skips the symlink assertion in that case. |
+
+### Previous should-fixes
+
+| Verdict | Item | Evidence |
+|---|---|---|
+| **FIXED** | `get` / `list` vs the caller signal | `registry.rs:232-253` still races the provider future with `tokio::select`. |
+| **FIXED** | Cache replace in place | `registry.rs:459-466` assigns over an existing key and evicts only on insert. |
+| **PARTLY** | `skills/change` | `registry.rs:297-302` dispatches the host hook. The service is still an empty `Opaque` bridge (`registry.rs:638-639`). |
+| **FIXED** | `localeCompare` | `filesystem.rs:499-504` sorts with the ICU collator. |
+| **FIXED** | Structured `skill` tool result | `tool.rs:259-269` returns `ToolOutcome::success` with rendered text and `{name, provider, resourceBase?, content}`. |
+| **FIXED** | Display-zone validation | Unchanged from the last review. |
+| **FIXED** | Stale completion | Unchanged from the last review. |
+| **NOT FIXED** | Prompt on agents already alive (held, ask 40) | `file_reference.rs:621-624` installs the section only on `AgentCreated`. `file_reference.rs:553-554` returns when `systemPrompt` is missing. |
+| **FIXED** | Reconciliation lock | `instructions/mod.rs:166-193` still copies one agent’s cache entry and probes outside the mutex. |
+
+The junction-test failure from last time is fixed: `context/tests.rs:531-533` returns when `link_dir` had to create a junction.
+
+### Claimed fixes
+
+Bundled rank and source match the original registry. `BUNDLED_SKILL_RANK` is 600 (`registry.rs:20`). Filesystem roots use 100, 200, 300, 400, 500, 600 (`filesystem.rs:20-24`) with sources `project-dsh`, `project-agents`, `custom`, `user-dsh`, `user-agents`, `bundled`. Merge is ascending rank, then provider order, then local order (`registry.rs:523-530`), which is `compareIndexedCandidates`. Source is stored on the summary and is not a precedence key. `register_bundled` lists `source: "bundled"`, rank 600, `locator: null` (`bundled.rs:64-69`), lists only while the switch returns true (`bundled.rs:80-81`), and `get` builds the definition from that listed summary (`bundled.rs:89-92`). The two markdown bodies match the pinned files. `official_plugins_description` of all seven titles matches `skillDescription([])` (a profile that holds none of the connectors, so every connector is offerable). Nothing calls `register_bundled`.
+
+On a reread, a root whose `(dev, inode)` changed becomes `unlinkDir` and is re-opened (`watch.rs:286-288`, `watch.rs:809-817`). macOS polls that identity (`watch.rs:867-869`). notify 8.2.2 still emits `DELETE_SELF` and `MOVE_SELF` for the watched descriptor (`inotify.rs:268-315` in that crate); the skill callback treats any non-access event as “reread this root” (`watch.rs:918-922`), so it does not need the event path. Windows `identity()` never records an id, so that comparison does not run there.
+
+`Handle::spawn` runs the invalidation off the watcher thread (`watch.rs:663-672`), which removes the `observe_roots` deadlock. Synchronous `skills/change` batches stay in spawn order on the current-thread runtime this crate builds. They do not keep the original microtask order against listener follow-up work. Details below.
+
+### New findings
+
+**BLOCKER** — `captured.rs:175-186`. The recommendation skills and `office` are still registered, with empty `content`. The original registers them as bundled providers at rank 600 (`plugin-recommendations/src/skill.ts:80-86`, `creation-recommendations/src/skill.ts:11-16`, `skill-office/src/index.ts:110-123`) and only while their plugins can apply. `register_bundled` (`bundled.rs:100-110`) is the matching shape and is not what this path calls. On the flat registry, the latest registration of a name wins (`plugin_host/registries/skills.rs:50-56`), so an empty `official-plugins` can hide a user skill of the same name, or the reverse, depending on plugin order. On the ported registry the same `register` shim is rank 250, source `runtime`, which beats custom (300), user (400–500), and bundled (600). The catalog text still tells the model to load these skills. `user_invocable: false` only stops the `/name` injection.
+
+**SHOULD-FIX** — `watch.rs:229-234` and `watch.rs:286-288`. `present` and `(dev, inode)` come from two `stat`s, and the listing is a later `read_dir`. `events_between` treats that inode as the identity of that listing, and `rewatch` runs only for an anchor `unlinkDir` (`watch.rs:809-817`). A replacement that lands after the identity `stat` and before `read_dir` is stored as the old inode with the new children, so the watch is not re-opened. Linux native roots are not polled (`watch.rs:872`). The macOS poll stats again on the next interval and recovers. The poll’s own `identity()` result is also discarded; `reread` stats a second time (`watch.rs:867-869`).
+
+**SHOULD-FIX** — `watch.rs:215-226`. Off Unix, `identity()` returns `None`, so `None != None` and a Windows root is never “replaced” in `events_between`. `LocalWatch` still re-opens its handle when the file index changes (`local_watch/native.rs:450-460`). A replacement whose names, sizes, and mtimes match does not invalidate the catalog.
+
+**SHOULD-FIX** — `watch.rs:663-672`. `queued` is cleared when the task is spawned, not when listeners run. The original holds `invalidationQueued` until the microtask starts (`skill-filesystem/src/index.ts:598-606`), and the next chokidar callback cannot run until that microtask and the listener’s promise reactions have started, because they share the event loop. The watcher thread can `spawn` the next invalidation before the first task runs. That later task’s synchronous `skills/change` listeners then run before a refresh the earlier listener queued with `tokio::spawn`. Both batches can also observe the later disk state, because the watcher has already applied the later event.
+
+**NIT** — `filesystem.rs:503`. If the ICU collator fails to load, the sort falls back to byte order.
+
+**NIT** — `time_context.rs:412`. When no system zone can be read, the label is `UTC` and `apply` succeeds. Territory-specific Windows zones remain the CLDR 001 row (`time_context.rs:259-261`).
+
+integrate after blockers
+
+The late source search found the same `skillProvider` registrations already checked: `action-cards`, `plugin-recommendations`, and `creation-recommendations`. The extra hit is only the API catalog description of that method. Nothing in it changes the review.
+
+integrate after blockers
+EXIT 0

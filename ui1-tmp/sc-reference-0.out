@@ -1,0 +1,246 @@
+6:36:13 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+6:36:17 AM [vite-plugin-svelte] app/src/experimental/ui-shortcuts/ShortcutEditor.svelte:156:769 The attribute 'aria-invalid' is not supported by the role 'button'. This role is implicit on the element `<button>`
+https://svelte.dev/e/a11y_role_supports_aria_props_implicit
+ ❯ tools/ui-test/experimental/client-ui-shortcuts-reference.test.js (33 tests | 2 failed) 576ms
+   ❯ reference.client.spec.tsx (32)
+     × shows the reference, filters labels and keys, and clears its query on close (macos) 61ms
+     × shows the reference, filters labels and keys, and clears its query on close (windows) 24ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-shortcuts-reference.test.js > reference.client.spec.tsx > shows the reference, filters labels and keys, and clears its query on close (macos)
+TestingLibraryElementError: Unable to find an accessible element with the role "tooltip"
+
+Here are the accessible roles:
+
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"_settingDescription_153ed0"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Edit shortcuts":
+  [36m<button[39m
+    [33maria-keyshortcuts[39m=[32m"Meta+/"[39m
+    [33maria-label[39m=[32m"Edit shortcuts"[39m
+    [33mclass[39m=[32m"_button_153ed0"[39m
+    [33mdata-dsh-automatic-focus[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_setting_153ed0"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_settingText_153ed0"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_settingTitle_153ed0"[39m
+        [36m>[39m
+          [0mKeyboard shortcuts[0m
+        [36m</div>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"_settingDescription_153ed0"[39m
+        [36m>[39m
+          [0mView and edit available shortcuts and input actions[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33maria-keyshortcuts[39m=[32m"Meta+/"[39m
+        [33maria-label[39m=[32m"Edit shortcuts"[39m
+        [33mclass[39m=[32m"_button_153ed0"[39m
+        [33mdata-dsh-automatic-focus[39m=[32m""[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mEdit shortcuts[0m
+      [36m</button>[39m
+      [36m<span[39m
+        [33maria-label[39m=[32m"Open from anywhere ⌘ /"[39m
+        [33mclass[39m=[32m"_bubble_44ad3c"[39m
+        [33mdata-align[39m=[32m"center"[39m
+        [33mdata-has-shortcut[39m=[32m"true"[39m
+        [33mdata-side[39m=[32m"right"[39m
+        [33mrole[39m=[32m"tooltip"[39m
+        [33mstyle[39m=[32m"left: 0px; top: 0px; visibility: hidden;"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_label_44ad3c"[39m
+        [36m>[39m
+          [0mOpen from anywhere[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_keys_81aa18 _tooltip_81aa18"[39m
+        [36m>[39m
+          [36m<kbd[39m
+            [33mclass[39m=[32m"_key_81aa18"[39m
+          [36m>[39m
+            [0m⌘[0m
+          [36m</kbd>[39m
+          [36m<kbd[39m
+            [33mclass[39m=[32m"_key_81aa18"[39m
+          [36m>[39m
+            [0m/[0m
+          [36m</kbd>[39m
+          [0m[0m
+        [36m</span>[39m
+      [36m</span>[39m
+      [0m[0m
+    [36m</div>[39m
+    [36m<template[39m
+      [33mdata-svelte-port[39m=[32m"ShortcutsRow"[39m
+    [36m/>[39m
+    [0m[0m
+    [0m[0m
+    [36m<template[39m
+      [33mdata-svelte-port[39m=[32m"ShortcutReference"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/client/ui-shortcuts/tests/reference.client.spec.tsx:107:17
+    105|   expect(document.activeElement).toBe(opener)
+    106|   fireEvent.pointerEnter(opener)
+    107|   expect(screen.getByRole('tooltip').getAttribute('aria-label')).toBe(…
+       |                 ^
+    108|   act(() => { catalog.set(catalog.getSnapshot().map(row => row.id === …
+    109|     ? { ...row, binding: null, keys: [], aria: undefined } : row)) })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-shortcuts-reference.test.js > reference.client.spec.tsx > shows the reference, filters labels and keys, and clears its query on close (windows)
+TestingLibraryElementError: Unable to find an accessible element with the role "tooltip"
+
+Here are the accessible roles:
+
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"_settingDescription_153ed0"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Edit shortcuts":
+  [36m<button[39m
+    [33maria-keyshortcuts[39m=[32m"Control+/"[39m
+    [33maria-label[39m=[32m"Edit shortcuts"[39m
+    [33mclass[39m=[32m"_button_153ed0"[39m
+    [33mdata-dsh-automatic-focus[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_setting_153ed0"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_settingText_153ed0"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_settingTitle_153ed0"[39m
+        [36m>[39m
+          [0mKeyboard shortcuts[0m
+        [36m</div>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"_settingDescription_153ed0"[39m
+        [36m>[39m
+          [0mView and edit available shortcuts and input actions[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33maria-keyshortcuts[39m=[32m"Control+/"[39m
+        [33maria-label[39m=[32m"Edit shortcuts"[39m
+        [33mclass[39m=[32m"_button_153ed0"[39m
+        [33mdata-dsh-automatic-focus[39m=[32m""[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mEdit shortcuts[0m
+      [36m</button>[39m
+      [36m<span[39m
+        [33maria-label[39m=[32m"Open from anywhere Ctrl + /"[39m
+        [33mclass[39m=[32m"_bubble_44ad3c"[39m
+        [33mdata-align[39m=[32m"center"[39m
+        [33mdata-has-shortcut[39m=[32m"true"[39m
+        [33mdata-side[39m=[32m"right"[39m
+        [33mrole[39m=[32m"tooltip"[39m
+        [33mstyle[39m=[32m"left: 0px; top: 0px; visibility: hidden;"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_label_44ad3c"[39m
+        [36m>[39m
+          [0mOpen from anywhere[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_keys_81aa18 _tooltip_81aa18 _joined_81aa18"[39m
+        [36m>[39m
+          [36m<kbd[39m
+            [33mclass[39m=[32m"_key_81aa18"[39m
+          [36m>[39m
+            [0mCtrl[0m
+          [36m</kbd>[39m
+          [36m<kbd[39m
+            [33mclass[39m=[32m"_separator_81aa18"[39m
+          [36m>[39m
+            [0m+[0m
+          [36m</kbd>[39m
+          [36m<kbd[39m
+            [33mclass[39m=[32m"_key_81aa18"[39m
+          [36m>[39m
+            [0m/[0m
+          [36m</kbd>[39m
+          [0m[0m
+        [36m</span>[39m
+      [36m</span>[39m
+      [0m[0m
+    [36m</div>[39m
+    [36m<template[39m
+      [33mdata-svelte-port[39m=[32m"ShortcutsRow"[39m
+    [36m/>[39m
+    [0m[0m
+    [0m[0m
+    [36m<template[39m
+      [33mdata-svelte-port[39m=[32m"ShortcutReference"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/client/ui-shortcuts/tests/reference.client.spec.tsx:107:17
+    105|   expect(document.activeElement).toBe(opener)
+    106|   fireEvent.pointerEnter(opener)
+    107|   expect(screen.getByRole('tooltip').getAttribute('aria-label')).toBe(…
+       |                 ^
+    108|   act(() => { catalog.set(catalog.getSnapshot().map(row => row.id === …
+    109|     ? { ...row, binding: null, keys: [], aria: undefined } : row)) })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 31 passed (33)
+   Start at  06:36:13
+   Duration  4.62s (transform 44%, import 32%, tests 13%, environment 10%)
+

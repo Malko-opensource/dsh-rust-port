@@ -1,0 +1,11 @@
+--- a/desktop/src/main.rs
++++ b/desktop/src/main.rs
+@@ -787,6 +787,8 @@
+             native_session::session_select_model,
+             native_session::session_model_catalog,
+             native_session::session_file_upload,
++            native_session::session_host_request,
++            native_session::session_host_cancel,
+             native_upload::file_upload_begin,
+             native_upload::file_upload_chunk,
+             native_upload::file_upload_end,

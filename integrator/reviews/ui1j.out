@@ -1,0 +1,64 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review this port round read-only against the previous findings and the pinned original, starting with the prior review and the claimed fixes.
+
+The prior review left two out-of-scope blockers and several claimed fixes. I'll check those claims, then the new packages and the test harness.
+
+The named `rrule` import is in place. Next I’ll compare the claimed behavior fixes with the original and check whether the test stand-ins still compare the port to the original.
+
+The open-in-app menu-icon path looks like a real mismatch. I’ll confirm it in the port and the original before treating the other packages the same way.
+
+The prior bundle blocker and the four schedule behavior items are fixed, except the system-zone refresh, which still lags the original’s per-render read. No new blocker. Catalog/sidebar outlets and the Rust `deliveryLimits` route stay out of scope.
+
+## Previous items
+
+**FIXED — browser `rrule` import.** `rrule.js:6` imports `{ Weekday, rrulestr }`. The installed `rrule@2.8.1` browser entry (`node_modules/rrule/dist/esm/index.js:16-20`) has those names and no default. `package.json` pins `rrule@2.8.1` and `@js-temporal/polyfill@0.5.1`, and the lockfile matches.
+
+**Out of scope — packaged schedule outlets, and the Rust `deliveryLimits` route.** Unchanged, as declared.
+
+**FIXED — task title and Tasks search.** `TaskEditorFields.svelte:68` and the search field in `TaskManagerPage.svelte:175` use `Input`’s `onChange` only. Zone search and the prompt stay on the native `controlled()` attachment, which is the one tracker those nodes have.
+
+**FIXED — task-detail reset.** `task-detail.svelte.js:29-38` keys the reset on the derived id. `ScheduleTaskTab.svelte:26` passes `() => target.params?.id`, so a new navigation object with the same id does not reset `records` back to `rule`. That matches the original `[taskId]` effect at `TaskDetail.tsx:160-164`.
+
+**PARTLY — system zone.** The sample is no longer stuck forever. It is still not the original’s per-render read. See the finding below.
+
+**FIXED — focused number `defaultValue`.** `controlled.js:30-34` writes the `value` attribute whenever it differs, including while focused. Svelte’s attachment effect (`node_modules/svelte/src/internal/client/dom/elements/attachments.js:27-28`) re-runs that write when the prop changes, so an accepted edit from 1 to 2 updates the attribute.
+
+**FIXED — assertion gaps.** `client-ui-schedule-registration.test.js:34-36` expects order `-5`, and `:39-42` expects `CRON_SEARCH_HORIZON_YEARS === 400`.
+
+## Findings
+
+**SHOULD-FIX — an open Tasks page or task editor can show the previous device zone until the next relative-clock tick.** The original reads `Intl.DateTimeFormat().resolvedOptions().timeZone` on every render (`TaskManagerPage.tsx:118`, `TaskEditorFields.tsx:148`, `RuleSelectRow.tsx:45`). The port keeps one module `$state` (`system-zone.svelte.js:7-18`). `resampleSystemTimeZone()` at `TaskManagerPage.svelte:80`, `TaskEditorFields.svelte:33`, and `RuleZoneRow.svelte:13` runs once, when that component is set up. After that, only `relative-clock.svelte.js:28` and `:35` sample again, on the 30s interval and the wake timer. A filter click, keystroke, or catalog update re-renders the original and picks up a new zone immediately. The port keeps the old “system” mark and zone suffix until that timer. `TaskDetailView.svelte:82` does mount a clock, so an open detail does catch up within 30 seconds. `editor-timing.js:38` still reads `Intl` live when creating a draft, which matches `editor-timing.ts:58`.
+
+**SHOULD-FIX — official sidebar marks do not register in this app’s bundle.** The original source returns early unless `process.env.DSH_CLIENT_BUILD_PROFILE === 'official'` (`index.ts:21-26`). The official bundle at `packages/client/ui-brand-official/lib/client.js` has that check compiled out and always registers `sidebar.brand.mark` and `sidebar.brand.name`. The port’s `buildProfile()` (`register.js:14-19`) catches a missing `process` and treats it as not official, then returns at `register.js:31` before those slots. Nothing in the app’s Vite config defines `DSH_CLIENT_BUILD_PROFILE`. The registration test passes only because `client-ui1-registration.test.js:48` stubs it. The whale slot is registered either way.
+
+**NIT — the number attribute still follows the prop, not the displayed text, while they are loosely equal.** After a focused edit from `1` to `1.0`, the prop stays `1`, so `valueAttribute` does not run again and the attribute stays `"1"`. The pinned React DOM writes `defaultValue` from the displayed `"1.0"` on the next render. The 1-to-2 case from the last review is fixed.
+
+**NIT — a conflict toast after an in-flight shortcut edit reads the live catalog.** `ShortcutReference.svelte:76-82` and `ShortcutEditor.svelte:42-51` call `shortcutFailure` after `await`. The original closures in `Reference.tsx:119-126` and `Editor.tsx:48-57` keep the catalog from the render that started the call. Labels can differ only if the catalog changes while that call is in flight.
+
+**NIT — util-time tests still resolve `rrule` and `@js-temporal/polyfill` from the original checkout.** `vitest.config.mjs:20-23` and `:71-72`, and `util-time-bundle.test.js:13-16`, still say the product manifest does not list them and alias those imports at the original `node_modules`. The product install is already the pinned versions.
+
+## Harness
+
+The name-based skips do not hide a port-only failure:
+
+- The 19 names in `client-remote-connection.test.js:11-31` are the browser-profile cases in the original spec. The desktop case is not in the set. `register.js:17-19` matches the original early return at `index.ts:40-41` when `dshDesktop` is present. The browser settings, QR, and pairing UI are absent after that return; the skip matches that deferral.
+- `client-ui-schedule-task-manager.test.js:45-49` skips the confirmation-geometry case on both runs. The failing expect is `max-height: calc(100dvh - …)` (`task-manager-page.client.spec.tsx:2145`), which this jsdom drops. The dialog still puts the footer outside `content` (`Modal.svelte:38`), which is the structure that case also checks.
+- `client-ui-office-view.test.js:49-52` skips the clip-path case on both runs. The failing expect is the `path('M0 0h400…')` string at `style-mutations.client.spec.tsx:33`, which jsdom 31 normalizes. The same case’s scroll and zoom spy checks are skipped with it. That is a coverage gap, not a demonstrated port difference.
+
+Stand-ins do not make the port and the original share the implementation under test:
+
+- `vitest.config.mjs:44-59` rewrites the original client runtime’s computed `` `${name}/client` `` import into literal imports of the original tsconfig entries. It does not point those entries at the port.
+- `shortcuts-swap.js:37-39` wraps whichever module was loaded. The `in` trap is wider than a real module namespace, but Cordis reads `plugin.name` and `plugin.Config` (`registry.ts:324-326`), and a missing property on the spread object is `undefined`, which is what a namespace get returns.
+- `dom-environment.js:8-25` is the same initial-size `ResizeObserver` as `scripts/test-dom-environment.ts:8-26`. It is installed on both runs because `parity.js:13` would otherwise leave an observer that never reports.
+- `open-in-app-swap.js:90-100` replaces `isMobileDevice` for both runs of the controls spec. The formula matches `focus.ts:12-17`. `client-ui-open-in-app-toast-devices.test.js:6-9` does not use that stand-in: it imports the port’s `open-toast.js` and the original `open-toast.tsx` directly, and the ported `focus.ts:12-17` matches the original.
+- Brand baseline modules come from `brand-swap.js:49`. `client-ui-brand-official-frame.test.js:9` and `client-ui-brand-official-plugin.test.js:9` still route `@testing-library/react` through `open-in-app-swap.js` `testing()`, which keys off `OPEN_IN_APP_ORIGINAL` (`open-in-app-swap.js:107`). A `BRAND_ORIGINAL=1` run therefore still gets the flush and `innerHTML` filter. That wrapper is the runner, not the brand components. **NIT.**
+
+Session-log, file-actions, and the brand whale/mark components match the pinned source. `UploadRow.svelte:12` and `UploadToast.svelte:10` match `UploadRow.tsx:26-49`, including success tone only for `'saved'`. `context-menus.js` matches `context-menus.tsx` (menu ids, orders, image versus save-as rows, reveal only after `saved`). Registration `inject` lists and slot records match for the five entries in `client-ui1-registration.test.js`.
+
+integrate
+
+Those checks were already in the review. They do not change the verdict.
+
+integrate
+EXIT 0

@@ -1,0 +1,3 @@
+#![allow(non_snake_case,unused_parens)]
+
+pub fn F_inspectorId<Marker>(a0:&crate::wire::WireText,a1:&crate::wire::WireText)->Result<crate::brand::BrandedString<Marker>,super::Rejection>{ if (((a0.0.len() as u64)==0u64) || ((a0.0.len() as u64)>256u64)) {return Err(super::Rejection{name:"Error",message:{let mut text=Vec::new();text.extend_from_slice(&[105,110,115,112,101,99,116,111,114,32,112,114,111,116,111,99,111,108,58,32]);text.extend_from_slice(&a1.0);text.extend_from_slice(&[32,109,117,115,116,32,99,111,110,116,97,105,110,32,49,32,116,111,32,50,53,54,32,99,104,97,114,97,99,116,101,114,115]);crate::wire::WireText(text)}})} Ok(crate::brand::Branded::new(a0.clone())) }

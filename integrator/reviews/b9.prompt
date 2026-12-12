@@ -1,0 +1,8 @@
+Final follow-up review (read-only) of experimental runtime worker B: cua/native_wire.rs and cua/held_inputs.rs in /Volumes/Backup/dsh-rust-port/runtime/src/experimental, against the original /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/cua (pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/b8.out, and the notes are in integrator/briefs/expB-remaining.md (b8 section).
+For each b8 finding, give FIXED / PARTLY / NOT FIXED with file:line:
+- B1: PendingCleanup is now a settle-once promise cell (settlement() ≈ Promise.withResolvers). The driver has a ready (microtask) queue and an arrivals (macrotask) queue. Test a_settled_wait_keeps_its_place_ahead_of_a_later_turn.
+- B2: a per-connection cleanup pump thread admits, awaits and settles every begun request in order. Test queued_requests_progress_whoever_waits, with the handle kept and with it dropped.
+- can_request per turn via State.failed_by.
+- A panicking released or failed hook still settles the close.
+Also look for new deadlocks or ordering bugs introduced by the pump thread and the two-queue driver, especially around disposal while the pump holds a request, and settlement from the driver thread vs other threads. Re-run your two b8 counterexamples mentally against the new code.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

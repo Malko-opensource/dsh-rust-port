@@ -1,0 +1,48 @@
+1:49:21 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/client-ui-office-view.test.js (6 tests | 5 failed) 105ms
+   ❯ viewport-sizing (5)
+     × presentation fit converges across scrollbar oscillation, a height drop and restoration (docked=true) 67ms
+     × presentation fit converges across scrollbar oscillation, a height drop and restoration (docked=false) 9ms
+     × text fit converges across scrollbar oscillation, a height drop and restoration (docked=true) 7ms
+     × text fit converges across scrollbar oscillation, a height drop and restoration (docked=false) 11ms
+     × spreadsheet resize preserves manual zoom and the selected sheet 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-office-view.test.js > viewport-sizing > presentation fit converges across scrollbar oscillation, a height drop and restoration (docked=true)
+ FAIL  tools/ui-test/experimental/client-ui-office-view.test.js > viewport-sizing > presentation fit converges across scrollbar oscillation, a height drop and restoration (docked=false)
+ FAIL  tools/ui-test/experimental/client-ui-office-view.test.js > viewport-sizing > text fit converges across scrollbar oscillation, a height drop and restoration (docked=true)
+ FAIL  tools/ui-test/experimental/client-ui-office-view.test.js > viewport-sizing > text fit converges across scrollbar oscillation, a height drop and restoration (docked=false)
+ FAIL  tools/ui-test/experimental/client-ui-office-view.test.js > viewport-sizing > spreadsheet resize preserves manual zoom and the selected sheet
+TypeError: Cannot read properties of null (reading 'addEventListener')
+
+	in $effect
+	in DocumentSurface.svelte
+	in undefined
+
+ ❯ start app/src/experimental/client-ui-office-frame-forwarding/DocumentSurface.svelte:250:12
+    248|     const observer = new ResizeObserver(resize);
+    249|     observer.observe(scroll); observer.observe(documentElement); obser…
+    250|     scroll.addEventListener('scroll', refresh, { passive: true });
+       |            ^
+    251|     globalThis.document.addEventListener('visibilitychange', refresh);
+    252|     const controls = {
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/DocumentSurface.svelte:51:28
+ ❯ $effect app/src/experimental/client-ui-office-frame-forwarding/DocumentSurface.svelte:51:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+  Snapshots  2 obsolete
+             ↳ tools/ui-test/experimental/client-ui-office-view.test.js
+               · selection-gestures > docx: a new range starts inside the old selection while native input is pending > docx replacement selection 1
+               · selection-gestures > xlsx: a new range starts inside the old selection while native input is pending > xlsx replacement selection 1
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 1 passed (6)
+   Start at  01:49:22
+   Duration  14.35s (transform 87%, import 8%, environment 4%, tests 1%)
+

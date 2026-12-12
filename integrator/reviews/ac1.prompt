@@ -1,0 +1,16 @@
+Read-only review of the ui-action-cards Svelte port in /Volumes/Backup/dsh-rust-port/app/src/action-cards/ (register.js, registry.js, cards.js, HiddenCardBlock.js, ActionCard.svelte, ActionCardTail.svelte, FallbackBody.svelte, FoldedText.svelte, SettingsRow.svelte), against the original /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-action-cards/src/client (mount.ts, registry.ts, Card.tsx, SettingsRow.tsx, locales.ts; pinned 841f76d). The CSS modules and locales are the generated copies under app/src/ported/packages/client/ui-action-cards.
+Product context:
+- The turnTail host is app/src/transcript-reasoning/TurnTail.svelte (owner {turn, seq, openFile}).
+- useProjection comes from app/src/session-scope/index.js.
+- The primitives used are app/src/primitives/{Button,Switch,Tooltip}.svelte.
+- 'conversation.chat.markdown.fence' was just declared by UI2: transcript-reasoning/plugin.js children, ChatView.svelte renderFence, SessionTranscript renderCode via FenceSlot.svelte. Its ui2-core-registration.test.js registers HiddenCardBlock at key 'action-card'.
+Deliberate translations to check:
+- registry render returns {component, props} instead of a React element.
+- summary and fallback are snippets.
+- HiddenCardBlock is a plain function, used as a Svelte 5 component that adds nothing.
+Tests (tools/ui-test/experimental/):
+- action-cards.test.js runs the three original specs through action-cards-swap.js (vi.mock swaps; office-bridge.svelte.js bridges; SnippetHost.svelte). 15/15 against the port and 15/15 in baseline (ACTION_CARDS_ORIGINAL=1). Check that the swap wrappers translate only framework seams and do not hide behavior. In particular: the registry `source` replaced by elementSource in the index swap, the bodies/useBodies/useProjection wrappers in card(), and the ResizeObserver installed over parity.js's inert one.
+- action-cards-parity.test.js: 28 native React-vs-Svelte DOM/log parity cases.
+- action-cards-mount.test.js: 5 cases through the real SlotRegistry, UiSession, product locale and RootOutlet.
+- Mutation check: 33 mutations (list: /Volumes/Backup/dsh-rust-port-checks/integrator/action-cards/mutations.json, results in mutate.log and mutate-rerun.log). 32 are caught. Two caught only after parity cases were added: whitespace compaction in foldPreview, and `closing == null` with no turn-tail data. One survives, `result.ok ? result.value : undefined` -> `result.value`, which I believe is equivalent for the product's Result type ({ok:false,error}). Say whether any survivor is a real gap.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review. Do not run the full UI suite. You may run the three action-cards test files.

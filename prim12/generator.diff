@@ -1,0 +1,339 @@
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim11-popup-markup.before.mjs b/tools/popup-markup.mjs
+index 618e7998..af162bc0 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim11-popup-markup.before.mjs
++++ b/tools/popup-markup.mjs
+@@ -10,7 +10,8 @@ const portalCallbacks={
+ export const renderValue='{#snippet renderValue(node)}{#if typeof node === "function"}{@render node()}{:else if node != null && typeof node === "object" && Symbol.iterator in node}{#each Array.from(node) as part}{@render renderValue(part)}{/each}{:else if node != null && typeof node.then === "function"}{#await node then part}{@render renderValue(part)}{/await}{:else if typeof node === "number" || typeof node === "bigint" || typeof node === "string"}{node}{/if}{/snippet}';
+ 
+ export function popupMarkup(owner, renderCalls={}, {snippets=new Set(),callbackRefs=new Set(),expression:lowerExpression,sourceKeys=false,componentSpread=new Set(),componentRefs={},nativeTags=native,attributeSnippet,bubblingFocus=false}={}) {
+-  const imports=new Set();
++  // helpers: names from app/src/primitives/control-dom.js the emitted markup calls; each caller imports them.
++  const imports=new Set(),helpers=new Set();
+   const value=node=>{requirePopup(node&&!containsJsx(node),'expression in '+owner);return raw(node);};
+   const prop=a=>!a.initializer?'true':ts.isStringLiteral(a.initializer)?JSON.stringify(a.initializer.text):value(a.initializer.expression);
+   function child(n) {
+@@ -98,7 +99,11 @@ export function popupMarkup(owner, renderCalls={}, {snippets=new Set(),callbackR
+         requirePopup(!dom,'JSX native prop');
+         propSnippets.push('{#snippet '+id+'()}'+render(a.initializer.expression)+'{/snippet}');continue;
+       }
+-      const v=prop(a);
++      // React skips onClick/onClickCapture for a secondary click (SimpleEventPlugin: button 2) and on a disabled control
++      // (getListener); primaryClick (control-dom.js) applies both checks.
++      const click=(dom||surface)&&(id==='onClick'||id==='onClickCapture');
++      if(click)helpers.add('primaryClick');
++      const v=click?'primaryClick('+prop(a)+')':prop(a);
+       if(dom && tag==='iframe' && id==='sandbox'){
+         requirePopup(ts.isStringLiteral(a.initializer),'static iframe sandbox');
+         attrs.push('sandbox='+JSON.stringify(a.initializer.text));
+@@ -150,5 +155,5 @@ export function popupMarkup(owner, renderCalls={}, {snippets=new Set(),callbackR
+     const node=tag==='img'&&dom?'<'+[tag,...attrs].join(' ')+' />':'<'+[tag,...attrs].join(' ')+'>'+propSnippets.join('')+inner+'</'+tag+'>';
+     return key&&key!==opts.key?'{#key '+key+'}'+node+'{/key}':node;
+   }
+-  return {render,imports};
++  return {render,imports,helpers};
+ }
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim11-popup-views.before.mjs b/tools/popup-views.mjs
+index 2d98ff60..18a58a62 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim11-popup-views.before.mjs
++++ b/tools/popup-views.mjs
+@@ -32,7 +32,7 @@ export function popupViews(sources) {
+       },
+     } : {});
+     const includes=(...lines)=>lines.forEach(l=>imports.add(l));
+-    includes('import {nativeControlProps} from "./control-dom.js";');
++    includes('import {nativeControlProps,primaryClick} from "./control-dom.js";');
+     if(name==='MenuRow') includes('import ForwardSlot from "../ForwardSlot.svelte";');
+     for(const stmt of tree.statements.filter(ts.isImportDeclaration)) {
+       const spec=stmt.moduleSpecifier.text;
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/transcript-actions.mjs b/tools/transcript-actions.mjs
+index 834a854b..c5ba0087 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/transcript-actions.mjs
++++ b/tools/transcript-actions.mjs
+@@ -119,7 +119,7 @@ export function transcriptActionFiles(sources){
+   const controls=[...markup.imports];
+   checked(controls.includes('Tooltip')&&controls.every(n=>['Tooltip','IconBranchOutlineRegular','IconCheckOutlineRegular','IconCopyOutlineRegular'].includes(n)),'control owner');
+   const [view,viewDts,index,dts]=actionTargets(actionView);
+-  out.set(view,'<script>\nimport Tooltip from "../primitives/Tooltip.svelte";\nimport {'+controls.filter(n=>n!=='Tooltip').join(',')+'} from "../ported/'+primitive+'icons/index.ts";\nimport css from "../ported/'+chat+'chat/MessageIconActions.module.css";\nimport {formatMessageClock} from "'+wordClock+'";\nimport {useClipboardCopy} from "./use-clipboard-copy.svelte.js";\nimport {useCalendarDay} from "./use-calendar-day.svelte.js";\nlet '+raw(fn.parameters[0].name)+' = $props();\n'+script.join('\n')+'\n</script>\n'+renderValue+'\n{#snippet clockEl()}'+time+'{/snippet}\n'+body+'\n');
++  out.set(view,'<script>\nimport Tooltip from "../primitives/Tooltip.svelte";\nimport {'+controls.filter(n=>n!=='Tooltip').join(',')+'} from "../ported/'+primitive+'icons/index.ts";\nimport css from "../ported/'+chat+'chat/MessageIconActions.module.css";\nimport {formatMessageClock} from "'+wordClock+'";\nimport {useClipboardCopy} from "./use-clipboard-copy.svelte.js";\nimport {useCalendarDay} from "./use-calendar-day.svelte.js";\n'+(markup.helpers.has('primaryClick')?'import {primaryClick} from "../primitives/control-dom.js";\n':'')+'let '+raw(fn.parameters[0].name)+' = $props();\n'+script.join('\n')+'\n</script>\n'+renderValue+'\n{#snippet clockEl()}'+time+'{/snippet}\n'+body+'\n');
+   const props=types(actionView).statements.find(s=>ts.isInterfaceDeclaration(s)&&s.name.text===name+'Props');
+   checked(props,'public props');
+   out.set(index,'export {default as '+name+'} from "./'+name+'.svelte";\n');
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/attachment-views.mjs b/tools/attachment-views.mjs
+index 6483c8e2..3b3d196f 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/attachment-views.mjs
++++ b/tools/attachment-views.mjs
+@@ -119,6 +119,7 @@ function component(name,source) {
+   if(name==='MessageImages')imp('FactoryOutlet','app/src/FactoryOutlet.svelte');
+   if(render.includes('nativeControlProps('))imp('{nativeControlProps}','app/src/primitives/control-dom.js');
+   if(render.includes('controlRef('))imp('{controlRef}','app/src/primitives/control-dom.js');
++  if(markup.helpers.has('primaryClick'))imp('{primaryClick}','app/src/primitives/control-dom.js');
+   const css=tree.statements.find(s=>ts.isImportDeclaration(s)&&s.importClause?.name?.text==='css');
+   if(css)imp('css','app/src/ported/'+posix.join(posix.dirname(path),css.moduleSpecifier.text));
+   const bindings=name==='DraggableImage'?props.replace('...props','ref, ...props'):props;
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/context-menu-views.mjs b/tools/context-menu-views.mjs
+index b2f0f0e9..19bc959a 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/context-menu-views.mjs
++++ b/tools/context-menu-views.mjs
+@@ -44,13 +44,15 @@ function menuOverlay(tree) {
+   const [catalog, state, body, ...rest] = fn.body.statements;
+   check(!rest.length && ts.isReturnStatement(body), 'overlay body');
+   const markup = popupMarkup('MenuOverlay', {renderSlot:node=>'<ForwardSlot request={'+raw(node)+'} />'}, {componentSpread:new Set(['Toast'])});
++  const html = markup.render(body.expression);
+   return [
+     '<script module>','export {menuEntries} from "./menu-entries.js";','</script>',
+     '<script>', 'import Menu from "../primitives/Menu.svelte";','import Toast from "../primitives/Toast.svelte";',
+     'import ForwardSlot from "../ForwardSlot.svelte";','import {menuEntries} from "./menu-entries.js";',
+     'import {isContextMenuTrigger} from "../ported/'+base+'external-trigger.ts";',
++    ...(markup.helpers.has('primaryClick') ? ['import {primaryClick} from "../primitives/control-dom.js";'] : []),
+     'let '+raw(fn.parameters[0].name)+' = $props();',reactiveDeclaration(catalog),reactiveDeclaration(state),
+-    '</script>', markup.render(body.expression), '',
++    '</script>', html, '',
+   ].join('\n');
+ }
+ 
+@@ -64,8 +66,8 @@ function menuButton(tree) {
+   const child = tooltip.children.find(ts.isJsxSelfClosingElement);
+   check(tooltip.openingElement.tagName.text==='Tooltip' && child?.tagName.text==='Button', 'tooltip anchor');
+   check(child.attributes.properties.some(a=>ts.isJsxSpreadAttribute(a)&&raw(a.expression)==='attributes'), 'button attributes');
+-  const {render} = popupMarkup('ContextMenuButton', {}, {componentSpread:new Set(['Button'])});
+-  const rowBody = row.thenStatement.statements[0].expression;
++  const {render,helpers} = popupMarkup('ContextMenuButton', {}, {componentSpread:new Set(['Button'])});
++  const rowBody = row.thenStatement.statements[0].expression, rowHtml = render(rowBody);
+   const smallBody = render(small.expression).replace('<Button {...attributes}', '<Button {attach} {...attributes}');
+   check(smallBody.includes('use:attach') && smallBody.includes('<Button {attach}'), 'tooltip attachment');
+   // Tooltip passes an attachment and composed event handlers to this component anchor.
+@@ -74,13 +76,13 @@ function menuButton(tree) {
+   check(!composed.includes('use:attach'), 'composed anchor events');
+   return [
+     '<script>', 'import Button from "../primitives/Button.svelte";','import Tooltip from "../primitives/Tooltip.svelte";',
+-    'import {nativeControlProps} from "../primitives/control-dom.js";',
++    helpers.has('primaryClick') ? 'import {nativeControlProps,primaryClick} from "../primitives/control-dom.js";' : 'import {nativeControlProps} from "../primitives/control-dom.js";',
+     'import IconEllipsisOutlineRegular from "../ported/packages/client/ui-primitives/src/client/icons/components/IconEllipsisOutlineRegular.svelte";',
+     'import css from "../ported/'+base+'Button.module.css";',
+     'let '+raw(fn.parameters[0].name)+' = $props();',
+     'const '+raw(own.declarationList.declarations[0].name)+' = $props.id();',
+     ...[id, expanded, available, attributes].map(reactiveDeclaration), '</script>',
+-    '{#if '+raw(hidden.expression.operand)+'}{#if '+raw(row.expression)+'}'+render(rowBody)+'{:else}'+composed+'{/if}{/if}', '',
++    '{#if '+raw(hidden.expression.operand)+'}{#if '+raw(row.expression)+'}'+rowHtml+'{:else}'+composed+'{/if}{/if}', '',
+   ].join('\n');
+ }
+ 
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/controlled-slot-menu.mjs b/tools/controlled-slot-menu.mjs
+index 84bc7bb0..700ab7f9 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/controlled-slot-menu.mjs
++++ b/tools/controlled-slot-menu.mjs
+@@ -132,6 +132,7 @@ export function controlledSlotMenu(tree,{path,target,name,components=[],part}) {
+     check(owner.export!=='Tooltip'||tag==='Tooltip','Tooltip anchor interface');
+     from(owner.named?'{'+owner.export+(tag===owner.export?'':' as '+tag)+'}':tag,relative(target,owner.target));
+   }
++  if(converter.helpers.has('primaryClick'))from('{primaryClick}',relative(target,base+'primitives/control-dom.js'));
+   // The original constructs the slot request for every owner render, including
+   // a closed menu. Preserve that timing and each render's dismiss identity.
+   const onClose='onClose={'+closeName+'}';
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/document-views.mjs b/tools/document-views.mjs
+index f11bfed6..f6e69249 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/document-views.mjs
++++ b/tools/document-views.mjs
+@@ -445,6 +445,7 @@ function component(tree,file,name) {
+     ['nativeControlProps','../primitives/control-dom.js'],['controlRef','../primitives/control-dom.js']]){
+     if(new RegExp('\\b'+id+'\\(').test(used))add(id==='clsx'?id:'{'+id+'}',path);
+   }
++  if(m.helpers.has('primaryClick'))add('{primaryClick}','../primitives/control-dom.js');
+   const reexports=tree.statements.filter(st=>ts.isExportDeclaration(st)&&st.moduleSpecifier);
+   let moduleScript=moduleSetup?'<script module>\n'+moduleSetup+'\n</script>\n':'';
+   if(name==='ImageBody') moduleScript='<script module>\nexport {imageMediaType} from "./image-media.js";\n</script>\n';
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/row-marquee.mjs b/tools/row-marquee.mjs
+index 68abe444..5ac90339 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/row-marquee.mjs
++++ b/tools/row-marquee.mjs
+@@ -86,7 +86,7 @@ export function rowMarqueeFiles(sources) {
+   const html=markup.render(fn.body.statements[0].expression);
+   assert(!markup.imports.size,'span content');
+   const svelte='<script>\nimport clsx from "clsx";\nimport css from "../ported/packages/client/ui-primitives/src/client/Marquee.module.css";\n'+
+-    'import {controlRef,nativeControlProps} from "./control-dom.js";\nlet {className,children,ref,...attributes}=$props();\n</script>\n'+renderValue+'\n'+html+'\n';
++    'import {controlRef,nativeControlProps'+(markup.helpers.has('primaryClick')?',primaryClick':'')+'} from "./control-dom.js";\nlet {className,children,ref,...attributes}=$props();\n</script>\n'+renderValue+'\n'+html+'\n';
+   const interfaces=typed.statements.filter(ts.isInterfaceDeclaration).map(s=>s.getText(typed)).join('\n');
+   const alias=typed.statements.find(ts.isTypeAliasDeclaration);
+   const signature=typed.statements.find(s=>ts.isFunctionDeclaration(s)&&s.name?.text==='useHoverMarquee');
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/settings-root.mjs b/tools/settings-root.mjs
+index 0251db70..fe6d7f8a 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/settings-root.mjs
++++ b/tools/settings-root.mjs
+@@ -84,6 +84,7 @@ export function settingsRoot(source) {
+       const path=components.get(tag);requirePopup(path,'settings root component '+tag);
+       imports.push('import '+(path.endsWith('.svelte')?tag:'{'+tag+'}')+' from '+JSON.stringify(path)+';');
+     }
++    if(renderer.helpers.has('primaryClick'))imports.push('import {primaryClick} from "../../primitives/control-dom.js";');
+     output.set(target+name+'.svelte',(constants?'<script module>\n'+constants+'\n</script>\n':'')
+       +'<script>\n'+imports.join('\n')+'\nlet '+props+' = $props();\n'+script+'\n</script>\n'+snippets+markup+'\n');
+   }
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/shell-views.mjs b/tools/shell-views.mjs
+index 69266aca..4c4b15d3 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/shell-views.mjs
++++ b/tools/shell-views.mjs
+@@ -174,6 +174,7 @@ function compileView(tree,path,fn,env) {
+   const stylesheet=tree.statements.find(n=>ts.isImportDeclaration(n)&&n.moduleSpecifier.text.endsWith('.css'));
+   if(stylesheet)from('css','../ported/'+path.slice(0,path.lastIndexOf('/')+1)+stylesheet.moduleSpecifier.text.slice(2));
+   for(const tag of convert.imports)scriptImports.add(importsFor(tag));
++  if(convert.helpers.has('primaryClick'))from('{primaryClick}','../primitives/control-dom.js');
+   const letProps='let '+args+'=$props();';
+   return (helpers.length?'<script module>\n'+helpers.join('\n')+'\n</script>\n':'')
+     +'<script>\n'+[...scriptImports,letProps,script,portalSetup].join('\n')+'\n</script>\n'
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/spreadsheet-views.mjs b/tools/spreadsheet-views.mjs
+index aedc34b7..e4f479d9 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/spreadsheet-views.mjs
++++ b/tools/spreadsheet-views.mjs
+@@ -28,7 +28,7 @@ function convertBody(tree) {
+   const styles = tree.statements.find(st => variable(st, 'scopedStyles'));
+   check(styles, 'scoped styles');
+   lines.push(raw(styles), 'let ' + raw(fn.parameters[0].name) + ' = $props();');
+-  const {render} = popupMarkup('ExcelBody', {}, {
++  const {render, helpers} = popupMarkup('ExcelBody', {}, {
+     nativeTags: new Set(['div', 'section', 'span', 'button', 'p']),
+     snippets: new Set(['loading']),
+     expression(node) {
+@@ -72,6 +72,7 @@ function convertBody(tree) {
+       markup = render(stmt.expression);
+     }
+   }
++  if (helpers.has('primaryClick')) lines.splice(2, 0, 'import {primaryClick} from "../primitives/control-dom.js";');
+   return '<script>\n' + lines.join('\n') + '\n</script>\n\n' +
+     guards.join('\n') + '\n' + markup + '\n' + '{/if}'.repeat(guards.filter(g => g.startsWith('{#if')).length) + '\n';
+ }
+@@ -81,13 +82,15 @@ function convertLazy(tree) {
+   const [format, loading, result] = fn.body.statements;
+   check(variable(format, 'format') && variable(loading, 'loading') && ts.isReturnStatement(result), 'lazy inputs');
+   const boundary = result.expression;
+-  const {render} = popupMarkup('LazyExcelBody', {}, {componentSpread: new Set(['LoadedExcelBody'])});
++  const {render, helpers} = popupMarkup('LazyExcelBody', {}, {componentSpread: new Set(['LoadedExcelBody'])});
+   const lazy = tree.statements.flatMap(st => st.declarationList?.declarations ?? []).find(d => d.name.text === 'LoadedExcelBody');
+   check(lazy && raw(lazy.initializer).includes("import('./excel.tsx')") && raw(lazy.initializer).includes('.ExcelBody'), 'lazy import');
+   check(ts.isJsxElement(boundary) && raw(boundary.openingElement.tagName) === 'Suspense' &&
+     raw(boundary.openingElement.attributes.properties[0].initializer.expression) === 'loading', 'lazy fallback');
+   const [body] = boundary.children.filter(ts.isJsxSelfClosingElement);
+   check(body && raw(body.tagName) === 'LoadedExcelBody', 'lazy body');
++  const loadingHtml = render(variable(loading, 'loading').initializer), bodyHtml = render(body);
++  const clickImport = helpers.has('primaryClick') ? 'import {primaryClick} from "../primitives/control-dom.js";\n' : '';
+   return `<script module>
+ let loaded, pending;
+ function loadBody() {
+@@ -98,21 +101,21 @@ function loadBody() {
+ import {excelFormat} from "../ported/${sheet}format.ts";
+ import {hostFileOf} from "../client-modules/${base}rpc.js";
+ import LoadingIndicator from "./LoadingIndicator.svelte";
+-let ${raw(fn.parameters[0].name)} = $props();
++${clickImport}let ${raw(fn.parameters[0].name)} = $props();
+ let format = $derived(${raw(variable(format, 'format').initializer)});
+ const cached = loaded;
+ const request = cached ? undefined : loadBody();
+ </script>
+ 
+-{#snippet loading()}${render(variable(loading, 'loading').initializer)}{/snippet}
++{#snippet loading()}${loadingHtml}{/snippet}
+ {#if cached}
+   {@const LoadedExcelBody = cached}
+-  ${render(body)}
++  ${bodyHtml}
+ {:else}
+   {#await request}
+     {@render loading()}
+   {:then LoadedExcelBody}
+-    ${render(body)}
++    ${bodyHtml}
+   {/await}
+ {/if}
+ `;
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/theme-views.mjs b/tools/theme-views.mjs
+index 705c22de..4a4ee142 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/theme-views.mjs
++++ b/tools/theme-views.mjs
+@@ -77,6 +77,7 @@ function component(name,tree) {
+   }
+   const script = popupBody({...fn,body:{statements}},{selectors:['useStore']});
+   const view = markup.render(ret.expression);
++  if (markup.helpers.has('primaryClick')) imports.push('import {primaryClick} from "../primitives/control-dom.js";');
+   return '<script>\n'+imports.join('\n')+'\n'+[...partImports,...local].join('\n')+'\nlet '+raw(fn.parameters[0].name)+' = $props();\n'
+     +script+'\n</script>\n'+snippets.join('\n')+'\n'+view+'\n';
+ }
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/tsx-projections-timed-buttons.mjs b/tools/tsx-projections-timed-buttons.mjs
+index 5897a882..55ba2a27 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/tsx-projections-timed-buttons.mjs
++++ b/tools/tsx-projections-timed-buttons.mjs
+@@ -28,7 +28,9 @@ function imported(tree,spec,name) {
+ 
+ // One click writes the scalar argument. Keep the actual promise handlers, the
+ // original failure path and the cleanup callback bound to its original timer.
+-export function timedFeedbackButton(tree,fn,{writer,translate='t',css,components={}}) {
++// controlDom: the import path of app/src/primitives/control-dom.js from the output (an emitted onClick calls its
++// primaryClick); the default fits an output directly under app/src/<folder>/.
++export function timedFeedbackButton(tree,fn,{writer,translate='t',css,components={},controlDom='../primitives/control-dom.js'}) {
+   const [param]=fn.parameters;
+   requireShape(fn.parameters.length===1&&ts.isObjectBindingPattern(param.name)&&param.name.elements.every(
+     e=>ts.isIdentifier(e.name)&&!e.initializer&&!e.dotDotDotToken&&!e.propertyName),'props');
+@@ -148,6 +150,7 @@ export function timedFeedbackButton(tree,fn,{writer,translate='t',css,components
+     const owner=components[name];requireShape(imported(tree,owner.spec,name),'icon owner');
+     lines.push('import {'+name+'} from '+JSON.stringify(owner.target)+';');
+   }
++  if(markup.helpers.has('primaryClick'))lines.push('import {primaryClick} from '+JSON.stringify(controlDom)+';');
+   lines.push('import css from '+JSON.stringify(css.target)+';','let '+raw(param.name)+' = $props();',popupBody(fn),'</script>',body);
+   return lines.join('\n')+'\n';
+ }
+@@ -212,7 +215,7 @@ export function firstPassTimedButtons(path,bytes,diagnostics,{sources,styles,res
+     const emitted=tree.statements.find(s=>ts.isFunctionDeclaration(s)&&identifier(s.name,fn.name.text));
+     try {
+       const code=timedFeedbackButton(tree,emitted,{writer:{name:'writeText',receiver:clipboard.name.text,argument:payload.name.text},
+-        translate:locale.name.text,css});
++        translate:locale.name.text,css,controlDom:posix.relative(dir,'app/src/primitives/control-dom.js')});
+       out.set(fn.name.text,{target:dir+fn.name.text+'.svelte',code});
+     } catch(e){if(!e.message.startsWith('Unsupported timed feedback button'))throw e;}
+   }
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/workspace-browser-views.mjs b/tools/workspace-browser-views.mjs
+index 7f0db532..dbf6cae8 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/workspace-browser-views.mjs
++++ b/tools/workspace-browser-views.mjs
+@@ -154,6 +154,7 @@ function outputComponent(tree, fnName, owner) {
+   if(/\bpopupRef\b/.test(text))named('popupRef','../primitives/popup-dom.svelte.js');
+   if(/\bcontrolRef\b/.test(text))named('controlRef','../primitives/control-dom.js');
+   if(/\bnativeControlProps\b/.test(text))named('nativeControlProps','../primitives/control-dom.js');
++  if(kit.helpers.has('primaryClick'))named('primaryClick','../primitives/control-dom.js');
+   if(/\bclsx\b/.test(text))component('clsx','clsx');
+   if(/\bcss\b/.test(text))component('css',originals+(isTree?'FileTree':'FilesBody')+'.module.css');
+   for(const [id,path] of [['ForwardSlot','../ForwardSlot.svelte'],['FactoryOutlet','../FactoryOutlet.svelte']]) if(text.includes('<'+id+' '))component(id,path);
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/trajectory-toolbar-source.mjs b/app/src/trajectory-toolbar/source.mjs
+index a304374f..0c4c6af8 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/trajectory-toolbar-source.mjs
++++ b/app/src/trajectory-toolbar/source.mjs
+@@ -79,7 +79,9 @@ export function trajectoryToolbarFiles(source) {
+   check(controls === 1 && [...markup.imports].join() === 'IconSearchOutlineRegular', 'control ownership');
+   const sourceProps = raw(component.parameters[0].name);
+   const svelte = '<script>\n  import {flushSync} from "svelte";\n  import {IconSearchOutlineRegular} from "' + icons +
+-    '";\n  import css from "' + css + '";\n  let ' + sourceProps + ' = $props();\n' +
++    '";\n  import css from "' + css + '";\n' +
++    (markup.helpers.has('primaryClick') || native.helpers.has('primaryClick') ? '  import {primaryClick} from "../primitives/control-dom.js";\n' : '') +
++    '  let ' + sourceProps + ' = $props();\n' +
+     '  function controlledInput(read, notify) {\n' +
+     '    function change(event) {\n      const field = event.currentTarget;\n      if (field.value === read()) return;\n' +
+     '      try { notify(event); } finally {\n        flushSync();\n        const current = read();\n        if (field.value !== current) field.value = current;\n      }\n' +
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/trajectory-cell-source.mjs b/app/src/trajectory-cell/source.mjs
+index f5d8e97f..4284729f 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim12/gen-before/trajectory-cell-source.mjs
++++ b/app/src/trajectory-cell/source.mjs
+@@ -86,7 +86,7 @@ export function trajectoryCellFiles(source) {
+   const view = '<script module>\nimport css from "' + css('TrajectoryCell') + '";\n' +
+     constants.join('\n') + '\n</script>\n<script>\n' +
+     'import {formatElapsedSeconds} from "' + linkedRecord + '";\n' +
+-    'import {controlRef} from "../primitives/control-dom.js";\nimport {cellAttributes} from "./attributes.js";\n' +
++    'import {controlRef' + (markup.helpers.has('primaryClick') ? ',primaryClick' : '') + '} from "../primitives/control-dom.js";\nimport {cellAttributes} from "./attributes.js";\n' +
+     script + '\n</script>\n' + rendered + '\n';
+   const formatExport = 'export {formatElapsedSeconds} from "' + linkedRecord + '";\n';
+   return new Map([
+@@ -129,7 +129,8 @@ export function trajectoryTokenRowsFiles(source) {
+   const markup = popupMarkup('TokenRows', {}, {nativeTags:new Set(['div','dt','dd'])});
+   const {script, rendered} = renderBody(fn,markup);
+   check(/selected\.cell\.kind === 'message' && \(\s*<TokenRows cell=\{selected\.cell\} t=\{t\}\s*\/>/.test(String(source)), 'token rows caller');
+-  const view = '<script>\nimport css from "' + css('TrajectoryTable') + '";\n' + script + '\n</script>\n' + rendered + '\n';
++  const view = '<script>\nimport css from "' + css('TrajectoryTable') + '";\n' +
++    (markup.helpers.has('primaryClick') ? 'import {primaryClick} from "../primitives/control-dom.js";\n' : '') + script + '\n</script>\n' + rendered + '\n';
+   const recordFields = ['input','cacheRead','cacheWrite','output','reasoning'];
+   const stylesheet = tree.statements.find(st => ts.isImportDeclaration(st) && st.moduleSpecifier.text === './TrajectoryTable.module.css');
+   check(stylesheet?.importClause?.name?.text === 'css', 'request usage stylesheet');

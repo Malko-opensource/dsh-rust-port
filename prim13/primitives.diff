@@ -1,0 +1,163 @@
+--- /Volumes/Backup/dsh-rust-port-checks/prim13/Input.svelte	2026-12-12 06:16:13
++++ app/src/primitives/Input.svelte	2026-12-12 06:27:06
+@@ -6,10 +6,14 @@
+ import clsx from 'clsx';
+ import css from "../ported/packages/client/ui-primitives/src/client/Input.module.css";
+ import { flushSync, untrack } from 'svelte';
+-import { afterClickHandlers, checkedTracker, controlAction, controlRef, nativeControlProps, reactChangeEvent, secondaryClick } from "./control-dom.js";
++import { afterClickHandlers, checkedTracker, controlAction, controlRef, nativeControlProps, reactChangeEvent, secondaryClick, valueTracker } from "./control-dom.js";
+ let { icon, className, ref, attach, element = $bindable(), onChange, onInput, ...rest } = $props();
+ // React onChange semantics. On a text-like input it fires on every edit (native input), with a React-shaped event
+-// whose type is 'change'. After the owner's handler, a controlled value it did not take is written back (number
++// whose type is 'change', and on a change event whose value React's value tracker has not seen (valueTracker: the last
++// value reported or written through the element, as with testing-library's fireEvent.change or some autofill), so an
++// edit and the change on blur report once. Known difference: an input event whose value the tracker has seen still
++// reports (React skips it), as ported consumers write the value through the element before dispatching input.
++// After the owner's handler, a controlled value it did not take is written back (number
+ // inputs compare loosely, so "1.0" stays while the value is 1) and the value attribute mirrors the control, as
+ // React's value-attribute syncing does. A checkbox/radio reports on click (React's ChangeEventPlugin), so a click
+ // whose default an onClick handler prevents still reports the toggled state; a controlled one then returns to
+@@ -22,9 +26,16 @@
+ function oninput(event) {
+   rest.oninput?.(event);
+   onInput?.(event);
+-  if (!textLike) return;
++  if (textLike) reportValue(event, true);
++}
++let valueChanged = () => true;
++function reportValue(event, edit) {
+   const input = event.currentTarget;
+-  onChange?.(reactChangeEvent(event));
++  if (!valueChanged() && !edit) return;
++  // As React's restoreStateIfNeeded, the controlled value returns even when the handler throws.
++  try { onChange?.(reactChangeEvent(event)); } finally { restoreValue(input); }
++}
++function restoreValue(input) {
+   if (rest.value === undefined) return;
+   flushSync();
+   const value = rest.value;
+@@ -35,6 +46,7 @@
+ function onchange(event) {
+   rest.onchange?.(event);
+   if (kind === 'file') onChange?.(reactChangeEvent(event));
++  else if (textLike) reportValue(event, false);
+ }
+ let checkedChanged = () => false;
+ function onclick(event) {
+@@ -46,9 +58,10 @@
+   const input = event.currentTarget;
+   const change = reactChangeEvent(event);
+   afterClickHandlers(event, () => {
+-    onChange?.(change);
+-    flushSync();
+-    restoreChecked(input);
++    try { onChange?.(change); } finally {
++      flushSync();
++      restoreChecked(input);
++    }
+   });
+ }
+ // React's restoreControlledState, from the props: the clicked control returns to its checked prop and name, and for a
+@@ -85,7 +98,9 @@
+     },
+     sync() { tracker.changed(); },
+   });
+-  return () => { controls.delete(input); tracker.release(); checkedChanged = () => false; };
++  const values = valueTracker(input);
++  valueChanged = values.changed;
++  return () => { controls.delete(input); tracker.release(); checkedChanged = () => false; values.release(); valueChanged = () => true; };
+ }
+ </script>
+ {#snippet controlContent(node)}{#if typeof node === "function"}{@render node()}{:else if Array.isArray(node)}{#each node as part}{@render controlContent(part)}{/each}{:else if typeof node === "string" || typeof node === "number" || typeof node === "bigint"}{node}{/if}{/snippet}
+--- /Volumes/Backup/dsh-rust-port-checks/prim13/control-dom.js	2026-12-12 06:16:13
++++ app/src/primitives/control-dom.js	2026-12-12 06:27:06
+@@ -54,7 +54,9 @@
+ // when the control is the event's target; Svelte runs a disabled element's delegated handler when it is the target,
+ // and its capture and mouseenter listeners always. Browsers dispatch mouse events other than click to disabled
+ // controls, and a script may dispatch any of them. Known difference: Svelte skips every delegated handler of a
+-// disabled ancestor of the target (a pointerdown on a disabled button's icon), which React runs.
++// disabled ancestor of the target (a pointerdown on a disabled button's icon), which React runs. Known difference:
++// the disabled state is read from the element, not React's committed disabled prop; they differ when a script sets
++// `disabled` on the element directly.
+ const disableable=new Set(['BUTTON','INPUT','SELECT','TEXTAREA']);
+ export function disabledControl(node) {
+   return node!=null && node.disabled===true && disableable.has(node.nodeName);
+@@ -136,6 +138,20 @@
+   };
+ }
+ 
++// React's value tracker for a text-like input: the value it last saw, including every value set through the element's
++// own value property (as React's tracker records its own writes); a change is a value read that differs from it.
++export function valueTracker(input) {
++  const property=Object.getOwnPropertyDescriptor(input.ownerDocument.defaultView.HTMLInputElement.prototype,'value');
++  let tracked=property.get.call(input);
++  Object.defineProperty(input,'value',{configurable:true,enumerable:true,
++    get(){return property.get.call(this);},
++    set(value){tracked=''+value;property.set.call(this,value);}});
++  return {
++    changed(){const now=property.get.call(input);if(now===tracked) return false;tracked=now;return true;},
++    release(){delete input.value;},
++  };
++}
++
+ // The click reports a checkbox owes React-style: React's root listener runs every onClick on the path, then onChange,
+ // then restores controlled inputs, all inside the native click dispatch.
+ const pendingClickReports=new WeakMap();
+@@ -153,7 +169,9 @@
+  * event.cancelBubble after each one (svelte 5 handle_event_propagation). The report runs at the read after the last
+  * handler: the one below the mount root, or the one that stopped propagation. A native (non-Svelte) listener that
+  * stops the click runs it from stopPropagation(); outside a delegated walk it runs at once.
+- * Known difference: native listeners above the Svelte mount root run before the report (React: after).
++ * Known differences: native listeners above the Svelte mount root run before the report (React: after), and a
++ * native listener on the path that reads event.cancelBubble during the walk can see the report run at that read,
++ * ahead of click handlers still to come (Checkbox's onChange before an outer onClick).
+  */
+ export function afterClickHandlers(event,report) {
+   const queued=pendingClickReports.get(event);
+--- /Volumes/Backup/dsh-rust-port-checks/prim13/popup-dom.before.js	2026-12-12 06:22:45
++++ app/src/primitives/popup-dom.svelte.js	2026-12-12 06:27:06
+@@ -83,7 +83,10 @@
+  * same event object is dispatched again, so a retained or reused event neither skips nor repeats its owners. A nested
+  * dispatch of the same type keeps the outer one's runner; the same event dispatched in another document drops the
+  * runner left in the first. release() (call it when the owner's portal goes away) drops the owner from runners whose
+- * dispatch is over and removes the listeners once no owner is left in them.
++ * dispatch is over and removes the listeners once no owner is left in them; during the owner's own dispatch it drops
++ * the runner if the event was already stopped below the document, and otherwise looks again after the dispatch.
++ * Known difference: the owner runs at the document, after native listeners on <body>; one of them that stops the
++ * event skips the owner, which React (listening at its root container, below <body>) has already run.
+  */
+ export function ownerBubble(handler) {
+   const listener=event=>{
+@@ -104,17 +107,28 @@
+     }
+     pending.queue.push({listener,handler});
+   };
++  const drop=(event,pending)=>{
++    const {queue}=pending;
++    for(let index=queue.length-1;index>=0;index--) if(queue[index].listener===listener) queue.splice(index,1);
++    if(queue.length===0) settleBubble(event);
++  };
+   listener.release=()=>{
+     for(const [event,pending] of [...pendingBubbles]) {
+-      if(event.eventPhase!==0) continue;
+-      const {queue}=pending;
+-      for(let index=queue.length-1;index>=0;index--) if(queue[index].listener===listener) queue.splice(index,1);
+-      if(queue.length===0) settleBubble(event);
++      if(pending.queue.every(entry=>entry.listener!==listener)) continue;
++      if(event.eventPhase===0) drop(event,pending);
++      // Released while its event is still being dispatched (the portal torn down by a listener on the way): React
++      // collected its listeners before dispatch, so the owner still runs if the event reaches the document. If it was
++      // stopped below the document already, the runner can never run; otherwise look again once the dispatch is over.
++      else if(event.cancelBubble && currentNode(event)!==pending.document) settleBubble(event);
++      else setTimeout(()=>{if(pendingBubbles.get(event)===pending && event.eventPhase===0) drop(event,pending);});
+     }
+   };
+   return listener;
+ }
+ const pendingBubbles=new Map();
++// The node the dispatch is at, past Svelte's currentTarget override during its delegated walk.
++const currentTargetOf=Object.getOwnPropertyDescriptor(Event.prototype,'currentTarget').get;
++function currentNode(event) {return currentTargetOf.call(event);}
+ const dispatchWatchers=new Map();
+ function settleBubble(event) {
+   const pending=pendingBubbles.get(event);

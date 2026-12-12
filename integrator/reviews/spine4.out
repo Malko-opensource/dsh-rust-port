@@ -1,0 +1,66 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the spine read-only: first the prior findings and the landed-ask account, then the current runtime against the original guarantees.
+
+The prior review left several partial fixes and four extra blockers. I'll check those against the current spine and the pinned original, then the ask-26 stream contract.
+
+The four previous extra blockers are fixed. Three earlier holes are still blocker-severity, and the JS abort race can still pin disposal. This was a read-only comparison with pinned `841f76d` and `pre-copyback3`. I did not re-run tests.
+
+### Previous items
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1. Shared teardown and writer lifetime | **PARTLY** | Two disposers still share one teardown (`agent_loop.rs:593-614`). Root shutdown still starts every non-owned disposer, then settles (`context.rs:530-548`). Persistence close calls `begin_close()` on every writer before joining (`live.rs:165-171`, `session_persistence_jsonl.rs:85-90`). An in-flight turn can resume against a closed session. Owned fibers are deferred (`context.rs:549-552`); ordinary child fibers are not, and `Fiber::dispose` does not walk children (`fiber.rs:307-318`). The original awaits `whenIdle` before `handle.close` (`agent.ts` teardown in `index.ts:512-532`). |
+| 2. Factory unload and announcement rollback | **PARTLY** | Unload now starts every teardown, then waits for admissions (`agent_loop.rs:1914-1932`). Dropping `create`/`resume` while a created listener is suspended still leaves `publication` true (`agent_loop.rs:1745-1772`); only `Admission` has a `Drop` (`agent_loop.rs:1627-1631`). Teardown waits on that flag (`agent_loop.rs:643-644`). `wake` does not see publication (`agent_loop.rs:484-510`), so a created listener's `followup` starts a driver immediately. The original holds maintenance for the whole announcement and only replays a wake afterward if the cause is not `disposed` (`index.ts:621-651`, `agent.ts:200-218`). |
+| 3. Cancellation and queued work | **PARTLY** | A live, non-aborted activity no longer latches (`agent_loop.rs:494-499`). `turn/end` still prefers shutdown: `StopSignals::cause` returns `Disposed` whenever shutdown is set, ahead of a parent or hook cause already stored (`agent_inbox_driver.rs:63-76`). The original abort reason is sticky (`agent.ts:188-197`, `384-397`). |
+| 4. Disposal versus active callbacks | **PARTLY** | Native pre-step is still awaited before `stop.check` (`agent_inbox_driver.rs:277-285`). The JS race is unchanged. `request` sends the hook only when polled (`js_host.rs:202-209`). `select!` is not `biased` (`js_host.rs:263-269`), so an already-fired signal can send `abort` before the hook. JS ignores an unknown id (`sdk-cli-js-host.mjs:160-161`), then installs a fresh controller (`sdk-cli-js-host.mjs:126-127`). A handler waiting on that signal holds `when_idle` and disposal. |
+| 5. Lost or reordered notifications | **PARTLY** | Queued notices still keep the snapshot taken in `sync`, and claim splices still publish before claims. Listener selection is still inside `sync`, after commit (`agent_loop.rs:194-207`, `264-265`). One snapshot covers the session event and the inbox notices (`agent_loop.rs:197-201`, `292-320`), so a `session/event` callback that removes an inbox listener still runs it. The original selects session listeners before commit and dispatches the insert after that callback returns. |
+| 6. Durable repair before resume | **FIXED** | `close_interrupted_turn` then `flush` still complete before adopt (`agent_loop.rs:1839-1846`, `buffer.rs:534-541`). A closed writer fails the barrier. Restored claims are pumped before `agent/created` (`agent_loop.rs:1748-1752`). |
+| 7. Same-thread publication re-entry | **PARTLY** | Native append, inject, followup, and steer still refuse re-entry. `cancel(keep_inbox=false)` returns in `refuse_reentry` before `abort_activity` (`agent_loop.rs:538-549`). The original aborts in `finally` when clear throws (`agent.ts:188-197`). Agentflow still mutates the session directly: steer hard-codes next-step and wakes (`interim_host.rs:294-300`), remove (`interim_host.rs:316-317`), prepend (`interim_host.rs:339-344`). |
+| 8. Retry preparation and replay policy | **FIXED** | Each attempt re-reads model info, tool definitions, and config inside the retry loop (`agent_loop.rs:899-937`). Replay reads `providers[].retryPolicy` and emits `Policy::to_json` (`llm_replay.rs:568-575`, `llm_retry.rs:125-142`), matching `ResolvedRetryPolicy` and `providerRetryPolicy` (`llm-replay/src/index.ts:859-865`). |
+| 9. Assistant stream assembly | **FIXED** | Success uses `assembled()` (`agent_loop.rs:1101-1128`). Open deltas assemble, max-tokens drops every `tool-call` block, and a mismatched replay envelope is dropped (`agent_loop.rs:1290-1340`), matching `assembler.ts:135-149`. `close_step` only sees tool calls on the message content (`session_fork.rs:70-85`), so a dropped call does not become an unanswered-tool error. |
+| 10. Extension acceptance | **FIXED** | The shared acceptance task still starts every callback and collects in registration order (`core.rs:244-268`). |
+| 11. JS unload | **PARTLY** | Unload is an acknowledged request and the Rust effect awaits it (`js_host.rs:333-343`, `sdk-cli-js-host.mjs:153-158`). Reactivation and unload share `plugin.releasing` (`sdk-cli-js-host.mjs:99-108`). A manual `effect` release still splices itself out and returns its promise untracked (`sdk-cli-js-host.mjs:65-71`), so a later `releasePlugin` does not wait for that cleanup. `JsHost::drop` still kills the child (`js_host.rs:303-308`). |
+| 12. Resumed interim permissions | **FIXED** | On resume, the created listener adopts the last `sandbox/mode` or `approval/policy` row before rendering (`permissions.rs:161-177`). |
+
+### Previous extra blockers
+
+| Finding | Verdict |
+|---|---|
+| Factory unload deadlock across agents | **FIXED.** `start_teardowns` spawns every agent before waiting for admissions (`agent_loop.rs:1901-1923`). `dispose_all` does the same (`agent_loop.rs:1883-1891`). |
+| Idle visible before the driver finishes | **FIXED.** `settling` is set before `agent/status` idle; `when_idle`'s watch flips only after that callback, and only when the driver is not restarting (`agent_loop.rs:743-777`, `573-585`). A wake during that callback sets `deferred_wake` (`agent_loop.rs:490-492`). A latched restart emits idle, then running. |
+| Cross-service dispose | **FIXED.** `dispose_agent` rejects a weak owner that is not this service (`agent_loop.rs:1872-1878`). |
+| MCP cleanup waiting on itself | **FIXED.** Instance dispose settles that fiber only (`mcp/client/mod.rs:268-272`), not the root cleanup list that holds the registration disposer. |
+
+### Ask 26
+
+`SessionPersistence.live` is the service's `Arc<LiveSqliteSessions>` (`session_persistence_jsonl.rs:18-23`, created at `76-77`). Create and open go through it. Spine agents are not registered with `LiveAgents` (no such use in `agent_loop.rs`).
+
+`agent/assistant-stream` is `Fn(&AgentRef, &Value)` (`registries/agents.rs:170-174`). Frames match `AssistantStreamFrame`: start `{type, attemptId, revision, turn, step}`, chunk `{type, attemptId, revision, index, time, chunk}` with the same timestamp passed into the accumulator, end after the append with `committed` or `abandoned` (`agent_loop.rs:349-429`). Revision and attempt ids are per-agent and start at 1. Order on one driver is start, chunks, end. That matches `assistant-stream.ts:50-97`.
+
+### Findings
+
+**BLOCKER — Dropping create or resume during `agent/created` deadlocks teardown.** `publication` is cleared only on the success and error paths of `publish` (`agent_loop.rs:1763-1772`). Dropping the future at the listener await skips both, while `Admission` still drops and the agent is already in the registry (`agent_loop.rs:1735`). `run_teardown` waits until the flag is false (`agent_loop.rs:643-644`). Unload, which already started that teardown, never finishes. The original `finally` always resolves publication (`index.ts:649-651`).
+
+**BLOCKER — A wake during `agent/created` starts a turn.** There is no maintenance phase. `followup` during a created listener calls `wake`, which spawns `drive` (`agent_loop.rs:472-510`). A later listener can still reject creation. The failure path cancels with `keep_inbox` (`agent_loop.rs:1763-1768`), but the driver may already have claimed the input and appended `turn/start`. The original latches that wake until maintenance ends, and a `disposed` cause does not replay it (`agent.ts:231-240`, `214-218`).
+
+**BLOCKER — Root shutdown closes writers under a live turn.** `dispose_all` runs the agent-loop unload and the persistence close together, then waits (`context.rs:541-548`). `LiveSqliteSessions::close` sets `closing` and `begin_close` on every writer before awaiting them (`live.rs:165-171`). The driver's flush and `turn/end` can then observe a closed handle (`agent_loop.rs:740-742`, `agent_inbox_driver.rs:117-131`). The original agent teardown reaches `handle.close` only after `whenIdle` (`index.ts:512-532`).
+
+**BLOCKER — JS hook abort can be lost, and disposal waits forever.** If the Rust signal is already fired, `select!` can take the abort arm before `request` is polled (`js_host.rs:259-269`). The abort line is written first; the hook line is written when `request.await` then polls `request` (`js_host.rs:202-209`). The child drops the early abort (`sdk-cli-js-host.mjs:160-161`) and arms a new controller (`sdk-cli-js-host.mjs:126-127`). A handler blocked on `signal` never resumes, so `when_idle` and unload do not finish.
+
+**SHOULD-FIX — `turn/end` replaces an earlier parent or hook cause with `disposed` once shutdown is set** (`agent_inbox_driver.rs:63-66`). `cancel_cause()` still returns the first cause (`agent_loop.rs:556-568`).
+
+**SHOULD-FIX — Commit-to-snapshot gap and the shared inbox snapshot remain** (`agent_loop.rs:194-207`, `292-320`). A listener removed after append and before `pump` misses that row. A session callback that removes an inbox listener still invokes it.
+
+**SHOULD-FIX — Agentflow steer, remove, and prepend skip the re-entry guard, and steer always uses next-step** (`interim_host.rs:294-344`). Reentrant `cancel` without `keep_inbox` returns before abort (`agent_loop.rs:538-541`).
+
+**SHOULD-FIX — An already-aborted step still emits `start` and settles an attempt.** `start_frames` runs before the abort `select` (`agent_loop.rs:997-1006`). The original does not call `start()` when `throwIfAborted` fires first, and `started === false` skips settlement (`agent.ts:470-481`).
+
+**SHOULD-FIX — A manual JS `effect` release is not part of the shared `releasing` promise** (`sdk-cli-js-host.mjs:65-71`, `99-107`).
+
+**NIT — Replay policy failures are prefixed `llm-deepseek:` and then wrapped as `llm-replay:`** (`llm_retry.rs:63`, `llm_replay.rs:573`). The resolved object shape matches.
+
+The new tests cover concurrent teardown, cross-agent unload, foreign dispose, the idle/running latch sequence, assembler filtering, and one happy-path frame list (`agent_loop.rs:2228-2583`, `2110-2147`). They do not drop a create future, wake from inside the idle callback, fire the JS abort before the hook is polled, or shut the root down over an open writer.
+
+integrate after blockers
+EXIT 0

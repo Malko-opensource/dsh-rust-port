@@ -1,0 +1,53 @@
+6:36:19 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+stderr | tools/ui-test/experimental/client-ui-shortcuts-editor.test.js > editor.client.spec.tsx > records on release, keeps the draft on write failure, and updates all key labels after retry
+Shortcut configuration subscriber failed: Svelte error: state_descriptors_fixed
+Property descriptors defined on `$state` objects must contain `value` and always be `enumerable`, `configurable` and `writable`.
+https://svelte.dev/e/state_descriptors_fixed
+    at Module.state_descriptors_fixed (/Volumes/Backup/dsh-rust-port/node_modules/svelte/src/internal/client/errors.js:521:17)
+    at Object.defineProperty (/Volumes/Backup/dsh-rust-port/node_modules/svelte/src/internal/client/proxy.js:182:7)
+    at Object.freeze (<anonymous>)
+    at freeze (file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/immer@10.2.0/node_modules/immer/dist/immer.mjs:180:10)
+    at file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/immer@10.2.0/node_modules/immer/dist/immer.mjs:182:43
+    at Array.forEach (<anonymous>)
+    at freeze (file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/immer@10.2.0/node_modules/immer/dist/immer.mjs:182:24)
+    at file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/immer@10.2.0/node_modules/immer/dist/immer.mjs:182:43
+    at Array.forEach (<anonymous>)
+    at freeze (file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/immer@10.2.0/node_modules/immer/dist/immer.mjs:182:24)
+
+ ❯ tools/ui-test/experimental/client-ui-shortcuts-editor.test.js (75 tests | 1 failed) 848ms
+   ❯ editor.client.spec.tsx (74)
+     × records on release, keeps the draft on write failure, and updates all key labels after retry 30ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-shortcuts-editor.test.js > editor.client.spec.tsx > records on release, keeps the draft on write failure, and updates all key labels after retry
+AssertionError: expected [ '⌘', 'B' ] to deeply equal [ '⌘', 'J' ]
+
+- Expected
++ Received
+
+  [
+    "⌘",
+-   "J",
++   "B",
+  ]
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/client/ui-shortcuts/tests/editor.client.spec.tsx:198:53
+    196|   fireEvent.click(screen.getByRole('button', { name: en['retry-save'] …
+    197|   await waitFor(() => { expect(f.onSaved).toHaveBeenCalledOnce() })
+    198|   expect(f.registry.catalog.getSnapshot()[0]?.keys).toEqual(['⌘', 'J'])
+       |                                                     ^
+    199|   f.view.unmount(); expect(f.recording).toHaveBeenLastCalledWith(false)
+    200| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 74 passed (75)
+   Start at  06:36:19
+   Duration  3.80s (import 32%, transform 26%, tests 25%, environment 17%)
+

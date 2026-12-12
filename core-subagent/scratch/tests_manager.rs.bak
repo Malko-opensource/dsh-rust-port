@@ -1,0 +1,798 @@
+//! Manager, service and tool behaviour over an in-memory host.
+//! Expected strings are the original's (manager.ts, index.ts, the
+//! tool packages) and the captured SDK catalog.
+use super::activation::Delivery;
+use super::error::{Failure, SubagentErrorCode};
+use super::interim_host::*;
+use super::manager::{ActivationSpec, Authority, ContinuableCreateSpec, Prepare, SubagentManager};
+use super::providers::{ForkInProcessProvider, SpawnInProcessProvider};
+use super::service::{Config, SubagentProvider, SubagentRuntime};
+use super::structured::STRUCTURED_OUTPUT_TOOL;
+use super::tool_control::identity_text;
+use super::tool_subagent::{guidance_text, ToolSubagentConfig};
+use super::types::{AgentOptions, ModelSelection, StopReason};
+use crate::plugin_host::registries::{never, Signal};
+use crate::plugin_host::BoxFuture;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use tokio::sync::watch;
+
+// ---- the fake agent ----
+
+struct FakeAgent {
+    id: String,
+    header: Value,
+    events: Mutex<Vec<Arc<Value>>>,
+    idle: watch::Sender<bool>,
+    inbox: Mutex<Vec<Value>>,
+    listeners: Mutex<Vec<(AgentEvent, AgentListener)>>,
+    /// Reply text of each turn; `None` leaves input unclaimed.
+    reply: Mutex<Option<String>>,
+    turns: Mutex<u64>,
+    received: Mutex<Vec<Value>>,
+    me: std::sync::Weak<FakeAgent>,
+}
+
+impl FakeAgent {
+    fn new(id: &str, header: Value, reply: Option<&str>) -> Arc<Self> {
+        let mut header = header;
+        header["id"] = id.into();
+        header["createdAt"] = 1.into();
+        Arc::new_cyclic(|me| Self {
+            id: id.into(),
+            header,
+            events: Mutex::default(),
+            idle: watch::channel(true).0,
+            inbox: Mutex::default(),
+            listeners: Mutex::default(),
+            reply: Mutex::new(reply.map(str::to_owned)),
+            turns: Mutex::new(0),
+            received: Mutex::default(),
+            me: me.clone(),
+        })
+    }
+
+    fn fire(&self, kind: AgentEvent, event: Option<&Value>) {
+        let listeners: Vec<AgentListener> =
+            self.listeners.lock().unwrap().iter().filter(|(k, _)| *k == kind).map(|(_, l)| l.clone()).collect();
+        for listener in listeners {
+            listener(event);
+        }
+    }
+
+    fn run_turn(self: Arc<Self>) {
+        let Some(reply) = self.reply.lock().unwrap().clone() else { return };
+        self.idle.send_replace(false);
+        tokio::spawn(async move {
+            tokio::task::yield_now().await;
+            let claimed: Vec<Value> = std::mem::take(&mut *self.inbox.lock().unwrap());
+            self.received.lock().unwrap().extend(claimed);
+            self.fire(AgentEvent::InboxClaimed, None);
+            let turn = {
+                let mut turns = self.turns.lock().unwrap();
+                *turns += 1;
+                *turns
+            };
+            self.append("turn/start", json!({ "turn": turn })).unwrap();
+            self.append("step/start", json!({ "turn": turn })).unwrap();
+            self.append(
+                "assistant/message",
+                json!({ "message": { "role": "assistant", "content": [{ "type": "text", "text": reply }] } }),
+            )
+            .unwrap();
+            self.append("turn/end", json!({ "turn": turn, "reason": { "kind": "completed" } })).unwrap();
+            self.idle.send_replace(true);
+        });
+    }
+}
+
+impl HostAgent for FakeAgent {
+    fn id(&self) -> String {
+        self.id.clone()
+    }
+    fn header(&self) -> Value {
+        self.header.clone()
+    }
+    fn seq(&self) -> u64 {
+        self.events.lock().unwrap().len() as u64
+    }
+    fn inherited_event_count(&self) -> u64 {
+        0
+    }
+    fn snapshot_events(&self) -> Vec<Arc<Value>> {
+        self.events.lock().unwrap().clone()
+    }
+    fn append(&self, kind: &str, data: Value) -> Result<u64, Failure> {
+        let event = {
+            let mut events = self.events.lock().unwrap();
+            let seq = events.len() as u64;
+            let event = Arc::new(json!({ "seq": seq, "type": kind, "data": data }));
+            events.push(event.clone());
+            event
+        };
+        self.fire(AgentEvent::SessionEvent, Some(&event));
+        Ok(event["seq"].as_u64().unwrap())
+    }
+    fn is_idle(&self) -> bool {
+        *self.idle.borrow()
+    }
+    fn when_idle(&self) -> BoxFuture<'static, ()> {
+        let mut idle = self.idle.subscribe();
+        Box::pin(async move {
+            let _ = idle.wait_for(|idle| *idle).await;
+        })
+    }
+    fn followup(&self, message: Value) -> Result<(), Failure> {
+        self.inbox.lock().unwrap().push(message);
+        self.fire(AgentEvent::InboxInserted, None);
+        if self.is_idle() {
+            self.me.upgrade().unwrap().run_turn();
+        }
+        Ok(())
+    }
+    fn steer(&self, message: Value) -> Result<(), Failure> {
+        self.followup(message)
+    }
+    fn inject(&self, message: Value) -> Result<(), Failure> {
+        self.received.lock().unwrap().push(message);
+        Ok(())
+    }
+    fn cancel(&self, _kind: CancelKind, _keep_inbox: bool) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn inbox_pending(&self) -> usize {
+        self.inbox.lock().unwrap().len()
+    }
+    fn run_maintenance(&self, task: MaintenanceTask) -> Result<BoxFuture<'static, Result<(), Failure>>, Failure> {
+        Ok(task())
+    }
+    fn options(&self) -> AgentOptions {
+        AgentOptions { provider: Some("p".into()), model: Some("m".into()), ..AgentOptions::default() }
+    }
+    fn model_current(&self) -> Option<ModelSelection> {
+        Some(ModelSelection { provider: "p".into(), model: "m".into(), reasoning_effort: None })
+    }
+    fn model_select(&self, _selection: &ModelSelection) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn flush(&self) -> BoxFuture<'static, Result<bool, Failure>> {
+        Box::pin(async { Ok(true) })
+    }
+    fn is_active(&self) -> bool {
+        true
+    }
+    fn on(&self, event: AgentEvent, listener: AgentListener) -> Result<(), Failure> {
+        self.listeners.lock().unwrap().push((event, listener));
+        Ok(())
+    }
+    fn policy_facts(&self) -> PolicyFacts {
+        PolicyFacts::default()
+    }
+    fn next_step_ids(&self) -> Result<Vec<String>, Failure> {
+        Ok(self.inbox.lock().unwrap().iter().filter_map(|message| message["id"].as_str().map(str::to_owned)).collect())
+    }
+}
+
+// ---- the fake child scope ----
+
+#[derive(Default)]
+struct FakeScope {
+    tools: Mutex<Vec<ScopedTool>>,
+    guards: Mutex<Vec<Arc<dyn Fn(&ToolExec) -> Option<String> + Send + Sync>>>,
+    results: Mutex<Vec<Arc<dyn Fn(&ToolExec, bool) + Send + Sync>>>,
+    sections: Mutex<Vec<(String, String)>>,
+}
+
+impl ChildScope for FakeScope {
+    fn register_tool(&self, tool: ScopedTool) -> Result<(), Failure> {
+        self.tools.lock().unwrap().push(tool);
+        Ok(())
+    }
+    fn guard(&self, guard: Arc<dyn Fn(&ToolExec) -> Option<String> + Send + Sync>) -> Result<(), Failure> {
+        self.guards.lock().unwrap().push(guard);
+        Ok(())
+    }
+    fn on_tool_result(&self, listener: Arc<dyn Fn(&ToolExec, bool) + Send + Sync>) -> Result<(), Failure> {
+        self.results.lock().unwrap().push(listener);
+        Ok(())
+    }
+    fn restrict(&self, _restriction: ToolRestriction) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn section(&self, name: &str, _order: &str, text: &str) -> Result<(), Failure> {
+        self.sections.lock().unwrap().push((name.into(), text.into()));
+        Ok(())
+    }
+    fn context(&self, name: &str, _order: &str, text: &str) -> Result<(), Failure> {
+        self.sections.lock().unwrap().push((name.into(), text.into()));
+        Ok(())
+    }
+    fn has_working_directory(&self) -> bool {
+        true
+    }
+    fn set_working_directory(&self, _cwd: &str, _signal: Signal) -> BoxFuture<'static, Result<(), Failure>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn has_agent_presets(&self) -> bool {
+        false
+    }
+    fn mount_preset(&self, _preset: &str) -> BoxFuture<'static, Result<(), Failure>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn compose_from(&self, _parent: &AgentRc) -> Result<(), Failure> {
+        Ok(())
+    }
+}
+
+// ---- the fake host ----
+
+#[derive(Default)]
+struct FakeHost {
+    agents: Arc<Mutex<HashMap<String, AgentRc>>>,
+    fakes: Mutex<HashMap<String, Arc<FakeAgent>>>,
+    scopes: Mutex<HashMap<String, Arc<FakeScope>>>,
+    lifecycle: Mutex<Vec<(String, Value)>>,
+    warnings: Mutex<Vec<String>>,
+    child_reply: Mutex<Option<String>>,
+    no_llm: std::sync::atomic::AtomicBool,
+}
+
+impl FakeHost {
+    fn add_root(&self, id: &str) -> AgentRc {
+        let agent = FakeAgent::new(id, json!({ "cwd": "/work" }), None);
+        self.fakes.lock().unwrap().insert(id.into(), agent.clone());
+        let rc: AgentRc = agent;
+        self.agents.lock().unwrap().insert(id.into(), rc.clone());
+        rc
+    }
+    fn fake(&self, id: &str) -> Arc<FakeAgent> {
+        self.fakes.lock().unwrap()[id].clone()
+    }
+}
+
+impl SubagentHost for FakeHost {
+    fn agent(&self, id: &str) -> Option<AgentRc> {
+        self.agents.lock().unwrap().get(id).cloned()
+    }
+    fn agents(&self) -> Vec<AgentRc> {
+        self.agents.lock().unwrap().values().cloned().collect()
+    }
+    fn session_open(&self, id: &str) -> bool {
+        self.agents.lock().unwrap().contains_key(id)
+    }
+    fn has_sessions(&self) -> bool {
+        true
+    }
+    fn create_agent(&self, options: CreateChild) -> BoxFuture<'static, Result<OwnedChild, Failure>> {
+        let reply = self.child_reply.lock().unwrap().clone();
+        let agent = FakeAgent::new(&options.session_id, options.meta.clone(), reply.as_deref());
+        let scope = Arc::new(FakeScope::default());
+        self.fakes.lock().unwrap().insert(options.session_id.clone(), agent.clone());
+        self.scopes.lock().unwrap().insert(options.session_id.clone(), scope.clone());
+        let rc: AgentRc = agent;
+        self.agents.lock().unwrap().insert(options.session_id.clone(), rc.clone());
+        let agents = self.agents.clone();
+        let id = options.session_id.clone();
+        Box::pin(async move {
+            (options.setup)(scope, rc.clone()).await?;
+            Ok(OwnedChild {
+                agent: rc,
+                dispose: Arc::new(move || {
+                    agents.lock().unwrap().remove(&id);
+                    Box::pin(async { Ok(()) })
+                }),
+            })
+        })
+    }
+    fn resume_agent(&self, _options: ResumeChild) -> BoxFuture<'static, Result<OwnedChild, Failure>> {
+        Box::pin(async { Err(Failure::Other("no resume".into())) })
+    }
+    fn on_agent_disposed(&self, _listener: Arc<dyn Fn(&AgentRc) + Send + Sync>) {}
+    fn has_persistence(&self) -> bool {
+        true
+    }
+    fn stat(&self, _id: &str, _signal: Signal) -> BoxFuture<'static, Result<Option<Value>, Failure>> {
+        Box::pin(async { Ok(None) })
+    }
+    fn read_event(&self, _id: &str, _seq: u64) -> BoxFuture<'static, Result<(Value, Option<Value>), Failure>> {
+        Box::pin(async { Err(Failure::Other("no log".into())) })
+    }
+    fn has_session_query(&self) -> bool {
+        false
+    }
+    fn observe_session(&self, _id: &str, _signal: Signal) -> BoxFuture<'static, Result<Observation, QueryFailure>> {
+        Box::pin(async { Err(QueryFailure { code: None, message: "none".into() }) })
+    }
+    fn has_llm(&self) -> bool {
+        false
+    }
+    fn resolve_call_config(&self, _s: &ModelSelection, _signal: Signal) -> BoxFuture<'static, Result<(), Failure>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn resolve_model_info(&self, _p: &str, _m: &str, _signal: Signal) -> BoxFuture<'static, Result<ModelFacts, Failure>> {
+        Box::pin(async { Ok(ModelFacts::default()) })
+    }
+    fn is_model_in_catalog(&self, _p: &str, _m: &str) -> BoxFuture<'static, Result<bool, Failure>> {
+        Box::pin(async { Ok(true) })
+    }
+    fn ensure_working_directory(&self, _agent: &AgentRc, _signal: Signal) -> BoxFuture<'static, Result<String, Failure>> {
+        Box::pin(async { Ok("/work".to_owned()) })
+    }
+    fn llm_catalog(&self) -> Option<Arc<dyn super::tool_list_models::LlmCatalog>> {
+        if self.no_llm.load(std::sync::atomic::Ordering::Relaxed) {
+            return None;
+        }
+        Some(Arc::new(FakeCatalog))
+    }
+    fn emit_lifecycle(&self, event: LifecycleEvent, _root: &AgentRc) {
+        let entry = match event {
+            LifecycleEvent::Start(info) => ("start".to_owned(), info),
+            LifecycleEvent::End(info) => ("end".to_owned(), info),
+        };
+        self.lifecycle.lock().unwrap().push(entry);
+    }
+    fn warn(&self, message: &str) {
+        self.warnings.lock().unwrap().push(message.into());
+    }
+}
+
+// ---- helpers ----
+
+fn prepare() -> Prepare {
+    Arc::new(|_request| Box::pin(async { Ok(ContinuableCreateSpec::default()) }))
+}
+
+fn spec(parent: &AgentRc, name: Option<&str>) -> ActivationSpec {
+    ActivationSpec {
+        provider: "spawn".into(),
+        label: "review the diff".into(),
+        name: name.map(str::to_owned),
+        child_id: None,
+        signal: never(),
+        delivery: Delivery::Parent,
+        cwd: None,
+        agent_preset: None,
+        prompt: vec![json!({ "type": "text", "text": "check it" })],
+        parent: parent.clone(),
+        agent_options: None,
+        output_schema: None,
+        max_depth: Some(1),
+    }
+}
+
+fn setup(limit: u64, reply: Option<&str>) -> (Arc<FakeHost>, Arc<SubagentManager>, AgentRc) {
+    let host = Arc::new(FakeHost::default());
+    *host.child_reply.lock().unwrap() = reply.map(str::to_owned);
+    let root = host.add_root("root-1");
+    let manager = SubagentManager::new(host.clone(), Arc::new(move || limit));
+    (host, manager, root)
+}
+
+fn code(error: &Failure) -> Option<SubagentErrorCode> {
+    error.subagent_code()
+}
+
+async fn settle<T>(future: impl std::future::Future<Output = T>) -> T {
+    tokio::time::timeout(std::time::Duration::from_secs(5), future).await.expect("settled in time")
+}
+
+fn texts(message: &Value) -> String {
+    message["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|block| block["text"].as_str())
+        .collect::<Vec<_>>()
+        .join("|")
+}
+
+// ---- tests ----
+
+#[tokio::test]
+async fn local_child_runs_settles_and_notifies_its_parent() {
+    let (host, manager, root) = setup(8, Some("all good"));
+    let receipt = settle(manager.start_local(spec(&root, None), prepare())).await.unwrap();
+    assert_eq!(receipt.name, "agent-1");
+    assert!(receipt.message_id.is_some());
+    let result = settle(receipt.result.wait()).await.unwrap();
+    assert_eq!(result.stop_reason, StopReason::Completed);
+    assert_eq!(result.output, vec![json!({ "type": "text", "text": "all good" })]);
+    // The parent's catalog records the child under its name.
+    let catalog: Vec<Value> = root
+        .snapshot_events()
+        .iter()
+        .filter(|event| event["type"] == "subagent/catalog")
+        .map(|event| event["data"].clone())
+        .collect();
+    assert_eq!(catalog.len(), 1);
+    assert_eq!(catalog[0]["name"], "agent-1");
+    assert_eq!(catalog[0]["mode"], "continuable");
+    assert_eq!(catalog[0]["label"], "review the diff");
+    // Settlement reached the idle parent as queued input.
+    settle(async {
+        while host.fake("root-1").received.lock().unwrap().is_empty() && host.fake("root-1").inbox_pending() == 0 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await;
+    let lifecycle = host.lifecycle.lock().unwrap().clone();
+    assert_eq!(lifecycle.iter().map(|(kind, _)| kind.as_str()).collect::<Vec<_>>(), ["start", "end"]);
+    assert_eq!(lifecycle[1].1["stopReason"], "completed");
+    assert_eq!(lifecycle[0].1["parentSessionId"], "root-1");
+    assert_eq!(lifecycle[0].1["local"], true);
+    assert_eq!(manager.capacity_of(&root).unwrap().running, 0);
+    // The child got its task with the result-delivery guidance appended.
+    let child = host.fake(&receipt.child_id);
+    let task = texts(&child.received.lock().unwrap()[0]);
+    assert!(task.starts_with("Agent lead sent a message: |check it|"), "{task}");
+}
+
+#[tokio::test]
+async fn capacity_is_shared_per_tree() {
+    let (_host, manager, root) = setup(1, None);
+    let first = settle(manager.start_local(spec(&root, None), prepare())).await.unwrap();
+    assert_eq!(manager.capacity_of(&root).unwrap().running, 1);
+    let error = settle(manager.start_local(spec(&root, None), prepare())).await.err().unwrap();
+    assert_eq!(code(&error), Some(SubagentErrorCode::ActivationLimitReached));
+    settle((first.dispose)()).await.unwrap();
+    assert_eq!(manager.capacity_of(&root).unwrap().running, 0);
+}
+
+#[tokio::test]
+async fn sibling_names_are_unique() {
+    let (_host, manager, root) = setup(8, None);
+    settle(manager.start_local(spec(&root, Some("rev")), prepare())).await.unwrap();
+    let error = settle(manager.start_local(spec(&root, Some("rev")), prepare())).await.err().unwrap();
+    assert_eq!(code(&error), Some(SubagentErrorCode::DuplicateAgentName));
+    let second = settle(manager.start_local(spec(&root, None), prepare())).await.unwrap();
+    assert_eq!(second.name, "agent-1");
+}
+
+#[tokio::test]
+async fn tree_access_requires_the_exact_live_caller() {
+    let (_host, manager, _root) = setup(8, None);
+    let stranger: AgentRc = FakeAgent::new("stranger", json!({}), None);
+    let error = manager.root_of(&stranger).err().unwrap();
+    assert_eq!(code(&error), Some(SubagentErrorCode::Unauthorized));
+    assert_eq!(error.message(), "subagent tree access requires the exact live caller");
+}
+
+#[tokio::test]
+async fn names_and_identity_text() {
+    let (host, manager, root) = setup(8, None);
+    let receipt = settle(manager.start_local(spec(&root, Some("reviewer")), prepare())).await.unwrap();
+    assert_eq!(receipt.name, "reviewer");
+    let child: AgentRc = host.fake(&receipt.child_id);
+    let names = manager.names_of(&child).unwrap();
+    assert_eq!(names.self_name, "reviewer");
+    assert_eq!(names.parent.as_deref(), Some("lead"));
+    let root_names = manager.names_of(&root).unwrap();
+    assert_eq!(root_names.self_name, "lead");
+    assert_eq!(root_names.parent, None);
+}
+
+#[tokio::test]
+async fn messaging_and_interrupt_authority() {
+    let (host, manager, root) = setup(8, None);
+    let a = settle(manager.start_local(spec(&root, Some("a")), prepare())).await.unwrap();
+    let b = settle(manager.start_local(spec(&root, Some("b")), prepare())).await.unwrap();
+    let a_agent: AgentRc = host.fake(&a.child_id);
+    let error = settle(manager.send_message(&a_agent, &a.child_id, vec![], never())).await.err().unwrap();
+    assert_eq!(error.message(), "send_message requires another agent in the subagent tree");
+    let error = manager.interrupt(&b.child_id, &Authority::Ancestor(a_agent.clone())).err().unwrap();
+    assert_eq!(
+        error.message(),
+        format!("subagent \"{}\" is not a live descendant of agent \"{}\"", b.child_id, a.child_id)
+    );
+    let error = manager.interrupt(&a.child_id, &Authority::Ancestor(a_agent.clone())).err().unwrap();
+    assert_eq!(error.message(), format!("agent \"{}\" cannot interrupt itself", a.child_id));
+    manager.interrupt(&b.child_id, &Authority::Ancestor(root.clone())).unwrap();
+    // A sibling message reaches b as an agent-authored user message.
+    settle(manager.send_message(&a_agent, &b.child_id, vec![json!({ "type": "text", "text": "hi" })], never()))
+        .await
+        .unwrap();
+    let inbox = host.fake(&b.child_id).inbox.lock().unwrap().clone();
+    assert_eq!(inbox.len(), 2);
+    assert_eq!(texts(&inbox[1]), "Agent a sent a message: |hi");
+}
+
+#[tokio::test]
+async fn draining_refuses_new_work() {
+    let (_host, manager, root) = setup(8, None);
+    settle(manager.start_local(spec(&root, None), prepare())).await.unwrap();
+    settle(manager.drain()).await.unwrap();
+    let error = settle(manager.start_local(spec(&root, None), prepare())).await.err().unwrap();
+    assert_eq!(code(&error), Some(SubagentErrorCode::Draining));
+    assert_eq!(error.message(), "subagents are draining; the operation was not admitted");
+}
+
+#[tokio::test]
+async fn structured_output_is_captured() {
+    let (host, manager, root) = setup(8, None);
+    let mut request = spec(&root, None);
+    request.output_schema = Some(json!({
+        "type": "object",
+        "properties": { "verdict": { "type": "string" } },
+        "required": ["verdict"],
+        "additionalProperties": false,
+    }));
+    let receipt = settle(manager.start_local(request, prepare())).await.unwrap();
+    let scope = host.scopes.lock().unwrap()[&receipt.child_id].clone();
+    let tool = scope.tools.lock().unwrap().iter().find(|tool| tool.name == STRUCTURED_OUTPUT_TOOL).cloned().unwrap();
+    let concluded = Arc::new(Mutex::new(false));
+    let flag = concluded.clone();
+    let exec = ToolExec {
+        token: 7,
+        parent: None,
+        name: STRUCTURED_OUTPUT_TOOL.into(),
+        conclude_turn: Arc::new(move || *flag.lock().unwrap() = true),
+    };
+    // Input is still queued: the submission is refused.
+    let error = (tool.execute)(json!({ "verdict": "ok" }), &exec).err().unwrap();
+    assert_eq!(error.message(), "Process pending messages before submitting structured output.");
+    host.fake(&receipt.child_id).inbox.lock().unwrap().clear();
+    let error = (tool.execute)(json!({ "verdict": 1 }), &exec).err().unwrap();
+    assert!(matches!(error, Failure::ToolArgs(_)));
+    assert_eq!((tool.execute)(json!({ "verdict": "ok" }), &exec).unwrap(), json!({ "recorded": true }));
+    assert!(*concluded.lock().unwrap());
+    for listener in scope.results.lock().unwrap().iter() {
+        listener(&exec, false);
+    }
+    let guard = scope.guards.lock().unwrap()[0].clone();
+    let other = ToolExec { name: "bash".into(), ..exec.clone() };
+    assert_eq!(
+        guard(&other).as_deref(),
+        Some("structured output already recorded: the run is complete, so `bash` is not executed")
+    );
+    // The turn ends; the epoch settles with the structured value.
+    let child = host.fake(&receipt.child_id);
+    child.append("turn/start", json!({ "turn": 1 })).unwrap();
+    child.append("step/start", json!({ "turn": 1 })).unwrap();
+    child.append("turn/end", json!({ "turn": 1, "reason": { "kind": "completed" } })).unwrap();
+    child.fire(AgentEvent::InboxClaimed, None);
+    let result = settle(receipt.result.wait()).await.unwrap();
+    assert_eq!(result.structured, Some(json!({ "verdict": "ok" })));
+    assert_eq!(result.stop_reason, StopReason::Completed);
+}
+
+// ---- service ----
+
+fn context() -> crate::plugin_host::Context {
+    crate::plugin_host::Root::new(crate::plugin_host::RootFacts {
+        home: std::env::temp_dir(),
+        cwd: "/work".into(),
+        env: HashMap::new(),
+        platform: "darwin",
+        resolve_package: Box::new(|_| None),
+    })
+}
+
+#[test]
+fn provider_registration_rolls_back_when_provider_added_throws() {
+    use super::lifecycle::{ProviderAdded, ProviderRemoved};
+    let ctx = context();
+    let host = Arc::new(FakeHost::default());
+    let runtime = SubagentRuntime::new(ctx.clone(), Config::parse(&json!({})).unwrap(), host);
+    let removed = Arc::new(Mutex::new(Vec::<String>::new()));
+    let seen = removed.clone();
+    ctx.on::<ProviderRemoved>(Arc::new(move |name: &str| seen.lock().unwrap().push(name.to_owned()))).unwrap();
+    ctx.on::<ProviderAdded>(Arc::new(|_: &Arc<dyn SubagentProvider>| panic!("added boom"))).unwrap();
+    let provider: Arc<dyn SubagentProvider> = Arc::new(ForkInProcessProvider { name: "alpha".into() });
+    let error = runtime.register_provider(&ctx, provider).err().unwrap();
+    assert_eq!(error.message(), "added boom");
+    assert!(runtime.get_provider("alpha").is_none());
+    assert_eq!(*removed.lock().unwrap(), vec!["alpha".to_owned()]);
+}
+
+#[tokio::test]
+async fn service_provider_registry_and_admission() {
+    let ctx = context();
+    let host = Arc::new(FakeHost::default());
+    let root = host.add_root("root-1");
+    let runtime = SubagentRuntime::new(ctx.clone(), Config::parse(&json!({})).unwrap(), host.clone());
+    let error = settle(runtime.start_activation(spec(&root, None))).await.err().unwrap();
+    assert_eq!(error.message(), "no subagent provider registered for \"spawn\"");
+    let fork: Arc<dyn SubagentProvider> = Arc::new(ForkInProcessProvider { name: "fork".into() });
+    runtime.register_provider(&ctx, fork).unwrap();
+    let again: Arc<dyn SubagentProvider> = Arc::new(ForkInProcessProvider { name: "fork".into() });
+    let error = runtime.register_provider(&ctx, again).err().unwrap();
+    assert_eq!(error.message(), "a subagent provider named \"fork\" is already registered");
+    let mut request = spec(&root, None);
+    request.provider = "fork".into();
+    request.agent_preset = Some("reviewer".into());
+    let error = settle(runtime.start_activation(request)).await.err().unwrap();
+    assert_eq!(code(&error), Some(SubagentErrorCode::UnsupportedCapability));
+    assert_eq!(error.message(), "subagent provider \"fork\" does not support independent agent preset selection");
+    let mut request = spec(&root, None);
+    request.provider = "fork".into();
+    let error = settle(runtime.start_activation(request)).await.err().unwrap();
+    assert_eq!(error.message(), "continuable subagents require the agents service");
+    let manager = runtime.bind_manager();
+    let stranger: AgentRc = FakeAgent::new("root-1", json!({}), None);
+    let mut request = spec(&stranger, None);
+    request.provider = "fork".into();
+    let error = settle(runtime.start_activation(request)).await.err().unwrap();
+    assert_eq!(error.message(), "subagent creation requires the exact live parent agent");
+    runtime.unbind_manager(&manager);
+    assert_eq!(Config::parse(&json!({})).unwrap(), Config { max_depth: 1, max_active_subagents: 8 });
+    assert!(Config::parse(&json!({ "maxActiveSubagents": 0 })).is_err());
+}
+
+#[tokio::test]
+async fn remote_controls_validate_their_requests() {
+    let ctx = context();
+    let host = Arc::new(FakeHost::default());
+    let runtime = SubagentRuntime::new(ctx, Config::parse(&json!({})).unwrap(), host);
+    let error = runtime
+        .prompt(
+            &json!({ "requestId": "r1", "childSessionId": "c1", "content": [{ "type": "text", "text": "x" }], "delivery": "queue", "clientTimeZone": "Mars/Olympus" }),
+            never(),
+        )
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(error.code, "subagent/invalid-time-zone");
+    assert_eq!(error.details, json!({ "value": "Mars/Olympus" }));
+    assert_eq!(runtime.interrupt_by_user(&json!("c1")).unwrap(), json!({ "accepted": true }));
+    let error = runtime.interrupt_by_user(&json!("")).err().unwrap();
+    assert_eq!(error.code, "gateway/bad-request");
+}
+
+// ---- tool declarations against the captured catalog ----
+
+fn captured(name: &str) -> Value {
+    crate::plugins::captured::CATALOG["tools"][name].clone()
+}
+
+#[test]
+fn tool_definitions_match_the_captured_catalog() {
+    let spawn = SpawnInProcessProvider { name: "spawn".into() };
+    let config = ToolSubagentConfig::parse(&json!({ "provider": "spawn" })).unwrap();
+    let definition = config.definition(&spawn);
+    assert_eq!(definition.name, "subagent");
+    assert_eq!(definition.description, captured("subagent")["description"]);
+    assert_eq!(definition.parameters, captured("subagent")["parameters"]);
+    let fork = ForkInProcessProvider { name: "fork".into() };
+    let config = ToolSubagentConfig::parse(&json!({ "provider": "fork", "toolName": "subagent_fork" })).unwrap();
+    let definition = config.definition(&fork);
+    assert_eq!(definition.description, captured("subagent_fork")["description"]);
+    assert_eq!(definition.parameters, captured("subagent_fork")["parameters"]);
+    let guidance = &crate::plugins::captured::CATALOG["guidance"]["tool:subagent"]["text"];
+    assert_eq!(guidance_text(&["subagent", "subagent_fork"], 8), guidance.as_str().unwrap());
+    assert_eq!(
+        ToolSubagentConfig::parse(&json!({ "provider": "spawn", "persona": "x" })).err().unwrap(),
+        "tool-subagent: persona is no longer supported; configure persona and tool plugins in an Agent Preset and select it with agentPreset (spawn only)"
+    );
+}
+
+#[tokio::test]
+async fn root_identity_matches_the_captured_context() {
+    let ctx = context();
+    let host = Arc::new(FakeHost::default());
+    let root = host.add_root("root-1");
+    let runtime = SubagentRuntime::new(ctx, Config::parse(&json!({})).unwrap(), host);
+    runtime.bind_manager();
+    assert_eq!(
+        identity_text(&runtime, &root, false).unwrap(),
+        "You are the root agent. Your name is \"lead\".\n\nTo message other agents, use send_message({ agent: \"<agent-name>\", message: \"...\" }).\nUse list_agents({}) to find your collaborator agents and their names."
+    );
+}
+
+// ---- wait_agent and list_subagent_models ----
+
+struct FakeCatalog;
+
+impl super::tool_list_models::LlmCatalog for FakeCatalog {
+    fn list_providers(&self) -> Result<Vec<super::tool_list_models::ProviderInfo>, Failure> {
+        Ok(vec![
+            super::tool_list_models::ProviderInfo { id: "p".into(), name: "Provider P".into() },
+            super::tool_list_models::ProviderInfo { id: "q".into(), name: "Provider Q".into() },
+        ])
+    }
+    fn list_models(&self, _provider: &str) -> BoxFuture<'static, Result<Vec<super::tool_list_models::ModelInfo>, Failure>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    fn resolve_model_info(&self, _p: &str, model: &str, _signal: Signal) -> BoxFuture<'static, Result<super::tool_list_models::ModelInfo, Failure>> {
+        let model = model.to_owned();
+        Box::pin(async move {
+            Ok(super::tool_list_models::ModelInfo {
+                id: model,
+                name: "Model M".into(),
+                description: Some("fast".into()),
+                efforts: vec![
+                    super::tool_list_models::EffortInfo { id: "low".into(), name: "Low".into(), description: None },
+                    super::tool_list_models::EffortInfo { id: "high".into(), name: "High".into(), description: Some("deep".into()) },
+                ],
+                default_effort: Some("high".into()),
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn list_subagent_models_reads_the_parent_route() {
+    use super::tool_list_models::list_subagent_models;
+    let host = Arc::new(FakeHost::default());
+    host.add_root("root-1");
+    let list = |args: Value| {
+        let host = host.clone();
+        async move { list_subagent_models(host.as_ref(), None, "root-1", &args, never()).await }
+    };
+    assert_eq!(list(json!({})).await.unwrap(), "p — Provider P");
+    assert_eq!(list(json!({ "provider": "p" })).await.unwrap(), "p/m — Model M: fast");
+    assert_eq!(
+        list(json!({ "provider": "p", "model": "m" })).await.unwrap(),
+        "p/m — Model M: fast\nReasoning efforts:\nlow — Low\nhigh (default) — High: deep"
+    );
+    assert_eq!(
+        list(json!({ "provider": "q" })).await.err().unwrap().message(),
+        "LLM provider \"q\" is not allowed by the current subagent model selection setting"
+    );
+    assert_eq!(
+        list(json!({ "provider": "p", "model": "x" })).await.err().unwrap().message(),
+        "child LLM route \"p/x\" is not allowed by the current subagent model selection setting"
+    );
+    assert!(matches!(list(json!({ "model": "m" })).await.err().unwrap(), Failure::ToolArgs(_)));
+    host.no_llm.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(
+        list(json!({})).await.err().unwrap().message(),
+        "cannot discover child LLM routes because the `llm` service is unavailable"
+    );
+}
+
+#[tokio::test]
+async fn wait_agent_validates_its_timeout() {
+    use super::tool_control::WaitAgent;
+    let host = Arc::new(FakeHost::default());
+    host.add_root("root-1");
+    let wait = WaitAgent::new(host.clone(), never());
+    for timeout in [json!(9_999), json!(3_600_001), json!(10_000.5), json!("10000")] {
+        let error = wait.wait("root-1", "call-1", &json!({ "timeout_ms": timeout }), never()).await.err().unwrap();
+        assert_eq!(error.message(), "timeout_ms must be an integer from 10000 through 3600000");
+    }
+    let error = wait.wait("nobody", "call-1", &json!({}), never()).await.err().unwrap();
+    assert_eq!(error.message(), "wait_agent requires a calling agent");
+}
+
+#[tokio::test]
+#[ignore = "spine ask 44"]
+async fn wait_agent_reports_new_next_step_input_once_per_root_call() {
+    use super::tool_control::WaitAgent;
+    let host = Arc::new(FakeHost::default());
+    let root = host.add_root("root-1");
+    let wait = Arc::new(WaitAgent::new(host.clone(), never()));
+    root.followup(json!({ "id": "m1", "role": "user", "content": [] })).unwrap();
+    let first = wait.wait("root-1", "call-1", &json!({ "timeout_ms": 10_000 }), never()).await.unwrap();
+    assert_eq!(first, json!({ "timedOut": false }));
+    // The same root call already reported m1: it waits for newer input.
+    let waiter = wait.clone();
+    let pending = tokio::spawn(async move { waiter.wait("root-1", "call-1", &json!({ "timeout_ms": 10_000 }), never()).await });
+    tokio::task::yield_now().await;
+    root.followup(json!({ "id": "m2", "role": "user", "content": [] })).unwrap();
+    assert_eq!(settle(pending).await.unwrap().unwrap(), json!({ "timedOut": false }));
+}
+
+#[tokio::test]
+async fn wait_agent_reports_queued_input_once_per_call() {
+    use super::tool_control::WaitAgent;
+    let host = Arc::new(FakeHost::default());
+    let root = host.add_root("root-1");
+    let wait = Arc::new(WaitAgent::new(host.clone(), never()));
+    root.followup(json!({ "id": "m1", "role": "user", "content": [] })).unwrap();
+    let first = wait.wait("root-1", "call-1", &json!({ "timeout_ms": 10_000 }), never()).await.unwrap();
+    assert_eq!(first, json!({ "timedOut": false }));
+    // The same call already reported m1, so it keeps waiting until aborted.
+    let (abort, signal) = tokio::sync::watch::channel(false);
+    let waiter = wait.clone();
+    let pending = tokio::spawn(async move { waiter.wait("root-1", "call-1", &json!({ "timeout_ms": 10_000 }), signal).await });
+    for _ in 0..5 {
+        tokio::task::yield_now().await;
+    }
+    assert!(!pending.is_finished());
+    abort.send_replace(true);
+    assert!(matches!(settle(pending).await.unwrap(), Err(Failure::Aborted)));
+    // Another call has not seen m1 yet.
+    let other = wait.wait("root-1", "call-2", &json!({ "timeout_ms": 10_000 }), never()).await.unwrap();
+    assert_eq!(other, json!({ "timedOut": false }));
+}

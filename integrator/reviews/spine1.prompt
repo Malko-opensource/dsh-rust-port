@@ -1,0 +1,16 @@
+Review (read-only) of the core runtime "spine" rework in /Volumes/Backup/dsh-rust-port/runtime. It is a Rust port of a TypeScript agent harness built on a cordis-like plugin Context. Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d (pinned 841f76d), packages/core and packages/runtime plugin host, plus the plugin packages.
+Code under review:
+- runtime/src/plugin_host/ (context, fiber, events, loader with !!js guards, expr, registries for agents, tools, commands, system_prompt, llm, skills);
+- runtime/src/plugins/ (mod.rs NativeCatalog, core.rs, agent_loop.rs, session_persistence_jsonl.rs, llm_replay.rs, captured.rs, interim/*);
+- runtime/src/sdk_cli.rs and sdk_cli/{server,js_host,output,profile}.rs;
+- the shared-file edits: agent_inbox_driver.rs drive_with_stopping; system_prompt.rs Presentation::from_sections and the SectionState flat-struct Deserialize fix; runtime_context.rs Section::new; config_dump.rs compose returning (Tree, root path).
+Replay result: 5/48 on snapshots/sdk (the original scores 48/48), via tools/original-replay.mjs. Inventory: inventory/replay/spine-sdk*.json.
+Assess:
+(1) Plugin host semantics vs the original Context/Fiber: plugin apply order, inject/Pending states, effect disposal order, service provision and replacement, event waterfall/bail semantics, error isolation per fiber, and fiber status transitions. Name concrete divergences that would make later ported packages behave differently.
+(2) Loader: the profile/catalog rows, the !!js guards (a failed guard is an error), and config resolution.
+(3) The agent loop and session persistence vs the original agent-loop and session-persistence-jsonl: event order, turn/start and turn/end, request series, and the stop reasons.
+(4) The SDK server: shutdown and end-of-input handling, in-flight waits, and disposal.
+(5) Do the interim plugins register only through the host API, with nothing bypassing it?
+(6) Is the SectionState fix correct?
+(7) Thread and lock hazards: the polled logical_events pump, and deadlocks.
+Scope rule: match the original's guarantees, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Don't run cargo; inspect statically.

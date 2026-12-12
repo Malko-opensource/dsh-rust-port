@@ -1,0 +1,31 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/original-841f76d",
+  "unit": "packages/util/native-command/src/types.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "types-rs",
+  "exports": [
+    {
+      "name": "parseNativeFileApplications",
+      "file": "packages/util/native-command/src/types.ts",
+      "line": 19,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "readonly NativeFileApplication[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true
+}

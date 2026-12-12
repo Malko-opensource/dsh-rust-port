@@ -1,0 +1,314 @@
+[
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/sections.js",
+  "if (label === undefined || label === '') {",
+  "if (label === undefined) {"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/sections.js",
+  "order: entry.options.order ?? 0 });",
+  "order: 0 });"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/sections.js",
+  "rows.sort((a, b) => a.order - b.order)",
+  "rows.sort((a, b) => b.order - a.order)"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/sections.js",
+  "if (ordered.length === 0) return environment === undefined || sections[0] === environment ? sections : [environment, ...rest];",
+  "if (ordered.length === 0) return sections;"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/sections.js",
+  "ordered.splice(anchor === undefined ? 0 : ordered.indexOf(anchor) + 1, 0, section);",
+  "ordered.push(section);"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/sections.js",
+  "const reportOnce = version !== nextVersion;",
+  "const reportOnce = true;"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/sections.js",
+  "if (id === target || id === ENVIRONMENT_SECTION_ID || !ids.includes(id) || !ids.includes(target)) return;",
+  "if (id === target || !ids.includes(id) || !ids.includes(target)) return;"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/sections.js",
+  "(placement === 'after' || target === ENVIRONMENT_SECTION_ID ? 1 : 0)",
+  "(placement === 'after' ? 1 : 0)"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/sections.js",
+  "nextChoice.filter(id => typeof id === 'string')",
+  "nextChoice"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/panel-motion.js",
+  "if (motion.fits !== fits || reducedMotion) return { presentation, fits };",
+  "if (reducedMotion) return { presentation, fits };"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/panel-motion.js",
+  "if (motion.fits !== fits || reducedMotion) return { presentation, fits };",
+  "if (motion.fits !== fits) return { presentation, fits };"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/panel-motion.js",
+  "{ presentation, fits, phase: 'exit', leaving: before }",
+  "{ presentation, fits, phase: 'exit' }"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/panel-motion.js",
+  "return { ...motion, presentation, fits };",
+  "return { presentation, fits };"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/panel-motion.js",
+  "return movable >= 2;",
+  "return movable >= 1;"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/panel-motion.js",
+  "getComputedStyle(section).display !== 'none'",
+  "true"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/panel-motion.js",
+  "return event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';",
+  "return event.clientY <= rect.top + rect.height ? 'before' : 'after';"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "if (!inside(event.target)) close();",
+  "close();"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "|| target.closest?.('[role=\"menu\"]') != null;",
+  ";"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "composition.guards(event) || event.defaultPrevented || isBehindModal(panel)",
+  "composition.guards(event) || event.defaultPrevented"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "if (event.key !== 'Escape' || composition.guards(event) ||",
+  "if (event.key !== 'Escape' ||"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "      if (focused) document.getElementById(id)?.focus();\n",
+  ""
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "if (event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget)) focusInside = false;",
+  "if (!event.currentTarget.contains(event.relatedTarget)) focusInside = false;"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "const placementOver = (id, event) => id === ENVIRONMENT_SECTION_ID ? 'after' : sectionHalf(event);",
+  "const placementOver = (id, event) => sectionHalf(event);"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "dropTarget = dragged === id ? undefined :",
+  "dropTarget ="
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "if (!inside && dropTarget?.id === id) dropTarget = undefined;",
+  "if (!inside) dropTarget = undefined;"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "    if (dragged === undefined) return;\n    event.preventDefault();\n    event.dataTransfer.dropEffect",
+  "    event.preventDefault();\n    event.dataTransfer.dropEffect"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "if (preview.clear()) endDrag();",
+  "endDrag();"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "if (event.target === event.currentTarget) motion =",
+  "motion ="
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "const rendered = $derived(presentation === 'hidden' && motion.leaving !== undefined ? motion.leaving : presentation);",
+  "const rendered = $derived(presentation);"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "data-session-panel-reserve={docks ? '' : undefined}",
+  "data-session-panel-reserve={presentation === 'docked' ? '' : undefined}"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "owner, { only: section.id })",
+  "owner)"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "{}, { entryKey: section.id })",
+  "{})"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanel.svelte",
+  "if (presentation !== 'overlay') return;",
+  "if (presentation === 'hidden') return;"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanelToggle.svelte",
+  "const available = $derived(dockable !== undefined);",
+  "const available = $derived(true);"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanelToggle.svelte",
+  "aria-controls={open ? panelElementId(sessionId) : undefined}",
+  "aria-controls={panelElementId(sessionId)}"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanelToggle.svelte",
+  "presentationOf(dockable === true, visibility, sessionId)",
+  "presentationOf(dockable !== false, visibility, sessionId)"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanelToggle.svelte",
+  "{ panelShown: open }",
+  "{ panelShown: shown }"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/SessionPanelToggle.svelte",
+  "delayMs={500}",
+  "delayMs={300}"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/ProjectRow.svelte",
+  "const path = $derived(current ?? createdIn ?? workspacePath);",
+  "const path = $derived(current ?? workspacePath ?? createdIn);"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/ProjectRow.svelte",
+  "ROOT.test(parts.directory) ? parts.directory :",
+  ""
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/ProjectRow.svelte",
+  "{#if parent !== ''}<span class={css.parent}>{parent}</span>{/if}",
+  "<span class={css.parent}>{parent}</span>"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/ProjectRow.svelte",
+  "abbreviateHomePath(path, home)",
+  "path"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/ProjectRow.svelte",
+  "label: t('project.actions')",
+  "label: t('project.label')"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/PanelFold.svelte",
+  "{#if expanded}<IconChevronUpOutlineRegular",
+  "{#if !expanded}<IconChevronUpOutlineRegular"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/PanelDetails.svelte",
+  "{#if facts.length > 0}",
+  "{#if true}"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/PanelDetails.svelte",
+  "tokens: IconDatabaseOutlineRegular, duration: IconClockOutlineRegular",
+  "tokens: IconClockOutlineRegular, duration: IconClockOutlineRegular"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/EnvironmentSection.svelte",
+  "{ presentation, dismissOverlay }",
+  "{ presentation }"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/register.js",
+  "order: -10,",
+  "order: 10,"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/register.js",
+  "'conversation.session.panel.indicator': { kind: 'list', scope: 'session', inline: true },",
+  "'conversation.session.panel.indicator': { kind: 'list', scope: 'session' },"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/register.js",
+  "subscribe: listener => ctx.on('connection/reset', listener),",
+  "subscribe: listener => () => {},"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/register.js",
+  "closeOverlay: (sessionId) => { state.closeOverlay(sessionId); },",
+  "closeOverlay: (sessionId) => {},"
+ ],
+ [
+  "tools/ui-test/experimental/session-panel",
+  "app/src/session-panel/register.js",
+  "ctx.effect(() => () => { state.dispose(); }, 'ui-session-panel: overlay follower and dock probes');",
+  ""
+ ]
+]

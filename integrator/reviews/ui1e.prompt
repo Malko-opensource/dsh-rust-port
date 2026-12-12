@@ -1,0 +1,17 @@
+Follow-up review (read-only) of experimental UI worker 1 in /Volumes/Backup/dsh-rust-port (Svelte 5.60.2 port of React packages). Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge and client-ui-office-frame-forwarding (pinned 841f76d). The previous review is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/ui1d.out.
+Part 1, each FIXED / PARTLY / NOT FIXED with file:line:
+1. ReviewDetail.svelte:36/52: renderChanges and renderChat are now stable snippets taking the frame; test at client-ui-forge-review.test.js:407.
+2. tools/ui-test/experimental/rendering-clock.js takes jsdom's focus fixup off its 16 ms timer. ReviewComposer focus test at forge-remaining :447. Is this harness change sound, or does it mask a real difference?
+3. Submenu tests at forge-review :329-343.
+Should-fixes:
+- SubmitReview.svelte:35 restore;
+- ActivityComposer.svelte:24 capture at submission;
+- the non-vacuous tests;
+- deferred async reads, plus the carried pinned review-detail spec cases;
+- parity.js stableIds: radio-only name, and ANCHOR_CARRIERS :101/:129;
+- the ThreadCard.svelte:37 `now` dependency;
+- the ReviewLabels ResizeObserver double.
+Part 2, new code:
+- app/src/experimental/client-ui-office-frame-forwarding/connection.js (port of connection.ts). It is checked by client-ui-office-connection.test.js, which runs the original connection.client.spec.ts unchanged with the modules swapped. Verify the swap is faithful.
+- app/src/experimental/client-ui-forge/review-page/host-stream.svelte.js (port of host-stream.ts), with client-ui-forge-host-stream.test.js and HostStreamProbe.svelte.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

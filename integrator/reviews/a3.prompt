@@ -1,0 +1,9 @@
+Follow-up review (read-only) of experimental runtime worker A in /Volumes/Backup/dsh-rust-port/runtime/src/experimental/{liveshare_protocol,liveshare,timeline}. Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d (pinned 841f76d). The previous review is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/a2.out.
+Part 1, each FIXED / PARTLY / NOT FIXED with file:line:
+- the host zone lookup order: TZ, then iana_time_zone, then /etc/localtime, then a fixed offset (js_date.rs:80). Does this match what Node/ICU uses on Windows and macOS? Also the NUL cut at :30;
+- timeline persistence boundaries via the SessionHost trait (storage.rs:25/144/213/253/272/359, tools.rs:39) and the ported transfer.spec cases (core_tests.rs:576-658);
+- request validation before append (storage.rs:175, js_round_trip :89);
+- v9 parse_state (projection.rs:81);
+- all should-fixes: viewer_principal, iterative js_json parse with a 10,000 limit (is that a fidelity concern vs V8?), log f64 formatting, the carrier rerecorded from lib/index.js, checkpoint nesting (the port reads 10,000 levels where the original reads 1,000 and overflows near 3,000 — is accepting more acceptable?), restore treeId.parse, task history normalisation, zod integer issues, schemastery config port (62 cases), V8 JSON.parse messages (480 cases), surrogate escape in guidance, new test data.
+Residual the worker states: a lone surrogate stored in saved timeline data reads back as U+FFFD, because serde_json strings cannot hold one. Is that reachable from real inputs, and is it a blocker?
+Also report new defects. Scope rule: match the original, nothing more. Classify BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

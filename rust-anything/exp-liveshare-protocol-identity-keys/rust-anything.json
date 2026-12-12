@@ -1,0 +1,90 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/original-841f76d",
+  "unit": "packages/experimental/liveshare-protocol/src/identity/keys.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "exp-liveshare-protocol-keys",
+  "exports": [
+    {
+      "name": "identityKeyOf",
+      "file": "packages/experimental/liveshare-protocol/src/identity/keys.ts",
+      "line": 14,
+      "params": [
+        {
+          "name": "identity",
+          "ts_type": "IdentityTriple",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "identityFromKey",
+      "file": "packages/experimental/liveshare-protocol/src/identity/keys.ts",
+      "line": 27,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "IdentityTriple | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "normalizeIdentity",
+      "file": "packages/experimental/liveshare-protocol/src/identity/keys.ts",
+      "line": 53,
+      "params": [
+        {
+          "name": "identity",
+          "ts_type": "(IdentityTriple)",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "tenantFallback",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "(IdentityTriple) | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "requireIdentityTenant",
+      "file": "packages/experimental/liveshare-protocol/src/identity/keys.ts",
+      "line": 68,
+      "params": [
+        {
+          "name": "identity",
+          "ts_type": "(IdentityTriple)",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "(IdentityTriple) | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": []
+}

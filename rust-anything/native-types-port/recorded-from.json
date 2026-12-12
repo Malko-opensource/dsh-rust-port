@@ -1,0 +1,67 @@
+{
+  "unit": "packages/util/native-command/src/types.ts",
+  "files": 1,
+  "fingerprint": "5faff51fa9ef0cdd",
+  "file_sha256": {
+    "packages/util/native-command/src/types.ts": "54d8b9ce4a69353ee43b85a4d47504628fbc94688eb3983b6cf3273afc1d9097"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 43,
+  "cases_hash": "f71b4cedde6ed2bc",
+  "coverage": {
+    "lines": 32,
+    "reached": 32,
+    "files": [
+      {
+        "file": "packages/util/native-command/src/types.ts",
+        "lines": 32,
+        "reached": 32,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 43,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "packages/util/native-command/src/types.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "native-types-port",
+      "--inputs",
+      "native-types-port/inputs.jsonl",
+      "--messages"
+    ],
+    "cwd": ".."
+  }
+}

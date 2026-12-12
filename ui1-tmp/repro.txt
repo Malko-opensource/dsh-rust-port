@@ -1,0 +1,33 @@
+2:07:09 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/zz-repro.tmp.test.js (1 test | 1 failed) 10ms
+   × repro 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/zz-repro.tmp.test.js > repro
+AssertionError: expected '[["a",1],["b",1],"b2",["a",1],["b",2]…' to be '' // Object.is equality
+
+- Expected
++ Received
+
++ [["a",1],["b",1],"b2",["a",1],["b",2],"close a",["b",2],"b3",["b",3],"b4 + c",["b",4],["c",1]]
+
+ ❯ tools/ui-test/experimental/zz-repro.tmp.test.js:15:46
+     13|   step('b3',[{key:'b',value:3}]);
+     14|   step('b4 + c',[{key:'b',value:4},{key:'c',value:1}]);
+     15|   expect(JSON.stringify(globalThis.__repro)).toBe("");
+       |                                              ^
+     16| });
+     17|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  02:07:09
+   Duration  735ms (environment 64%, transform 28%, import 6%, tests 2%)
+

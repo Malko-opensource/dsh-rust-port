@@ -1,0 +1,29 @@
+- id: skill-filesystem
+  name: '@deepseek-ai/dsh-skill-filesystem'
+  config:
+    includeDefaultRoots: false
+- id: llm-deepseek
+  name: '@deepseek-ai/dsh-llm-deepseek-api-key'
+  config:
+    thinking: enabled
+    reasoningEffort: max
+- id: session-persistence-jsonl
+  name: '@deepseek-ai/dsh-session-persistence-jsonl'
+  config:
+    root: !!js dshHomePath('sessions')
+    compression: !!js "process.env.DSH_SNAPSHOT === undefined ? 'zstd' : 'none'"
+- id: tool-subagent
+  name: '@deepseek-ai/dsh-tool-subagent'
+  config:
+    provider: spawn
+    toolName: subagent
+    maxDepth: 1
+- insert:
+    - id: snapshot-message-feedback
+      name: '@deepseek-ai/dsh-message-feedback'
+      disabled: !!js process.env.DSH_SNAPSHOT_FEEDBACK !== '1'
+      config:
+        maxNoteBytes: 1024
+    - id: snapshot-feedback-producer
+      name: file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/snapshots/sdk/text-turn/feedback-producer.mjs
+      disabled: !!js process.env.DSH_SNAPSHOT_FEEDBACK !== '1'

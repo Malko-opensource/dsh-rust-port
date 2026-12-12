@@ -1,0 +1,19 @@
+import sys, shutil, os
+base='/Volumes/Backup/dsh-rust-port/runtime/src/plugins/fs/'
+bk='/Volumes/Backup/dsh-rust-port-checks/core-fs/mut2/backup/'
+muts=[
+ ('local.rs', "(c.is_whitespace() && c != '\\u{85}')", "c.is_whitespace()"),
+ ('service.rs', ', (libc::ENOSPC, "ENOSPC"),', ','),
+ ('search.rs', '        other => Err(format!("expected object but got {}", js_string(other))),', '        _ => Ok(Value::Object(Map::new())),'),
+ ('search.rs', '                timer_fired.store(true, Ordering::SeqCst);', '                let _ = &timer_fired;'),
+ ('tool_fs.rs', '    tokio::runtime::Handle::current().block_on(ensure_cwd(ctx, call))', '    let _ = ctx; Ok(call.agent.cwd())'),
+ ('search.rs', '    let shown = taken.iter().filter(|bucket| !bucket.is_empty()).count();', '    let shown = taken.len();'),
+ ('search.rs', '        Ok(spill) => Some(spill),', '        Ok(_spill) => None,'),
+]
+if sys.argv[1]=='apply':
+    os.makedirs(bk, exist_ok=True)
+    for f in set(m[0] for m in muts): shutil.copy2(base+f, bk+f)
+    for f,old,new in muts:
+        s=open(base+f).read(); assert s.count(old)==1,(f,old); open(base+f,'w').write(s.replace(old,new))
+else:
+    for f in os.listdir(bk): shutil.copy2(bk+f, base+f)

@@ -1,0 +1,77 @@
+4:22:36 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/client-ui-office-view.test.js (3 tests | 1 failed) 391ms
+   ❯ style-mutations (2)
+     × video scroll frames leave unchanged scale and page extents alone; zoom writes each once 268ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-office-view.test.js > style-mutations > video scroll frames leave unchanged scale and page extents alone; zoom writes each once
+AssertionError: expected 'path("M 0 0 h 400 v 600 h -400 Z M 0 …' to be 'path(\'M0 0h400v600h-400Z M0 610h400v…' // Object.is equality
+
+Expected: "path('M0 0h400v600h-400Z M0 610h400v600h-400Z')"
+Received: "path("M 0 0 h 400 v 600 h -400 Z M 0 610 h 400 v 600 h -400 Z")"
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/style-mutations.client.spec.tsx:33:35
+     31|   expect(scale.mock.calls.filter(([name]) => name === '--office-conten…
+     32|   expect(clip).toHaveBeenCalledTimes(1)
+     33|   expect(previews.style.clipPath).toBe("path('M0 0h400v600h-400Z M0 61…
+       |                                   ^
+     34|   expect(surface.dataset.dshFrameMount).toBe('video')
+     35|   scale.mockClear(); clip.mockClear()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+  Snapshots  2 obsolete
+             ↳ tools/ui-test/experimental/client-ui-office-view.test.js
+               · selection-gestures > docx: a new range starts inside the old selection while native input is pending > docx replacement selection 1
+               · selection-gestures > xlsx: a new range starts inside the old selection while native input is pending > xlsx replacement selection 1
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  04:22:36
+   Duration  4.57s (transform 32%, import 31%, environment 28%, tests 9%)
+
+4:22:42 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+ DEPRECATED  `experimental.fsModuleCache` is deprecated. Use the top-level `fsModuleCache` option instead.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+4:22:49 AM [vite-plugin-svelte] app/src/primitives/Menu.svelte:395:0 `<span>` with a pointerenter or pointerleave handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+ ❯ tools/ui-test/experimental/client-ui-office-view.test.js (3 tests | 1 failed) 485ms
+   ❯ style-mutations (2)
+     × video scroll frames leave unchanged scale and page extents alone; zoom writes each once 418ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-office-view.test.js > style-mutations > video scroll frames leave unchanged scale and page extents alone; zoom writes each once
+AssertionError: expected 'path("M 0 0 h 400 v 600 h -400 Z M 0 …' to be 'path(\'M0 0h400v600h-400Z M0 610h400v…' // Object.is equality
+
+Expected: "path('M0 0h400v600h-400Z M0 610h400v600h-400Z')"
+Received: "path("M 0 0 h 400 v 600 h -400 Z M 0 610 h 400 v 600 h -400 Z")"
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/style-mutations.client.spec.tsx:33:35
+     31|   expect(scale.mock.calls.filter(([name]) => name === '--office-conten…
+     32|   expect(clip).toHaveBeenCalledTimes(1)
+     33|   expect(previews.style.clipPath).toBe("path('M0 0h400v600h-400Z M0 61…
+       |                                   ^
+     34|   expect(surface.dataset.dshFrameMount).toBe('video')
+     35|   scale.mockClear(); clip.mockClear()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+  Snapshots  2 obsolete
+             ↳ tools/ui-test/experimental/client-ui-office-view.test.js
+               · selection-gestures > docx: a new range starts inside the old selection while native input is pending > docx replacement selection 1
+               · selection-gestures > xlsx: a new range starts inside the old selection while native input is pending > xlsx replacement selection 1
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  04:22:42
+   Duration  8.39s (transform 51%, import 28%, environment 15%, tests 6%)
+

@@ -1,0 +1,110 @@
+--- a/desktop/src/backend.rs
++++ b/desktop/src/backend.rs
+@@ -42,6 +42,8 @@
+     pub theme_bootstrap: Option<serde_json::Value>,
+     pub module_bootstrap: serde_json::Value,
+     pub injections: Vec<ported_runtime::index_injections::IndexInjection>,
++    /// The running `experimental-inspector` hub, held until the Host stops.
++    pub inspector: Option<ported_runtime::experimental::inspector::InspectorHandle>,
+     pub streams: Arc<ported_runtime::host_stream::HostStreams>,
+     pub projection_registry:
+         Result<Option<ported_runtime::projection_cache::ProjectionRegistry>, String>,
+@@ -78,12 +80,71 @@
+     }
+ }
+ 
++/// `experimental-inspector` Host face for the packaged desktop (host/plugin.ts `apply`).
++/// The shell has no WebServer principal model, so `/inspector/devtools*` answers 503 and the
++/// owner reaches the target through its loopback `devtools://` URL, as `--inspect` did.
++struct DesktopInspector {
++    config: serde_json::Value,
++    assets: PathBuf,
++}
++
++impl ported_runtime::experimental::inspector::InspectorHost for DesktopInspector {
++    fn config(&self) -> serde_json::Value {
++        self.config.clone()
++    }
++    fn devtools_assets_dir(&self) -> Option<PathBuf> {
++        Some(self.assets.clone()).filter(|dir| dir.is_dir())
++    }
++    fn admission(
++        &self,
++    ) -> Option<Arc<dyn ported_runtime::experimental::inspector::InspectorAdmission>> {
++        None
++    }
++}
++
++/// Start the inspector when the profile enables it and inject its Client bootstrap
++/// (`webserver/index-inject` `__DSH_INSPECTOR__`). The packaged carrier releases injections
++/// only after the Host is ready (`shell_boot_ready`), which is what the original
++/// `/api/experimental-inspector/bootstrap` route waited for. A startup failure leaves the Host
++/// running without the inspector, as the original rejected only its own fiber.
++fn mount_inspector(
++    profile: &DesktopProfile,
++    paths: &Paths,
++    injections: &mut Vec<ported_runtime::index_injections::IndexInjection>,
++) -> Option<ported_runtime::experimental::inspector::InspectorHandle> {
++    let config = match profile.inspector_config() {
++        Ok(config) => config?,
++        Err(error) => {
++            eprintln!("experimental-inspector: {error}");
++            return None;
++        }
++    };
++    let host = DesktopInspector {
++        config,
++        assets: paths.resources.join("experimental-inspector").join("devtools"),
++    };
++    match ported_runtime::experimental::inspector::start_inspector(&host) {
++        Ok(handle) => {
++            injections.push(ported_runtime::index_injections::IndexInjection::Global {
++                name: "__DSH_INSPECTOR__".into(),
++                value: Some(handle.endpoint.client.clone()),
++            });
++            Some(handle)
++        }
++        Err(error) => {
++            eprintln!("experimental-inspector: {error}");
++            None
++        }
++    }
++}
++
+ fn mount(profile: DesktopProfile, paths: &Paths) -> Result<Host, BackendFailure> {
+     let home = &paths.home;
+     let module_bootstrap = profile.module_bootstrap().map_err(BackendFailure::error)?;
+-    let injections = profile
++    let mut injections = profile
+         .index_injections(&module_bootstrap)
+         .map_err(BackendFailure::error)?;
++    let inspector = mount_inspector(&profile, paths, &mut injections);
+     let (gateway, events) = profile
+         .gateway_stream_services()
+         .map_err(BackendFailure::error)?;
+@@ -159,6 +220,7 @@
+         instance: Arc::new(()),
+         module_bootstrap,
+         injections,
++        inspector,
+         streams,
+         projection_registry: profile.projection_registry(),
+         uploads: crate::native_upload::Uploads::open(),
+@@ -325,6 +387,17 @@
+             let host = self.services.lock().unwrap().take();
+             let Some(host) = host else { return Ok(()) };
+             host.quit_inspection.dispose();
++            // Stop capture and the hub first; `close` waits up to `stopTimeoutMs`.
++            if host.inspector.is_some() {
++                let owner = host.clone();
++                let stopped = tauri::async_runtime::spawn_blocking(move || {
++                    owner.inspector.as_ref().map(|inspector| inspector.close())
++                })
++                .await;
++                if let Ok(Some(Err(error))) = stopped {
++                    eprintln!("experimental-inspector: disposal failed: {error}");
++                }
++            }
+             if let Some(driver) = &host.schedule_driver {
+                 driver.dispose().await;
+             }

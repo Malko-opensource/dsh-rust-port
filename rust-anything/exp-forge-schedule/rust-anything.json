@@ -1,0 +1,66 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-forge-schedule-src",
+  "unit": "src/schedule.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "schedule-rs",
+  "exports": [
+    {
+      "name": "nextPollDelay",
+      "file": "src/schedule.ts",
+      "line": 26,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "Pick<({ state: 'open' | 'closed' | 'merged'; mergeability: 'mergeable' | 'conflicting' | 'unknown'; checksRollup: 'pending' | 'success' | 'failure' | 'none' }), 'state' | 'mergeability' | 'checksRollup'>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "intervals",
+          "ts_type": "PollIntervals",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "unknownBefore",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "backoffDelay",
+      "file": "src/schedule.ts",
+      "line": 44,
+      "params": [
+        {
+          "name": "failures",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "intervals",
+          "ts_type": "PollIntervals",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": []
+}

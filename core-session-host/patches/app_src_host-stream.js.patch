@@ -1,0 +1,40 @@
+--- a/app/src/host-stream.js
++++ b/app/src/host-stream.js
+@@ -14,6 +14,10 @@
+   ['session/selectModel', 'session_select_model'],
+ ]);
+ 
++const sessionHostEndpoints = new Set([
++  'session/list', 'session/page', 'session/events', 'session/projections', 'session/rename', 'session/attachment', 'session/search',
++]);
++
+ const scheduleEndpoints = new Set([
+   'schedule/catalog', 'schedule/list', 'schedule/view', 'schedule/create', 'schedule/edit', 'schedule/deleteInactive',
+   'schedule/run',
+@@ -32,7 +36,8 @@
+       const args = payload?.args?.request;
+       const sessionCommand = sessionCommands.get(endpoint);
+       const fileUpload = endpoint === 'fileUploads/upload';
+-      if (channel !== '/api' || (!sessionCommand && !fileUpload && endpoint !== 'schedule/history' && !scheduleEndpoints.has(endpoint))) {
++      const sessionHost = sessionHostEndpoints.has(endpoint);
++      if (channel !== '/api' || (!sessionCommand && !sessionHost && !fileUpload && endpoint !== 'schedule/history' && !scheduleEndpoints.has(endpoint))) {
+         return unary.call(channel, endpoint, payload, signal);
+       }
+       signal?.throwIfAborted();
+@@ -44,6 +49,16 @@
+             sessionId: JSON.stringify(payload?.args?.agentId ?? null),
+             request,
+           });
++        } else if (sessionHost) {
++          // The native read stops at its next check when the caller aborts.
++          const requestId = crypto.randomUUID();
++          const cancel = () => { callNative('session_host_cancel', {requestId}).catch(() => {}); };
++          signal?.addEventListener('abort', cancel, {once: true});
++          try {
++            packet = await callNative('session_host_request', {endpoint, request, requestId});
++          } finally {
++            signal?.removeEventListener('abort', cancel);
++          }
+         } else if (sessionCommand) {
+           packet = await callNative(sessionCommand, {request});
+         } else if (endpoint === 'schedule/history') {

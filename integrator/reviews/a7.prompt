@@ -1,0 +1,10 @@
+Follow-up review (read-only) of experimental runtime worker A in /Volumes/Backup/dsh-rust-port/runtime/src/experimental/{liveshare, liveshare_protocol, timeline}, against the original at /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental (pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/a6.out. The worker's notes are in integrator/briefs/expA-remaining.md (a6 section). Some liveshare modules are declared only in the worker's check crate /Volumes/Backup/dsh-rust-port-checks/expA-liveshare (if present); read the shared files.
+For each a6 finding, give FIXED / PARTLY / NOT FIXED with file:line:
+- The class fix: no raw serde_json::Value is owned after parsing anywhere in these three directories. Grep for Value, Map<String, Value> and Vec<Value> fields and owned locals, and list any remaining owned raw deep values.
+- The deep-input harness liveshare/deep_input_tests.rs: does it cover every external-JSON entry point, and does each assertion match the original's outcome?
+- Windows: StandardName ordinal match before the TZI fields; enumeration error abandons the search (js_date.rs:346).
+- Held Infinity rejection in credential, owner state and fork registry; fork status stays Infinity.
+- held_relay_url (owner_persistence.rs:124).
+- Catalog title and name held; checkpoint depth guard in from_json; claim reread comparing decoded text.
+The residual: saving a deep value succeeds where Node's JSON.stringify throws a stack overflow. Acceptable as a known difference?
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

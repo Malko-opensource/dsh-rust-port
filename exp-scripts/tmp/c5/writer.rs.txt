@@ -1,0 +1,315 @@
+/// The format version written; versions 13 to 15 are read.
+pub const VERSION: u32 = 15;
+
+const DECODE_FAILED: &str = "Unable to deserialize cloned data.";
+const BAD_VERSION: &str =
+    "Unable to deserialize cloned data due to invalid or unsupported version.";
+
+/// `v8.serialize(value)`.
+pub fn serialize(graph: &JsGraph) -> Result<Vec<u8>, String> {
+    let mut writer = Writer {
+        out: vec![0xFF],
+        ids: HashMap::new(),
+        graph,
+    };
+    writer.varint(VERSION as u64);
+    writer.run(&graph.root)?;
+    Ok(writer.out)
+}
+
+struct Writer<'a> {
+    out: Vec<u8>,
+    ids: HashMap<usize, u32>,
+    graph: &'a JsGraph,
+}
+
+/// What is left to write, innermost last: the codec keeps its own stack, so nesting has no bound but memory.
+enum Emit<'a> {
+    Value(&'a JsValue),
+    /// An element of an array written as doubles.
+    Double(f64),
+    Key(&'a JsString),
+    /// A sparse array's index key.
+    Number(f64),
+    Byte(u8),
+    Varint(u64),
+}
+
+fn varint_len(mut n: u64) -> usize {
+    let mut len = 1;
+    while n >= 0x80 {
+        n >>= 7;
+        len += 1;
+    }
+    len
+}
+
+impl<'a> Writer<'a> {
+    fn varint(&mut self, mut n: u64) {
+        loop {
+            let byte = (n & 0x7F) as u8;
+            n >>= 7;
+            if n == 0 {
+                self.out.push(byte);
+                return;
+            }
+            self.out.push(byte | 0x80);
+        }
+    }
+
+    fn double(&mut self, n: f64) {
+        self.out.extend_from_slice(&n.to_le_bytes());
+    }
+
+    fn number(&mut self, n: f64) {
+        if n.fract() == 0.0
+            && n >= i32::MIN as f64
+            && n <= i32::MAX as f64
+            && !(n == 0.0 && n.is_sign_negative())
+        {
+            self.out.push(b'I');
+            let v = n as i32;
+            self.varint(((v << 1) ^ (v >> 31)) as u32 as u64);
+        } else {
+            self.out.push(b'N');
+            self.double(n);
+        }
+    }
+
+    fn string(&mut self, s: &JsString) {
+        if s.0.iter().all(|u| *u <= 0xFF) {
+            self.out.push(b'"');
+            self.varint(s.0.len() as u64);
+            self.out.extend(s.0.iter().map(|u| *u as u8));
+        } else {
+            let bytes = s.0.len() * 2;
+            if (self.out.len() + 1 + varint_len(bytes as u64)) & 1 == 1 {
+                self.out.push(0);
+            }
+            self.out.push(b'c');
+            self.varint(bytes as u64);
+            for unit in &s.0 {
+                self.out.extend_from_slice(&unit.to_le_bytes());
+            }
+        }
+    }
+
+    fn bigint(&mut self, b: &JsBigInt) {
+        let words = b.magnitude.len().div_ceil(8);
+        self.varint((((words * 8) as u64) << 1) | b.negative as u64);
+        let mut digits = b.magnitude.clone();
+        digits.resize(words * 8, 0);
+        self.out.extend_from_slice(&digits);
+    }
+
+    fn key(&mut self, key: &JsString) {
+        match array_index(key) {
+            Some(index) => self.number(index as f64),
+            None => self.string(key),
+        }
+    }
+
+    /// Write `root` and everything it reaches, depth first in V8's order.
+    fn run(&mut self, root: &'a JsValue) -> Result<(), String> {
+        let mut todo = vec![Emit::Value(root)];
+        while let Some(next) = todo.pop() {
+            match next {
+                Emit::Value(value) => self.value(value, &mut todo)?,
+                Emit::Double(n) => {
+                    self.out.push(b'N');
+                    self.double(n);
+                }
+                Emit::Key(key) => self.key(key),
+                Emit::Number(n) => self.number(n),
+                Emit::Byte(b) => self.out.push(b),
+                Emit::Varint(n) => self.varint(n),
+            }
+        }
+        Ok(())
+    }
+
+    fn value(&mut self, value: &'a JsValue, todo: &mut Vec<Emit<'a>>) -> Result<(), String> {
+        match value {
+            JsValue::Undefined => self.out.push(b'_'),
+            JsValue::Null => self.out.push(b'0'),
+            JsValue::Bool(true) => self.out.push(b'T'),
+            JsValue::Bool(false) => self.out.push(b'F'),
+            JsValue::Number(n) => self.number(*n),
+            JsValue::BigInt(b) => {
+                self.out.push(b'Z');
+                self.bigint(b);
+            }
+            JsValue::String(s) => self.string(s),
+            JsValue::Ref(index) => return self.object(*index, todo),
+        }
+        Ok(())
+    }
+
+    /// Write an object's head now and queue its contents and tail (pushed last first).
+    fn object(&mut self, index: usize, todo: &mut Vec<Emit<'a>>) -> Result<(), String> {
+        if let Some(id) = self.ids.get(&index) {
+            self.out.push(b'^');
+            let id = *id as u64;
+            self.varint(id);
+            return Ok(());
+        }
+        let graph: &'a JsGraph = self.graph;
+        let object = graph
+            .heap
+            .get(index)
+            .ok_or_else(|| format!("JsGraph has no object {index}"))?;
+        let id = self.ids.len() as u32;
+        self.ids.insert(index, id);
+        let properties = |todo: &mut Vec<Emit<'a>>, properties: &'a [(JsString, JsValue)]| {
+            for (k, v) in properties.iter().rev() {
+                todo.push(Emit::Value(v));
+                todo.push(Emit::Key(k));
+            }
+        };
+        match object {
+            JsHeap::Object(props) => {
+                self.out.push(b'o');
+                todo.push(Emit::Varint(props.len() as u64));
+                todo.push(Emit::Byte(b'{'));
+                properties(todo, props);
+            }
+            JsHeap::Array {
+                items,
+                properties: props,
+            } => {
+                self.out.push(b'A');
+                self.varint(items.len() as u64);
+                let doubles = items.iter().all(|v| matches!(v, JsValue::Number(_)))
+                    && items.iter().any(|v| {
+                        matches!(v, JsValue::Number(n) if n.fract() != 0.0
+                            || *n < i32::MIN as f64
+                            || *n > i32::MAX as f64
+                            || (*n == 0.0 && n.is_sign_negative()))
+                    });
+                todo.push(Emit::Varint(items.len() as u64));
+                todo.push(Emit::Varint(props.len() as u64));
+                todo.push(Emit::Byte(b'$'));
+                properties(todo, props);
+                for item in items.iter().rev() {
+                    match item {
+                        JsValue::Number(n) if doubles => todo.push(Emit::Double(*n)),
+                        _ => todo.push(Emit::Value(item)),
+                    }
+                }
+            }
+            JsHeap::SparseArray {
+                length,
+                items,
+                properties: props,
+            } => {
+                self.out.push(b'a');
+                self.varint(*length as u64);
+                todo.push(Emit::Varint(*length as u64));
+                todo.push(Emit::Varint((items.len() + props.len()) as u64));
+                todo.push(Emit::Byte(b'@'));
+                properties(todo, props);
+                for (i, v) in items.iter().rev() {
+                    todo.push(Emit::Value(v));
+                    todo.push(Emit::Number(f64::from(*i)));
+                }
+            }
+            JsHeap::Date(t) => {
+                self.out.push(b'D');
+                self.double(*t);
+            }
+            JsHeap::RegExp { source, flags } => {
+                self.out.push(b'R');
+                self.string(source);
+                self.varint(*flags as u64);
+            }
+            JsHeap::Map(entries) => {
+                self.out.push(b';');
+                todo.push(Emit::Varint(entries.len() as u64 * 2));
+                todo.push(Emit::Byte(b':'));
+                for (k, v) in entries.iter().rev() {
+                    todo.push(Emit::Value(v));
+                    todo.push(Emit::Value(k));
+                }
+            }
+            JsHeap::Set(items) => {
+                self.out.push(b'\'');
+                todo.push(Emit::Varint(items.len() as u64));
+                todo.push(Emit::Byte(b','));
+                for v in items.iter().rev() {
+                    todo.push(Emit::Value(v));
+                }
+            }
+            JsHeap::ArrayBuffer(bytes) => {
+                self.out.push(b'B');
+                self.varint(bytes.len() as u64);
+                self.out.extend_from_slice(bytes);
+            }
+            JsHeap::ResizableArrayBuffer {
+                bytes,
+                max_byte_length,
+            } => {
+                self.out.push(b'~');
+                self.varint(bytes.len() as u64);
+                self.varint(u64::from(*max_byte_length));
+                self.out.extend_from_slice(bytes);
+            }
+            JsHeap::View { kind, bytes } => {
+                self.out.push(b'\\');
+                self.varint(kind.0 as u64);
+                self.varint(bytes.len() as u64);
+                self.out.extend_from_slice(bytes);
+            }
+            JsHeap::Error {
+                prototype,
+                message,
+                stack,
+                cause,
+            } => {
+                self.out.push(b'r');
+                let tag = match prototype {
+                    ErrorPrototype::Error => None,
+                    ErrorPrototype::EvalError => Some(b'E'),
+                    ErrorPrototype::RangeError => Some(b'R'),
+                    ErrorPrototype::ReferenceError => Some(b'F'),
+                    ErrorPrototype::SyntaxError => Some(b'S'),
+                    ErrorPrototype::TypeError => Some(b'T'),
+                    ErrorPrototype::UriError => Some(b'U'),
+                };
+                if let Some(tag) = tag {
+                    self.out.push(tag);
+                }
+                if let Some(message) = message {
+                    self.out.push(b'm');
+                    self.string(message);
+                }
+                if let Some(stack) = stack {
+                    self.out.push(b's');
+                    self.string(stack);
+                }
+                todo.push(Emit::Byte(b'.'));
+                if let Some(cause) = cause {
+                    todo.push(Emit::Value(cause));
+                    todo.push(Emit::Byte(b'c'));
+                }
+            }
+            JsHeap::Boxed(inner) => match inner {
+                JsValue::Number(n) => {
+                    self.out.push(b'n');
+                    self.double(*n);
+                }
+                JsValue::Bool(true) => self.out.push(b'y'),
+                JsValue::Bool(false) => self.out.push(b'x'),
+                JsValue::BigInt(b) => {
+                    self.out.push(b'z');
+                    self.bigint(b);
+                }
+                JsValue::String(s) => {
+                    self.out.push(b's');
+                    self.string(s);
+                }
+                _ => return Err("A boxed value is a number, string, boolean or bigint".into()),
+            },
+        }
+        Ok(())
+    }
+}

@@ -1,0 +1,40 @@
+6:12:20 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+6:12:23 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/SessionScheduleCatalog.svelte:64:2 `<div>` with a keydown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+6:12:23 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/SessionScheduleCatalog.svelte:71:61 Non-interactive element `<ul>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+6:12:27 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/TaskDetailView.svelte:169:0 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+6:12:27 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/TaskDetailView.svelte:169:0 Non-interactive element `<aside>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+6:12:27 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/TaskDetailView.svelte:171:1839 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+6:12:27 AM [vite-plugin-svelte] app/src/primitives/Menu.svelte:395:0 `<span>` with a pointerenter or pointerleave handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+6:12:27 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/PickerPopover.svelte:10:29 This reference only captures the initial value of `anchorRef`. Did you mean to reference it inside a closure instead?
+https://svelte.dev/e/state_referenced_locally
+6:12:27 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/PickerPopover.svelte:15:10 Elements with the 'dialog' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+6:12:27 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/PickerPopover.svelte:15:10 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+6:12:27 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/TaskMenu.svelte:147:17 Elements with the 'menu' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+6:12:27 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/TaskMenu.svelte:147:17 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+6:12:28 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/SessionScheduleMark.svelte:12:2 Visible, non-interactive element `<span>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+6:12:28 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/SessionScheduleMark.svelte:12:2 `<span>` with a click handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+6:12:28 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/TaskManagerPage.svelte:174:0 Non-interactive element `<section>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+6:12:28 AM [vite-plugin-svelte] app/src/experimental/ui-schedule/TaskManagerPage.svelte:174:280 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+   Start at  06:12:20
+   Duration  8.67s (transform 61%, import 24%, environment 8%, tests 6%)
+

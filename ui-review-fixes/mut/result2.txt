@@ -1,0 +1,9 @@
+G1a arity decides React glyphs | Tests  2 failed | 22 skipped (24) | restored byte-identical
+G1b arity decides Svelte glyphs | Tests  1 failed | 1 passed | 22 skipped (24) | restored byte-identical
+G2 rejection not reported | Tests  1 failed | 23 skipped (24) | restored byte-identical
+G3 focusable not booleanish | Tests  1 failed | 23 skipped (24) | restored byte-identical
+G4 no MathML namespace | Tests  1 failed | 23 skipped (24) | restored byte-identical
+G5 URLs not sanitized | Tests  1 failed | 23 skipped (24) | restored byte-identical
+G6 permission glyph untagged | Tests  1 failed | 1 passed | 22 skipped (24) | restored byte-identical
+L1 product command zh label (registered locale) | Tests  1 failed | 6 passed (7) | restored byte-identical
+L2 product permission confirmation text (replay) | Tests  24 passed (24) | restored byte-identical

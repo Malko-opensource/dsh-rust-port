@@ -1,0 +1,18 @@
+M1 DetailItem keyed by label | Tests  1 failed | 8 skipped (9) | restored byte-identical
+M2 DetailsRow locale outside derived | Tests  1 failed | 8 skipped (9) | restored byte-identical
+M3 gallery gets no images | Tests  1 failed | 8 skipped (9) | restored byte-identical
+M4 gallery gets another loader | Tests  1 failed | 8 skipped (9) | restored byte-identical
+M5 review record without questions | Tests  1 failed | 8 skipped (9) | restored byte-identical
+M6 Bash cwd hardcoded | Tests  1 passed | 4 skipped (5) | restored byte-identical
+M7 todo history source empty | Tests  1 failed | 4 skipped (5) | restored byte-identical
+M9 ModelSelect without owner-document root | Tests  1 failed | 67 skipped (68) | restored byte-identical
+M10 MenuView without glyph adapter | Tests  2 failed | 18 skipped (20) | restored byte-identical
+M10b glyph adapter without strokeWidth alias | Tests  1 failed | 19 skipped (20) | restored byte-identical
+M11 product popup highlight does not wrap | Tests  1 failed | 24 passed (25) | restored byte-identical
+M12 product model zh error text | Tests  36 passed (36) | restored byte-identical
+M13 product command zh label | Tests  124 passed (124) | restored byte-identical
+Traceback (most recent call last):
+  File "/Volumes/Backup/dsh-rust-port-checks/ui-review-fixes/mut/run.py", line 33, in <module>
+    s=open(f,encoding='utf8').read(); assert s.count(rep[0])==1,(name,'pattern count',s.count(rep[0])); open(f,'w',encoding='utf8').write(s.replace(rep[0],rep[1]))
+                                             ^^^^^^^^^^^^^^^^^^
+AssertionError: ('M14 product SkillRow CSS declaration', 'pattern count', 3)

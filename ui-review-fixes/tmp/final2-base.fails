@@ -1,0 +1,93 @@
+ FAIL  tools/ui-test/main-keyboard.test.js > matches physical press, chord, release and composition decisions in the pinned desktop window
+ FAIL  tools/ui-test/main-keyboard.test.js > registers the workspace command with the real service and releases it with its owner
+ FAIL  tools/ui-test/patch-unicode.test.js [ tools/ui-test/patch-unicode.test.js ]
+ FAIL  tools/ui-test/ports.test.js > paginates one passive observation and releases it when the transcript closes
+ FAIL  tools/ui-test/ports.test.js > persists a browser drag against the complete account, keeps hidden slots and restores the v5 view
+ FAIL  tools/ui-test/ports.test.js > runs the workspace folder flow through the desktop IPC contract, including error and retry
+ FAIL  tools/ui-test/ports.test.js > shows cold sessions for the selected workspace and pins the exact UTF-16 session id
+ FAIL  tools/ui-test/ports.test.js > uses the whole-log outline to page through an unloaded turn on the original lease
+ FAIL  tools/ui-test/product-locale.test.js > installs settings labels for every shipped language and retains the shared lookup and owner lifetime
+ FAIL  tools/ui-test/sidebar-browser.test.js > retains a desktop checkpoint without opening the native page on mount
+ FAIL  upstream/adapters/packages/client/connection/tests/socket.client.spec.ts > Connection WebSocket carrier > requires an explicit Host base outside a document before opening a socket
+ FAIL  upstream/adapters/packages/client/store/tests/store.client.spec.ts > createSnapshotStore > falls back to microtask batching in raf mode without requestAnimationFrame
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-formats.client.spec.ts > reads an independently generated Office XLS fixture
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > binds comment VML independently of relationship order and ZIP entry order
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > opens combined without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > opens comments without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > opens part-name without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > opens prefix without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > opens relative without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > opens table without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > binds comment VML independently of relationship order and ZIP entry order
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > opens combined without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > opens comments without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > opens part-name without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > opens prefix without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > opens relative without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > opens table without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > rejects missing referenced metadata xl/comments/comment1.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > rejects missing referenced metadata xl/drawings/commentsDrawing1.vml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > rejects missing referenced metadata xl/tables/table1.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > retains styles, formulas, hidden sheets and notices in the combined workbook
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > Node opening regressions > opens case-parts with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > Node opening regressions > opens case-root with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > Node opening regressions > opens orphan-drawing with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > Node opening regressions > opens strict with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > Node opening regressions > rejects ambiguous ASCII case-equivalent entries for _rels/.rels
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > Node opening regressions > rejects ambiguous ASCII case-equivalent entries for xl/workbook.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > browser bundle opening regressions > opens case-parts with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > browser bundle opening regressions > opens case-root with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > browser bundle opening regressions > opens orphan-drawing with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > browser bundle opening regressions > opens strict with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > browser bundle opening regressions > rejects ambiguous ASCII case-equivalent entries for _rels/.rels
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > browser bundle opening regressions > rejects ambiguous ASCII case-equivalent entries for xl/workbook.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > does not fold non-ASCII characters when resolving part names
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > omits orphan DrawingML and its relationships while retaining comment VML
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > preserves the complete preview and referenced-content notices for case-parts
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > preserves the complete preview and referenced-content notices for case-root
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > preserves the complete preview and referenced-content notices for orphan-drawing
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > preserves the complete preview and referenced-content notices for strict
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > rejects ambiguous part names before filtering can hide either entry
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-parse.client.spec.ts [ upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-parse.client.spec.ts ]
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in cdata
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in parts-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in rich
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in strings-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in styles-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in utf16-metadata
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in utf16-sheet
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in workbook-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in cdata
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in parts-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in rich
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in strings-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in styles-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in utf16-metadata
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in utf16-sheet
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in workbook-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > decodes utf-16be parts and relationships with and without a BOM
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > decodes utf-16le parts and relationships with and without a BOM
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > ignores unrelated binary parts without trying to decode them as XML
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves text split across escaped text and CDATA segments
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for cdata
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for parts-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for rich
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for strings-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for styles-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for utf16-metadata
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for utf16-sheet
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for workbook-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects a duplicate officeDocument relationship
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects a external officeDocument relationship
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects a missing officeDocument relationship
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects a worksheet relationship with no target
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects malformed UTF-16 without replacing invalid code units
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects missing core part _rels/.rels
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects missing core part xl/_rels/workbook.xml.rels
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects missing core part xl/sharedStrings.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects missing core part xl/styles.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects missing core part xl/workbook.xml
+ FAIL  upstream/adapters/packages/fs/fs-patch/tests/apply.spec.ts [ upstream/adapters/packages/fs/fs-patch/tests/apply.spec.ts ]
+ FAIL  upstream/adapters/packages/fs/fs-patch/tests/parse.spec.ts [ upstream/adapters/packages/fs/fs-patch/tests/parse.spec.ts ]
+ FAIL  upstream/adapters/packages/fs/tool-fs/tests/read-render.spec.ts [ upstream/adapters/packages/fs/tool-fs/tests/read-render.spec.ts ]
+ FAIL  upstream/adapters/packages/util/code-language/tests/code-language.spec.ts [ upstream/adapters/packages/util/code-language/tests/code-language.spec.ts ]

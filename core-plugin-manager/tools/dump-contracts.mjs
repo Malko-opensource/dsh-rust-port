@@ -1,0 +1,1 @@
+/Volumes/Backup/dsh-rust-port/tools/dump-contracts.mjs

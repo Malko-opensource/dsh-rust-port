@@ -1,0 +1,302 @@
+{
+ "headTail64": {
+  "decision": {
+   "kind": "accept",
+   "content": [
+    {
+     "type": "text",
+     "text": "HEADHEADHEADHEADHEADHEADHEADHEADHEADHEAD\n\n[...]\n\nTAILTAILTAILTAILTAILTAILTAILTAILTAIL\n\n(Omitted 1524 bytes. Full formatted result stored at: /spill/big.txt. Use the stub retrieval path.)"
+    }
+   ]
+  },
+  "saves": [
+   {
+    "owner": {
+     "sessionId": "s1"
+    },
+    "source": {
+     "kind": "tool",
+     "toolName": "big",
+     "callId": "call-big",
+     "label": "result"
+    },
+    "suggestedName": "big.txt",
+    "content": "<1600>"
+   }
+  ],
+  "warns": []
+ },
+ "tiny4": {
+  "decision": {
+   "kind": "accept"
+  },
+  "saves": [
+   {
+    "owner": {
+     "sessionId": "s1"
+    },
+    "source": {
+     "kind": "tool",
+     "toolName": "big",
+     "callId": "call-big",
+     "label": "result"
+    },
+    "suggestedName": "big.txt",
+    "content": "xxxxx"
+   }
+  ],
+  "warns": [
+   "spill-policy: Error: spill notice for big exceeds maxInlineTokens; keeping the inline content"
+  ]
+ },
+ "small1000": {
+  "decision": {
+   "kind": "accept"
+  },
+  "saves": [],
+  "warns": []
+ },
+ "mixed5": {
+  "decision": {
+   "kind": "accept"
+  },
+  "saves": [],
+  "warns": []
+ },
+ "read10": {
+  "decision": {
+   "kind": "accept"
+  },
+  "saves": [],
+  "warns": []
+ },
+ "nested10": {
+  "decision": {
+   "kind": "accept"
+  },
+  "saves": [],
+  "warns": []
+ },
+ "fail10": {
+  "decision": {
+   "kind": "accept"
+  },
+  "saves": [],
+  "warns": [
+   "spill-policy: Error: disk full; keeping the inline content"
+  ]
+ },
+ "nostore10": {
+  "decision": {
+   "kind": "accept"
+  },
+  "saves": [],
+  "warns": [
+   "spill-policy: Error: no ctx.spillStore backend loaded; keeping the inline content"
+  ]
+ },
+ "noowner10": {
+  "decision": {
+   "kind": "accept"
+  },
+  "saves": [],
+  "warns": [
+   "spill-policy: Error: no session owner for big result; keeping the inline content"
+  ]
+ },
+ "cap8": {
+  "decision": {
+   "kind": "accept"
+  },
+  "saves": [
+   {
+    "owner": {
+     "sessionId": "s1"
+    },
+    "source": {
+     "kind": "tool",
+     "toolName": "big",
+     "callId": "call-big",
+     "label": "result"
+    },
+    "suggestedName": "big.txt",
+    "content": "<5000>"
+   }
+  ],
+  "warns": [
+   "spill-policy: Error: spill notice for big exceeds maxInlineTokens; keeping the inline content"
+  ]
+ },
+ "replaced64": {
+  "decision": {
+   "kind": "accept",
+   "content": [
+    {
+     "type": "text",
+     "text": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\n\n[...]\n\nzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\n\n(Omitted 420 bytes. Full formatted result stored at: /spill/big.txt. Use the stub retrieval path.)"
+    }
+   ]
+  },
+  "saves": [
+   {
+    "owner": {
+     "sessionId": "s1"
+    },
+    "source": {
+     "kind": "tool",
+     "toolName": "big",
+     "callId": "call-big",
+     "label": "result"
+    },
+    "suggestedName": "big.txt",
+    "content": "<500>"
+   }
+  ],
+  "warns": []
+ },
+ "ctx64": {
+  "decision": {
+   "kind": "accept",
+   "content": [
+    {
+     "type": "text",
+     "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n\n[...]\n\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n\n(Omitted 924 bytes. Full formatted result stored at: /spill/big.txt. Use the stub retrieval path.)"
+    }
+   ],
+   "additionalContexts": [
+    {
+     "role": "user",
+     "id": "u1",
+     "content": [
+      {
+       "type": "text",
+       "text": "note"
+      }
+     ],
+     "source": {
+      "kind": "test"
+     }
+    }
+   ]
+  },
+  "saves": [
+   {
+    "owner": {
+     "sessionId": "s1"
+    },
+    "source": {
+     "kind": "tool",
+     "toolName": "big",
+     "callId": "call-big",
+     "label": "result"
+    },
+    "suggestedName": "big.txt",
+    "content": "<1000>"
+   }
+  ],
+  "warns": []
+ },
+ "value10": {
+  "decision": {
+   "kind": "accept",
+   "value": [
+    {
+     "type": "text",
+     "text": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+    }
+   ]
+  },
+  "saves": [],
+  "warns": []
+ },
+ "blocked64": {
+  "decision": {
+   "kind": "block",
+   "feedback": [
+    {
+     "type": "text",
+     "text": "no"
+    }
+   ]
+  },
+  "saves": [],
+  "warns": []
+ },
+ "multi200": {
+  "decision": {
+   "kind": "accept",
+   "content": [
+    {
+     "type": "text",
+     "text": "αααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααααα\n\n[...]\n\nBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\n\n(Omitted 1468 bytes. Full formatted result stored at: /spill/big.txt. Use the stub retrieval path.)"
+    }
+   ]
+  },
+  "saves": [
+   {
+    "owner": {
+     "sessionId": "s1"
+    },
+    "source": {
+     "kind": "tool",
+     "toolName": "big",
+     "callId": "call-big",
+     "label": "result"
+    },
+    "suggestedName": "big.txt",
+    "content": "<1700>"
+   }
+  ],
+  "warns": []
+ },
+ "zero0": {
+  "decision": {
+   "kind": "accept"
+  },
+  "saves": [
+   {
+    "owner": {
+     "sessionId": "s1"
+    },
+    "source": {
+     "kind": "tool",
+     "toolName": "big",
+     "callId": "call-big",
+     "label": "result"
+    },
+    "suggestedName": "big.txt",
+    "content": "abc"
+   }
+  ],
+  "warns": [
+   "spill-policy: Error: spill notice for big exceeds maxInlineTokens; keeping the inline content"
+  ]
+ },
+ "surrogate40": {
+  "decision": {
+   "kind": "accept",
+   "content": [
+    {
+     "type": "text",
+     "text": "(Omitted 1200 bytes. Full formatted result stored at: /spill/big.txt. Use the stub retrieval path.)"
+    }
+   ]
+  },
+  "saves": [
+   {
+    "owner": {
+     "sessionId": "s1"
+    },
+    "source": {
+     "kind": "tool",
+     "toolName": "big",
+     "callId": "call-big",
+     "label": "result"
+    },
+    "suggestedName": "big.txt",
+    "content": "<600>"
+   }
+  ],
+  "warns": []
+ }
+}

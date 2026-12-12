@@ -1,0 +1,18 @@
+p1        2
+a1        1
+a4        1
+o1        1
+l1        1
+h1        1
+h2        1
+h3        1
+== MUT=none agentflow::tests::host: test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 758 filtered out; finished in 20.29s  (exit 0)
+== MUT=p1 agentflow::tests::host::nested_goal_mutation: test plugins::agentflow::tests::host::nested_goal_mutation_during_publication_fails ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 781 filtered out; finished in 0.41s  (exit 0)
+== MUT=a1 agentflow::tests::host::goal_activation_survives: test plugins::agentflow::tests::host::goal_activation_survives_interleaved_appends ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 781 filtered out; finished in 0.07s  (exit 0)
+== MUT=a1 agentflow::tests::host::external_change: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 781 filtered out; finished in 23.68s  (exit 0)
+== MUT=a4 agentflow::tests::host::nested_goal_mutation: test plugins::agentflow::tests::host::nested_goal_mutation_during_publication_fails ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 781 filtered out; finished in 0.07s  (exit 0)
+== MUT=o1 agentflow::tests::host::panicking: test plugins::agentflow::tests::host::panicking_goal_observer_is_contained ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 781 filtered out; finished in 0.05s  (exit 0)
+== MUT=l1 agentflow::tests::host::external_change: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 781 filtered out; finished in 25.25s  (exit 0)
+== MUT=h1 agentflow::tests::host::driver_unload: test plugins::agentflow::tests::host::driver_unload_awaits_retiring_and_replacement_tasks ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 781 filtered out; finished in 0.15s  (exit 0)
+== MUT=h2 agentflow::tests::host::driver_unload: test plugins::agentflow::tests::host::driver_unload_awaits_retiring_and_replacement_tasks ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 781 filtered out; finished in 0.48s  (exit 0)
+== MUT=h3 agentflow::tests::host::driver_unload: test plugins::agentflow::tests::host::driver_unload_awaits_retiring_and_replacement_tasks ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 781 filtered out; finished in 0.69s  (exit 0)

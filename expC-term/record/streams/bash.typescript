@@ -1,0 +1,10 @@
+[?1034h[1;32muser@host[0m:[34m~/프로젝트[0m$ echo 안녕 world
+안녕 world
+[1;32muser@host[0m:[34m~/프로젝트[0m$ ls -G demo
+한글파일.md                          [34mdir[39;49m[0m
+a.txt                                [34memoji😀[39;49m[0m
+[31mb.sh[39;49m[0m
+[1;32muser@host[0m:[34m~/프로젝트[0m$ printf "\e[1;31mred\e[0m \e[4munder\e[0m\n"
+[1;31mred[0m [4munder[0m
+[1;32muser@host[0m:[34m~/프로젝트[0m$ exit
+exit

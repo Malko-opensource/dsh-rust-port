@@ -1,0 +1,9 @@
+Follow-up review (read-only) of experimental runtime worker C in /Volumes/Backup/dsh-rust-port/runtime/src/experimental/{hook_protocol,webhook,environment,environment_ssh,environment_ssh_config,worktree,webhook_github}. Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/<pkg> (pinned 841f76d). Node 24.22.3 is the primary CI runtime. The previous review is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/c4.out.
+Part 1, each FIXED / PARTLY / NOT FIXED with file:line:
+1. The regexp now targets Node 24: regenerated tables, a re-recorded corpus (4700 patterns), the V8 one-byte bug emulation (js_regexp.rs:1151/1208), the duplicate-name rule (:625), and the V8 depth refusals asserted as exactly long rows 10/11/13/17/18 differing. Is emulating the V8 13.6 one-byte bug correct fidelity, i.e. does Node 24.22.3 actually show it? Is the fold test with 3 known exceptions right?
+2. The webhook RuleDisposer (runtime.rs:102/154).
+3. The environment JsGraph and NodeV8Codec (js_value.rs; :387/:667) against Node's v8 serializer, the 1000-level cap (does Node have it?), the 64 MB-stack thread, validate_frame mod.rs:522, daemon.rs RunScope :138, execute :217, DaemonConnection :328, LocalDaemonSpawner :353, against daemon.ts and environment-local.
+4. worktree restore_checkout spec.rs:1125 with the RestoreHost trait :1029, against index.ts:416.
+5. strip_verbatim :746 and win32_resolve :524 (132 recorded cases).
+Should-fixes: ExecCancel environment/mod.rs:716/733; the environment_ssh_config/mod.rs:451 entry type.
+Part 2: new defects. Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

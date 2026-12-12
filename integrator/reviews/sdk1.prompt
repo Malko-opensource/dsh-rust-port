@@ -1,0 +1,10 @@
+Review (read-only) of the SDK server port: /Volumes/Backup/dsh-rust-port/runtime/src/sdk_cli/server.rs and server/{query.rs,tests.rs}, against the original /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/sdk/server (pinned 841f76d). The worker's full report, with test counts, replay result (5/48 unchanged) and known differences, is /Volumes/Backup/dsh-rust-port-checks/integrator/briefs/sdk-server-report.md. The baseline before this rewrite is /Volumes/Backup/dsh-rust-port-checks/core-sdk-server/server.rs.baseline.
+Check:
+(1) Transport framing, request validation order and error texts vs transport.ts and server.ts.
+(2) Shutdown and EOF: deadlock-freedom, racing shutdowns, no notifications after teardown, in-flight request handling compared with the original's exit.
+(3) session/wait correctness: ownership recheck, idle and sequence check, live failure superseded by turn/end, and the removed inbox-pending check. Can wait hang or return early?
+(4) Session record lifecycle, coalesced creation, assertLiveAgent texts.
+(5) Query input, content and activity: builtin identities, aliases, the completed event, and the task-local substitute for AsyncLocalStorage (spawned tasks lose it). Is that a broken guarantee for "own events"?
+(6) Each known difference: acceptable as recorded, or a broken guarantee? Which need host APIs? (Spine asks 15–19 are already routed.)
+(7) Test quality and the mutation check.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

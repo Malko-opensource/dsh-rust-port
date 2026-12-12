@@ -1,0 +1,17 @@
+mut-exit=101
+restored
+test plugin_host::loader::tests::live_loader_records_entries_and_recomposes_in_place ... FAILED
+test plugins::agent_loop::tests::lifecycle::working_directory_follows_a_move ... FAILED
+test plugins::agent_loop::tests::lifecycle::agent_scoped_commands_shadow_global_ones ... FAILED
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 792 filtered out; finished in 0.05s
+error: test failed, to rerun pass `--lib`
+built
+replay-exit=0
+  "label": "spine-sdk-work7",
+  "port": "/Volumes/Backup/dsh-rust-port-checks/rust-spine/wrap-work.mjs",
+  "at": "2026-12-12T12:41:17.015Z",
+  "passed": 5,
+  "failed": 43,
+  "skipped": 0,
+  "total": 48
+}

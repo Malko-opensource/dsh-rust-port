@@ -1,0 +1,37 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/original-841f76d",
+  "unit": "packages/spill/spill-policy/src/notice.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "notice-rs",
+  "exports": [
+    {
+      "name": "hasSpillNotice",
+      "file": "packages/spill/spill-policy/src/notice.ts",
+      "line": 45,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "formatSpillNotice",
+      "file": "packages/spill/spill-policy/src/notice.ts",
+      "line": 21,
+      "reason": "uses `SpillRef`, which mentions `BRAND`, a class or library type"
+    }
+  ]
+}

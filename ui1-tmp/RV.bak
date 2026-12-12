@@ -1,0 +1,40 @@
+<!-- Port of client-ui-office-frame-forwarding/src/client/RetainedViews.tsx: app-owned portals keep Office state while
+     sidebar bodies detach. Each retained occurrence renders into its stable target, including detached hidden bodies;
+     an occurrence keeps its instance while its key stays, as the original's keyed portal does. -->
+<script module>
+  /** The props of one held occurrence, updated in place as the original's keyed portal re-renders it. */
+  function heldProps(initial) {
+    let view = $state.raw(initial);
+    return { props: { get view() { return view; } }, set(next) { view = next; } };
+  }
+</script>
+<script>
+  import { getAllContexts, mount, unmount, untrack } from 'svelte';
+  import HeldAttempt from './HeldAttempt.svelte';
+  /** useViews: the framework-bound hook of the retained Office bodies. */
+  let { useViews } = $props();
+  const held = $derived(useViews(views => views));
+  const context = getAllContexts();
+  const portals = new Map();
+  $effect(() => {
+    const views = held;
+    untrack(() => {
+      const keys = new Set(views.map(view => view.key));
+      for (const [key, portal] of portals) {
+        if (keys.has(key)) continue;
+        portals.delete(key);
+        void unmount(portal.instance);
+      }
+      for (const view of views) {
+        const portal = portals.get(view.key);
+        if (portal !== undefined) { portal.held.set(view); continue; }
+        const props = heldProps(view);
+        portals.set(view.key, { held: props, instance: mount(HeldAttempt, { target: view.target, props: props.props, context }) });
+      }
+    });
+  });
+  $effect(() => () => {
+    for (const portal of portals.values()) void unmount(portal.instance);
+    portals.clear();
+  });
+</script>

@@ -1,0 +1,53 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the composer round against the ui2lex findings and the pinned original, read-only. First I'm reading the prior review and the files it named.
+
+The prior review listed seven wiring gaps. I'll compare those against the current composer and the pinned original next.
+
+The seven prior wiring gaps are in. The late-acceptance clear does not wipe a newer draft, and nothing here blocks integration.
+
+## Prior SHOULD-FIXes
+
+1. **FIXED** — Claim hint. `SessionComposer.svelte:217-222` builds it the way `InputBar.tsx:415-429` does (blank args, `hint.goal.active` when a goal is active, translation wins), and `:255` passes it into `DraftEditor`.
+2. **FIXED** — `placeholderSessionId`. `SessionComposer.svelte:259` passes the session id only when `editable && !canSteerQueue`, matching `InputBar.tsx:500`.
+3. **FIXED** — Shared paste router. `conversation-session.js:147-151` builds one `createComposerFileIntake`, and `SessionComposer.svelte:212-215` registers the card (`accepts` is the drop gate). `ComposerBar.svelte:80` and `OpenedSession.svelte:104` pass that router in.
+4. **PARTLY** — Intake policy. The pre-check at `SessionComposer.svelte:120-140` matches `InputBar.tsx:251-278`: silent return, then `image.unsupportedType`, `image.tooMany`, `image.fileTooLarge`, `image.totalTooLarge`, then `addFiles`, then a toast. Two gaps are below as new SHOULD-FIXes.
+5. **FIXED** — Card mousedown. `SessionComposer.svelte:200-210` ignores overlay, scrollport, and controls, and does not call `focus()` when the editor is already focused (`InputBar.tsx:336-349`).
+6. **FIXED** — Hold, rebind, and late clear. Checked against `hub.ts` below.
+7. **FIXED** — `onDispose`. `conversation-session.js:363` calls `stopDisposal()` before the shell is dropped, and `draft-pool.js:368-370` removes that listener from the set.
+
+## Prior NITs
+
+1. **FIXED** — `ComposerContentEditable.svelte:18` sets `contenteditable="false"` when there is no editor (`ComposerContentEditable.tsx:42`).
+2. **NOT FIXED** — `DraftEditor.svelte:15` and `:23` still emit `data-input-scroll="true"` and `data-composer-placeholder="true"`. The original attributes are valueless. `SessionComposer.svelte:308` does the same for `data-composer-dock`.
+3. **FIXED** — Attachment sync. `conversation-session.js:311-318` diffs the shell’s own ids. A frozen `removeAttachment` is retried on the next pool update. `draft-pool.js:137` also refuses removal while a send is in flight, and a live shell’s `applySinkOutcome` drops the ids the Host accepted.
+4. **FIXED** — Editor specs. `tools/ui-test/experimental/ui2-core/editor-replay.config.mts:30` and `DraftEditorIsland.tsx:19-23` mount `DraftEditor.svelte` inside the original React bar, so the hint and the contenteditable binding are on that path. The island forces `renderSlotChain` to `undefined` (`DraftEditorIsland.tsx:23`), so those specs still see fallback placeholder text.
+
+## Checks
+
+**holdDraft.** `plugin.js:90-95` retains `subagentAddress(sessionId) ?? sessionId` with `{source:'draft', connection:false}`. `sessions/service.js:210` treats `connection !== false` as connected, so this reference keeps the scope and does not open the event connection, matching `hub.ts:261-262`. `conversation-session.js:343-353` acquires that reference while `attachmentIds.length > 0` and the session is not removed, and releases it when the attachments go away, the session is removed, or `dispose` runs (`:364-365`). That is `hub.ts:254-268`.
+
+**Rebind.** `dispose` bumps `slot.generation` at `conversation-session.js:369` after deleting the old shell. `keyboardSource` (`:543-545`) notifies on that generation. `ComposerBar.svelte:35` and `OpenedSession.svelte:103` both read it through `snapshot`, so the next read calls `keyboardNow()` and mounts a new shell on the saved draft. `Observable.set` copies listeners before notifying (`conversation-session.js:30`), and the new entry is stored before the creation bump (`:372-374`), so the reentrant bump does not build a second shell.
+
+**Late clear.** `conversation-session.js:278-283` captures `sent` as that shell’s clipboard text, and `clearAcceptedDraft` (`:378-382`) writes an empty saved draft only when `saved.text === sent`, and calls `setDraft('')` only when the replacement shell’s clipboard text is still `sent`. A suffix or any other edit has already been persisted by `publish` before the Host response resumes, so that newer text stays in storage and in the editor. `draft-pool.js:177-181` does set the pool’s text to `''` on accept; the editor and the saved draft are what the next shell reads when the text changed.
+
+**ContextMeter.** `ContextMeter.svelte` matches `ContextMeter.tsx`: same occupancy rule, ring geometry, token format, segment filter, outside-pointer dismiss, and Escape on `DocumentPortal`. `SessionComposer.svelte:308-309` seats it in the dock beside the dock plugins while activity is off, matching `InputBar.tsx:602-606`.
+
+## New findings
+
+**SHOULD-FIX** — `SessionComposer.svelte:60-61`. `canAttach` requires `canUpload`. `InputBar.tsx:281` does not. A path or folder drop never reaches `addFiles` unless the upload service is registered, so it never becomes a file or folder chip.
+
+**SHOULD-FIX** — `conversation-session.js:603-604`. Uploads are committed with `draft.add` before `shell.addFiles(references, [])`. `apply.ts:537-543` creates the drafts and the chips in one `shell.addFiles`, and on `false` releases those drafts and returns `attachment.dropBlocked`. Here a refused chip insert leaves the uploads in the rail and still toasts drop-blocked.
+
+**SHOULD-FIX** — `conversation-session.js:548-563` with `:422-425` and `:652-655`. `submissionState` is wired and `messageSubmitted` calls `reportMessageSubmission` (`:265-267`), but `blank` is hardcoded `false`, so `newSession` is always false and `sessionId` is always sent. `projection('modelSelection')` is the local observable `setModel` fills, not the Host face, so `lastUsed` never fills `model` the way `hub.ts:160-174` does.
+
+**NIT** — `SessionComposer.svelte:272`. The file input has no `accept` filter for a continuable child and is never `disabled`. `InputBar.tsx:525-531` sets both. Intake still refuses the batch.
+
+**NIT** — `conversation-session.js:348-351`. The session subscription starts only after a retain succeeds. `hub.ts:264` subscribes for the whole hold. A session that is already `removed` when attachments appear is not watched if it later becomes present again without another draft edit.
+
+**NIT** — `OpenedSession.svelte:102-110`. The direct composer (no slot host) does not pass `regions` or `useProjection`, so that fallback has no dock meter. The slotted bar does.
+
+**NIT** — `draft-pool.js:372-374`. Pool dispose runs `onDispose` listeners and then clears the set. A replacement shell created inside that callback loses its `onDispose` registration. Binding-end uses `releaseDraftInput` and does not take this path.
+
+integrate
+EXIT 0

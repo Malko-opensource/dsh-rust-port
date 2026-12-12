@@ -1,0 +1,11 @@
+reviewDisabled={data === null || changeCommits !== null} => ChangesView.svelte: Tests  1 failed | 185 skipped (186)
+return count > 0 && ranges.some(range => range.start <= end && range.e => lens-filter.svelte.js: Tests  9 passed | 177 skipped (186)
+if (!controller.signal.aborted) run = { key: asked, run: { kind: 'fail => lens-filter.svelte.js: Tests  1 failed | 8 passed | 177 skipped (186)
+const results = $derived(kept.scope === scope ? kept.files : NO_RESULT => lens-filter.svelte.js: Tests  1 failed | 8 passed | 177 skipped (186)
+forge?.changeRequestNoun === 'merge-request' ? 'noun.mergeRequest' : ' => forge-copy.svelte.js: Tests  10 failed | 176 passed (186)
+return forge?.label ?? (url === null ? '' : hostOf(url)); => forge-copy.svelte.js: Tests  36 failed | 150 passed (186)
+  if (event.detail !== 0) return; => DiffLines.svelte: Tests  13 failed | 173 passed (186)
+if (text === undefined && collapsed && grammar) => DiffLines.svelte: Tests  4 passed | 182 skipped (186)
+const columns = $derived(split && file.additions > 0 && file.deletions => DiffLines.svelte: Tests  2 passed | 184 skipped (186)
+{#if props.writes === 'unstaged' && restorable(file)} => DiffFile.svelte: Tests  2 failed | 1 passed | 183 skipped (186)
+DONE

@@ -1,0 +1,11 @@
+Follow-up review (read-only) of the ui-primitives worker in /Volumes/Backup/dsh-rust-port/app/src/primitives (a Svelte 5.60.2 port of React ui-primitives; original at /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-primitives, pinned 841f76d, React 19.3.1). The previous review is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/prim7.out.
+Part 1, each FIXED / PARTLY / NOT FIXED with file:line:
+- ZoomControls activity (:47) and the ref handle via $effect.pre (:33/:36);
+- MenuSurface rawStyle/applyStyle diff (:20/:37-40) with control-dom.js:33 setStyleValue vs React setValueForStyle;
+- portal forwarding: popup-dom.svelte.js:79/101/107 (forwardedMouseEvents, ownerForwarding, button===2), used in HoverCard.svelte:298, markdown/FileLinkPreview.svelte:119 and Modal.svelte:37; HoverCard.svelte:269 logical capture via dismissFromAnchor.
+New gate cases are at primitives-parity-cases.js:155/162/176/182 and stateful :97/:104. The hoverAndDwell step merge (:156) was made to fix a flake. Does it hide a real timing difference?
+Part 2:
+(a) Is forwarding mousemove/mouseover/mouseout through portals faithful to React (React's enter/leave synthesis vs over/out bubbling)?
+(b) Does the new behaviour, a press inside a nested portal closing the outer HoverCard, match React exactly, including for menus and tooltips?
+(c) The listed open differences: the port does not suppress onClick inside portals for secondary clicks; onauxclick, pointer and key events, owners' capture handlers and native listeners are not forwarded. For each, does any product caller (app/src, the original's callers of these primitives) observe it? Classify accordingly.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

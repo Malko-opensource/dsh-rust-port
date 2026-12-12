@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_8b1429afb70746f899e7a16472fae397","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-text-turn-ddoc3h","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_976c85f58bf64b2683e40ce228946b22","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Reply with exactly: SDK snapshot OK"}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_6bc588f5c04341a8ae05c6b1d3262dd0","method":"shutdown","params":{}}

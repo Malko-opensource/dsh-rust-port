@@ -1,0 +1,12 @@
+Review (read-only) of the sessions client and remoteAccess client ports in /Volumes/Backup/dsh-rust-port:
+- app/src/session-controller/: index.js, transport.js, scope.js, sessions/{session,manager,service,assistant-stream,notifier,projection-store}.js, vendor-session-controller-types.js, llm-assistant-stream.js
+- app/src/remote-access/: index, mount, state, when-allowed, snapshot .js
+Original, pinned 841f76d: /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/api/session-controller/src/client and packages/api/remote-access/src/client.
+Replay: tools/ui-test/experimental/session-controller/replay.config.mts runs the ORIGINAL spec files with imports redirected to the port. The worker reports 634/634, equal to the original. sessions-service passes only under the original's vitest 4.1.11, because vitest 5 reserves the `bench` fixture name.
+Assess:
+(1) Is the redirect complete? Could any spec import still resolve to the original source, so that a pass proves nothing? Check replay.config.mts against the actual import graph.
+(2) The environment was switched from jsdom to node to match the original's client specs. Is that what the original's vitest config does for those specs? Would the product (browser/Tauri webview, with requestAnimationFrame) take different paths than the tests exercise?
+(3) Fidelity in areas the specs may not cover: transport reconnection and backoff; journal gap handling; manager reference counting and retain/release; projection-store sequencing; assistant-stream frames; disposal; error mapping.
+(4) The remoteAccess client: owner vs grants, reconnect on clean end, a terminal Remote error, and the warning-once behaviour while the host endpoint is missing.
+(5) Are the notifier and projection-store re-exports of existing product copies really equivalent to the original client modules?
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not run the full UI suite; you may run the replay config once with --maxWorkers=2.

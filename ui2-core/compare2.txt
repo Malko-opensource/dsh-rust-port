@@ -1,0 +1,2 @@
+{ skipped: 285, passed: 1588, failed: 85 } regressions 1
+/Volumes/Backup/dsh-rust-port/tools/ui-test/ports.test.js	runs the workspace folder flow through the desktop IPC contract, including error and retry -> failed

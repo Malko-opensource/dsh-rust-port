@@ -1,0 +1,1478 @@
+3:33:46 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/client-ui-forge-changes-tab.test.js (182 tests | 9 failed | 114 skipped) 3725ms
+   ❯ changes-tab (181)
+     ❯ ChangesTab tooltips (2)
+       × names only a renamed tree row in a tooltip after 500ms and crawls a name the row clips 910ms
+       × shows toolbar and viewed hints after 500ms of hover and at once on keyboard focus, with no native titles 50ms
+     ❯ ChangesTab local reads (21)
+       × waits for the panel state, then reads the branch scope and draws its files 87ms
+       × names the old path of a file that only moved to another directory 22ms
+     ❯ ChangesTab viewed marks the host keeps (12)
+       × reads the marks with the diff, saves each mark on the host at once, and keeps the browser's marks apart 17ms
+       × locks every mark and offers to read again when the host's marks cannot be read 17ms
+       × keeps the marks of chosen commits in the browser without reading the host 30ms
+     ❯ ChangesTab review threads (19)
+       × reads threads at the head of the latest status and places them on rows, gaps, files, and outdated sections 41ms
+     ❯ ChangesTab local writes (14)
+       × offers staging and restoring in the unstaged scope, unstaging in the staged scope, and no write in another scope 41ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab tooltips > names only a renamed tree row in a tooltip after 500ms and crawls a name the row clips
+AssertionError: expected { early: null, at500: null } to deeply equal { early: null, …(1) }
+
+- Expected
++ Received
+
+  {
+-   "at500": "lib/a.txt → lib/b.txt",
++   "at500": null,
+    "early": null,
+  }
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx:563:8
+    561|     expect(tooltipAfterHover(tree.getByRole('button', { name: 'src/app…
+    562|     expect(tooltipAfterHover(tree.getByRole('button', { name: 'lib/a.t…
+    563|       .toEqual({ early: null, at500: 'lib/a.txt → lib/b.txt' })
+       |        ^
+    564|     const row = tree.getByRole('button', { name: 'src/app.ts' })
+    565|     const name = row.querySelector('[data-forge-tree-name]')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab tooltips > shows toolbar and viewed hints after 500ms of hover and at once on keyboard focus, with no native titles
+AssertionError: expected { early: null, at500: null } to deeply equal { early: null, …(1) }
+
+- Expected
++ Received
+
+  {
+-   "at500": "Refresh changes",
++   "at500": null,
+    "early": null,
+  }
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx:580:40
+    578|     await settle()
+    579|     const refresh = m.view.getByRole('button', { name: en['diff.refres…
+    580|     expect(tooltipAfterHover(refresh)).toEqual({ early: null, at500: e…
+       |                                        ^
+    581|     fireEvent.focus(refresh)
+    582|     expect(within(document.body).getByRole('tooltip').textContent).toB…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab local reads > waits for the panel state, then reads the branch scope and draws its files
+TestingLibraryElementError: Unable to find an accessible element with the role "tooltip"
+
+Here are the accessible roles:
+
+  button:
+
+  Name "Branch shown: main":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"Branch shown: main"[39m
+    [33mclass[39m=[32m"_trigger_25bb80"[39m
+    [33mdata-forge-head[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Base branch: origin/main":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"Base branch: origin/main"[39m
+    [33mclass[39m=[32m"_trigger_25bb80"[39m
+    [33mdata-forge-base[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Commits shown: All commits":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"Commits shown: All commits"[39m
+    [33mclass[39m=[32m"_trigger_c87d2f"[39m
+    [33mdata-forge-commits[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Create change request":
+  [36m<button[39m
+    [33mclass[39m=[32m"_button_5b44fb _outline_5b44fb _sm_5b44fb _headerAction_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Branch":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"_select_219f1f"[39m
+    [33mdata-forge-scope[39m=[32m"branch"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "All 6 files":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"_trigger_71b334"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Review layer: All":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"Review layer: All"[39m
+    [33mclass[39m=[32m"_trigger_b3900e"[39m
+    [33mdata-forge-lens-menu[39m=[32m"all"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Refresh changes":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Refresh changes"[39m
+    [33mclass[39m=[32m"_tool_219f1f _foldRefresh_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Collapse all files":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Collapse all files"[39m
+    [33mclass[39m=[32m"_tool_219f1f _foldViews_219f1f"[39m
+    [33mdata-expanded[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Side by side":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Side by side"[39m
+    [33maria-pressed[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_tool_219f1f _foldViews_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Wrap lines":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Wrap lines"[39m
+    [33maria-pressed[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_tool_219f1f _foldViews_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Move file tree to the right":
+  [36m<button[39m
+    [33maria-controls[39m=[32m"_r_4q_"[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Move file tree to the right"[39m
+    [33mclass[39m=[32m"_tool_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "More view options":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"More view options"[39m
+    [33mclass[39m=[32m"_tool_219f1f _more_219f1f"[39m
+    [33mdata-forge-view-options[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Collapse logo.png":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Collapse logo.png"[39m
+    [33mclass[39m=[32m"_fileToggle_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "More actions for logo.png":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"More actions for logo.png"[39m
+    [33mclass[39m=[32m"_tool_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Collapse gone.txt":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Collapse gone.txt"[39m
+    [33mclass[39m=[32m"_fileToggle_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "More actions for gone.txt":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"More actions for gone.txt"[39m
+    [33mclass[39m=[32m"_tool_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line L1":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line L1"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Collapse b.txt":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Collapse b.txt"[39m
+    [33mclass[39m=[32m"_fileToggle_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "More actions for b.txt":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"More actions for b.txt"[39m
+    [33mclass[39m=[32m"_tool_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Collapse big.log":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Collapse big.log"[39m
+    [33mclass[39m=[32m"_fileToggle_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "More actions for big.log":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"More actions for big.log"[39m
+    [33mclass[39m=[32m"_tool_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Collapse app.ts":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Collapse app.ts"[39m
+    [33mclass[39m=[32m"_fileToggle_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "More actions for app.ts":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"More actions for app.ts"[39m
+    [33mclass[39m=[32m"_tool_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "2 unchanged lines":
+  [36m<button[39m
+    [33mclass[39m=[32m"_gap_219f1f"[39m
+    [33mdata-forge-diff-gap[39m=[32m"0"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line L3":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line L3"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line R3":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line R3"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line L4":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line L4"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line R4":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line R4"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line R5":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line R5"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line L5":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line L5"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line R6":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line R6"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "4 unchanged lines":
+  [36m<button[39m
+    [33mclass[39m=[32m"_gap_219f1f"[39m
+    [33mdata-forge-diff-gap[39m=[32m"1"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line L10":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line L10"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line R11":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line R11"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line L11":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line L11"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "2 unchanged lines":
+  [36m<button[39m
+    [33mclass[39m=[32m"_gap_219f1f"[39m
+    [33mdata-forge-diff-gap[39m=[32m"2"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Collapse new.ts":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Collapse new.ts"[39m
+    [33mclass[39m=[32m"_fileToggle_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "More actions for new.ts":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"More actions for new.ts"[39m
+    [33mclass[39m=[32m"_tool_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line R1":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line R1"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Select line R2":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Select line R2"[39m
+    [33maria-pressed[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_line_5dab03"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "assets":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"assets"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 8px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "assets/logo.png":
+  [36m<button[39m
+    [33maria-label[39m=[32m"assets/logo.png"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 22px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "docs":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"docs"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 8px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "docs/gone.txt":
+  [36m<button[39m
+    [33maria-label[39m=[32m"docs/gone.txt"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 22px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "lib":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"lib"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 8px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "lib/a.txt → lib/b.txt":
+  [36m<button[39m
+    [33maria-label[39m=[32m"lib/a.txt → lib/b.txt"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 22px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "logs":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"logs"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 8px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "logs/big.log":
+  [36m<button[39m
+    [33maria-label[39m=[32m"logs/big.log"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 22px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "src":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"src"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 8px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "src/app.ts":
+  [36m<button[39m
+    [33maria-label[39m=[32m"src/app.ts"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 22px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "src/new.ts":
+  [36m<button[39m
+    [33maria-label[39m=[32m"src/new.ts"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 22px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  radiogroup:
+
+  Name "Review layer":
+  [36m<div[39m
+    [33maria-label[39m=[32m"Review layer"[39m
+    [33mclass[39m=[32m"_segmented_b3900e"[39m
+    [33mdata-sizing[39m=[32m"content"[39m
+    [33mrole[39m=[32m"radiogroup"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  radio:
+
+  Name "All6":
+  [36m<button[39m
+    [33maria-checked[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_segment_b3900e"[39m
+    [33mdata-segment[39m=[32m"all"[39m
+    [33mrole[39m=[32m"radio"[39m
+    [33mtabindex[39m=[32m"0"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Interface0":
+  [36m<button[39m
+    [33maria-checked[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_segment_b3900e"[39m
+    [33mdata-segment[39m=[32m"interface"[39m
+    [33mrole[39m=[32m"radio"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Implementation6":
+  [36m<button[39m
+    [33maria-checked[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_segment_b3900e"[39m
+    [33mdata-segment[39m=[32m"implementation"[39m
+    [33mrole[39m=[32m"radio"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Tests0":
+  [36m<button[39m
+    [33maria-checked[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_segment_b3900e"[39m
+    [33mdata-segment[39m=[32m"test"[39m
+    [33mrole[39m=[32m"radio"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  switch:
+
+  Name "Hide test files":
+  [36m<button[39m
+    [33maria-checked[39m=[32m"false"[39m
+    [33maria-label[39m=[32m"Hide test files"[39m
+    [33mclass[39m=[32m"_switch_055881"[39m
+    [33mrole[39m=[32m"switch"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  progressbar:
+
+  Name "Viewed files":
+  [36m<span[39m
+    [33maria-label[39m=[32m"Viewed files"[39m
+    [33maria-valuemax[39m=[32m"6"[39m
+    [33maria-valuemin[39m=[32m"0"[39m
+    [33maria-valuenow[39m=[32m"0"[39m
+    [33maria-valuetext[39m=[32m"0 / 6 viewed"[39m
+    [33mclass[39m=[32m"_progress_b3900e"[39m
+    [33mdata-forge-viewed-progress[39m=[32m"0/6"[39m
+    [33mrole[39m=[32m"progressbar"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  status:
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"_notice_219f1f"[39m
+    [33mrole[39m=[32m"status"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  region:
+
+  Name "All 6 files":
+  [36m<div[39m
+    [33maria-keyshortcuts[39m=[32m"ArrowLeft ArrowRight V"[39m
+    [33maria-label[39m=[32m"All 6 files"[39m
+    [33mclass[39m=[32m"_files_219f1f"[39m
+    [33mdata-forge-changes-scroll[39m=[32m""[39m
+    [33mrole[39m=[32m"region"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  checkbox:
+
+  Name "Mark logo.png as viewed":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Mark logo.png as viewed"[39m
+    [33mtype[39m=[32m"checkbox"[39m
+  [36m/>[39m
+
+  Name "Mark gone.txt as viewed":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Mark gone.txt as viewed"[39m
+    [33mtype[39m=[32m"checkbox"[39m
+  [36m/>[39m
+
+  Name "Mark b.txt as viewed":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Mark b.txt as viewed"[39m
+    [33mtype[39m=[32m"checkbox"[39m
+  [36m/>[39m
+
+  Name "Mark big.log as viewed":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Mark big.log as viewed"[39m
+    [33mtype[39m=[32m"checkbox"[39m
+  [36m/>[39m
+
+  Name "Mark app.ts as viewed":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Mark app.ts as viewed"[39m
+    [33mtype[39m=[32m"checkbox"[39m
+  [36m/>[39m
+
+  Name "Mark new.ts as viewed":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Mark new.ts as viewed"[39m
+    [33mtype[39m=[32m"checkbox"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"_fileNote_219f1f"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"_fileNote_219f1f"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  separator:
+
+  Name "Resize file tree":
+  [36m<div[39m
+    [33maria-controls[39m=[32m"_r_4q_"[39m
+    [33maria-label[39m=[32m"Resize file tree"[39m
+    [33maria-orientation[39m=[32m"vertical"[39m
+    [33maria-valuemax[39m=[32m"600"[39m
+    [33maria-valuemin[39m=[32m"200"[39m
+    [33maria-valuenow[39m=[32m"240"[39m
+    [33mclass[39m=[32m"_resize_d93fab"[39m
+    [33mrole[39m=[32m"separator"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  navigation:
+
+  Name "All 6 files":
+  [36m<nav[39m
+    [33maria-label[39m=[32m"All 6 files"[39m
+    [33mclass[39m=[32m"_navigation_d93fab"[39m
+    [33mid[39m=[32m"_r_4q_"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Filter files…":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Filter files…"[39m
+    [33mclass[39m=[32m"_input_bd07bc"[39m
+    [33mplaceholder[39m=[32m"Filter files…"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_root_219f1f"[39m
+      [33mdata-forge-changes[39m=[32m"local"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_header_219f1f"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_headerIcon_219f1f"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mdata-icon[39m=[32m"dsw-icon-branch-outline-regular"[39m
+            [33mheight[39m=[32m"15"[39m
+            [33mwidth[39m=[32m"15"[39m
+          [36m>[39m
+            [36m<use[39m
+              [33mhref[39m=[32m"#dsw-icon-branch-outline-regular"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_root_48a03f _headAnchor_25bb80"[39m
+          [33mstyle[39m=[32m"anchor-name: --dsh-menu-trigger-_r_4r_;"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-expanded[39m=[32m"false"[39m
+            [33maria-haspopup[39m=[32m"menu"[39m
+            [33maria-label[39m=[32m"Branch shown: main"[39m
+            [33mclass[39m=[32m"_trigger_25bb80"[39m
+            [33mdata-forge-head[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"_triggerName_25bb80"[39m
+            [36m>[39m
+              [0mmain[0m
+            [36m</span>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mdata-icon[39m=[32m"dsw-icon-chevron-down-outline-regular"[39m
+              [33mheight[39m=[32m"12"[39m
+              [33mwidth[39m=[32m"12"[39m
+            [36m>[39m
+              [36m<use[39m
+                [33mhref[39m=[32m"#dsw-icon-chevron-down-outline-regular"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"_headerArrow_219f1f"[39m
+        [36m>[39m
+          [0m→[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_root_48a03f _anchor_25bb80"[39m
+          [33mstyle[39m=[32m"anchor-name: --dsh-menu-trigger-_r_4u_;"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-expanded[39m=[32m"false"[39m
+            [33maria-haspopup[39m=[32m"menu"[39m
+            [33maria-label[39m=[32m"Base branch: origin/main"[39m
+            [33mclass[39m=[32m"_trigger_25bb80"[39m
+            [33mdata-forge-base[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"_triggerName_25bb80"[39m
+            [36m>[39m
+              [0morigin/main[0m
+            [36m</span>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mdata-icon[39m=[32m"dsw-icon-chevron-down-outline-regular"[39m
+              [33mheight[39m=[32m"12"[39m
+              [33mwidth[39m=[32m"12"[39m
+            [36m>[39m
+              [36m<use[39m
+                [33mhref[39m=[32m"#dsw-icon-chevron-down-outline-regular"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_headerNote_219f1f _headerSuffix_219f1f"[39m
+        [36m>[39m
+          [0mIncluding uncommitted changes[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_headerEnd_219f1f"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"_root_48a03f _anchor_c87d2f"[39m
+            [33mstyle[39m=[32m"anchor-name: --dsh-menu-trigger-_r_51_;"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"menu"[39m
+              [33maria-label[39m=[32m"Commits shown: All commits"[39m
+              [33mclass[39m=[32m"_trigger_c87d2f"[39m
+              [33mdata-forge-commits[39m=[32m""[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_triggerName_c87d2f"[39m
+              [36m>[39m
+                [0mAll commits[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mdata-icon[39m=[32m"dsw-icon-chevron-down-outline-regular"[39m
+                [33mheight[39m=[32m"12"[39m
+                [33mwidth[39m=[32m"12"[39m
+              [36m>[39m
+                [36m<use[39m
+                  [33mhref[39m=[32m"#dsw-icon-chevron-down-outline-regular"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"_button_5b44fb _outline_5b44fb _sm_5b44fb _headerAction_219f1f"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mCreate change request[0m
+          [36m</button>[39m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_toolbar_219f1f"[39m
+        [33mdata-tree[39m=[32m"left"[39m
+        [33mstyle[39m=[32m"--forge-tree-width: 240px;"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_lensCell_219f1f"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_lensFit_b3900e"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"Review layer"[39m
+              [33mclass[39m=[32m"_segmented_b3900e"[39m
+              [33mdata-sizing[39m=[32m"content"[39m
+              [33mrole[39m=[32m"radiogroup"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-checked[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_segment_b3900e"[39m
+                [33mdata-segment[39m=[32m"all"[39m
+                [33mrole[39m=[32m"radio"[39m
+                [33mtabindex[39m=[32m"0"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"_segmentLabel_b3900e"[39m
+                [36m>[39m
+                  [0mAll[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"_count_b3900e"[39m
+                [36m>[39m
+                  [0m6[0m
+                [36m</span>[39m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-checked[39m=[32m"false"[39m
+                [33mclass[39m=[32...
+ ❯ Object.getElementError ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ hoverPath ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx:74:34
+     72|     fireEvent.pointerEnter(label)
+     73|     act(() => { vi.advanceTimersByTime(1000) })
+     74|     return within(document.body).getByRole('tooltip').textContent
+       |                                  ^
+     75|   } finally {
+     76|     fireEvent.pointerLeave(label)
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx:624:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab local reads > names the old path of a file that only moved to another directory
+TestingLibraryElementError: Unable to find an accessible element with the role "tooltip"
+
+Here are the accessible roles:
+
+  button:
+
+  Name "Branch shown: main":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"Branch shown: main"[39m
+    [33mclass[39m=[32m"_trigger_25bb80"[39m
+    [33mdata-forge-head[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Base branch: origin/main":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"Base branch: origin/main"[39m
+    [33mclass[39m=[32m"_trigger_25bb80"[39m
+    [33mdata-forge-base[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Commits shown: All commits":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"Commits shown: All commits"[39m
+    [33mclass[39m=[32m"_trigger_c87d2f"[39m
+    [33mdata-forge-commits[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Create change request":
+  [36m<button[39m
+    [33mclass[39m=[32m"_button_5b44fb _outline_5b44fb _sm_5b44fb _headerAction_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Branch":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"_select_219f1f"[39m
+    [33mdata-forge-scope[39m=[32m"branch"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "All 1 files":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"_trigger_71b334"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Review layer: All":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"Review layer: All"[39m
+    [33mclass[39m=[32m"_trigger_b3900e"[39m
+    [33mdata-forge-lens-menu[39m=[32m"all"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Refresh changes":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Refresh changes"[39m
+    [33mclass[39m=[32m"_tool_219f1f _foldRefresh_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Collapse all files":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Collapse all files"[39m
+    [33mclass[39m=[32m"_tool_219f1f _foldViews_219f1f"[39m
+    [33mdata-expanded[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Side by side":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Side by side"[39m
+    [33maria-pressed[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_tool_219f1f _foldViews_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Wrap lines":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Wrap lines"[39m
+    [33maria-pressed[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_tool_219f1f _foldViews_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Move file tree to the right":
+  [36m<button[39m
+    [33maria-controls[39m=[32m"_r_6s_"[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Move file tree to the right"[39m
+    [33mclass[39m=[32m"_tool_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "More view options":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"More view options"[39m
+    [33mclass[39m=[32m"_tool_219f1f _more_219f1f"[39m
+    [33mdata-forge-view-options[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Collapse b.txt":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Collapse b.txt"[39m
+    [33mclass[39m=[32m"_fileToggle_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "More actions for b.txt":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33maria-label[39m=[32m"More actions for b.txt"[39m
+    [33mclass[39m=[32m"_tool_219f1f"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "src":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"src"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 8px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "lib/b.txt → src/b.txt":
+  [36m<button[39m
+    [33maria-label[39m=[32m"lib/b.txt → src/b.txt"[39m
+    [33mclass[39m=[32m"_row_71b334"[39m
+    [33mstyle[39m=[32m"padding-inline-start: 22px;"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  radiogroup:
+
+  Name "Review layer":
+  [36m<div[39m
+    [33maria-label[39m=[32m"Review layer"[39m
+    [33mclass[39m=[32m"_segmented_b3900e"[39m
+    [33mdata-sizing[39m=[32m"content"[39m
+    [33mrole[39m=[32m"radiogroup"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  radio:
+
+  Name "All1":
+  [36m<button[39m
+    [33maria-checked[39m=[32m"true"[39m
+    [33mclass[39m=[32m"_segment_b3900e"[39m
+    [33mdata-segment[39m=[32m"all"[39m
+    [33mrole[39m=[32m"radio"[39m
+    [33mtabindex[39m=[32m"0"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Interface0":
+  [36m<button[39m
+    [33maria-checked[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_segment_b3900e"[39m
+    [33mdata-segment[39m=[32m"interface"[39m
+    [33mrole[39m=[32m"radio"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Implementation1":
+  [36m<button[39m
+    [33maria-checked[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_segment_b3900e"[39m
+    [33mdata-segment[39m=[32m"implementation"[39m
+    [33mrole[39m=[32m"radio"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Tests0":
+  [36m<button[39m
+    [33maria-checked[39m=[32m"false"[39m
+    [33mclass[39m=[32m"_segment_b3900e"[39m
+    [33mdata-segment[39m=[32m"test"[39m
+    [33mrole[39m=[32m"radio"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  switch:
+
+  Name "Hide test files":
+  [36m<button[39m
+    [33maria-checked[39m=[32m"false"[39m
+    [33maria-label[39m=[32m"Hide test files"[39m
+    [33mclass[39m=[32m"_switch_055881"[39m
+    [33mrole[39m=[32m"switch"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  progressbar:
+
+  Name "Viewed files":
+  [36m<span[39m
+    [33maria-label[39m=[32m"Viewed files"[39m
+    [33maria-valuemax[39m=[32m"1"[39m
+    [33maria-valuemin[39m=[32m"0"[39m
+    [33maria-valuenow[39m=[32m"0"[39m
+    [33maria-valuetext[39m=[32m"0 / 1 viewed"[39m
+    [33mclass[39m=[32m"_progress_b3900e"[39m
+    [33mdata-forge-viewed-progress[39m=[32m"0/1"[39m
+    [33mrole[39m=[32m"progressbar"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  region:
+
+  Name "All 1 files":
+  [36m<div[39m
+    [33maria-keyshortcuts[39m=[32m"ArrowLeft ArrowRight V"[39m
+    [33maria-label[39m=[32m"All 1 files"[39m
+    [33mclass[39m=[32m"_files_219f1f"[39m
+    [33mdata-forge-changes-scroll[39m=[32m""[39m
+    [33mrole[39m=[32m"region"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  checkbox:
+
+  Name "Mark b.txt as viewed":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Mark b.txt as viewed"[39m
+    [33mtype[39m=[32m"checkbox"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  separator:
+
+  Name "Resize file tree":
+  [36m<div[39m
+    [33maria-controls[39m=[32m"_r_6s_"[39m
+    [33maria-label[39m=[32m"Resize file tree"[39m
+    [33maria-orientation[39m=[32m"vertical"[39m
+    [33maria-valuemax[39m=[32m"600"[39m
+    [33maria-valuemin[39m=[32m"200"[39m
+    [33maria-valuenow[39m=[32m"240"[39m
+    [33mclass[39m=[32m"_resize_d93fab"[39m
+    [33mrole[39m=[32m"separator"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  navigation:
+
+  Name "All 1 files":
+  [36m<nav[39m
+    [33maria-label[39m=[32m"All 1 files"[39m
+    [33mclass[39m=[32m"_navigation_d93fab"[39m
+    [33mid[39m=[32m"_r_6s_"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Filter files…":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Filter files…"[39m
+    [33mclass[39m=[32m"_input_bd07bc"[39m
+    [33mplaceholder[39m=[32m"Filter files…"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_root_219f1f"[39m
+      [33mdata-forge-changes[39m=[32m"local"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_header_219f1f"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_headerIcon_219f1f"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mdata-icon[39m=[32m"dsw-icon-branch-outline-regular"[39m
+            [33mheight[39m=[32m"15"[39m
+            [33mwidth[39m=[32m"15"[39m
+          [36m>[39m
+            [36m<use[39m
+              [33mhref[39m=[32m"#dsw-icon-branch-outline-regular"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_root_48a03f _headAnchor_25bb80"[39m
+          [33mstyle[39m=[32m"anchor-name: --dsh-menu-trigger-_r_6t_;"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-expanded[39m=[32m"false"[39m
+            [33maria-haspopup[39m=[32m"menu"[39m
+            [33maria-label[39m=[32m"Branch shown: main"[39m
+            [33mclass[39m=[32m"_trigger_25bb80"[39m
+            [33mdata-forge-head[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"_triggerName_25bb80"[39m
+            [36m>[39m
+              [0mmain[0m
+            [36m</span>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mdata-icon[39m=[32m"dsw-icon-chevron-down-outline-regular"[39m
+              [33mheight[39m=[32m"12"[39m
+              [33mwidth[39m=[32m"12"[39m
+            [36m>[39m
+              [36m<use[39m
+                [33mhref[39m=[32m"#dsw-icon-chevron-down-outline-regular"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"_headerArrow_219f1f"[39m
+        [36m>[39m
+          [0m→[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_root_48a03f _anchor_25bb80"[39m
+          [33mstyle[39m=[32m"anchor-name: --dsh-menu-trigger-_r_70_;"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-expanded[39m=[32m"false"[39m
+            [33maria-haspopup[39m=[32m"menu"[39m
+            [33maria-label[39m=[32m"Base branch: origin/main"[39m
+            [33mclass[39m=[32m"_trigger_25bb80"[39m
+            [33mdata-forge-base[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"_triggerName_25bb80"[39m
+            [36m>[39m
+              [0morigin/main[0m
+            [36m</span>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mdata-icon[39m=[32m"dsw-icon-chevron-down-outline-regular"[39m
+              [33mheight[39m=[32m"12"[39m
+              [33mwidth[39m=[32m"12"[39m
+            [36m>[39m
+              [36m<use[39m
+                [33mhref[39m=[32m"#dsw-icon-chevron-down-outline-regular"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_headerNote_219f1f _headerSuffix_219f1f"[39m
+        [36m>[39m
+          [0mIncluding uncommitted changes[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"_headerEnd_219f1f"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"_root_48a03f _anchor_c87d2f"[39m
+            [33mstyle[39m=[32m"anchor-name: --dsh-menu-trigger-_r_73_;"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"menu"[39m
+              [33maria-label[39m=[32m"Commits shown: All commits"[39m
+              [33mclass[39m=[32m"_trigger_c87d2f"[39m
+              [33mdata-forge-commits[39m=[32m""[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_triggerName_c87d2f"[39m
+              [36m>[39m
+                [0mAll commits[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mdata-icon[39m=[32m"dsw-icon-chevron-down-outline-regular"[39m
+                [33mheight[39m=[32m"12"[39m
+                [33mwidth[39m=[32m"12"[39m
+              [36m>[39m
+                [36m<use[39m
+                  [33mhref[39m=[32m"#dsw-icon-chevron-down-outline-regular"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"_button_5b44fb _outline_5b44fb _sm_5b44fb _headerAction_219f1f"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mCreate change request[0m
+          [36m</button>[39m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_toolbar_219f1f"[39m
+        [33mdata-tree[39m=[32m"left"[39m
+        [33mstyle[39m=[32m"--forge-tree-width: 240px;"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_lensCell_219f1f"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_lensFit_b3900e"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"Review layer"[39m
+              [33mclass[39m=[32m"_segmented_b3900e"[39m
+              [33mdata-sizing[39m=[32m"content"[39m
+              [33mrole[39m=[32m"radiogroup"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-checked[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_segment_b3900e"[39m
+                [33mdata-segment[39m=[32m"all"[39m
+                [33mrole[39m=[32m"radio"[39m
+                [33mtabindex[39m=[32m"0"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"_segmentLabel_b3900e"[39m
+                [36m>[39m
+                  [0mAll[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"_count_b3900e"[39m
+                [36m>[39m
+                  [0m1[0m
+                [36m</span>[39m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-checked[39m=[32m"false"[39m
+                [33mclass[39m=[32...
+ ❯ Object.getElementError ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ hoverPath ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx:74:34
+     72|     fireEvent.pointerEnter(label)
+     73|     act(() => { vi.advanceTimersByTime(1000) })
+     74|     return within(document.body).getByRole('tooltip').textContent
+       |                                  ^
+     75|   } finally {
+     76|     fireEvent.pointerLeave(label)
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx:637:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab viewed marks the host keeps > reads the marks with the diff, saves each mark on the host at once, and keeps the browser's marks apart
+AssertionError: expected null to be 'Saved on GitHub · Press V to toggle t…' // Object.is equality
+
+- Expected:
+"Saved on GitHub · Press V to toggle the current file"
+
++ Received:
+null
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx:2155:24
+    2153|
+    2154|     const gone = box(m, 'docs/gone.txt', 'gone.txt')
+    2155|     expect(hint(gone)).toBe(hostCopy('viewed.hintHost'))
+       |                        ^
+    2156|     fireEvent.click(gone)
+    2157|     expect(m.faces.setFileViewed).toHaveBeenCalledWith(URL7, { path: '…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab viewed marks the host keeps > locks every mark and offers to read again when the host's marks cannot be read
+AssertionError: expected null to be 'Could not read viewed files from GitH…' // Object.is equality
+
+- Expected:
+"Could not read viewed files from GitHub"
+
++ Received:
+null
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx:2206:23
+    2204|     const app = box(m, 'src/app.ts', 'app.ts')
+    2205|     expect(app.disabled).toBe(true)
+    2206|     expect(hint(app)).toBe(hostCopy('viewed.unavailable'))
+       |                       ^
+    2207|     fireEvent.click(app)
+    2208|     fireEvent.keyDown(m.section('src/app.ts'), { key: 'v' })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab viewed marks the host keeps > keeps the marks of chosen commits in the browser without reading the host
+AssertionError: expected null to be 'Press V to toggle the current file' // Object.is equality
+
+- Expected:
+"Press V to toggle the current file"
+
++ Received:
+null
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx:2264:50
+    2262|     fireEvent.click(box(m, 'src/app.ts', 'app.ts'))
+    2263|     expect(m.faces.setFileViewed).not.toHaveBeenCalled()
+    2264|     expect(hint(box(m, 'src/app.ts', 'app.ts'))).toBe(en['viewed.hint'…
+       |                                                  ^
+    2265|   })
+    2266|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab review threads > reads threads at the head of the latest status and places them on rows, gaps, files, and outdated sections
+AssertionError: expected { early: null, at500: null } to deeply equal { early: null, …(1) }
+
+- Expected
++ Received
+
+  {
+-   "at500": "4 unresolved threads",
++   "at500": null,
+    "early": null,
+  }
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx:2612:37
+    2610|     const chip = within(m.view.getByRole('navigation')).getByRole('but…
+    2611|     expect([chip.textContent, chip.hasAttribute('title')]).toEqual(['4…
+    2612|     expect(tooltipAfterHover(chip)).toEqual({ early: null, at500: '4 u…
+       |                                     ^
+    2613|     const time = card(m, 'on-row')!.querySelector(`.${threadCss.time}`…
+    2614|     expect(time.hasAttribute('title')).toBe(false)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-changes-tab.test.js > changes-tab > ChangesTab local writes > offers staging and restoring in the unstaged scope, unstaging in the staged scope, and no write in another scope
+AssertionError: expected { early: null, at500: null } to deeply equal { early: null, at500: 'Stage file' }
+
+- Expected
++ Received
+
+  {
+-   "at500": "Stage file",
++   "at500": null,
+    "early": null,
+  }
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx:3110:63
+    3108|     expect(tool(m, 'src/app.ts', 'stage').getAttribute('aria-label')).…
+    3109|     expect(tool(m, 'src/app.ts', 'restore').getAttribute('aria-label')…
+    3110|     expect(tooltipAfterHover(tool(m, 'src/app.ts', 'stage'))).toEqual(…
+       |                                                               ^
+    3111|     expect(tooltipAfterHover(tool(m, 'src/app.ts', 'restore'))).toEqua…
+    3112|     expect(bulk(m)?.textContent).toBe('Stage all')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 59 passed | 114 skipped (182)
+   Start at  03:33:46
+   Duration  29.22s (transform 46%, import 35%, tests 13%, environment 6%)
+

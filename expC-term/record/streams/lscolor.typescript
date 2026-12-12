@@ -1,0 +1,9 @@
+-rwxr-xr-x  1 root  wheel  84128 Feb 25  2026 [31m/usr/bin/true[39;49m[0m
+
+demo:
+total 0
+-rw-r--r--@ 1 user  staff   0 Dec 12 06:04 한글파일.md
+-rw-r--r--@ 1 user  staff   0 Dec 12 06:04 a.txt
+-rwxr-xr-x@ 1 user  staff   0 Dec 12 06:04 [31mb.sh[39;49m[0m
+drwxr-xr-x@ 2 user  staff  68 Dec 12 06:04 [34mdir[39;49m[0m
+drwxr-xr-x@ 2 user  staff  68 Dec 12 06:04 [34memoji😀[39;49m[0m

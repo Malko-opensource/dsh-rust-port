@@ -1,0 +1,88 @@
+//! `@deepseek-ai/dsh-session-persistence-jsonl`: the `sessionPersistence`
+//! service over the reused JSONL store (`session_files::SessionStore`:
+//! generation files, leases, migration and torn-tail repair) and its live
+//! writers (`sqlite_sessions::LiveSqliteSessions`, whose JSONL backend
+//! publishes generations without clobbering and surfaces write failures on
+//! the next barrier).
+use super::FnPlugin;
+use crate::plugin_host::fiber::Plugin;
+use crate::plugin_host::{Context, ServiceBridge};
+use crate::session_files::{Encoding, Header, SessionStore};
+use crate::sqlite_sessions::{BufferedSessionEvents, LiveSqliteSessions};
+use crate::wire::WireText;
+use serde_json::Value;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+pub struct SessionPersistence {
+    pub store: Arc<SessionStore>,
+    pub live: LiveSqliteSessions,
+}
+
+impl SessionPersistence {
+    /// Materialize a new Session; an existing id is refused by the store.
+    pub fn create(&self, header: &Header) -> Result<Arc<BufferedSessionEvents>, String> {
+        self.live
+            .create(header, None)?
+            .ok_or_else(|| "session persistence cannot create JSONL sessions".to_owned())
+    }
+
+    /// Open a stored Session for writing, migrating older formats.
+    pub fn open(&self, id: &str) -> Result<Arc<BufferedSessionEvents>, String> {
+        let id = WireText::from(id);
+        let header = self
+            .store
+            .header_for_id(&id)?
+            .ok_or_else(|| format!("session \"{}\" was not found", String::from_utf16_lossy(&id.0)))?;
+        self.live
+            .open(&header)?
+            .ok_or_else(|| "session persistence cannot open JSONL sessions".to_owned())
+    }
+
+    pub async fn dispose(&self, session: &Arc<BufferedSessionEvents>) -> Result<(), String> {
+        self.live.dispose(session).await
+    }
+}
+
+struct Opaque;
+impl ServiceBridge for Opaque {}
+
+fn apply(ctx: &Context, config: Value) -> Result<(), String> {
+    let root = config
+        .get("root")
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| ctx.facts().home.join("sessions"));
+    let encoding = match config.get("compression").and_then(Value::as_str) {
+        None | Some("zstd") => Encoding::Zstd,
+        Some("none") => Encoding::Plain,
+        Some(other) => return Err(format!("compression must be \"zstd\" or \"none\", not {other:?}")),
+    };
+    let store = Arc::new(SessionStore { root, encoding, cache: None });
+    let live = LiveSqliteSessions::new(store.clone());
+    let persistence = Arc::new(SessionPersistence { store, live });
+    ctx.provide("sessionPersistence", persistence.clone(), Some(Arc::new(Opaque)))?;
+    // Writers close with the plugin: their final generation is published on close.
+    let runtime = tokio::runtime::Handle::try_current().ok();
+    ctx.effect(move || {
+        if let Some(runtime) = runtime {
+            let persistence = persistence.clone();
+            runtime.spawn(async move {
+                if let Err(error) = persistence.live.close().await {
+                    eprintln!("dsh: session persistence: {error}");
+                }
+            });
+        }
+    })?;
+    Ok(())
+}
+
+pub(super) fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
+    (name == "@deepseek-ai/dsh-session-persistence-jsonl").then(|| {
+        Arc::new(FnPlugin {
+            name: "@deepseek-ai/dsh-session-persistence-jsonl",
+            inject: &[],
+            apply,
+        }) as Arc<dyn Plugin>
+    })
+}

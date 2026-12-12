@@ -1,0 +1,50 @@
+--- a/app/src/experimental/inspector/register.js
++++ b/app/src/experimental/inspector/register.js
+@@ -3,6 +3,7 @@
+ // (page.js). Same plugin name, inject list, effect labels, warnings and replacement/rollback order as the original.
+ // The bootstrap parser (bootstrap-codec.js), the WebSocket Client transport and the query service (src/**, ported
+ // from the original package) are wired through client-source.js.
++import { invoke, isTauri } from '@tauri-apps/api/core';
+ import { publishCordisTree } from '../../client-modules/packages/experimental/inspector/src/client/inspection/cordis.js';
+ import {
+   createInspectorService, disposeInspectorResources, INSPECTOR_BOOTSTRAP_ROUTE, maxStatePayloadBytes,
+@@ -36,6 +37,7 @@
+   refresh() { return this.enqueue(() => this.readBootstrap()); }
+   connect(bootstrap) { return this.enqueue(() => this.replace(bootstrap)); }
+   async readBootstrap() {
++    if (isTauri() && window === window.top) return this.readNativeBootstrap();
+     let response;
+     try {
+       response = await fetch(INSPECTOR_BOOTSTRAP_ROUTE, { signal: this.lifetime.signal });
+@@ -50,6 +52,31 @@
+     const value = await response.json();
+     await this.replace(parseInspectorClientBootstrap(value));
+   }
++  // The packaged desktop has no WebServer. The native Host answers the same ready-aware request:
++  // `experimental_inspector_bootstrap` settles once the Host is ready, and null stands for the route's 503.
++  // Disposal aborts the wait as it aborted the pinned fetch: the command cannot be cancelled, so the session
++  // stops waiting for it (its late answer is dropped) and dispose() is not held until the Host is ready.
++  async readNativeBootstrap() {
++    const signal = this.lifetime.signal;
++    let value;
++    try {
++      signal.throwIfAborted();
++      value = await new Promise((resolve, reject) => {
++        const abort = () => { reject(signal.reason); };
++        signal.addEventListener('abort', abort, { once: true });
++        invoke('experimental_inspector_bootstrap').then(resolve, reject)
++          .finally(() => { signal.removeEventListener('abort', abort); });
++      });
++    } catch (error) {
++      this.connectionFailed(error);
++      return;
++    }
++    if (value === null) {
++      this.connectionFailed(new Error('Inspector bootstrap failed: HTTP 503'));
++      return;
++    }
++    await this.replace(parseInspectorClientBootstrap(value));
++  }
+   connectionFailed(error) {
+     if (this.lifetime.signal.aborted) return;
+     this.ctx.logger.warn('experimental-inspector: Client connection failed; reconnect or reload the page to retry', error);

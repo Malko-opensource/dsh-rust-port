@@ -1,0 +1,8 @@
+Follow-up review (read-only) of experimental UI worker 1 in /Volumes/Backup/dsh-rust-port (Svelte 5.60.2 port of React). Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge (pinned 841f76d). The previous review is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/ui1e.out.
+Part 1, each FIXED / PARTLY / NOT FIXED: the host-stream blocker (review-page/host-stream.svelte.js:19-31/:61-64, holding resets delivered while registering; test :86), unmount assertions (:84), parity.js:131 carriers only, the rendering clock scoped to ReviewComposer (forge-remaining:417), and the deferred PR 8 read (forge-review:423-438).
+Part 2, new ports in app/src/experimental/client-ui-forge/:
+- pure modules restore.js, lens-version.js, code-selection.js, review-queue.js, viewed-files.js, section-reach.js, toolbar-fold.js, review-page/review-store.js;
+- hooks as rune factories local-writes.svelte.js, thread-state.svelte.js, highlight-context.svelte.js, host-viewed.svelte.js.
+Tests: client-ui-forge-modules.test.js (original specs run unchanged via vi.mock swaps), client-ui-forge-hooks.test.js with hook-parity.js and HookProbe.svelte (React hook vs rune module).
+Check: Are the vi.mock swaps faithful, and do they actually reach the ports? Do the rune factories match React dependency and identity semantics (stale closures, reference identity of returned objects, effect ordering)? Are the pure modules 1:1?
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

@@ -1,0 +1,27 @@
+{
+ "fresh": "version: 1\nrefs:\n  A: v\n",
+ "quoted": [
+  "version: 1\nrefs:\n  K: sk-abc:def\n",
+  "version: 1\nrefs:\n  K: \"#x\"\n",
+  "version: 1\nrefs:\n  K: yes\n",
+  "version: 1\nrefs:\n  K: \"123\"\n",
+  "version: 1\nrefs:\n  K: a b\n",
+  "version: 1\nrefs:\n  K: \" lead\"\n",
+  "version: 1\nrefs:\n  K: x\"y\n",
+  "version: 1\nrefs:\n  K: it's\n",
+  "version: 1\nrefs:\n  K: |-\n    line\n    break\n",
+  "version: 1\nrefs:\n  K: \"null\"\n",
+  "version: 1\nrefs:\n  K: \"~\"\n",
+  "version: 1\nrefs:\n  K: -x\n",
+  "version: 1\nrefs:\n  K: é\n"
+ ],
+ "update": "# credentials\nversion: 1\nrefs:\n  # first note\n  A: new\n  B: b # tail\nother: 2\n",
+ "unsetFirst": "# credentials\nversion: 1\nrefs:\n  B: b # tail\nother: 2\n",
+ "unsetSecond": "# credentials\nversion: 1\nrefs:\n  # first note\n  A: old\nother: 2\n",
+ "add": "# credentials\nversion: 1\nrefs:\n  # first note\n  A: old\n  B: b # tail\n  C: c\nother: 2\n",
+ "noVersion": "refs:\n  A: a\n  B: b\nversion: 1\n",
+ "recordFresh": "version: 1\nrecords:\n  llm-x/openai:\n    kind: api-key\n    key: k\n    env:\n      X: \"1\"\n",
+ "grant": "# credentials\nversion: 1\nrefs:\n  # first note\n  A: old\n  B: b # tail\nother: 2\nrecords:\n  mcp-client/srv:\n    kind: grant\n    payload:\n      token: t\n      n: 1\n      f: 1.5\n      ok: true\n      z: null\n      nested:\n        a:\n          - 1\n          - two\n          - b: []\n        e: {}\n",
+ "recordDelete": "version: 1\nrecords:\n  d-e/f:\n    kind: api-key\n",
+ "emptyComment": "# only a comment\n\nversion: 1\nrefs:\n  A: v\n"
+}

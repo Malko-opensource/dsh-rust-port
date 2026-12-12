@@ -1,0 +1,365 @@
+/// How V8 13.6 builds a quantifier (`RegExpQuantifier::ToNode`), as far as the one-byte filter and the analysis
+/// order see it.
+#[derive(Clone, Copy)]
+struct LoopShape {
+    /// The order the analysis walks it in: an unrolled greedy or counted body first, an unrolled lazy one after
+    /// its exit (both without restoring the flags), a real loop exit first, then its body with the entry flags.
+    order: LoopOrder,
+    /// Whether the filter reaches the body: not when the loop keeps a counter, as a guarded choice is left alone.
+    filtered: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum LoopOrder {
+    BodyFirst,
+    ExitFirst,
+    Loop,
+}
+
+/// Whether a loop body can match empty (`min_match() == 0`): its tail is reachable without consuming.
+fn body_can_be_empty(program: &[Inst], head: usize, exit: isize) -> bool {
+    let tail = offset(head, exit) - 1;
+    let mut seen = std::collections::HashSet::new();
+    let mut todo = vec![head + 1];
+    while let Some(pc) = todo.pop() {
+        if pc == tail {
+            return true;
+        }
+        if pc >= program.len() || !seen.insert(pc) {
+            continue;
+        }
+        match &program[pc] {
+            Inst::Unit { .. } | Inst::Set { .. } | Inst::Match | Inst::LookEnd => {}
+            Inst::Split { prefer, other } => {
+                todo.push(offset(pc, *prefer));
+                todo.push(offset(pc, *other));
+            }
+            Inst::Jump(by) => todo.push(offset(pc, *by)),
+            Inst::RepLoop { min, exit, .. } => {
+                if *min == 0 {
+                    todo.push(offset(pc, *exit));
+                }
+                todo.push(pc + 1);
+            }
+            // An inner loop's body came round empty: leave that loop.
+            Inst::RepTail { head, .. } => {
+                let inner = offset(pc, *head);
+                if let Some(Inst::RepLoop { exit, .. }) = program.get(inner) {
+                    todo.push(offset(inner, *exit));
+                }
+            }
+            Inst::LookStart { end, .. } => todo.push(offset(pc, *end)),
+            _ => todo.push(pc + 1),
+        }
+    }
+    false
+}
+
+/// V8 unrolls `x{1,3}…` and `x{0,3}` when the body has no captures and cannot match empty (compiled with
+/// optimization; its expansion limit for nested unrolling is not modelled), and otherwise builds a loop, with a
+/// counter when there is a minimum or a maximum.
+fn loop_shapes(program: &[Inst]) -> HashMap<usize, LoopShape> {
+    let mut shapes = HashMap::new();
+    for (pc, inst) in program.iter().enumerate() {
+        let Inst::RepLoop {
+            min,
+            max,
+            greedy,
+            exit,
+            ..
+        } = inst
+        else {
+            continue;
+        };
+        let captures = matches!(program.get(pc + 2), Some(Inst::Reset { .. }));
+        let unrollable = !captures && !body_can_be_empty(program, pc, *exit);
+        let shape = if unrollable && (1..=3).contains(min) {
+            LoopShape {
+                order: LoopOrder::BodyFirst,
+                filtered: true,
+            }
+        } else if unrollable && *min == 0 && matches!(max, Some(m) if *m <= 3) {
+            LoopShape {
+                order: if *greedy {
+                    LoopOrder::BodyFirst
+                } else {
+                    LoopOrder::ExitFirst
+                },
+                filtered: true,
+            }
+        } else {
+            LoopShape {
+                order: LoopOrder::Loop,
+                filtered: *min == 0 && max.is_none(),
+            }
+        };
+        shapes.insert(pc, shape);
+    }
+    shapes
+}
+
+/// Where a positive lookaround's end continues: after the lookaround.
+fn look_continuations(program: &[Inst]) -> HashMap<usize, usize> {
+    let mut after = HashMap::new();
+    for (pc, inst) in program.iter().enumerate() {
+        if let Inst::LookStart { negate: false, end } = inst {
+            let cont = offset(pc, *end);
+            after.insert(cont - 1, cont);
+        }
+    }
+    after
+}
+
+/// V8 13.6's `FilterOneByte` (regexp-compiler.cc), run before the one-byte matcher is built, under the
+/// pattern-wide flags (none here, whatever a `(?i:)` group says): a text node with a character above U+00FF, or with
+/// a class whose canonical first range starts above U+00FF (or a negated one covering U+0000–U+00FF), is dropped,
+/// and so is everything that can only continue through dropped nodes. The filter stops `kMaxRecursion` (100) nodes
+/// deep and does not enter a loop that keeps a counter, so what lies beyond is kept and folds as usual
+/// (`^(?i:Ÿ){4}$` matches `ÿÿÿÿ`). Node depth is counted per instruction, a run of characters and classes as one
+/// text node, which approximates V8's graph. Returns the dropped instructions and the ones still alive.
+fn one_byte_filter(
+    program: &[Inst],
+    shapes: &HashMap<usize, LoopShape>,
+    after_look: &HashMap<usize, usize>,
+) -> (Vec<bool>, Vec<bool>) {
+    use std::cmp::Reverse;
+    use std::collections::BinaryHeap;
+    const MAX_RECURSION: usize = 100;
+    let n = program.len();
+    let text = |pc: usize| matches!(program.get(pc), Some(Inst::Unit { .. } | Inst::Set { .. }));
+    // Depth reached, shortest first: a node V8 first reaches too deep is filtered when a shallower path reaches it.
+    let budget = if matches!(program.first(), Some(Inst::Start { multi: false })) {
+        MAX_RECURSION - 1
+    } else {
+        MAX_RECURSION - 2
+    };
+    let mut depth = vec![usize::MAX; n];
+    let mut heap = BinaryHeap::new();
+    heap.push(Reverse((0usize, 0usize)));
+    while let Some(Reverse((d, pc))) = heap.pop() {
+        if pc >= n || d > budget || depth[pc] <= d {
+            continue;
+        }
+        depth[pc] = d;
+        let mut next = |to: usize, cost: usize| heap.push(Reverse((d + cost, to)));
+        match &program[pc] {
+            Inst::Match => {}
+            Inst::Unit { .. } | Inst::Set { .. } => next(pc + 1, usize::from(!text(pc + 1))),
+            Inst::Split { prefer, other } => {
+                next(offset(pc, *prefer), 1);
+                next(offset(pc, *other), 1);
+            }
+            Inst::Jump(by) => next(offset(pc, *by), 0),
+            Inst::RepLoop { exit, .. } => {
+                next(offset(pc, *exit), 1);
+                if shapes.get(&pc).is_some_and(|s| s.filtered) {
+                    next(pc + 1, 2);
+                }
+            }
+            Inst::RepTail { head, .. } => next(offset(pc, *head), 1),
+            Inst::LookStart { negate, end } => {
+                next(pc + 1, 1);
+                if *negate {
+                    next(offset(pc, *end), 1);
+                }
+            }
+            Inst::LookEnd => {
+                if let Some(cont) = after_look.get(&pc) {
+                    next(*cont, 1);
+                }
+            }
+            _ => next(pc + 1, 1),
+        }
+    }
+    let dropped: Vec<bool> = program
+        .iter()
+        .enumerate()
+        .map(|(pc, inst)| {
+            depth[pc] != usize::MAX
+                && match inst {
+                    Inst::Unit { unit, .. } => *unit > 0xFF,
+                    Inst::Set { ranges, negate, .. } => {
+                        let mut sorted = ranges.clone();
+                        sorted.sort();
+                        let mut first: Option<(u16, u16)> = None;
+                        for (lo, hi) in sorted {
+                            match first {
+                                None => first = Some((lo, hi)),
+                                Some((a, b)) if u32::from(lo) <= u32::from(b) + 1 => {
+                                    first = Some((a, b.max(hi)))
+                                }
+                                Some(_) => break,
+                            }
+                        }
+                        match (first, *negate) {
+                            (None, false) => true,
+                            (Some((lo, _)), false) => lo > 0xFF,
+                            (Some((lo, hi)), true) => lo == 0 && hi >= 0xFF,
+                            (None, true) => false,
+                        }
+                    }
+                    _ => false,
+                }
+        })
+        .collect();
+    // Alive: can still reach the end. A loop lives by its exit, a negative lookaround by what follows it, and the
+    // end of a negative lookaround's body is an end of its own.
+    let mut preds: Vec<Vec<usize>> = vec![Vec::new(); n];
+    let mut alive = vec![false; n];
+    let mut todo = Vec::new();
+    for (pc, inst) in program.iter().enumerate() {
+        if dropped[pc] {
+            continue;
+        }
+        let mut edge = |to: usize| {
+            if to < n {
+                preds[to].push(pc);
+            }
+        };
+        match inst {
+            Inst::Match => todo.push(pc),
+            Inst::LookEnd => match after_look.get(&pc) {
+                Some(cont) => edge(*cont),
+                None => todo.push(pc),
+            },
+            Inst::Split { prefer, other } => {
+                edge(offset(pc, *prefer));
+                edge(offset(pc, *other));
+            }
+            Inst::Jump(by) => edge(offset(pc, *by)),
+            Inst::RepLoop { exit, .. } => edge(offset(pc, *exit)),
+            Inst::RepTail { head, .. } => edge(offset(pc, *head)),
+            Inst::LookStart { negate: true, end } => edge(offset(pc, *end)),
+            _ => edge(pc + 1),
+        }
+    }
+    while let Some(pc) = todo.pop() {
+        if alive[pc] {
+            continue;
+        }
+        alive[pc] = true;
+        todo.extend(preds[pc].iter().copied().filter(|p| !alive[*p]));
+    }
+    (dropped, alive)
+}
+
+/// Which classes V8 13.6 case-folds. Its `Analysis` pass (regexp-compiler.cc) folds a class
+/// (`TextNode::MakeCaseIndependent`) under the flags it holds when it reaches the class, walking the node graph
+/// depth first and setting them at each `MODIFY_FLAGS` action without restoring them on the way back. The first
+/// alternative of a choice is walked through the rest of the pattern, so the next alternatives see the flags the
+/// last group exit left: `(?i:[a]|[x])` matches `A` but not `X`, and `(?i:a|b|Ÿ)` (one class after
+/// `FixSingleCharacterDisjunctions`) matches `ÿ` where `(?i:Ÿ|ab|c)` does not. The one-byte matcher is analysed
+/// after the filter, so only living alternatives count there: `(?i:ſſ|[é])` matches `É`. Characters fold when they
+/// are matched, so only classes depend on this. A positive lookaround continues after its end, a negative one stops
+/// there. Iterative.
+fn fold_classes_in_analysis_order(
+    program: &mut [Inst],
+    shapes: &HashMap<usize, LoopShape>,
+    after_look: &HashMap<usize, usize>,
+    alive: Option<&[bool]>,
+) {
+    enum Task {
+        Visit(usize),
+        /// After a loop's exit: keep the exit's flags and walk the body with `orig` (`VisitLoopChoice`).
+        LoopBody { body: usize, orig: bool },
+        /// After a loop's body: the exit's flags again.
+        LoopDone,
+    }
+    let mut seen = vec![false; program.len()];
+    let mut saved: Vec<bool> = Vec::new();
+    let mut ci = false;
+    let mut tasks = vec![Task::Visit(0)];
+    while let Some(task) = tasks.pop() {
+        let pc = match task {
+            Task::Visit(pc) => pc,
+            Task::LoopBody { body, orig } => {
+                saved.push(ci);
+                ci = orig;
+                tasks.push(Task::LoopDone);
+                tasks.push(Task::Visit(body));
+                continue;
+            }
+            Task::LoopDone => {
+                ci = saved.pop().unwrap_or(ci);
+                continue;
+            }
+        };
+        if pc >= program.len() || seen[pc] || alive.is_some_and(|a| !a[pc]) {
+            continue;
+        }
+        seen[pc] = true;
+        match &mut program[pc] {
+            Inst::Match => {}
+            Inst::Flags(on) => {
+                ci = *on;
+                tasks.push(Task::Visit(pc + 1));
+            }
+            Inst::Set { ci: fold, .. } => {
+                *fold = ci;
+                tasks.push(Task::Visit(pc + 1));
+            }
+            Inst::Split { prefer, other } => {
+                tasks.push(Task::Visit(offset(pc, *other)));
+                tasks.push(Task::Visit(offset(pc, *prefer)));
+            }
+            Inst::Jump(by) => tasks.push(Task::Visit(offset(pc, *by))),
+            Inst::RepLoop { exit, .. } => {
+                let exit = offset(pc, *exit);
+                match shapes.get(&pc).map_or(LoopOrder::Loop, |s| s.order) {
+                    LoopOrder::BodyFirst => {
+                        tasks.push(Task::Visit(exit));
+                        tasks.push(Task::Visit(pc + 1));
+                    }
+                    LoopOrder::ExitFirst => {
+                        tasks.push(Task::Visit(pc + 1));
+                        tasks.push(Task::Visit(exit));
+                    }
+                    LoopOrder::Loop => {
+                        tasks.push(Task::LoopBody {
+                            body: pc + 1,
+                            orig: ci,
+                        });
+                        tasks.push(Task::Visit(exit));
+                    }
+                }
+            }
+            Inst::RepTail { head, .. } => tasks.push(Task::Visit(offset(pc, *head))),
+            Inst::LookStart { end, .. } => {
+                tasks.push(Task::Visit(offset(pc, *end)));
+                tasks.push(Task::Visit(pc + 1));
+            }
+            Inst::LookEnd => {
+                if let Some(cont) = after_look.get(&pc) {
+                    tasks.push(Task::Visit(*cont));
+                }
+            }
+            _ => tasks.push(Task::Visit(pc + 1)),
+        }
+    }
+}
+
+/// The program V8 13.6 runs on a subject with no unit above U+00FF, when the pattern has a modifier group (without
+/// one, nothing above U+00FF can match such a subject anyway, and no class folds): dropped text never matches, and
+/// classes fold in the filtered graph's analysis order.
+fn one_byte_program(program: &[Inst]) -> Vec<Inst> {
+    let shapes = loop_shapes(program);
+    let after_look = look_continuations(program);
+    let (dropped, alive) = one_byte_filter(program, &shapes, &after_look);
+    let mut out = program.to_vec();
+    for (pc, inst) in out.iter_mut().enumerate() {
+        if dropped[pc] {
+            let back = match inst {
+                Inst::Unit { back, .. } | Inst::Set { back, .. } => *back,
+                _ => false,
+            };
+            *inst = Inst::Set {
+                ranges: Vec::new(),
+                negate: false,
+                ci: false,
+                back,
+            };
+        }
+    }
+    fold_classes_in_analysis_order(&mut out, &shapes, &after_look, Some(&alive));
+    out
+}

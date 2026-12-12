@@ -1,0 +1,1280 @@
+10:47:55 PM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+10:47:59 PM [vite-plugin-svelte] app/src/primitives/Menu.svelte:395:0 `<span>` with a pointerenter or pointerleave handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+10:48:00 PM [vite-plugin-svelte] app/src/experimental/client-ui-forge/review-page/ReviewLabels.svelte:9:21 This reference only captures the initial value of `labels`. Did you mean to reference it inside a `$derived(...)` instead?
+https://svelte.dev/e/state_referenced_locally
+10:48:08 PM [vite-plugin-svelte] app/src/primitives/marquee.svelte.js:25:22 This reference only captures the initial value of `hold`. Did you mean to reference it inside a `$derived(...)` instead?
+https://svelte.dev/e/state_referenced_locally
+stderr | tools/ui-test/experimental/client-ui-forge-review.test.js > ReviewActivity > adds a comment by button and by Command or Control with Enter, keeping the text of one the host did not save
+An update to Composer inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Composer inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-review.test.js > ReviewActivity > adds a comment by button and by Command or Control with Enter, keeping the text of one the host did not save
+An update to Composer inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Composer inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-review.test.js > ReviewActivity > adds a comment by button and by Command or Control with Enter, keeping the text of one the host did not save
+An update to Composer inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Composer inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ReviewActivity inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ❯ tools/ui-test/experimental/client-ui-forge-review.test.js (19 tests | 1 failed) 17356ms
+   ❯ ReviewActivity (7)
+     × adds a comment by button and by Command or Control with Enter, keeping the text of one the host did not save 42ms
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > HostSettings > stages additions and removals, refuses bad hosts, and keeps one host
+An update to HostSettings inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard replies at once or into a review, keeping text after a refusal, and resolves
+An update to Reply inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Reply inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard replies at once or into a review, keeping text after a refusal, and resolves
+An update to Reply inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Reply inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard replies at once or into a review, keeping text after a refusal, and resolves
+An update to Resolution inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Resolution inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard replies at once or into a review, keeping text after a refusal, and resolves
+An update to Resolution inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Resolution inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard replies at once or into a review, keeping text after a refusal, and resolves
+An update to Resolution inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Resolution inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard edits and deletes the user's comment, asking first
+An update to Comment inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Comment inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard edits and deletes the user's comment, asking first
+An update to Comment inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Comment inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard edits and deletes the user's comment, asking first
+[svelte] derived_inert
+Reading a derived belonging to a now-destroyed effect may result in stale values
+https://svelte.dev/e/derived_inert
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard edits and deletes the user's comment, asking first
+[svelte] derived_inert
+Reading a derived belonging to a now-destroyed effect may result in stale values
+https://svelte.dev/e/derived_inert
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard keeps a reply and a comment edit open together, folding only once both close
+[svelte] derived_inert
+Reading a derived belonging to a now-destroyed effect may result in stale values
+https://svelte.dev/e/derived_inert
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > WorktreeToggle > shows the current branch, requests from it, holds the check until answered, and withdraws
+An update to WorktreeToggle inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > WorktreeToggle > shows the current branch, requests from it, holds the check until answered, and withdraws
+An update to WorktreeToggle inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > WorktreeToggle > shows the current branch, requests from it, holds the check until answered, and withdraws
+An update to WorktreeToggle inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > WorktreeToggle > lists pinned, local, and remote branches, chooses one, filters, and reports failures
+An update to Tooltip inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > WorktreeToggle > lists pinned, local, and remote branches, chooses one, filters, and reports failures
+An update to Tooltip inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | tools/ui-test/experimental/client-ui-forge-remaining.test.js > WorktreeToggle > names the branch in the dialog, shows a chosen name, and stays fixed while created
+An update to WorktreeNameDialog inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to WorktreeToggle inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+10:48:26 PM [vite-plugin-svelte] app/src/primitives/HoverCard.svelte:276:0 `<span>` with a pointerenter or pointerleave handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+10:48:26 PM [vite-plugin-svelte] app/src/primitives/HoverCard.svelte:281:152 `<span>` with a pointerenter or pointerleave handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js (93 tests | 10 failed) 29818ms
+   ❯ SubmitReview (3)
+     × edits the summary and decision and requires a summary to request changes 332ms
+     × blocks browser drafts beside a pending review, offers discarding, and limits decisions 26ms
+     × names a stale draft, a write error, and an uncertain write 7ms
+   ❯ HostSettings (4)
+     × stages additions and removals, refuses bad hosts, and keeps one host 44ms
+   ❯ ReviewThreads and ThreadList (11)
+     × ThreadCard replies at once or into a review, keeping text after a refusal, and resolves 54ms
+     × ThreadCard edits and deletes the user's comment, asking first 41ms
+     × ThreadCard keeps a reply and a comment edit open together, folding only once both close 36ms
+   ❯ WorktreeToggle (4)
+     × shows the current branch, requests from it, holds the check until answered, and withdraws 39ms
+     × lists pinned, local, and remote branches, chooses one, filters, and reports failures 895ms
+     × names the branch in the dialog, shows a chosen name, and stays fixed while created 42ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > SubmitReview > edits the summary and decision and requires a summary to request changes
+AssertionError: expected [ …(6) ] to deeply equal [ …(6) ]
+
+- Expected
++ Received
+
+@@ -135,11 +135,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "true",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "name": "gen0",
+                                        "type": "radio",
+                                      },
+@@ -339,11 +339,11 @@
+                                "class": "summary",
+                              },
+                              "children": [
+                                {
+                                  "attributes": {
+-                                   ":defaultValue": "Summary",
++                                   ":defaultValue": "",
+                                    ":focused": "true",
+                                    ":value": "Summary",
+                                    "aria-label": "Review summary…",
+                                    "class": "input input",
+                                    "data-dsh-automatic-focus": "",
+@@ -375,11 +375,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "true",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "name": "gen0",
+                                        "type": "radio",
+                                      },
+@@ -578,11 +578,11 @@
+                                "class": "summary",
+                              },
+                              "children": [
+                                {
+                                  "attributes": {
+-                                   ":defaultValue": "Summary",
++                                   ":defaultValue": "",
+                                    ":focused": "true",
+                                    ":value": "Summary",
+                                    "aria-describedby": "gen0-summary-hint",
+                                    "aria-label": "Review summary…",
+                                    "class": "input input",
+@@ -618,11 +618,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "false",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "name": "gen0",
+                                        "type": "radio",
+                                      },
+@@ -821,11 +821,11 @@
+                                "class": "summary",
+                              },
+                              "children": [
+                                {
+                                  "attributes": {
+-                                   ":defaultValue": "Summary",
++                                   ":defaultValue": "",
+                                    ":focused": "true",
+                                    ":value": "Summary",
+                                    "aria-label": "Review summary…",
+                                    "class": "input input",
+                                    "data-dsh-automatic-focus": "",
+@@ -857,11 +857,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "false",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "name": "gen0",
+                                        "type": "radio",
+                                      },
+@@ -1062,11 +1062,11 @@
+                                "class": "summary",
+                              },
+                              "children": [
+                                {
+                                  "attributes": {
+-                                   ":defaultValue": "Summary",
++                                   ":defaultValue": "",
+                                    ":focused": "true",
+                                    ":value": "Summary",
+                                    "aria-label": "Review summary…",
+                                    "class": "input input",
+                                    "data-dsh-automatic-focus": "",
+@@ -1098,11 +1098,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "false",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "name": "gen0",
+                                        "type": "radio",
+                                      },
+@@ -1304,11 +1304,11 @@
+                                "class": "summary",
+                              },
+                              "children": [
+                                {
+                                  "attributes": {
+-                                   ":defaultValue": "Summary",
++                                   ":defaultValue": "",
+                                    ":focused": "true",
+                                    ":value": "Summary",
+                                    "aria-label": "Review summary…",
+                                    "class": "input input",
+                                    "data-dsh-automatic-focus": "",
+@@ -1340,11 +1340,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "false",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "name": "gen0",
+                                        "type": "radio",
+                                      },
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:29:18
+     27| async function compare(name,file,props,steps,options={}) {
+     28|   const [expected,actual]=await both(await original('src/client/'+file…
+     29|   expect(actual).toEqual(expected);
+       |                  ^
+     30|   return expected;
+     31| }
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:336:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > SubmitReview > blocks browser drafts beside a pending review, offers discarding, and limits decisions
+AssertionError: expected [ …(6) ] to deeply equal [ …(6) ]
+
+- Expected
++ Received
+
+@@ -135,11 +135,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "true",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "name": "gen0",
+                                        "type": "radio",
+                                      },
+@@ -445,11 +445,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "true",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "name": "gen0",
+                                        "type": "radio",
+                                      },
+@@ -717,11 +717,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "true",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "name": "gen0",
+                                        "type": "radio",
+                                      },
+@@ -1027,11 +1027,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "true",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "name": "gen0",
+                                        "type": "radio",
+                                      },
+@@ -1340,11 +1340,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "true",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "name": "gen0",
+                                        "type": "radio",
+                                      },
+@@ -1656,11 +1656,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "true",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "disabled": "",
+                                        "name": "gen0",
+                                        "type": "radio",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:29:18
+     27| async function compare(name,file,props,steps,options={}) {
+     28|   const [expected,actual]=await both(await original('src/client/'+file…
+     29|   expect(actual).toEqual(expected);
+       |                  ^
+     30|   return expected;
+     31| }
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:340:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > SubmitReview > names a stale draft, a write error, and an uncertain write
+AssertionError: expected [ { step: 'render', root: [], …(2) } ] to deeply equal [ { step: 'render', root: [], …(2) } ]
+
+- Expected
++ Received
+
+@@ -135,11 +135,11 @@
+                                  "attributes": {},
+                                  "children": [
+                                    {
+                                      "attributes": {
+                                        ":checked": "true",
+-                                       ":defaultChecked": "true",
++                                       ":defaultChecked": "false",
+                                        ":defaultValue": "comment",
+                                        ":value": "comment",
+                                        "name": "gen0",
+                                        "type": "radio",
+                                      },
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:29:18
+     27| async function compare(name,file,props,steps,options={}) {
+     28|   const [expected,actual]=await both(await original('src/client/'+file…
+     29|   expect(actual).toEqual(expected);
+       |                  ^
+     30|   return expected;
+     31| }
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:346:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > HostSettings > stages additions and removals, refuses bad hosts, and keeps one host
+AssertionError: expected [ { step: 'render', …(3) }, …(12) ] to deeply equal [ { step: 'render', …(3) }, …(12) ]
+
+- Expected
++ Received
+
+@@ -669,11 +669,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "not a host",
++                       ":defaultValue": "",
+                        ":value": "not a host",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+@@ -914,11 +914,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "not a host",
++                       ":defaultValue": "",
+                        ":value": "not a host",
+                        "aria-describedby": "gen1",
+                        "aria-invalid": "true",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+@@ -1161,11 +1161,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "github.com",
++                       ":defaultValue": "",
+                        ":value": "github.com",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+@@ -1406,11 +1406,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "github.com",
++                       ":defaultValue": "",
+                        ":value": "github.com",
+                        "aria-describedby": "gen1",
+                        "aria-invalid": "true",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+@@ -1653,11 +1653,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "https://GITLAB.com/x",
++                       ":defaultValue": "",
+                        ":value": "https://GITLAB.com/x",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+@@ -1898,11 +1898,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "https://GITLAB.com/x",
++                       ":defaultValue": "",
+                        ":value": "https://GITLAB.com/x",
+                        "aria-describedby": "gen1",
+                        "aria-invalid": "true",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+@@ -2145,11 +2145,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "gitlab.example.com:8443",
++                       ":defaultValue": "",
+                        ":value": "gitlab.example.com:8443",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+@@ -2390,11 +2390,11 @@
+                    "class": "addRow",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "gitlab.example.com:8443",
++                       ":defaultValue": "",
+                        ":value": "gitlab.example.com:8443",
+                        "aria-describedby": "gen1",
+                        "aria-label": "Host to add",
+                        "autocapitalize": "none",
+                        "autocomplete": "off",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:29:18
+     27| async function compare(name,file,props,steps,options={}) {
+     28|   const [expected,actual]=await both(await original('src/client/'+file…
+     29|   expect(actual).toEqual(expected);
+       |                  ^
+     30|   return expected;
+     31| }
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:380:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard replies at once or into a review, keeping text after a refusal, and resolves
+AssertionError: expected [ { step: 'render', …(3) }, …(8) ] to deeply equal [ { step: 'render', …(3) }, …(8) ]
+
+- Expected
++ Received
+
+@@ -638,11 +638,11 @@
+                "class": "form",
+              },
+              "children": [
+                {
+                  "attributes": {
+-                   ":defaultValue": "Thanks",
++                   ":defaultValue": "",
+                    ":focused": "true",
+                    ":value": "Thanks",
+                    "aria-label": "Reply…",
+                    "class": "input",
+                    "placeholder": "Reply…",
+@@ -941,11 +941,11 @@
+                "class": "form",
+              },
+              "children": [
+                {
+                  "attributes": {
+-                   ":defaultValue": "Thanks",
++                   ":defaultValue": "",
+                    ":focused": "true",
+                    ":value": "Thanks",
+                    "aria-label": "Reply…",
+                    "class": "input",
+                    "placeholder": "Reply…",
+@@ -1324,11 +1324,11 @@
+                "class": "form",
+              },
+              "children": [
+                {
+                  "attributes": {
+-                   ":defaultValue": "Thanks",
++                   ":defaultValue": "",
+                    ":value": "Thanks",
+                    "aria-label": "Reply…",
+                    "class": "input",
+                    "placeholder": "Reply…",
+                    "rows": "3",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:29:18
+     27| async function compare(name,file,props,steps,options={}) {
+     28|   const [expected,actual]=await both(await original('src/client/'+file…
+     29|   expect(actual).toEqual(expected);
+       |                  ^
+     30|   return expected;
+     31| }
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:540:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard edits and deletes the user's comment, asking first
+AssertionError: expected [ { step: 'render', …(3) }, …(8) ] to deeply equal [ { step: 'render', …(3) }, …(8) ]
+
+- Expected
++ Received
+
+@@ -657,11 +657,11 @@
+                            "class": "form",
+                          },
+                          "children": [
+                            {
+                              "attributes": {
+-                               ":defaultValue": "Mine",
++                               ":defaultValue": "",
+                                ":focused": "true",
+                                ":value": "Mine",
+                                "aria-label": "Edit comment",
+                                "class": "input",
+                                "placeholder": "Edit comment",
+@@ -871,11 +871,11 @@
+                            "class": "form",
+                          },
+                          "children": [
+                            {
+                              "attributes": {
+-                               ":defaultValue": "Mine 2",
++                               ":defaultValue": "",
+                                ":focused": "true",
+                                ":value": "Mine 2",
+                                "aria-label": "Edit comment",
+                                "class": "input",
+                                "placeholder": "Edit comment",
+@@ -1093,11 +1093,11 @@
+                            "class": "form",
+                          },
+                          "children": [
+                            {
+                              "attributes": {
+-                               ":defaultValue": "Mine 2",
++                               ":defaultValue": "",
+                                ":focused": "true",
+                                ":value": "Mine 2",
+                                "aria-label": "Edit comment",
+                                "class": "input",
+                                "placeholder": "Edit comment",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:29:18
+     27| async function compare(name,file,props,steps,options={}) {
+     28|   const [expected,actual]=await both(await original('src/client/'+file…
+     29|   expect(actual).toEqual(expected);
+       |                  ^
+     30|   return expected;
+     31| }
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:556:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewThreads and ThreadList > ThreadCard keeps a reply and a comment edit open together, folding only once both close
+AssertionError: expected [ { step: 'render', …(3) }, …(6) ] to deeply equal [ { step: 'render', …(3) }, …(6) ]
+
+- Expected
++ Received
+
+@@ -1063,11 +1063,11 @@
+                            "class": "form",
+                          },
+                          "children": [
+                            {
+                              "attributes": {
+-                               ":defaultValue": "Mine",
++                               ":defaultValue": "",
+                                ":focused": "true",
+                                ":value": "Mine",
+                                "aria-label": "Edit comment",
+                                "class": "input",
+                                "placeholder": "Edit comment",
+@@ -1396,11 +1396,11 @@
+                            "class": "form",
+                          },
+                          "children": [
+                            {
+                              "attributes": {
+-                               ":defaultValue": "Mine",
++                               ":defaultValue": "",
+                                ":focused": "true",
+                                ":value": "Mine",
+                                "aria-label": "Edit comment",
+                                "class": "input",
+                                "placeholder": "Edit comment",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:29:18
+     27| async function compare(name,file,props,steps,options={}) {
+     28|   const [expected,actual]=await both(await original('src/client/'+file…
+     29|   expect(actual).toEqual(expected);
+       |                  ^
+     30|   return expected;
+     31| }
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:565:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > WorktreeToggle > shows the current branch, requests from it, holds the check until answered, and withdraws
+AssertionError: expected [ { step: 'render', …(3) } ] to deeply equal [ { step: 'render', …(3) } ]
+
+- Expected
++ Received
+
+@@ -53,11 +53,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:29:18
+     27| async function compare(name,file,props,steps,options={}) {
+     28|   const [expected,actual]=await both(await original('src/client/'+file…
+     29|   expect(actual).toEqual(expected);
+       |                  ^
+     30|   return expected;
+     31| }
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:644:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > WorktreeToggle > lists pinned, local, and remote branches, chooses one, filters, and reports failures
+AssertionError: expected [ { step: 'render', …(3) }, …(8) ] to deeply equal [ { step: 'render', …(3) }, …(8) ]
+
+- Expected
++ Received
+
+@@ -65,11 +65,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+@@ -623,11 +623,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+@@ -745,11 +745,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+@@ -1312,11 +1312,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+@@ -1438,11 +1438,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+@@ -2009,11 +2009,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+@@ -2435,11 +2435,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+@@ -2763,11 +2763,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+@@ -2876,11 +2876,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:29:18
+     27| async function compare(name,file,props,steps,options={}) {
+     28|   const [expected,actual]=await both(await original('src/client/'+file…
+     29|   expect(actual).toEqual(expected);
+       |                  ^
+     30|   return expected;
+     31| }
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:647:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > WorktreeToggle > names the branch in the dialog, shows a chosen name, and stays fixed while created
+AssertionError: expected [ { step: 'render', …(3) }, …(4) ] to deeply equal [ { step: 'render', …(3) }, …(4) ]
+
+- Expected
++ Received
+
+@@ -65,11 +65,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+@@ -623,11 +623,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+@@ -890,11 +890,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+@@ -1156,11 +1156,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+@@ -1253,11 +1253,11 @@
+              },
+              "children": [
+                {
+                  "attributes": {
+                    ":checked": "true",
+-                   ":defaultChecked": "true",
++                   ":defaultChecked": "false",
+                    ":defaultValue": "",
+                    ":value": "on",
+                    "class": "checkbox",
+                    "type": "checkbox",
+                  },
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:29:18
+     27| async function compare(name,file,props,steps,options={}) {
+     28|   const [expected,actual]=await both(await original('src/client/'+file…
+     29|   expect(actual).toEqual(expected);
+       |                  ^
+     30|   return expected;
+     31| }
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:654:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-review.test.js > ReviewActivity > adds a comment by button and by Command or Control with Enter, keeping the text of one the host did not save
+AssertionError: expected [ { step: 'render', …(3) }, …(8) ] to deeply equal [ { step: 'render', …(3) }, …(8) ]
+
+- Expected
++ Received
+
+@@ -495,11 +495,11 @@
+                    "class": "activityComposer",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "Looks good",
++                       ":defaultValue": "",
+                        ":value": "Looks good",
+                        "aria-label": "Leave a comment",
+                        "placeholder": "Leave a comment",
+                        "rows": "3",
+                        "style": "height: 0px",
+@@ -642,11 +642,11 @@
+                    "class": "activityComposer",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "Looks good",
++                       ":defaultValue": "",
+                        ":value": "Looks good",
+                        "aria-label": "Leave a comment",
+                        "placeholder": "Leave a comment",
+                        "rows": "3",
+                        "style": "height: 0px",
+@@ -789,11 +789,11 @@
+                    "class": "activityComposer",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "Looks good",
++                       ":defaultValue": "",
+                        ":value": "Looks good",
+                        "aria-label": "Leave a comment",
+                        "placeholder": "Leave a comment",
+                        "rows": "3",
+                        "style": "height: 0px",
+@@ -940,11 +940,11 @@
+                    "class": "activityComposer",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "Looks good",
++                       ":defaultValue": "",
+                        ":value": "Looks good",
+                        "aria-label": "Leave a comment",
+                        "placeholder": "Leave a comment",
+                        "rows": "3",
+                        "style": "height: 0px",
+@@ -1105,11 +1105,11 @@
+                    "class": "activityComposer",
+                  },
+                  "children": [
+                    {
+                      "attributes": {
+-                       ":defaultValue": "Looks good",
++                       ":defaultValue": "",
+                        ":value": "Looks good",
+                        "aria-label": "Leave a comment",
+                        "placeholder": "Leave a comment",
+                        "rows": "3",
+                        "style": "height: 0px",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-review.test.js:27:18
+     25| async function compare(name,file,props,steps,options={}) {
+     26|   const [expected,actual]=await both(await original('src/client/'+file…
+     27|   expect(actual).toEqual(expected);
+       |                  ^
+     28|   return expected;
+     29| }
+ ❯ tools/ui-test/experimental/client-ui-forge-review.test.js:216:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯
+
+
+ Test Files  2 failed | 6 passed (8)
+      Tests  11 failed | 271 passed (282)
+   Start at  22:47:55
+   Duration  31.88s (tests 68%, import 16%, transform 12%, environment 5%)
+

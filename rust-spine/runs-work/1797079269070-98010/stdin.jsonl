@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_62aa77b992b64f118064669727d4df7b","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-subagent-spawn-in-process-A0vMJk","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_a604672b90604e86bbaba32535200615","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Use the subagent tool exactly once with description 'echo probe' and prompt: Reply with exactly: child answer 42. Then reply with the subagent's final answer verbatim."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_f080d79ebba547d3ad68f97f8354fc8a","method":"shutdown","params":{}}

@@ -1,0 +1,60 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the SDK server against the original and the previous sdk2 findings, read-only, starting with the claimed fixes and the files that implement them.
+
+The previous review left EOF replies, stdin chunking, and several parity gaps open. I'll read the current server, launcher, and the pinned original side by side.
+
+The sdk2 EOF, one-write shutdown, initialize, lock, and reservation claims hold. Prior blockers that never gained the original’s descendant wait, model route, ownership, or composed services are still open.
+
+### Prior BLOCKER findings
+
+| sdk1 / sdk2 finding | Status | Current evidence |
+|---|---|---|
+| EOF or shutdown hangs on a tool or turn-stopping listener | **FIXED** | Teardown signals the caller before `when_idle`. [agent_loop.rs:655](runtime/src/plugins/agent_loop.rs:655) · [tests.rs:1112](runtime/src/sdk_cli/server/tests.rs:1112) |
+| Shutdown disposes unrelated or replacement agents | **FIXED** | Each record is disposed through its stored `Agents` handle. [server.rs:1013](runtime/src/sdk_cli/server.rs:1013) |
+| Admission and racing shutdown replies depend on scheduling | **FIXED** | One read’s complete lines are one chunk; `exit` is sampled only after that chunk. An empty server’s two shutdowns in one pipe write both answer `{}`. [server.rs:1157](runtime/src/sdk_cli/server.rs:1157) · [server.rs:1361](runtime/src/sdk_cli/server.rs:1361) · [tests.rs:717](runtime/src/sdk_cli/server/tests.rs:717) |
+| Plugin unload does not own teardown | **FIXED** | EOF parks and returns; the launcher disposes the root; the unload effect runs `shutdown` then settles parked requests. [server.rs:1195](runtime/src/sdk_cli/server.rs:1195) · [server.rs:284](runtime/src/sdk_cli/server.rs:284) · [sdk_cli.rs:187](runtime/src/sdk_cli.rs:187) |
+| EOF wait returns `{}` instead of the disposal error | **FIXED** | See the EOF check below. [server.rs:1201](runtime/src/sdk_cli/server.rs:1201) · [tests.rs:654](runtime/src/sdk_cli/server/tests.rs:654) |
+| Query ownership is lost across a spawn | **NOT FIXED** | Attribution is still the `INVOCATION` task-local. The regression stays ignored. [query.rs:276](runtime/src/sdk_cli/server/query.rs:276) · [tests.rs:1208](runtime/src/sdk_cli/server/tests.rs:1208) |
+| Correctly attributed input completes before replacement work | **FIXED** | `when_idle` rechecks live running state. [agent_loop.rs:573](runtime/src/plugins/agent_loop.rs:573) · [tests.rs:1140](runtime/src/sdk_cli/server/tests.rs:1140) |
+| Resume exposes unrepaired history | **FIXED** | Resume closes the interrupted turn before publish. [agent_loop.rs:1839](runtime/src/plugins/agent_loop.rs:1839) · [tests.rs:1250](runtime/src/sdk_cli/server/tests.rs:1250) |
+| Windows cwd and no-filesystem path handling | **FIXED** | With `fs`, creation canonicalizes; without it, the lexical cwd is kept. [server.rs:947](runtime/src/sdk_cli/server.rs:947) |
+| Working-directory requests bypass the provider | **FIXED** | Get calls `ensure`, set calls `set`. [server.rs:853](runtime/src/sdk_cli/server.rs:853) |
+| Wait ignores descendant work | **NOT FIXED** | `children` is hard-coded `false`. The yield matches `await undefined` only when no subagent service exists. [server.rs:780](runtime/src/sdk_cli/server.rs:780) · [tests.rs:623](runtime/src/sdk_cli/server/tests.rs:623) |
+| Model-route parity | **NOT FIXED** | `resolveCallConfig` and startup wait are skipped; `reasoningEffort` and `maxTokens` are dropped at create and resume. [server.rs:575](runtime/src/sdk_cli/server.rs:575) · [server.rs:958](runtime/src/sdk_cli/server.rs:958) |
+| Composed subagents, approvals, questions, and goals | **NOT FIXED** | The flags are stored and never read. No approval or question request, no `subagent.started` / `subagent.finished`, no schedule restore, no `goalUnavailable`. [server.rs:586](runtime/src/sdk_cli/server.rs:586) · [server.rs:435](runtime/src/sdk_cli/server.rs:435) · [query.rs:12](runtime/src/sdk_cli/server/query.rs:12) |
+
+### Prior SHOULD-FIX findings
+
+| sdk1 / sdk2 finding | Status | Current evidence |
+|---|---|---|
+| Failed creation poisons retry | **FIXED** | The same id is retried after a failed publish. [tests.rs:1183](runtime/src/sdk_cli/server/tests.rs:1183) |
+| Unterminated final frame is dispatched | **FIXED** | The reader sends only through the last newline and drops the tail on EOF. [server.rs:1373](runtime/src/sdk_cli/server.rs:1373) |
+| Malformed prompt and provider admission | **PARTLY** | Missing, null, and non-array blocks fail with the V8 strings. A non-string `sessionId` still gets Rust’s own `"sessionId must be a string"`. [server.rs:637](runtime/src/sdk_cli/server.rs:637) · [server.rs:613](runtime/src/sdk_cli/server.rs:613) |
+| Command lookup uses a global catalog | **NOT FIXED** | `commands.list()` takes no agent. [server.rs:685](runtime/src/sdk_cli/server.rs:685) |
+| Notification exclusion relies on single-threaded dispatch | **FIXED** | `session.query.completed` is written under the lock `close` takes. Lookup and the creation cell are one critical section. [query.rs:424](runtime/src/sdk_cli/server/query.rs:424) · [server.rs:885](runtime/src/sdk_cli/server.rs:885) |
+| Attachment store, permission presets, and scheduled restoration | **NOT FIXED** | Image prompts and `permissionMode` still fail unconditionally. No `schedule/resolve-agent` handoff. [server.rs:655](runtime/src/sdk_cli/server.rs:655) · [server.rs:921](runtime/src/sdk_cli/server.rs:921) |
+| Diagnostics and process time zone | **PARTLY** | The stdin-closed text and millisecond UTC stamp match. Signals, failure text, and the first unloading plugin are still absent. An unmappable Windows zone still becomes UTC. [server.rs:313](runtime/src/sdk_cli/server.rs:313) · [server.rs:814](runtime/src/sdk_cli/server.rs:814) · [server.rs:378](runtime/src/sdk_cli/server.rs:378) |
+| Shutdown, coalescing, and query-completion assertions | **PARTLY** | The empty-server race now goes through `pump_input`. The own-shutdown wait that must see the agent leave before idle is still ignored. [tests.rs:717](runtime/src/sdk_cli/server/tests.rs:717) · [tests.rs:623](runtime/src/sdk_cli/server/tests.rs:623) |
+| Buffered initialize/prompt asserts success | **FIXED** | Initialize yields once before `handle`; the prompt in that chunk gets `-32603` / `SDK server is not initialized`. A later chunk sees initialize finished. [server.rs:1172](runtime/src/sdk_cli/server.rs:1172) · [tests.rs:944](runtime/src/sdk_cli/server/tests.rs:944) · [tests.rs:1450](runtime/src/sdk_cli/server/tests.rs:1450) |
+
+### EOF path
+
+This matches the pinned result. `serve_lines` records `stdin closed` with `YYYY-MM-DDTHH:mm:ss.sssZ`, sets the unloading flag, parks the in-flight `JoinSet`, and returns. [server.rs:1201](runtime/src/sdk_cli/server.rs:1201) The launcher then calls `dispose_all`. [sdk_cli.rs:188](runtime/src/sdk_cli.rs:188) That loop unloads every non-owned fiber, running sync disposers and clearing bound maps, before its first `.await`. [context.rs:530](runtime/src/plugin_host/context.rs:530) The provide disposer drops `agents` in that stretch. [context.rs:359](runtime/src/plugin_host/context.rs:359) The parked wait is already blocked on `when_idle` and cannot be polled until `settle`. By then `ctx.get("agents")` is `None`, so the second liveness check fails with `session agent was disposed outside the server: main; the runtime is shutting down; last process event before teardown: stdin closed at <timestamp>`. The unload effect’s `shutdown` uses the stored handle, so disposal still runs after the service is gone. [server.rs:284](runtime/src/sdk_cli/server.rs:284)
+
+An SDK `shutdown` request does not take that path. It disposes while the provider is still published, and the wait returns `{}` before detach. [server.rs:1206](runtime/src/sdk_cli/server.rs:1206) · [tests.rs:694](runtime/src/sdk_cli/server/tests.rs:694)
+
+### Chunks and the reader thread
+
+Lines in one read run their synchronous prefix in order, and `exit` is not sampled until `quiesce` finishes, so two shutdowns in one write both answer even when the first `perform_shutdown` never suspends. Continuations of already-ready `.await`s then run inside a single poll, which is coarser than one JavaScript microtask. The pinned one-write cases do not change wire results because of that.
+
+The reader thread only `read`s and sends those line strings. JSON and host calls stay on the runtime thread. [server.rs:1365](runtime/src/sdk_cli/server.rs:1365) There is no `offthread` module in the tree yet.
+
+**SHOULD-FIX — A chunk already queued after an inline shutdown is dropped.** `select!` is biased to `exit`. [server.rs:1149](runtime/src/sdk_cli/server.rs:1149) Node still delivers a second `data` event in that poll before `setImmediate` runs `disposeAndExit`. One write is safe; a second read the stdin thread has already posted is not.
+
+**NIT — Quiesce is a scheduler turn, and one poll swallows ready awaits.** [server.rs:1266](runtime/src/sdk_cli/server.rs:1266) · [server.rs:1308](runtime/src/sdk_cli/server.rs:1308) Two requests that both suspend and then resume can finish in a different order than Node’s microtask queue. The initialize-plus-prompt chunk and the two-shutdown chunk still match.
+
+I did not re-run Cargo. The file still carries the two ignores (own-shutdown wait, spawned-command ownership).
+
+integrate after blockers
+EXIT 0

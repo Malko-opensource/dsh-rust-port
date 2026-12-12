@@ -1,0 +1,26 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the terminal-controller client and sidebar terminal port against the pinned original, starting with the swap harness and the client modules the specs actually load.
+
+The swap harness does run the original specs against the port. `model.js`, `retention.js`, and `index.js` send the same Remote calls as the original. Two UI mismatches are worth fixing; neither blocks integration.
+
+The spec files import `../src/client/...`. The harness `vi.mock`s those same modules to `app/src/...`. Identity checks confirm it: `ClientTerminals` and `TerminalView` are the port classes, the plugin `inject` is the port function, and `TerminalBody` is the bridge that calls `svelteReady`. `shell-preference.ts` is not mocked; the port imports a copy with the same storage key and the same read/write behavior. `TerminalRecovery` and `TerminalCleanup` are ported and left unregistered, same as `index.ts`.
+
+**Effects in `terminal.tsx`.** Inside `TerminalScreen.svelte`, each `$effect` reads the same inputs as the React dependency array and runs the body in `untrack`. That covers model identity, theme object, font family and size, `state.render`, `visible`, `writable`, `info.cols`, `info.rows`, and `label`. Revision checks, the font early-return, and the fit clamps match, so a rerun does not write a duplicate frame or send an extra resize. `TerminalGuide`, `AgentTerminalOpener`, and `TerminalRecovery` track the same inputs as their `useEffect` arrays.
+
+**IME.** The screen still treats `compositionend` as a gesture and marks input typed only inside 250ms, excluding focus reports `\x1b[I` and `\x1b[O]`. The title still ignores Enter while `isComposing` or `keyCode === 229`. Wide characters stay in the `data` string; byte budgets still use `TextEncoder`.
+
+**Retention.** `TerminalWindowHold` still calls `item.accept()` before resolving waiters, and `ready` still returns only for a live generation. Output still accepts only the opening snapshot of a generation, which is what `ended(accepted)` on the stream is for. `create`, `attach`, `write` (with `typed: true` only when typed), `resize`, `rename`, `close`, `list`, `shells`, `environment`, `retain`, and `watch` match the original shapes and the desktop contract.
+
+### SHOULD-FIX
+
+`TerminalTitle.svelte:54` — `defaultValue={title}` is updated whenever the live title changes. React applies `defaultValue` only on mount. If a host title arrives while the field is open and still clean, Svelte rewrites the input. Enter then compares equal and skips `rename`. The original keeps the text the edit started with and sends that string.
+
+`TerminalBody.svelte:16` — `model.mount()` is a parent `$effect`, so it runs before `TerminalScreen`'s effects. React's `useEffect` at `terminal.tsx:29` runs after the screen's layout effects. On remount, `detach()` leaves `state.render` in place and `connect()` clears it. React paints that frame and keeps it until the next snapshot. The port calls `connect()` first, opens xterm against `render === undefined`, and shows a blank screen until the host snapshot. Resize RPCs still wait for a writable attachment, so the host does not see a different command, but the retained screen is missing.
+
+### NIT
+
+`TerminalScreen.svelte:149` — the aria-label and focus updates are `$effect`s, so they run in the same flush as `xterm.open`. React uses `useEffect`, after paint. Focus still happens once, and a focus report is still untyped.
+
+integrate
+EXIT 0

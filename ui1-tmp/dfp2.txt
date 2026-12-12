@@ -1,0 +1,5639 @@
+3:09:56 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+stdout | tools/ui-test/experimental/client-ui-forge-diff-file-parity.test.js > DiffFile > waits for the scrollport before drawing lines, and draws at once for a thread jump
+{
+ "expected": [
+  {
+   "step": "render",
+   "root": [
+    {
+     "tag": "section",
+     "attributes": {
+      "class": "file",
+      "data-expanded": "",
+      "data-forge-diff-file": "src/a.ts",
+      "data-viewed": "unviewed"
+     },
+     "children": [
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "fileHeader"
+       },
+       "children": [
+        {
+         "tag": "button",
+         "attributes": {
+          "aria-expanded": "true",
+          "aria-label": "Collapse a.ts",
+          "class": "fileToggle",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "chevron",
+            "data-icon": "dsw-icon-chevron-down-outline-regular",
+            "height": "14",
+            "width": "14"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevron-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "fileTitle"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "fileIcon",
+            "height": "16",
+            "viewBox": "0 0 20 20",
+            "width": "16",
+            "xmlns": "http://www.w3.org/2000/svg"
+           },
+           "children": [
+            {
+             "tag": "defs",
+             "attributes": {},
+             "children": [
+              {
+               "tag": "clippath",
+               "attributes": {
+                "id": "dsh-code-icon-gen0a"
+               },
+               "children": [
+                {
+                 "tag": "rect",
+                 "attributes": {
+                  "height": "18",
+                  "rx": "4",
+                  "width": "18",
+                  "x": "1",
+                  "y": "1"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "g",
+             "attributes": {
+              "clip-path": "url(#dsh-code-icon-gen0a)"
+             },
+             "children": [
+              {
+               "tag": "svg",
+               "attributes": {
+                "height": "18",
+                "preserveAspectRatio": "xMidYMid meet",
+                "viewBox": "0 0 128 128",
+                "width": "18",
+                "x": "1",
+                "y": "1"
+               },
+               "children": [
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M22.67 47h99.67v73.67H22.67z",
+                  "fill": "#fff"
+                 },
+                 "children": []
+                },
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M1.5 63.91v62.5h125v-125H1.5zm100.73-5a15.56 15.56 0 017.82 4.5 20.58 20.58 0 013 4c0 .16-5.4 3.81-8.69 5.85-.12.08-.6-.44-1.13-1.23a7.09 7.09 0 00-5.87-3.53c-3.79-.26-6.23 1.73-6.21 5a4.58 4.58 0 00.54 2.34c.83 1.73 2.38 2.76 7.24 4.86 8.95 3.85 12.78 6.39 15.16 10 2.66 4 3.25 10.46 1.45 15.24-2 5.2-6.9 8.73-13.83 9.9a38.32 38.32 0 01-9.52-.1 23 23 0 01-12.72-6.63c-1.15-1.27-3.39-4.58-3.25-4.82a9.34 9.34 0 011.15-.73L82 101l3.59-2.08.75 1.11a16.78 16.78 0 004.74 4.54c4 2.1 9.46 1.81 12.16-.62a5.43 5.43 0 00.69-6.92c-1-1.39-3-2.56-8.59-5-6.45-2.78-9.23-4.5-11.77-7.24a16.48 16.48 0 01-3.43-6.25 25 25 0 01-.22-8c1.33-6.23 6-10.58 12.82-11.87a31.66 31.66 0 019.49.26zm-29.34 5.24v5.12H56.66v46.23H45.15V69.26H28.88v-5a49.19 49.19 0 01.12-5.17C29.08 59 39 59 51 59h21.83z",
+                  "data-name": "original",
+                  "fill": "#007acc"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "filePath"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "label",
+              "data-forge-file-label": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "parts"
+               },
+               "children": [
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened name"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "a.ts"
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened directory"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "src"
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "class": "visuallyHidden"
+               },
+               "children": [
+                "src/a.ts"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "fileSpacer",
+            "data-forge-path-spacer": ""
+           },
+           "children": []
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "counts"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "added"
+           },
+           "children": [
+            "+3"
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "deleted"
+           },
+           "children": [
+            "−2"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "label",
+         "attributes": {
+          "class": "viewed"
+         },
+         "children": [
+          {
+           "tag": "input",
+           "attributes": {
+            "aria-label": "Mark a.ts as viewed",
+            "type": "checkbox",
+            ":value": "on",
+            ":defaultValue": "",
+            ":checked": "false",
+            ":defaultChecked": "false"
+           },
+           "children": []
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedMark"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-forge-file-mark": "unviewed",
+              "fill": "none",
+              "height": "16",
+              "stroke": "currentColor",
+              "stroke-width": "1",
+              "viewBox": "0 0 16 16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "circle",
+               "attributes": {
+                "cx": "8",
+                "cy": "8",
+                "r": "6.5",
+                "vector-effect": "non-scaling-stroke"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedLabel"
+           },
+           "children": [
+            "Viewed"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "root",
+          "style": "anchor-name: --dsh-menu-trigger-gen1"
+         },
+         "children": [
+          {
+           "tag": "button",
+           "attributes": {
+            "aria-expanded": "false",
+            "aria-haspopup": "menu",
+            "aria-label": "More actions for a.ts",
+            "class": "tool",
+            "type": "button"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-icon": "dsw-icon-ellipsis-outline-regular",
+              "height": "16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "use",
+               "attributes": {
+                "href": "#dsw-icon-ellipsis-outline-regular"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "unreached",
+        "data-forge-diff-unreached": "",
+        "style": "--forge-rows: 6"
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "portals": [],
+   "log": [
+    [
+     "section",
+     "src/a.ts",
+     "SECTION"
+    ],
+    "observe"
+   ]
+  },
+  {
+   "step": "reached",
+   "root": [
+    {
+     "tag": "section",
+     "attributes": {
+      "class": "file",
+      "data-expanded": "",
+      "data-forge-diff-file": "src/a.ts",
+      "data-viewed": "unviewed"
+     },
+     "children": [
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "fileHeader"
+       },
+       "children": [
+        {
+         "tag": "button",
+         "attributes": {
+          "aria-expanded": "true",
+          "aria-label": "Collapse a.ts",
+          "class": "fileToggle",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "chevron",
+            "data-icon": "dsw-icon-chevron-down-outline-regular",
+            "height": "14",
+            "width": "14"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevron-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "fileTitle"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "fileIcon",
+            "height": "16",
+            "viewBox": "0 0 20 20",
+            "width": "16",
+            "xmlns": "http://www.w3.org/2000/svg"
+           },
+           "children": [
+            {
+             "tag": "defs",
+             "attributes": {},
+             "children": [
+              {
+               "tag": "clippath",
+               "attributes": {
+                "id": "dsh-code-icon-gen0a"
+               },
+               "children": [
+                {
+                 "tag": "rect",
+                 "attributes": {
+                  "height": "18",
+                  "rx": "4",
+                  "width": "18",
+                  "x": "1",
+                  "y": "1"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "g",
+             "attributes": {
+              "clip-path": "url(#dsh-code-icon-gen0a)"
+             },
+             "children": [
+              {
+               "tag": "svg",
+               "attributes": {
+                "height": "18",
+                "preserveAspectRatio": "xMidYMid meet",
+                "viewBox": "0 0 128 128",
+                "width": "18",
+                "x": "1",
+                "y": "1"
+               },
+               "children": [
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M22.67 47h99.67v73.67H22.67z",
+                  "fill": "#fff"
+                 },
+                 "children": []
+                },
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M1.5 63.91v62.5h125v-125H1.5zm100.73-5a15.56 15.56 0 017.82 4.5 20.58 20.58 0 013 4c0 .16-5.4 3.81-8.69 5.85-.12.08-.6-.44-1.13-1.23a7.09 7.09 0 00-5.87-3.53c-3.79-.26-6.23 1.73-6.21 5a4.58 4.58 0 00.54 2.34c.83 1.73 2.38 2.76 7.24 4.86 8.95 3.85 12.78 6.39 15.16 10 2.66 4 3.25 10.46 1.45 15.24-2 5.2-6.9 8.73-13.83 9.9a38.32 38.32 0 01-9.52-.1 23 23 0 01-12.72-6.63c-1.15-1.27-3.39-4.58-3.25-4.82a9.34 9.34 0 011.15-.73L82 101l3.59-2.08.75 1.11a16.78 16.78 0 004.74 4.54c4 2.1 9.46 1.81 12.16-.62a5.43 5.43 0 00.69-6.92c-1-1.39-3-2.56-8.59-5-6.45-2.78-9.23-4.5-11.77-7.24a16.48 16.48 0 01-3.43-6.25 25 25 0 01-.22-8c1.33-6.23 6-10.58 12.82-11.87a31.66 31.66 0 019.49.26zm-29.34 5.24v5.12H56.66v46.23H45.15V69.26H28.88v-5a49.19 49.19 0 01.12-5.17C29.08 59 39 59 51 59h21.83z",
+                  "data-name": "original",
+                  "fill": "#007acc"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "filePath"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "label",
+              "data-forge-file-label": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "parts"
+               },
+               "children": [
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened name"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "a.ts"
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened directory"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "src"
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "class": "visuallyHidden"
+               },
+               "children": [
+                "src/a.ts"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "fileSpacer",
+            "data-forge-path-spacer": ""
+           },
+           "children": []
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "counts"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "added"
+           },
+           "children": [
+            "+3"
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "deleted"
+           },
+           "children": [
+            "−2"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "label",
+         "attributes": {
+          "class": "viewed"
+         },
+         "children": [
+          {
+           "tag": "input",
+           "attributes": {
+            "aria-label": "Mark a.ts as viewed",
+            "type": "checkbox",
+            ":value": "on",
+            ":defaultValue": "",
+            ":checked": "false",
+            ":defaultChecked": "false"
+           },
+           "children": []
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedMark"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-forge-file-mark": "unviewed",
+              "fill": "none",
+              "height": "16",
+              "stroke": "currentColor",
+              "stroke-width": "1",
+              "viewBox": "0 0 16 16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "circle",
+               "attributes": {
+                "cx": "8",
+                "cy": "8",
+                "r": "6.5",
+                "vector-effect": "non-scaling-stroke"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedLabel"
+           },
+           "children": [
+            "Viewed"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "root",
+          "style": "anchor-name: --dsh-menu-trigger-gen1"
+         },
+         "children": [
+          {
+           "tag": "button",
+           "attributes": {
+            "aria-expanded": "false",
+            "aria-haspopup": "menu",
+            "aria-label": "More actions for a.ts",
+            "class": "tool",
+            "type": "button"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-icon": "dsw-icon-ellipsis-outline-regular",
+              "height": "16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "use",
+               "attributes": {
+                "href": "#dsw-icon-ellipsis-outline-regular"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "code",
+        "data-review": "",
+        "data-split": "",
+        "style": "--forge-number-width: calc(2ch + 12px)"
+       },
+       "children": [
+        {
+         "tag": "button",
+         "attributes": {
+          "class": "gap",
+          "data-forge-diff-gap": "0",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "data-icon": "dsw-icon-chevrons-up-down-outline-regular",
+            "height": "12",
+            "width": "12"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevrons-up-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          },
+          "1 unchanged lines"
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "context"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell context",
+            "data-diff-side": "L"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "L"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line L2",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "2"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "L2"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-old-line": "2",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "same"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell context",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R2",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "2"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R2"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "2",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "same"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "change"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell del",
+            "data-diff-side": "L"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "L"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line L3",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "3"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "L3"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-old-line": "3",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "old first"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell add",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R3",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "3"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R3"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "3",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-token-keyword)"
+               },
+               "children": [
+                "new"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                " first"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "change"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell del",
+            "data-diff-side": "L"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "L"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line L4",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "4"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "L4"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-old-line": "4",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "old last"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell add",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R4",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "4"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R4"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "4",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-token-keyword)"
+               },
+               "children": [
+                "new"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                " last"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "change"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell empty",
+            "data-diff-side": "L"
+           },
+           "children": []
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell add",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R5",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "5"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R5"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "5",
+              "data-review-code": ""
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "button",
+         "attributes": {
+          "class": "gap",
+          "data-forge-diff-gap": "1",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "data-icon": "dsw-icon-chevrons-up-down-outline-regular",
+            "height": "12",
+            "width": "12"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevrons-up-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          },
+          "Remaining unchanged lines"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "portals": [],
+   "log": [
+    [
+     "section",
+     "src/a.ts",
+     "SECTION"
+    ],
+    "observe",
+    "release",
+    [
+     "readContext",
+     "src/a.ts"
+    ]
+   ]
+  },
+  {
+   "step": "collapse",
+   "root": [
+    {
+     "tag": "section",
+     "attributes": {
+      "class": "file",
+      "data-forge-diff-file": "src/a.ts",
+      "data-viewed": "unviewed"
+     },
+     "children": [
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "fileHeader"
+       },
+       "children": [
+        {
+         "tag": "button",
+         "attributes": {
+          "aria-expanded": "false",
+          "aria-label": "Expand a.ts",
+          "class": "fileToggle",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "chevron",
+            "data-icon": "dsw-icon-chevron-down-outline-regular",
+            "height": "14",
+            "width": "14"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevron-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "fileTitle"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "fileIcon",
+            "height": "16",
+            "viewBox": "0 0 20 20",
+            "width": "16",
+            "xmlns": "http://www.w3.org/2000/svg"
+           },
+           "children": [
+            {
+             "tag": "defs",
+             "attributes": {},
+             "children": [
+              {
+               "tag": "clippath",
+               "attributes": {
+                "id": "dsh-code-icon-gen0a"
+               },
+               "children": [
+                {
+                 "tag": "rect",
+                 "attributes": {
+                  "height": "18",
+                  "rx": "4",
+                  "width": "18",
+                  "x": "1",
+                  "y": "1"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "g",
+             "attributes": {
+              "clip-path": "url(#dsh-code-icon-gen0a)"
+             },
+             "children": [
+              {
+               "tag": "svg",
+               "attributes": {
+                "height": "18",
+                "preserveAspectRatio": "xMidYMid meet",
+                "viewBox": "0 0 128 128",
+                "width": "18",
+                "x": "1",
+                "y": "1"
+               },
+               "children": [
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M22.67 47h99.67v73.67H22.67z",
+                  "fill": "#fff"
+                 },
+                 "children": []
+                },
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M1.5 63.91v62.5h125v-125H1.5zm100.73-5a15.56 15.56 0 017.82 4.5 20.58 20.58 0 013 4c0 .16-5.4 3.81-8.69 5.85-.12.08-.6-.44-1.13-1.23a7.09 7.09 0 00-5.87-3.53c-3.79-.26-6.23 1.73-6.21 5a4.58 4.58 0 00.54 2.34c.83 1.73 2.38 2.76 7.24 4.86 8.95 3.85 12.78 6.39 15.16 10 2.66 4 3.25 10.46 1.45 15.24-2 5.2-6.9 8.73-13.83 9.9a38.32 38.32 0 01-9.52-.1 23 23 0 01-12.72-6.63c-1.15-1.27-3.39-4.58-3.25-4.82a9.34 9.34 0 011.15-.73L82 101l3.59-2.08.75 1.11a16.78 16.78 0 004.74 4.54c4 2.1 9.46 1.81 12.16-.62a5.43 5.43 0 00.69-6.92c-1-1.39-3-2.56-8.59-5-6.45-2.78-9.23-4.5-11.77-7.24a16.48 16.48 0 01-3.43-6.25 25 25 0 01-.22-8c1.33-6.23 6-10.58 12.82-11.87a31.66 31.66 0 019.49.26zm-29.34 5.24v5.12H56.66v46.23H45.15V69.26H28.88v-5a49.19 49.19 0 01.12-5.17C29.08 59 39 59 51 59h21.83z",
+                  "data-name": "original",
+                  "fill": "#007acc"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "filePath"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "label",
+              "data-forge-file-label": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "parts"
+               },
+               "children": [
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened name"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "a.ts"
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened directory"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "src"
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "class": "visuallyHidden"
+               },
+               "children": [
+                "src/a.ts"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "fileSpacer",
+            "data-forge-path-spacer": ""
+           },
+           "children": []
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "counts"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "added"
+           },
+           "children": [
+            "+3"
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "deleted"
+           },
+           "children": [
+            "−2"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "label",
+         "attributes": {
+          "class": "viewed"
+         },
+         "children": [
+          {
+           "tag": "input",
+           "attributes": {
+            "aria-label": "Mark a.ts as viewed",
+            "type": "checkbox",
+            ":value": "on",
+            ":defaultValue": "",
+            ":checked": "false",
+            ":defaultChecked": "false"
+           },
+           "children": []
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedMark"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-forge-file-mark": "unviewed",
+              "fill": "none",
+              "height": "16",
+              "stroke": "currentColor",
+              "stroke-width": "1",
+              "viewBox": "0 0 16 16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "circle",
+               "attributes": {
+                "cx": "8",
+                "cy": "8",
+                "r": "6.5",
+                "vector-effect": "non-scaling-stroke"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedLabel"
+           },
+           "children": [
+            "Viewed"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "root",
+          "style": "anchor-name: --dsh-menu-trigger-gen1"
+         },
+         "children": [
+          {
+           "tag": "button",
+           "attributes": {
+            "aria-expanded": "false",
+            "aria-haspopup": "menu",
+            "aria-label": "More actions for a.ts",
+            "class": "tool",
+            "type": "button"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-icon": "dsw-icon-ellipsis-outline-regular",
+              "height": "16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "use",
+               "attributes": {
+                "href": "#dsw-icon-ellipsis-outline-regular"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "portals": [],
+   "log": [
+    [
+     "section",
+     "src/a.ts",
+     "SECTION"
+    ],
+    "observe",
+    "release",
+    [
+     "readContext",
+     "src/a.ts"
+    ]
+   ]
+  },
+  {
+   "step": "expand",
+   "root": [
+    {
+     "tag": "section",
+     "attributes": {
+      "class": "file",
+      "data-expanded": "",
+      "data-forge-diff-file": "src/a.ts",
+      "data-viewed": "unviewed"
+     },
+     "children": [
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "fileHeader"
+       },
+       "children": [
+        {
+         "tag": "button",
+         "attributes": {
+          "aria-expanded": "true",
+          "aria-label": "Collapse a.ts",
+          "class": "fileToggle",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "chevron",
+            "data-icon": "dsw-icon-chevron-down-outline-regular",
+            "height": "14",
+            "width": "14"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevron-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "fileTitle"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "fileIcon",
+            "height": "16",
+            "viewBox": "0 0 20 20",
+            "width": "16",
+            "xmlns": "http://www.w3.org/2000/svg"
+           },
+           "children": [
+            {
+             "tag": "defs",
+             "attributes": {},
+             "children": [
+              {
+               "tag": "clippath",
+               "attributes": {
+                "id": "dsh-code-icon-gen0a"
+               },
+               "children": [
+                {
+                 "tag": "rect",
+                 "attributes": {
+                  "height": "18",
+                  "rx": "4",
+                  "width": "18",
+                  "x": "1",
+                  "y": "1"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "g",
+             "attributes": {
+              "clip-path": "url(#dsh-code-icon-gen0a)"
+             },
+             "children": [
+              {
+               "tag": "svg",
+               "attributes": {
+                "height": "18",
+                "preserveAspectRatio": "xMidYMid meet",
+                "viewBox": "0 0 128 128",
+                "width": "18",
+                "x": "1",
+                "y": "1"
+               },
+               "children": [
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M22.67 47h99.67v73.67H22.67z",
+                  "fill": "#fff"
+                 },
+                 "children": []
+                },
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M1.5 63.91v62.5h125v-125H1.5zm100.73-5a15.56 15.56 0 017.82 4.5 20.58 20.58 0 013 4c0 .16-5.4 3.81-8.69 5.85-.12.08-.6-.44-1.13-1.23a7.09 7.09 0 00-5.87-3.53c-3.79-.26-6.23 1.73-6.21 5a4.58 4.58 0 00.54 2.34c.83 1.73 2.38 2.76 7.24 4.86 8.95 3.85 12.78 6.39 15.16 10 2.66 4 3.25 10.46 1.45 15.24-2 5.2-6.9 8.73-13.83 9.9a38.32 38.32 0 01-9.52-.1 23 23 0 01-12.72-6.63c-1.15-1.27-3.39-4.58-3.25-4.82a9.34 9.34 0 011.15-.73L82 101l3.59-2.08.75 1.11a16.78 16.78 0 004.74 4.54c4 2.1 9.46 1.81 12.16-.62a5.43 5.43 0 00.69-6.92c-1-1.39-3-2.56-8.59-5-6.45-2.78-9.23-4.5-11.77-7.24a16.48 16.48 0 01-3.43-6.25 25 25 0 01-.22-8c1.33-6.23 6-10.58 12.82-11.87a31.66 31.66 0 019.49.26zm-29.34 5.24v5.12H56.66v46.23H45.15V69.26H28.88v-5a49.19 49.19 0 01.12-5.17C29.08 59 39 59 51 59h21.83z",
+                  "data-name": "original",
+                  "fill": "#007acc"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "filePath"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "label",
+              "data-forge-file-label": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "parts"
+               },
+               "children": [
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened name"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "a.ts"
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened directory"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "src"
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "class": "visuallyHidden"
+               },
+               "children": [
+                "src/a.ts"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "fileSpacer",
+            "data-forge-path-spacer": ""
+           },
+           "children": []
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "counts"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "added"
+           },
+           "children": [
+            "+3"
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "deleted"
+           },
+           "children": [
+            "−2"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "label",
+         "attributes": {
+          "class": "viewed"
+         },
+         "children": [
+          {
+           "tag": "input",
+           "attributes": {
+            "aria-label": "Mark a.ts as viewed",
+            "type": "checkbox",
+            ":value": "on",
+            ":defaultValue": "",
+            ":checked": "false",
+            ":defaultChecked": "false"
+           },
+           "children": []
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedMark"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-forge-file-mark": "unviewed",
+              "fill": "none",
+              "height": "16",
+              "stroke": "currentColor",
+              "stroke-width": "1",
+              "viewBox": "0 0 16 16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "circle",
+               "attributes": {
+                "cx": "8",
+                "cy": "8",
+                "r": "6.5",
+                "vector-effect": "non-scaling-stroke"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedLabel"
+           },
+           "children": [
+            "Viewed"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "root",
+          "style": "anchor-name: --dsh-menu-trigger-gen1"
+         },
+         "children": [
+          {
+           "tag": "button",
+           "attributes": {
+            "aria-expanded": "false",
+            "aria-haspopup": "menu",
+            "aria-label": "More actions for a.ts",
+            "class": "tool",
+            "type": "button"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-icon": "dsw-icon-ellipsis-outline-regular",
+              "height": "16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "use",
+               "attributes": {
+                "href": "#dsw-icon-ellipsis-outline-regular"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "code",
+        "data-review": "",
+        "data-split": "",
+        "style": "--forge-number-width: calc(2ch + 12px)"
+       },
+       "children": [
+        {
+         "tag": "button",
+         "attributes": {
+          "class": "gap",
+          "data-forge-diff-gap": "0",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "data-icon": "dsw-icon-chevrons-up-down-outline-regular",
+            "height": "12",
+            "width": "12"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevrons-up-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          },
+          "1 unchanged lines"
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "context"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell context",
+            "data-diff-side": "L"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "L"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line L2",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "2"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "L2"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-old-line": "2",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "same"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell context",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R2",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "2"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R2"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "2",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "same"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "change"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell del",
+            "data-diff-side": "L"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "L"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line L3",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "3"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "L3"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-old-line": "3",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "old first"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell add",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R3",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "3"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R3"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "3",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-token-keyword)"
+               },
+               "children": [
+                "new"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                " first"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "change"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell del",
+            "data-diff-side": "L"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "L"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line L4",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "4"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "L4"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-old-line": "4",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "old last"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell add",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R4",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "4"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R4"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "4",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-token-keyword)"
+               },
+               "children": [
+                "new"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                " last"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "change"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell empty",
+            "data-diff-side": "L"
+           },
+           "children": []
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell add",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R5",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "5"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R5"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "5",
+              "data-review-code": ""
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "button",
+         "attributes": {
+          "class": "gap",
+          "data-forge-diff-gap": "1",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "data-icon": "dsw-icon-chevrons-up-down-outline-regular",
+            "height": "12",
+            "width": "12"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevrons-up-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          },
+          "Remaining unchanged lines"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "portals": [],
+   "log": [
+    [
+     "section",
+     "src/a.ts",
+     "SECTION"
+    ],
+    "observe",
+    "release",
+    [
+     "readContext",
+     "src/a.ts"
+    ],
+    [
+     "readContext",
+     "src/a.ts"
+    ]
+   ]
+  }
+ ],
+ "actual": [
+  {
+   "step": "render",
+   "root": [
+    {
+     "tag": "section",
+     "attributes": {
+      "class": "file",
+      "data-expanded": "",
+      "data-forge-diff-file": "src/a.ts",
+      "data-viewed": "unviewed"
+     },
+     "children": [
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "fileHeader"
+       },
+       "children": [
+        {
+         "tag": "button",
+         "attributes": {
+          "aria-expanded": "true",
+          "aria-label": "Collapse a.ts",
+          "class": "fileToggle",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "chevron",
+            "data-icon": "dsw-icon-chevron-down-outline-regular",
+            "height": "14",
+            "width": "14"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevron-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "fileTitle"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "fileIcon",
+            "height": "16",
+            "viewBox": "0 0 20 20",
+            "width": "16",
+            "xmlns": "http://www.w3.org/2000/svg"
+           },
+           "children": [
+            {
+             "tag": "defs",
+             "attributes": {},
+             "children": [
+              {
+               "tag": "clippath",
+               "attributes": {
+                "id": "dsh-code-icon-gen0a"
+               },
+               "children": [
+                {
+                 "tag": "rect",
+                 "attributes": {
+                  "height": "18",
+                  "rx": "4",
+                  "width": "18",
+                  "x": "1",
+                  "y": "1"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "g",
+             "attributes": {
+              "clip-path": "url(#dsh-code-icon-gen0a)"
+             },
+             "children": [
+              {
+               "tag": "svg",
+               "attributes": {
+                "height": "18",
+                "preserveAspectRatio": "xMidYMid meet",
+                "viewBox": "0 0 128 128",
+                "width": "18",
+                "x": "1",
+                "y": "1"
+               },
+               "children": [
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M22.67 47h99.67v73.67H22.67z",
+                  "fill": "#fff"
+                 },
+                 "children": []
+                },
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M1.5 63.91v62.5h125v-125H1.5zm100.73-5a15.56 15.56 0 017.82 4.5 20.58 20.58 0 013 4c0 .16-5.4 3.81-8.69 5.85-.12.08-.6-.44-1.13-1.23a7.09 7.09 0 00-5.87-3.53c-3.79-.26-6.23 1.73-6.21 5a4.58 4.58 0 00.54 2.34c.83 1.73 2.38 2.76 7.24 4.86 8.95 3.85 12.78 6.39 15.16 10 2.66 4 3.25 10.46 1.45 15.24-2 5.2-6.9 8.73-13.83 9.9a38.32 38.32 0 01-9.52-.1 23 23 0 01-12.72-6.63c-1.15-1.27-3.39-4.58-3.25-4.82a9.34 9.34 0 011.15-.73L82 101l3.59-2.08.75 1.11a16.78 16.78 0 004.74 4.54c4 2.1 9.46 1.81 12.16-.62a5.43 5.43 0 00.69-6.92c-1-1.39-3-2.56-8.59-5-6.45-2.78-9.23-4.5-11.77-7.24a16.48 16.48 0 01-3.43-6.25 25 25 0 01-.22-8c1.33-6.23 6-10.58 12.82-11.87a31.66 31.66 0 019.49.26zm-29.34 5.24v5.12H56.66v46.23H45.15V69.26H28.88v-5a49.19 49.19 0 01.12-5.17C29.08 59 39 59 51 59h21.83z",
+                  "data-name": "original",
+                  "fill": "#007acc"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "filePath"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "label",
+              "data-forge-file-label": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "parts"
+               },
+               "children": [
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened name"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "a.ts"
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened directory"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "src"
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "class": "visuallyHidden"
+               },
+               "children": [
+                "src/a.ts"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "fileSpacer",
+            "data-forge-path-spacer": ""
+           },
+           "children": []
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "counts"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "added"
+           },
+           "children": [
+            "+3"
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "deleted"
+           },
+           "children": [
+            "−2"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "label",
+         "attributes": {
+          "class": "viewed"
+         },
+         "children": [
+          {
+           "tag": "input",
+           "attributes": {
+            "aria-label": "Mark a.ts as viewed",
+            "type": "checkbox",
+            ":value": "on",
+            ":defaultValue": "",
+            ":checked": "false",
+            ":defaultChecked": "false"
+           },
+           "children": []
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedMark"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-forge-file-mark": "unviewed",
+              "fill": "none",
+              "height": "16",
+              "stroke": "currentColor",
+              "stroke-width": "1",
+              "viewBox": "0 0 16 16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "circle",
+               "attributes": {
+                "cx": "8",
+                "cy": "8",
+                "r": "6.5",
+                "vector-effect": "non-scaling-stroke"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedLabel"
+           },
+           "children": [
+            "Viewed"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "root",
+          "style": "anchor-name: --dsh-menu-trigger-gen1"
+         },
+         "children": [
+          {
+           "tag": "button",
+           "attributes": {
+            "aria-expanded": "false",
+            "aria-haspopup": "menu",
+            "aria-label": "More actions for a.ts",
+            "class": "tool",
+            "type": "button"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-icon": "dsw-icon-ellipsis-outline-regular",
+              "height": "16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "use",
+               "attributes": {
+                "href": "#dsw-icon-ellipsis-outline-regular"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "unreached",
+        "data-forge-diff-unreached": "",
+        "style": "--forge-rows: 6"
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "portals": [],
+   "log": [
+    [
+     "section",
+     "src/a.ts",
+     "SECTION"
+    ],
+    "observe"
+   ]
+  },
+  {
+   "step": "reached",
+   "root": [
+    {
+     "tag": "section",
+     "attributes": {
+      "class": "file",
+      "data-expanded": "",
+      "data-forge-diff-file": "src/a.ts",
+      "data-viewed": "unviewed"
+     },
+     "children": [
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "fileHeader"
+       },
+       "children": [
+        {
+         "tag": "button",
+         "attributes": {
+          "aria-expanded": "true",
+          "aria-label": "Collapse a.ts",
+          "class": "fileToggle",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "chevron",
+            "data-icon": "dsw-icon-chevron-down-outline-regular",
+            "height": "14",
+            "width": "14"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevron-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "fileTitle"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "fileIcon",
+            "height": "16",
+            "viewBox": "0 0 20 20",
+            "width": "16",
+            "xmlns": "http://www.w3.org/2000/svg"
+           },
+           "children": [
+            {
+             "tag": "defs",
+             "attributes": {},
+             "children": [
+              {
+               "tag": "clippath",
+               "attributes": {
+                "id": "dsh-code-icon-gen0a"
+               },
+               "children": [
+                {
+                 "tag": "rect",
+                 "attributes": {
+                  "height": "18",
+                  "rx": "4",
+                  "width": "18",
+                  "x": "1",
+                  "y": "1"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "g",
+             "attributes": {
+              "clip-path": "url(#dsh-code-icon-gen0a)"
+             },
+             "children": [
+              {
+               "tag": "svg",
+               "attributes": {
+                "height": "18",
+                "preserveAspectRatio": "xMidYMid meet",
+                "viewBox": "0 0 128 128",
+                "width": "18",
+                "x": "1",
+                "y": "1"
+               },
+               "children": [
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M22.67 47h99.67v73.67H22.67z",
+                  "fill": "#fff"
+                 },
+                 "children": []
+                },
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M1.5 63.91v62.5h125v-125H1.5zm100.73-5a15.56 15.56 0 017.82 4.5 20.58 20.58 0 013 4c0 .16-5.4 3.81-8.69 5.85-.12.08-.6-.44-1.13-1.23a7.09 7.09 0 00-5.87-3.53c-3.79-.26-6.23 1.73-6.21 5a4.58 4.58 0 00.54 2.34c.83 1.73 2.38 2.76 7.24 4.86 8.95 3.85 12.78 6.39 15.16 10 2.66 4 3.25 10.46 1.45 15.24-2 5.2-6.9 8.73-13.83 9.9a38.32 38.32 0 01-9.52-.1 23 23 0 01-12.72-6.63c-1.15-1.27-3.39-4.58-3.25-4.82a9.34 9.34 0 011.15-.73L82 101l3.59-2.08.75 1.11a16.78 16.78 0 004.74 4.54c4 2.1 9.46 1.81 12.16-.62a5.43 5.43 0 00.69-6.92c-1-1.39-3-2.56-8.59-5-6.45-2.78-9.23-4.5-11.77-7.24a16.48 16.48 0 01-3.43-6.25 25 25 0 01-.22-8c1.33-6.23 6-10.58 12.82-11.87a31.66 31.66 0 019.49.26zm-29.34 5.24v5.12H56.66v46.23H45.15V69.26H28.88v-5a49.19 49.19 0 01.12-5.17C29.08 59 39 59 51 59h21.83z",
+                  "data-name": "original",
+                  "fill": "#007acc"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "filePath"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "label",
+              "data-forge-file-label": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "parts"
+               },
+               "children": [
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened name"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "a.ts"
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened directory"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "src"
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "class": "visuallyHidden"
+               },
+               "children": [
+                "src/a.ts"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "fileSpacer",
+            "data-forge-path-spacer": ""
+           },
+           "children": []
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "counts"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "added"
+           },
+           "children": [
+            "+3"
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "deleted"
+           },
+           "children": [
+            "−2"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "label",
+         "attributes": {
+          "class": "viewed"
+         },
+         "children": [
+          {
+           "tag": "input",
+           "attributes": {
+            "aria-label": "Mark a.ts as viewed",
+            "type": "checkbox",
+            ":value": "on",
+            ":defaultValue": "",
+            ":checked": "false",
+            ":defaultChecked": "false"
+           },
+           "children": []
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedMark"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-forge-file-mark": "unviewed",
+              "fill": "none",
+              "height": "16",
+              "stroke": "currentColor",
+              "stroke-width": "1",
+              "viewBox": "0 0 16 16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "circle",
+               "attributes": {
+                "cx": "8",
+                "cy": "8",
+                "r": "6.5",
+                "vector-effect": "non-scaling-stroke"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedLabel"
+           },
+           "children": [
+            "Viewed"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "root",
+          "style": "anchor-name: --dsh-menu-trigger-gen1"
+         },
+         "children": [
+          {
+           "tag": "button",
+           "attributes": {
+            "aria-expanded": "false",
+            "aria-haspopup": "menu",
+            "aria-label": "More actions for a.ts",
+            "class": "tool",
+            "type": "button"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-icon": "dsw-icon-ellipsis-outline-regular",
+              "height": "16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "use",
+               "attributes": {
+                "href": "#dsw-icon-ellipsis-outline-regular"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "code",
+        "data-review": "",
+        "data-split": "",
+        "style": "--forge-number-width: calc(2ch + 12px)"
+       },
+       "children": [
+        {
+         "tag": "button",
+         "attributes": {
+          "class": "gap",
+          "data-forge-diff-gap": "0",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "data-icon": "dsw-icon-chevrons-up-down-outline-regular",
+            "height": "12",
+            "width": "12"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevrons-up-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          },
+          "1 unchanged lines"
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "context"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell context",
+            "data-diff-side": "L"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "L"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line L2",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "2"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "L2"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-old-line": "2",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "same"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell context",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R2",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "2"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R2"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "2",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "same"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "change"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell del",
+            "data-diff-side": "L"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "L"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line L3",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "3"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "L3"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-old-line": "3",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "old first"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell add",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R3",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "3"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R3"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "3",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-token-keyword)"
+               },
+               "children": [
+                "new"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                " first"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "change"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell del",
+            "data-diff-side": "L"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "L"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line L4",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "4"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "L4"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-old-line": "4",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "old last"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell add",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R4",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "4"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R4"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "4",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-token-keyword)"
+               },
+               "children": [
+                "new"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                " last"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "change"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell empty",
+            "data-diff-side": "L"
+           },
+           "children": []
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell add",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R5",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "5"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R5"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "5",
+              "data-review-code": ""
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "button",
+         "attributes": {
+          "class": "gap",
+          "data-forge-diff-gap": "1",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "data-icon": "dsw-icon-chevrons-up-down-outline-regular",
+            "height": "12",
+            "width": "12"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevrons-up-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          },
+          "Remaining unchanged lines"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "portals": [],
+   "log": [
+    [
+     "section",
+     "src/a.ts",
+     "SECTION"
+    ],
+    "observe",
+    [
+     "readContext",
+     "src/a.ts"
+    ],
+    "release"
+   ]
+  },
+  {
+   "step": "collapse",
+   "root": [
+    {
+     "tag": "section",
+     "attributes": {
+      "class": "file",
+      "data-forge-diff-file": "src/a.ts",
+      "data-viewed": "unviewed"
+     },
+     "children": [
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "fileHeader"
+       },
+       "children": [
+        {
+         "tag": "button",
+         "attributes": {
+          "aria-expanded": "false",
+          "aria-label": "Expand a.ts",
+          "class": "fileToggle",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "chevron",
+            "data-icon": "dsw-icon-chevron-down-outline-regular",
+            "height": "14",
+            "width": "14"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevron-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "fileTitle"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "fileIcon",
+            "height": "16",
+            "viewBox": "0 0 20 20",
+            "width": "16",
+            "xmlns": "http://www.w3.org/2000/svg"
+           },
+           "children": [
+            {
+             "tag": "defs",
+             "attributes": {},
+             "children": [
+              {
+               "tag": "clippath",
+               "attributes": {
+                "id": "dsh-code-icon-gen0a"
+               },
+               "children": [
+                {
+                 "tag": "rect",
+                 "attributes": {
+                  "height": "18",
+                  "rx": "4",
+                  "width": "18",
+                  "x": "1",
+                  "y": "1"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "g",
+             "attributes": {
+              "clip-path": "url(#dsh-code-icon-gen0a)"
+             },
+             "children": [
+              {
+               "tag": "svg",
+               "attributes": {
+                "height": "18",
+                "preserveAspectRatio": "xMidYMid meet",
+                "viewBox": "0 0 128 128",
+                "width": "18",
+                "x": "1",
+                "y": "1"
+               },
+               "children": [
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M22.67 47h99.67v73.67H22.67z",
+                  "fill": "#fff"
+                 },
+                 "children": []
+                },
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M1.5 63.91v62.5h125v-125H1.5zm100.73-5a15.56 15.56 0 017.82 4.5 20.58 20.58 0 013 4c0 .16-5.4 3.81-8.69 5.85-.12.08-.6-.44-1.13-1.23a7.09 7.09 0 00-5.87-3.53c-3.79-.26-6.23 1.73-6.21 5a4.58 4.58 0 00.54 2.34c.83 1.73 2.38 2.76 7.24 4.86 8.95 3.85 12.78 6.39 15.16 10 2.66 4 3.25 10.46 1.45 15.24-2 5.2-6.9 8.73-13.83 9.9a38.32 38.32 0 01-9.52-.1 23 23 0 01-12.72-6.63c-1.15-1.27-3.39-4.58-3.25-4.82a9.34 9.34 0 011.15-.73L82 101l3.59-2.08.75 1.11a16.78 16.78 0 004.74 4.54c4 2.1 9.46 1.81 12.16-.62a5.43 5.43 0 00.69-6.92c-1-1.39-3-2.56-8.59-5-6.45-2.78-9.23-4.5-11.77-7.24a16.48 16.48 0 01-3.43-6.25 25 25 0 01-.22-8c1.33-6.23 6-10.58 12.82-11.87a31.66 31.66 0 019.49.26zm-29.34 5.24v5.12H56.66v46.23H45.15V69.26H28.88v-5a49.19 49.19 0 01.12-5.17C29.08 59 39 59 51 59h21.83z",
+                  "data-name": "original",
+                  "fill": "#007acc"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "filePath"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "label",
+              "data-forge-file-label": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "parts"
+               },
+               "children": [
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened name"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "a.ts"
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened directory"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "src"
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "class": "visuallyHidden"
+               },
+               "children": [
+                "src/a.ts"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "fileSpacer",
+            "data-forge-path-spacer": ""
+           },
+           "children": []
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "counts"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "added"
+           },
+           "children": [
+            "+3"
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "deleted"
+           },
+           "children": [
+            "−2"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "label",
+         "attributes": {
+          "class": "viewed"
+         },
+         "children": [
+          {
+           "tag": "input",
+           "attributes": {
+            "aria-label": "Mark a.ts as viewed",
+            "type": "checkbox",
+            ":value": "on",
+            ":defaultValue": "",
+            ":checked": "false",
+            ":defaultChecked": "false"
+           },
+           "children": []
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedMark"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-forge-file-mark": "unviewed",
+              "fill": "none",
+              "height": "16",
+              "stroke": "currentColor",
+              "stroke-width": "1",
+              "viewBox": "0 0 16 16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "circle",
+               "attributes": {
+                "cx": "8",
+                "cy": "8",
+                "r": "6.5",
+                "vector-effect": "non-scaling-stroke"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedLabel"
+           },
+           "children": [
+            "Viewed"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "root",
+          "style": "anchor-name: --dsh-menu-trigger-gen1"
+         },
+         "children": [
+          {
+           "tag": "button",
+           "attributes": {
+            "aria-expanded": "false",
+            "aria-haspopup": "menu",
+            "aria-label": "More actions for a.ts",
+            "class": "tool",
+            "type": "button"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-icon": "dsw-icon-ellipsis-outline-regular",
+              "height": "16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "use",
+               "attributes": {
+                "href": "#dsw-icon-ellipsis-outline-regular"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "portals": [],
+   "log": [
+    [
+     "section",
+     "src/a.ts",
+     "SECTION"
+    ],
+    "observe",
+    [
+     "readContext",
+     "src/a.ts"
+    ],
+    "release"
+   ]
+  },
+  {
+   "step": "expand",
+   "root": [
+    {
+     "tag": "section",
+     "attributes": {
+      "class": "file",
+      "data-expanded": "",
+      "data-forge-diff-file": "src/a.ts",
+      "data-viewed": "unviewed"
+     },
+     "children": [
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "fileHeader"
+       },
+       "children": [
+        {
+         "tag": "button",
+         "attributes": {
+          "aria-expanded": "true",
+          "aria-label": "Collapse a.ts",
+          "class": "fileToggle",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "chevron",
+            "data-icon": "dsw-icon-chevron-down-outline-regular",
+            "height": "14",
+            "width": "14"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevron-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "fileTitle"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "fileIcon",
+            "height": "16",
+            "viewBox": "0 0 20 20",
+            "width": "16",
+            "xmlns": "http://www.w3.org/2000/svg"
+           },
+           "children": [
+            {
+             "tag": "defs",
+             "attributes": {},
+             "children": [
+              {
+               "tag": "clippath",
+               "attributes": {
+                "id": "dsh-code-icon-gen0a"
+               },
+               "children": [
+                {
+                 "tag": "rect",
+                 "attributes": {
+                  "height": "18",
+                  "rx": "4",
+                  "width": "18",
+                  "x": "1",
+                  "y": "1"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "g",
+             "attributes": {
+              "clip-path": "url(#dsh-code-icon-gen0a)"
+             },
+             "children": [
+              {
+               "tag": "svg",
+               "attributes": {
+                "height": "18",
+                "preserveAspectRatio": "xMidYMid meet",
+                "viewBox": "0 0 128 128",
+                "width": "18",
+                "x": "1",
+                "y": "1"
+               },
+               "children": [
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M22.67 47h99.67v73.67H22.67z",
+                  "fill": "#fff"
+                 },
+                 "children": []
+                },
+                {
+                 "tag": "path",
+                 "attributes": {
+                  "d": "M1.5 63.91v62.5h125v-125H1.5zm100.73-5a15.56 15.56 0 017.82 4.5 20.58 20.58 0 013 4c0 .16-5.4 3.81-8.69 5.85-.12.08-.6-.44-1.13-1.23a7.09 7.09 0 00-5.87-3.53c-3.79-.26-6.23 1.73-6.21 5a4.58 4.58 0 00.54 2.34c.83 1.73 2.38 2.76 7.24 4.86 8.95 3.85 12.78 6.39 15.16 10 2.66 4 3.25 10.46 1.45 15.24-2 5.2-6.9 8.73-13.83 9.9a38.32 38.32 0 01-9.52-.1 23 23 0 01-12.72-6.63c-1.15-1.27-3.39-4.58-3.25-4.82a9.34 9.34 0 011.15-.73L82 101l3.59-2.08.75 1.11a16.78 16.78 0 004.74 4.54c4 2.1 9.46 1.81 12.16-.62a5.43 5.43 0 00.69-6.92c-1-1.39-3-2.56-8.59-5-6.45-2.78-9.23-4.5-11.77-7.24a16.48 16.48 0 01-3.43-6.25 25 25 0 01-.22-8c1.33-6.23 6-10.58 12.82-11.87a31.66 31.66 0 019.49.26zm-29.34 5.24v5.12H56.66v46.23H45.15V69.26H28.88v-5a49.19 49.19 0 01.12-5.17C29.08 59 39 59 51 59h21.83z",
+                  "data-name": "original",
+                  "fill": "#007acc"
+                 },
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "filePath"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "label",
+              "data-forge-file-label": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "parts"
+               },
+               "children": [
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened name"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "a.ts"
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "tag": "span",
+                 "attributes": {
+                  "class": "shortened directory"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attributes": {
+                    "class": "head"
+                   },
+                   "children": [
+                    "src"
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "class": "visuallyHidden"
+               },
+               "children": [
+                "src/a.ts"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "fileSpacer",
+            "data-forge-path-spacer": ""
+           },
+           "children": []
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "counts"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "added"
+           },
+           "children": [
+            "+3"
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "deleted"
+           },
+           "children": [
+            "−2"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "label",
+         "attributes": {
+          "class": "viewed"
+         },
+         "children": [
+          {
+           "tag": "input",
+           "attributes": {
+            "aria-label": "Mark a.ts as viewed",
+            "type": "checkbox",
+            ":value": "on",
+            ":defaultValue": "",
+            ":checked": "false",
+            ":defaultChecked": "false"
+           },
+           "children": []
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedMark"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-forge-file-mark": "unviewed",
+              "fill": "none",
+              "height": "16",
+              "stroke": "currentColor",
+              "stroke-width": "1",
+              "viewBox": "0 0 16 16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "circle",
+               "attributes": {
+                "cx": "8",
+                "cy": "8",
+                "r": "6.5",
+                "vector-effect": "non-scaling-stroke"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "aria-hidden": "true",
+            "class": "viewedLabel"
+           },
+           "children": [
+            "Viewed"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "attributes": {
+          "class": "root",
+          "style": "anchor-name: --dsh-menu-trigger-gen1"
+         },
+         "children": [
+          {
+           "tag": "button",
+           "attributes": {
+            "aria-expanded": "false",
+            "aria-haspopup": "menu",
+            "aria-label": "More actions for a.ts",
+            "class": "tool",
+            "type": "button"
+           },
+           "children": [
+            {
+             "tag": "svg",
+             "attributes": {
+              "aria-hidden": "true",
+              "data-icon": "dsw-icon-ellipsis-outline-regular",
+              "height": "16",
+              "width": "16"
+             },
+             "children": [
+              {
+               "tag": "use",
+               "attributes": {
+                "href": "#dsw-icon-ellipsis-outline-regular"
+               },
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "div",
+       "attributes": {
+        "class": "code",
+        "data-review": "",
+        "data-split": "",
+        "style": "--forge-number-width: calc(2ch + 12px)"
+       },
+       "children": [
+        {
+         "tag": "button",
+         "attributes": {
+          "class": "gap",
+          "data-forge-diff-gap": "0",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "data-icon": "dsw-icon-chevrons-up-down-outline-regular",
+            "height": "12",
+            "width": "12"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevrons-up-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          },
+          "1 unchanged lines"
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "context"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell context",
+            "data-diff-side": "L"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "L"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line L2",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "2"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "L2"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-old-line": "2",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "same"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell context",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R2",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "2"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R2"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "2",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "same"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "change"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell del",
+            "data-diff-side": "L"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "L"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line L3",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "3"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "L3"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-old-line": "3",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "old first"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell add",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R3",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "3"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R3"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "3",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-token-keyword)"
+               },
+               "children": [
+                "new"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                " first"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "change"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell del",
+            "data-diff-side": "L"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "L"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line L4",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "4"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "L4"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-old-line": "4",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                "old last"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell add",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R4",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "4"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R4"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "4",
+              "data-review-code": ""
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-token-keyword)"
+               },
+               "children": [
+                "new"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "style": "color: var(--shiki-foreground)"
+               },
+               "children": [
+                " last"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attributes": {
+          "class": "pair",
+          "data-diff-pair": "change"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell empty",
+            "data-diff-side": "L"
+           },
+           "children": []
+          },
+          {
+           "tag": "span",
+           "attributes": {
+            "class": "cell add",
+            "data-diff-side": "R"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "number gutter",
+              "data-review-side": "R"
+             },
+             "children": [
+              {
+               "tag": "button",
+               "attributes": {
+                "aria-label": "Select line R5",
+                "aria-pressed": "false",
+                "class": "line",
+                "type": "button"
+               },
+               "children": [
+                "5"
+               ]
+              },
+              {
+               "tag": "span",
+               "attributes": {
+                "aria-hidden": "true",
+                "class": "hoverAdd",
+                "data-review-add": "R5"
+               },
+               "children": [
+                {
+                 "tag": "svg",
+                 "attributes": {
+                  "aria-hidden": "true",
+                  "data-icon": "dsw-icon-plus-outline-regular",
+                  "height": "14",
+                  "width": "14"
+                 },
+                 "children": [
+                  {
+                   "tag": "use",
+                   "attributes": {
+                    "href": "#dsw-icon-plus-outline-regular"
+                   },
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "span",
+             "attributes": {
+              "class": "text",
+              "data-diff-code": "",
+              "data-new-line": "5",
+              "data-review-code": ""
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "button",
+         "attributes": {
+          "class": "gap",
+          "data-forge-diff-gap": "1",
+          "type": "button"
+         },
+         "children": [
+          {
+           "tag": "svg",
+           "attributes": {
+            "aria-hidden": "true",
+            "data-icon": "dsw-icon-chevrons-up-down-outline-regular",
+            "height": "12",
+            "width": "12"
+           },
+           "children": [
+            {
+             "tag": "use",
+             "attributes": {
+              "href": "#dsw-icon-chevrons-up-down-outline-regular"
+             },
+             "children": []
+            }
+           ]
+          },
+          "Remaining unchanged lines"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "portals": [],
+   "log": [
+    [
+     "section",
+     "src/a.ts",
+     "SECTION"
+    ],
+    "observe",
+    [
+     "readContext",
+     "src/a.ts"
+    ],
+    "release",
+    [
+     "readContext",
+     "src/a.ts"
+    ]
+   ]
+  }
+ ]
+}
+
+ ❯ tools/ui-test/experimental/client-ui-forge-diff-file-parity.test.js (9 tests | 1 failed | 8 skipped) 1870ms
+   ❯ DiffFile (5)
+     × waits for the scrollport before drawing lines, and draws at once for a thread jump 1870ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-diff-file-parity.test.js > DiffFile > waits for the scrollport before drawing lines, and draws at once for a thread jump
+AssertionError: expected [ { step: 'render', …(3) }, …(3) ] to deeply equal [ { step: 'render', …(3) }, …(3) ]
+
+- Expected
++ Received
+
+@@ -367,15 +367,15 @@
+          "section",
+          "src/a.ts",
+          "SECTION",
+        ],
+        "observe",
+-       "release",
+        [
+          "readContext",
+          "src/a.ts",
+        ],
++       "release",
+      ],
+      "portals": [],
+      "root": [
+        {
+          "attributes": {
+@@ -1392,15 +1392,15 @@
+          "section",
+          "src/a.ts",
+          "SECTION",
+        ],
+        "observe",
+-       "release",
+        [
+          "readContext",
+          "src/a.ts",
+        ],
++       "release",
+      ],
+      "portals": [],
+      "root": [
+        {
+          "attributes": {
+@@ -1749,15 +1749,15 @@
+          "section",
+          "src/a.ts",
+          "SECTION",
+        ],
+        "observe",
+-       "release",
+        [
+          "readContext",
+          "src/a.ts",
+        ],
++       "release",
+        [
+          "readContext",
+          "src/a.ts",
+        ],
+      ],
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-diff-file-parity.test.js:68:18
+     66| async function compare(name,file,props,steps,options={}) {
+     67|   const [expected,actual]=await both(await original('src/client/'+file…
+     68|   expect(actual).toEqual(expected);
+       |                  ^
+     69|   return expected;
+     70| }
+ ❯ tools/ui-test/experimental/client-ui-forge-diff-file-parity.test.js:96:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)
+   Start at  03:09:56
+   Duration  6.52s (environment 35%, tests 30%, import 24%, transform 11%)
+

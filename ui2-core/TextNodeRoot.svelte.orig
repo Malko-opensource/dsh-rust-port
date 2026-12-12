@@ -1,0 +1,10 @@
+<!-- Test root for the reference and skill registration tests. No product entry declares or renders the keyed
+     `conversation.user.text.node` slot yet (the original's ui-conversation UserText renderer does, contract
+     slots.ts: keyed, session scope); this root declares it the same way and renders each given text node through it
+     with the node's rule id as the entry key, as UserText does for an interactive run. -->
+<script>
+  import ForwardSlot from '../../../../app/src/ForwardSlot.svelte';
+  let {renderSlot, nodes = []} = $props();
+</script>
+{#each nodes as {node, raw} (node.id + raw)}<span data-text-node={node.id}><ForwardSlot
+  request={renderSlot('conversation.user.text.node', {node, raw, interactive:true}, {entryKey:node.id})} /></span>{/each}

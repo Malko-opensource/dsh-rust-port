@@ -1,0 +1,105 @@
+4:13:44 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/client-ui-office-view-port.test.js (0 test)
+ ❯ tools/ui-test/experimental/client-ui-office-view.test.js (0 test)
+ ❯ tools/ui-test/experimental/client-ui-office-tab-lifetime.test.js (0 test)
+ ❯ tools/ui-test/experimental/client-ui-office-multi-view.test.js (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-office-multi-view.test.js [ tools/ui-test/experimental/client-ui-office-multi-view.test.js ]
+Error: [vitest] There was an error when mocking a module. If you are using "vi.mock" factory, make sure there are no top level variables inside, since this call is hoisted to top of the file. Read more: https://vitest.dev/api/vi.html#vi-mock
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:20:1
+     18| import type { PaneId, TabId } from '@deepseek-ai/dsh-client-ui-dockkit…
+     19| import type { FrameForwardingViewport, FrameRxId } from '@deepseek-ai/…
+     20| import { Preview, type PreviewProps } from '../src/client/Preview.tsx'
+       | ^
+     21| import { observableHook } from '@deepseek-ai/dsh-client-ui-renderer/sr…
+     22| import { RetainedViews } from '../src/client/RetainedViews.tsx'
+ ❯ tools/ui-test/experimental/client-ui-office-multi-view.test.js:53:99
+
+Caused by: Error: [vitest] There was an error when mocking a module. If you are using "vi.mock" factory, make sure there are no top level variables inside, since this call is hoisted to top of the file. Read more: https://vitest.dev/api/vi.html#vi-mock
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/SheetTabs.svelte:16:3
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/View.svelte:24:3
+
+Caused by: Error: Cannot find module '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/src/client/SheetTabs.module.css' imported from /Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/office-swap.js
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/SheetTabs.svelte:16:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_MODULE_NOT_FOUND' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-office-tab-lifetime.test.js [ tools/ui-test/experimental/client-ui-office-tab-lifetime.test.js ]
+Error: [vitest] There was an error when mocking a module. If you are using "vi.mock" factory, make sure there are no top level variables inside, since this call is hoisted to top of the file. Read more: https://vitest.dev/api/vi.html#vi-mock
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/tab-lifetime.client.spec.tsx:9:1
+      7| import { Context } from '@deepseek-ai/cordis'
+      8| import type { PaneId, TabId } from '@deepseek-ai/dsh-client-ui-dockkit…
+      9| import { Preview, type PreviewProps } from '../src/client/Preview.tsx'
+       | ^
+     10| import { observableHook } from '@deepseek-ai/dsh-client-ui-renderer/sr…
+     11| import { RetainedViews } from '../src/client/RetainedViews.tsx'
+ ❯ tools/ui-test/experimental/client-ui-office-tab-lifetime.test.js:53:101
+
+Caused by: Error: [vitest] There was an error when mocking a module. If you are using "vi.mock" factory, make sure there are no top level variables inside, since this call is hoisted to top of the file. Read more: https://vitest.dev/api/vi.html#vi-mock
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/SheetTabs.svelte:16:3
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/View.svelte:24:3
+
+Caused by: Error: Cannot find module '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/src/client/SheetTabs.module.css' imported from /Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/office-swap.js
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/SheetTabs.svelte:16:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_MODULE_NOT_FOUND' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-office-view-port.test.js [ tools/ui-test/experimental/client-ui-office-view-port.test.js ]
+Error: [vitest] There was an error when mocking a module. If you are using "vi.mock" factory, make sure there are no top level variables inside, since this call is hoisted to top of the file. Read more: https://vitest.dev/api/vi.html#vi-mock
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/helpers/office-view.client.tsx:10:1
+      8| import type { OfficeDocumentId, OfficeOpenedDocument, OfficePaintReque…
+      9| import { OfficeConnection, type OfficePreviewRemote } from '../../src/…
+     10| import { OfficeView, type Props } from '../../src/client/View.tsx'
+       | ^
+     11| import type { PresentationAction } from '../../src/client/presentation…
+     12| import { en } from '../../src/client/locales.ts'
+ ❯ tools/ui-test/experimental/client-ui-office-view-port.test.js:44:27
+
+Caused by: Error: [vitest] There was an error when mocking a module. If you are using "vi.mock" factory, make sure there are no top level variables inside, since this call is hoisted to top of the file. Read more: https://vitest.dev/api/vi.html#vi-mock
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/SheetTabs.svelte:16:3
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/View.svelte:24:3
+
+Caused by: Error: Cannot find module '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/src/client/SheetTabs.module.css' imported from /Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/office-swap.js
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/SheetTabs.svelte:16:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_MODULE_NOT_FOUND' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-office-view.test.js [ tools/ui-test/experimental/client-ui-office-view.test.js ]
+Error: [vitest] There was an error when mocking a module. If you are using "vi.mock" factory, make sure there are no top level variables inside, since this call is hoisted to top of the file. Read more: https://vitest.dev/api/vi.html#vi-mock
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/helpers/office-view.client.tsx:10:1
+      8| import type { OfficeDocumentId, OfficeOpenedDocument, OfficePaintReque…
+      9| import { OfficeConnection, type OfficePreviewRemote } from '../../src/…
+     10| import { OfficeView, type Props } from '../../src/client/View.tsx'
+       | ^
+     11| import type { PresentationAction } from '../../src/client/presentation…
+     12| import { en } from '../../src/client/locales.ts'
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/document-surface.client.spec.tsx:5:1
+
+Caused by: Error: [vitest] There was an error when mocking a module. If you are using "vi.mock" factory, make sure there are no top level variables inside, since this call is hoisted to top of the file. Read more: https://vitest.dev/api/vi.html#vi-mock
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/SheetTabs.svelte:16:3
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/View.svelte:24:3
+
+Caused by: Error: Cannot find module '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/src/client/SheetTabs.module.css' imported from /Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/office-swap.js
+ ❯ app/src/experimental/client-ui-office-frame-forwarding/SheetTabs.svelte:16:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_MODULE_NOT_FOUND' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  4 failed | 1 passed (5)
+      Tests  7 passed (7)
+   Start at  04:13:44
+   Duration  3.44s (environment 79%, import 11%, transform 8%, tests 1%)
+

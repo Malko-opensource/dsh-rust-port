@@ -1,0 +1,17 @@
+Follow-up review (read-only) of experimental UI worker 2 (core conversation and chat hosts) in /Volumes/Backup/dsh-rust-port. It is a Svelte port of React packages; the original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d (pinned 841f76d): packages/client/ui-conversation, ui-chat, ui-approval, ui-session, and InputBar.tsx. The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/ui2d.out.
+For each ui2d finding, give FIXED / PARTLY / NOT FIXED with file:line:
+- B1 moveDraft: draft-pool.js:171; composer/plugin.js:50-57; carryDraft conversation-session.js:50-59/92.
+- B2 desktop access hook: OpenedSession.svelte:59-67.
+- B3 embedded child session: composer/plugin.js sessionFor/ownedSession, with the exclusion at :89.
+- B4 locked composer: SessionComposer.svelte:34-39/134-137 and ComposerBar.svelte:24-27, vs InputBar.tsx:159-175/379-385/431-438/464-467.
+- Should-fixes:
+  - apply-time `main` registration (plugin.js:188; ConversationOccurrence.svelte pinning; ConversationHost error boundary);
+  - the chat-node contract (SessionTranscript.svelte:627/678, transcript-reasoning/disclosure.svelte.js, TurnTailNode);
+  - the message.images declaration DROPPED (transcript-reasoning/plugin.js:11). Is dropping it faithful?
+  - linear turn-tail (chat-history.js, SessionTranscript.svelte:488/513-529);
+  - the queue Toast (SessionComposer.svelte:52-56/118);
+  - view selection (conversation-session.js:197-215, SessionTranscript.svelte:454, ConversationSession.svelte:12-22).
+- NITs: textInteractionSource, whitespace reasoning, ReasoningRow useDisclosure.
+Also judge the worker's list of "remaining differences": no main 'conversation' panel; Workspace inferred for plugin-owned objects; a separate draft pool; moveDraft text only; partial useTurnData; no disclosure reset; forkAt undefined; inspectCall undefined; pendingSubmissions [] and subagent null; draft.error inline. Which are acceptable known differences, and which must be fixed before integration?
+Tests: tools/ui-test/experimental/ui2-core-*.test.js (32 files, 666/666 claimed). Are the new tests meaningful, i.e. do they compare against the original where possible?
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not run the full UI suite.

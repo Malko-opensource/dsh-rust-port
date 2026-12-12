@@ -1,0 +1,7 @@
+[
+ [
+  "warn",
+  "Office display cleanup failed.",
+  "Error: Office is loading.\n    at /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/src/client/View.tsx:179:32\n    at Object.playback (/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/src/client/connection.ts:236:16)\n    at /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/src/client/DocumentSurface.tsx:199:77\n    at /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/src/client/frame-forwarding.ts:189:60\n    at async Promise.all (index 4)"
+ ]
+]

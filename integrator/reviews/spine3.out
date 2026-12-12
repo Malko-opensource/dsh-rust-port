@@ -1,0 +1,137 @@
+[codex] Starting Codex task thread.
+[codex] Thread ready (01a26793-6735-7f03-b8b2-e8cc503f5440).
+[codex] Turn started (01a26793-6c6a-7831-b049-cae81c035a95).
+[codex] Assistant message captured: I’ll use the desktop review skill, compare the shared tree with the pre-change copies and pin...
+[codex] Running command: /bin/zsh -lc 'cat /Users/potatoclone/.codex/plugins/cache/openai-bundled/codex-app-tools/26.1...
+[codex] Running command: /bin/zsh -lc 'ls -R /Volumes/Backup/dsh-rust-port-checks/rust-spine/pre-copyback2'
+[codex] Command completed: /bin/zsh -lc 'ls -R /Volumes/Backup/dsh-rust-port-checks/rust-spine/pre-copyback2' (exit 0)
+[codex] Command completed: /bin/zsh -lc 'cat /Users/potatoclone/.codex/plugins/cache/openai-bundled/codex-app-tools/26.1... (exit 0)
+[codex] Running command: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/spine2.out'
+[codex] Command completed: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/spine2.out' (exit 0)
+[codex] Running command: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/integrator/briefs/spine-asks.md'
+[codex] Command completed: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/integrator/briefs/spine-asks.md' (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/plugins/agent_loop.rs | sed -n '35,652p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/plugins/agent_loop.rs | sed -n '35,652p'" (exit 0)
+[codex] Running command: /bin/zsh -lc 'base=/Volumes/Backup/dsh-rust-port-checks/rust-spine/pre-copyback2 for f in $(c...
+[codex] Running command: /bin/zsh -lc "rg -n '"'^ *(pub'"\\(.*?\\) |pub )?(async )?fn |"'^struct '"' runtime/src/plugi...
+[codex] Running command: /bin/zsh -lc "rg '"'^[1-9][0-9]?'"\\. \\*\\*' /Volumes/Backup/dsh-rust-port-checks/integrator...
+[codex] Command completed: /bin/zsh -lc "rg -n '"'^ *(pub'"\\(.*?\\) |pub )?(async )?fn |"'^struct '"' runtime/src/plugi... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg '"'^[1-9][0-9]?'"\\. \\*\\*' /Volumes/Backup/dsh-rust-port-checks/integrator... (exit 0)
+[codex] Command completed: /bin/zsh -lc 'base=/Volumes/Backup/dsh-rust-port-checks/rust-spine/pre-copyback2 for f in $(c... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/agent_inbox_driver.rs | sed -n '40,105p;155,365p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/agent_inbox_driver.rs | sed -n '40,105p;155,365p'" (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/plugins/agent_loop.rs | sed -n '470,554p;648,665p;1234,1320p...
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/plugins/agent_loop.rs | sed -n '1860,2165p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/plugins/agent_loop.rs | sed -n '1860,2165p'" (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/plugins/agent_loop.rs | sed -n '470,554p;648,665p;1234,1320p... (exit 0)
+[codex] Running command: /bin/zsh -lc 'base=/Volumes/Backup/dsh-rust-port-checks/rust-spine/pre-copyback2 for f in src...
+[codex] Command failed: /bin/zsh -lc 'base=/Volumes/Backup/dsh-rust-port-checks/rust-spine/pre-copyback2 for f in src... (exit 1)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/plugins/agent_loop.rs | sed -n '470,554p;648,665p;1234,1320p...
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/plugins/agent_loop.rs | sed -n '470,554p;648,665p;1234,1320p... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/plugins/agent_loop.rs | sed -n '763,1112p;2032,2155p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/plugins/agent_loop.rs | sed -n '763,1112p;2032,2155p'" (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/plugins/core.rs | sed -n '200,495p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/plugins/core.rs | sed -n '200,495p'" (exit 0)
+[codex] Running command: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loo...
+[codex] Running command: /bin/zsh -lc "rg -n '\\b(RequestError|ModelInfo)\\s*\\{|\\.dispose\\(&?\\*?(persistence|self\...
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/sqlite_sessions/buffer.rs | sed -n '313,351p;550,690p'; rg -...
+[codex] Command completed: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loo... (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/sqlite_sessions/buffer.rs | sed -n '313,351p;550,690p'; rg -... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n '\\b(RequestError|ModelInfo)\\s*\\{|\\.dispose\\(&?\\*?(persistence|self\... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/sqlite_sessions/buffer.rs | sed -n '715,806p'; nl -ba runtim...
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/sqlite_sessions/buffer.rs | sed -n '715,806p'; nl -ba runtim... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/plugins/session_persistence_jsonl.rs | tail -190; nl -ba run...
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/plugins/session_persistence_jsonl.rs | tail -190; nl -ba run... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'raceAbort|announce\\(' /Volumes/Backup/dsh-rust-port-checks/original-841...
+[codex] Command completed: /bin/zsh -lc "rg -n 'raceAbort|announce\\(' /Volumes/Backup/dsh-rust-port-checks/original-841... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n '\\.dispose\\(' runtime/src | rg 'agent|record|persist|shutdown' | head -...
+[codex] Command completed: /bin/zsh -lc "rg -n '\\.dispose\\(' runtime/src | rg 'agent|record|persist|shutdown' | head -... (exit 0)
+[codex] Assistant message captured: The shared teardown now covers two callers disposing the same agent. Root shutdown still has ...
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/sqlite_sessions/live.rs | sed -n '150,219p'; nl -ba runtime/...
+[codex] Running command: /bin/zsh -lc "rg -n 'struct ProviderFailure|pub.*async fn aborted|fn abort' runtime/src/{plug...
+[codex] Running command: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core nl -ba "$...
+[codex] Command completed: /bin/zsh -lc "rg -n 'struct ProviderFailure|pub.*async fn aborted|fn abort' runtime/src/{plug... (exit 0)
+[codex] Command completed: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core nl -ba "$... (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/sqlite_sessions/live.rs | sed -n '150,219p'; nl -ba runtime/... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'registries::llm|RequestError\\b|dispose_agent\\(' --glob '*.rs' runtime ...
+[codex] Command completed: /bin/zsh -lc "rg -n 'registries::llm|RequestError\\b|dispose_agent\\(' --glob '*.rs' runtime ... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/plugin_host/registries/llm.rs | sed -n '73,210p'; cat -n run...
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/plugin_host/registries/llm.rs | sed -n '73,210p'; cat -n run... (exit 0)
+[codex] Running command: /bin/zsh -lc 'base=/Volumes/Backup/dsh-rust-port-checks/rust-spine/pre-copyback2 nl -ba "$bas...
+[codex] Command completed: /bin/zsh -lc 'base=/Volumes/Backup/dsh-rust-port-checks/rust-spine/pre-copyback2 nl -ba "$bas... (exit 0)
+[codex] Running command: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loo...
+[codex] Command completed: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loo... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/plugins/agentflow/interim_host.rs | sed -n '285,356p'; nl -b...
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/plugins/agentflow/interim_host.rs | sed -n '285,356p'; nl -b... (exit 0)
+[codex] Running command: /bin/zsh -lc "o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loo...
+[codex] Command completed: /bin/zsh -lc "o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loo... (exit 0)
+[codex] Running command: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loo...
+[codex] Command completed: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loo... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/plugins/mcp/client/mod.rs | sed -n '213,279p'; rg -n 'effect...
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/plugins/mcp/client/mod.rs | sed -n '213,279p'; rg -n 'effect... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg '"'^[4-7]'"\\. \\*\\*' /Volumes/Backup/dsh-rust-port-checks/integrator/revie...
+[codex] Command completed: /bin/zsh -lc "rg '"'^[4-7]'"\\. \\*\\*' /Volumes/Backup/dsh-rust-port-checks/integrator/revie... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/plugins/mcp/manager.rs | sed -n '565,620p'; rg -n 'effect_as...
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/plugins/mcp/manager.rs | sed -n '565,620p'; rg -n 'effect_as... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/plugins/mcp/manager.rs | sed -n '280,309p;715,757p'; rg -n '...
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/plugins/mcp/manager.rs | sed -n '280,309p;715,757p'; rg -n '... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'agent_inbox_driver::(drive|drive_with_stopping)\\(' runtime/src; nl -ba ...
+[codex] Command completed: /bin/zsh -lc "rg -n 'agent_inbox_driver::(drive|drive_with_stopping)\\(' runtime/src; nl -ba ... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/live_agents.rs | sed -n '153,210p'; rg -n 'pending\\(|prepar...
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/live_agents.rs | sed -n '153,210p'; rg -n 'pending\\(|prepar... (exit 0)
+[codex] Running command: /bin/zsh -lc "ls -1 /Volumes/Backup/dsh-rust-port-checks/rust-spine | head -100; rg -n '\\.dr...
+[codex] Command completed: /bin/zsh -lc "ls -1 /Volumes/Backup/dsh-rust-port-checks/rust-spine | head -100; rg -n '\\.dr... (exit 0)
+[codex] Running command: /bin/zsh -lc "d=/Volumes/Backup/dsh-rust-port-checks/rust-spine for f in work-test.log replay...
+[codex] Command completed: /bin/zsh -lc "d=/Volumes/Backup/dsh-rust-port-checks/rust-spine for f in work-test.log replay... (exit 0)
+[codex] Running command: /bin/zsh -lc "d=/Volumes/Backup/dsh-rust-port-checks/rust-spine rg -n 'test result:|racing_di...
+[codex] Command completed: /bin/zsh -lc "d=/Volumes/Backup/dsh-rust-port-checks/rust-spine rg -n 'test result:|racing_di... (exit 0)
+[codex] Assistant message captured: Six of the seven previous blockers are **PARTLY** fixed. The resume repair barrier is **FIXED...
+[codex] Turn completion inferred after the main thread finished and subagent work drained.
+Six of the seven previous blockers are **PARTLY** fixed. The resume repair barrier is **FIXED**. The remaining failures include a writer closing under an active turn, kept input restarting after cancellation, and a JS hook that can wait forever during disposal.
+
+I compared all 12 changed files with `pre-copyback2` and checked the relevant behavior against pinned `841f76d`. This was a read-only review. I did not run Cargo. The saved SDK replay records **5 passed, 43 failed**, matching the reported baseline count. The **14 passing unit tests** are worker-reported. [SDK replay log](/Volumes/Backup/dsh-rust-port-checks/rust-spine/replay-work2.log:6)
+
+### Previous BLOCKER items
+
+| # | Verdict | Finding |
+|---|---|---|
+| 1. Shared teardown and writer lifetime | **PARTLY** | Two disposers of the same agent now await one result, and concurrent settlers can observe the same pending cleanup. Root shutdown still starts the loop and persistence disposers before awaiting either. Persistence calls `begin_close()` on every writer, so a suspended pre-step or agent cleanup can resume against a closed session. Root shutdown also exempts only the owned fiber ID, leaving ordinary child plugins of that scope eligible for early disposal. [Shared teardown](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:489) · [Root shutdown](/Volumes/Backup/dsh-rust-port/runtime/src/plugin_host/context.rs:540) · [Persistence disposer](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/session_persistence_jsonl.rs:81) · [Writer close](/Volumes/Backup/dsh-rust-port/runtime/src/sqlite_sessions/live.rs:169) |
+| 2. Factory unload and announcement rollback | **PARTLY** | Admission counting, the post-listener liveness check, and panic rollback address the tested cases. Dropping a create/resume future while a created listener is suspended leaves `publication=true`. The admission guard drops, but every subsequent teardown waits forever on that flag. Also, a created listener can queue a followup and start a real turn before a later listener rejects creation. The original holds maintenance throughout publication, so failed creation retains that input. [Publication flag and listener await](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:1467) · [Teardown wait](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:539) · [Wake admission](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:388) · [Pinned publication](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loop/src/index.ts:621) |
+| 3. Cancellation and queued work | **PARTLY** | Clear and abort now share the activity lock, and ready-agent disposal clears the queue. A normal followup **before** cancellation still sets `wake_requested` on a healthy running turn. A later `cancel(keep_inbox=true)` preserves that latch, so the returned claim and queued followup can run immediately. The original latches a send behind an already-aborted activity or maintenance. Also, shutdown still overrides an earlier parent or hook cause when writing `turn/end`. [Wake latch](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:394) · [Restart](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:648) · [Persisted cause](/Volumes/Backup/dsh-rust-port/runtime/src/agent_inbox_driver.rs:63) · [Pinned wake rule](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loop/src/agent.ts:231) |
+| 4. Disposal versus active callbacks | **PARTLY** | Native pre-step now settles before cancellation propagates, and wake and shutdown use the same lock. The JS bridge still has a lost-abort race. If the signal has already fired, `select!` can poll its branch before the lazy request future sends the hook frame. JS discards the abort for the unknown ID, then installs a fresh controller when the hook arrives. A handler awaiting abort can hold `when_idle()` and disposal forever. [Native pre-step](/Volumes/Backup/dsh-rust-port/runtime/src/agent_inbox_driver.rs:279) · [Frame race](/Volumes/Backup/dsh-rust-port/runtime/src/sdk_cli/js_host.rs:259) · [JS abort lookup](/Volumes/Backup/dsh-rust-port/runtime/resources/sdk-cli-js-host.mjs:154) |
+| 5. Lost or reordered notifications | **PARTLY** | Historical clearing now precedes registration, queued notices retain their listeners, and mixed claims publish both splice notices before either claim. Listener selection still occurs during `sync()`, after commit. Removal between append and pump loses that committed event for the old listener. There is also a deterministic inverse error for inbox listeners. A `session/event` callback that removes an `AgentInboxInserted` listener still triggers it from the common snapshot. Upstream dispatches the inserted notification after the session callback returns. [Commit and pump](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:1152) · [Snapshot](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:184) · [Pinned session selection](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/session/src/index.ts:675) · [Pinned inbox dispatch](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loop/src/inbox.ts:309) |
+| 6. Durable repair before resume announcement | **FIXED** | Resume closes the interrupted turn and awaits the writer barrier before adoption. The barrier rejects a closed or fatally failed writer. After adoption, the restored-claim splice goes through `pump()` before `AgentCreated`, so live observers can see it. [Repair barrier](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:1561) · [Writer checks](/Volumes/Backup/dsh-rust-port/runtime/src/sqlite_sessions/buffer.rs:782) · [Claim restoration](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:1470) |
+| 7. Same-thread publication re-entry | **PARTLY** | Direct append, inject, followup, steer and clearing cancel now check re-entry. The shared-tree agentflow steer, remove and prepend adapters still mutate the session directly, bypassing that guard. Its steer adapter also hard-codes `NextStep` after abort. Separately, a rejected reentrant clear returns before aborting the activity, while the original aborts in `finally` even when clear throws. [Native guard](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:356) · [Clearing cancel](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:434) · [Agentflow steer](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agentflow/interim_host.rs:294) · [Remove](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agentflow/interim_host.rs:316) · [Prepend](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agentflow/interim_host.rs:339) · [Pinned cancel](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loop/src/agent.ts:188) |
+
+### Previous SHOULD-FIX items
+
+| # | Verdict | Finding |
+|---|---|---|
+| 8. Request failure settlement and retry | **PARTLY** | A rejected stream chunk now attempts durable settlement, and terminal provider failures retain the named structured fields. Retry still reuses model info, tool definitions and resolved configuration captured outside the attempt loop. Replay also reads `retryPolicy` from the **model** object. A valid pinned `providers[].retryPolicy` therefore reaches the error listener as `None`. [Settlement](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:891) · [Retry configuration](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:825) · [Replay lookup](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/llm_replay.rs:538) · [Pinned provider policy](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/test-support/llm-replay/src/index.ts:859) |
+| 9. Assistant stream assembly | **NOT FIXED** | Successful settlement still reads only closed blocks, persists tool calls on `max-tokens`, and synthesizes `{type}` replay entries. A truncated call can consequently produce an unanswered-tool error. Open text deltas and provider replay metadata can still be lost. [Success path](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:966) · [Replay metadata](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:1094) · [Pinned assembler](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/llm/llm/src/assembler.ts:135) |
+| 10. Extension preparation and acceptance | **FIXED** | The first waiter installs a shared result and starts an independently owned acceptance task. Dropping that waiter leaves the callbacks running. Both preparation and acceptance start providers concurrently and collect outcomes in registration order. [Acceptance](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/core.rs:244) · [Preparation](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/core.rs:399) |
+| 11. JS effect release and unload | **PARTLY** | Manual release is idempotent and removes itself from the disposer list. Rust now sends an unload frame, but JS starts `releasePlugin()` without acknowledging completion. Reactivation can overtake an async cleanup that already removed itself from the list, and host destruction can kill the child before it finishes. [Manual release](/Volumes/Backup/dsh-rust-port/runtime/resources/sdk-cli-js-host.mjs:65) · [Unacknowledged unload](/Volumes/Backup/dsh-rust-port/runtime/resources/sdk-cli-js-host.mjs:149) · [Host destruction](/Volumes/Backup/dsh-rust-port/runtime/src/sdk_cli/js_host.rs:303) |
+| 12. Resumed interim permissions | **NOT FIXED** | Resume still skips policy initialization, while prompt rendering reads the in-memory mode or configured default. After restart, a persisted nondefault mode can produce the wrong sandbox or approval instructions. [Mode lookup](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/interim/permissions.rs:23) · [Rendering and resume](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/interim/permissions.rs:149) |
+
+### Additional lifecycle findings
+
+- **BLOCKER — Factory unload can deadlock across agents.** Unload waits for all admitted creations before starting any live-agent teardown, then disposes agents one at a time. If a created listener waits for an existing agent’s cancellation, or the first agent’s cleanup waits for the second agent to stop, unload never starts the cancellation that would release the waiter. The pinned factory starts all tracked teardowns and joins them alongside startup work. [Rust unload](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:1616) · [Sequential disposal](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:1602) · [Pinned factory](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loop/src/index.ts:94)
+- **BLOCKER — Idle is observable before the driver finishes publishing status.** Another thread can wake the agent after `idle=true` and publish `running` before the old driver publishes `idle`. A disposer can likewise pass `when_idle()` while an idle-status callback is still running. A latched restart also skips both status transitions entirely. The pinned driver publishes idle before restarting and resolves its activity promise after that transition. [Idle and restart](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:648) · [Waiter](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:469) · [Pinned driver](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core/agent-loop/src/agent.ts:275)
+- **BLOCKER — Disposal accepts a handle owned by another `Agents` service.** The previous exact-membership check is gone. Passing service A’s handle to service B closes A’s writer, removes from B’s registry, and emits through B’s context. A retains a dead entry, and its later disposal joins the already-completed teardown. This matters when an SDK record outlives a service replacement and shutdown looks up the current service. [Dispose API](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:1594) · [Registry and event selection](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:557) · [SDK caller](/Volumes/Backup/dsh-rust-port/runtime/src/sdk_cli/server.rs:978)
+- **BLOCKER — MCP cleanup can wait on itself.** A server-registration disposer awaits reconciliation. Reconciliation unmounts the instance, whose disposer calls root-wide `settle()`. The shared completion list includes the still-pending registration disposer, completing the cycle. Unloading a registered server while the manager remains active is sufficient. [Registration disposer](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/mcp/manager.rs:289) · [Unmount](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/mcp/manager.rs:605) · [Root-wide wait](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/mcp/client/mod.rs:268) · [Shared completions](/Volumes/Backup/dsh-rust-port/runtime/src/plugin_host/context.rs:183)
+
+### Regression-test and caller audit
+
+| New test | What would fail with the old behavior |
+|---|---|
+| `racing_disposers_share_one_teardown` | Early registry removal lets one disposer finish while cleanup is gated, and the old settler can take the other waiter’s handle. The assertions catch both. The test calls `root().settle()` on an idle agent, so it does not exercise root shutdown closing an active writer. [Test](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:1864) |
+| `unload_during_created_listener_fails_the_create` | The old unload could finish early or let create succeed. **SHOULD-FIX** the test synchronization. It sleeps to infer listener entry and calls the private `unload()` directly. An explicit listener-entry handshake and actual loop-fiber unload would cover the claimed boundary. [Test](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:1930) |
+| `panicking_created_listener_rolls_back` | The old listener panic escapes the create future. The test checks the returned error, registry removal and one disposal event. It covers a panic while polling the listener future. [Test](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:1949) |
+| `kept_input_waits_for_a_wake` | The old path drops pre-step cleanup or immediately reprocesses the claim. Both are observable here. The test sends only one followup before cancellation, so it misses the stale wake latch in item 3. Its disposal check calls `wake()` after disposal has completed. [Test](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:1992) |
+| `notices_survive_listener_removal_mid_delivery` | Delivery-time lookup loses the second notice, and the old nested inject succeeds. The assertions catch both. Removal happens **after** the second inject returns, so the test covers an already-queued notice and leaves the commit-to-snapshot gap untested. [Test](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:2074) |
+| `claim_splices_publish_before_claims` | The old fold produces `event, claimed, event, claimed`, which fails the asserted order. It uses real writer-produced rows and checks the fold queue directly. [Test](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:2117) |
+
+I found **no remaining in-tree call to the removed `Agent::dispose(&persistence)`** and no missing initializer for the new fields. SDK shutdown uses `dispose_agent`, the sole host `RequestError` constructor supplies `retry_policy`, and the other host `ModelInfo` constructors use defaults. The defaulted `AgentHandle::cancel_cause` preserves existing implementations. The caller issues are behavioral, particularly SDK disposal ownership, agentflow steer, and replay’s provider-policy lookup. [SDK shutdown](/Volumes/Backup/dsh-rust-port/runtime/src/sdk_cli/server.rs:982) · [Request construction](/Volumes/Backup/dsh-rust-port/runtime/src/plugins/agent_loop.rs:943) · [Trait default](/Volumes/Backup/dsh-rust-port/runtime/src/plugin_host/registries/mod.rs:59)
+
+integrate after blockers
+EXIT 0

@@ -1,0 +1,15 @@
+// Port check of remote-connection, desktop profile: the original apply spec runs with the plugin entry replaced by the
+// port (register.js, which mounts the product's generated Remote); only its Desktop case applies, the browser-profile
+// cases are deferred with the settings UI.
+// Run: npx vitest run --config tools/ui-test/experimental/vitest.config.mjs tools/ui-test/experimental/client-remote-connection.test.js -t "Desktop|reach"
+// Baseline (the original entry): REMOTE_CONNECTION_ORIGINAL=1 npx vitest run ... (same filter)
+import {expect,test,vi} from 'vitest';
+vi.mock('../../../../dsh-rust-port-checks/original-841f76d/packages/client/remote-connection/src/client/index.ts',async importOriginal=>
+  process.env.REMOTE_CONNECTION_ORIGINAL==='1' ? importOriginal() : import('../../../app/src/experimental/remote-connection/register.js'));
+const baseline=process.env.REMOTE_CONNECTION_ORIGINAL==='1';
+test('the spec reaches the port',async()=>{
+  const entry=await import('../../../../dsh-rust-port-checks/original-841f76d/packages/client/remote-connection/src/client/index.ts');
+  expect(entry.apply===(await vi.importActual('../../../../dsh-rust-port-checks/original-841f76d/packages/client/remote-connection/src/client/index.ts')).apply).toBe(baseline);
+  expect(entry.inject).toEqual(['slots','locale','remote','remoteAccess','resources']);
+});
+await import.meta.glob('../../../../dsh-rust-port-checks/original-841f76d/packages/client/remote-connection/tests/apply.client.spec.ts')['../../../../dsh-rust-port-checks/original-841f76d/packages/client/remote-connection/tests/apply.client.spec.ts']();

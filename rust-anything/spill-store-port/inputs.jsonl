@@ -1,0 +1,41 @@
+{"fn": "encodeSegment", "args": [""]}
+{"fn": "encodeSegment", "args": ["."]}
+{"fn": "encodeSegment", "args": [".."]}
+{"fn": "encodeSegment", "args": ["..."]}
+{"fn": "encodeSegment", "args": ["~"]}
+{"fn": "encodeSegment", "args": ["a~b"]}
+{"fn": "encodeSegment", "args": ["../etc"]}
+{"fn": "encodeSegment", "args": ["/abs"]}
+{"fn": "encodeSegment", "args": ["a\u0000b"]}
+{"fn": "encodeSegment", "args": ["ABCxyz09._-"]}
+{"fn": "encodeSegment", "args": ["\u00e9"]}
+{"fn": "encodeSegment", "args": ["\ud83d\ude00"]}
+{"fn": "encodeSegment", "args": [" "]}
+{"fn": "sessionDir", "args": ["/tmp/spill", ""]}
+{"fn": "sessionDir", "args": ["/tmp/spill", "abc"]}
+{"fn": "sessionDir", "args": ["/tmp/spill", "\ud83d\ude00"]}
+{"fn": "sessionDir", "args": ["/tmp/spill", "sess-1"]}
+{"fn": "sessionDir", "args": ["/tmp/spill/", ""]}
+{"fn": "sessionDir", "args": ["/tmp/spill/", "abc"]}
+{"fn": "sessionDir", "args": ["/tmp/spill/", "\ud83d\ude00"]}
+{"fn": "sessionDir", "args": ["/tmp/spill/", "sess-1"]}
+{"fn": "sessionDir", "args": ["", ""]}
+{"fn": "sessionDir", "args": ["", "abc"]}
+{"fn": "sessionDir", "args": ["", "\ud83d\ude00"]}
+{"fn": "sessionDir", "args": ["", "sess-1"]}
+{"fn": "sessionDir", "args": ["rel/dir", ""]}
+{"fn": "sessionDir", "args": ["rel/dir", "abc"]}
+{"fn": "sessionDir", "args": ["rel/dir", "\ud83d\ude00"]}
+{"fn": "sessionDir", "args": ["rel/dir", "sess-1"]}
+{"fn": "sessionDir", "args": ["/a/../b", ""]}
+{"fn": "sessionDir", "args": ["/a/../b", "abc"]}
+{"fn": "sessionDir", "args": ["/a/../b", "\ud83d\ude00"]}
+{"fn": "sessionDir", "args": ["/a/../b", "sess-1"]}
+{"fn": "sessionDir", "args": ["C:\\x", ""]}
+{"fn": "sessionDir", "args": ["C:\\x", "abc"]}
+{"fn": "sessionDir", "args": ["C:\\x", "\ud83d\ude00"]}
+{"fn": "sessionDir", "args": ["C:\\x", "sess-1"]}
+{"fn": "encodeSegment", "args": [{"$utf16": [97, 55296, 98]}]}
+{"fn": "encodeSegment", "args": [{"$utf16": [56320]}]}
+{"fn": "sessionDir", "args": [{"$utf16": [47, 114, 55296]}, "abc"]}
+{"fn": "sessionDir", "args": ["/r", {"$utf16": [55296]}]}

@@ -1,0 +1,4 @@
+old tool thread 60, blocking 70, runtime 4, block_on 5, send_sync 35, thread_id 28 (all 202) | new tool thread 63, blocking 71, runtime 4, block_on 6, send_sync 35, thread_id 36 (all 215) | baseline thread 61, blocking 70, runtime 4, block_on 5, send_sync 35, thread_id 28 (all 203)
+rises under the old rules (new code): none
+rises under the new rules: 5
+desktop/src/host_thread.rs:block_on,runtime/src/host_thread.rs:thread_id,runtime/src/office_kit_engine/process.rs:thread,runtime/src/offthread.rs:thread,runtime/src/offthread.rs:blocking

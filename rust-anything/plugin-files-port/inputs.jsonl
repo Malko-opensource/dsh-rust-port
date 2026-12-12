@@ -1,0 +1,31 @@
+{"fn": "readmeName", "args": [["README", "readme.md"]]}
+{"fn": "readmeName", "args": [["Readme.md", "README.md", "readme.markdown"]]}
+{"fn": "readmeName", "args": [["README.MD", "ReadMe.Md"]]}
+{"fn": "readmeName", "args": [["readme.mar\u212adown", "README.markdown"]]}
+{"fn": "readmeName", "args": [["readme.txt", "read.me"]]}
+{"fn": "readmeName", "args": [[]]}
+{"fn": "readmeName", "args": [["readme", "README", "Readme"]]}
+{"fn": "readmeName", "args": [["b.README", "README.md.bak", "README.", "README.markdowN"]]}
+{"fn": "readmeName", "args": [["re\u017fdme"]]}
+{"fn": "readmeName", "args": [["\uff32\uff25\uff21\uff24\uff2d\uff25"]]}
+{"fn": "npmFileSourceOrder", "args": [["jsdelivr", "unpkg", "npmmirror"], ["npmmirror", "unpkg"]]}
+{"fn": "npmFileSourceOrder", "args": [["unpkg", "unpkg", "jsdelivr"], ["jsdelivr", "unpkg"]]}
+{"fn": "npmFileSourceOrder", "args": [["jsdelivr"], ["x", "npmmirror"]]}
+{"fn": "npmFileSourceOrder", "args": [[], ["unpkg"]]}
+{"fn": "npmFileSourceOrder", "args": [["npmmirror", "jsdelivr"]]}
+{"fn": "encodePath", "args": ["a b/c?d#e"]}
+{"fn": "encodePath", "args": [""]}
+{"fn": "encodePath", "args": ["/"]}
+{"fn": "encodePath", "args": ["a//b"]}
+{"fn": "encodePath", "args": ["\u65e5\u672c/\ud83d\ude00"]}
+{"fn": "encodePath", "args": ["%2F/~!*'()"]}
+{"fn": "encodePath", "args": ["a+b=c&d"]}
+{"fn": "joinPath", "args": ["", "x"]}
+{"fn": "joinPath", "args": ["a", "b"]}
+{"fn": "joinPath", "args": ["a/", "b"]}
+{"fn": "joinPath", "args": ["", ""]}
+{"fn": "joinPath", "args": [{"$utf16": [100, 55296]}, "x"]}
+{"fn": "joinPath", "args": ["", {"$utf16": [56320]}]}
+{"fn": "readmeName", "args": [[{"$utf16": [82, 69, 65, 68, 77, 69, 55296]}, "README.md"]]}
+{"fn": "readmeName", "args": [[{"$utf16": [114, 101, 97, 100, 109, 101]}]]}
+{"fn": "encodePath", "args": [{"$utf16": [97, 47, 55296]}]}

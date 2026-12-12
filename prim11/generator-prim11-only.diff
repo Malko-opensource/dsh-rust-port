@@ -1,0 +1,28 @@
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim11-popup-markup.before.mjs b/tools/popup-markup.mjs
+index 618e7998..a320ee83 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim11-popup-markup.before.mjs
++++ b/tools/popup-markup.mjs
+@@ -98,7 +98,9 @@ export function popupMarkup(owner, renderCalls={}, {snippets=new Set(),callbackR
+         requirePopup(!dom,'JSX native prop');
+         propSnippets.push('{#snippet '+id+'()}'+render(a.initializer.expression)+'{/snippet}');continue;
+       }
+-      const v=prop(a);
++      // React skips onClick/onClickCapture for a secondary click (SimpleEventPlugin: button 2) and on a disabled control
++      // (getListener); primaryClick (control-dom.js) applies both checks.
++      const v=(dom||surface)&&(id==='onClick'||id==='onClickCapture')?'primaryClick('+prop(a)+')':prop(a);
+       if(dom && tag==='iframe' && id==='sandbox'){
+         requirePopup(ts.isStringLiteral(a.initializer),'static iframe sandbox');
+         attrs.push('sandbox='+JSON.stringify(a.initializer.text));
+diff --git a/Volumes/Backup/dsh-rust-port-checks/prim11-popup-views.before.mjs b/tools/popup-views.mjs
+index 2d98ff60..18a58a62 100644
+--- a/Volumes/Backup/dsh-rust-port-checks/prim11-popup-views.before.mjs
++++ b/tools/popup-views.mjs
+@@ -32,7 +32,7 @@ export function popupViews(sources) {
+       },
+     } : {});
+     const includes=(...lines)=>lines.forEach(l=>imports.add(l));
+-    includes('import {nativeControlProps} from "./control-dom.js";');
++    includes('import {nativeControlProps,primaryClick} from "./control-dom.js";');
+     if(name==='MenuRow') includes('import ForwardSlot from "../ForwardSlot.svelte";');
+     for(const stmt of tree.statements.filter(ts.isImportDeclaration)) {
+       const spec=stmt.moduleSpecifier.text;

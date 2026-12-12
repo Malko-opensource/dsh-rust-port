@@ -1,0 +1,25 @@
+- id: skill-filesystem
+  name: '@deepseek-ai/dsh-skill-filesystem'
+  config:
+    includeDefaultRoots: false
+- id: session-persistence-jsonl
+  name: '@deepseek-ai/dsh-session-persistence-jsonl'
+  config:
+    root: !!js dshHomePath('sessions')
+    compression: none
+- id: session-log-deepseek
+  config:
+    enabled: false
+- id: session-title-llm
+  disabled: true
+- id: time-context
+  disabled: true
+- id: tool-plugin-manager
+  disabled: true
+- id: tool-jobs
+  name: '@deepseek-ai/dsh-tool-jobs'
+  config:
+    completionDelivery: quiet
+- insert:
+    - id: background-wait-steer-fixture
+      name: file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/snapshots/sdk/background-wait-steer/wait-fixture.mjs

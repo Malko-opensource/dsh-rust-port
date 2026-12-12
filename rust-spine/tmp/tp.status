@@ -1,0 +1,11 @@
+exit=101
+error: test failed, to rerun pass `--lib`
+test deepseek_messages::sse::tests::translates_split_frames_and_preserves_usage_and_reasoning_signature ... FAILED
+test assistant_attempt::tests::prunes_truncated_tool_and_its_matching_replay_entry ... FAILED
+test desktop_profile::tests::desktop_build_version_reaches_the_host_and_its_children ... FAILED
+test desktop_settings::startup_reload_tests::reloads_configuration_without_replacing_the_startup_popup_choice ... FAILED
+test sdk_cli::server::tests::a_failed_creation_can_be_retried ... FAILED
+test sdk_cli::server::tests::end_of_input_with_a_wait_in_flight_does_not_deadlock ... FAILED
+test sdk_cli::server::tests::resume_repairs_an_interrupted_turn_before_answering ... FAILED
+test sqlite_sessions::archive::message_owner_tests::archived_codec_finishes_all_rows_before_checking_their_producers ... FAILED
+test result: FAILED. 711 passed; 8 failed; 76 ignored; 0 measured; 0 filtered out; finished in 157.62s

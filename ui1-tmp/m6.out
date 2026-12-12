@@ -1,0 +1,6 @@
+const annotationKey = item => JSON.stringify([item.source, item.annota => DiffBody.svelte: Tests  1 failed | 11 skipped (12)
+key: 'annotation-' + JSON.stringify([item.source, item.annotation.key] => DiffLines.svelte: Tests  1 failed | 11 skipped (12)
+{#each nodes as node (`${node.kind}:${node.path}`)} => ChangedFiles.svelte: Tests  1 failed | 95 skipped (96)
+{#each node.children as child (`${child.kind}:${child.path}`)} => ChangedFileRow.svelte: Tests  1 failed | 95 skipped (96)
+{#if noted}{#if file.binary || file.oversized}<p class={css.fileNote}> => DiffBody.svelte: Tests  1 failed | 11 skipped (12)
+DONE

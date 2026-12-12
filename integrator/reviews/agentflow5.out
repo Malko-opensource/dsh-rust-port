@@ -1,0 +1,71 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the agentflow port against the original and the agentflow4 findings, read-only, and check the thread-policy note against dispatcher lending.
+
+The previous review left six blockers. I'll read the claimed fixes in the port and the pinned TypeScript they are supposed to match.
+
+The activation and dispatcher changes are in place. Next I’ll compare them with the pinned session and goal behavior, then the driver, overflow, and plan-mode claims.
+
+The formatter simulation does not match the claimed V8 strings. I am checking the port implementation and the test against the original.
+
+The port tree matches the scratch tree. The six previous blockers are fixed against the original. What remains is smaller than those blockers. The number formatter, executed against its vectors, emits the V8 spellings, including `78125/131072` as `0.5960464477539062`. This review did not re-run the suite: `tests.rs` has 57 tests and no `#[ignore]`.
+
+## Previous blockers
+
+| Previous finding | Disposition |
+|---|---|
+| Pending activation and event order | **FIXED.** `Activation::Keep` resolves when the event is applied (`goal.rs:691`). An own seq in `own_undelivered` is a no-op (`goal.rs:910`). An external change is skipped only when its seq is below the latest own **set** (`goal.rs:911`, advanced only for `Set` at `goal.rs:1307`). The committer drains the inbox before publishing its own edge (`goal.rs:1324`). |
+| Cross-agent cycle | **FIXED.** A mutation into a publishing goal returns `Reentry` on the same thread, on a lent holder, and through `waits_on` (`dispatcher.rs:132`). `mutate` also refuses session publication (`goal.rs:1365`). The cycle test expects `REENTRANT_APPEND` and revision 1 still armed (`tests.rs:1431`). |
+| Callback deadlock and publication context | **FIXED** for those two reports. Callbacks lend the dispatcher (`goal.rs:881`, `goal.rs:945`); `Lend::drop` records the waiter (`dispatcher.rs:222`). The undelivered activation edge is emitted while `publishing` is set (`goal.rs:1328`), so a pause from that callback is refused. |
+| Driver pause and unload | **FIXED.** An attempt is installed only while `stopping` is false, under the lock unload takes (`goal_round_driver.rs:269`). A round submitted during unload is cancelled and idled after `followup` returns (`goal_round_driver.rs:280`). Unload sets `stopping`, marks the attempt stale, disarms, and cancels a running agent before joining (`goal_round_driver.rs:476`). The queued-round test is no longer ignored (`tests.rs:1290`). |
+| Overflow recovery | **FIXED.** `CONTEXT_WINDOW_EXCEEDED`, abort, missing route, and `maxOverflowRetries` pass on (`compaction_basic.rs:1517`). Recovery prunes, then compacts with retain 0 (`compaction_basic.rs:1493`). Retry happens only when `replace_generation` rose (`compaction_basic.rs:1536`, `compaction_basic.rs:1556`). Idle and `assistant/message` clear the counter (`compaction_basic.rs:1643`). The host honors `Retry` (`agent_loop.rs:1096`). |
+| No `exit_plan_mode` | **FIXED** for the tool and the review. The body checks plan mode, asks `userQuestions` with the plan-review intent, and on approval records a silent pending exit (`plan_mode.rs:312`). The tool is registered at `plan_mode.rs:539`. |
+
+## Previous should-fixes
+
+| Previous finding | Disposition |
+|---|---|
+| Pending plan selections across sessions | **FIXED.** The key is `(agent id, instance pointer)` (`plan_mode.rs:159`) and `AgentDisposed` removes it (`plan_mode.rs:464`). |
+| Ask 4, structured tool results | **FIXED** on the success path. `todo_write` returns `{todos, counts}` plus the rendered text (`todo.rs:297`). `tool_failure` persists `{name, code}` (`mod.rs:93`). |
+| Ask 10, prompt retirement | **NOT FIXED.** Sections still cannot declare retirement or a `plan:status` replacement (`plan_mode.rs:473`). |
+| Ask 13, initiator | **PARTLY.** The driver reads a task-local initiator (`goal_round_driver.rs:525`, `interim_host.rs:259`). Only the goal tool sets it, around its own body (`tool_goal.rs:363`). The host turn never does, so the tool certifies itself. |
+| Ask 14, image and file pricing | **NOT FIXED.** Every node still uses the character heuristic (`token_meter.rs:6`). |
+| Summarizer route and switched-header effort | **PARTLY.** The third candidate is the pre-step observation cache (`compaction_basic.rs:1089`, `interim_host.rs:369`), which is empty before the first step; the original uses `agent.options`. An assistant message with no provider or model falls through (`compaction_basic.rs:1026`); the original destructure throws (`answered-route.ts:24`). `switched_header` deletes `reasoningEffort` when absent (`compaction_basic.rs:1054`), and the pre-step call always passes absent (`compaction_basic.rs:1587`) because `PreStep` has no effort field (`agents.rs:46`). |
+| V8 number text | **FIXED.** `js_number_string` (`repeat_tool_reminder.rs:27`) plus the tie-to-even step (`repeat_tool_reminder.rs:62`) produce the test spellings, including `0.5960464477539062`, `5e-324`, and `1.5e+21`. |
+| Deterministic tests | **PARTLY.** The queued-round fence is a real test now. The 20,000-episode loop is still a spin (`tests.rs:351`), and the cycle test still sleeps 200ms (`tests.rs:1462`). |
+
+## New findings
+
+**SHOULD-FIX.** An edit does not restore the activation it started with. The original assigns the pre-append activation after the listener fanout (`goal/src/index.ts:615`). `Keep` re-reads whatever the fanout left (`goal.rs:1310`). A `session/event` listener that disarms during the edit's append leaves the edit disarmed. `Set` still writes its fixed value, so create, pause, resume, block, and clear match.
+
+**SHOULD-FIX.** A dismissed plan review does not end the turn. The original calls `concludeTurn()` on `ASK_CANCELLED` (`plan-mode/src/index.ts:377`). The port returns the rendered `{approved:false}` result (`plan_mode.rs:347`).
+
+**SHOULD-FIX.** `exit_plan_mode` is registered globally (`plan_mode.rs:539`). The original offers it only when plan mode is selected or has been entered (`plan-mode/src/index.ts:424`).
+
+**SHOULD-FIX.** Manual compaction still refuses a non-idle agent (`compaction_basic.rs:1376`). `runMaintenance` is still unavailable (the subagent interim returns the ask-11 error). Overflow recovery no longer depends on that lease.
+
+**SHOULD-FIX.** The summary-error image offload does not check the abort signal (`image_offload.rs:99`). The original calls `throwIfAborted` (`compaction-image-offload/src/index.ts:37`). The request-error path does check it and retries (`image_offload.rs:82`).
+
+**NIT.** `offloadImages` is truncated with `as u64` (`image_offload.rs:92`). A non-integer count offloads fewer images than the original's numeric countdown.
+
+**NIT.** `todo_write`'s append failure uses `tool_error`, which still carries no `{name, code}` (`todo.rs:293`, `mod.rs:82`). The comment above `tool_error` describes a field `tool_failure` already sets.
+
+**NIT.** The compaction module comment still says overflow recovery is not installed (`compaction_basic.rs:8`). The listener is installed at `compaction_basic.rs:1654`.
+
+**NIT.** A pending activation is matched by the JSON text of the change (`goal.rs:898`), not by seq. Same-value changes would bind the first pending entry and remove the last.
+
+## Thread policy
+
+Correctness above is judged against the original single-threaded session. The dispatcher is the policy conflict.
+
+The holder is a `ThreadId`, waiters sleep on a `Condvar`, and callbacks lend the slot to any thread (`dispatcher.rs:39`, `dispatcher.rs:102`, `dispatcher.rs:127`, `dispatcher.rs:191`). On the current-thread runtime every task shares that id, so "same holder" means "same OS thread," not "this call stack." A `Lend::drop` that waits on the runtime thread stalls the runtime if the borrower needs the runtime to release. Tests that call the goal service from `std::thread` (`tests.rs:1462`) are that shape.
+
+The single-thread equivalent of each piece:
+
+- The holder, depth, and `Condvar` become the call stack. Nested goal work is an ordinary nested call. The publishing bit is the session's `appending` flag (`session/src/index.ts:659`), which the pump already sets on the delivering thread (`agent_loop.rs:295`).
+- The per-agent inbox goes away. `session/event` already runs on the appending thread (`agent_loop.rs:264`), so a goal change is applied inside that delivery, as the original listener does.
+- Lending goes away with it. A callback runs on the stack that holds the flag; it does not borrow the flag out to another thread.
+- The driver's `stopping` lock and the retract after `followup` (`goal_round_driver.rs:269`) are already the single-thread form. Unload runs inside `followup`'s pump before `followup` returns, and `wake` only schedules the turn (`agent_loop.rs:484`). That retract has to stay until followup reserves the agent before it publishes.
+
+integrate
+EXIT 0

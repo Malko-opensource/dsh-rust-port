@@ -1,0 +1,68 @@
+{
+  "unit": "packages/experimental/liveshare-protocol/src/identity/keys.ts",
+  "files": 1,
+  "fingerprint": "efc076d8c326b78c",
+  "file_sha256": {
+    "packages/experimental/liveshare-protocol/src/identity/keys.ts": "4a87360d95d85deb6d97af5f708d0a0879193590dfde1945b7e4e8eae086173b"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 736,
+  "cases_hash": "4e1eede0f88613c8",
+  "coverage": {
+    "lines": 66,
+    "reached": 66,
+    "files": [
+      {
+        "file": "packages/experimental/liveshare-protocol/src/identity/keys.ts",
+        "lines": 66,
+        "reached": 66,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 736,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "packages/experimental/liveshare-protocol/src/identity/keys.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "exp-liveshare-protocol-identity-keys",
+      "--count",
+      "0",
+      "--inputs",
+      "exp-liveshare-protocol-identity-keys/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

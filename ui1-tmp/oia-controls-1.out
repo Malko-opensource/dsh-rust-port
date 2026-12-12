@@ -1,0 +1,199 @@
+6:26:21 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/client-ui-open-in-app-controls.test.js (57 tests | 5 failed) 1751ms
+   ❯ file-route-action.client.spec.tsx (6)
+     × queries the authorized route, selects a handler, and keeps reveal last 1115ms
+   ❯ open-toast.client.spec.tsx (19)
+     ❯ open-in-app toast source (7)
+       × announces successes only for mobile devices: desktop browser 2ms
+       × announces successes only for mobile devices: narrow desktop browser 1ms
+       × announces successes only for mobile devices: touch Windows desktop 1ms
+       × announces successes only for mobile devices: Electron desktop 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-open-in-app-controls.test.js > file-route-action.client.spec.tsx > queries the authorized route, selects a handler, and keeps reveal last
+TestingLibraryElementError: Unable to find role="tooltip"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"_root_48a03f _menuAnchor_865982"[39m
+      [33mstyle[39m=[32m"anchor-name: --dsh-menu-trigger-_r_0_;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_split_865982"[39m
+        [33mdata-open-path[39m=[32m""[39m
+        [33mdata-open-target[39m=[32m"file"[39m
+        [33mdata-size[39m=[32m"compact"[39m
+        [33mdata-state[39m=[32m"idle"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-label[39m=[32m"Open in Music"[39m
+          [33mclass[39m=[32m"_main_865982"[39m
+          [33mdata-open-path-open[39m=[32m""[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mdata-icon[39m=[32m"dsw-icon-right-up-outline-regular"[39m
+            [33mheight[39m=[32m"13"[39m
+            [33mwidth[39m=[32m"13"[39m
+          [36m>[39m
+            [36m<use[39m
+              [33mhref[39m=[32m"#dsw-icon-right-up-outline-regular"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-expanded[39m=[32m"false"[39m
+          [33maria-haspopup[39m=[32m"menu"[39m
+          [33maria-label[39m=[32m"More ways to open"[39m
+          [33mclass[39m=[32m"_chevron_865982"[39m
+          [33mdata-open-path-more[39m=[32m""[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mdata-icon[39m=[32m"dsw-icon-chevron-down-outline-regular"[39m
+            [33mheight[39m=[32m"10"[39m
+            [33mwidth[39m=[32m"10"[39m
+          [36m>[39m
+            [36m<use[39m
+              [33mhref[39m=[32m"#dsw-icon-chevron-down-outline-regular"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</span>[39m
+  [36m</div>[39m
+  [36m<span[39m
+    [33mclass[39m=[32m"_bubble_508b9a"[39m
+    [33mdata-align[39m=[32m"center"[39m
+    [33mdata-portal[39m=[32m"true"[39m
+    [33mdata-side[39m=[32m"bottom"[39m
+    [33mrole[39m=[32m"tooltip"[39m
+    [33mstyle[39m=[32m"left: 0px; top: 0px; visibility: hidden;"[39m
+  [36m>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"_label_508b9a"[39m
+    [36m>[39m
+      [0mOpen in Music[0m
+    [36m</span>[39m
+  [36m</span>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"_root_48a03f _menuAnchor_865982"[39m
+      [33mstyle[39m=[32m"anchor-name: --dsh-menu-trigger-_r_0_;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_split_865982"[39m
+        [33mdata-open-path[39m=[32m""[39m
+        [33mdata-open-target[39m=[32m"file"[39m
+        [33mdata-size[39m=[32m"compact"[39m
+        [33mdata-state[39m=[32m"idle"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-label[39m=[32m"Open in Music"[39m
+          [33mclass[39m=[32m"_main_865982"[39m
+          [33mdata-open-path-open[39m=[32m""[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mdata-icon[39m=[32m"dsw-icon-right-up-outline-regular"[39m
+            [33mheight[39m=[32m"13"[39m
+            [33mwidth[39m=[32m"13"[39m
+          [36m>[39m
+            [36m<use[39m
+              [33mhref[39m=[32m"#dsw-icon-right-up-outline-regular"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-expanded[39m=[32m"false"[39m
+          [33maria-haspopup[39m=[32m"menu"[39m
+          [33maria-label[39m=[32m"More ways to open"[39m
+          [33mclass[39m=[32m"_chevron_865982"[39m
+          [33mdata-open-path-more[39m=[32m""[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mdata-icon[39m=[32m"dsw-icon-chevron-down-outline-regular"[39m
+            [33mheight[39m=[32m"10"[39m
+            [33mwidth[39m=[32m"10"[39m
+          [36m>[39m
+            [36m<use[39m
+              [33mhref[39m=[32m"#dsw-icon-chevron-down-outline-regular"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</span>[39m
+  [36m</div>[39m
+  [36m<span[39m
+    [33mclass[39m=[32m"_bubble_508b9a"[39m
+    [33mdata-align[39m=[32m"center"[39m
+    [33mdata-portal[39m=[32m"true"[39m
+    [33mdata-side[39m=[32m"bottom"[39m
+    [33mrole[39m=[32m"tooltip"[39m
+    [33mstyle[39m=[32m"left: 0px; top: 0px; visibility: hidden;"[39m
+  [36m>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"_label_508b9a"[39m
+    [36m>[39m
+      [0mOpen in Music[0m
+    [36m</span>[39m
+  [36m</span>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/client/ui-open-in-app/tests/file-route-action.client.spec.tsx:26:23
+     24|   expect(fetcher).toHaveBeenCalledWith(p.actionUrl, { signal: expect.a…
+     25|   fireEvent.pointerEnter(screen.getByRole('button', { name: en['open.t…
+     26|   expect(await screen.findByRole('tooltip')).toHaveProperty('textConte…
+       |                       ^
+     27|   await act(async () => { fireEvent.click(screen.getByRole('button', {…
+     28|   expect(screen.getAllByRole('menuitem').map(item => item.textContent)…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-open-in-app-controls.test.js > open-toast.client.spec.tsx > open-in-app toast source > announces successes only for mobile devices: desktop browser
+ FAIL  tools/ui-test/experimental/client-ui-open-in-app-controls.test.js > open-toast.client.spec.tsx > open-in-app toast source > announces successes only for mobile devices: narrow desktop browser
+ FAIL  tools/ui-test/experimental/client-ui-open-in-app-controls.test.js > open-toast.client.spec.tsx > open-in-app toast source > announces successes only for mobile devices: touch Windows desktop
+ FAIL  tools/ui-test/experimental/client-ui-open-in-app-controls.test.js > open-toast.client.spec.tsx > open-in-app toast source > announces successes only for mobile devices: Electron desktop
+AssertionError: expected { kind: 'opened', seq: 1 } to deeply equal null
+
+- Expected:
+null
+
++ Received:
+{
+  "kind": "opened",
+  "seq": 1,
+}
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/client/ui-open-in-app/tests/open-toast.client.spec.tsx:48:46
+     46|
+     47|     source.report({ kind: 'opened' })
+     48|     expect(source.hooks.toast.getSnapshot()).toEqual(mobile ? { kind: …
+       |                                              ^
+     49|     source.report({ kind: 'revealed' })
+     50|     expect(source.hooks.toast.getSnapshot()).toEqual(mobile ? { kind: …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 52 passed (57)
+   Start at  06:26:21
+   Duration  6.06s (import 38%, tests 30%, transform 27%, environment 5%)
+

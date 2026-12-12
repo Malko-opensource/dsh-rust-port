@@ -1,0 +1,30 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the desktophost1 fixes read-only: previous findings first, then the port against the original on HostUse across UI hops, RegistryQueue, and first-workspace turns.
+
+The earlier review hung quit on a UI-thread admission and stalled first-workspace lookup on the host thread. I'll trace those paths in the port and the original next.
+
+The Exit deadlock is fixed. Welcome no longer holds an admission across the UI hop, and the first-workspace lookup no longer blocks the host thread. One previous nit is unchanged.
+
+## Previous findings
+
+**BLOCKER — FIXED.** `ui_round_trip` drops the admission before `run_on_main_thread` (`desktop/src/backend.rs:316`). Welcome’s `on_ui` is the only caller and re-admits on the UI thread (`desktop/src/welcome_flow.rs:86-90`, re-entry at `welcome_flow.rs:107`, `252`, `260`, `268`). `RunEvent::Exit` still blocks the UI thread in `stop_and_wait` (`desktop/src/main.rs:895-898`, `desktop/src/quit.rs:189-200`), and teardown still drains admissions (`desktop/src/backend.rs:491-492`), but nothing from this round trip is left to drain. `exit_teardown_does_not_wait_for_an_admission_parked_on_the_ui_thread` (`desktop/src/backend_lifecycle_tests.rs:310-334`) fails if the drop is removed.
+
+**SHOULD-FIX — FIXED.** `initialize_default_workspace` keeps one `RegistryQueue` turn across the eligibility check, the Documents child, and the re-check plus create (`desktop/src/first_workspace.rs:153-174`). The child is a Tokio process with the same deadline and lookup cancel (`first_workspace.rs:116-134`); there is no `std::mpsc` wait on the host thread. The second `initialize_default` repeats the session check before and after directory creation (`runtime/src/workspaces.rs:950-968`), which is the original “session appeared during preparation” refusal.
+
+**NIT (panic text) — NOT FIXED.** A non-text panic is still `"Desktop Host worker panicked"` on the host-fatal path (`desktop/src/host_thread.rs:116-122`) and `"non-text panic payload"` on the mailbox reply (`runtime/src/mailbox.rs:426-431`). `HostUse::run` marks the host fatal (`desktop/src/backend.rs:241-247`). `HostUse::spawn` still does not (`desktop/src/backend.rs:255-262`).
+
+**NIT (policy vs close) — FIXED.** `finish_stop` joins the aborted policy task with `backend::close` (`desktop/src/quit.rs:244-251`), matching `finishQuit`’s `Promise.all` of `mandatoryPolicy.dispose()` and `backend.close()`.
+
+## Checked, no new defect
+
+Re-admission does not apply a welcome effect to a later host. `live` / `admitted` require the same instance and a host that is not already approved for quit (`desktop/src/welcome_flow.rs:70-75`, `213-228`). A save that finished before the hop stays saved; enter is skipped once quit is approved, as `enterWorkspace` returns when `quitting` is set. `navigated` does not treat that race as a startup failure (`desktop/src/renderer_startup.rs:131-134`).
+
+`RegistryQueue` is a fair Tokio mutex (`desktop/src/main.rs:228-233`). Tauri spawns command futures and does not cancel them, so dropping a waiter is not how this queue runs. A reload aborts the lookup through `Lookups` and still holds the turn through the second step, which then fails without creating (`first_workspace.rs:170-174`). That matches `enqueueOperation`: the slot lasts until the operation settles, and a rejected `resolveDirectory` does not create.
+
+Non-registry attaches do not race creation differently. Session attach writes `with_registry` directly (`runtime/src/workspaces.rs:828-841`), outside the queue, as `attachSession` uses `table.update` outside `enqueueOperation`. The host thread is free during the lookup, so a session can appear, and the second step’s `has_sessions` check refuses the default. Workspace creates, renames, deletes, and reorders all go through `registry()` (`desktop/src/main.rs:236-246`), so they wait on the same turn until the default operation finishes.
+
+`shell_boot_ready` still holds a `HostUse` across `verify_document`’s `eval_with_callback` (`desktop/src/renderer_startup.rs:256-262`, `desktop/src/renderer_diagnostics.rs:92-102`). So does the second verify in `shell_onboarding_api_key` (`desktop/src/welcome_flow.rs:337-342`). Both evals are `cfg(windows)`. On Windows, `ExitRequested` is prevented until `stop()` has already drained while the loop is pumping (`desktop/src/main.rs:885-891`); the restart path calls `stop_and_wait` before `request_restart` (`desktop/src/startup_recovery.rs:272-289`). The UI-blocking `Exit` does not meet those in-flight leases. On other platforms those evals are not compiled, and the welcome hop releases its lease.
+
+integrate
+EXIT 0

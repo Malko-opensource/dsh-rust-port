@@ -1,0 +1,75 @@
+{
+  "unit": "packages/util/workspace-path/src/index.ts",
+  "files": 2,
+  "fingerprint": "fe36dbf09804f23c",
+  "file_sha256": {
+    "packages/util/workspace-path/src/file-address.ts": "e54979d7970c09a777d9917a098ab0de8768c60dd198a97167480ffde9bc8f7c",
+    "packages/util/workspace-path/src/index.ts": "5bb8494cfd96e3fc1bad32db98c51c6247aaa5ef558956a4d12a12ca3cdbfb3d"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 2467,
+  "cases_hash": "5375edb03cbd4696",
+  "coverage": {
+    "lines": 214,
+    "reached": 183,
+    "files": [
+      {
+        "file": "packages/util/workspace-path/src/file-address.ts",
+        "lines": 104,
+        "reached": 73,
+        "missed": "55-57, 77-81, 90-112"
+      },
+      {
+        "file": "packages/util/workspace-path/src/index.ts",
+        "lines": 110,
+        "reached": 110,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 2467,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "packages/util/workspace-path/src/file-address.ts",
+    "packages/util/workspace-path/src/index.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "workspace-path-port",
+      "--inputs",
+      "workspace-path-port/inputs.jsonl",
+      "--messages"
+    ],
+    "cwd": ".."
+  }
+}

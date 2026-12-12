@@ -1,0 +1,141 @@
+[codex] Starting Codex task thread.
+[codex] Starting Codex task thread.
+[codex] Thread ready (01a26680-5457-7350-879d-1696cb875f71).
+[codex] Turn started (01a26680-5776-7471-b6d7-5de72dcfb990).
+[codex] Assistant message captured: I’ll trace each ui2f finding through the port, its callers, and the pinned original. I’ll che...
+[codex] Running command: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/ui2f.out'
+[codex] Command completed: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/ui2f.out' (exit 0)
+[codex] Running command: /bin/zsh -lc "rg --files /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/clien...
+[codex] Running command: /bin/zsh -lc "rg --files | rg '(composer/|transcript-reasoning/|SessionTranscript|OpenedSessi...
+[codex] Command completed: /bin/zsh -lc "rg --files /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/clien... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg --files | rg '(composer/|transcript-reasoning/|SessionTranscript|OpenedSessi... (exit 0)
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/composer/draft-pool.js'
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/composer/conversation-session.js'
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/composer/draft-pool.js' (exit 0)
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/composer/conversation-session.js' (exit 0)
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/composer/plugin.js'
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/composer/plugin.js' (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/composer/draft-pool.js | sed -n '25,302p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/composer/draft-pool.js | sed -n '25,302p'" (exit 0)
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/composer/OpenedSession.svelte | head -145'
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/composer/SessionComposer.svelte | head -220'
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/composer/OpenedSession.svelte | head -145' (exit 0)
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/composer/SessionComposer.svelte | head -220' (exit 0)
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/transcript-reasoning/chat-history.js'
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/transcript-reasoning/chat-history.js' (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'liveNode|nodeOwner|useTurnData|useDisclosure|echo|pending|retire|page|fo...
+[codex] Command completed: /bin/zsh -lc "rg -n 'liveNode|nodeOwner|useTurnData|useDisclosure|echo|pending|retire|page|fo... (exit 0)
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/composer/ConversationSessionHeader.svelte | head -145'
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/composer/ConversationSessionHeader.svelte | head -145' (exit 0)
+[codex] Running command: /bin/zsh -lc "for f in app/src/composer/{ConversationRoot,ConversationWidthControls,ComposerB...
+[codex] Command completed: /bin/zsh -lc "for f in app/src/composer/{ConversationRoot,ConversationWidthControls,ComposerB... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'test\\(|\\bit\\(' tools/ui-test/experimental/ui2-core-*.test.js"
+[codex] Running command: /bin/zsh -lc "nl -ba tools/ui-test/ports.test.js | sed -n '150,216p'; rg --files /Volumes/Bac...
+[codex] Command completed: /bin/zsh -lc "rg -n 'test\\(|\\bit\\(' tools/ui-test/experimental/ui2-core-*.test.js" (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba tools/ui-test/ports.test.js | sed -n '150,216p'; rg --files /Volumes/Bac... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/SessionTranscript.svelte | sed -n '65,112p;158,196p;423,482p;550...
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/SessionTranscript.svelte | sed -n '65,112p;158,196p;423,482p;550... (exit 0)
+[codex] Running command: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client; nl -ba...
+[codex] Running command: /bin/zsh -lc "rg -n 'uiConversation|menuLauncher' app/src --glob '"'!**/ported/**'"' --glob '...
+[codex] Command completed: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client; nl -ba... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n '692|timeout|60s|175|68 tests|aria-label|session/page|uiConversation' /Vo...
+[codex] Command completed: /bin/zsh -lc "rg -n '692|timeout|60s|175|68 tests|aria-label|session/page|uiConversation' /Vo... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'uiConversation' /Volumes/Backup/dsh-rust-port-checks/original-841f76d/pa...
+[codex] Command completed: /bin/zsh -lc "rg -n 'uiConversation' /Volumes/Backup/dsh-rust-port-checks/original-841f76d/pa... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba tools/ui-test/experimental/ui2-core-desktop.test.js | sed -n '320,420p';...
+[codex] Running command: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/ui2-core/known-differences.md; cat /Vo...
+[codex] Running command: /bin/zsh -lc "rg -n 'session_id|session_ids' runtime/src/workspaces.rs | rg '"'^6[1-6][0-9]'"...
+[codex] Command completed: /bin/zsh -lc "nl -ba tools/ui-test/experimental/ui2-core-desktop.test.js | sed -n '320,420p';... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n 'session_id|session_ids' runtime/src/workspaces.rs | rg '"'^6[1-6][0-9]'"... (exit 0)
+[codex] Command completed: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/ui2-core/known-differences.md; cat /Vo... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n 'uiConversation|menuLauncher' app/src --glob '"'!**/ported/**'"' --glob '... (exit 0)
+[codex] Running command: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client; rg --f...
+[codex] Running command: /bin/zsh -lc "rg -n 'ctx\\.uiConversation|uiConversation.*inject|inject.*uiConversation' app/...
+[codex] Running command: /bin/zsh -lc "ls -a /Volumes/Backup/dsh-rust-port-checks/integrator/reviews | tail -60; rg -n...
+[codex] Command completed: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client; rg --f... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/SessionTranscript.svelte | sed -n '484,518p;640,661p;688,702p'; ...
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/SessionTranscript.svelte | sed -n '484,518p;640,661p;688,702p'; ... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n 'ctx\\.uiConversation|uiConversation.*inject|inject.*uiConversation' app/... (exit 0)
+[codex] Command completed: /bin/zsh -lc "ls -a /Volumes/Backup/dsh-rust-port-checks/integrator/reviews | tail -60; rg -n... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'uiConversation' app/src | rg 'session-inspector|session-inspect/' | head...
+[codex] Running command: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages; nl -ba $o/cli...
+[codex] Running command: /bin/zsh -lc "rg -n '692 passed|692/692|60s|timeout' --max-depth 2 /Volumes/Backup/dsh-rust-p...
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/transcript-reasoning/turn-facts.js | head -61; rg -n 'forkAt|atS...
+[codex] Command completed: /bin/zsh -lc "rg -n '692 passed|692/692|60s|timeout' --max-depth 2 /Volumes/Backup/dsh-rust-p... (exit 0)
+[codex] Command failed: /bin/zsh -lc 'o=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages; nl -ba $o/cli... (exit 1)
+[codex] Running command: /bin/zsh -lc "nl -ba /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/api/sessi...
+[codex] Command completed: /bin/zsh -lc "nl -ba /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/api/sessi... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'uiConversation' app/src/inspect* app/src/*inspector* 2>/dev/null | head ...
+[codex] Running command: /bin/zsh -lc "rg -n '962|692|5s|60s' /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/...
+[codex] Running command: /bin/zsh -lc "rg --files app/src | rg 'inspector.*/index.js"'$|session-inspector/.*'"\\.js"'$...
+[codex] Command completed: /bin/zsh -lc "rg -n '962|692|5s|60s' /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n 'uiConversation' app/src/inspect* app/src/*inspector* 2>/dev/null | head ... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg --files app/src | rg 'inspector.*/index.js"'$|session-inspector/.*'"\\.js"'$... (exit 0)
+[codex] Assistant message captured: The workspace lookup and inline-image serialization match the pinned behavior. I found a sepa...
+[codex] Command completed: /bin/zsh -lc "rg -n 'uiConversation' app/src | rg 'session-inspector|session-inspect/' | head... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'aria-label|ariaLabel' /Volumes/Backup/dsh-rust-port-checks/ui2-core/*.md...
+[codex] Command failed: /bin/zsh -lc "rg -n 'aria-label|ariaLabel' /Volumes/Backup/dsh-rust-port-checks/ui2-core/*.md... (exit 1)
+[codex] Running command: /bin/zsh -lc "rg -n 'uiConversation' app/src/experimental/session-inspector/register.js; nl -...
+[codex] Running command: /bin/zsh -lc "rg -n 'pendingSubmissions|durable|schedule' /Volumes/Backup/dsh-rust-port-check...
+[codex] Command completed: /bin/zsh -lc "rg -n 'uiConversation' app/src/experimental/session-inspector/register.js; nl -... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n 'pendingSubmissions|durable|schedule' /Volumes/Backup/dsh-rust-port-check... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'session/follow|session/page|assistantStream|this.address' app/src/sessio...
+[codex] Command completed: /bin/zsh -lc "rg -n 'session/follow|session/page|assistantStream|this.address' app/src/sessio... (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/transcript-reasoning/turn-facts.js | head -61; rg -n 'forkAt|atS... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui...
+[codex] Running command: /bin/zsh -lc "rg -n 'SessionSnapshot|binding\\(' app/src/session-controller/sessions/service....
+[codex] Command completed: /bin/zsh -lc "rg -n 'SessionSnapshot|binding\\(' app/src/session-controller/sessions/service.... (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n '692/692|692 passed|constant fold reset|aria-label' /Volumes/Backup/dsh-r...
+[codex] Command completed: /bin/zsh -lc "rg -n '692/692|692 passed|constant fold reset|aria-label' /Volumes/Backup/dsh-r... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'menuLauncher|commandMenuOpen|aria-label' tools/ui-test/experimental/ui2-...
+[codex] Running command: /bin/zsh -lc "nl -ba /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui...
+[codex] Command completed: /bin/zsh -lc "rg -n 'menuLauncher|commandMenuOpen|aria-label' tools/ui-test/experimental/ui2-... (exit 0)
+[codex] Command completed: /bin/zsh -lc "nl -ba /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'aria-label|PendingSubmissionBubble|pendingLabel' /Volumes/Backup/dsh-rus...
+[codex] Command completed: /bin/zsh -lc "rg -n 'aria-label|PendingSubmissionBubble|pendingLabel' /Volumes/Backup/dsh-rus... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba tools/ui-test/experimental/ui2-core-registration.test.js | sed -n '50,84...
+[codex] Command completed: /bin/zsh -lc "nl -ba tools/ui-test/experimental/ui2-core-registration.test.js | sed -n '50,84... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n --glob '"'!**/ported/**'"' 'provide\\([\"\\x27]uiConversation|super\\(ctx...
+[codex] Running command: /bin/zsh -lc "nl -ba /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui...
+[codex] Command completed: /bin/zsh -lc "nl -ba /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n --glob '"'!**/ported/**'"' 'provide\\([\"\\x27]uiConversation|super\\(ctx... (exit 0)
+[codex] Assistant message captured: **B1 is fixed. B3’s image handling is fixed through serialization, but a real subagent contin...
+[codex] Turn completion inferred after the main thread finished and subagent work drained.
+**B1 is fixed. B3’s image handling is fixed through serialization, but a real subagent continuation still receives the wrong RPC.** I found two other integration blockers: child transcripts still use a desktop history lease that rejects them, and the conversation plugin does not publish the `uiConversation` service required by existing contributors.
+
+### Blockers
+
+| Finding | Severity | Status | Evidence |
+|---|---|---|---|
+| B1 · Child workspace lookup | BLOCKER | **FIXED** | The lookup takes the first workspace containing the session ID, then follows public `parentId` links for an unlisted child. The fixtures use `{parentId, origin}` and cover both duplicate workspace membership and a listed grandparent. This fixes the workspace argument. [plugin.js:111](/Volumes/Backup/dsh-rust-port/app/src/composer/plugin.js:111) · [tree.ts:545](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-workspace/src/client/tree.ts:545) · [registration tests:192](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-registration.test.js:192) |
+| B2 · One draft per session ID | BLOCKER | **FIXED** | Both pools resolve the same draft. Disposal waits for the last holder. [draft-pool.js:273](/Volumes/Backup/dsh-rust-port/app/src/composer/draft-pool.js:273) · [drafts test:156](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-drafts.test.js:156) |
+| B3 · Move and send to a subagent | BLOCKER | **PARTLY** | The destination binding controls image staging. Adoption preserves the preview, the button and submission gates allow an unstaged image, and serialization emits inline base64 as pinned. The remaining failure is delivery: the plugin always calls `remote.session.prompt`. The pinned controller calls `remote.subagents.prompt` for an image-only continuation and rejects a continuation containing a file. The focused test expressly accepts an image **and a file** through the ordinary-session mock. [plugin.js:68](/Volumes/Backup/dsh-rust-port/app/src/composer/plugin.js:68) · [adoption:239](/Volumes/Backup/dsh-rust-port/app/src/composer/draft-pool.js:239) · [send gate and serialization:153](/Volumes/Backup/dsh-rust-port/app/src/composer/draft-pool.js:153) · [button gate:42](/Volumes/Backup/dsh-rust-port/app/src/composer/SessionComposer.svelte:42) · [pinned serialization:262](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/service.ts:262) · [pinned routing:292](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/api/session-controller/src/client/sessions/session.ts:292) · [test expectation:131](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-drafts.test.js:131) |
+| Child history and live output | BLOCKER | **NOT FIXED** | The transcript opens `openSessionHistory(workspaceId, sessionId)` and follows the lease. The Rust lookup requires `origin.is_none()`. A correct parent workspace therefore still cannot open a real side or subagent child. The child test accepts precisely that lease call. The agreed child path is `session/page` and `session/follow` with the session or subagent address and `assistantStream: true`. [SessionTranscript.svelte:492](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:492) · [lease follow:429](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:429) · [workspaces.rs:637](/Volumes/Backup/dsh-rust-port/runtime/src/workspaces.rs:637) · [test assertion:177](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-registration.test.js:177) · [host contract:7](/Volumes/Backup/dsh-rust-port-checks/ui2-core/known-differences.md:7) |
+| Public `ctx.uiConversation` service | BLOCKER | **NOT FIXED** | The plugin passes a private `{uiConversation:{views}}` object to the trajectory registration function. Other plugins cannot inject that object. Statistics needs `binding(sessionId).target('stats')`, and session-inspector needs `binding(binding)` to construct its chat model. A public `views.register` alone would still leave those callers broken. [plugin.js:194](/Volumes/Backup/dsh-rust-port/app/src/composer/plugin.js:194) · [statistics/index.js:73](/Volumes/Backup/dsh-rust-port/app/src/statistics/index.js:73) · [session-inspector/register.js:41](/Volumes/Backup/dsh-rust-port/app/src/experimental/session-inspector/register.js:41) |
+
+### Other ui2f findings
+
+| Finding | Severity | Status | Evidence |
+|---|---|---|---|
+| 1 · Assistant image groups | SHOULD-FIX | **FIXED** | The assistant entry declares the image slot and dispatches each consecutive group with its owner props. [plugin.js:70](/Volumes/Backup/dsh-rust-port/app/src/transcript-reasoning/plugin.js:70) · [SessionTranscript.svelte:706](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:706) |
+| 2 · Main panel, root and headers | SHOULD-FIX | **FIXED** | The `main` declaration installs the panel, root, content factory, session and both headers together. [plugin.js:331](/Volumes/Backup/dsh-rust-port/app/src/composer/plugin.js:331) |
+| 3 · Chat-node contract | SHOULD-FIX | **PARTLY** | Settled dispatch now requires a projected node and falls back to direct rendering when it has none. Assistant occupants receive the shared owner props. The live fallback still invents a key and fractional anchor, omits the projected `data.time`, and supplies a node absent from `useChat().nodes`. The live test expects that invented key. The turn-tail dispatch also passes a smaller owner than the assistant dispatch. [SessionTranscript.svelte:81](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:81) · [live fallback:98](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:98) · [tail owner:695](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:695) · [settled dispatch:747](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:747) · [pinned projection:277](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-chat/src/client/conversation-nodes/assistant.ts:277) · [desktop test:384](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-desktop.test.js:384) |
+| 4a · Echoes and retirement | SHOULD-FIX | **PARTLY** | Idle and steering bubbles render, inbox observation retires only queued echoes, and an identical retry can publish again. One ordering still differs: upstream treats a matching inbox row as proof of acceptance even if the prompt receipt later fails. Here the draft awaits the RPC, so that failure retains a draft the host already accepted. [conversation-session.js:118](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:118) · [queued retirement:251](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:251) · [chat echoes:566](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:566) · [receipt handling:182](/Volumes/Backup/dsh-rust-port/app/src/composer/draft-pool.js:182) · [pinned acceptance race:312](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/service.ts:312) |
+| 4b · Bound subagent facts | SHOULD-FIX | **FIXED** | Both hosts read the bound controller, and the published session subscribes to its snapshot. [plugin.js:146](/Volumes/Backup/dsh-rust-port/app/src/composer/plugin.js:146) · [OpenedSession.svelte:47](/Volumes/Backup/dsh-rust-port/app/src/composer/OpenedSession.svelte:47) · [conversation-session.js:338](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:338) |
+| 5 · `openView` and developer-tools filtering | SHOULD-FIX | **PARTLY** | The real trajectory registration function runs. `setView` and `openView` now check the hidden flag before the transcript can claim a request. Two visible paths still bypass that fix: the transcript always offers its own Trajectory tab and inspection callbacks, and the registered tab list does not refresh on developer-tools changes. The focused test exercises the injected `openView` path. [registration:194](/Volumes/Backup/dsh-rust-port/app/src/composer/plugin.js:194) · [tab subscriptions:205](/Volumes/Backup/dsh-rust-port/app/src/composer/plugin.js:205) · [setView:281](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:281) · [openView:302](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:302) · [transcript tabs:163](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:163) · [pinned subscription:257](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/apply.ts:257) |
+| 6 · `forkAt` | SHOULD-FIX | **FIXED** | The tail gates branching on `session/fork`, passes the completed turn’s sequence, and the host opens the returned child. [TurnTail.svelte:18](/Volumes/Backup/dsh-rust-port/app/src/transcript-reasoning/TurnTail.svelte:18) · [SessionTranscript.svelte:113](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:113) |
+| 7 · Prompt-failure Toast | SHOULD-FIX | **FIXED** | `announced` tracks failure identity per mount. Editing retained text leaves the Toast dismissed. A new failure or a remount can announce it again. [SessionComposer.svelte:82](/Volumes/Backup/dsh-rust-port/app/src/composer/SessionComposer.svelte:82) |
+| 8 · Plan, placeholders and fallback access | SHOULD-FIX | **PARTLY** | `plan` reaches the bar through the bound controller’s `projections.faceOf`. The direct host passes queue, subagent, plan and access facts. With no `remoteAccess` service, however, the direct host permits Send/Stop while the registered desktop binding returns denial. The test covers an explicit denial. [projection:237](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:237) · [registered access:67](/Volumes/Backup/dsh-rust-port/app/src/composer/OpenedSession.svelte:67) · [direct access:84](/Volumes/Backup/dsh-rust-port/app/src/composer/OpenedSession.svelte:84) · [fallback props:100](/Volumes/Backup/dsh-rust-port/app/src/composer/OpenedSession.svelte:100) · [desktop test:336](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-desktop.test.js:336) |
+| 9 · Disclosure reset | SHOULD-FIX | **PARTLY** | The hook supports independent state and generation changes. The host still binds every seat to zero. That has no visible effect while the host lacks a process fold, but it cannot reproduce the pinned reset when a fold hides an expanded seat. [disclosure.svelte.js:12](/Volumes/Backup/dsh-rust-port/app/src/transcript-reasoning/disclosure.svelte.js:12) · [host binding:77](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:77) · [pinned reset:128](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx:128) |
+| 10 · Last-turn response actions | SHOULD-FIX | **FIXED** | Replace and append retain the projection timeline. A new turn takes last-turn status before its first visible node, which the regression test covers. [chat-history.js:76](/Volumes/Backup/dsh-rust-port/app/src/transcript-reasoning/chat-history.js:76) · [turn-facts.js:28](/Volumes/Backup/dsh-rust-port/app/src/transcript-reasoning/turn-facts.js:28) · [transcript test:46](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-transcript.test.js:46) |
+| Width controls and header More menu | SHOULD-FIX | **FIXED** | The main occurrence supplies the width controls. The header folds tabs against the width budget and passes overflow entries, active and pinned state, and open/pin callbacks to the views-action slot. [ConversationRoot.svelte:14](/Volumes/Backup/dsh-rust-port/app/src/composer/ConversationRoot.svelte:14) · [ConversationWidthControls.svelte:95](/Volumes/Backup/dsh-rust-port/app/src/composer/ConversationWidthControls.svelte:95) · [ConversationSessionHeader.svelte:52](/Volumes/Backup/dsh-rust-port/app/src/composer/ConversationSessionHeader.svelte:52) |
+| `commandMenuOpen` | NIT | **FIXED** | The registered bar reads the optional launcher and suppresses the steer hint for the `command` source. An absent launcher reads closed, matching the pinned predicate. [ComposerBar.svelte:29](/Volumes/Backup/dsh-rust-port/app/src/composer/ComposerBar.svelte:29) · [SessionComposer.svelte:47](/Volumes/Backup/dsh-rust-port/app/src/composer/SessionComposer.svelte:47) |
+| Editor `aria-label` | NIT | **PARTLY** | The registered editor uses the workspace-trigger label or current placeholder, matching upstream. The direct fallback still announces the textarea as “Send.” [SessionComposer.svelte:167](/Volumes/Backup/dsh-rust-port/app/src/composer/SessionComposer.svelte:167) · [fallback:172](/Volumes/Backup/dsh-rust-port/app/src/composer/SessionComposer.svelte:172) · [pinned label:502](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:502) |
+
+**Verification.** The saved focused run records **68/68 across eight files**. **692/692** is the reported experimental-suite result. I kept the review read-only and did not rerun the full suite. [Focused run:1](/Volumes/Backup/dsh-rust-port-checks/integrator/verify-ui2g.log:1)
+
+**Product timeout: plausibly load-related, with causation unproven.** The timed test dynamically imports the picker, uses mocked IPC, and polls several UI transitions before asserting the exact command sequence. It ends on an empty workspace before opening a conversation. A pass with a 60-second allowance is consistent with slow module loading or scheduling under load. It establishes neither the elapsed duration nor which wait exhausted the five-second budget. I would not count it as evidence of a worker-2 conversation regression. [ports.test.js:178](/Volumes/Backup/dsh-rust-port/tools/ui-test/ports.test.js:178) · [final assertions:218](/Volumes/Backup/dsh-rust-port/tools/ui-test/ports.test.js:218)
+
+integrate after blockers
+EXIT 0

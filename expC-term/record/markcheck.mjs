@@ -1,0 +1,10 @@
+import { createRequire } from 'node:module'
+const req = createRequire('/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/api/terminal-controller/package.json')
+const { Terminal } = req('@xterm/headless')
+const t = new Terminal({ cols: 10, rows: 3, scrollback: 2, allowProposedApi: true })
+const w = s => new Promise(r => t.write(s, r))
+await w('a\r\n'); const m = t.registerMarker(0); console.log(m.line, m.isDisposed)
+await w('b\r\nc\r\n'); console.log(m.line, m.isDisposed)
+await w('d\r\ne\r\nf\r\n'); console.log(m.line, m.isDisposed)
+const k = t.registerMarker(0); k.dispose(); console.log(k.line, k.isDisposed)
+await w('\x1b[?1049h'); console.log(t.registerMarker(0))

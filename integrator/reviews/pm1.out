@@ -1,0 +1,95 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the plugin-manager port against the pinned original, read-only, starting with the port layout, the check-crate evidence, and the original packages those claims point at.
+
+The check logs are mostly compiler noise. I'll list the original sources without `node_modules` and pull the test and mutation summaries next.
+
+Tests pass (101) and the mutation log shows the planted faults were caught. I'll compare the service, install, version, tool, and action-card paths against the original source.
+
+The comparison passes are running. I'll read the install, lock, and event paths myself so I can check their findings against the source.
+
+I'll verify the change-path and restore findings against the original service before writing the review.
+
+The profile lock is released on every `change()` return, including failures. Install, cancel, and the post-install compatibility rejection restore `package.json` and `pnpm-lock.yaml`. The success-path `plugin-manager/operation` and `plugin-manager/changed` records follow `index.ts`, and the tool asks for approval on every action, including lists. One contract break should be fixed before this lands.
+
+## BLOCKER
+
+`runtime/src/plugins/plugin_manager/service.rs:757` — `Err(Failure::Manager)` inside the operation returns out of `change()`. The call reports phase `unknown` and does not emit `plugin-manager/changed`. In the original, the inner `catch` (`index.ts:1435–1445`) folds every error raised by the operation, including `PluginManagerError`, into `application: "failed"` plus `managementError`, then always emits `plugin-manager/changed` and reports phase `settled`. Only disposal before the operation (`index.ts:1424–1426`) and a lock or `diskState` failure hit the outer catch.
+
+That escape is reachable from:
+
+- `runtime/src/plugins/plugin_manager/service_ops.rs:688` — `remove_bundle` calls `listed()` inside the operation. `read_bundles` maps a bad manifest, patches, or runtime version to `Failure::profile_read` (`service.rs:267–279`).
+- `runtime/src/plugins/plugin_manager/service.rs:836` and `:844` — `set_plugin_enabled` calls `list_plugins()` inside the operation. The second call is after `write_plugin_enabled`, so a read failure there leaves the patch written, skips `plugin-manager/changed`, and the tool returns `PluginManagerError` (`tools.rs:102–104`) instead of a `ChangeResult` with `nextStep`.
+
+`ProfileLock`'s `Drop` (`service.rs:1032–1036`) still releases the lock on this path.
+
+## SHOULD-FIX
+
+`runtime/src/plugins/plugin_manager/service_ops.rs:528`, `:547`, and `:893` — GitHub connection, git transport, and the update host check are called with an empty environment. The original passes `profile.packageManager.env` (`index.ts:1043–1045`, `:1067`, `:877–879`). pnpm itself does receive that environment through `service_env`.
+
+`runtime/src/plugins/plugin_manager/operations.rs:429` — `profile::runtime_version()?` sits outside the preflight `continue`. A missing app-boot version aborts the whole pnpm run before it starts. The original wraps each spec's lookup and compatibility check in `try/catch` and continues (`operations.ts:370–378`), leaving that spec to the install and the post-check.
+
+`runtime/src/plugins/plugin_manager/service_ops.rs:471–475` — when `install_bundle`'s `change()` rejects, waiters receive `{}`. The original stores the change promise on the install control (`index.ts:1157`), so a lock timeout or disposal rejects `waitForInstall` (`index.ts:1167–1168`).
+
+`runtime/src/plugins/plugin_manager/service.rs:193–196` — `dispose` aborts and then waits only on the operations lock that `run_pnpm` holds (`service_ops.rs:373`). The git connection, transport, and update host check are not in that set. The original waits for every package operation, including those three (`index.ts:395–397`, `:1047`, `:1068`, `:881`).
+
+`runtime/src/plugins/plugin_manager/operations.rs:114–119` — `record_run` ignores a failed write of `run.json`. The original `recordRun` throws (`operations.ts:219–221`). After the process has started, `optional_file(...)?` (`operations.rs:531`) and `restore()?` (`operations.rs:591`) return without `finish()` removing `run.json`. The original `finally` always removes it (`operations.ts:577–582`). A dead pid is cleared on the next `active_recorded_run`, so the profile lock is not stuck; a failed record write lets the run continue with no record.
+
+`runtime/src/plugins/recommendations/official.rs:320–322` — `enable` turns a `list_bundles` failure into `{status: "refused", reason: <message>}`. The original awaits `listBundles()` and lets `PluginManagerError` reject the card act (`plugin-recommendations/src/index.ts:184`). Neither side records a new decision. This is a different result shape from the documented Remote gateway message difference.
+
+`runtime/src/plugins/plugin_manager/operations.rs:63–70` — the scrub drops names whose uppercase form contains `KEY`, `PASSWORD`, `SECRET`, or `TOKEN`, and names with a `DSH_` prefix, which matches `SENSITIVE_ENV_PATTERN`. The original `scrubbedParentEnv` then applies `proxyEnvironmentForChild()` so a child pnpm or git sees the parent's proxy routing. This copy does not.
+
+## NIT
+
+`runtime/src/plugins/plugin_manager/versions.rs:83` — `valid()` returns the core and prerelease and drops `+build`. node-semver's `valid` keeps build metadata. Current callers only test `is_some` / `is_none` (`service.rs:1007`, `service_ops.rs:758`). `compare` matches node-semver on the edges that matter: build metadata is ignored, a prerelease is less than its release, a numeric prerelease identifier is less than a non-numeric one, a longer equal prefix is greater, and numeric identifiers compare as `f64`.
+
+`runtime/src/plugins/action_cards/projection.rs:114` — a second card is skipped only when `admitted_turn` is `Some`. The original uses `admittedTurn === turn` (`projection.ts:113`), so a missing turn admits one card and then skips (`undefined === undefined`). Assistant messages in this host carry a numeric turn.
+
+`runtime/src/plugins/plugin_manager/grammar.rs:47–55` — a UTF-16 offset that lands inside a non-BMP scalar snaps to the following scalar.
+
+`runtime/src/plugins/plugin_manager/operations.rs:372` — the operation log directory is created without mode `0o700`.
+
+Checked against the original and aligned: install and cancel restore only `package.json` and `pnpm-lock.yaml`, including a stop before `applying`; `too-late` / `not-running`; pnpm's argument list (`manager.args`, then the anchored args, command from the package manager, install-log argv hardcoded `pnpm`); approval through `approve_escalation` for every action after schema validation, `acceptRisk === true`, and the `withNextStep` strings; action-card dismiss, coalesce, perform, the read-only writes check, the status preamble and closing, and `enable` / `approve` phase mapping for the closed application union. The 101 passing tests do not cover a profile-read failure inside `remove_bundle` or `set_plugin_enabled`.
+
+integrate after blockers
+
+The subagent reports add several claims that were not in the review. I'll check the ones that would change the verdict against the source.
+
+Four later comparisons checked out against the source. They add three blockers and several smaller mismatches. The earlier findings still stand. The verdict does not change.
+
+## BLOCKER
+
+`runtime/src/plugins/plugin_manager/process.rs:235–239` — the wait loop leaves as soon as the direct child exits, so the 5-second SIGKILL (`process.rs:264–268`) never runs if pnpm dies first. A service kill is SIGTERM to the process group, then SIGKILL after 5 seconds, and that timer stays armed until the captured pipes close. A lifecycle script that survives SIGTERM and still holds the pipes is killed before `runProfilePnpm` restores files or returns. Here `await_tree_gone` only polls, and the 2-second drain starts while that descendant can still be writing `node_modules`.
+
+`runtime/src/plugins/plugin_manager/profile.rs:31–33` — `ProfileFacts::at` sets `started_bundles` to every name in `dsh.profile.bundles`. The plugin entry uses that (`mod.rs:73`) and ignores `startedBundles` on the profile projection. The original value is the layers that actually started the process. Unreadable, non-bundle, wrong-platform, and incompatible names are skipped, not started. Without HMR, `remove_bundle` (`service_ops.rs:691`) then returns `stop-profile` for a selected bundle that never started, so it is not deselected and `pnpm remove` does not run.
+
+`runtime/src/plugins/plugin_manager/profile.rs:214–217` — `read_profile_patches` is the bundle layers plus the profile `cordis.patch.yml`. The original also reads `join(home, "cordis.patch.yml")` and applies the telemetry opt-out when that row is present (`profile-context.ts:75–84`). Command-line overlays are the documented CLI omission. The home patch is not. `list_plugins` (`service.rs:212`) and the no-HMR reload (`service.rs:578`) use this composition, so a plugin that exists only in the home patch is `unaddressable` here and a broken home patch is ignored.
+
+`runtime/src/plugins/plugin_manager/service_ops.rs:471–475` is the same `waitForInstall` result as before. On a rejected `change()` the waiter is given `{}`. That recovery value has no `application`, `stage`, or `error`, so this is a blocker, not a smaller mismatch. `cancelInstall` still returns `cancelled` after the send.
+
+## SHOULD-FIX
+
+`runtime/src/plugins/plugin_manager/service.rs:149–151` — `PluginManager::new`, which the plugin entry calls, always runs `config.pnpm_command` with empty args and env. The original uses `profile.packageManager` (command, args, and env) when the launcher set it. `with_package_manager` exists and is not used on that path. The git probes still pass an empty environment even when a `PackageManager` is supplied.
+
+`runtime/src/plugins/plugin_manager/operations.rs:411–414` — restoring a snapshot file that was absent ignores every `remove_file` error. The original `rm` ignores only `ENOENT`. If the delete fails, the repair install follows the new manifest while the result can still say the files were restored.
+
+`runtime/src/plugins/plugin_manager/process.rs:201–203` and `operations.rs:465–468` — a pipe read error is treated as EOF, and a log write error is ignored. The original sets `failure`, aborts the run (which kills the tree), and rejects `runProfilePnpm`, so the installer restores `package.json` and `pnpm-lock.yaml`. A full disk or a closed log consumer here can still return exit 0. Nothing kills the child if this process exits (`process.rs:215–218`); execa’s default cleanup sends SIGTERM, then SIGKILL after 5 seconds, to the group.
+
+`runtime/src/plugins/plugin_manager/tools.rs:164–170` — an aborted call is stored as `AbortError` / `ABORT_ERR`. The tool pipeline records that same message with code `ABORTED`. A cancel that is not an abort of this call still uses `SandboxEscalationError`. The manager is not called in either case.
+
+`runtime/src/plugins/action_cards/mod.rs:231–234` — a `writes` verb whose `sandboxPolicy.resolve` returns an error is treated as not read-only, and the verb runs. The original calls `resolve({ session })` whenever the policy service exists, and `SandboxInvalidRootError` rejects `act` before the kind runs. `enable` and `approve` set `writes: false`, so this hole is for a writes verb, not for those two.
+
+`runtime/src/plugins/action_cards/mod.rs:217` — a failed append of a dismissal is ignored and `act` still returns `settled`. The original append throws, so the client does not see the card as dismissed. `recommendations/official.rs:266` does the same for a decision record: the error is logged and the result is still `settled`.
+
+`runtime/src/plugins/action_cards/mod.rs:98` — stopping is this fiber’s own state. The original walks ancestor fibers, so a parent that is already `UNLOADING` refuses new card work as `closing` before this plugin’s disposer runs.
+
+`runtime/src/plugins/plugin_inventory/mod.rs:69` — `read_plugin_inventory` returns `entries` and, when the manager exists, `managementAvailable`. When `agentPresets` is present, the original `list` also adds each composition’s `id`, `name`, `isDefault`, `broken`, and `rows`. `mod.rs:62–65` builds `meta` by stripping `file://` with no percent-decoding and walking ancestor `node_modules`. The original sets `meta` only when `pluginPackages` exists, from the installed runtime resolution, and decodes the base URL.
+
+## NIT
+
+`runtime/src/plugins/recommendations/official.rs:237` — `select!` can record a change that has already finished as `unconfirmed` / `closing` when the stop signal is ready at the same time. `Promise.race` keeps the settled change.
+
+`presentCall` is absent because `ToolDefinition` has no call-kind field. List actions are not marked `read`, and the title `Manage profile plugins` is not attached. Approval still runs for every action. That is a host gap shared with the other tools, not a separate gate in this manager.
+
+integrate after blockers
+EXIT 0

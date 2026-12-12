@@ -1,0 +1,1109 @@
+===== 21:32:14
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+import re
+p='lifecycle.rs'; s=open(p).read()
+old=s[s.index("/// `ctx.emit('subagent/provider-added', provider)`"):s.index("/// The contained `subagent/provider-removed` emission.")]
+new='''/// `ctx.emit('subagent/provider-added', provider)`: a throwing listener
+/// propagates (registration rolls back), so delivery stops at it.
+pub fn emit_provider_added(ctx: &Context, provider: &Arc<dyn SubagentProvider>) -> Result<(), String> {
+    for listener in ctx.listeners::<ProviderAdded>() {
+        if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| listener(provider))) {
+            return Err(panic_text(&*payload));
+        }
+    }
+    Ok(())
+}
+
+'''
+s=s.replace(old,new); open(p,'w').write(s)
+p='service.rs'; s=open(p).read()
+s=s.replace('''    pub fn register_provider(self: &Arc<Self>, ctx: &Context, provider: Arc<dyn SubagentProvider>) -> Result<(), Failure> {''','''    /// `registerProvider(provider)`: the returned effect is the disposer. A
+    /// throwing `provider-added` listener unwinds the registration.
+    pub fn register_provider(
+        self: &Arc<Self>,
+        ctx: &Context,
+        provider: Arc<dyn SubagentProvider>,
+    ) -> Result<crate::plugin_host::Effect, Failure> {''')
+s=s.replace('''        ctx.effect(move || {''','''        let effect = ctx.effect(move || {''',1)
+s=s.replace('''        .map_err(Failure::Other)?;
+        emit_provider_added(&self.ctx, &provider);
+        Ok(())''','''        .map_err(Failure::Other)?;
+        if let Err(thrown) = emit_provider_added(&self.ctx, &provider) {
+            effect.dispose();
+            return Err(Failure::Other(thrown));
+        }
+        Ok(effect)''')
+open(p,'w').write(s)
+EOF
+grep -n "pub use\|pub struct Effect" /Volumes/Backup/dsh-rust-port/runtime/src/plugin_host/mod.rs /Volumes/Backup/dsh-rust-port/runtime/src/plugin_host/context.rs | head; sed -n 130,145p providers.rs
+===== 21:32:21
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && perl -pi -e 's/runtime.register_provider\(ctx, provider\).map_err\(\|error\| error.message\(\)\)$/runtime.register_provider(ctx, provider).map(|_| ()).map_err(|error| error.message())/' providers.rs && grep -n "register_provider" providers.rs && python3 - <<'EOF'
+p='tests_manager.rs'; s=open(p).read()
+anchor='''#[tokio::test]
+async fn service_provider_registry_and_admission() {'''
+add='''#[test]
+fn provider_registration_rolls_back_when_provider_added_throws() {
+    use super::lifecycle::{ProviderAdded, ProviderRemoved};
+    let ctx = context();
+    let host = Arc::new(FakeHost::default());
+    let runtime = SubagentRuntime::new(ctx.clone(), Config::parse(&json!({})).unwrap(), host);
+    let removed = Arc::new(Mutex::new(Vec::<String>::new()));
+    let seen = removed.clone();
+    ctx.on::<ProviderRemoved>(Arc::new(move |name: &str| seen.lock().unwrap().push(name.to_owned()))).unwrap();
+    ctx.on::<ProviderAdded>(Arc::new(|_: &Arc<dyn SubagentProvider>| panic!("added boom"))).unwrap();
+    let provider: Arc<dyn SubagentProvider> = Arc::new(ForkInProcessProvider { name: "alpha".into() });
+    let error = runtime.register_provider(&ctx, provider).err().unwrap();
+    assert_eq!(error.message(), "added boom");
+    assert!(runtime.get_provider("alpha").is_none());
+    assert_eq!(*removed.lock().unwrap(), vec!["alpha".to_owned()]);
+}
+
+'''
+s=s.replace(anchor, add+anchor); open(p,'w').write(s)
+EOF
+===== 21:34:10
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='names.rs'; s=open(p).read()
+s=s.replace('''/// A sibling name held from admission until the creator's catalog commits
+/// or startup fails. Dropping it does not release; call [`Self::release`].''','''/// A sibling name held from admission until the creator's catalog commits
+/// or startup fails. Dropping it releases it (a cancelled startup).''')
+s=s.replace('''impl SiblingNameReservation {
+    /// Return the name to the pool; repeated calls are harmless.
+    pub fn release(&self) {
+        (self.release)()
+    }
+}''','''impl SiblingNameReservation {
+    /// Return the name to the pool; repeated calls are harmless.
+    pub fn release(&self) {
+        (self.release)()
+    }
+}
+
+impl Drop for SiblingNameReservation {
+    fn drop(&mut self) {
+        (self.release)()
+    }
+}''')
+old_start=s.index('''    /// Claim a name before startup awaits, so concurrent siblings cannot''')
+old_sig_end=s.index('''        let mut pending = self.pending.lock().unwrap();''')
+s=s[:old_start]+'''    /// Claim a name before startup awaits, so concurrent siblings cannot
+    /// share it. Omission selects the first free `agent-N`.
+    pub fn reserve(
+        &self,
+        parent: usize,
+        committed: &BTreeSet<String>,
+        requested: Option<&str>,
+    ) -> Result<SiblingNameReservation, SubagentError> {
+        self.reserve_with(parent, || Ok(committed.clone()), requested)
+    }
+
+    /// [`Self::reserve`] reading the committed catalog names while the
+    /// reservations are locked, so a creation that commits its catalog entry
+    /// and then releases its name is seen either as held or as committed.
+    pub fn reserve_with<E: From<SubagentError>>(
+        &self,
+        parent: usize,
+        committed: impl FnOnce() -> Result<BTreeSet<String>, E>,
+        requested: Option<&str>,
+    ) -> Result<SiblingNameReservation, E> {
+        let mut pending = self.pending.lock().unwrap();
+        let committed = committed()?;
+        let committed = &committed;
+'''+s[old_sig_end+len('''        let mut pending = self.pending.lock().unwrap();\n'''):]
+open(p,'w').write(s)
+p='manager.rs'; s=open(p).read()
+s=s.replace('''        let committed = catalog_names(&catalog_of(parent)?);
+        Ok(self.names.reserve(agent_key(parent), &committed, requested)?)''','''        self.names.reserve_with(agent_key(parent), || Ok::<_, Failure>(catalog_names(&catalog_of(parent)?)), requested)''')
+open(p,'w').write(s)
+EOF
+grep -n "return Err(SubagentError::new" names.rs | head; grep -n "impl From<SubagentError> for Failure" *.rs
+===== 21:34:19
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && perl -0pi -e 's/return Err\(SubagentError::new\(\n(.*?)\n(\s*)\)\);/return Err(E::from(SubagentError::new(\n$1\n$2)));/sg' names.rs && sed -n 108,135p names.rs
+===== 21:34:36
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='manager.rs'; s=open(p).read()
+old=s[s.index('''    fn assert_admitting(&self, agent: &AgentRc) -> Result<(), Failure> {'''):s.index('''    /// `closingTeardownFor(agent)`''')]
+new='''    fn assert_admitting(&self, agent: &AgentRc) -> Result<(), Failure> {
+        let root = if self.lock().draining { None } else { Some(self.root_of(agent)?) };
+        match Self::admission_error(&self.lock(), agent, root.as_ref()) {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
+    }
+
+    /// The refusal of `assertAdmitting(agent)` under the state lock; `root`
+    /// is the agent's tree root (absent only while the manager drains).
+    fn admission_error(state: &ManagerState, agent: &AgentRc, root: Option<&AgentRc>) -> Option<Failure> {
+        let closing = if state.draining {
+            Some(None)
+        } else {
+            root.filter(|root| state.closing_roots.iter().any(|closing| same_agent(closing, root))).map(|root| Some(root.clone()))
+        };
+        match closing {
+            None => state
+                .resident
+                .get(&agent.id())
+                .is_some_and(|activation| activation.closing().is_some())
+                .then(|| {
+                    SubagentError::new(
+                        format!("subagent \\"{}\\" is closing", agent.id()),
+                        SubagentErrorCode::ActivationClosing,
+                    )
+                    .into()
+                }),
+            Some(closing) => Some(
+                SubagentError::new(
+                    match closing {
+                        None => "subagents are draining; the operation was not admitted".to_owned(),
+                        Some(root) => format!("subagent tree \\"{}\\" is draining; the operation was not admitted", root.id()),
+                    },
+                    SubagentErrorCode::Draining,
+                )
+                .into(),
+            ),
+        }
+    }
+
+'''
+s=s.replace(old,new)
+old=s[s.index('''        self.assert_admitting(root)?;
+        throw_if_aborted(signal)?;
+        let materialization = Arc::new(Materialization {'''):s.index('''    fn dispose(&self, activation: &Arc<Activation>) -> Deferred<Result<(), Failure>> {''')]
+new='''        throw_if_aborted(signal)?;
+        let tree_root = self.root_of(root)?;
+        let materialization = Arc::new(Materialization {
+            root: root.clone(),
+            settled: Deferred::new(),
+            controller: AbortController::default(),
+        });
+        {
+            // Admission and tracking are one step: a drain either refuses this
+            // startup or waits for it.
+            let mut state = self.lock();
+            let tree = (!state.draining).then_some(&tree_root);
+            if let Some(error) = Self::admission_error(&state, root, tree) {
+                return Err(error);
+            }
+            state.materializations.push(materialization.clone());
+        }
+        // Settles the tracked startup however it ends, including a dropped future.
+        let _tracked = TrackedStartup { manager: self.this(), materialization: materialization.clone() };
+        let combined = any_signal(vec![signal.clone(), materialization.controller.signal()]);
+        let mut result = start(combined).await;
+        if matches!(result, Err(Failure::Aborted)) {
+            if let Err(error) = self.assert_admitting(root) {
+                result = Err(error);
+            }
+        }
+        result
+    }
+
+'''
+s=s.replace(old,new)
+s=s.replace('''#[derive(Clone, Copy, PartialEq, Eq)]''','''/// Removes and settles a tracked startup when its future ends or is dropped.
+struct TrackedStartup {
+    manager: Arc<SubagentManager>,
+    materialization: Arc<Materialization>,
+}
+
+impl Drop for TrackedStartup {
+    fn drop(&mut self) {
+        self.manager.lock().materializations.retain(|item| !Arc::ptr_eq(item, &self.materialization));
+        self.materialization.settled.settle(());
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]''',1)
+# atomic resident insertion
+old='''        self.lock().resident.insert(child_id, activation.clone());
+        let published'''
+new='''        let duplicate = {
+            let mut state = self.lock();
+            let taken = state.resident.contains_key(&child_id);
+            if !taken {
+                state.resident.insert(child_id.clone(), activation.clone());
+            }
+            taken
+        };
+        if duplicate {
+            // Another startup published this id first: dispose this one only.
+            let _ = match &activation.kind {
+                ActivationKind::Local { handle, .. } => (handle.dispose)().await,
+                ActivationKind::External { run, .. } => (run.dispose)().await,
+            };
+            (activation.release_slot)();
+            let error: Failure =
+                SubagentError::new(format!("subagent \\"{child_id}\\" already exists"), SubagentErrorCode::DuplicateChild).into();
+            activation.result.settle(Err(error.clone()));
+            return Err(error);
+        }
+        let published'''
+assert old in s
+s=s.replace(old,new)
+s=s.replace('''manager.lock().resident.shift_remove(&target.child_id);''','''manager.remove_resident(&target);''')
+open(p,'w').write(s)
+EOF
+grep -n "resident.shift_remove" -B3 -A2 manager.rs; grep -n "^    fn closing_teardown_for" -A10 manager.rs
+===== 21:34:45
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='manager.rs'; s=open(p).read()
+s=s.replace('''        let tree_root = self.root_of(root)?;
+        let materialization = Arc::new(Materialization {''','''        let tree_root = self.root_of(root);
+        let materialization = Arc::new(Materialization {''')
+s=s.replace('''            let mut state = self.lock();
+            let tree = (!state.draining).then_some(&tree_root);
+            if let Some(error) = Self::admission_error(&state, root, tree) {''','''            let mut state = self.lock();
+            let tree = if state.draining { None } else { Some(tree_root?) };
+            if let Some(error) = Self::admission_error(&state, root, tree.as_ref()) {''')
+s=s.replace('''        self.lock().resident.shift_remove(&child_id);
+        (activation.release_slot)();''','''        self.remove_resident(activation);
+        (activation.release_slot)();''')
+s=s.replace('''    fn closing_teardown_for(&self''','''    /// Forget `activation` if it is still the resident one under its id.
+    fn remove_resident(&self, activation: &Arc<Activation>) {
+        let mut state = self.lock();
+        if state.resident.get(&activation.child_id).is_some_and(|current| Arc::ptr_eq(current, activation)) {
+            state.resident.shift_remove(&activation.child_id);
+        }
+    }
+
+    fn closing_teardown_for(&self''')
+open(p,'w').write(s)
+EOF
+grep -n "closing_teardown_for" manager.rs; sed -n 1935,1950p manager.rs | head -3; grep -n "async fn finish_disposal" -A3 manager.rs
+===== 21:36:35
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='manager.rs'; s=open(p).read()
+s=s.replace('''            Some(cwd) if std::path::Path::new(cwd).is_absolute() => cwd.to_owned(),''','''            Some(cwd) if crate::plugins::fs::paths::is_absolute(cwd) => cwd.to_owned(),''')
+s=s.replace('''                resolve_path(&base, cwd.unwrap_or("."))''','''                // `path.resolve(base, cwd ?? '.')` in the host flavor.
+                crate::plugins::fs::paths::resolve(&[&base, cwd.unwrap_or(".")])''')
+i=s.index('fn resolve_path(base: &str, relative: &str) -> String {')
+j=s.index('\n}\n',i)+3
+s=s[:i]+s[j:]
+open(p,'w').write(s)
+EOF
+tail -5 manager.rs
+===== 21:36:37
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='manager.rs'; s=open(p).read()
+s=s.rstrip('\n')
+assert s.endswith('/// `path.resolve(base, relative)` for POSIX paths.')
+s=s[:s.rindex('\n')]+'\n'
+open(p,'w').write(s)
+EOF
+tail -3 manager.rs
+===== 21:37:48
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='interim_host.rs'; s=open(p).read()
+def rep(old,new,count=1):
+    global s
+    assert old in s, old[:80]
+    s=s.replace(old,new,count)
+# HostAgent signatures
+rep('''    fn inbox_pending(&self) -> usize;''','''    fn inbox_pending(&self) -> Result<usize, Failure>;''')
+rep('''    fn options(&self) -> AgentOptions;''','''    fn options(&self) -> Result<AgentOptions, Failure>;''')
+rep('''    fn model_current(&self) -> Option<ModelSelection>;''','''    fn model_current(&self) -> Result<Option<ModelSelection>, Failure>;''')
+rep('''    fn on(&self, event: AgentEvent, listener: AgentListener) -> Result<(), Failure>;
+    /// The ids of the messages queued for the next step (`agent.inbox.nextStep`).
+    fn next_step_ids(&self) -> Result<Vec<String>, Failure>;
+    fn policy_facts(&self) -> PolicyFacts;
+}''','''    /// The returned subscription removes the listener when disposed;
+    /// dropping it keeps the listener for the agent's lifetime.
+    fn on(&self, event: AgentEvent, listener: AgentListener) -> Result<Subscription, Failure>;
+    /// The ids of the messages queued for the next step (`agent.inbox.nextStep`).
+    fn next_step_ids(&self) -> Result<Vec<String>, Failure>;
+    fn policy_facts(&self) -> Result<PolicyFacts, Failure>;
+    /// The spine handle behind this agent, when it has one.
+    fn handle(&self) -> Option<AgentRef> {
+        None
+    }
+}
+
+/// A registered listener; [`Subscription::dispose`] removes it.
+pub struct Subscription(Option<Box<dyn FnOnce() + Send + Sync>>);
+
+impl Subscription {
+    pub fn new(remove: impl FnOnce() + Send + Sync + 'static) -> Self {
+        Self(Some(Box::new(remove)))
+    }
+    /// A subscription with nothing to remove.
+    pub fn none() -> Self {
+        Self(None)
+    }
+    pub fn dispose(mut self) {
+        if let Some(remove) = self.0.take() {
+            remove()
+        }
+    }
+}
+
+/// The listeners of the manager's owner scope.
+pub struct OwnerListeners {
+    /// Global `session/event`: every agent's events.
+    pub on_event: Arc<dyn Fn(&AgentRc, &Value) + Send + Sync>,
+    /// `agent/disposed` for every agent.
+    pub on_disposed: Arc<dyn Fn(&AgentRc) + Send + Sync>,
+}
+
+/// Disposes an owner scope (`scope.dispose`).
+pub type OwnerScope = Box<dyn FnOnce() + Send + Sync>;''')
+rep('''use crate::plugin_host::registries::{AgentHandle, Signal};''','''use crate::plugin_host::registries::{AgentHandle, AgentRef, Signal};''')
+# SubagentHost trait
+rep('''    /// `ctx.sessions?.get(id) !== undefined`.
+    fn session_open(&self, id: &str) -> bool;''','''    /// `ctx.sessions?.get(id) !== undefined`.
+    fn session_open(&self, id: &str) -> Result<bool, Failure>;''')
+rep('''    /// `ctx.on('agent/disposed', fn)`.
+    fn on_agent_disposed(&self, listener: Arc<dyn Fn(&AgentRc) + Send + Sync>);''','''    /// The manager's owner scope (`ctx.plugin(activationOwner)`): a global
+    /// `session/event` listener and `agent/disposed`, in a scope that
+    /// outlives every child. The returned disposer ends the scope.
+    fn own_listeners(&self, listeners: OwnerListeners) -> Result<OwnerScope, Failure>;
+    /// The tool invocation's own calling agent (`exec.agent`), not a lookup
+    /// by id: a replaced agent stays distinct from the live one.
+    fn caller(&self, agent: &AgentRef) -> AgentRc;''')
+open(p,'w').write(s)
+EOF
+===== 21:38:48
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='interim_host.rs'; s=open(p).read()
+def rep(old,new,count=1):
+    global s
+    assert old in s, old[:90]
+    s=s.replace(old,new,count)
+rep('''/// `a === b` for live agents.
+pub fn same_agent(a: &AgentRc, b: &AgentRc) -> bool {
+    std::ptr::addr_eq(Arc::as_ptr(a), Arc::as_ptr(b))
+}''','''/// `a === b` for agents: the spine handle's identity when there is one.
+pub fn same_agent(a: &AgentRc, b: &AgentRc) -> bool {
+    agent_key(a) == agent_key(b)
+}''')
+rep('''pub fn agent_key(agent: &AgentRc) -> usize {
+    Arc::as_ptr(agent) as *const () as usize''','''pub fn agent_key(agent: &AgentRc) -> usize {
+    match agent.handle() {
+        Some(handle) => Arc::as_ptr(&handle) as *const () as usize,
+        None => Arc::as_ptr(agent) as *const () as usize,
+    }''')
+# SpineHost struct and impl head
+start=s.index('''/// The interim host over today's spine:''')
+end=s.index('''impl SubagentHost for SpineHost {''')
+s=s[:start]+'''/// The interim host over today's spine: the `agents` service of
+/// plugins/agent_loop.rs and the context's optional services.
+pub struct SpineHost {
+    me: Weak<SpineHost>,
+    ctx: Context,
+    observer: Option<Arc<dyn ObserveSession>>,
+}
+
+/// `sessionQuery.observeSession` as the host binds it (the session-host
+/// package's `SessionObserver`, adapted by `session_host_binding.rs`).
+pub trait ObserveSession: Send + Sync {
+    fn observe(&self, id: &str, signal: Signal) -> BoxFuture<'static, Result<Observation, QueryFailure>>;
+}
+
+impl SpineHost {
+    pub fn new(ctx: Context) -> Arc<Self> {
+        Arc::new_cyclic(|me| Self { me: me.clone(), ctx, observer: None })
+    }
+
+    /// A host whose `sessionQuery` is `observer`.
+    pub fn with_observer(ctx: Context, observer: Arc<dyn ObserveSession>) -> Arc<Self> {
+        Arc::new_cyclic(|me| Self { me: me.clone(), ctx, observer: Some(observer) })
+    }
+
+    /// A view of a registered agent. Views are not cached (a cached view
+    /// would keep its agent alive); identity is the spine handle's.
+    fn wrap(&self, agent: Arc<Agent>) -> AgentRc {
+        Arc::new(SpineAgent { agent, host: self.ctx.clone() })
+    }
+
+    /// The exact agent behind `handle`: the registered one if it is that
+    /// agent, otherwise a detached view that no liveness check accepts.
+    fn view(&self, handle: &AgentRef) -> AgentRc {
+        let registered = self.ctx.get::<Agents>("agents").and_then(|agents| agents.get(&handle.id()));
+        match registered {
+            Some(live) if std::ptr::addr_eq(Arc::as_ptr(&live), Arc::as_ptr(handle)) => self.wrap(live),
+            _ => Arc::new(DetachedAgent { handle: handle.clone() }),
+        }
+    }
+}
+
+/// `activationOwner`: the manager's scope for its global listeners.
+struct ActivationOwner {
+    install: Mutex<Option<Box<dyn FnOnce(&Context) -> Result<(), String> + Send>>>,
+}
+
+impl crate::plugin_host::Plugin for ActivationOwner {
+    fn name(&self) -> &str {
+        "activationOwner"
+    }
+    fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
+        match self.install.lock().unwrap().take() {
+            Some(install) => install(ctx),
+            None => Err("activationOwner applies once".into()),
+        }
+    }
+}
+
+'''+s[end:]
+rep('''    fn session_open(&self, id: &str) -> bool {
+        self.agent(id).is_some()
+    }
+    fn has_sessions(&self) -> bool {
+        self.ctx.has("agents")
+    }''','''    fn session_open(&self, _id: &str) -> Result<bool, Failure> {
+        // `ctx.sessions?.get(id)`: the spine composes no `sessions` service.
+        if self.ctx.has("sessions") {
+            return Err(unavailable("sessions.get (spine ask 8)"));
+        }
+        Ok(false)
+    }
+    fn has_sessions(&self) -> bool {
+        self.ctx.has("sessions")
+    }''')
+rep('''    fn on_agent_disposed(&self, _listener: Arc<dyn Fn(&AgentRc) + Send + Sync>) {
+        // Children cannot exist on this host, so no resident activation can
+        // observe its agent's disposal.
+    }''','''    fn own_listeners(&self, listeners: OwnerListeners) -> Result<OwnerScope, Failure> {
+        use crate::plugin_host::registries::agents::{AgentDisposed, SessionEvent};
+        let host = self.me.clone();
+        let install = move |ctx: &Context| -> Result<(), String> {
+            let (events, on_event) = (host.clone(), listeners.on_event);
+            ctx.on::<SessionEvent>(Arc::new(move |agent: &AgentRef, event: &Value| {
+                if let Some(host) = events.upgrade() {
+                    on_event(&host.view(agent), event)
+                }
+            }))?;
+            let (disposals, on_disposed) = (host, listeners.on_disposed);
+            ctx.on::<AgentDisposed>(Arc::new(move |agent: &AgentRef| {
+                if let Some(host) = disposals.upgrade() {
+                    on_disposed(&host.view(agent))
+                }
+            }))?;
+            Ok(())
+        };
+        let owner = ActivationOwner { install: Mutex::new(Some(Box::new(install))) };
+        let fiber = self
+            .ctx
+            .plugin(Arc::new(owner), Value::Null, crate::plugin_host::Scope::default())
+            .map_err(Failure::Other)?;
+        let ctx = self.ctx.clone();
+        Ok(Box::new(move || fiber.stop(&ctx)))
+    }
+    fn caller(&self, agent: &AgentRef) -> AgentRc {
+        self.view(agent)
+    }''')
+rep('''    fn resolve_model_info(&self, _provider: &str, _model: &str, _signal: Signal) -> BoxFuture<'static, Result<ModelFacts, Failure>> {
+        // `inputModalities` is spine ask 19; without it every model passes, as
+        // the original does for an adapter that reports none.
+        Box::pin(async { Ok(ModelFacts::default()) })
+    }''','''    fn resolve_model_info(&self, _provider: &str, _model: &str, _signal: Signal) -> BoxFuture<'static, Result<ModelFacts, Failure>> {
+        Box::pin(async { Err(unavailable("llm.resolveModelInfo input modalities (spine ask 19)")) })
+    }''')
+rep('''    fn ensure_working_directory(&self, agent: &AgentRc, _signal: Signal) -> BoxFuture<'static, Result<String, Failure>> {
+        let cwd = agent.header()["cwd"].as_str().unwrap_or_default().to_owned();
+        Box::pin(async move { Ok(cwd) })
+    }''','''    fn ensure_working_directory(&self, agent: &AgentRc, signal: Signal) -> BoxFuture<'static, Result<String, Failure>> {
+        let service = crate::plugin_host::registries::working_directory::working_directory(&self.ctx);
+        let handle = agent.handle();
+        Box::pin(async move {
+            let service = service.ok_or_else(|| Failure::Other("the workingDirectory service is unavailable".into()))?;
+            let handle = handle.ok_or_else(|| Failure::Other("the agent has no spine handle".into()))?;
+            service.ensure(&handle, Some(signal)).await.map_err(Failure::Other)
+        })
+    }''')
+# SpineAgent
+rep('''struct SpineAgent {
+    agent: Arc<Agent>,
+}''','''struct SpineAgent {
+    agent: Arc<Agent>,
+    /// The service context: `agent/disposed` is dispatched after the
+    /// agent's own scope stopped, so its listeners live here.
+    host: Context,
+}''')
+rep('''    fn inbox_pending(&self) -> usize {
+        0
+    }''','''    fn inbox_pending(&self) -> Result<usize, Failure> {
+        Err(unavailable("agent.inbox nextStep/nextTurn sizes (spine ask 7)"))
+    }''')
+rep('''    fn options(&self) -> AgentOptions {
+        AgentOptions::default()
+    }
+    fn model_current(&self) -> Option<ModelSelection> {
+        None
+    }''','''    fn options(&self) -> Result<AgentOptions, Failure> {
+        Err(unavailable("agent.options (spine ask 7)"))
+    }
+    fn model_current(&self) -> Result<Option<ModelSelection>, Failure> {
+        Err(unavailable("agent.model.current (spine ask 7)"))
+    }''')
+rep('''    fn on(&self, event: AgentEvent, listener: AgentListener) -> Result<(), Failure> {
+        use crate::plugin_host::registries::agents::{
+            AgentDisposed, AgentError, AgentInboxClaimed, AgentInboxDiscarded, AgentInboxInserted, SessionEvent,
+        };
+        use crate::plugin_host::registries::AgentRef;
+        // Listeners live in the agent's own scope and hear only this agent.
+        let ctx = self.h().context();''','''    fn on(&self, event: AgentEvent, listener: AgentListener) -> Result<Subscription, Failure> {
+        use crate::plugin_host::registries::agents::{
+            AgentDisposed, AgentError, AgentInboxClaimed, AgentInboxDiscarded, AgentInboxInserted, SessionEvent,
+        };
+        // Listeners live in the agent's own scope and hear only this agent;
+        // `agent/disposed` comes after that scope stopped, so it is heard
+        // from the service context.
+        let ctx = if event == AgentEvent::Disposed { self.host.clone() } else { self.h().context() };''')
+rep('''        registered.map(|_| ()).map_err(Failure::Other)
+    }''','''        registered.map(|effect| Subscription::new(move || effect.dispose())).map_err(Failure::Other)
+    }''')
+rep('''    fn policy_facts(&self) -> PolicyFacts {
+        let ctx = self.h().context();
+        PolicyFacts { permission_preset: None, sandbox_override: None, has_approval: ctx.has("approval") }
+    }
+}''','''    fn policy_facts(&self) -> Result<PolicyFacts, Failure> {
+        Err(unavailable("permissionPresets.current and sandboxPolicy.overrideOf for an agent (spine ask 7)"))
+    }
+    fn handle(&self) -> Option<AgentRef> {
+        Some(self.agent.clone() as AgentRef)
+    }
+}
+
+/// An agent handle that is not (or no longer) the registered agent under
+/// its id: it keeps its identity, and every operation refuses.
+struct DetachedAgent {
+    handle: AgentRef,
+}
+
+fn detached() -> Failure {
+    Failure::Other("the agent is no longer live".into())
+}
+
+impl HostAgent for DetachedAgent {
+    fn id(&self) -> String {
+        self.handle.id()
+    }
+    fn header(&self) -> Value {
+        self.handle.header()
+    }
+    fn seq(&self) -> u64 {
+        self.handle.snapshot_events(0, None).len() as u64 + self.handle.inherited_event_count()
+    }
+    fn inherited_event_count(&self) -> u64 {
+        self.handle.inherited_event_count()
+    }
+    fn snapshot_events(&self) -> Vec<Arc<Value>> {
+        self.handle.snapshot_events(0, None)
+    }
+    fn append(&self, _kind: &str, _data: Value) -> Result<u64, Failure> {
+        Err(detached())
+    }
+    fn is_idle(&self) -> bool {
+        self.handle.status() == crate::plugin_host::registries::AgentStatusKind::Idle
+    }
+    fn when_idle(&self) -> BoxFuture<'static, ()> {
+        Box::pin(async {})
+    }
+    fn followup(&self, _message: Value) -> Result<(), Failure> {
+        Err(detached())
+    }
+    fn steer(&self, _message: Value) -> Result<(), Failure> {
+        Err(detached())
+    }
+    fn inject(&self, _message: Value) -> Result<(), Failure> {
+        Err(detached())
+    }
+    fn cancel(&self, _kind: CancelKind, _keep_inbox: bool) -> Result<(), Failure> {
+        Err(detached())
+    }
+    fn inbox_pending(&self) -> Result<usize, Failure> {
+        Err(detached())
+    }
+    fn run_maintenance(&self, _task: MaintenanceTask) -> Result<BoxFuture<'static, Result<(), Failure>>, Failure> {
+        Err(detached())
+    }
+    fn options(&self) -> Result<AgentOptions, Failure> {
+        Err(detached())
+    }
+    fn model_current(&self) -> Result<Option<ModelSelection>, Failure> {
+        Err(detached())
+    }
+    fn model_select(&self, _selection: &ModelSelection) -> Result<(), Failure> {
+        Err(detached())
+    }
+    fn flush(&self) -> BoxFuture<'static, Result<bool, Failure>> {
+        Box::pin(async { Err(detached()) })
+    }
+    fn is_active(&self) -> bool {
+        false
+    }
+    fn on(&self, _event: AgentEvent, _listener: AgentListener) -> Result<Subscription, Failure> {
+        Err(detached())
+    }
+    fn next_step_ids(&self) -> Result<Vec<String>, Failure> {
+        Err(detached())
+    }
+    fn policy_facts(&self) -> Result<PolicyFacts, Failure> {
+        Err(detached())
+    }
+    fn handle(&self) -> Option<AgentRef> {
+        Some(self.handle.clone())
+    }
+}''')
+open(p,'w').write(s)
+EOF
+grep -n "wrappers\|fn seq" interim_host.rs | head
+===== 21:39:04
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='manager.rs'; s=open(p).read()
+def rep(old,new,count=1):
+    global s
+    assert old in s, old[:90]
+    s=s.replace(old,new,count)
+rep('''    locks: ChildLock,
+    names: SiblingNameReservations,
+}
+
+type Lock''','''    locks: ChildLock,
+    names: SiblingNameReservations,
+    /// The owner scope of the global listeners; ended after the drain.
+    owner: Mutex<Option<OwnerScope>>,
+}
+
+type Lock''')
+old=s[s.index('''    pub fn new(host: Arc<dyn SubagentHost>, max_active: Arc<dyn Fn() -> u64 + Send + Sync>) -> Arc<Self> {'''):s.index('''    fn this(&self) -> Arc<Self> {''')]
+new='''    /// `new SubagentManager(ctx, host, maxActiveSubagents)`: the owner scope's
+    /// listeners outlive every activation, including one whose child another
+    /// owner disposed.
+    pub fn new(
+        host: Arc<dyn SubagentHost>,
+        max_active: Arc<dyn Fn() -> u64 + Send + Sync>,
+    ) -> Result<Arc<Self>, Failure> {
+        let manager = Arc::new_cyclic(|me| Self {
+            me: me.clone(),
+            host: host.clone(),
+            max_active,
+            state: Mutex::default(),
+            locks: ChildLock::default(),
+            names: SiblingNameReservations::default(),
+            owner: Mutex::new(None),
+        });
+        let folding = Arc::downgrade(&manager);
+        let disposals = Arc::downgrade(&manager);
+        let owner = host.own_listeners(OwnerListeners {
+            on_event: Arc::new(move |agent: &AgentRc, event: &Value| {
+                let Some(manager) = folding.upgrade() else { return };
+                let Some(activation) = manager.resident(&agent.id()) else { return };
+                if activation.agent().is_some_and(|child| same_agent(&child, agent)) {
+                    if let Some(state) = activation.local_state() {
+                        fold_local_result(&mut state.lock().unwrap(), event);
+                    }
+                }
+            }),
+            on_disposed: Arc::new(move |agent: &AgentRc| {
+                let Some(manager) = disposals.upgrade() else { return };
+                let activation = {
+                    let mut state = manager.lock();
+                    state.closing_roots.retain(|root| !same_agent(root, agent));
+                    state.resident.get(&agent.id()).cloned()
+                };
+                if let Some(activation) = activation {
+                    if activation.agent().is_some_and(|child| same_agent(&child, agent)) {
+                        let manager = manager.clone();
+                        tokio::spawn(async move {
+                            let done = manager.close(&activation, false);
+                            if let Err(error) = done.wait().await {
+                                manager.report_teardown_failure(&activation, &error);
+                            }
+                        });
+                    }
+                }
+            }),
+        })?;
+        *manager.owner.lock().unwrap() = Some(owner);
+        Ok(manager)
+    }
+
+    /// The manager's teardown (its `ctx.effect`): drain, then end the owner
+    /// scope even when the drain failed.
+    pub async fn teardown(&self) -> Result<(), Failure> {
+        let drained = self.drain().await;
+        if let Some(owner) = self.owner.lock().unwrap().take() {
+            owner();
+        }
+        drained
+    }
+
+'''
+s=s.replace(old,new)
+# remove per-activation fold listener
+old='''                let weak = Arc::downgrade(&activation);
+                child.on(
+                    AgentEvent::SessionEvent,
+                    Arc::new(move |event| {
+                        if let (Some(activation), Some(event)) = (weak.upgrade(), event) {
+                            if let Some(state) = activation.local_state() {
+                                fold_local_result(&mut state.lock().unwrap(), event);
+                            }
+                        }
+                    }),
+                )?;
+                observe_local_failure'''
+rep(old,'''                observe_local_failure''')
+open(p,'w').write(s)
+EOF
+sed -n 18,30p manager.rs
+===== 21:39:13
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='manager.rs'; s=open(p).read()
+def rep(old,new,count=1):
+    global s
+    assert old in s, old[:90]
+    s=s.replace(old,new,count)
+rep('''    Observation, OwnedChild, ResumeChild, SubagentHost, ToolRestriction,
+};''','''    Observation, OwnedChild, OwnerListeners, OwnerScope, ResumeChild, SubagentHost, ToolRestriction,
+};''')
+rep('''                if !failed && agent.inbox_pending() > 0 {''','''                if !failed && pending_input(&agent) {''')
+rep('''        if !failed && activation.agent().is_some_and(|agent| agent.inbox_pending() > 0) {''','''        if !failed && activation.agent().is_some_and(|agent| pending_input(&agent)) {''')
+rep('''            && child.as_ref().is_some_and(|child| child.inbox_pending() > 0)''','''            && child.as_ref().is_some_and(pending_input)''')
+rep('''                                attach_structured_runtime(&scope, schema, Arc::new(move || gate.inbox_pending() == 0))?;''','''                                attach_structured_runtime(&scope, schema, Arc::new(move || gate.inbox_pending().map(|pending| pending == 0)))?;''')
+rep('''        let Some(selection) = agent.model_current() else { return Ok(()) };''','''        let Some(selection) = agent.model_current()? else { return Ok(()) };''')
+rep('''fn content_has_image(''','''/// Whether accepted input is still queued. An unknown inbox counts as
+/// pending, so nothing settles or completes on invented state.
+fn pending_input(agent: &AgentRc) -> bool {
+    agent.inbox_pending().map_or(true, |pending| pending > 0)
+}
+
+fn content_has_image(''')
+open(p,'w').write(s)
+EOF
+sed -n 625,650p manager.rs
+===== 21:39:17
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && sed -n 612,624p manager.rs; python3 - <<'EOF'
+p='manager.rs'; s=open(p).read()
+def rep(old,new,count=1):
+    global s
+    assert old in s, old[:90]
+    s=s.replace(old,new,count)
+rep('''        let parent_options = parent.options();''','''        let parent_options = parent.options()?;''')
+rep('''super::child_agent::parent_agent_options_for_delegation(&parent_options, parent.model_current().as_ref());''','''super::child_agent::parent_agent_options_for_delegation(&parent_options, parent.model_current()?.as_ref());''')
+rep('''        let facts = parent.policy_facts();''','''        let facts = parent.policy_facts()?;''')
+open(p,'w').write(s)
+EOF
+grep -n "parent_preset\|composed preset\|None, // preset\|preset: None" manager.rs | head
+===== 21:39:30
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+import re
+for p,pairs in {
+ 'structured.rs':[('''    can_complete: Arc<dyn Fn() -> bool + Send + Sync>,''','''    can_complete: Arc<dyn Fn() -> Result<bool, Failure> + Send + Sync>,'''),
+   ('''            let violations = validate(&execute_schema, &args, "");''','''            let violations = validate(&execute_schema, &args, "value");'''),
+   ('''            if !can_complete() {''','''            if !can_complete()? {''')],
+ 'tool_list_models.rs':[('''            let parent = parent_agent_options_for_delegation(&agent.options(), agent.model_current().as_ref());''','''            let parent = parent_agent_options_for_delegation(&agent.options()?, agent.model_current()?.as_ref());''')],
+ 'tool_subagent.rs':[('''        let parent_options = parent_agent_options_for_delegation(&parent.options(), parent.model_current().as_ref());''','''        let parent_options = parent_agent_options_for_delegation(&parent.options()?, parent.model_current()?.as_ref());''')],
+}.items():
+    s=open(p).read()
+    for a,b in pairs:
+        assert a in s,(p,a[:60]); s=s.replace(a,b)
+    open(p,'w').write(s)
+EOF
+grep -n "fn validate" json_schema.rs | head -3; grep -n "validate(" structured.rs tool_*.rs | head
+===== 21:39:51
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='tool_subagent.rs'; s=open(p).read()
+a='''                Some(ConfiguredDepth::Value(value.as_u64().unwrap_or(0)))'''
+assert a in s
+s=s.replace(a,'''                // A safe integer, possibly spelled as a float (`2.0`).
+                Some(ConfiguredDepth::Value(value.as_f64().map_or(0, |depth| depth as u64)))''')
+open(p,'w').write(s)
+p='service.rs'; s=open(p).read()
+a='''        let max_active = self.config.max_active_subagents;
+        let manager = SubagentManager::new(self.host.clone(), Arc::new(move || max_active));
+        *self.manager.lock().unwrap() = Some(manager.clone());
+        manager
+    }'''
+assert a in s
+s=s.replace(a,'''        // `() => this.maxActiveSubagents`: read the current setting per use.
+        let runtime = Arc::downgrade(self);
+        let max_active = Arc::new(move || runtime.upgrade().map_or(0, |runtime| runtime.max_active_subagents()));
+        let manager = SubagentManager::new(self.host.clone(), max_active)?;
+        *self.manager.lock().unwrap() = Some(manager.clone());
+        Ok(manager)
+    }''')
+s=s.replace('''    pub fn bind_manager(self: &Arc<Self>) -> Arc<SubagentManager> {''','''    pub fn bind_manager(self: &Arc<Self>) -> Result<Arc<SubagentManager>, Failure> {''')
+open(p,'w').write(s)
+EOF
+sed -n 140,165p service.rs; grep -n "fn assert_subagent_max_depth" -A12 *.rs | head -16
+===== 21:39:58
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='providers.rs'; s=open(p).read()
+a='''        let manager = self.runtime.bind_manager();
+        let runtime = Arc::downgrade(&self.runtime);
+        ctx.effect(move || {
+            if let Some(runtime) = runtime.upgrade() {
+                runtime.unbind_manager(&manager);
+            }
+        })?;
+        Ok(())'''
+assert a in s
+s=s.replace(a,'''        let manager = self.runtime.bind_manager().map_err(|error| error.message())?;
+        // Effects unload in reverse: the binding forgets the manager first,
+        // then the manager drains and ends its owner scope (manager.ts).
+        let teardown = manager.clone();
+        let warn = ctx.clone();
+        ctx.effect_async(move || {
+            Box::pin(async move {
+                if let Err(error) = teardown.teardown().await {
+                    warn.warn(format!("subagents.manager() teardown failed: {}", error.message()));
+                }
+            })
+        })?;
+        let runtime = Arc::downgrade(&self.runtime);
+        ctx.effect(move || {
+            if let Some(runtime) = runtime.upgrade() {
+                runtime.unbind_manager(&manager);
+            }
+        })?;
+        Ok(())''')
+s=s.replace('''/// `ctx.inject(['agents'], …)`: the manager lives while `agents` does.
+struct ManagerBinding {''','''/// `ctx.inject(['agents'], …)`: the manager lives while `agents` does.
+pub(crate) struct ManagerBinding {''')
+s=s.replace('''struct ManagerBinding {
+    runtime: Arc<SubagentRuntime>,''','''struct ManagerBinding {
+    pub(crate) runtime: Arc<SubagentRuntime>,''')
+open(p,'w').write(s)
+EOF
+grep -n "ManagerBinding" providers.rs
+===== 21:40:32
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='error.rs'; s=open(p).read()
+s=s.replace('''    /// The caller's cancellation (`AbortError`).
+    Aborted,''','''    /// `AgentWaitError` with its `WAIT_*` code.
+    Wait { code: &'static str, message: String },
+    /// The caller's cancellation (`AbortError`).
+    Aborted,''')
+s=s.replace('''            Failure::Llm { message, .. } | Failure::Attachment { message, .. } => message.clone(),''','''            Failure::Llm { message, .. } | Failure::Attachment { message, .. } | Failure::Wait { message, .. } => {
+                message.clone()
+            }''')
+open(p,'w').write(s)
+
+p='tool_control.rs'; s=open(p).read()
+def rep(old,new):
+    global s
+    assert old in s, old[:90]
+    s=s.replace(old,new)
+rep('''/// The calling agent as the subagent host sees it.
+fn caller(host: &dyn SubagentHost, call: &ToolInvocation, tool: &str) -> Result<AgentRc, Failure> {
+    host.agent(&call.agent.id()).ok_or_else(|| {
+        Failure::ToolContextUnavailable(format!("{tool} requires a calling agent (exec.agent was undefined)"))
+    })
+}
+
+fn string_arg(call: &ToolInvocation, name: &str) -> String {
+    call.arguments[name].as_str().unwrap_or_default().to_owned()
+}''','''/// The invocation's own calling agent (`exec.agent`): never re-resolved by
+/// id, so a replaced agent cannot act as the live one.
+fn caller(host: &dyn SubagentHost, call: &ToolInvocation) -> AgentRc {
+    host.caller(&call.agent)
+}
+
+/// A required string argument; anything else is a `ToolArgsError`.
+fn string_arg(call: &ToolInvocation, name: &str) -> Result<String, Failure> {
+    match call.arguments.get(name) {
+        Some(Value::String(text)) => Ok(text.clone()),
+        Some(_) => Err(Failure::ToolArgs(vec![format!("{name} must be a string")])),
+        None => Err(Failure::ToolArgs(vec![format!("{name} is required")])),
+    }
+}''')
+rep('''            let agent = string_arg(&call, "agent");
+            let result: Result<String, Failure> = async {
+                let sender = caller(host.as_ref(), &call, "send_message")?;
+                let message = vec![json!({ "type": "text", "text": string_arg(&call, "message") })];''','''            let agent = call.arguments["agent"].as_str().unwrap_or_default().to_owned();
+            let result: Result<String, Failure> = async {
+                let agent = string_arg(&call, "agent")?;
+                let message = vec![json!({ "type": "text", "text": string_arg(&call, "message")? })];
+                let sender = caller(host.as_ref(), &call);''')
+rep('''                let parent = caller(host.as_ref(), &call, "list_agents")?;''','''                let parent = caller(host.as_ref(), &call);''')
+rep('''        let Some(agent) = &context.agent else { return Ok(String::new()) };
+        // Without a live agent, rootOf fails UNAUTHORIZED: the root is unavailable.
+        let Some(agent) = host.agent(&agent.id()) else { return Ok(root_unavailable(&agent.id())) };
+        identity_text(&runtime, &agent, false).map_err(|error| error.message())''','''        let Some(agent) = &context.agent else { return Ok(String::new()) };
+        // A replaced or disposed agent fails rootOf UNAUTHORIZED: the root is unavailable.
+        identity_text(&runtime, &host.caller(agent), false).map_err(|error| error.message())''')
+rep('''fn wait_error(message: &str, _code: &str) -> Failure {
+    Failure::Other(message.to_owned())
+}''','''fn wait_error(message: &str, code: &'static str) -> Failure {
+    Failure::Wait { code, message: message.to_owned() }
+}''')
+open(p,'w').write(s)
+EOF
+sed -n 82,108p tool_control.rs
+===== 21:40:37
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='tool_control.rs'; s=open(p).read()
+a='''            let agent = string_arg(&call, "agent");
+            let result: Result<(), Failure> = async {
+                let caller = caller(host.as_ref(), &call, "interrupt_agent")?;'''
+assert a in s
+s=s.replace(a,'''            let agent = call.arguments["agent"].as_str().unwrap_or_default().to_owned();
+            let result: Result<(), Failure> = async {
+                let agent = string_arg(&call, "agent")?;
+                let caller = caller(host.as_ref(), &call);''')
+open(p,'w').write(s)
+EOF
+grep -n "async move {" tool_control.rs | head
+===== 21:41:04
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='tool_control.rs'; s=open(p).read()
+start=s.index('''/// Per agent: the root call that last reported, and the ids it reported.''')
+end=s.index('''impl ToolHandler for WaitAgent {''')
+new='''/// Per exact agent (`WeakMap<Agent, …>`): the root call that last
+/// reported, and the ids it reported.
+type Reported = std::sync::Mutex<
+    std::collections::HashMap<usize, (std::sync::Weak<dyn super::interim_host::HostAgent>, String, std::collections::BTreeSet<String>)>,
+>;
+
+/// `wait_agent`: wait for new next-step input, a timeout, or cancellation.
+pub struct WaitAgent {
+    pub host: Arc<dyn SubagentHost>,
+    /// The plugin's lifetime (`subagent-control.waits()`); true once unloaded.
+    pub lifetime: crate::plugin_host::registries::Signal,
+    pub reported: Arc<Reported>,
+}
+
+/// Removes a wait's listeners however the wait ends.
+struct WaitListeners(Vec<super::interim_host::Subscription>);
+
+impl Drop for WaitListeners {
+    fn drop(&mut self) {
+        for subscription in self.0.drain(..) {
+            subscription.dispose();
+        }
+    }
+}
+
+impl WaitAgent {
+    pub fn new(host: Arc<dyn SubagentHost>, lifetime: crate::plugin_host::registries::Signal) -> Self {
+        Self { host, lifetime, reported: Arc::default() }
+    }
+
+    /// `execute(args, exec)` for `agent` (`exec.agent`) under the top-level
+    /// call `root_call_id` (`exec.rootCallId`).
+    pub async fn wait(
+        &self,
+        agent: Option<AgentRc>,
+        root_call_id: &str,
+        arguments: &Value,
+        signal: crate::plugin_host::registries::Signal,
+    ) -> Result<Value, Failure> {
+        let timeout_ms = match arguments.get("timeout_ms") {
+            None | Some(Value::Null) => Some(30_000.0),
+            Some(value) => value.as_f64(),
+        };
+        let valid = timeout_ms
+            .filter(|ms| super::depth::is_safe_integer(*ms) && (10_000.0..=3_600_000.0).contains(ms));
+        let Some(timeout_ms) = valid else {
+            return Err(wait_error("timeout_ms must be an integer from 10000 through 3600000", WAIT_INVALID_TIMEOUT));
+        };
+        let agent = agent.ok_or_else(|| wait_error("wait_agent requires a calling agent", WAIT_UNAVAILABLE))?;
+        if *self.lifetime.borrow() {
+            return Err(wait_error("wait_agent ended because its plugin was unloaded", WAIT_UNAVAILABLE));
+        }
+        if !self.host.agent(&agent.id()).is_some_and(|live| super::interim_host::same_agent(&live, &agent)) {
+            return Err(wait_error("wait_agent requires the exact live calling agent", WAIT_UNAVAILABLE));
+        }
+        let key = super::interim_host::agent_key(&agent);
+        let seen = {
+            let mut reported = self.reported.lock().unwrap();
+            reported.retain(|_, (weak, _, _)| weak.strong_count() > 0);
+            reported
+                .get(&key)
+                .filter(|(weak, root, _)| {
+                    *root == root_call_id
+                        && weak.upgrade().is_some_and(|held| super::interim_host::same_agent(&held, &agent))
+                })
+                .map(|(_, _, ids)| ids.clone())
+        };
+        let (wake, mut woken) = tokio::sync::watch::channel(0u64);
+        let (gone, mut disposed) = tokio::sync::watch::channel(false);
+        // Subscribe before reading pending input so an arrival cannot fall between them.
+        let mut listeners = WaitListeners(Vec::new());
+        listeners.0.push(agent.on(
+            super::interim_host::AgentEvent::InboxInserted,
+            Arc::new(move |_| {
+                wake.send_modify(|count| *count += 1);
+            }),
+        )?);
+        listeners.0.push(agent.on(
+            super::interim_host::AgentEvent::Disposed,
+            Arc::new(move |_| {
+                gone.send_replace(true);
+            }),
+        )?);
+        let mut signal = signal;
+        let mut lifetime = self.lifetime.clone();
+        let deadline = tokio::time::sleep(std::time::Duration::from_millis(timeout_ms as u64));
+        tokio::pin!(deadline);
+        let outcome = loop {
+            if *signal.borrow() {
+                break Err(Failure::Aborted);
+            }
+            let pending = match agent.next_step_ids() {
+                Ok(pending) => pending,
+                Err(error) => break Err(error),
+            };
+            if pending.iter().any(|id| !seen.as_ref().is_some_and(|seen| seen.contains(id))) {
+                self.reported.lock().unwrap().insert(
+                    key,
+                    (Arc::downgrade(&agent), root_call_id.to_owned(), pending.into_iter().collect()),
+                );
+                break Ok(json!({ "timedOut": false }));
+            }
+            tokio::select! {
+                _ = woken.changed() => {}
+                _ = disposed.wait_for(|gone| *gone) => {
+                    break Err(wait_error("wait_agent ended because the calling agent was disposed", WAIT_UNAVAILABLE));
+                }
+                _ = signal.wait_for(|aborted| *aborted) => break Err(Failure::Aborted),
+                _ = lifetime.wait_for(|unloaded| *unloaded) => {
+                    break Err(wait_error("wait_agent ended because its plugin was unloaded", WAIT_UNAVAILABLE));
+                }
+                () = &mut deadline => break Ok(json!({ "timedOut": true })),
+            }
+        };
+        drop(listeners);
+        outcome
+    }
+}
+
+/// The refusal while invocations carry no `rootCallId` (spine ask 44):
+/// guessing it from the call id would repeat reports inside one root call.
+pub const WAIT_ROOT_CALL_UNAVAILABLE: &str =
+    "wait_agent requires the tool call's root call id, which this host does not provide yet (spine ask 44)";
+
+'''
+s=s[:start]+new+s[end:]
+a=s[s.index('''impl ToolHandler for WaitAgent {'''):]
+old_exec=a[:a.index('\n}\n')+3]
+new_exec='''impl ToolHandler for WaitAgent {
+    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+        // `exec.rootCallId` is not part of the invocation yet (spine ask 44).
+        let aborted = *call.signal.borrow();
+        Box::pin(async move { tool_failure(&wait_error(WAIT_ROOT_CALL_UNAVAILABLE, WAIT_UNAVAILABLE), aborted) })
+    }
+}
+'''
+s=s.replace(old_exec,new_exec)
+s=s.replace('''//! `wait_agent` reads the caller's next-step inbox ids through
+//! `HostAgent::next_step_ids` and keys its report on the call id; the ids
+//! and the root call id are spine ask 44.''','''//! `wait_agent` reads the caller's next-step inbox ids through
+//! `HostAgent::next_step_ids` and keys its report on the root call id; the
+//! tool handler refuses until invocations carry that id (spine ask 44).''')
+open(p,'w').write(s)
+EOF
+grep -n "WaitAgent\b" tool_control.rs | head
+===== 21:41:08
+cd /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent && python3 - <<'EOF'
+p='tool_subagent.rs'; s=open(p).read()
+a='''        let parent = self.host.agent(&call.agent.id()).ok_or_else(|| {
+            Failure::ToolContextUnavailable("subagent tool requires a calling agent (exec.agent was undefined)".into())
+        })?;'''
+assert a in s
+s=s.replace(a,'''        // The invocation's own agent, never re-resolved by id.
+        let parent = self.host.caller(&call.agent);''')
+open(p,'w').write(s)
+EOF
+echo ok

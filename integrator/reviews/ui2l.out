@@ -1,0 +1,119 @@
+[codex] Starting Codex task thread.
+[codex] Thread ready (01a267c2-0f07-78b3-a680-c23b3a004e8f).
+[codex] Turn started (01a267c2-169d-7023-b343-43dabc442464).
+[codex] Assistant message captured: I’ll use the desktop review skill to trace each prior finding through the current Svelte host...
+[codex] Running command: /bin/zsh -lc 'cat /Users/potatoclone/.codex/plugins/cache/openai-bundled/codex-app-tools/26.1...
+[codex] Command completed: /bin/zsh -lc 'cat /Users/potatoclone/.codex/plugins/cache/openai-bundled/codex-app-tools/26.1... (exit 0)
+[codex] Running command: /bin/zsh -lc "ls app/src/composer; ls /Volumes/Backup/dsh-rust-port-checks/ui2-core; rg --fil...
+[codex] Running command: /bin/zsh -lc "cat /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/ui2k.out; rg -n -i ...
+[codex] Command completed: /bin/zsh -lc "cat /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/ui2k.out; rg -n -i ... (exit 0)
+[codex] Command completed: /bin/zsh -lc "ls app/src/composer; ls /Volumes/Backup/dsh-rust-port-checks/ui2-core; rg --fil... (exit 0)
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/composer/SessionComposer.svelte'
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/composer/SessionComposer.svelte' (exit 0)
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/composer/conversation-session.js'
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/composer/conversation-service.js; nl -ba app/src/composer/draft-...
+[codex] Running command: /bin/zsh -lc 'nl -ba app/src/composer/decorations.js; nl -ba app/src/composer/plugin.js'
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/composer/conversation-session.js' (exit 0)
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/composer/conversation-service.js; nl -ba app/src/composer/draft-... (exit 0)
+[codex] Command completed: /bin/zsh -lc 'nl -ba app/src/composer/decorations.js; nl -ba app/src/composer/plugin.js' (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/composer/conversation-session.js | sed -n '195,420p;500,645p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/composer/conversation-session.js | sed -n '195,420p;500,645p'" (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/composer/conversation-session.js | sed -n '1,143p;418,502p' nl -...
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/composer/conversation-session.js | sed -n '1,143p;418,502p' nl -... (exit 0)
+[codex] Running command: /bin/zsh -lc 'd=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conv...
+[codex] Command completed: /bin/zsh -lc 'd=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conv... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'scope|slash|filePicker|file.|controller|text.node|Factory|sharedFor|publ...
+[codex] Command failed: /bin/zsh -lc "rg -n 'scope|slash|filePicker|file.|controller|text.node|Factory|sharedFor|publ... (exit 1)
+[codex] Running command: /bin/zsh -lc 'cat -n tools/ui-test/experimental/ui2-core-claims.test.js cat -n tools/ui-test/...
+[codex] Command completed: /bin/zsh -lc 'cat -n tools/ui-test/experimental/ui2-core-claims.test.js cat -n tools/ui-test/... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/SessionTranscript.svelte | sed -n '75,153p;1059,1194p' nl -ba ap...
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/SessionTranscript.svelte | sed -n '75,153p;1059,1194p' nl -ba ap... (exit 0)
+[codex] Running command: /bin/zsh -lc "d=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client rg -n '...
+[codex] Command completed: /bin/zsh -lc "d=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client rg -n '... (exit 0)
+[codex] Running command: /bin/zsh -lc "d=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client sed -n ...
+[codex] Command completed: /bin/zsh -lc "d=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client sed -n ... (exit 0)
+[codex] Running command: /bin/zsh -lc 'd=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client nl -ba ...
+[codex] Command completed: /bin/zsh -lc 'd=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client nl -ba ... (exit 0)
+[codex] Running command: /bin/zsh -lc "node --input-type=module -e \"import {createConversationSession} from './app/sr...
+[codex] Command completed: /bin/zsh -lc "node --input-type=module -e \"import {createConversationSession} from './app/sr... (exit 0)
+[codex] Running command: /bin/zsh -lc "node --input-type=module -e 'import {createConversationSession,setInputTriggerR...
+[codex] Command completed: /bin/zsh -lc "node --input-type=module -e 'import {createConversationSession,setInputTriggerR... (exit 0)
+[codex] Assistant message captured: The ordinary picked-command path dispatches the claim without sending a prompt. I reproduced ...
+[codex] Running command: /bin/zsh -lc "rg -n -C 3 'adjudicate\\(|actx.bail|\\.bail\\(|insert-reference' app/src/input-...
+[codex] Command completed: /bin/zsh -lc "rg -n -C 3 'adjudicate\\(|actx.bail|\\.bail\\(|insert-reference' app/src/input-... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/SessionTranscript.svelte | sed -n '938,977p;419,458p;1155,1169p'...
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/SessionTranscript.svelte | sed -n '938,977p;419,458p;1155,1169p'... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/composer/plugin.js | sed -n '181,204p' d=/Volumes/Backup/dsh-rus...
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/composer/plugin.js | sed -n '181,204p' d=/Volumes/Backup/dsh-rus... (exit 0)
+[codex] Running command: /bin/zsh -lc "head -100 /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client...
+[codex] Command completed: /bin/zsh -lc "head -100 /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n -C 4 'matchEnter|consume-token' app/src/{commands,goal,reference} |head -...
+[codex] Command completed: /bin/zsh -lc "rg -n -C 4 'matchEnter|consume-token' app/src/{commands,goal,reference} |head -... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'OpenedSession|\\.retain\\(' app/src/WorkspaceSessions.svelte nl -ba app/...
+[codex] Command completed: /bin/zsh -lc "rg -n 'OpenedSession|\\.retain\\(' app/src/WorkspaceSessions.svelte nl -ba app/... (exit 0)
+[codex] Running command: /bin/zsh -lc "node --disable-warning=ExperimentalWarning --input-type=module -e 'Object.defin...
+[codex] Command completed: /bin/zsh -lc "node --disable-warning=ExperimentalWarning --input-type=module -e 'Object.defin... (exit 0)
+[codex] Running command: /bin/zsh -lc "node --input-type=module -e 'Object.defineProperty(globalThis,\"localStorage\",...
+[codex] Command completed: /bin/zsh -lc "node --input-type=module -e 'Object.defineProperty(globalThis,\"localStorage\",... (exit 0)
+[codex] Running command: /bin/zsh -lc 'nl -ba tools/ui-test/vitest.config.mjs |head -100 d=/Volumes/Backup/dsh-rust-po...
+[codex] Command completed: /bin/zsh -lc 'nl -ba tools/ui-test/vitest.config.mjs |head -100 d=/Volumes/Backup/dsh-rust-po... (exit 0)
+[codex] Running command: /bin/zsh -lc 'd=/Volumes/Backup/dsh-rust-port-checks/ui2-core for f in conversation-session.j...
+[codex] Command completed: /bin/zsh -lc 'd=/Volumes/Backup/dsh-rust-port-checks/ui2-core for f in conversation-session.j... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba app/src/composer/ConversationHost.svelte |head -100 rg -n 'retain\\(|bin...
+[codex] Command completed: /bin/zsh -lc "nl -ba app/src/composer/ConversationHost.svelte |head -100 rg -n 'retain\\(|bin... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'onSpace\\(|triggerBeginCommand|draftRev' app/src/input-trigger/controlle...
+[codex] Command completed: /bin/zsh -lc "rg -n 'onSpace\\(|triggerBeginCommand|draftRev' app/src/input-trigger/controlle... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'occurrences|draftRev|\\.claim' app/src/goal |head -50 rg -n 'interface R...
+[codex] Command completed: /bin/zsh -lc "rg -n 'occurrences|draftRev|\\.claim' app/src/goal |head -50 rg -n 'interface R... (exit 0)
+[codex] Running command: /bin/zsh -lc 'd=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client nl -ba ...
+[codex] Command completed: /bin/zsh -lc 'd=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client nl -ba ... (exit 0)
+[codex] Assistant message captured: **Hold integration.** A picked command with text arguments dispatches its claim once and send...
+[codex] Turn completion inferred after the main thread finished and subagent work drained.
+**Hold integration.** A picked command with text arguments dispatches its claim once and sends no prompt. Escape keeps the claim, and deleting the command token releases it. The remaining blockers concern which command or reference survives an edit, what gets sent with it, and whether it can still execute after teardown.
+
+### Prior findings
+
+| Finding | Status | Current evidence |
+|---|---|---|
+| ui2k · BLOCKER · Delayed insertion overwrites a remounted editor | **FIXED** | Replacements advance the revision on the shared draft. An insertion carrying the retired editor’s revision is refused. [conversation-session.js:327](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:327) · [regression:350](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-registration.test.js:350) |
+| ui2k · SHOULD-FIX · Facade subscribers miss replacement updates | **FIXED** | Publication changes move the existing subscription to the new state source and notify the listener. [conversation-service.js:55](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-service.js:55) |
+| ui2k · SHOULD-FIX · Informational notices are invisible | **FIXED** | The composer renders the notice text with `role="status"`. [SessionComposer.svelte:236](/Volumes/Backup/dsh-rust-port/app/src/composer/SessionComposer.svelte:236) |
+| ui2k · SHOULD-FIX · Extra modifiers or repeat steer the queue | **FIXED** | Both guards run before `steerQueue`. The regression also checks that ordinary accelerated Enter still steers. [SessionComposer.svelte:175](/Volumes/Backup/dsh-rust-port/app/src/composer/SessionComposer.svelte:175) · [regression:379](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-drafts.test.js:379) |
+| ui2k · SHOULD-FIX · Closed draft loses its attachment-unload warning | **FIXED** | `pagehide` enumerates retained pool entries, including unpublished drafts. [conversation-session.js:58](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:58) · [draft-pool.js:63](/Volumes/Backup/dsh-rust-port/app/src/composer/draft-pool.js:63) |
+| ui2k · SHOULD-FIX · Unrelated append erases an inspection page failure | **FIXED** | The failed page is recorded against the requesting focus object, and the dialog still reads it after a trajectory refresh. [SessionTranscript.svelte:450](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:450) · [dialog:1210](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:1210) |
+| ui2k · SHOULD-FIX · Vitest checkout paths on Windows | **PARTLY** | The main resolver normalizes separators. UI2 tests still import a fixed sibling checkout, and the new replay hard-codes `/Volumes/Backup` for its dependencies and product root. [vitest.config.mjs:18](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/vitest.config.mjs:18) · [registration test:40](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-registration.test.js:40) · [replay.config.mts:11](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core/replay.config.mts:11) |
+| w4misc · BLOCKER · `@` pick closes without inserting | **FIXED** for the reported pick | The scoped listener applies the reference and records its occurrence. The product-host test selects a file and inspects the resulting draft. Subsequent edits have a separate blocker below. [plugin.js:114](/Volumes/Backup/dsh-rust-port/app/src/composer/plugin.js:114) · [conversation-session.js:503](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:503) · [host test:151](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-claims.test.js:151) |
+| w4misc · BLOCKER · Transcript bypasses user-text renderers | **FIXED** | Durable rows and pending echoes invoke the production Factory. Durable rows pass the confirmed session labels and skill names, and the Factory dispatches each parsed node by key. [SessionTranscript.svelte:1135](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:1135) · [echo:1161](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:1161) · [UserText.svelte:28](/Volumes/Backup/dsh-rust-port/app/src/composer/user-text/UserText.svelte:28) |
+| w4misc · BLOCKER · Draft skill token click cannot open its preview | **FIXED** | A primary click at a collapsed caret scans the live lexicon and routes `/name` to its owner. The skill source implements that owner callback. [SessionComposer.svelte:201](/Volumes/Backup/dsh-rust-port/app/src/composer/SessionComposer.svelte:201) · [conversation-session.js:766](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:766) · [skill/index.js:177](/Volumes/Backup/dsh-rust-port/app/src/skill/index.js:177) |
+
+### Integration blockers
+
+1. **BLOCKER · Reference serialization can erase newly typed text.** With a reference codec paused, the public phase was `plain` and the draft accepted another edit. Resolving the codec sent the earlier snapshot and cleared the newer text. `publishMachine()` omits the machine’s `sending` phase until the draft-pool transport starts. The pin exposes `sending` from Enter through settlement and uses the attachments captured at Enter. [conversation-session.js:582](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:582) · [send:675](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:675) · [pinned facade.ts:842](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/input/facade.ts:842)
+
+2. **BLOCKER · A missing reference controller wedges subsequent sends.** Sending an existing reference after removing the controller threw synchronously inside `occurrences.map()`, before `Promise.all` installed its rejection handler. Replacing the draft with plain `hello` and submitting again produced no prompt. The machine was still `sending`. The pin settles serialization failures and preserves an editable draft. [conversation-session.js:683](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:683) · [pinned facade.ts:832](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/input/facade.ts:832)
+
+3. **BLOCKER · An attachment-accepting command executes without its attachments.** My probe submitted a picked command with one ready file. The handler received `[]`, no prompt was sent, and the file remained attached after success, available to the next submission. The pin serializes the captured attachment IDs and releases them only on success. [conversation-session.js:656](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:656) · [pinned facade.ts:919](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/input/facade.ts:919)
+
+4. **BLOCKER · A pending command can execute after its session is disposed.** I paused Enter adjudication, unpublished the session, disposed its draft pool, then resolved adjudication with a claim. Its handler ran. The port checks only `attempt.signal.aborted`, and draft disposal never releases the machine. The pin disposes the shell with the binding and dispatches `release`, aborting the outstanding attempt. [conversation-session.js:578](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:578) · [draft-pool.js:336](/Volumes/Backup/dsh-rust-port/app/src/composer/draft-pool.js:336) · [pinned hub.ts:219](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/input/hub.ts:219) · [pinned facade.ts:705](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/input/facade.ts:705)
+
+5. **BLOCKER · Editing repeated text can silently change the reference sent.** With two occurrences displayed as `@r @r ` and carrying different refs, deleting the first `@r ` left the first ref attached to the surviving text. The textarea supplies only the final string, so the longest-common-prefix calculation interprets the edit as deleting the second occurrence. The next send serializes the wrong target. The pin tracks occurrence identity on the editor node. [SessionComposer.svelte:208](/Volumes/Backup/dsh-rust-port/app/src/composer/SessionComposer.svelte:208) · [draft-pool.js:37](/Volumes/Backup/dsh-rust-port/app/src/composer/draft-pool.js:37) · [pinned projection.ts:219](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/input/editor/projection.ts:219)
+
+6. **BLOCKER · A handled bare command can remain ready to execute again.** A bare host command that awaits directory readiness consumes its token while the draft is `adjudicating`. `triggerConsumeToken()` returns `true` even though `setText('')` refuses the write. I reproduced a successful consumption response with `/foo` still in the editor. A second Enter can repeat the detached action. [commands/service.js:296](/Volumes/Backup/dsh-rust-port/app/src/commands/service.js:296) · [consume:322](/Volumes/Backup/dsh-rust-port/app/src/commands/service.js:322) · [conversation-session.js:471](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:471) · [draft-pool.js:285](/Volumes/Backup/dsh-rust-port/app/src/composer/draft-pool.js:285)
+
+### Other parity findings
+
+- **SHOULD-FIX · Failed Enter-time adjudication leaves a spurious claim.** A typed `/run x` whose handler refused ended in `claimed`. The port publishes the transient claim on the draft and then treats its matching text prefix as proof of a leading command chip. The pin explicitly tests that this case returns to `plain`. A failed *picked* command should retain its claim. [conversation-session.js:584](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:584) · [settlement:660](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:660) · [pinned rollback test:342](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/tests/submit-machine.client.spec.ts:342)
+- **SHOULD-FIX · Moving a draft between sessions strips its command and references.** `moveDraft` copies only `value.text` and checks only `value.sending`. A picked reference loses its serializer, and a draft can be copied while its command is executing. The pin moves the semantic draft and admits only `plain` or `claimed` sources. Reload restoration is also absent because `persistDraft()` is empty. [plugin.js:192](/Volumes/Backup/dsh-rust-port/app/src/composer/plugin.js:192) · [conversation-session.js:475](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:475) · [pinned apply.ts:374](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/apply.ts:374)
+- **SHOULD-FIX · Public input readers receive incompatible occurrence data.** The facade exposes `{start,end,text}` and omits the pinned `occurrenceId`, `offset`, `length`, and `clipboardText`. Its snapshot comparison also ignores occurrence changes when displayed text, phase, attachments, and queue stay equal. [conversation-session.js:341](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:341) · [comparison:351](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:351) · [pinned projection.ts:219](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/input/editor/projection.ts:219)
+- **SHOULD-FIX · The claimed phase has inconsistent facade permissions.** Quote insertion accepts a claimed draft, allowing transcript text to become command arguments. Draft initialization rejects that same phase, including an explicit replacement. The pin permits quotes only in `plain` and permits initialization until the machine freezes. [conversation-session.js:408](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-session.js:408) · [conversation-service.js:112](/Volumes/Backup/dsh-rust-port/app/src/composer/conversation-service.js:112) · [pinned facade.ts:289](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/input/facade.ts:289) · [initialization:374](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/input/facade.ts:374)
+- **SHOULD-FIX · IME confirmation can submit the draft.** The key handler relies on `event.isComposing` alone. The pin also recognizes key code 229 and the short interval after `compositionend`, when Safari can deliver the closing Enter. The missing guard can turn a candidate pick into a send or command execution. [SessionComposer.svelte:145](/Volumes/Backup/dsh-rust-port/app/src/composer/SessionComposer.svelte:145) · [pinned keymap.ts:56](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/input/editor/keymap.ts:56)
+- **SHOULD-FIX · A visible tool node can have no transcript row.** The keyed seat works when an assistant block names the call. A history window beginning with `tool/call` can independently project a visible tool node, but the transcript skips that event and never requests the seat. This also occurs without any turn folding. The new host test supplies both the assistant block and the call. [SessionTranscript.svelte:964](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:964) · [seat:1082](/Volumes/Backup/dsh-rust-port/app/src/SessionTranscript.svelte:1082) · [pinned tool.ts:325](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-chat/src/client/conversation-nodes/tool.ts:325) · [host fixture:520](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-registration.test.js:520)
+
+### What the tests establish
+
+**SHOULD-FIX · The new host tests do not compare the composer transaction with the pinned facade.** Some suites genuinely mount original React components. The 48-case replay also runs the original spec against the ported machine and reference scanner. That spec supplies machine events directly. The new claims suite mounts the product composer and checks hand-written expectations. This explains how the original rollback test and the host’s incorrect `claimed` result can coexist. The mutation score measures sensitivity to the selected changes and does not establish facade parity. [original InputBar import:12](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-input-bar.test.js:12) · [replay redirects:19](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core/replay.config.mts:19) · [pinned spec:42](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/tests/submit-machine.client.spec.ts:42) · [product-host test:72](/Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/ui2-core-claims.test.js:72)
+
+I compared the current sources with pin `841f76d`, inspected the test wiring, and ran read-only in-memory probes. The Vitest totals and mutation count are the worker’s reported results. Windows and browser-level IME behavior were reviewed from source.
+
+integrate after blockers
+EXIT 0

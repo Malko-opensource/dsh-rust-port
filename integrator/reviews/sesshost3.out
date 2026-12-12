@@ -1,0 +1,60 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the session-controller host against the sesshost2 findings and the pinned original, read-only, and mark each prior blocker and should-fix as fixed, partly fixed, or still open.
+
+The prior review left observeProjections, spine listeners, late agent summaries, the identity unit, and the JSONL revision open. I’ll check those claims against the current crate and the pinned original.
+
+The open items sit in observe, agent signals, and the JSONL revision. I’ll read those paths next to the original controllers.
+
+The bound `observeProjections` path now folds and subscribes under the writer lock, so an append is either in the cursor or in the subscription. Two earlier blockers are still open, and a few of the claimed fixes only hold on one path.
+
+### Previous blockers
+
+| # | Verdict | Where it stands |
+|---|---|---|
+| 1 Windows search compile | **FIXED** | Unix mode bits stay cfg-gated; exclusive create is on every target. `session_query/mod.rs:534`, `session_query/mod.rs:542` |
+| 2 Chunk vs later event reorder | **FIXED** | `Created` still carries the log captured at bind. Follow consumes that seed. `sqlite_sessions/live.rs:147`, `follow.rs:161` |
+| 3 Bind before the creation signal | **FIXED** | Seed is read before the writer is shared. Insert and `Created` share one lock. `sqlite_sessions/live.rs:145`, `sqlite_sessions/live.rs:158` |
+| 4 Queued facts lost on dispose or rebind | **PARTLY** | `Published` and `Created` still carry their events. `AgentCreated` now carries an `AgentSession` taken at the signal, and the forwarder summarizes that (`events.rs:41`, `live_agents.rs:558`). `AgentDisposed` is published only after `dispose` has removed the writer, so the capture is `None` and `api-session/added` is not emitted (`live_agents.rs:585`, `agent_loop.rs:760`). The original emits `agent/disposed` while the session is still registered (`agent-loop/src/index.ts:538`), then detaches the session. |
+| 5 `Subscription::next` drops a queued signal | **FIXED** | Empty and closed are still one locked queue. `session_events.rs:156` |
+| 6 Cold history cut | **FIXED** | A closing writer is not treated as a fresher owner, and a writer that attaches during the cold read is retried. `mod.rs:157`, `mod.rs:180` |
+| 7 Subagent identity unit | **PARTLY** | `identity` still returns `Missing` when the registry has no `subagent` unit (`subagent.rs:27`), and that is still `subagent/catalog-diagnostic` / `unsupported` (`history.rs:126`). `with_identity_unit` exists (`session_host_binding.rs:52`) but `plugins/subagent/mod.rs` does not declare that module, and the profile that would ship still builds `ProjectionRegistry::configured` with no identity unit (`patches/edited/runtime_src_desktop_profile.rs:498`). The registration is only `patches/runtime_src_desktop_profile.rs.identity-unit.patch:16`. |
+| 8 Assistant opening and spine producer | **PARTLY** | `attach_spine` adopts `sessionPersistence.live`, sets the hub, and registers the five listeners (`agent_events.rs:100`). Tests call it (`live_tests.rs:495`). Desktop `session_host` still only uses `with_signals` (`patches/edited/desktop/src/backend.rs:185`) and never calls `attach_spine`. `providers.rs:85` still builds `SpineHost::new`. Desktop agents go through `LiveAgents`; a subagent child still has no session-host listeners. |
+| 9 Search corpus / generation | **PARTLY** | SQLite head and pending-create revisions are unchanged (`sqlite_sessions.rs:402`). JSONL now has a stat token on Unix (`session_files.rs:548`). The older-format corpus digest is only the readable artifacts (`session_files.rs:584`), not every generation path including an unreadable header or `missing` (`session-persistence-jsonl/src/index.ts:1260`). |
+| 10 Controller methods without a controller | **FIXED** | Routes are still built only when `session_controller()` and the store both succeed. `patches/edited/desktop/src/backend.rs:198` |
+| 11 `session/observeProjections` loss window | **FIXED** | For a live writer, subscribe and `cursor_snapshot` run inside `writer.observe`, which holds `live_log` for the whole closure (`control.rs:118`). `append` / `publish` publish `Published` under that same lock (`sqlite_sessions/buffer.rs:319`, `sqlite_sessions/buffer.rs:670`). An append is either already in the folded cursor or queued after subscribe. `drive` still skips `seq <= cursor` (`control.rs:183`). |
+| 12 Observe error codes | **NOT FIXED** | `session_query_service` can adapt the host observer (`session_host_binding.rs:45`), and that file is not a module. `providers.rs:85` still uses `SpineHost::new`. `observe_session` with no provider is `code: None` (`interim_host.rs:561`), so `list_children` still reports `"unavailable"` for a corrupt log (`list_children.rs:139`). |
+
+### Previous should-fixes
+
+| # | Verdict | Where it stands |
+|---|---|---|
+| 1 Filter value order | **FIXED** | Values inside each filter are sorted, then the filters are sorted. `session_query/mod.rs:736` |
+| 2 Search cancellation | **FIXED** | Abort still calls `session_host_cancel` (`patches/edited/app/src/host-stream.js:55`). Reconciliation still checks the flag around the cold reads (`session_query/mod.rs:301`). |
+| 3 Persisted flag vs pending creates | **FIXED** | SQLite `revisions` still appends pending creates the scan omits. `sqlite_sessions.rs:416` |
+| 4 Unload drops published events | **FIXED** | Rebased teardown still closes the hub, awaits the forwarder, then retires streams. `patches/edited/desktop/src/backend.rs:596` |
+| 5 Rename and follow failures | **PARTLY** | A held writer is still `session/writer-held`. Follow activation still returns on a missing header and only logs a lookup error (`patches/edited/desktop/src/backend.rs:119`). `activate_owner_session` failure still publishes `api-session/error` (`backend.rs:125`). |
+| 6 Malformed inbox checkpoints | **PARTLY** | `take_failure` is still logged and the cursor stays (`control.rs:187`). `drive` returning `Err` still removes that session's cursor (`control.rs:204`), and `next_frame` logs and continues (`control.rs:237`). |
+| 7 Unpaired surrogate fails the whole fold | **FIXED** | No change in this round. |
+| 8 Search replay swaps live/persisted | **NOT FIXED** | The recorded replay still swaps the two flags. `search_tests.rs:568` |
+| Thread-policy `spawn_blocking` | **PARTLY** | The three sites call `offthread::blocking` (`events.rs:84`, `routes.rs:105`, `session_query/observe.rs:133`). That door is still `spawn_blocking` (`offthread.rs:36`), and these closures capture the host. The comment at `events.rs:81` still says the live-writer reads move to the runtime thread. |
+| JSONL revision token | **PARTLY** | Unix token is `dev:ino:size:mtimeNs:ctimeNs` (`session_files.rs:552`), matching `fileRevision` (`session-persistence-jsonl/src/index.ts:220`). Older-format rows append `:{corpus}` (`session_files.rs:599`). The digest omits unreadable generations. Windows is `size:mtime:birthtime` with no dev or inode (`session_files.rs:561`). |
+
+`work/test.txt` shows 76 passed and 26 ignored. The six mutants in `work/mutants5-result.txt` and `work/mutants6-result.txt` are all killed. Two of them survived the first run and died on the rerun. Counting those reruns as extra mutants is where "8/8" comes from.
+
+### New findings
+
+**SHOULD-FIX** — The unbound re-check drops commits that arrived after subscribe. `control.rs:109` subscribes, and if the id is bound it `continue`s and drops that subscription, then folds the live log and skips `seq <= cursor`. A bind-and-append in that gap was registered, then thrown away. The original listener emits every change after registration (`history/listener.ts:144`).
+
+**SHOULD-FIX** — A closed writer subscribes with no re-check. `control.rs:128` breaks to `subscribe_for_projections()` when `observe` fails. A replacement bound before that subscribe publishes `Created` to nobody. `drive` then ignores later events because there is no cursor (`control.rs:175`).
+
+**SHOULD-FIX** — `api-session/added` on `agent/disposed` is still missing. Desktop detach disposes the writer, then captures (`live_agents.rs:585`). Spine teardown does the same (`agent_loop.rs:760`) and the listener passes `None` for the writer (`agent_events.rs:67`), so the identity check in `agent_session` (`sqlite_sessions/live.rs:227`) never runs. The original `summaryFor(agent.session)` still sees the session, with `agentAvailable` false because the agent map entry is already gone.
+
+**NIT** — `agent_events.rs:75` passes `None` on `agent/created` as well. At that moment the bound writer is this agent's session, so the summary matches. The pointer check is only exercised by `live_agents.rs:558` and the direct unit test.
+
+**NIT** — Unsent assistant frames are not folded. `publish_assistant_value` builds the wire text before `publish_incoming` (`session_events.rs:261`). A `to_string` failure returns before the accumulator moves.
+
+Subscribe-then-fold on a live writer is atomic with appenders: both hold `live_log`, and the signal hub lock is taken after that, same order as `accept`. The Unix revision token matches the original stat fields. Teardown order is unchanged: hub closed, forwarder awaited, then `streams.retire`.
+
+integrate after blockers
+EXIT 0

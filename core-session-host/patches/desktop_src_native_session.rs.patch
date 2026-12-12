@@ -1,0 +1,61 @@
+--- a/desktop/src/native_session.rs
++++ b/desktop/src/native_session.rs
+@@ -593,4 +593,58 @@
+     })
+     .await
+     .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
++}
++
++/// Unary `session/*` endpoints served by the native Session host
++/// (`ported_runtime::plugins::session_host`). The packet is `{ok:true,value}`
++/// JSON; a failure is Remote failure JSON. `requestId` names the call for
++/// [`session_host_cancel`] (the renderer's `AbortSignal`).
++#[tauri::command]
++pub(crate) async fn session_host_request(
++    webview: Webview,
++    endpoint: String,
++    request: String,
++    request_id: Option<String>,
++) -> Result<String, String> {
++    native_documents::trusted(&webview)?;
++    let host = backend::access(&webview)?;
++    // A profile without the Session controller exports none of its methods.
++    let Some(session_host) = host.session_host.clone() else {
++        return Err(failure(
++            "gateway/invocation-unavailable",
++            &format!("typert gateway: {endpoint}: no active Remote method exports this endpoint"),
++            json!({"endpoint": endpoint}),
++        ));
++    };
++    let cancel = request_id.as_deref().map(|id| session_host.cancellations.begin(id)).unwrap_or_default();
++    // Keep the Host admitted until the read or command settles.
++    let result = tauri::async_runtime::spawn({
++        let session_host = session_host.clone();
++        async move { session_host.call_with(&endpoint, &request, cancel).await }
++    })
++    .await
++    .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})));
++    if let Some(id) = &request_id {
++        session_host.cancellations.end(id);
++    }
++    result?
+ }
++
++/// Cancel one in-flight [`session_host_request`] by its `requestId`.
++#[tauri::command]
++pub(crate) async fn session_host_cancel(webview: Webview, request_id: String) -> Result<(), String> {
++    native_documents::trusted(&webview)?;
++    let host = backend::access(&webview)?;
++    if let Some(session_host) = &host.session_host {
++        session_host.cancellations.cancel(&request_id);
++        // A cancel for a request that already settled leaves nothing behind.
++        tauri::async_runtime::spawn({
++            let session_host = session_host.clone();
++            async move {
++                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
++                session_host.cancellations.end(&request_id);
++            }
++        });
++    }
++    Ok(())
++}

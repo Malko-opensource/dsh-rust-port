@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "rust-anything": "^5.3.1"
+  },
+  "scripts": {
+    "verify": "node verify-geometry.mjs && node scalar-switch-replay/verify.mjs && node image-offload-replay/verify.mjs && node mandatory-policy-replay/verify.mjs"
+  }
+}

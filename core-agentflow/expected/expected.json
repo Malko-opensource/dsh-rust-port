@@ -1,0 +1,289 @@
+{
+ "estimate": {
+  "msg1": 13,
+  "sys": 15,
+  "tool": 18,
+  "img": 22,
+  "tools": 20
+ },
+ "goalFold": {
+  "ok": {
+   "goal": {
+    "id": "goal-a",
+    "revision": 4,
+    "objective": "Ship it",
+    "phase": "blocked",
+    "maxGoalRounds": 3,
+    "blockedReason": {
+     "code": "round-limit",
+     "message": "stop"
+    }
+   },
+   "roundsStarted": 1,
+   "createdAt": 10,
+   "updatedAt": 14,
+   "lastRef": {
+    "id": "goal-a",
+    "revision": 4
+   }
+  }
+ },
+ "goalDecodeErrors": [
+  "unsupported goal change version 2",
+  "goal clear change must have exactly cleared,clearedAt,kind,operation,version fields",
+  "goal change operation is invalid",
+  "goal change goal.objective must be non-empty and normalized",
+  "goal change goal for phase blocked must have exactly blockedReason,id,maxGoalRounds,objective,phase,revision fields",
+  "goal change updatedAt cannot precede createdAt",
+  "goal change goal.blockedReason.code must be lower-kebab-case"
+ ],
+ "goalTransitionErrors": [
+  "goal create requires a fresh active revision-one goal with zero rounds",
+  "goal pause must advance the current goal by one revision",
+  "goal round at session event 2 is not the next admitted round of the active goal",
+  null
+ ],
+ "planStates": [
+  {
+   "active": false,
+   "wanted": null,
+   "running": {
+    "commandId": "c1",
+    "wanted": true
+   },
+   "entered": false,
+   "view": {
+    "active": false,
+    "pending": true
+   }
+  },
+  {
+   "active": false,
+   "wanted": true,
+   "running": null,
+   "entered": false,
+   "view": {
+    "active": false,
+    "pending": true
+   }
+  },
+  {
+   "active": true,
+   "wanted": null,
+   "running": null,
+   "entered": true,
+   "view": {
+    "active": true,
+    "pending": false
+   }
+  },
+  {
+   "active": true,
+   "wanted": null,
+   "running": {
+    "commandId": "c2",
+    "wanted": false
+   },
+   "entered": true,
+   "view": {
+    "active": true,
+    "pending": true
+   }
+  },
+  {
+   "active": true,
+   "wanted": null,
+   "running": null,
+   "entered": true,
+   "view": {
+    "active": true,
+    "pending": false
+   }
+  },
+  {
+   "active": true,
+   "wanted": null,
+   "running": {
+    "commandId": "c3",
+    "wanted": false
+   },
+   "entered": true,
+   "view": {
+    "active": true,
+    "pending": true
+   }
+  }
+ ],
+ "planConfigErrors": [
+  "PlanModeConfig needs a string `section`",
+  "PlanModeConfig needs a non-empty `section`",
+  "PlanModeConfig has unknown key(s) extra, other — config is { section }"
+ ],
+ "compactConfig": {
+  "ok": {
+   "thresholdRatio": 0.8,
+   "headroomTokens": 65536,
+   "retainRatio": 0.16,
+   "summarizationProvider": "",
+   "summarizationModel": "",
+   "maxTokens": 65536,
+   "compactionRetries": 1,
+   "maxOverflowRetries": 1,
+   "modelPolicies": [],
+   "auto": true
+  }
+ },
+ "compactConfigErrors": [
+  "BasicCompactionConfig: unknown key \"bogus\"",
+  "BasicCompactionConfig.thresholdRatio (0) must be a number in (0, 1]",
+  "BasicCompactionConfig: retainRatio (0.9) must be less than the resolved thresholdRatio (0.8)",
+  "BasicCompactionConfig: retainRatio and retainTokens are mutually exclusive",
+  "BasicCompactionConfig.headroomTokens (-1) must be a non-negative integer",
+  "BasicCompactionConfig: summarizationProvider and summarizationModel must be set together as an empty or non-empty pair",
+  "BasicCompactionConfig: modelPolicies must be an array",
+  "BasicCompactionConfig: duplicate model policy for p/m",
+  "BasicCompactionConfig: modelPolicies[0].provider must be a non-empty string",
+  "BasicCompactionConfig: auto must be a boolean",
+  "BasicCompactionConfig.maxTokens (1.5) must be a positive integer"
+ ],
+ "targetPolicy": [
+  {
+   "target": {
+    "provider": "p",
+    "model": "m"
+   },
+   "thresholdRatio": 0.5,
+   "headroomTokens": 100,
+   "retainTokens": 1000,
+   "summarizationProvider": "",
+   "summarizationModel": "",
+   "maxTokens": 100,
+   "compactionRetries": 1,
+   "maxOverflowRetries": 1
+  },
+  {
+   "target": {
+    "provider": "q",
+    "model": "m"
+   },
+   "thresholdRatio": 0.8,
+   "headroomTokens": 65536,
+   "retainTokens": 1000,
+   "summarizationProvider": "",
+   "summarizationModel": "",
+   "maxTokens": 65536,
+   "compactionRetries": 1,
+   "maxOverflowRetries": 1
+  }
+ ],
+ "compactSpecs": [
+  {
+   "ok": {
+    "target": {
+     "provider": "p",
+     "model": "m"
+    },
+    "contextWindow": 1000000,
+    "thresholdRatio": 0.8,
+    "thresholdTokens": 800000,
+    "retainTokens": 149514,
+    "summarizationProvider": "",
+    "summarizationModel": "",
+    "maxTokens": 65536,
+    "compactionRetries": 1,
+    "maxOverflowRetries": 1
+   }
+  },
+  {
+   "ok": {
+    "target": {
+     "provider": "p",
+     "model": "m"
+    },
+    "contextWindow": 128000,
+    "thresholdRatio": 0.8,
+    "thresholdTokens": 62464,
+    "retainTokens": 20480,
+    "summarizationProvider": "",
+    "summarizationModel": "",
+    "maxTokens": 65536,
+    "compactionRetries": 1,
+    "maxOverflowRetries": 1
+   }
+  },
+  {
+   "err": "compaction-basic: p/m reserves 200 completion tokens of its 100-token context window, leaving no message budget; configure the adapter model's contextWindow above the effective request maxTokens"
+  },
+  {
+   "err": "BasicCompactionConfig: p/m retainTokens (10560) must be less than threshold tokens 464"
+  },
+  {
+   "ok": {
+    "target": {
+     "provider": "p",
+     "model": "m"
+    },
+    "contextWindow": 131072,
+    "thresholdRatio": 0.8,
+    "thresholdTokens": 57344,
+    "retainTokens": 19660,
+    "summarizationProvider": "",
+    "summarizationModel": "",
+    "maxTokens": 65536,
+    "compactionRetries": 1,
+    "maxOverflowRetries": 1
+   }
+  }
+ ],
+ "prune": [
+  [
+   {
+    "type": "text",
+    "text": "aaaaaaaaaa\n\n[... tool result middle pruned ...]\n\n"
+   },
+   {
+    "type": "image",
+    "data": "x"
+   },
+   {
+    "type": "text",
+    "text": "😀😀😀😀😀"
+   }
+  ],
+  null,
+  [
+   {
+    "type": "text",
+    "text": "0123456789"
+   },
+   {
+    "type": "text",
+    "text": "\n\n[... tool result middle pruned ...]\n\n"
+   },
+   {
+    "type": "text",
+    "text": "tail!"
+   }
+  ]
+ ],
+ "pruneConfigErrors": [
+  "ToolResultPruneConfig: unknown key \"x\" (allowed: thresholdChars, headChars, tailChars)",
+  "ToolResultPruneConfig: thresholdChars (0) must be a positive integer",
+  "ToolResultPruneConfig: headChars (-1) must be a non-negative integer",
+  "ToolResultPruneConfig: headChars + marker + tailChars (5159) must be at most thresholdChars (10)"
+ ],
+ "frame": [
+  {
+   "type": "text",
+   "text": "This is an automatically generated checkpoint condensing an earlier span of the conversation to free up context. Treat the captured context as established background and build on it without restating it. Continue the task directly from the messages that follow, without acknowledging this checkpoint.\n\n<compacted-summary>"
+  },
+  {
+   "type": "text",
+   "text": "S"
+  },
+  {
+   "type": "text",
+   "text": "</compacted-summary>"
+  }
+ ]
+}

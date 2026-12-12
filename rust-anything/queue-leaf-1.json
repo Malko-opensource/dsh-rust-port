@@ -1,0 +1,398 @@
+[
+ {
+  "id": "packages/util/native-command/src/desktop-entry.ts",
+  "loc": 50,
+  "wave": 0,
+  "priority": 85,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "string-offsets:3,async:7,ordered-collections:2,exceptions:1"
+ },
+ {
+  "id": "packages/util/official-bundles/src/plugin-manager.ts",
+  "loc": 67,
+  "wave": 0,
+  "priority": 73,
+  "bridge": "wasm-bindgen",
+  "status": "rust-node-core-emitted",
+  "risks": "ordered-collections:4"
+ },
+ {
+  "id": "packages/util/crypto/src/index.ts",
+  "loc": 17,
+  "wave": 0,
+  "priority": 70,
+  "bridge": "wasm-bindgen",
+  "status": "adapted-scope",
+  "risks": "string-offsets:6,web-apis:1,number-semantics:5"
+ },
+ {
+  "id": "packages/storage/storage/src/backend.ts",
+  "loc": 25,
+  "wave": 0,
+  "priority": 68,
+  "bridge": "napi-rs",
+  "status": "adapted-scope",
+  "risks": "callbacks:9"
+ },
+ {
+  "id": "packages/util/native-command/src/runner.ts",
+  "loc": 27,
+  "wave": 0,
+  "priority": 67,
+  "bridge": "napi-rs",
+  "status": "adapted-scope",
+  "risks": "async:1,callbacks:1"
+ },
+ {
+  "id": "packages/util/output-retention/src/index.ts",
+  "loc": 222,
+  "wave": 0,
+  "priority": 67,
+  "bridge": "wasm-bindgen",
+  "status": "requires-rule",
+  "risks": "string-offsets:2,web-apis:2,callbacks:1,number-semantics:2,exceptions:1"
+ },
+ {
+  "id": "packages/util/home-paths/src/index.ts",
+  "loc": 81,
+  "wave": 0,
+  "priority": 66,
+  "bridge": "napi-rs",
+  "status": "adapted-scope",
+  "risks": "string-offsets:1,async:4,shared-state:2,callbacks:1,exceptions:3"
+ },
+ {
+  "id": "packages/session/session-telemetry-otel/src/record-format.ts",
+  "loc": 2,
+  "wave": 0,
+  "priority": 65,
+  "bridge": "napi-rs",
+  "status": "rust-data-emitted",
+  "risks": ""
+ },
+ {
+  "id": "packages/util/native-command/src/types.ts",
+  "loc": 22,
+  "wave": 0,
+  "priority": 65,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "dynamic-typing:4,exceptions:2"
+ },
+ {
+  "id": "packages/spill/spill-local/src/store.ts",
+  "loc": 63,
+  "wave": 0,
+  "priority": 63,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "string-offsets:3,async:5,shared-state:1,exceptions:3,number-semantics:1"
+ },
+ {
+  "id": "packages/util/http-proxy/src/policy.ts",
+  "loc": 159,
+  "wave": 0,
+  "priority": 63,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "string-offsets:10,regex-syntax:2,dynamic-regex:1,ordered-collections:4,callbacks:1,number-semantics:2"
+ },
+ {
+  "id": "packages/session/session-title/src/normalize.ts",
+  "loc": 41,
+  "wave": 0,
+  "priority": 62,
+  "bridge": "napi-rs",
+  "status": "adapted-scope",
+  "risks": "regex-syntax:2,string-offsets:1,exceptions:1"
+ },
+ {
+  "id": "packages/util/timeout/src/index.ts",
+  "loc": 107,
+  "wave": 0,
+  "priority": 62,
+  "bridge": "wasm-bindgen",
+  "status": "requires-rule",
+  "risks": "reflection:5,async:4,callbacks:4,class-inheritance:1,exceptions:5"
+ },
+ {
+  "id": "packages/util/time/src/recurrence.ts",
+  "loc": 30,
+  "wave": 1,
+  "priority": 68,
+  "bridge": "wasm-bindgen",
+  "status": "requires-rule",
+  "risks": "class-inheritance:1,callbacks:1,exceptions:3"
+ },
+ {
+  "id": "packages/util/plugin-detail/src/files.ts",
+  "loc": 164,
+  "wave": 1,
+  "priority": 66,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "string-offsets:3,async:17,callbacks:4,web-apis:3,class-inheritance:1,exceptions:15"
+ },
+ {
+  "id": "packages/util/http-proxy/src/install.ts",
+  "loc": 161,
+  "wave": 1,
+  "priority": 61,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "async:18,shared-state:17,ordered-collections:6,callbacks:5,reflection:2,web-apis:1"
+ },
+ {
+  "id": "packages/util/workspace-path/src/index.ts",
+  "loc": 50,
+  "wave": 1,
+  "priority": 60,
+  "bridge": "wasm-bindgen",
+  "status": "requires-rule",
+  "risks": "string-offsets:9,web-apis:1"
+ },
+ {
+  "id": "packages/util/plugin-detail/src/document.ts",
+  "loc": 80,
+  "wave": 2,
+  "priority": 68,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "string-offsets:2,regex-syntax:2,async:6,ordered-collections:3,web-apis:2,exceptions:8,json:1"
+ },
+ {
+  "id": "packages/util/official-bundles/src/catalog.generated.ts",
+  "loc": 77,
+  "wave": 2,
+  "priority": 67,
+  "bridge": "wasm-bindgen",
+  "status": "rust-data-emitted",
+  "risks": ""
+ },
+ {
+  "id": "packages/util/http-proxy/src/index.ts",
+  "loc": 9,
+  "wave": 2,
+  "priority": 66,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": ""
+ },
+ {
+  "id": "packages/util/official-bundles/src/index.ts",
+  "loc": 16,
+  "wave": 2,
+  "priority": 65,
+  "bridge": "wasm-bindgen",
+  "status": "requires-rule",
+  "risks": ""
+ },
+ {
+  "id": "packages/util/text-search/src/index.ts",
+  "loc": 180,
+  "wave": 2,
+  "priority": 62,
+  "bridge": "wasm-bindgen",
+  "status": "adapted-scope",
+  "risks": "string-offsets:5,intl:2,regex-syntax:1,ordered-collections:4,callbacks:3"
+ },
+ {
+  "id": "packages/session/session-stats/src/client.ts",
+  "loc": 1,
+  "wave": 2,
+  "priority": 58,
+  "bridge": "napi-rs",
+  "status": "rust-public-types-emitted",
+  "risks": ""
+ },
+ {
+  "id": "packages/todo/tool-todo/src/client.ts",
+  "loc": 1,
+  "wave": 2,
+  "priority": 58,
+  "bridge": "napi-rs",
+  "status": "rust-public-types-emitted",
+  "risks": ""
+ },
+ {
+  "id": "packages/util/native-command/src/index.ts",
+  "loc": 20,
+  "wave": 3,
+  "priority": 68,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": ""
+ },
+ {
+  "id": "packages/util/time/src/index.ts",
+  "loc": 22,
+  "wave": 3,
+  "priority": 67,
+  "bridge": "wasm-bindgen",
+  "status": "requires-rule",
+  "risks": ""
+ },
+ {
+  "id": "packages/util/plugin-detail/src/index.ts",
+  "loc": 7,
+  "wave": 3,
+  "priority": 66,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": ""
+ },
+ {
+  "id": "packages/settings/settings/src/redact.ts",
+  "loc": 75,
+  "wave": 4,
+  "priority": 83,
+  "bridge": "napi-rs",
+  "status": "adapted-scope",
+  "risks": "ordered-collections:5,dynamic-typing:1,json:1"
+ },
+ {
+  "id": "packages/settings/settings/src/schema.ts",
+  "loc": 53,
+  "wave": 5,
+  "priority": 78,
+  "bridge": "napi-rs",
+  "status": "adapted-scope",
+  "risks": "ordered-collections:9,reflection:2"
+ },
+ {
+  "id": "packages/storage/storage/src/index.ts",
+  "loc": 45,
+  "wave": 5,
+  "priority": 64,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "ordered-collections:1,class-inheritance:1,callbacks:1,exceptions:2"
+ },
+ {
+  "id": "packages/preset/agent-preset-registry/src/definition.ts",
+  "loc": 30,
+  "wave": 6,
+  "priority": 67,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": ""
+ },
+ {
+  "id": "packages/util/ripgrep/src/index.ts",
+  "loc": 75,
+  "wave": 6,
+  "priority": 67,
+  "bridge": "napi-rs",
+  "status": "adapted-scope",
+  "risks": "string-offsets:3,regex-syntax:1,async:14,dynamic-typing:1,callbacks:1,shared-state:1,exceptions:2"
+ },
+ {
+  "id": "packages/storage/storage-json/src/format.ts",
+  "loc": 76,
+  "wave": 6,
+  "priority": 66,
+  "bridge": "napi-rs",
+  "status": "adapted-scope",
+  "risks": "ordered-collections:5,exceptions:8,json:4"
+ },
+ {
+  "id": "packages/preset/agent-preset-registry/src/display.ts",
+  "loc": 25,
+  "wave": 12,
+  "priority": 68,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "callbacks:1"
+ },
+ {
+  "id": "packages/session/session-title/src/client.ts",
+  "loc": 1,
+  "wave": 12,
+  "priority": 58,
+  "bridge": "napi-rs",
+  "status": "rust-public-types-emitted",
+  "risks": ""
+ },
+ {
+  "id": "packages/session/session-turn-outline/src/client.ts",
+  "loc": 1,
+  "wave": 12,
+  "priority": 58,
+  "bridge": "napi-rs",
+  "status": "rust-public-types-emitted",
+  "risks": ""
+ },
+ {
+  "id": "packages/plan/plan-mode/src/client.ts",
+  "loc": 1,
+  "wave": 13,
+  "priority": 65,
+  "bridge": "napi-rs",
+  "status": "rust-public-types-emitted",
+  "risks": ""
+ },
+ {
+  "id": "packages/session/session-projection-cache/src/spec.ts",
+  "loc": 33,
+  "wave": 14,
+  "priority": 69,
+  "bridge": "napi-rs",
+  "status": "adapted-scope",
+  "risks": ""
+ },
+ {
+  "id": "packages/preset/agent-preset-registry/src/session.ts",
+  "loc": 18,
+  "wave": 15,
+  "priority": 67,
+  "bridge": "napi-rs",
+  "status": "adapted-scope",
+  "risks": ""
+ },
+ {
+  "id": "packages/session/session-stats/src/projection.ts",
+  "loc": 134,
+  "wave": 15,
+  "priority": 65,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "ordered-collections:3"
+ },
+ {
+  "id": "packages/session/session-turn-outline/src/projection.ts",
+  "loc": 93,
+  "wave": 15,
+  "priority": 65,
+  "bridge": "napi-rs",
+  "status": "adapted-scope",
+  "risks": "string-offsets:4,regex-syntax:1"
+ },
+ {
+  "id": "packages/spill/spill-policy/src/notice.ts",
+  "loc": 41,
+  "wave": 16,
+  "priority": 71,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "string-offsets:10"
+ },
+ {
+  "id": "packages/session/session-title-llm/src/index.ts",
+  "loc": 197,
+  "wave": 22,
+  "priority": 73,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "ordered-collections:2,async:2,callbacks:1,exceptions:10"
+ },
+ {
+  "id": "packages/plan/plan-mode/src/index.ts",
+  "loc": 384,
+  "wave": 26,
+  "priority": 64,
+  "bridge": "napi-rs",
+  "status": "requires-rule",
+  "risks": "regex-syntax:2,string-offsets:1,async:6,ordered-collections:1,class-inheritance:1,exceptions:13"
+ }
+]

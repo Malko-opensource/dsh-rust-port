@@ -1,0 +1,68 @@
+[codex] Starting Codex task thread.
+[codex] Thread ready (01a26671-e310-7e22-9404-fd42a6af1874).
+[codex] Turn started (01a26671-e818-73a1-a8e7-c57a77bbb43a).
+[codex] Assistant message captured: I’ll trace the cleanup driver and queue against the pinned TypeScript, then check the recorde...
+[codex] Running command: /bin/zsh -lc 'cat runtime/src/experimental/cua/{native_wire,held_inputs}.rs'
+[codex] Command completed: /bin/zsh -lc 'cat runtime/src/experimental/cua/{native_wire,held_inputs}.rs' (exit 0)
+[codex] Running command: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/integrator/{reviews/b7.out,briefs/expB...
+[codex] Running command: /bin/zsh -lc "rg --files /Volumes/Backup/dsh-rust-port-checks | rg 'b7-order-results|841f76d/...
+[codex] Command completed: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/integrator/{reviews/b7.out,briefs/expB... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg --files /Volumes/Backup/dsh-rust-port-checks | rg 'b7-order-results|841f76d/... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/experimental/cua/held_inputs.rs | sed -n '170,530p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/experimental/cua/held_inputs.rs | sed -n '170,530p'" (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/experimental/cua/native_wire.rs | sed -n '685,1290p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/experimental/cua/native_wire.rs | sed -n '685,1290p'" (exit 0)
+[codex] Running command: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/expB-worker/probes/b7-order{.tail.ts,-...
+[codex] Running command: /bin/zsh -lc "cd /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/...
+[codex] Command completed: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/expB-worker/probes/b7-order{.tail.ts,-... (exit 0)
+[codex] Command completed: /bin/zsh -lc "cd /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/experimental/cua/native_wire.rs | sed -n '774,1230p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/experimental/cua/native_wire.rs | sed -n '774,1230p'" (exit 0)
+[codex] Running command: /bin/zsh -lc "cd /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/...
+[codex] Command completed: /bin/zsh -lc "cd /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/... (exit 0)
+[codex] Running command: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/expB-worker/probes/b7-order{.tail.ts,-...
+[codex] Running command: /bin/zsh -lc "rg -n 'microtask_order|callback|additional|busy|start|pending' runtime/src/expe...
+[codex] Running command: /bin/zsh -lc 'tail -32 /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/b7.out | cut -...
+[codex] Command completed: /bin/zsh -lc "rg -n 'microtask_order|callback|additional|busy|start|pending' runtime/src/expe... (exit 0)
+[codex] Command completed: /bin/zsh -lc 'cat /Volumes/Backup/dsh-rust-port-checks/expB-worker/probes/b7-order{.tail.ts,-... (exit 0)
+[codex] Command completed: /bin/zsh -lc 'tail -32 /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/b7.out | cut -... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/experimental/cua/native_wire.rs | sed -n '570,678p;2016,2189p'"
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/experimental/cua/native_wire.rs | sed -n '570,678p;2016,2189p'" (exit 0)
+[codex] Running command: /bin/zsh -lc 'ls /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/...
+[codex] Command completed: /bin/zsh -lc 'ls /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/... (exit 0)
+[codex] Running command: /bin/zsh -lc "rg -n 'CancelIoEx|release_if_drained|stderr_thread|stderr_drain|stderr.take|NAT...
+[codex] Command completed: /bin/zsh -lc "rg -n 'CancelIoEx|release_if_drained|stderr_thread|stderr_drain|stderr.take|NAT... (exit 0)
+[codex] Running command: /bin/zsh -lc "diff -u /Volumes/Backup/dsh-rust-port-checks/expB-worker/held_inputs.b6.rs runt...
+[codex] Command failed: /bin/zsh -lc "diff -u /Volumes/Backup/dsh-rust-port-checks/expB-worker/held_inputs.b6.rs runt... (exit 1)
+[codex] Running command: /bin/zsh -lc "rg -n 'AggregateError|combine_failures' runtime/src/experimental/cua/native_wir...
+[codex] Command completed: /bin/zsh -lc "rg -n 'AggregateError|combine_failures' runtime/src/experimental/cua/native_wir... (exit 0)
+[codex] Running command: /bin/zsh -lc 'cd /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/...
+[codex] Command completed: /bin/zsh -lc 'cd /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/... (exit 0)
+[codex] Running command: /bin/zsh -lc 'ls -a /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experiment...
+[codex] Command completed: /bin/zsh -lc 'ls -a /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experiment... (exit 0)
+[codex] Assistant message captured: The six recorded orders match the Rust fixture. I found two cases it doesn’t cover: a callbac...
+[codex] Running command: /bin/zsh -lc "node --input-type=module -e ' import {NativeClient} from \"./lib/native-client....
+[codex] Command completed: /bin/zsh -lc "node --input-type=module -e ' import {NativeClient} from \"./lib/native-client.... (exit 0)
+[codex] Running command: /bin/zsh -lc "nl -ba runtime/src/experimental/cua/native_wire.rs | sed -n '1878,1942p'; nl -b...
+[codex] Running command: /bin/zsh -lc "rg -n 'fn any|throw_if_aborted|revoked|if let Some\\(.*revision|\"getApp\"' run...
+[codex] Command completed: /bin/zsh -lc "nl -ba runtime/src/experimental/cua/native_wire.rs | sed -n '1878,1942p'; nl -b... (exit 0)
+[codex] Command completed: /bin/zsh -lc "rg -n 'fn any|throw_if_aborted|revoked|if let Some\\(.*revision|\"getApp\"' run... (exit 0)
+[codex] Assistant message captured: The b7 change fixes the held-input case that prompted the review. An immediate cleanup regist...
+[codex] Turn completed.
+The b7 change fixes the held-input case that prompted the review. An immediate cleanup registered after the owner gets its request onto the wire before `releaseHeldInputs`. The six recorded pin orders also match the Rust fixture. Two untested callback shapes still block integration. [held_inputs.rs:352](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/held_inputs.rs:352) · [native_wire.rs:2174](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:2174) · [b7-order-results.txt:1](/Volumes/Backup/dsh-rust-port-checks/expB-worker/probes/b7-order-results.txt:1)
+
+| Severity | Finding |
+|---|---|
+| **BLOCKER** | **A settled `Await` loses its place to a later `Then`.** Let A await a gate. B resolves the gate, yields one promise turn, then requests B. A requests A when it resumes. I ran this against the pinned client and observed **A, B**, both for resolution and for rejection caught by A. Rust necessarily produces **B, A** because it drains `ready` before reading `arrivals`, even when A’s settlement is already there. Two settled waits can also reach `arrivals` in waiter-thread scheduling order. If the helper refuses the first request, this changes which cleanup reaches it. The continuation needs a FIFO place at settlement, shared with `Then` continuations. [native_wire.rs:930](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:930) · [native_wire.rs:942](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:942) · [native-client.ts:316](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/cua/src/native-client.ts:316) |
+| **BLOCKER** | **A queued cleanup only progresses if its own handle is waited.** Begin X, A and B in one callback, retain all three handles, and return `Await(B, …)` first. I ran the equivalent against the pin. It dispatched **X, A, B** and disposal completed. In Rust, after X replies, B waits for A’s earlier ticket. Only `A.wait()` can remove that ticket and dispatch A, and the callback is suspended on B. Disposal hangs even though every callback step yielded correctly. Dropping a queued handle likewise strands its ticket. Admission and deadline handling need to progress independently of when the caller observes the result. [native_wire.rs:1031](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:1031) · [native_wire.rs:1044](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:1044) · [native_wire.rs:1062](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:1062) · [native-client.ts:248](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/cua/src/native-client.ts:248) |
+| **SHOULD-FIX** | **An asynchronous helper failure can change `can_request` between callback starts.** The read itself is correctly placed, so A explicitly invalidating the connection makes B see `false`. But if A starts a request and the helper immediately refuses it, Rust’s independent reader can latch that refusal before B starts. In the pin, a reply delivered by a subsequent I/O event cannot run between those already-queued callback starts. B can therefore choose a different cleanup branch. [native_wire.rs:631](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:631) · [native_wire.rs:921](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:921) · [native-client.ts:317](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/cua/src/native-client.ts:317) |
+| **SHOULD-FIX** | **A panicking held-input hook can leave the owner permanently `Running`.** The driver catches a step panic and continues the other callbacks, but `settle_close` invokes `released` or `failed` before publishing `Closing::Done` and waking waiters. If a hook unwinds, a later `ready()` can wait forever. In the pin, a thrown hook still runs the `finally` cleanup and settles the closing promise. [held_inputs.rs:383](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/held_inputs.rs:383) · [held_inputs.rs:418](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/held_inputs.rs:418) · [held-inputs.ts:65](/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/cua/src/held-inputs.ts:65) |
+| **SHOULD-FIX · deferrable** | **Error identity and aggregate membership remain observable reporting differences.** Equal code and message can collapse distinct failures, and a genuine aggregate member can be missed when the message omits its text. The updated fixture now asserts the actual extra wrapper for `Resource cleanup failed`. This can remain a recorded integration exception. [native_wire.rs:493](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:493) · [native_wire.rs:1926](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:1926) |
+| **SHOULD-FIX · deferrable** | **A descendant retaining stderr can keep the drain thread and its read handle alive.** Startup still returns `NATIVE_CONNECT_TIMEOUT` at the deadline. Repeated failed starts can accumulate readers until the descendants exit. The previous deferral remains reasonable. [runtime.rs:386](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua_windows/runtime.rs:386) · [runtime.rs:527](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua_windows/runtime.rs:527) · [runtime.rs:627](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua_windows/runtime.rs:627) |
+
+The `NATIVE_BUSY` self-deadlock is fixed. `request()` drops the state guard on the `start` error path before calling `disposed()`. The first-come ticket is also taken at the correct point, when the callback calls `begin_cleanup`. Pure nested `Then` chains preserve FIFO order, and ordinary `Done(Err)` results are collected in registration order while other callbacks continue. A synchronous prefix holding up later callbacks matches JavaScript run-to-completion. A callback waiting for another callback must express that dependency as `Await`. [native_wire.rs:872](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:872) · [native_wire.rs:938](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:938) · [native_wire.rs:1033](/Volumes/Backup/dsh-rust-port/runtime/src/experimental/cua/native_wire.rs:1033)
+
+I found no further regression in the earlier owner-admission, transport-close, writer-shutdown, Windows handle-release, abort/access, or glob fixes on source inspection. Verification was read-only. I ran the two counterexamples against the pinned JavaScript client and traced their Rust outcomes from the driver and admission loop. I did not run a Rust build or a Windows runtime test.
+
+integrate after blockers
+EXIT 0

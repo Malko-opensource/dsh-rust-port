@@ -1,0 +1,44 @@
+--- /Volumes/Backup/dsh-rust-port/tools/ui-test/experimental/vitest.config.mjs	2026-12-12 06:41:26
++++ vitest.config.proposed.mjs	2026-12-12 09:00:05
+@@ -13,7 +13,10 @@
+   if(key.endsWith('/*')) wildcard.push([key.slice(0,-1),resolve(ORIGINAL,target.slice(0,-1))]);
+   else exact.set(key,resolve(ORIGINAL,target));
+ }
+-const originalRoot=ORIGINAL+sep;
++// Vite module ids use forward slashes on every platform: compare against the checkout root in that form (on Windows
++// `resolve()` yields backslashes, which no module id starts with).
++const slashes=path=>path.split(sep).join('/');
++const originalRoot=slashes(ORIGINAL)+'/';
+ // Dependencies of the util-time port (app/src/experimental/shared/util-time) that the product's package.json does not
+ // list yet: tests resolve them as the original util-time source does, to the same module instances, the versions packages/util/time/package.json pins.
+ const UTIL_TIME_IMPORTER=ORIGINAL+'/packages/util/time/src/index.ts';
+@@ -28,7 +31,7 @@
+   enforce:'pre',
+   transform(code,id) {
+     const file=id.split('?',1)[0];
+-    if(!file.startsWith(originalRoot) || !/\.[cm]?tsx?$/.test(file) || !decoratorSyntax.test(code)) return;
++    if(!slashes(file).startsWith(originalRoot) || !/\.[cm]?tsx?$/.test(file) || !decoratorSyntax.test(code)) return;
+     typescript??=createRequire(ORIGINAL+'/package.json')('typescript');
+     const result=typescript.transpileModule(code,{fileName:file,compilerOptions:{
+       target:typescript.ScriptTarget.ES2024,module:typescript.ModuleKind.ESNext,
+@@ -46,9 +49,9 @@
+     name:'original-workspace-paths',
+     enforce:'pre',
+     async resolveId(source,importer) {
+-      if(importer && utilTimeDependencies.has(source) && !importer.startsWith(originalRoot))
++      if(importer && utilTimeDependencies.has(source) && !slashes(importer).startsWith(originalRoot))
+         return (await this.resolve(source,UTIL_TIME_IMPORTER,{skipSelf:true}))?.id ?? null;
+-      if(!importer || !importer.startsWith(originalRoot)) return null;
++      if(!importer || !slashes(importer).startsWith(originalRoot)) return null;
+       let target=exact.get(source);
+       // `resolve` drops the mapping's trailing separator, so the suffix is joined as a path segment (src/* + foo -> src/foo).
+       if(!target) for(const [prefix,dir] of wildcard) if(source.startsWith(prefix)) { target=join(dir,source.slice(prefix.length)); break; }
+@@ -62,6 +65,8 @@
+       return (await this.resolve(target,importer,{skipSelf:true}))?.id ?? target;
+     },
+   },standardDecorators,...base.plugins],
++  // Tests name original modules as `@dsh-original/packages/...`, resolved against the configured checkout.
++  resolve:{...base.resolve,alias:[...[base.resolve?.alias ?? []].flat(),{find:/^@dsh-original\//,replacement:slashes(ORIGINAL)+'/'}]},
+   test:{...base.test,include:['tools/ui-test/experimental/*.test.js'],testTimeout:180000,hookTimeout:180000,
+     // The original's client test runtime imports each roster package's `/client` entry with a computed specifier
+     // (packages/test-support/client-runtime/src/assembly/modules.ts); run as an external module, Node would resolve it

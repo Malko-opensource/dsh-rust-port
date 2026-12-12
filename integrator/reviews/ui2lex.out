@@ -1,0 +1,35 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the Lexical composer port read-only against the pinned original: hand edits, transpiled logic, decorator mounts, replay aliases, and the shell-per-draft claim.
+
+The shell is the main structural change from the original. I'll compare that lifecycle with the transpiled editor modules and the replay aliases.
+
+The transpiled editor matches the original at 841f76d, and the Svelte bar and shell lifetime are where this port diverges. The JavaScript modules are a clean type-strip plus three marked decorator swaps. I would integrate it, and fix the wiring gaps below before treating the bar as done.
+
+The twelve transpiled modules match a fresh `transpileModule` pass with no extra diff. The only hand edits are the three `PORT:` decorator returns, which replace React elements with `{component, props}`: `chip-node.js:139`, `command-chip-node.js:82`, and `QuoteNode.js:10`. The IME guard is intact (`keymap.js:9-12` and `keymap.js:293-297`). Enter still submits through the shell with the attempt signal and the attachment ids captured at Enter (`facade.js:740`, `conversation-session.js:253-257`). Drafts persist at `dsh.conversation.<id>` (`conversation-session.js:214-224`), the same key `stores.js` reads. `moveDraft` follows `apply.ts:370-395`: a non-plain, non-claimed draft stays, attachments move first and are staged again, then the semantic text, then the source lets the files go (`plugin.js:195-219`). Re-uploading on move matches `service.ts:373-379`.
+
+Decorator mounts follow Lexical’s post-reconcile decorator listener. A face is keyed by node key plus host element plus component. A text edit keeps the mount and assigns new props. A removed key is unmounted. Undo of a deleted chip drops the key and then mounts into the new host. The replay aliases do load these port modules: `editor-replay.config.mts:24-38` redirects `input/facade.ts`, `file-intake.ts`, and the ten editor modules onto `app/src/composer/input/`. Chip text in the original specs is the Svelte face, mounted by `DecoratorPortalsShim.tsx` through `mountDecorators`.
+
+One shell per draft store is real (`conversation-session.js:213`, `conversation-session.js:236`). That is not the original’s one shell per binding. Binding end does call `releaseDraftInput` (`plugin.js:113-117`). There is no `holdDraft` (`hub.ts:241-263`), so the last retain aborts an in-flight send that the original would keep alive while attachments remain. `dispose()` also clears the root (`runtime.js:88-90`) and does not bump the shell generation (`conversation-session.js:299-309` only bumps on create). The desktop composer stays mounted on local `opened` (`WorkspaceSessions.svelte:222-224`), not on that binding. If the binding ends first, the visible editor is detached and Enter no longer submits. The `onDispose` listener at `conversation-session.js:308` is never removed, so each replaced shell stays reachable until the draft pool itself is disposed.
+
+Declared differences check out. `ContextMeter` is not rendered (`SessionComposer.svelte:21`). `messageSubmitted` and `submissionState` are not passed (`conversation-session.js:243-268`); the facade still calls them when present (`facade.js:748-754`). With no trigger controller, the add button is a file picker; with one, it opens the command menu (`ComposerBar.svelte:73`, `SessionComposer.svelte:213-221`). `launcher` is required on the controller, so that matches “without input triggers.”
+
+**SHOULD-FIX**
+
+- `SessionComposer.svelte:206` never passes `hint`. The claim ghost text is original behavior (`InputBar.tsx:412-429`, applied at `:506`). `DraftEditor.svelte:22` and `InputBar.module.css:210-216` already render `--dsh-composer-hint`, so a claimed command with blank args shows nothing.
+- `SessionComposer.svelte:210` sets `placeholderSessionId` whenever the bar is not locked. The original passes it only when the editor is editable and the steer-queue hint is not showing (`InputBar.tsx:500`), so a plugin placeholder can replace that hint.
+- `file-intake.js:41` `createComposerFileIntake` has no caller. In-editor file paste works (`keymap.js:311-319`). A paste whose target is not the editor never reaches a composer. The original registers that router from `apply.ts:476`.
+- `SessionComposer.svelte:109-116` `add()` is what that paste, and drops, call. It skips the original intake policy (`InputBar.tsx:251-279`): image count and size limits, continuable children accepting images only, and desktop path drops becoming file or folder chips via `shell.addFiles`.
+- `SessionComposer.svelte:171-175` focuses the editor on any card click that is not a control. The original ignores overlay clicks and clicks inside the scrollport so `editor.focus()` does not restore a stale caret (`InputBar.tsx:336-349`).
+- `plugin.js:113-117` with `runtime.js:88-90` and `conversation-session.js:299-309`: binding end destroys the shell under a surface that can still be showing, and nothing rebinds that surface onto the replacement shell. There is no draft retain, so an attachment draft’s in-flight send is aborted instead of being held (`hub.ts:241-263`). If the host has already accepted, the editor is never cleared and the saved draft remains.
+- `conversation-session.js:308`: `draft.onDispose` keeps every disposed shell until the pool drops the draft. `releaseDraftInput` does not unregister it.
+
+**NIT**
+
+- `ComposerContentEditable.svelte:18` omits `contenteditable` when there is no editor. The original sets it to false (`ComposerContentEditable.tsx:42`) for the workspace-trigger div.
+- `DraftEditor.svelte:15` and `:23` emit `data-input-scroll="true"` and `data-composer-placeholder="true"`. The original uses valueless attributes.
+- `conversation-session.js:283-285` stores the pool’s attachment ids before `removeAttachment` runs. A frozen removal that `applySinkOutcome` does not later repair leaves the shell holding ids the pool has dropped.
+- `editor-replay.config.mts:22-38` does not alias `DraftEditor`, `ComposerContentEditable`, `ReferenceChip`, or `CommandChip`. Those specs still render the original React bar. A green 182 does not cover the hint, the placeholder slot, or the contenteditable binding.
+
+integrate
+EXIT 0

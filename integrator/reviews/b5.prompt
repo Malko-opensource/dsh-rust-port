@@ -1,0 +1,9 @@
+Follow-up review (read-only) of experimental runtime worker B in /Volumes/Backup/dsh-rust-port/runtime (Rust port of the original at /Volumes/Backup/dsh-rust-port-checks/original-841f76d, pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/b4.out; the worker's handoff is /Volumes/Backup/dsh-rust-port-checks/integrator/briefs/expB-remaining.md.
+Give each b4 finding a verdict, FIXED / PARTLY / NOT FIXED, with file:line:
+1. held_inputs.rs begin_close/ready: admission vs cleanup under the registry lock.
+2. Cleanup Result propagation: register_cleanup refuses a closing client; the track race; NativeConnection register_cleanup/dispose vs native-client.ts:273/313.
+3. cua_windows runtime.rs pipe_transport_releasing: forced shutdown closes the handle; the 30 s fallback.
+4. WindowsHelper::stop destroys tracked channels with NATIVE_CLOSED (native-runtime.ts:176).
+Also check the should-fixes: abort before dispatch, the early-exit stderr wait, the abort.rs combined-signal reason lock, the numeric revoked/revision recheck in application_access, and glob.rs bare groups (a|b) vs picomatch, including the refusal of unbalanced and nested groups.
+Look for new defects, especially deadlocks under the new locks and lost wakeups in ready(). Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".
+Do not run cargo (the machine is overloaded); inspect statically.

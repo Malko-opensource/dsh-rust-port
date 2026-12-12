@@ -1,0 +1,12 @@
+Follow-up review (read-only) of the Rust port of the DSH filesystem family. Current code is in the worker's private copies /Volumes/Backup/dsh-rust-port-checks/core-fs/private/plugins/{fs,attachments}/ (identical to /Volumes/Backup/dsh-rust-port/runtime/src/plugins/{fs,attachments}/), plus /Volumes/Backup/dsh-rust-port-checks/core-fs/overlay/read_tool/native.rs and the shared runtime/src/fs_patch/{tests.rs,cases.json}. The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/fs2.out; for each fs2 finding, give FIXED / PARTLY / NOT FIXED with evidence.
+New scope to review:
+- attachments (AttachmentStore trait default rejections, LocalAttachmentStore under <dshHome>/attachments/v1, config parsing vs the original's messages);
+- read_image (child fiber injecting attachments/tools/fs, refusals, PNG/GIF→WebP, sniffing);
+- read_tool native errno classification (fsErrorFromErrno);
+- fs_patch recorded cases (69 parse + 112 apply).
+The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages (pinned 841f76d): the fs family, attachment, attachment-local, tool-read-image, the fs-patch spec files. Policy: match the original's guarantees, not exceed them; declared differences: ModelInfo modalities (read_image refuses until the ask lands), no provider/model options on AgentHandle, attachment streams/admitPromptContent missing, spine ask 4.
+Also check:
+- the rg lookup order on an installed Windows layout (Tauri resource ripgrep/bin/rg.exe next to the exe; the CLI at runtime/cli/bin), against tools/prepare-windows-cli.mjs and the Tauri config;
+- the libuv v1.51.0 errno table;
+- Windows-only code paths for compile plausibility.
+Classify as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review. Don't run cargo; read only.

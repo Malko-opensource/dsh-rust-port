@@ -1,0 +1,9 @@
+Follow-up review (read-only) of experimental UI worker 1 in /Volumes/Backup/dsh-rust-port (Svelte 5.60.2 port of React). Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge (pinned 841f76d). The previous review is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/ui1f.out.
+Each ui1f finding: FIXED / PARTLY / NOT FIXED with file:line.
+- The new helper app/src/experimental/client-ui-forge/rendered.svelte.js (`rendered(compute)` returns {current}, a snapshot updated in $effect.pre per flush). Does it faithfully model React's per-render result identity and same-batch staleness? Find cases where $effect.pre timing differs from React render timing: reads during the same flush before pre-effects run, nested components, and untracked reads.
+- highlight-context.svelte.js:130/173 and test hooks.test.js:213.
+- host-viewed.svelte.js:83 and test :262; hook-parity.js:36 ctx.current().
+- Retained results: createThreadRead (thread-state.svelte.js:53, now returning the state object), createPlacedThreads :95, createLocalWrites (local-writes.svelte.js:94); the probes render the first kept result (HookProbe.svelte:11, hook-parity.js:12).
+- host-stream.svelte.js combined effect: cleanup order (:66/:82) and the same retry (:26/:69); test host-stream.test.js:90.
+- withClock (forge-remaining:418), hostViewedOf comparison (modules.test.js:22/60).
+New defects: Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

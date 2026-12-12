@@ -1,0 +1,328 @@
+11:57:09 PM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/office-baseline.tmp.test.js (214 tests | 31 failed) 1922ms
+   ❯ style-mutations (2)
+     × video scroll frames leave unchanged scale and page extents alone; zoom writes each once 23ms
+   ❯ multi-view (21)
+     × two panes showing different files keep separate documents, channels, and visibility 6ms
+     × two panes showing the same file keep separate documents, channels, and visibility 4ms
+     × a floating window keeps its document when it docks back, shows beside an overlapping pane, and resizes serially 2ms
+     × a slideshow started from a pane holds fullscreen in place while the views it covers pause 2ms
+     × a slideshow started from a float holds fullscreen in place while the views it covers pause 2ms
+     × closing the tab that holds fullscreen leaves fullscreen and uncovers the other views 2ms
+     × docx crash after first paint reports once and displays its format fallback 1ms
+     × docx render after first paint reports once and displays its format fallback 2ms
+     × docx unavailable after first paint reports once and displays its format fallback 2ms
+     × pptx crash after first paint reports once and displays its format fallback 1ms
+     × pptx render after first paint reports once and displays its format fallback 2ms
+     × pptx unavailable after first paint reports once and displays its format fallback 2ms
+     × xlsx crash after first paint reports once and displays its format fallback 1ms
+     × xlsx render after first paint reports once and displays its format fallback 1ms
+     × xlsx unavailable after first paint reports once and displays its format fallback 2ms
+     × a terminally ended engine event stream switches every open view to its format fallback once 3ms
+     × a hidden tab failure releases once and shows PDF when reattached instead of an empty tab 1ms
+     × failure during a pane slideshow exits fullscreen and releases once while switching to PDF 1ms
+     × failure during a float slideshow exits fullscreen and releases once while switching to PDF 1ms
+     × a renderer reattachment rejected by the Host reports once and displays PDF without a second release 4ms
+     × fallback release waits for the final slideshow stream command 1ms
+   ❯ tab-lifetime (10)
+     × docx retains its session, scroll, zoom, selection and mounted image across tab switches 2ms
+     × xlsx retains its session, scroll, zoom, selection and mounted image across tab switches 4ms
+     × pptx retains its session, scroll, zoom, selection and mounted image across tab switches 2ms
+     × closing a hidden tab while its native open is pending releases the eventual document once 3ms
+     × unloading Office releases attached and hidden bodies 2ms
+     × docx refresh opens a new session while the previous revision is still releasing 2ms
+     × xlsx refresh opens a new session while the previous revision is still releasing 3ms
+     × pptx refresh opens a new session while the previous revision is still releasing 2ms
+     × a failed native open reports unavailability once and leaves the retained body empty 2ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 31 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > style-mutations > video scroll frames leave unchanged scale and page extents alone; zoom writes each once
+AssertionError: expected 'path("M 0 0 h 400 v 600 h -400 Z M 0 …' to be 'path(\'M0 0h400v600h-400Z M0 610h400v…' // Object.is equality
+
+Expected: "path('M0 0h400v600h-400Z M0 610h400v600h-400Z')"
+Received: "path("M 0 0 h 400 v 600 h -400 Z M 0 610 h 400 v 600 h -400 Z")"
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/style-mutations.client.spec.tsx:33:35
+     31|   expect(scale.mock.calls.filter(([name]) => name === '--office-conten…
+     32|   expect(clip).toHaveBeenCalledTimes(1)
+     33|   expect(previews.style.clipPath).toBe("path('M0 0h400v600h-400Z M0 61…
+       |                                   ^
+     34|   expect(surface.dataset.dshFrameMount).toBe('video')
+     35|   scale.mockClear(); clip.mockClear()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > two panes showing different files keep separate documents, channels, and visibility
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > two panes showing the same file keep separate documents, channels, and visibility
+AssertionError: expected "vi.fn()" to be called 2 times, but got 0 times
+ ❯ settled ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:189:25
+    187|   // pending async act, leaving its callbacks running during the next …
+    188|   await f.flush()
+    189|   expect(f.remote.open).toHaveBeenCalledTimes(count)
+       |                         ^
+    190|   expect(new Set(f.wire.setViewport.mock.calls.map(([rx]) => rx)).size…
+    191|   expect(new Set(f.remote.paint.mock.calls.map(([id]) => id)).size).to…
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:202:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > a floating window keeps its document when it docks back, shows beside an overlapping pane, and resizes serially
+AssertionError: expected "vi.fn()" to be called 2 times, but got 0 times
+ ❯ settled ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:189:25
+    187|   // pending async act, leaving its callbacks running during the next …
+    188|   await f.flush()
+    189|   expect(f.remote.open).toHaveBeenCalledTimes(count)
+       |                         ^
+    190|   expect(new Set(f.wire.setViewport.mock.calls.map(([rx]) => rx)).size…
+    191|   expect(new Set(f.remote.paint.mock.calls.map(([id]) => id)).size).to…
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:238:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > a slideshow started from a pane holds fullscreen in place while the views it covers pause
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > a slideshow started from a float holds fullscreen in place while the views it covers pause
+AssertionError: expected "vi.fn()" to be called 2 times, but got 0 times
+ ❯ settled ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:189:25
+    187|   // pending async act, leaving its callbacks running during the next …
+    188|   await f.flush()
+    189|   expect(f.remote.open).toHaveBeenCalledTimes(count)
+       |                         ^
+    190|   expect(new Set(f.wire.setViewport.mock.calls.map(([rx]) => rx)).size…
+    191|   expect(new Set(f.remote.paint.mock.calls.map(([id]) => id)).size).to…
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:284:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > closing the tab that holds fullscreen leaves fullscreen and uncovers the other views
+AssertionError: expected "vi.fn()" to be called 2 times, but got 0 times
+ ❯ settled ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:189:25
+    187|   // pending async act, leaving its callbacks running during the next …
+    188|   await f.flush()
+    189|   expect(f.remote.open).toHaveBeenCalledTimes(count)
+       |                         ^
+    190|   expect(new Set(f.wire.setViewport.mock.calls.map(([rx]) => rx)).size…
+    191|   expect(new Set(f.remote.paint.mock.calls.map(([id]) => id)).size).to…
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:317:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > docx crash after first paint reports once and displays its format fallback
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > docx render after first paint reports once and displays its format fallback
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > docx unavailable after first paint reports once and displays its format fallback
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > pptx crash after first paint reports once and displays its format fallback
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > pptx render after first paint reports once and displays its format fallback
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > pptx unavailable after first paint reports once and displays its format fallback
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > xlsx crash after first paint reports once and displays its format fallback
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > xlsx render after first paint reports once and displays its format fallback
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > xlsx unavailable after first paint reports once and displays its format fallback
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ settled ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:189:25
+    187|   // pending async act, leaving its callbacks running during the next …
+    188|   await f.flush()
+    189|   expect(f.remote.open).toHaveBeenCalledTimes(count)
+       |                         ^
+    190|   expect(new Set(f.wire.setViewport.mock.calls.map(([rx]) => rx)).size…
+    191|   expect(new Set(f.remote.paint.mock.calls.map(([id]) => id)).size).to…
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:345:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > a terminally ended engine event stream switches every open view to its format fallback once
+AssertionError: expected "vi.fn()" to be called 2 times, but got 0 times
+ ❯ settled ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:189:25
+    187|   // pending async act, leaving its callbacks running during the next …
+    188|   await f.flush()
+    189|   expect(f.remote.open).toHaveBeenCalledTimes(count)
+       |                         ^
+    190|   expect(new Set(f.wire.setViewport.mock.calls.map(([rx]) => rx)).size…
+    191|   expect(new Set(f.remote.paint.mock.calls.map(([id]) => id)).size).to…
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:371:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > a hidden tab failure releases once and shows PDF when reattached instead of an empty tab
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ settled ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:189:25
+    187|   // pending async act, leaving its callbacks running during the next …
+    188|   await f.flush()
+    189|   expect(f.remote.open).toHaveBeenCalledTimes(count)
+       |                         ^
+    190|   expect(new Set(f.wire.setViewport.mock.calls.map(([rx]) => rx)).size…
+    191|   expect(new Set(f.remote.paint.mock.calls.map(([id]) => id)).size).to…
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:394:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > failure during a pane slideshow exits fullscreen and releases once while switching to PDF
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > failure during a float slideshow exits fullscreen and releases once while switching to PDF
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ settled ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:189:25
+    187|   // pending async act, leaving its callbacks running during the next …
+    188|   await f.flush()
+    189|   expect(f.remote.open).toHaveBeenCalledTimes(count)
+       |                         ^
+    190|   expect(new Set(f.wire.setViewport.mock.calls.map(([rx]) => rx)).size…
+    191|   expect(new Set(f.remote.paint.mock.calls.map(([id]) => id)).size).to…
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:417:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > a renderer reattachment rejected by the Host reports once and displays PDF without a second release
+TestingLibraryElementError: Unable to find an element with the text: PDF preview. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mdata-pane[39m=[32m"a"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mstyle[39m=[32m"height: 100%; min-height: 0px;"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"height: 100%; min-height: 0px;"[39m
+    [36m>[39m
+      [36m<div>[39m
+        [36m<span>[39m
+          [0mread-only preview[0m
+        [36m</span>[39m
+        [36m<button[39m
+          [33maria-label[39m=[32m"Native loaded"[39m
+        [36m/>[39m
+        [36m<button[39m
+          [33maria-label[39m=[32m"Register playback"[39m
+        [36m/>[39m
+        [36m<button>[39m
+          [0mNative failure[0m
+        [36m</button>[39m
+        [36m<button>[39m
+          [0mRepeated native failure[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</section>[39m
+ ❯ Object.getElementError ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../dsh-rust-port-checks/original-841f76d/node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:443:48
+    441|   try {
+    442|     await act(async () => {})
+    443|     expect(within(f.pane(view.container, 'a')).getByText('PDF preview'…
+       |                                                ^
+    444|     expect(tab.props.onNativeUnavailable).toHaveBeenCalledOnce()
+    445|     expect(f.remote.release).not.toHaveBeenCalled()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > multi-view > fallback release waits for the final slideshow stream command
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ settled ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:189:25
+    187|   // pending async act, leaving its callbacks running during the next …
+    188|   await f.flush()
+    189|   expect(f.remote.open).toHaveBeenCalledTimes(count)
+       |                         ^
+    190|   expect(new Set(f.wire.setViewport.mock.calls.map(([rx]) => rx)).size…
+    191|   expect(new Set(f.remote.paint.mock.calls.map(([id]) => id)).size).to…
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/multi-view.client.spec.tsx:459:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > tab-lifetime > docx retains its session, scroll, zoom, selection and mounted image across tab switches
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > tab-lifetime > xlsx retains its session, scroll, zoom, selection and mounted image across tab switches
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > tab-lifetime > pptx retains its session, scroll, zoom, selection and mounted image across tab switches
+AssertionError: expected null not to be null
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/tab-lifetime.client.spec.tsx:126:56
+    124|   try {
+    125|     await act(async () => {})
+    126|     expect(view.container.querySelector('canvas')).not.toBeNull()
+       |                                                        ^
+    127|     await f.flush()
+    128|     const drawing = view.container.querySelector<HTMLElement>('[data-o…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > tab-lifetime > closing a hidden tab while its native open is pending releases the eventual document once
+AssertionError: expected [] to deeply equal [ { op: 'release', id: 'docx-1' } ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "id": "docx-1",
+-     "op": "release",
+-   },
+- ]
++ []
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/tab-lifetime.client.spec.tsx:196:59
+    194|     await act(async () => { opening.resolve(undefined) })
+    195|     await act(async () => {})
+    196|     expect(f.calls.filter(call => call.op === 'release')).toEqual([{ o…
+       |                                                           ^
+    197|     expect(f.office.views.getSnapshot()).toEqual([])
+    198|   } finally { view.unmount(); await f.ctx.fiber.dispose() }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > tab-lifetime > unloading Office releases attached and hidden bodies
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/tab-lifetime.client.spec.tsx:205:56
+    203|   try {
+    204|     await act(async () => {})
+    205|     expect(f.calls.filter(call => call.op === 'open')).toHaveLength(1)
+       |                                                        ^
+    206|     view.rerender(<f.Harness selected={1} />)
+    207|     await act(async () => {})
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > tab-lifetime > docx refresh opens a new session while the previous revision is still releasing
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > tab-lifetime > xlsx refresh opens a new session while the previous revision is still releasing
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > tab-lifetime > pptx refresh opens a new session while the previous revision is still releasing
+AssertionError: expected null not to be null
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/tab-lifetime.client.spec.tsx:241:56
+    239|   try {
+    240|     await act(async () => {})
+    241|     expect(view.container.querySelector('canvas')).not.toBeNull()
+       |                                                        ^
+    242|     await f.flush()
+    243|     for (const revision of [2, 3, 4]) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/16]⎯
+
+ FAIL  tools/ui-test/experimental/office-baseline.tmp.test.js > tab-lifetime > a failed native open reports unavailability once and leaves the retained body empty
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/tests/tab-lifetime.client.spec.tsx:290:53
+    288|   try {
+    289|     await act(async () => {})
+    290|     expect(f.entries[0]!.props.onNativeUnavailable).toHaveBeenCalledOn…
+       |                                                     ^
+    291|     expect(view.container.querySelector('[data-office-document-area]')…
+    292|     view.rerender(<f.Harness selected={1} />)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/16]⎯
+
+
+  Snapshots  2 written
+             2 obsolete
+             ↳ tools/ui-test/experimental/office-baseline.tmp.test.js
+               · docx: a new range starts inside the old selection while native input is pending > docx replacement selection 1
+               · xlsx: a new range starts inside the old selection while native input is pending > xlsx replacement selection 1
+
+ Test Files  1 failed (1)
+      Tests  31 failed | 183 passed (214)
+   Start at  23:57:09
+   Duration  6.52s (transform 36%, tests 30%, import 29%, environment 5%)
+

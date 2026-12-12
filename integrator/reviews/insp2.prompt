@@ -1,0 +1,12 @@
+Follow-up review (read-only) of the inspector redesign for the Rust runtime in /Volumes/Backup/dsh-rust-port/runtime/src/experimental/inspector/. Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector (pinned 841f76d). The previous review is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/insp.out. The user chose to redesign this for the Rust host (debugger and profiler dropped, WebView2 bridge as a trait). The original does not redact credentials, and the port matches that.
+Part 1, each FIXED / PARTLY / NOT FIXED with file:line:
+- owner admission (admission.rs:46/61, server.rs:368/649), default-deny 503, plus 401/403 ordering before 405/redirect/file/selector/upgrade. Does it match the original's route guards, and is the /devtools/page/<id> loopback-only exemption the same as the original?;
+- the per-connection byte budget (server.rs:72, config.rs:42/130). This is a port-only option: is its default safe and non-observable in normal use?;
+- the handshake deadline and the 64-connection cap: are they port-only additions? Are they acceptable under "match the original, nothing more", or should they be recorded as differences?;
+- WebSocket MessageReader, close codes, validate_upgrade (ws.rs);
+- asset_path canonical containment;
+- request-body capture (capture.rs:162/182);
+- SSE BOM (event_source.rs);
+- the test-client accept check and fixtures;
+- the console race fix await_writer (server.rs:848).
+Part 2: new defects, plus anything the host must wire, such as capture call sites and admission. Classify BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

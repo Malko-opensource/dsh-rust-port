@@ -1,0 +1,7 @@
+6
+test plugins::agentflow::tests::host::derived_messages_skip_empty_and_keep_developer ... FAILED
+test plugins::agentflow::tests::host::assembler_keeps_first_seen_order_and_first_close ... FAILED
+test plugins::agentflow::tests::host::repeat_identity_matches_javascript_stringify ... FAILED
+test plugins::agentflow::tests::host::goal_changes_publish_after_the_append ... FAILED
+test plugins::agentflow::tests::host::dropped_compaction_closes_before_the_next_one ... FAILED
+test result: FAILED. 28 passed; 5 failed; 1 ignored; 0 measured; 707 filtered out; finished in 0.36s

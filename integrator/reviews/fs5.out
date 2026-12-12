@@ -1,0 +1,31 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the fs plugin against the original and the fs4 findings, starting with the prior review and the watch, probe, and path-resolution code.
+
+The fs4 review left one macOS deadlock and four path/probe mismatches. I'll read the watch close path and the claimed probe and resolution fixes against the pinned original.
+
+All five fs4 items are fixed in the current sources. External close waits until the native watch is released, and a callback that calls `close()` no longer deadlocks.
+
+### fs4 items
+
+| fs4 item | Verdict | Evidence |
+|---|---|---|
+| macOS reentrant watch close | **FIXED** | `Gate::close` returns whether this thread is inside a callback (`watch.rs:80`). The `notify` watcher is always dropped on a helper (`watch.rs:163`). A callback close returns after shutting admission (`watch.rs:164`). An outside close joins that helper and waits for `Released` (`watch.rs:169`). |
+| Linux close before native release | **FIXED** | `INotifyWatcher::drop` only queues shutdown (`inotify.rs:632`). The event thread removes watches, calls `inotify.close()` (`inotify.rs:177`), then exits and drops the handler. `Released` is captured by that handler (`watch.rs:141`), so `released.recv()` (`watch.rs:171`) resumes after `libc::close`. |
+| Windows probe size from two queries | **FIXED** | `stat_entry` opens one attribute handle and sets both `Stat.size` and the version string from `FileVersion::size` (`local.rs:1704`, `file_version.rs:76`). |
+| Lossy overlay probe path | **FIXED** | `probe` calls `probe_path` on the `PathBuf` (`native.rs:128`, `local.rs:164`). `open_target` opens that same `target_path` (`native.rs:149`). On Windows `input_path` is `OsString::from_wide` (`workspaces.rs:100`). |
+| Native resolution stopping one ancestor early | **FIXED** | `resolve_path_with` stats the ancestor only when `windows` is set (`native.rs:222`). `ENOENT` continues the walk (`native.rs:233`). Any other ancestor `canonicalize` error goes through `classified(..., "resolve", ...)` (`native.rs:240`), the `fsErrorFromErrno('resolve')` mapping. `resolve_path` passes `cfg!(windows)` (`native.rs:181`). |
+
+The declared callback difference is what the code does: a close from inside a callback returns while the helper is still in `FsEventWatcher::stop`. That `stop` spins until `CFRunLoopIsWaiting`, then `CFRunLoopStop` and `join` (`fsevent.rs:317`). The callback is not waiting on that join, so the run-loop thread can return, the stream is stopped, invalidated, and released (`fsevent.rs:482`), and `release_context` drops the stream’s handler clone (`fsevent.rs:249`). The watcher’s own handler `Arc` is dropped only after `stop` returns, so `Released` fires after `FSEventStreamRelease`.
+
+Close racing an event is serialized by the gate: `close` holds the same mutex that `run` uses to record the callback thread, and the condvar wait releases it so the callback can finish. Repeated external open/close joins the helper each time. A reentrant close detaches that helper; it exits once the callback returns, on both FSEvents (join inside `stop`) and inotify (shutdown is only a channel send).
+
+### Findings
+
+- **SHOULD-FIX — Dropping the close handle on the callback thread still hangs on macOS.** The helper exists only inside the `FnOnce` (`watch.rs:161`). Discarding the handle drops the `notify` watcher on the dropping thread. On the FSEvents thread, `stop`’s `while !runloop.is_waiting()` never observes a waiting run loop, because that thread is the one inside the callback (`fsevent.rs:323`). Calling `close()` is safe; dropping the handle from that callback is not.
+- **NIT — Windows type and mode are still an earlier query than the version.** `file.metadata()` (`local.rs:1704`) supplies type and mode. Device, inode, size, and timestamps come from the later `GetFileInformationByHandle` / `GetFileInformationByHandleEx` pair (`file_version.rs:64`). The two published sizes match. A concurrent attribute change can disagree with that size. Libuv’s single `uv_fs_stat` uses one `GetFileInformationByHandle` for both the attributes and the size.
+
+The saved run is 74 passed, 1 ignored (`tool_results_record_the_error_identity`, ask 4) in `test-run16.log:2130`. The four `mut4` edits were caught: inline `drop(watcher)` hung the self-close test (`mutation-d-a.log:2119`), forcing the early return left the callback `Arc` at 2 (`mutation-d-b.log:2062`), `if true` for the ancestor stat panicked the POSIX case (`mutation-d-a.log:2115`), and deleting the `ENOENT` continue made the walk return an error (`mutation-d-b.log:2060`). The fs directory matches the tested tree. This was a read-only review; I did not re-run Cargo. The port manifest still has no `notify` crate and `plugins/mod.rs` does not declare `mod fs`; the checks tree has both (`Cargo.toml:47`, `plugins/mod.rs:20`).
+
+integrate
+EXIT 0

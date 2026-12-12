@@ -1,0 +1,2 @@
+dsh: [scheduler-failure-fixture (file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/snapshots/sdk/tool-scheduler-recovery/scheduler-failure.mjs)] activation failed: services are unavailable while a plugin loads
+dsh: [agent (@deepseek-ai/dsh-agent)] session fixture-root-session: llm-replay: script exhausted — session requested model call #3 but its script has only 2; re-record the scenario

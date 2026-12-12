@@ -1,0 +1,97 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/original-841f76d",
+  "unit": "packages/experimental/timeline/src/periods.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "exp-timeline-periods",
+  "exports": [
+    {
+      "name": "validReportPeriods",
+      "file": "packages/experimental/timeline/src/periods.ts",
+      "line": 90,
+      "params": [
+        {
+          "name": "periods",
+          "ts_type": "readonly number[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "formatPeriod",
+      "file": "packages/experimental/timeline/src/periods.ts",
+      "line": 103,
+      "params": [
+        {
+          "name": "ms",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "formatDuration",
+      "file": "packages/experimental/timeline/src/periods.ts",
+      "line": 120,
+      "params": [
+        {
+          "name": "ms",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "mergeRanges",
+      "file": "packages/experimental/timeline/src/periods.ts",
+      "line": 12,
+      "reason": "object arguments; covered by the product Rust tests translated from tests/periods.spec.ts"
+    },
+    {
+      "name": "activeRanges",
+      "file": "packages/experimental/timeline/src/periods.ts",
+      "line": 30,
+      "reason": "object arguments; covered by the product Rust tests translated from tests/periods.spec.ts"
+    },
+    {
+      "name": "reportRanges",
+      "file": "packages/experimental/timeline/src/periods.ts",
+      "line": 48,
+      "reason": "object arguments; covered by the product Rust tests translated from tests/periods.spec.ts"
+    },
+    {
+      "name": "savedPeriod",
+      "file": "packages/experimental/timeline/src/periods.ts",
+      "line": 58,
+      "reason": "object arguments; covered by the product Rust tests translated from tests/periods.spec.ts"
+    },
+    {
+      "name": "reportPeriods",
+      "file": "packages/experimental/timeline/src/periods.ts",
+      "line": 73,
+      "reason": "object arguments; covered by the product Rust tests translated from tests/periods.spec.ts"
+    }
+  ]
+}

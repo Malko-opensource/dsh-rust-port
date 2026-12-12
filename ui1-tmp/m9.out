@@ -1,0 +1,16 @@
+connecting ??= face.connect => review-conversation.svelte.js: Tests  1 failed | 43 passed (44)
+if (all && frame !== undefined) => ReviewPage.svelte: Tests  1 failed | 43 passed (44)
+    if (refreshing) return;  => ReviewPage.svelte: Tests  1 failed | 43 passed (44)
+setInterval(() => { now = Date.now(); }, 60_000) => ReviewPage.svelte: Tests  1 failed | 43 passed (44)
+quoted.quoted(shownUrl); => DetailPane.svelte: Tests  2 failed | 42 passed (44)
+visible={tab === 'changes'} => NOT APPLIED (0 matches): visible={tab === 'changes'}
+if (prompt.worktree) chat.requestWorktree(sessionId); => ReviewChat.svelte: Tests  1 failed | 43 passed (44)
+      if (alive) holdWith(face, connected);  => review-conversation.svelte.js: Tests  44 passed (44)
+attach={searchField} => ReviewList.svelte: Tests  1 failed | 43 passed (44)
+{@attach slot}></div> => DiffAnnotation.svelte: NO RESULT
+if (!wanted() || next === started) return; => ReviewChat.svelte: Tests  2 failed | 42 passed (44)
+session.openState === 'loading' && blankSummary !== true => ReviewConversation.svelte: Tests  1 failed | 43 passed (44)
+(session.openState === 'open' || blankSummary === true) => ReviewConversation.svelte: Tests  1 failed | 43 passed (44)
+{ view: 'chat' } => ReviewChatView.svelte: Tests  1 failed | 43 passed (44)
+conversation.activeTargets.size > 0 ||  => ReviewConversation.svelte: Tests  1 failed | 43 passed (44)
+DONE

@@ -1,0 +1,23 @@
+Review (read-only) of the Rust port of the DSH MCP family and credentials service, in /Volumes/Backup/dsh-rust-port/runtime/src/plugins/{mcp,credentials}/ (identical to the worker's check crate /Volumes/Backup/dsh-rust-port-checks/core-mcp/runtime/src/plugins/). The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/{mcp,credentials} (pinned 841f76d). The MCP SDK it uses is @modelcontextprotocol/client 2.2.0 (find it under the original's node_modules).
+Policy: match the original's guarantees, not exceed them; recorded known differences are acceptable only if they fail loudly or are clearly harmless.
+Declared differences:
+- OAuth refused;
+- blocking apply (spine ask 23, ignored test);
+- global scope (ask 24);
+- manager servers read once;
+- no proxy overlay, Mcp-Param headers or SDK response cache;
+- images described as text;
+- approximated Zod/Ajv texts;
+- mount order;
+- a polling credentials watcher;
+- YAML error spelling.
+Check:
+- wire protocol correctness for both eras (initialize/version negotiation, the discover probe, pagination, cancellation notifications, request id handling, timeouts, error codes), stdio framing and child lifecycle (stdin close, kill/grace, stderr drain, Windows process handling), Streamable HTTP (SSE parsing, session id header, resumption, retries);
+- reconnect/supervision and generation logic;
+- tool naming mcp__<server>__<raw> and its collision/length rules; schema check of structured outputs;
+- resources tools and rendering;
+- manager entry validation and server rows;
+- the credentials file format, permissions (0600, mode-644 refusal) and Windows ACL equivalence, migration, masking by code points, secrets never in logs/errors;
+- concurrency (the dedicated MCP thread, locks across awaits/callbacks, the deadlocks the worker fixed);
+- whether the tests (byte-exact Node recordings) truly pin behaviour.
+Classify as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review. Don't run cargo; read only.

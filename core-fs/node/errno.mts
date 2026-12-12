@@ -1,0 +1,13 @@
+import { resolveLocalTarget, probe, readWholeText } from '/Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/fs/fs-local/src/fsio.ts'
+import { symlinkSync, writeFileSync, chmodSync, mkdirSync, rmSync } from 'node:fs'
+const dir = '/Volumes/Backup/dsh-rust-port-checks/core-fs/node/errno-work'
+rmSync(dir, { recursive: true, force: true }); mkdirSync(dir)
+symlinkSync(dir + '/loop-b', dir + '/loop-a'); symlinkSync(dir + '/loop-a', dir + '/loop-b')
+writeFileSync(dir + '/locked.txt', 'x'); chmodSync(dir + '/locked.txt', 0)
+const out: unknown[] = []
+const run = async (f: () => Promise<unknown>) => { try { out.push(await f()) } catch (e: any) { out.push({ name: e.name, code: e.code, message: e.message }) } }
+await run(() => resolveLocalTarget(dir, 'loop-a'))
+await run(() => resolveLocalTarget(dir, 'loop-a/child.txt'))
+await run(() => probe(dir + '/loop-a'))
+await run(async () => readWholeText(await resolveLocalTarget(dir, 'locked.txt')))
+console.log(JSON.stringify(out))

@@ -1,0 +1,168 @@
+//! Agent lifecycle events dispatched by the agent loop (packages/core/agent,
+//! packages/core/agent-loop `agentEvents`).
+use super::{AgentRef, Signal};
+use crate::plugin_host::{BoxFuture, Event};
+use serde_json::Value;
+use std::sync::Arc;
+
+/// Why an agent is announced (`SessionStartSource`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SessionStartSource {
+    Startup,
+    Resume,
+    Clear,
+    Compact,
+}
+
+impl SessionStartSource {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Startup => "startup",
+            Self::Resume => "resume",
+            Self::Clear => "clear",
+            Self::Compact => "compact",
+        }
+    }
+}
+
+/// `agent/created` (serial): an agent and its Session exist and are being
+/// announced, on creation and on resume alike (`AgentRegistry.announce`).
+/// Listeners may append opening events and scope plugins to it; an error
+/// rolls the agent back (it is removed and `agent/disposed` fires).
+pub struct AgentCreated;
+impl Event for AgentCreated {
+    const NAME: &'static str = "agent/created";
+    type Listener = dyn Fn(AgentRef) -> BoxFuture<'static, Result<(), String>> + Send + Sync;
+}
+
+/// `session/event` (emit): one event was appended to an agent's Session.
+pub struct SessionEvent;
+impl Event for SessionEvent {
+    const NAME: &'static str = "session/event";
+    type Listener = dyn Fn(&AgentRef, &Value) + Send + Sync;
+}
+
+/// The input of one proposed step.
+pub struct PreStep {
+    pub agent: AgentRef,
+    pub turn: u64,
+    pub step: u64,
+    /// Claimed inbox messages.
+    pub messages: Vec<Value>,
+    pub provider: String,
+    pub model: String,
+    pub signal: Signal,
+}
+
+/// A step proposal: enter with these model-visible messages, or reject.
+pub enum PreStepDecision {
+    Enter { messages: Vec<Value> },
+    Reject,
+}
+
+pub type PreStepNext =
+    Box<dyn FnOnce() -> BoxFuture<'static, Result<PreStepDecision, String>> + Send>;
+
+/// `agent/pre-step` (waterfall).
+pub struct AgentPreStep;
+impl Event for AgentPreStep {
+    const NAME: &'static str = "agent/pre-step";
+    type Listener = dyn Fn(Arc<PreStep>, PreStepNext) -> BoxFuture<'static, Result<PreStepDecision, String>>
+        + Send
+        + Sync;
+}
+
+/// Compose the `agent/pre-step` waterfall around `inner`: the first
+/// registered listener is outermost.
+pub fn pre_step_chain(
+    listeners: Vec<Arc<<AgentPreStep as Event>::Listener>>,
+    input: Arc<PreStep>,
+    inner: PreStepNext,
+) -> BoxFuture<'static, Result<PreStepDecision, String>> {
+    let mut next = inner;
+    for listener in listeners.into_iter().rev() {
+        let input = input.clone();
+        let rest = next;
+        next = Box::new(move || listener(input, rest));
+    }
+    next()
+}
+
+/// `agent/turn-stopping` (serial): the turn has no further step queued.
+pub struct AgentTurnStopping;
+impl Event for AgentTurnStopping {
+    const NAME: &'static str = "agent/turn-stopping";
+    type Listener =
+        dyn Fn(AgentRef, u64, Signal) -> BoxFuture<'static, Result<(), String>> + Send + Sync;
+}
+
+/// `agent/status` (emit): an agent became `running` or `idle`.
+pub struct AgentStatus;
+impl Event for AgentStatus {
+    const NAME: &'static str = "agent/status";
+    type Listener = dyn Fn(&AgentRef, &str) + Send + Sync;
+}
+
+/// `agent/error` (emit): a step failed at its live boundary; `turn`, `step`
+/// and the error text.
+pub struct AgentError;
+impl Event for AgentError {
+    const NAME: &'static str = "agent/error";
+    type Listener = dyn Fn(&AgentRef, u64, u64, &str) + Send + Sync;
+}
+
+/// `agent/disposed` (emit): the agent left its registry.
+pub struct AgentDisposed;
+impl Event for AgentDisposed {
+    const NAME: &'static str = "agent/disposed";
+    type Listener = dyn Fn(&AgentRef) + Send + Sync;
+}
+
+/// `agent/inbox/inserted` (emit): a message entered a pending list.
+pub struct AgentInboxInserted;
+impl Event for AgentInboxInserted {
+    const NAME: &'static str = "agent/inbox/inserted";
+    type Listener = dyn Fn(&AgentRef, &Value) + Send + Sync;
+}
+
+/// `agent/inbox/claimed` (emit): a step claimed a message for `turn`.
+pub struct AgentInboxClaimed;
+impl Event for AgentInboxClaimed {
+    const NAME: &'static str = "agent/inbox/claimed";
+    type Listener = dyn Fn(&AgentRef, &Value, u64) + Send + Sync;
+}
+
+/// `agent/inbox/discarded` (emit): a pending message was canceled.
+pub struct AgentInboxDiscarded;
+impl Event for AgentInboxDiscarded {
+    const NAME: &'static str = "agent/inbox/discarded";
+    type Listener = dyn Fn(&AgentRef, &Value) + Send + Sync;
+}
+
+/// The failure of one model request (`agent/request-error` input).
+pub struct RequestError {
+    pub agent: AgentRef,
+    pub turn: u64,
+    pub step: u64,
+    pub provider: String,
+    /// The provider failure (`{code, message, ...}`).
+    pub failure: Value,
+    /// The retry policy of the adapter registration that served the failed
+    /// request (`retryPolicy`), when it has one.
+    pub retry_policy: Option<Value>,
+    pub signal: Signal,
+}
+
+/// What a request-error listener decides; `None` lets the step fail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RequestErrorAction {
+    Retry,
+}
+
+/// `agent/request-error` (waterfall): after a failed attempt is recorded,
+/// decide whether the step retries the request.
+pub struct AgentRequestError;
+impl Event for AgentRequestError {
+    const NAME: &'static str = "agent/request-error";
+    type Listener = crate::plugin_host::events::Waterfall<RequestError, Option<RequestErrorAction>>;
+}

@@ -1,0 +1,16 @@
+Follow-up review (read-only) of the agentflow port in /Volumes/Backup/dsh-rust-port/runtime/src/plugins/agentflow/: assembler.rs (new), compaction_basic.rs, interim_host.rs, goal.rs, goal_round_driver.rs, command_compact.rs, repeat_tool_reminder.rs, token_meter.rs, mod.rs and tests.rs. The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages (goal, plan, todo, compaction and related, pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/agentflow1.out, and the worker's first report is integrator/briefs/agentflow-report.md.
+For each agentflow1 local blocker, give FIXED / PARTLY / NOT FIXED with file:line:
+1. Compaction close on cancellation: CloseGuard at compaction_basic.rs:918, whose Drop appends an error compaction/end synchronously.
+2. derive_event_message (interim_host.rs:~380) vs surface.ts:136.
+3. Stream assembly: assembler.rs vs assembler.ts:38 and assistant-stream.ts:424.
+4. Goal mutation serialization: a re-entrant mutation lock (goal.rs:745/1236), with goal/changed published after release.
+5. Driver and /compact drain on unload (goal_round_driver, command_compact.rs:95).
+6. Driver listeners per index.ts:262-335.
+Also check the should-fixes: the summarizer route via the AgentOptions seam; switchedHeader; the JS-compatible repeat key serializer and per-instance chains; the goals ServiceBridge; toolHistory.
+Specific concerns:
+- Is a re-entrant lock sound? Can a synchronous listener re-enter and see a half-applied mutation, or deadlock across threads?
+- A Drop that appends synchronously: can it run on a runtime thread where an append blocks or panics?
+- New known differences: listeners removed at drain start rather than after it settles; AgentOptions unknown before the first step.
+The host bug Observed::fold as_u64 on float splice fields is routed to the spine as ask 31; exclude it.
+Tests: 33 passed, 1 ignored; mutation round 2 caught 5/5 (core-agentflow/mutate2.out).
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

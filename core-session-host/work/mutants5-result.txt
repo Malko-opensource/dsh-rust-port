@@ -1,0 +1,9 @@
+KILLED: s/let observed = writer\.observe\(\|snapshot\| \{
+(\s+)let subscription = self\.subscribe_for_projections\(\);/let subscription = self.subscribe_for_projections();
+$1let observed = writer.observe(|snapshot| {/ -> test plugins::session_host::live_tests::observe_projections_reports_a_change_committed_between_subscribe_and_fold ... FAILED test result: FAILED. 60 passed; 1 failed; 0 ignored; 0 measured; 791 filtered out; finished in 7.37s 
+KILLED: s/session\.as_ref\(\)\.and_then\(\|session\| json\(&self\.agent_session_summary\(session\)\)\)/self.summary_for(signal.session_id()).as_ref().and_then(json)/ -> test plugins::session_host::live_tests::spine_agent_turns_follow_live_through_the_host ... FAILED test result: FAILED. 60 passed; 1 failed; 0 ignored; 0 measured; 791 filtered out; finished in 0.86s 
+KILLED: s/let session = live\.agent_session\(&id, None, Some\(agent\.status\(\) == AgentStatusKind::Running\)\);/let session = { let _ = (\&live, \&agent); None };/ -> test plugins::session_host::live_tests::spine_agent_turns_follow_live_through_the_host ... FAILED test result: FAILED. 60 passed; 1 failed; 0 ignored; 0 measured; 791 filtered out; finished in 0.74s 
+SURVIVED: s/persistence\.live\.set_signals\(signals\.clone\(\)\)\?;//
+KILLED: s/let revision = file_revision\(&path\)\?;/let revision: Option<String> = { let _ = file_revision; None };/ -> test plugins::session_host::live_tests::jsonl_revisions_move_when_a_log_is_replaced_with_the_same_bytes ... FAILED test result: FAILED. 60 passed; 1 failed; 0 ignored; 0 measured; 791 filtered out; finished in 1.02s 
+SURVIVED: s/if session\.is_some_and\(\|session\| !Arc::ptr_eq\(session, &writer\)\) \{/if false {/
+MUTANTS-DONE

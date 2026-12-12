@@ -1,0 +1,504 @@
+{"fn": "normalizeSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 1]}
+{"fn": "truncateTitleUtf8", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 1]}
+{"fn": "normalizeSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 2]}
+{"fn": "truncateTitleUtf8", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 2]}
+{"fn": "normalizeSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 3]}
+{"fn": "truncateTitleUtf8", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 3]}
+{"fn": "normalizeSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 4]}
+{"fn": "truncateTitleUtf8", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 4]}
+{"fn": "normalizeSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 5]}
+{"fn": "truncateTitleUtf8", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 5]}
+{"fn": "normalizeSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 8]}
+{"fn": "truncateTitleUtf8", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 8]}
+{"fn": "normalizeSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 13]}
+{"fn": "truncateTitleUtf8", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 13]}
+{"fn": "normalizeSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 100]}
+{"fn": "truncateTitleUtf8", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 100]}
+{"fn": "fallbackSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": [" \u001b]0;title\u0007 hello \u001b[31mred\u001b[0m world ", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["\u009d osc tail", 1]}
+{"fn": "truncateTitleUtf8", "args": ["\u009d osc tail", 1]}
+{"fn": "normalizeSessionTitle", "args": ["\u009d osc tail", 2]}
+{"fn": "truncateTitleUtf8", "args": ["\u009d osc tail", 2]}
+{"fn": "normalizeSessionTitle", "args": ["\u009d osc tail", 3]}
+{"fn": "truncateTitleUtf8", "args": ["\u009d osc tail", 3]}
+{"fn": "normalizeSessionTitle", "args": ["\u009d osc tail", 4]}
+{"fn": "truncateTitleUtf8", "args": ["\u009d osc tail", 4]}
+{"fn": "normalizeSessionTitle", "args": ["\u009d osc tail", 5]}
+{"fn": "truncateTitleUtf8", "args": ["\u009d osc tail", 5]}
+{"fn": "normalizeSessionTitle", "args": ["\u009d osc tail", 8]}
+{"fn": "truncateTitleUtf8", "args": ["\u009d osc tail", 8]}
+{"fn": "normalizeSessionTitle", "args": ["\u009d osc tail", 13]}
+{"fn": "truncateTitleUtf8", "args": ["\u009d osc tail", 13]}
+{"fn": "normalizeSessionTitle", "args": ["\u009d osc tail", 100]}
+{"fn": "truncateTitleUtf8", "args": ["\u009d osc tail", 100]}
+{"fn": "fallbackSessionTitle", "args": ["\u009d osc tail", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u009d osc tail", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u009d osc tail", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u009d osc tail", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u009d osc tail", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u009d osc tail", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u009d osc tail", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u009d osc tail", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u009d osc tail", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u009d osc tail", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u009d osc tail", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u009d osc tail", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]unterminated", 1]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]unterminated", 1]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]unterminated", 2]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]unterminated", 2]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]unterminated", 3]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]unterminated", 3]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]unterminated", 4]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]unterminated", 4]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]unterminated", 5]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]unterminated", 5]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]unterminated", 8]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]unterminated", 8]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]unterminated", 13]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]unterminated", 13]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]unterminated", 100]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]unterminated", 100]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]unterminated", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]unterminated", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]unterminated", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]unterminated", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]unterminated", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]unterminated", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]unterminated", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]unterminated", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]unterminated", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]unterminated", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]unterminated", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]unterminated", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["a\u001b\\b", 1]}
+{"fn": "truncateTitleUtf8", "args": ["a\u001b\\b", 1]}
+{"fn": "normalizeSessionTitle", "args": ["a\u001b\\b", 2]}
+{"fn": "truncateTitleUtf8", "args": ["a\u001b\\b", 2]}
+{"fn": "normalizeSessionTitle", "args": ["a\u001b\\b", 3]}
+{"fn": "truncateTitleUtf8", "args": ["a\u001b\\b", 3]}
+{"fn": "normalizeSessionTitle", "args": ["a\u001b\\b", 4]}
+{"fn": "truncateTitleUtf8", "args": ["a\u001b\\b", 4]}
+{"fn": "normalizeSessionTitle", "args": ["a\u001b\\b", 5]}
+{"fn": "truncateTitleUtf8", "args": ["a\u001b\\b", 5]}
+{"fn": "normalizeSessionTitle", "args": ["a\u001b\\b", 8]}
+{"fn": "truncateTitleUtf8", "args": ["a\u001b\\b", 8]}
+{"fn": "normalizeSessionTitle", "args": ["a\u001b\\b", 13]}
+{"fn": "truncateTitleUtf8", "args": ["a\u001b\\b", 13]}
+{"fn": "normalizeSessionTitle", "args": ["a\u001b\\b", 100]}
+{"fn": "truncateTitleUtf8", "args": ["a\u001b\\b", 100]}
+{"fn": "fallbackSessionTitle", "args": ["a\u001b\\b", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["a\u001b\\b", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["a\u001b\\b", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["a\u001b\\b", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["a\u001b\\b", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["a\u001b\\b", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["a\u001b\\b", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["a\u001b\\b", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["a\u001b\\b", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["a\u001b\\b", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["a\u001b\\b", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["a\u001b\\b", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["\u001bPx", 1]}
+{"fn": "truncateTitleUtf8", "args": ["\u001bPx", 1]}
+{"fn": "normalizeSessionTitle", "args": ["\u001bPx", 2]}
+{"fn": "truncateTitleUtf8", "args": ["\u001bPx", 2]}
+{"fn": "normalizeSessionTitle", "args": ["\u001bPx", 3]}
+{"fn": "truncateTitleUtf8", "args": ["\u001bPx", 3]}
+{"fn": "normalizeSessionTitle", "args": ["\u001bPx", 4]}
+{"fn": "truncateTitleUtf8", "args": ["\u001bPx", 4]}
+{"fn": "normalizeSessionTitle", "args": ["\u001bPx", 5]}
+{"fn": "truncateTitleUtf8", "args": ["\u001bPx", 5]}
+{"fn": "normalizeSessionTitle", "args": ["\u001bPx", 8]}
+{"fn": "truncateTitleUtf8", "args": ["\u001bPx", 8]}
+{"fn": "normalizeSessionTitle", "args": ["\u001bPx", 13]}
+{"fn": "truncateTitleUtf8", "args": ["\u001bPx", 13]}
+{"fn": "normalizeSessionTitle", "args": ["\u001bPx", 100]}
+{"fn": "truncateTitleUtf8", "args": ["\u001bPx", 100]}
+{"fn": "fallbackSessionTitle", "args": ["\u001bPx", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001bPx", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001bPx", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001bPx", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001bPx", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001bPx", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001bPx", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001bPx", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001bPx", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001bPx", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001bPx", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001bPx", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["\u009b1;2m", 1]}
+{"fn": "truncateTitleUtf8", "args": ["\u009b1;2m", 1]}
+{"fn": "normalizeSessionTitle", "args": ["\u009b1;2m", 2]}
+{"fn": "truncateTitleUtf8", "args": ["\u009b1;2m", 2]}
+{"fn": "normalizeSessionTitle", "args": ["\u009b1;2m", 3]}
+{"fn": "truncateTitleUtf8", "args": ["\u009b1;2m", 3]}
+{"fn": "normalizeSessionTitle", "args": ["\u009b1;2m", 4]}
+{"fn": "truncateTitleUtf8", "args": ["\u009b1;2m", 4]}
+{"fn": "normalizeSessionTitle", "args": ["\u009b1;2m", 5]}
+{"fn": "truncateTitleUtf8", "args": ["\u009b1;2m", 5]}
+{"fn": "normalizeSessionTitle", "args": ["\u009b1;2m", 8]}
+{"fn": "truncateTitleUtf8", "args": ["\u009b1;2m", 8]}
+{"fn": "normalizeSessionTitle", "args": ["\u009b1;2m", 13]}
+{"fn": "truncateTitleUtf8", "args": ["\u009b1;2m", 13]}
+{"fn": "normalizeSessionTitle", "args": ["\u009b1;2m", 100]}
+{"fn": "truncateTitleUtf8", "args": ["\u009b1;2m", 100]}
+{"fn": "fallbackSessionTitle", "args": ["\u009b1;2m", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u009b1;2m", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u009b1;2m", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u009b1;2m", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u009b1;2m", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u009b1;2m", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u009b1;2m", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u009b1;2m", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u009b1;2m", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u009b1;2m", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u009b1;2m", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u009b1;2m", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["\u200bhi\u200f\ufeff", 1]}
+{"fn": "truncateTitleUtf8", "args": ["\u200bhi\u200f\ufeff", 1]}
+{"fn": "normalizeSessionTitle", "args": ["\u200bhi\u200f\ufeff", 2]}
+{"fn": "truncateTitleUtf8", "args": ["\u200bhi\u200f\ufeff", 2]}
+{"fn": "normalizeSessionTitle", "args": ["\u200bhi\u200f\ufeff", 3]}
+{"fn": "truncateTitleUtf8", "args": ["\u200bhi\u200f\ufeff", 3]}
+{"fn": "normalizeSessionTitle", "args": ["\u200bhi\u200f\ufeff", 4]}
+{"fn": "truncateTitleUtf8", "args": ["\u200bhi\u200f\ufeff", 4]}
+{"fn": "normalizeSessionTitle", "args": ["\u200bhi\u200f\ufeff", 5]}
+{"fn": "truncateTitleUtf8", "args": ["\u200bhi\u200f\ufeff", 5]}
+{"fn": "normalizeSessionTitle", "args": ["\u200bhi\u200f\ufeff", 8]}
+{"fn": "truncateTitleUtf8", "args": ["\u200bhi\u200f\ufeff", 8]}
+{"fn": "normalizeSessionTitle", "args": ["\u200bhi\u200f\ufeff", 13]}
+{"fn": "truncateTitleUtf8", "args": ["\u200bhi\u200f\ufeff", 13]}
+{"fn": "normalizeSessionTitle", "args": ["\u200bhi\u200f\ufeff", 100]}
+{"fn": "truncateTitleUtf8", "args": ["\u200bhi\u200f\ufeff", 100]}
+{"fn": "fallbackSessionTitle", "args": ["\u200bhi\u200f\ufeff", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u200bhi\u200f\ufeff", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u200bhi\u200f\ufeff", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u200bhi\u200f\ufeff", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u200bhi\u200f\ufeff", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u200bhi\u200f\ufeff", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u200bhi\u200f\ufeff", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u200bhi\u200f\ufeff", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u200bhi\u200f\ufeff", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u200bhi\u200f\ufeff", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u200bhi\u200f\ufeff", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u200bhi\u200f\ufeff", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["tab\tand\nnewline  spaces", 1]}
+{"fn": "truncateTitleUtf8", "args": ["tab\tand\nnewline  spaces", 1]}
+{"fn": "normalizeSessionTitle", "args": ["tab\tand\nnewline  spaces", 2]}
+{"fn": "truncateTitleUtf8", "args": ["tab\tand\nnewline  spaces", 2]}
+{"fn": "normalizeSessionTitle", "args": ["tab\tand\nnewline  spaces", 3]}
+{"fn": "truncateTitleUtf8", "args": ["tab\tand\nnewline  spaces", 3]}
+{"fn": "normalizeSessionTitle", "args": ["tab\tand\nnewline  spaces", 4]}
+{"fn": "truncateTitleUtf8", "args": ["tab\tand\nnewline  spaces", 4]}
+{"fn": "normalizeSessionTitle", "args": ["tab\tand\nnewline  spaces", 5]}
+{"fn": "truncateTitleUtf8", "args": ["tab\tand\nnewline  spaces", 5]}
+{"fn": "normalizeSessionTitle", "args": ["tab\tand\nnewline  spaces", 8]}
+{"fn": "truncateTitleUtf8", "args": ["tab\tand\nnewline  spaces", 8]}
+{"fn": "normalizeSessionTitle", "args": ["tab\tand\nnewline  spaces", 13]}
+{"fn": "truncateTitleUtf8", "args": ["tab\tand\nnewline  spaces", 13]}
+{"fn": "normalizeSessionTitle", "args": ["tab\tand\nnewline  spaces", 100]}
+{"fn": "truncateTitleUtf8", "args": ["tab\tand\nnewline  spaces", 100]}
+{"fn": "fallbackSessionTitle", "args": ["tab\tand\nnewline  spaces", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["tab\tand\nnewline  spaces", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["tab\tand\nnewline  spaces", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["tab\tand\nnewline  spaces", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["tab\tand\nnewline  spaces", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["tab\tand\nnewline  spaces", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["tab\tand\nnewline  spaces", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["tab\tand\nnewline  spaces", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["tab\tand\nnewline  spaces", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["tab\tand\nnewline  spaces", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["tab\tand\nnewline  spaces", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["tab\tand\nnewline  spaces", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 1]}
+{"fn": "truncateTitleUtf8", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 1]}
+{"fn": "normalizeSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 2]}
+{"fn": "truncateTitleUtf8", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 2]}
+{"fn": "normalizeSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 3]}
+{"fn": "truncateTitleUtf8", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 3]}
+{"fn": "normalizeSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 4]}
+{"fn": "truncateTitleUtf8", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 4]}
+{"fn": "normalizeSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 5]}
+{"fn": "truncateTitleUtf8", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 5]}
+{"fn": "normalizeSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 8]}
+{"fn": "truncateTitleUtf8", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 8]}
+{"fn": "normalizeSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 13]}
+{"fn": "truncateTitleUtf8", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 13]}
+{"fn": "normalizeSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 100]}
+{"fn": "truncateTitleUtf8", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 100]}
+{"fn": "fallbackSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\ud83d\ude00 emoji \ud83d\ude00 x", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 1]}
+{"fn": "truncateTitleUtf8", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 1]}
+{"fn": "normalizeSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 2]}
+{"fn": "truncateTitleUtf8", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 2]}
+{"fn": "normalizeSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 3]}
+{"fn": "truncateTitleUtf8", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 3]}
+{"fn": "normalizeSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 4]}
+{"fn": "truncateTitleUtf8", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 4]}
+{"fn": "normalizeSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 5]}
+{"fn": "truncateTitleUtf8", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 5]}
+{"fn": "normalizeSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 8]}
+{"fn": "truncateTitleUtf8", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 8]}
+{"fn": "normalizeSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 13]}
+{"fn": "truncateTitleUtf8", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 13]}
+{"fn": "normalizeSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 100]}
+{"fn": "truncateTitleUtf8", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 100]}
+{"fn": "fallbackSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb\u3067\u3059", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[ z", 1]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[ z", 1]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[ z", 2]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[ z", 2]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[ z", 3]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[ z", 3]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[ z", 4]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[ z", 4]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[ z", 5]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[ z", 5]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[ z", 8]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[ z", 8]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[ z", 13]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[ z", 13]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[ z", 100]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[ z", 100]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[ z", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[ z", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[ z", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[ z", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[ z", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[ z", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[ z", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[ z", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[ z", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[ z", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[ z", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[ z", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[?25h", 1]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[?25h", 1]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[?25h", 2]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[?25h", 2]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[?25h", 3]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[?25h", 3]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[?25h", 4]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[?25h", 4]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[?25h", 5]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[?25h", 5]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[?25h", 8]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[?25h", 8]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[?25h", 13]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[?25h", 13]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b[?25h", 100]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b[?25h", 100]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[?25h", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[?25h", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[?25h", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[?25h", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[?25h", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[?25h", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[?25h", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[?25h", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[?25h", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[?25h", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[?25h", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b[?25h", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["a\u0000b\u0085c", 1]}
+{"fn": "truncateTitleUtf8", "args": ["a\u0000b\u0085c", 1]}
+{"fn": "normalizeSessionTitle", "args": ["a\u0000b\u0085c", 2]}
+{"fn": "truncateTitleUtf8", "args": ["a\u0000b\u0085c", 2]}
+{"fn": "normalizeSessionTitle", "args": ["a\u0000b\u0085c", 3]}
+{"fn": "truncateTitleUtf8", "args": ["a\u0000b\u0085c", 3]}
+{"fn": "normalizeSessionTitle", "args": ["a\u0000b\u0085c", 4]}
+{"fn": "truncateTitleUtf8", "args": ["a\u0000b\u0085c", 4]}
+{"fn": "normalizeSessionTitle", "args": ["a\u0000b\u0085c", 5]}
+{"fn": "truncateTitleUtf8", "args": ["a\u0000b\u0085c", 5]}
+{"fn": "normalizeSessionTitle", "args": ["a\u0000b\u0085c", 8]}
+{"fn": "truncateTitleUtf8", "args": ["a\u0000b\u0085c", 8]}
+{"fn": "normalizeSessionTitle", "args": ["a\u0000b\u0085c", 13]}
+{"fn": "truncateTitleUtf8", "args": ["a\u0000b\u0085c", 13]}
+{"fn": "normalizeSessionTitle", "args": ["a\u0000b\u0085c", 100]}
+{"fn": "truncateTitleUtf8", "args": ["a\u0000b\u0085c", 100]}
+{"fn": "fallbackSessionTitle", "args": ["a\u0000b\u0085c", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["a\u0000b\u0085c", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["a\u0000b\u0085c", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["a\u0000b\u0085c", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["a\u0000b\u0085c", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["a\u0000b\u0085c", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["a\u0000b\u0085c", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["a\u0000b\u0085c", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["a\u0000b\u0085c", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["a\u0000b\u0085c", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["a\u0000b\u0085c", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["a\u0000b\u0085c", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["  ", 1]}
+{"fn": "truncateTitleUtf8", "args": ["  ", 1]}
+{"fn": "normalizeSessionTitle", "args": ["  ", 2]}
+{"fn": "truncateTitleUtf8", "args": ["  ", 2]}
+{"fn": "normalizeSessionTitle", "args": ["  ", 3]}
+{"fn": "truncateTitleUtf8", "args": ["  ", 3]}
+{"fn": "normalizeSessionTitle", "args": ["  ", 4]}
+{"fn": "truncateTitleUtf8", "args": ["  ", 4]}
+{"fn": "normalizeSessionTitle", "args": ["  ", 5]}
+{"fn": "truncateTitleUtf8", "args": ["  ", 5]}
+{"fn": "normalizeSessionTitle", "args": ["  ", 8]}
+{"fn": "truncateTitleUtf8", "args": ["  ", 8]}
+{"fn": "normalizeSessionTitle", "args": ["  ", 13]}
+{"fn": "truncateTitleUtf8", "args": ["  ", 13]}
+{"fn": "normalizeSessionTitle", "args": ["  ", 100]}
+{"fn": "truncateTitleUtf8", "args": ["  ", 100]}
+{"fn": "fallbackSessionTitle", "args": ["  ", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["  ", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["  ", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["  ", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["  ", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["  ", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["  ", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["  ", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["  ", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["  ", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["  ", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["  ", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["", 1]}
+{"fn": "truncateTitleUtf8", "args": ["", 1]}
+{"fn": "normalizeSessionTitle", "args": ["", 2]}
+{"fn": "truncateTitleUtf8", "args": ["", 2]}
+{"fn": "normalizeSessionTitle", "args": ["", 3]}
+{"fn": "truncateTitleUtf8", "args": ["", 3]}
+{"fn": "normalizeSessionTitle", "args": ["", 4]}
+{"fn": "truncateTitleUtf8", "args": ["", 4]}
+{"fn": "normalizeSessionTitle", "args": ["", 5]}
+{"fn": "truncateTitleUtf8", "args": ["", 5]}
+{"fn": "normalizeSessionTitle", "args": ["", 8]}
+{"fn": "truncateTitleUtf8", "args": ["", 8]}
+{"fn": "normalizeSessionTitle", "args": ["", 13]}
+{"fn": "truncateTitleUtf8", "args": ["", 13]}
+{"fn": "normalizeSessionTitle", "args": ["", 100]}
+{"fn": "truncateTitleUtf8", "args": ["", 100]}
+{"fn": "fallbackSessionTitle", "args": ["", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["one two three four five six seven", 1]}
+{"fn": "truncateTitleUtf8", "args": ["one two three four five six seven", 1]}
+{"fn": "normalizeSessionTitle", "args": ["one two three four five six seven", 2]}
+{"fn": "truncateTitleUtf8", "args": ["one two three four five six seven", 2]}
+{"fn": "normalizeSessionTitle", "args": ["one two three four five six seven", 3]}
+{"fn": "truncateTitleUtf8", "args": ["one two three four five six seven", 3]}
+{"fn": "normalizeSessionTitle", "args": ["one two three four five six seven", 4]}
+{"fn": "truncateTitleUtf8", "args": ["one two three four five six seven", 4]}
+{"fn": "normalizeSessionTitle", "args": ["one two three four five six seven", 5]}
+{"fn": "truncateTitleUtf8", "args": ["one two three four five six seven", 5]}
+{"fn": "normalizeSessionTitle", "args": ["one two three four five six seven", 8]}
+{"fn": "truncateTitleUtf8", "args": ["one two three four five six seven", 8]}
+{"fn": "normalizeSessionTitle", "args": ["one two three four five six seven", 13]}
+{"fn": "truncateTitleUtf8", "args": ["one two three four five six seven", 13]}
+{"fn": "normalizeSessionTitle", "args": ["one two three four five six seven", 100]}
+{"fn": "truncateTitleUtf8", "args": ["one two three four five six seven", 100]}
+{"fn": "fallbackSessionTitle", "args": ["one two three four five six seven", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["one two three four five six seven", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["one two three four five six seven", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["one two three four five six seven", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["one two three four five six seven", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["one two three four five six seven", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["one two three four five six seven", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["one two three four five six seven", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["one two three four five six seven", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["one two three four five six seven", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["one two three four five six seven", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["one two three four five six seven", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 1]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]x\u001b[31m\u0007y", 1]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 2]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]x\u001b[31m\u0007y", 2]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 3]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]x\u001b[31m\u0007y", 3]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 4]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]x\u001b[31m\u0007y", 4]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 5]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]x\u001b[31m\u0007y", 5]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 8]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]x\u001b[31m\u0007y", 8]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 13]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]x\u001b[31m\u0007y", 13]}
+{"fn": "normalizeSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 100]}
+{"fn": "truncateTitleUtf8", "args": ["\u001b]x\u001b[31m\u0007y", 100]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["\u001b]x\u001b[31m\u0007y", 10, 200]}
+{"fn": "normalizeSessionTitle", "args": ["x\u001b", 1]}
+{"fn": "truncateTitleUtf8", "args": ["x\u001b", 1]}
+{"fn": "normalizeSessionTitle", "args": ["x\u001b", 2]}
+{"fn": "truncateTitleUtf8", "args": ["x\u001b", 2]}
+{"fn": "normalizeSessionTitle", "args": ["x\u001b", 3]}
+{"fn": "truncateTitleUtf8", "args": ["x\u001b", 3]}
+{"fn": "normalizeSessionTitle", "args": ["x\u001b", 4]}
+{"fn": "truncateTitleUtf8", "args": ["x\u001b", 4]}
+{"fn": "normalizeSessionTitle", "args": ["x\u001b", 5]}
+{"fn": "truncateTitleUtf8", "args": ["x\u001b", 5]}
+{"fn": "normalizeSessionTitle", "args": ["x\u001b", 8]}
+{"fn": "truncateTitleUtf8", "args": ["x\u001b", 8]}
+{"fn": "normalizeSessionTitle", "args": ["x\u001b", 13]}
+{"fn": "truncateTitleUtf8", "args": ["x\u001b", 13]}
+{"fn": "normalizeSessionTitle", "args": ["x\u001b", 100]}
+{"fn": "truncateTitleUtf8", "args": ["x\u001b", 100]}
+{"fn": "fallbackSessionTitle", "args": ["x\u001b", 1, 5]}
+{"fn": "fallbackSessionTitle", "args": ["x\u001b", 1, 12]}
+{"fn": "fallbackSessionTitle", "args": ["x\u001b", 1, 200]}
+{"fn": "fallbackSessionTitle", "args": ["x\u001b", 2, 5]}
+{"fn": "fallbackSessionTitle", "args": ["x\u001b", 2, 12]}
+{"fn": "fallbackSessionTitle", "args": ["x\u001b", 2, 200]}
+{"fn": "fallbackSessionTitle", "args": ["x\u001b", 3, 5]}
+{"fn": "fallbackSessionTitle", "args": ["x\u001b", 3, 12]}
+{"fn": "fallbackSessionTitle", "args": ["x\u001b", 3, 200]}
+{"fn": "fallbackSessionTitle", "args": ["x\u001b", 10, 5]}
+{"fn": "fallbackSessionTitle", "args": ["x\u001b", 10, 12]}
+{"fn": "fallbackSessionTitle", "args": ["x\u001b", 10, 200]}

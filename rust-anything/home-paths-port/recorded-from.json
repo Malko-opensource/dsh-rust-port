@@ -1,0 +1,64 @@
+{
+  "unit": "packages/util/home-paths/src/index.ts",
+  "files": 1,
+  "fingerprint": "a03f8ed089961092",
+  "file_sha256": {
+    "packages/util/home-paths/src/index.ts": "e33b9ea3db5a04bd6e2f440ff85506389a01ac583c1d48c3e066022f37bcf70a"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 846,
+  "cases_hash": "a0cf34d65139cbd7",
+  "coverage": {
+    "lines": 216,
+    "reached": 194,
+    "files": [
+      {
+        "file": "packages/util/home-paths/src/index.ts",
+        "lines": 216,
+        "reached": 194,
+        "missed": "101-110, 136-137, 152-153, 162-163, 172-174, 212-214"
+      }
+    ]
+  },
+  "generated": 846,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "packages/util/home-paths/src/index.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "home-paths-port"
+    ],
+    "cwd": ".."
+  }
+}

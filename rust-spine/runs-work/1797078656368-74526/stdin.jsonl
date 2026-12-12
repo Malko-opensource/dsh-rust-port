@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_a9aac260243a47c0ad47b233b6572ec7","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-resume-w38AnS","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_c0e46ce57f8c49018e71c38287a1fa20","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Reply with exactly the word: ONE. No tools."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_e47eb34a9cf84208bf117e9857274cf7","method":"shutdown","params":{}}

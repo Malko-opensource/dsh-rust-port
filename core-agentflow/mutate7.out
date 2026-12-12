@@ -1,0 +1,8 @@
+t1        1
+i1        1
+0
+== MUT=none agentflow: test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 754 filtered out; finished in 15.86s  (exit 0)
+== MUT=none agentflow: test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 754 filtered out; finished in 15.99s  (exit 0)
+== MUT=none agentflow: test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 754 filtered out; finished in 20.17s  (exit 0)
+== MUT=t1 agentflow::tests::js_number_text_breaks_ties: test plugins::agentflow::tests::js_number_text_breaks_ties_to_even ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 810 filtered out; finished in 0.00s  (exit 0)
+== MUT=i1 agentflow::tests::host::exit_plan_mode_reviews_the_plan: test plugins::agentflow::tests::host::exit_plan_mode_reviews_the_plan ... FAILED test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 810 filtered out; finished in 0.08s  (exit 0)

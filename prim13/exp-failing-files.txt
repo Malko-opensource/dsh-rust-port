@@ -1,0 +1,11 @@
+tools/ui-test/experimental/action-cards-parity.test.js
+tools/ui-test/experimental/client-remote-connection.test.js
+tools/ui-test/experimental/client-ui-forge-changes-tab.test.js
+tools/ui-test/experimental/client-ui-office-view.test.js
+tools/ui-test/experimental/client-ui-open-in-app-controls.test.js
+tools/ui-test/experimental/client-ui-schedule-task-manager.test.js
+tools/ui-test/experimental/session-panel-parity.test.js
+tools/ui-test/experimental/ui2-core-controller.test.js
+tools/ui-test/experimental/ui2-core-desktop.test.js
+tools/ui-test/experimental/ui2-core-registration.test.js
+tools/ui-test/experimental/zz-sp-debug.test.js

@@ -1,0 +1,31 @@
+--- a/desktop/src/update_feed.rs
++++ b/desktop/src/update_feed.rs
+@@ -370,7 +370,11 @@
+     ) {
+         request = request.header(name, value);
+     }
+-    let mut response = request.send().await.map_err(transport_error)?;
++    let request = request.build().map_err(transport_error)?;
++    let observed = ported_runtime::experimental::inspector::capture::observe_built(&request);
++    let sent = client.execute(request).await;
++    let mut observed = ported_runtime::experimental::inspector::capture::after_send(observed, &sent);
++    let mut response = sent.map_err(transport_error)?;
+     if !response.status().is_success() {
+         return Err("Desktop feed request failed".into());
+     }
+@@ -378,9 +382,15 @@
+     while let Some(part) = response.chunk().await.map_err(transport_error)? {
+         if bytes.len().saturating_add(part.len()) > MAX_METADATA {
+             return Err("Desktop metadata exceeds size limit".into());
++        }
++        if let Some(observed) = observed.as_mut() {
++            observed.response_body(&part);
+         }
+         bytes.extend_from_slice(&part);
+     }
++    if let Some(observed) = observed.take() {
++        observed.finish(None);
++    }
+     let release = update_eligibility::windows_release()?;
+     let metadata = metadata_limit(&bytes)?;
+     let Some(version) = candidate(metadata, client_version, release.as_ref(), device)? else {

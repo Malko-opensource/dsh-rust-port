@@ -1,0 +1,37 @@
+--- vitest.config.mjs	2026-12-12 09:07:33
++++ tmp-ui1-vitest.config.mjs	2026-12-12 10:20:56
+@@ -41,6 +41,25 @@
+   },
+ };
+ 
++// The original's client test runtime imports each roster row's `/client` entry with a computed specifier
++// (packages/test-support/client-runtime/src/assembly/modules.ts importClient). The module runner fetches a computed bare
++// specifier as a Node package without this config's resolver, and refuses an out-of-root file by absolute or /@fs/ URL
++// that import analysis has not seen; so that import first tries a literal import of each `/client` entry the original's
++// tsconfig paths name, which import analysis resolves (through the resolver above, and through vi.mock) like any other.
++const clientEntries=[...exact.keys()].filter(key=>key.endsWith('/client'))
++  .concat([...exact].filter(([key,target])=>!exact.has(key+'/client') && existsSync(join(target,'client/index.ts'))).map(([key])=>key+'/client'));
++const RUNTIME_IMPORT='import(/* @vite-ignore */ `${name}/client`)';
++const clientRuntimeImports={
++  name:'original-client-runtime-imports',
++  enforce:'pre',
++  transform(code,id) {
++    if(!slashes(id.split('?',1)[0]).endsWith('/packages/test-support/client-runtime/src/assembly/modules.ts')) return;
++    if(!code.includes(RUNTIME_IMPORT)) throw new Error('original-client-runtime-imports: the computed /client import changed in '+id);
++    const loaders=clientEntries.map(key=>JSON.stringify(key)+':()=>import('+JSON.stringify(key)+')').join(',');
++    return code.replace(RUNTIME_IMPORT,'(({'+loaders+'})[`${name}/client`]?.() ?? '+RUNTIME_IMPORT+')');
++  },
++};
++
+ export default {
+   ...base,
+   // Own optimizer cache so parallel UI test runs of other agents do not race on node_modules/.vite.
+@@ -64,7 +83,7 @@
+       if(!target) return null;
+       return (await this.resolve(target,importer,{skipSelf:true}))?.id ?? target;
+     },
+-  },standardDecorators,...base.plugins],
++  },clientRuntimeImports,standardDecorators,...base.plugins],
+   // Tests name original modules as `@dsh-original/packages/...`, resolved against the configured checkout.
+   resolve:{...base.resolve,alias:[...[base.resolve?.alias ?? []].flat(),{find:/^@dsh-original\//,replacement:slashes(ORIGINAL)+'/'}]},
+   test:{...base.test,include:['tools/ui-test/experimental/*.test.js'],testTimeout:180000,hookTimeout:180000,

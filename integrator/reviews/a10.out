@@ -1,0 +1,32 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the live-share gateway worker and owner routes against the pinned original, starting with the thread policy and the new Rust files.
+
+The recorder calls the real `runGatewayWorker` from `worker.ts` behind the spec's `ws` double. The shared code collection matches the original promise, and on the current-thread runtime the `tokio::spawn` collection stays on the runtime thread. The heartbeat clock does not: one late wake replays every missed interval and can drop the share.
+
+## Findings
+
+**BLOCKER** `gateway_worker.rs:254` — `advance_to` fires every due heartbeat before it returns, and each one is rescheduled `HEARTBEAT_INTERVAL_MS` ahead, so a single jump across 75s while the socket is open pings, counts two misses, and `terminate`s with no gap for a pong. Node 26 runs `setInterval` once after a stalled loop and schedules the next tick from that wake (measured: a 20ms interval blocked for 90ms inside the first callback continues at 110, 131, 152…, not as a burst of missed ticks). That is the case `GATEWAY_MAX_MISSED_PONGS` is there for. The 33 recordings step 25s at a time, or advance only while the socket is still connecting, so they stay green either way. Same-timestamp ordering (the 1-hour deadline lands on a heartbeat, `3_600_000 / 25_000 = 144`) does not change what this worker emits: an open socket has already cleared the deadline, and a not-yet-open heartbeat returns without a ping.
+
+**SHOULD-FIX** `owner_http_routes.rs:66` — `RelayPost` carries only a URL and a body. The original poll and exchange pass `content-type: application/json` and `AbortSignal.timeout(10_000)` (`owner-http-routes.ts:309` and `:263`). A Relay that never answers leaves the shared collection in the map, and every later status ask waits on it. The original's `catch` after 10s leaves the transaction awaiting its code and the page gets `pending`.
+
+**NIT** `gateway_worker_tests.rs:252` — both sides of the console assert go through `well_formed`, so the lone unit the Node spy recorded (`op=r\udc00` in `gateway_worker.json:6834`) is not what the assert locks. `viewer_request_fields` already replaces a lone unit in `op` with U+FFFD (`tunnel_protocol.rs:73`); the original returns that string unchanged (`tunnel-protocol.ts:223`). UTF-8 stdout matches. IPC bodies still carry the unit; the event compare does not well-form them.
+
+**NIT** `gateway_worker.rs:700` — a duplicate pending id panics in `expect`. The original throws out of the socket listener. `cancel` runs first, so this path is the invariant the comment describes.
+
+## Checked
+
+The collection is one shared task per transaction state (`owner_http_routes.rs:354`). Overlapping asks clone one `watch` receiver. Dropping the status future drops a receiver and leaves the task running, which is the original promise (it is not cancelled when the handler goes away). `settle` runs inside the task; the map entry is removed and then the outcome is published, which is `.finally` then resume. A `TypeError` from a null credential body (`owner_http_routes.rs:504`) is stored and returned to every waiter, and `settle` is skipped, so the transaction stays redeeming. `wait_for`'s `Err` (`owner_http_routes.rs:375`) becomes `Ok(())` only if the sender is dropped without an outcome.
+
+`tokio::spawn` (`owner_http_routes.rs:362`) polls on the runtime thread. The process runtime is `Builder::new_current_thread()` (`sdk_cli.rs:139`), whose scheduler has one thread, so `settle`, `set_stored_credential`, the probe, and the claim run there. The `Send + Sync` bound on `OwnerRouteHost` (`owner_http_routes.rs:83`) is what would let a multi-thread runtime move that work; the thread policy's `spawn_local` is the pin that keeps the current fact.
+
+`FakeWebSocket.frame` does `JSON.stringify`, and `JSON.stringify(1e400)` is `null`, so the "lone units" scenario never shows the worker an infinite id. `JSON.parse("1e400")` is `Infinity`, `Number.isSafeInteger` rejects it, and both parsers drop that envelope before the worker's `as i64` cast. A stream id of `Infinity` inside an accepted body is logged as `Infinity` by `viewer_request_fields`, matching `String(Infinity)`.
+
+`pending_rpc.rs` matches the four spec cases: per-socket ids, insertion order on `clear`, and a duplicate id as an error. These files are not declared in `liveshare/mod.rs` yet; wiring those modules is the integrate step.
+
+integrate after blockers
+
+The thread-policy search finished at the brief already used for the review. Nothing in it changes the findings or the verdict.
+
+integrate after blockers
+EXIT 0

@@ -1,0 +1,21 @@
+full exit=0
+test result: ok. 77 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.60s
+m1 exit 101 CAUGHT restored
+test host_thread::tests::host_only_state_reached_off_the_host_thread_panics ... FAILED
+test backend::tests::host_requests_and_teardown_run_on_the_host_thread_in_shutdown_order ... FAILED
+test result: FAILED. 5 passed; 2 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.20s
+error: test failed, to rerun pass `--bin ported-desktop`
+m2 exit 101 CAUGHT restored
+test backend::tests::host_requests_and_teardown_run_on_the_host_thread_in_shutdown_order ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 83 filtered out; finished in 0.19s
+error: test failed, to rerun pass `--bin ported-desktop`
+m3 exit 101 CAUGHT restored
+test backend::tests::host_requests_and_teardown_run_on_the_host_thread_in_shutdown_order ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 83 filtered out; finished in 0.19s
+error: test failed, to rerun pass `--bin ported-desktop`
+m5 exit 101 CAUGHT restored
+test host_thread::tests::shutdown_runs_what_was_sent_before_refuses_later_jobs_and_acknowledges_exit ... FAILED
+test backend::tests::host_requests_and_teardown_run_on_the_host_thread_in_shutdown_order ... FAILED
+test result: FAILED. 5 passed; 2 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.18s
+error: test failed, to rerun pass `--bin ported-desktop`
+done

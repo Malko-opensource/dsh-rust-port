@@ -1,0 +1,28 @@
+m01	mcp/client/mod.rs	s/instance\.fiber\.stop_and_settle\(&self\.owner\)\.await;/instance.fiber.stop(&self.owner);\n        self.owner.root().settle().await;/	plugins::mcp::tests::unloading_a_server_row_does_not_wait_on_itself
+m02	mcp/wire/client.rs	s/\.filter\(\|f\| f\.is_finite\(\) && f\.fract\(\) == 0\.0 && f\.abs\(\) <= 9_007_199_254_740_991\.0\)/.filter(|f| f.is_finite())/	plugins::mcp::tests::text_ids_match_only_their_number_and_overflow_closes
+m03	mcp/wire/stdio.rs	s/super::runtime::spawn\(transport\.close\(\)\);/let _ = transport;/	plugins::mcp::tests::text_ids_match_only_their_number_and_overflow_closes
+m04	credentials/local.rs	s/Some\(position\) if value == end \|\| position != end\.len\(\) - 1 => \"\+\",/Some(position) if value == end || position == usize::MAX => \"+\",/	plugins::credentials::tests::newline_and_control_values_render_as_recorded
+m05	credentials/local.rs	s/bytes\.hash\(&mut hasher\);/let _ = &bytes;/	plugins::credentials::tests::same_size_edits_publish_and_close_is_prompt
+m06	mcp/client/status.rs	s/Allowed::Agent\(owner\) => owner == agent,/Allowed::Agent(owner) => { let _ = (owner, agent); true }/	plugins::mcp::tests::scoped_handlers_refuse_other_agents
+m07	mcp/client/schema_check.rs	s/    \"unevaluatedProperties\",\n//	plugins::mcp::tests::output_schemas_outside_the_subset_are_refused
+m08	mcp/wire/http.rs	s/id: self\.id\.take\(\),/id: self.id.clone(),/; s/                self\.id = None;\n//	plugins::mcp::tests::sse_events_dispatch_as_eventsource_parser_does
+m09	mcp/wire/shape.rs	s/Some\(schema\) => schema_object\(schema, &at\(path, \"inputSchema\"\), modern, true\)\?,/Some(schema) => object(schema, path).map(|_| ())?,/	plugins::mcp::tests::results_are_checked_against_their_method_shapes
+m10	mcp/wire/client.rs	s/let request_abort = \(modern && transport\.per_request_stream\(\)\)\.then\(AbortSignal::new\);/let request_abort: Option<AbortSignal> = None;/	plugins::mcp::tests::modern_http_cancellation_aborts_the_request_stream
+m11	mcp/client/generation.rs	s/TransportConfig::Http \{ oauth: Some\(_\), \.\. \} => Err/TransportConfig::Http { oauth: Some(_), .. } if false => Err/	plugins::mcp::tests::oauth_is_refused_by_every_entry_point
+m12	mcp/manager.rs	s/ctx\.effect_async\(move \|\| Box::pin\(manager\.shutdown\(\)\)\)\?;/ctx.effect(move || futures_lite_block_on(manager.shutdown()))?;/	plugins::mcp::tests::disposal_unwinds_instances_and_refuses_operations
+m13	mcp/wire/stdio.rs	s/atexit\(join_ladders_at_exit\);/let _ = join_ladders_at_exit as extern \"C\" fn();/	plugins::mcp::tests::a_host_exit_still_ends_a_closing_child
+m14	mcp/wire/http.rs	s/text = response\.text\(\) => text\.map_err\(\|error\| fetch_error\(&error\)\),\n        reason = abort\.wait\(\) => Err\(reason\),/text = response.text() => text.map_err(|error| fetch_error(&error)),\n        _ = std::future::pending::<()>() => unreachable!(),/	plugins::mcp::tests::modern_http_cancellation_covers_the_response_body
+m15	credentials/local.rs	s/                _ => i \+= 1,\n/                _ => {}\n/	plugins::credentials::tests::backslash_u_values_quote_as_recorded
+m16	mcp/wire/shape.rs	s/c\.is_ascii_alphanumeric\(\) \|\| c == '\+' \|\| c == '\/'\)/c.is_ascii_alphanumeric() || c == '+' || c == '\/' || c == '=')/	plugins::mcp::tests::results_are_checked_against_their_method_shapes
+m17	mcp/wire/shape.rs	s/optional\(inner, path, \"lastModified\", is_iso_datetime\)/optional(inner, path, \"lastModified\", is_str)/	plugins::mcp::tests::results_are_checked_against_their_method_shapes
+m18	mcp/wire/client.rs	s/\} else if modern \{\n                \/\/ The modern wire schema/} else if false {\n                \/\/ The modern wire schema/	plugins::mcp::tests::results_are_checked_against_their_method_shapes
+m19	mcp/client/schema_check.rs	s/day <= if month == 2 && leap \{ 29 \} else \{ DAYS\[month as usize\] \}/day <= 31/	plugins::mcp::tests::output_schemas_outside_the_subset_are_refused
+m20	mcp/client/schema_check.rs	s/\"hostname\" => hostname_ok\(text\),/\"hostname\" => true,/	plugins::mcp::tests::output_schemas_outside_the_subset_are_refused
+m21	mcp/client/schema_check.rs	s/for pattern in patterns\.keys\(\) \{/for pattern in patterns.keys() { continue;/	plugins::mcp::tests::output_schemas_outside_the_subset_are_refused
+m22	mcp/wire/proxy.rs	s/vec!\[\(\"NODE_USE_ENV_PROXY\"\.into\(\), Some\(\"1\"\.into\(\)\)\)\]/vec![(\"NODE_USE_ENV_PROXY\".into(), None)]/	plugins::mcp::wire::proxy::tests::child_overlay_follows_proxy_environment_for_child
+m23	mcp/wire/client.rs	s/        if outcome\.is_ok\(\) \{\n            \/\/ The SDK keeps/        if false {\n            \/\/ The SDK keeps/	plugins::mcp::tests::a_late_abort_closes_an_open_subscription
+m24	mcp/wire/param_headers.rs	s/if let Some\(raw\) = schema\.get\(X_MCP_HEADER_KEY\) \{/if let Some(raw) = schema.get(\"x-mcp-headerx\") {/	plugins::mcp::tests::mcp_header_declarations_scan_and_mirror
+m25	mcp/wire/proxy.rs	s/text\.split\(\|c: char\| c == ',' \|\| js_space\(c\)\)/text.split(|c: char| c == ',' || c == ' ')/	plugins::mcp::wire::proxy::tests::policy_resolves_and_routes_as_the_original
+m26	mcp/client/tools.rs	s/Ok\(\(value, content\)\) => ToolOutcome::success\(content, value\),/Ok((_value, content)) => ToolOutcome::success(content, json!(null)),/	plugins::mcp::tests::tool_outcomes_carry_the_canonical_value_and_failure_identity
+m27	mcp/client/tools.rs	s/error\.harness_code\(\)\.map\(\|code\|/None::<&str>.map(|code|/	plugins::mcp::tests::tool_outcomes_carry_the_canonical_value_and_failure_identity
+m28	mcp/args.rs	s/ToolOutcome::failure\(self\.message\.clone\(\), info\)/ToolOutcome::failure(self.message.clone(), { let _ = info; None })/	plugins::mcp::tests::tool_outcomes_carry_the_canonical_value_and_failure_identity

@@ -1,0 +1,36 @@
+m01 CAUGHT plugins::mcp::tests::unloading_a_server_row_does_not_wait_on_itself
+m02 CAUGHT plugins::mcp::tests::text_ids_match_only_their_number_and_overflow_closes
+m03 CAUGHT plugins::mcp::tests::text_ids_match_only_their_number_and_overflow_closes
+m04 CAUGHT plugins::credentials::tests::newline_and_control_values_render_as_recorded
+m05 SURVIVED plugins::credentials::tests::same_size_edits_publish_and_close_is_prompt
+m06 CAUGHT plugins::mcp::tests::scoped_handlers_refuse_other_agents
+m07 CAUGHT plugins::mcp::tests::output_schemas_outside_the_subset_are_refused
+m08 CAUGHT plugins::mcp::tests::sse_events_dispatch_as_eventsource_parser_does
+m09 SURVIVED plugins::mcp::tests::results_are_checked_against_their_method_shapes
+--- resume (m05 retest, m09..m28)
+m05 CAUGHT plugins::credentials::tests::same_size_edits_publish_and_close_is_prompt
+m09 CAUGHT plugins::mcp::tests::results_are_checked_against_their_method_shapes
+m10 CAUGHT plugins::mcp::tests::modern_http_cancellation_aborts_the_request_stream
+m11 CAUGHT plugins::mcp::tests::oauth_is_refused_by_every_entry_point
+m12 CAUGHT plugins::mcp::tests::disposal_unwinds_instances_and_refuses_operations
+m13 CAUGHT plugins::mcp::tests::a_host_exit_still_ends_a_closing_child
+m14 CAUGHT plugins::mcp::tests::modern_http_cancellation_covers_the_response_body
+m15 CAUGHT plugins::credentials::tests::backslash_u_values_quote_as_recorded
+m16 CAUGHT plugins::mcp::tests::results_are_checked_against_their_method_shapes
+m17 CAUGHT plugins::mcp::tests::results_are_checked_against_their_method_shapes
+m18 CAUGHT plugins::mcp::tests::results_are_checked_against_their_method_shapes
+m19 CAUGHT plugins::mcp::tests::output_schemas_outside_the_subset_are_refused
+m20 CAUGHT plugins::mcp::tests::output_schemas_outside_the_subset_are_refused
+m21 CAUGHT plugins::mcp::tests::output_schemas_outside_the_subset_are_refused
+m22 CAUGHT plugins::mcp::wire::proxy::tests::child_overlay_follows_proxy_environment_for_child
+m23 CAUGHT plugins::mcp::tests::a_late_abort_closes_an_open_subscription
+m24 CAUGHT plugins::mcp::tests::mcp_header_declarations_scan_and_mirror
+m25 CAUGHT plugins::mcp::wire::proxy::tests::policy_resolves_and_routes_as_the_original
+m26 CAUGHT plugins::mcp::tests::tool_outcomes_carry_the_canonical_value_and_failure_identity
+m27 CAUGHT plugins::mcp::tests::tool_outcomes_carry_the_canonical_value_and_failure_identity
+m28 CAUGHT plugins::mcp::tests::tool_outcomes_carry_the_canonical_value_and_failure_identity
+test result: FAILED. 42 passed; 4 failed; 1 ignored; 0 measured; 798 filtered out; finished in 4.07s
+done
+--- S6 slice (m29..m39)
+m29 CAUGHT plugins::mcp::tests::changed_servers_reconcile_only_what_changed
+m30 CAUGHT plugins::mcp::tests::changed_servers_reconcile_only_what_changed

@@ -1,0 +1,42 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the shell port against shell5 and the original sandbox contracts, read-only, and classify only mismatches that the original actually requires.
+
+Shell5 left the `u32` exit-code cast and the `AbortError` wait path open, and preset ancestry still depends on the spine. I'll check those three against the port, then the new sandbox executor.
+
+The mutation log shows M17 and M20 survived. I'll read the sandbox sources and those mutants before treating either survival as a real miss.
+
+The shell5 statuses and the sandbox comparison are already in hand. I’ll lock the cited lines, then write the review.
+
+## Shell5
+
+**u32 exit-code blocker: FIXED.** `job_exit_outcome` (`subprocess.rs:1711`) stores `i64::from(code)`. The Windows Job wait calls it at `subprocess.rs:1618`. `0xC0000005` stays `3221225477` and `u32::MAX` stays `4294967295` (`subprocess.rs:2219`). `ShellRunResult`, the foreground canonical value, and the rendered detail keep that `i64`: `tool_bash.rs:1477` expects `[exit code: 3221225477]` and `exitCode` `3221225477`. Mutant M21, which would have sign-extended through `i32`, was caught.
+
+**AbortError should-fix: FIXED** on the `job_output` wait. `tool_jobs.rs:779` returns `ToolError::harness("AbortError", TOOL_ABORTED, message)`. A caller-only abort keeps the registry message; when the input release fired as well the message is `"wait aborted"`. `Jobs::wait` still strips the identity to a plain error at `jobs.rs:255`; the tool restamps before the outcome is built. The host persists `error.info` (`tools.rs:585`) and restamps only a non-error result (`tools.rs:689`). Mutant M22 was caught. The test at `tool_jobs.rs:1451` checks name and code.
+
+**Preset ancestry: NOT FIXED.** `jobs.rs:81` is still `Scope::new(None)`. `jobs.rs:72` records that the host has no preset parent. This stays open on spine ask 2. Descendant preset admission is still wrong, and it is the remaining blocker.
+
+## Sandbox consumer
+
+The decision order in `sandbox_exec.rs:125` matches both original executors. `resolve` stamps the request policy, or the deployment policy. `danger-full-access` (`sandbox_exec.rs:132`) runs the unwrapped local argv and stamps `{mode, denied: false}` on the foreground result only, with no process facts and no enforcement. Otherwise the call confines, checks `signal.reason()` (`sandbox_exec.rs:165`) before storing the wrap, and spawns the returned argv with `spec.workdir` and the layered env. On a foreground result, `classify_runner_failure` (`sandbox_exec.rs:230`) throws `SandboxUnavailable` and outranks denial; otherwise the result carries `{mode, denied, enforcement}`. On the error path the caller signal is taken first (`sandbox_exec.rs:253`), then a runner spawn failure becomes `SandboxUnavailable`, and anything else is rethrown. Background `on_done` (`sandbox_exec.rs:185`) uses the spawn-failure check for a provider rejection and `classify_runner_failure` for a settled failure; `denied` is the signature match only when the runner did not fail, and `runnerFailed` is omitted when false. A null exit is not a denial.
+
+Inner argv matches. Bash is `bash -c`. PowerShell is the resolved `pwsh` plus `-NoLogo -NoProfile -NonInteractive -Command` and `ENCODING_PREAMBLE` + command. The preamble at `pwsh_local.rs:19` is the original string: UTF-8, no BOM, both statements ending in `]::new($false); `. The timeout code stays `BASH_TIMEOUT`. Platform argv (bwrap, landlock, seatbelt, Windows ACL) is built by `confine` in the permissions sandbox and spawned as returned. This package does not construct those strings.
+
+`signed` (`sandbox_exec.rs:61`) casts the stored `i64` to `i32` for the classifiers. Landlock gates on 125 and Windows ACL on 127; bwrap and seatbelt match any nonzero status. A code above `i32::MAX` becomes negative, which stays nonzero and is neither 125 nor 127. Every `u32` classifies the same way as `decodeUint32`.
+
+Timeout, abort, and background follow the original. The prepare closure uses the fused deadline signal. A timeout during confine returns a null exit, `timedOut`, `denied: false`, and does not spawn. A caller abort during confine does not spawn and returns that reason. An already-aborted call does not confine. A background job is not published until confine finishes. An invalid workdir stays an ordinary `ENOENT`, including under `danger-full-access`.
+
+## Findings
+
+**SHOULD-FIX** `tool_jobs.rs:779`. Once `call.signal` is aborted, every wait error becomes `AbortError` / `ABORTED`. The original rethrows when the input controller did not abort, so a coded `JobError` stays a `JobError` even if `exec.signal` is aborted. The pipeline does not restamp a harness error. The true caller abort and the both-signals case (`"wait aborted"`) match. The extra case is a coded failure, such as a missing job, that returns while the call signal is already aborted: the local wait checks the job before it checks the signal.
+
+**SHOULD-FIX** `tool_bash.rs:1281`. `foreground_failure` returns `ToolError::plain` when the rejection equals the caller signal reason. `launch_failure` (`tool_bash.rs:455`) does the same for any `Rejection::Aborted`. The host restamps only a non-error result (`tools.rs:689`), so a job-less foreground abort — including a sandbox prepare abort when no job was registered — is persisted with no `error.info`. The original `launchFailure` returns the reason and the pipeline stamps `AbortError` / `ABORTED` while keeping the message. The job-backed path is the one fixed above: it returns `ToolError::aborted()` (`"tool call aborted"`).
+
+**NIT** `subprocess.rs:1703`. The std fallback still does `status.code().map(i64::from)`, so a Windows spawn that could not create a Job sign-extends `0xC0000005` to `-1073741819`. Launches that get a Job use `job_exit_outcome`.
+
+## Evidence
+
+`core-shell/test.log` records 133 passed, 0 failed. `sandbox_exec_tests.rs` has 45 tests. Mutation `run.log` is M1–M22. M20 survived and is equivalent: `bash_local` rechecks `signal.reason()` after prepare returns, so deleting the check inside the confine closure changes nothing. M17’s second target survived because that test expects `Ok { aborted: true }`; its first target caught the mutant. M4’s subprocess target still survived; the collector target caught it. M9 was caught by the 60s alarm (rc 142). This review did not re-run the suite. The Windows Job path was read and not executed. `sbx-test.log` (43 passed) is older than the current 45 tests.
+
+integrate after blockers
+EXIT 0

@@ -1,0 +1,15 @@
+    handler.call(this, event);  => diff-file.js: Tests  3 failed | 19 passed (22)
+const release = dragging === 'add' && event.type === 'pointerup' ? cho => DiffLines.svelte: Tests  1 failed | 21 passed (22)
+if (!choose(side, line, event.shiftKey)) return; => DiffLines.svelte: Tests  1 failed | 21 passed (22)
+const holds = (index) => editors.some( => DiffLines.svelte: Tests  1 failed | 21 passed (22)
+      if (now === tracked) return; => text-change.js: Tests  3 failed | 19 passed (22)
+      event.preventDefault();       event.clipboardData.setData => DiffLines.svelte: Tests  1 failed | 21 passed (22)
+if (opened !== null) opened.focus();     else editors => DiffLines.svelte: Tests  1 failed | 21 passed (22)
+const content = $derived(shownHandlers.annotation(shownPath, shownItem => DiffAnnotation.svelte: Tests  22 passed (22)
+    flushSync(() => {       nativeSide = side;       select(null);     => DiffLines.svelte: Tests  22 passed (22)
+  const marked = (side, line) => line !== null     && ((selected(side, => DiffLines.svelte: Tests  22 passed (22)
+    if (event.detail !== 0) return; => NOT APPLIED (0 matches):     if (event.detail !== 0) return;
+    for (const item of unplacedNotes) list.push(annotationNode(item)); => DiffLines.svelte: Tests  1 failed | 21 passed (22)
+      for (const thread of remaining) list.push({ key: `record-${threa => DiffLines.svelte: Tests  1 failed | 21 passed (22)
+{:else if large && !revealed} => DiffBody.svelte: Tests  1 failed | 21 passed (22)
+DONE

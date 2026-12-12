@@ -1,0 +1,17 @@
+M1 CAUGHT terminal-controller-client | 1 failed | 117 passed (118) | restored byte-identical: True
+M2 SURVIVED terminal-controller-client | 118 passed (118) | restored byte-identical: True
+M3 SURVIVED terminal-controller-client | no tests | restored byte-identical: True
+M4 SURVIVED sidebar-terminal-body | no tests | restored byte-identical: True
+M2 CAUGHT terminal-controller-client | 1 failed | 118 passed (119) | restored byte-identical: True
+M3 CAUGHT terminal-controller-client | 1 failed | 118 passed (119) | restored byte-identical: True
+M4 CAUGHT sidebar-terminal-body | 2 failed | 26 passed (28) | restored byte-identical: True
+M5 SURVIVED sidebar-terminal-parity | 7 passed (7) | restored byte-identical: True
+M6 CAUGHT sidebar-terminal-parity | 2 failed | 5 passed (7) | restored byte-identical: True
+M7 CAUGHT sidebar-terminal-body | 1 failed | 27 passed (28) | restored byte-identical: True
+M8 CAUGHT sidebar-terminal-specs | 1 failed | 37 passed (38) | restored byte-identical: True
+M9 CAUGHT sidebar-terminal-parity | 1 failed | 6 passed (7) | restored byte-identical: True
+M10 CAUGHT sidebar-terminal-apply | 1 failed | 6 passed (7) | restored byte-identical: True
+M11 CAUGHT sidebar-terminal-specs | 1 failed | 37 passed (38) | restored byte-identical: True
+M5 CAUGHT sidebar-terminal-parity | 1 failed | 6 passed (7) | restored byte-identical: True
+M12 CAUGHT sidebar-terminal-parity | 1 failed | 8 passed (9) | restored byte-identical: True
+M13 CAUGHT sidebar-terminal-parity | 1 failed | 8 passed (9) | restored byte-identical: True

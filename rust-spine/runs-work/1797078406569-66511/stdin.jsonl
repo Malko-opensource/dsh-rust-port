@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_f966d92060804475975a318e72f60121","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-background-wait-steer-6jJ8iS","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_08e6b46571914a75bf2ab348b59805d5","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Wait for the barrier-controlled background job."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_8a424d6957514c06929a8cbc22f8929e","method":"shutdown","params":{}}

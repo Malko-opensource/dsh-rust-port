@@ -1,0 +1,62 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the permissions family against the perm4 findings and the pinned original, judging the switch path by single-threaded semantics. First I'll read the prior review, the thread policy, and the current code.
+
+The perm4 blockers were the runner entry, the working-directory provider, and the preset-switch order. I'll read the thread policy and those paths against the pin.
+
+The runner still is not on the process entry, and the working-directory provider still refuses `set`. Next I’ll check the switch order, libuv table, wait claim, and Landlock path against the pin.
+
+The verdict hinges on a few line-accurate spots: the synchronous preset order, the catalog still serving stubs, and the libuv and close paths. I'll confirm those before scoring each perm4 item.
+
+The preset switch now matches the pin on one thread. Three product gaps still block integration: the Windows runner is never entered, a working-directory move still does not move the sandbox root, and the production catalog still mounts the interim permission plugins.
+
+Preset order, judged only as the original’s single-threaded `apply` then `current`. `permission_presets.rs:323-343` (same text in the shared tree) resolves, admits, reads one knob snapshot, appends `permission/preset`, then runs the setters from that snapshot. `??` defaults run at setter time, after the append. `set_preset` at `:354-356` is that write, then `current`, with no await. That is `index.ts:475-489` and `switchPreset` at `:349-355`. A nested admission is visible because the read is after `admit()`: `tests.rs:1274` records `danger-full-access` then `auto`, and the sandbox event is written once. The remote reports the value after the write. A listener that switches during the sandbox append is refused with `cannot reenter` (`tests.rs:1335-1369`), and the remote still reports `danger-full-access`. On one thread the pin’s two consecutive reads and this one snapshot see the same log. The `ThreadId` gate is gone.
+
+## Perm4 items
+
+| Item | Verdict | Where |
+|---|---|---|
+| Token default DACL ownership | **FIXED** | Query buffer stays alive through the merge (`windows_acl/win32.rs:219`, `:292`). The merged ACL is `LocalFree`d on both `SetTokenInformation` outcomes (`:302`, `:305`). |
+| Long-path containment | **FIXED** | Unchanged from perm4: `windows_acl/path_boundary.rs:11` and `:31`. |
+| Landlock cwd/PATH race | **FIXED** | The absolute launcher is stored at construction (`sandbox_local/mod.rs:542-563`) and reused for argv and the probe (`:844`, `:894`). The packaged-resolution mismatch below is a separate item. |
+| Grant publication during unload | **FIXED** | `materialize_acl_grant` holds the grants mutex from the closed check through publication (`sandbox_local/mod.rs:687-688`). |
+| Shipped runner dispatch and exit status | **PARTLY · BLOCKER** | `dispatch` (`windows_acl/runner.rs:178`) recognizes `argv[1]`, returns 127 with the signature (`:323-328`), and bit-casts the child’s `u32` (`:324`). Nothing calls it. `plugin_cli.rs:165` parses launcher args, `installed_bin.rs:14` enters that, and `desktop/src/main.rs:652` only handles `operation_report_job` before Tauri. |
+| Fork answering its parent’s question | **FIXED** | The projection init receives the real inherited count (`projections.rs:142`). The fork regression still expects an empty projection and `Ok(false)` (`user_questions/tests.rs:1549`). |
+| Concurrent Windows handle inheritance | **FIXED** | Unchanged from perm4 for ACL launches (`windows_acl/win32.rs:703`, `:749`, `:794`). |
+| Resume, mount, observers, working directory | **PARTLY · BLOCKER** | Resume, mount enumeration, and observer isolation stay fixed. The sandbox root still follows the interim provider: `session_directory` (`sandbox_policy.rs:391`) calls `get`, and `interim/session.rs:33` returns `header.cwd`. `set` at `:49-56` returns `session/working-directory/set is not available`. Both `permissions/mod.rs` copies document that at `:89-92`. |
+| Preset switch order | **FIXED** | Single-thread order above. `tests.rs:1274`, `:1300`, `:1335`. Mutations `stale_knobs`, `unload_keeps_auto`, and `report_before_write` each failed their own build (`mut5.log:13-15`). |
+| Crossed-session SwitchGate deadlock | **FIXED** | The gate is gone. `auto_admit` remains a mutex (`permission_presets.rs:155`, `:363`) for the registration slot only. |
+| Canonical spelling and SID derivation | **FIXED** | Unchanged from perm4 (`sandbox.rs:525`, `windows_acl/workspace_sid.rs:7`). |
+| Lossy canonical launcher or executable path | **FIXED** | Unchanged. Non-Unicode runner arguments fail closed at `runner.rs:190-195`. |
+| Concurrent answer reservation | **FIXED** for the reservation | One check-and-insert (`user_questions/mod.rs:491-499`). The test asserts a missed rendezvous is zero (`user_questions/tests.rs:1635`). The two `std::thread::spawn` callers (`:1620-1633`) are the thread-policy follow-up below. |
+| Timed wait / `CALLER_NOT_LIVE` | **FIXED** | `attach_wait` (`user_questions/mod.rs:526-536`) returns a `WaitClaim` and does not check the caller. The first `recv` (`timed_wait.rs:261`) runs `live_root` (`mod.rs:532`, `:404-412`). `tests.rs:1680` disposes the agent after attach and expects `CALLER_NOT_LIVE`. Mutation `eager_attach_check` was caught (`mut5.log:5`). |
+| Wait identity and old-registration drop | **FIXED** | Unchanged from perm4 (`user_questions/mod.rs:234`, `:265`). |
+| Registration after unload and stale queued replies | **FIXED** | `ask_timed` checks `waits.closed` under the same mutex (`user_questions/mod.rs:567-570`). |
+| Filesystem and Win32 error causes | **FIXED** for the cited rows | `998 → EFAULT`, `267 → ENOENT`, `1142 → UNKNOWN` (`sandbox_local/mod.rs:228`, `:224`, `:250`). Those rows match `uv_translate_sys_error` in libuv v1.x `src/win/error.c`, including 1142 falling through to `UV_UNKNOWN` (Node’s name `UNKNOWN`). Mutations `libuv_noaccess` and `libuv_directory` were caught (`mut5.log:7-8`). The table is a subset; see the nit. |
+| Invalid fd 7 bypassing 127 | **FIXED** | `quiet_crt` (`win32.rs:665`) plus the lookup. A failed close now also takes the 127 path, next row. |
+| Pipe drains and kill-on-close job | **FIXED** | Unchanged from perm4 (`windows_acl/mod.rs:440`, `win32.rs:1051`, `:179`, `mod.rs:280`). |
+| Inbox reads, post-abort steering, running wake | **FIXED** | The answer path calls `live.steer` (`user_questions/mod.rs:513`). `Agent::steer` (`agent_loop.rs:573`) is `send(NextStep, wakeup=true)`, and `send` (`:548-554`) redirects an aborted running activity to `NextTurn`. Mutation `inject_then_wake` was caught (`mut5.log:6`). |
+| Packaged Landlock launcher, question projection, remote methods | **PARTLY · SHOULD-FIX** | A packaged fallback exists and does not implement `launcherPath()`. See below. The projection still requires `sessionProjections` (`user_questions/mod.rs:771-776`). The bridge is `Opaque` with no methods (`:760-761`); `answer` and `attachWait` stay Rust methods (`:24-25`). |
+| fd 7 close failures swallowed | **FIXED** | `close_descriptor` (`win32.rs:677-682`) leaves 0–2 open and, for `fd > 2`, returns `EBADF: bad file descriptor, close` when `_close` returns `-1`. `runner.rs:306` uses `?`, so that error is the 127 path at `:325-328`. That is libuv `fs__close`. |
+| Test and mutation evidence | **FIXED** for the ignored resume test | `a_resumed_auto_session_is_admitted_or_refused` (`tests.rs:1922-1946`) is not ignored and covers refusal and admission. `test23.log` ends `189 passed; 0 failed; 0 ignored`. Nine mutations that still match the source were each caught in their own filtered build (`mut5.log:4-9`, `:13-15`). `win7.log` finished the Windows type-check. That check still does not execute token, fd, job, or status code natively. |
+
+## Landlock against `launcherPath()`
+
+The pin (`node-addon-system/src/index.ts:12-14`, `:69-82`) forbids an environment override and resolves `@deepseek-ai/node-addon-system-${platform}-${arch}/package.json`, then `bin/landlock-run`. If that package is missing it returns a path inside the package’s own `node_modules` and does not check that the file exists. `sandbox-local` uses `internals.landlockLauncher` only as a test hook (`sandbox-local/src/index.ts:597-598`). The config schema has no `landlockLauncher` field.
+
+`sandbox_local/mod.rs:542-551` does this instead: config string `landlockLauncher`, else `DSH_LANDLOCK_RUN`, else the first existing `node-addon-system/bin/landlock-run` beside the executable or three parents up from `runtime/cli/bin` (`:305-327`). An invalid `DSH_LANDLOCK_RUN` warns and returns `None` (`:546-548`), so the packaged candidate is skipped. A binary laid out as the npm platform package is not on that list. Absence still probes unusable, which is the pin’s fail-closed outcome. The chosen binary does not.
+
+## New findings
+
+**BLOCKER.** The production catalog never mounts this family. Both trees’ `plugins/mod.rs:68` return `interim::plugin`. `interim/permissions.rs:235-241` still serves the standing sandbox-policy, user-approval, and permission-presets plugins, and returns `None` for sandbox-local and user-questions. The real `permissions::plugin` (`permissions/mod.rs:120-127` in the check crate) is not on that path. The shared `permissions/mod.rs:99-105` does not declare `sandbox_local`, `user_questions`, or `windows_acl`.
+
+**SHOULD-FIX** (thread-policy follow-up). `user_questions` still locks host state for cross-thread callers. `queued` (`mod.rs:322`, `:491-499`) is documented as “of concurrent answerers, one wins,” and `tests.rs:1620-1633` calls `answer` from `std::thread::spawn`. Under the thread policy those callers are an invalid use. The reservation lock is dropped before `steer`, so a same-thread reentry does not deadlock that mutex. The waits, projection, and hook mutexes, and the `timed_wait` state mutex, are the same follow-up (`Mutex` to `RefCell`). This is not a single-thread behavior mismatch.
+
+**NIT.** `libuv_windows_error_code` (`sandbox_local/mod.rs:220-256`) is a correct subset. Unlisted codes return `None` and then `kind_error_code` (`:259-278`), which can disagree with `error.c`. Codes present in libuv and absent here include 6→`EBADF`, 111→`ENAMETOOLONG`, 109→`EOF`, 8 and 14→`ENOMEM`, 50→`ENOTSUP`, and 4392→`ENOENT`. libuv’s `fs.c` mkdir path forces `ERROR_INVALID_NAME` (123) and `ERROR_DIRECTORY` (267) to `EINVAL` after the generic translation; this table keeps `ENOENT` for both.
+
+**NIT.** `user_questions/mod.rs:23` still says `steer` is `inject` followed by `wake`. The answer path calls `Agent::steer`.
+
+**NIT.** `tmp/mut5/mutate.py` still contains three `enter_switch` edits. Against the gate-free source, `mut5.log:2-3` records `lookup_before_gate` and `set_remote_boundary` as survived on retired test names. The nine mutations that still apply were caught one per build.
+
+integrate after blockers
+EXIT 0

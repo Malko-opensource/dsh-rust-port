@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_3ab76bf2333d4effa621041036eedc58","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-command-attachments-Srk5bU","provider":"snapshot-command-images","model":"deepseek-flash"}}
+{"jsonrpc":"2.0","id":"req_41972eaef46e410b887fe5843ba15080","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"image","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC","mimeType":"image/png"},{"type":"text","text":"/plan Reply SDK_COMMAND_IMAGE_OK without tools."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_9b63529866eb4d9cb0f788c20d7ea503","method":"shutdown","params":{}}

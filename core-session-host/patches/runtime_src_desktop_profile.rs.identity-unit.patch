@@ -1,0 +1,24 @@
+--- a/runtime/src/desktop_profile.rs
++++ b/runtime/src/desktop_profile.rs
+@@ -494,11 +494,16 @@
+         if !tree.has_service("@deepseek-ai/dsh-session-projection")? {
+             return Ok(None);
+         }
+-        Ok(Some(
+-            crate::projection_cache::ProjectionRegistry::configured(|owner| {
+-                tree.has_service(owner).unwrap_or(false)
+-            }),
+-        ))
++        let registry = crate::projection_cache::ProjectionRegistry::configured(|owner| {
++            tree.has_service(owner).unwrap_or(false)
++        });
++        // A Host that mounts `dsh-subagent` also has its `subagent` identity
++        // projection, which parent-addressed history pages admit by.
++        Ok(Some(if tree.has_service("@deepseek-ai/dsh-subagent")? {
++            crate::plugins::subagent::session_host_binding::with_identity_unit(registry)
++        } else {
++            registry
++        }))
+     }
+ 
+     /// The `@deepseek-ai/dsh-session-query-sqlite` config object, or `None` when the

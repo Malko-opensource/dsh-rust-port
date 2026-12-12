@@ -1,0 +1,16 @@
+Follow-up review (read-only) of experimental runtime worker A in /Volumes/Backup/dsh-rust-port (runtime/src/experimental/{liveshare,liveshare_protocol,timeline}), against the original at /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental (pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/a5.out. The worker's notes are integrator/briefs/expA-remaining.md (a5 section).
+For each a5 finding, give FIXED / PARTLY / NOT FIXED with file:line:
+1. The Unix fallback libc_standard_offset uses libc `timezone` after tzset (js_date.rs:118). Is that ICU's U_TIMEZONE path, and is it right for Lord_Howe and the Kolkata path?
+2. The Windows registry key_from_registry matches the TZI bias plus both transition dates (js_date.rs:344), as wintz.cpp does; HKEY_LOCAL_MACHINE is sign-extended (:267).
+3. Held text on load: owner_persistence.rs:71, fork_registry.rs:496, owner_credential_file.rs:60; stringify_held_pretty; the share link uses well_formed(id) and "URI malformed". Are the claim file and catalog manifests, still read plain, OK vs the original?
+4. Recursive drops: parse_held (js_json.rs:426), parse_gateway_frame (tunnel_protocol.rs:81), PlainJson (:155), deep_eq (:119).
+Should-fixes:
+- the checkpoint depth guard on metadata only (checkpoint.rs:281);
+- the UTF-8 size (:266);
+- sha256_hex_held for the tree id (tools.rs:132);
+- the __proto__ skip (:92/:106);
+- held Infinity in frame checks (tunnel_protocol.rs:480);
+- continuation_failed required, plus CONTINUATION_FAILED (storage.rs:41/66);
+- the claim staged-file removal error (owner_host_claim.rs:163).
+Also look for regressions from these changes, and for any remaining path where a deep value is dropped recursively.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

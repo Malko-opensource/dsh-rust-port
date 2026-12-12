@@ -1,0 +1,9 @@
+Follow-up review (read-only) of experimental runtime worker B in /Volumes/Backup/dsh-rust-port/runtime/src/experimental/{cua,cua_windows,webworker_packer,webworker_runtime,frame_forwarding,bundles}. Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/<pkg> (pinned 841f76d). The previous review is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/b2.out. The worker's check crate (/Volumes/Backup/dsh-rust-port-checks/expB-worker) reports cua 45, cua_windows 19, packer 6, runtime 7, frame_forwarding 4, bundles 2, all passing.
+Part 1, each FIXED / PARTLY / NOT FIXED with file:line:
+1. Consent: cua/application_access.rs (select :655, APP_APPROVAL_UNAVAILABLE :837, run :912, require_access :996), cua/abort.rs, permission_store.rs (ProfileLocks/PermissionStorage :158/:173, the storageDomain error :307, with_application :343), access.rs. Compare closely with application-access.ts, access.ts and permission-store.ts: lease semantics, revocation, saved vs session, delegated and cancelled questions.
+2. system_input.rs:168/182: the atomic Asking state and ECMAScript trimming.
+3. native_wire.rs:361: a result slot per request id.
+4. native_wire.rs:536/559 and held_inputs.rs:19: cleanup and request ordering, and the input gate.
+5. cua_windows/runtime.rs: pipe_transport :744, close :946, stream_runtime_key :313, the start re-check :453, owned_pipe :1060 (Windows; source review only), test timeouts :1236.
+Should-fixes: mouseMove effective options (api.rs:694; untested), zod issue fidelity (schema.rs:223), native_protocol_with (native_schema.rs:59), glob extglob rejection (glob.rs:161/191). Is rejecting extglobs a fidelity difference vs picomatch, which accepts them? Also pack.rs:344 backslashes, the test helpers, and the tar NIT.
+Part 2: new defects. Scope rule: match the original, nothing more. Classify BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

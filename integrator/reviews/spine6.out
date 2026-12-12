@@ -1,0 +1,55 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the spine step (d) tool pipeline and invocation ownership against the original, read-only. First I'll read the ask brief and the port files, then compare each pipeline step and spawn path to the pinned original.
+
+The evening ask is the contract: one pipeline per call, then invocation ownership. Next I’ll read the port’s tool runtime and the original’s pre-execute, execute, post-execute, and result path.
+
+The pipeline order matches the original for a call that actually enters it. Two gaps block integration: policy sees unparsed arguments, and ask 30’s id is not the id query ownership checks.
+
+What matches the original (`packages/core/tools/src/pipeline.ts`, `batch.ts`):
+
+- Per started call the order is `tool/call`, caller-abort check, `tools/pre-execute`, Ask routing, `tools/execute` around the body, `tools/post-execute`, `finalize_content`, `tools/result`, then `tool/result`.
+- Abort before pre-execute, a pre-execute failure, and a failing wrapper skip post-execute. Cancel, deny, and abort after pre-execute still run post-execute, with `ABORTED_BEFORE_DISPATCH`. A successful body that is then cancelled becomes `Error: tool call aborted` / `ABORTED`.
+- Ask with no approval channel denies `APPROVAL_UNAVAILABLE` with the original text. Approval-cancelled plus caller-cancelled beats the denial. Rejected, cancelled, and unavailable texts match.
+- Accept-with-both and value-replacement of a failure become those TypeError messages. A block keeps only the decision’s contexts; an accept appends the body’s contexts, then the decision’s.
+- `tool/result` stores `error` as `error.info` only, never `value`, plus `meta`, `sourceEventSeqs: [callSeq]`, and a `createToolResultMessage` body (`role`, `source.kind: tool`, `toolCallId`, `content`, `isError`, `id`).
+- `concludes_turn` is honored only on a success. Contexts are injected into next-step after the batch, and a concluded step still continues when next-step is non-empty (`agent_inbox_driver.rs` around the `next_step_empty` check). That matches `agent.ts` not breaking the turn while `nextStep` is non-empty.
+- With no `isConcurrencySafe` on `ToolDefinition`, the original would run these calls as exclusive barriers. The port runs them in model order, so result, context, and `concluded` order matches that mode.
+- `Agent::wake` spawns `drive` through `Invocation::spawn`. `Commands::execute` keeps an ambient host invocation. `pump` delivers each notice under the invocation captured when those rows were read.
+
+Acknowledged, and not counted below: no `checkGuards`, no `tools/execute` signal fusion, no output schema/`render` (a post-execute `value` replaces only the canonical value).
+
+## BLOCKER
+
+**1. `tools/pre-execute` and the body see the raw block arguments, not the parsed value.** `runtime/src/plugin_host/registries/tools.rs:448` copies `call["arguments"]` into both the `tool/call` event and `ToolExecution.arguments` (`:455`). The original parses first (`batch.ts:67`, `parseArguments` at `:98`) and persists the raw string separately (`batch.ts:247`). Parsed arguments are what pre-execute, execute, and post-execute are documented to receive (`events.ts:15`). Production blocks carry that raw JSON string (`agent_loop.rs:1376`). A listener written like the original, reading `arguments.command`, sees a string. Handlers that call `parse_arguments` hide this; the new policy events do not. The pipeline test feeds an object via `block-end` (`agent_loop.rs:2769`), so it never sees the string.
+
+**2. Ask 30 does not reach the ownership check.** Query ownership still reads `query::INVOCATION` (`runtime/src/sdk_cli/server/query.rs:27`, `:277`). `Invocation::spawn` (`invocation.rs:53`) and `pump` (`agent_loop.rs:201`, `:292`) re-scope only `plugin_host::Invocation`. `session/query` still wraps `commands.execute` in the SDK local (`server.rs:721`). `wake` (`agent_loop.rs:609`) therefore starts `drive` without that local. `command/run` and a followup splice still count as owned, because they are pumped on the command task. `goal/change` create/resume appended on the driver does not (`query.rs:295`), so a goal query never records its goal. That is the sdk1 failure ask 30 was opened for. `commands.rs:284` also opens a fresh host id only around the handler, after `command/run` (`:239`) and before `command/done` (`:287`), and that id is not `QueryActivity.token`.
+
+## SHOULD-FIX
+
+**3. Calls the original never starts still run `finalize_content` and `tools/result`.** `tools.rs:521` returns the before-dispatch abort, then `execute` always finalizes and emits `tools/result` (`:470`, `:478`). The original `settlement.skip` (`batch.ts:271`) only appends `tool/call` and the synthetic `tool/result`. That applies to a batch that is already aborted, and to every later call after one call observes the abort. Durable rows match; ask 21 observers do not.
+
+**4. A non-error result is always rewritten as `ABORTED` once the caller is cancelled.** `tools.rs:609` and `:680` call `aborted_after_dispatch`. The original uses `ABORTED_BEFORE_DISPATCH` when the body never ran (`pipeline.ts:315`, `:399`), including a `tools/execute` wrapper that returns success without calling `next`. A wrapper `Err` (`tools.rs:607`) correctly skips post-execute, and it also drops harness identity: the original keeps `HarnessError` name and code on that final result (`pipeline.ts:407`).
+
+**5. A blocked result’s failure message does not match `failureMessageFromContent`.** `tools.rs:309` keeps only text blocks, strips one leading `Error: `, and leaves an empty join empty. The original joins every block (`[image content]` for non-text) and uses `tool result blocked by post-execute policy` when that join is empty (`pipeline.ts:751`). Content blocks are unchanged; `error.message` on the `tools/result` outcome is wrong.
+
+**6. `sync_scope(None)` does not clear the task-local.** `invocation.rs:38`. A notice captured with no invocation, delivered from a task that has one, still runs listeners under the pumper. Ask 30 says they run under the captured id, including “none”.
+
+**7. These spawns drop the caller’s invocation, so anything they append is owned by nobody:** `agent_loop.rs:701` (teardown), `:1900` (abandoned publication), `:2089` (`dispose_all` / unload), and `plugin_host/context.rs:154` (async fiber cleanup). `Invocation::spawn` is only used from `wake`.
+
+**8. Thread-policy follow-up (`integrator/briefs/thread-policy.md` rule C):** new `Send + Sync` bounds on the `ToolsResult` listener (`tools.rs:246`) and `ToolApproval` (`tools.rs:251`). `ToolHandler` (`:129`) was already `Send + Sync`. This is the ratchet rise 1 → 3. It has to come off when listeners move to `Rc` on the runtime thread.
+
+## NIT
+
+**9. `display_reason` is `Vec<(String, String)>` (`tools.rs:177`).** The original `displayReason` is `{ en: string, [locale: string]: string }` (`contracts.ts:394`).
+
+**10. A `tools/result` panic is logged without the error text (`tools.rs:483`).** The original appends `toolErrorMessage(error)` (`pipeline.ts:495`).
+
+**11. There is no `projectContent` pass before post-execute (`pipeline.ts:437`).** Nothing in this tree sets it except the tools-package tests. `finalize_content` is the hook that does run, and it runs after post-execute, which matches.
+
+integrate after blockers
+
+Those directory searches were stopped once the briefs were found. They do not change the review.
+
+integrate after blockers
+EXIT 0

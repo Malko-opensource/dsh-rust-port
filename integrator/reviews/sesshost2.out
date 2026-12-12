@@ -1,0 +1,86 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the session host read-only against the sesshost1 findings and the original session-controller follow path, starting with that review and the override layout.
+
+The sesshost1 review listed 12 blockers and 8 should-fixes. I’ll check each against the current overrides, then the new assistant-stream and merge paths.
+
+The earlier findings are being checked in parallel. I’m reading the follow path and the original controller next, since that is where lost or duplicated frames would show up.
+
+The follow opening itself matches the original subscribe-then-snapshot order, and the two merged overrides do not drop a spine fix. Three gaps from sesshost1 are still integration blockers: `session/observeProjections` can drop a change, spine agent listeners are never installed, and `agent/created` still looks the session up at delivery time.
+
+### Previous blockers
+
+| # | Verdict | Where it stands |
+|---|---|---|
+| 1 Windows search compile | **FIXED** | Unix mode bits are cfg-gated; exclusive create and the foreign-database check stay on every target. `session_query/mod.rs:534`, `session_query/mod.rs:544`, `search_tests.rs:675` |
+| 2 Chunk vs later event reorder | **FIXED** | `Created` carries the log captured at bind. The follower never re-reads the writer. `follow.rs:161`, `live.rs:146` |
+| 3 Bind before the creation signal | **FIXED** | The seed is read before the writer is shared, and the map insert plus `Created` happen under one lock. `live.rs:145` |
+| 4 Queued facts lost on dispose or rebind | **PARTLY** | `Published` and `Created` carry their events, header, and seed (`session_events.rs:45`, `follow.rs:157`, `control.rs:184`). `agent/created` and `agent/disposed` still carry only an id and call `summary_for` when the forwarder runs (`events.rs:41`, `list.rs:153`). A dispose or rebind before that poll drops `api-session/added` or attributes it to the replacement. |
+| 5 `Subscription::next` drops a queued signal | **FIXED** | Empty and closed are decided on one locked queue, and `close` does not drain it. `session_events.rs:141` |
+| 6 Cold history cut | **FIXED** | Cold reads append interrupted-turn closers, and a writer that attaches during the read is retried as live. `mod.rs:167`, `mod.rs:199` |
+| 7 Subagent identity bypass | **FIXED** | No mounted `subagent` unit is `Missing`, which becomes `subagent/catalog-diagnostic` / `unsupported`. `subagent.rs:27`, `history.rs:126` |
+| 8 Assistant opening and spine producer | **PARTLY** | Subscribe, observe, then baseline-and-cut is the original order (`follow.rs:60`, `follow.rs:96`; original `web/controller.ts:35`). `agent_events::listen` is only called from the test (`live_tests.rs:497`). Desktop `session_host()` never registers it (`backend.rs:102`), and the subagent plugin still builds `SpineHost::new` (`providers.rs:85`). A spine child still produces no assistant frames and no `api-session/added\|status\|error`. |
+| 9 Search corpus / generation | **FIXED** | Durable listings are taken before and after the cold reads, live headers are compatibility-checked, and the content digest is the revision when the store has none. `session_query/mod.rs:304`, `session_query/mod.rs:337` |
+| 10 Controller methods without a controller | **FIXED** | Routes and the unary command exist only when `session_controller()` succeeds; otherwise the call is `gateway/invocation-unavailable`. `backend.rs:198`, `native_session.rs:604` |
+| 11 `session/observeProjections` | **PARTLY** | The route exists and the first frame is `ready` with no baseline (`routes.rs:22`, `control.rs:98`). The cursor is folded after subscribe and the baseline is discarded (`control.rs:100`, `control.rs:111`). A commit in that window is queued and then skipped (`control.rs:152`). The original listener only emits changes after registration (`history/controller.ts:111`). |
+| 12 Observe error codes | **PARTLY** | `ObserveError` keeps `SESSION_QUERY_*` (`observe.rs:35`), and the adapter forwards `code` (`session_host_binding.rs:32`). Nothing calls `provide("sessionQuery", …)` or `SpineHost::with_observer`. `providers.rs:85` still uses `SpineHost::new`, so `list_children` still gets `code: None` and reports `"unavailable"`. |
+
+### Previous should-fixes
+
+| # | Verdict | Where it stands |
+|---|---|---|
+| 1 Filter value order | **FIXED** | Values inside each filter are sorted before the filters are sorted. `session_query/mod.rs:736` |
+| 2 Search cancellation | **FIXED** | Abort calls `session_host_cancel`, and reconciliation checks that flag between cold reads. `host-stream.js:55`, `session_query/mod.rs:301` |
+| 3 Persisted flag vs pending creates | **FIXED** | `revisions` appends pending SQLite creates the disk scan omits, and the live row’s persisted bit is membership in that listing. `sqlite_sessions.rs:402`, `session_query/mod.rs:429` |
+| 4 Unload drops published events | **FIXED** | The hub is closed, the forwarder is awaited, then streams retire. Queued signals survive `close`. `backend.rs:459` |
+| 5 Rename and follow failures | **PARTLY** | A held writer is `session/writer-held` with `sessionId` (`commands.rs:172`). Follow activation still returns on a missing header and only logs a lookup error (`backend.rs:118`). `activate_owner_session` failure does publish `api-session/error`. |
+| 6 Malformed inbox checkpoints | **PARTLY** | The v3 cache requires string `id`s and a `claim` object (`projection_native.rs:152`). A fold error still removes that session’s cursor and the stream continues (`control.rs:173`, `control.rs:206`). |
+| 7 Unpaired surrogate fails the whole fold | **FIXED** | Every event is read as wire `Fields`. `serde_json::Value` is built only for an event a native unit reads. `projection_fold.rs:390` |
+| 8 Search replay swaps live/persisted | **NOT FIXED** | The recorded replay still treats those sessions as cold and swaps the two flags. `search_tests.rs:568` |
+
+### New findings
+
+**BLOCKER** — `session/observeProjections` loses a change committed after subscribe and before the fold. `ready` is queued, the live log is folded into a cursor, and that baseline is thrown away (`control.rs:100`). `drive` then skips any carried event with `seq <= cursor` (`control.rs:152`). Follow does not have this hole: a durable event in that window is in the opening, and an assistant frame is in the baseline. `control()` is also safe because it sends the baseline. This stream sends neither.
+
+**BLOCKER** — Spine `agent/assistant-stream`, `agent/created`, `agent/status`, `agent/error`, and `agent/disposed` are not connected outside the test. `listen` does register those five listeners (`agent_events.rs:48`), but the desktop mount only calls `with_signals` (`backend.rs:186`). `LiveAgents::publish_assistant` covers the desktop’s own agents (`live_agents.rs:157`). It does not cover plugin-host agents.
+
+**BLOCKER** — `api-session/added` for `agent/created` is still a late lookup. The signal stores the id (`agent_events.rs:65`, `live_agents.rs:555`). The forwarder later calls `summary_for`, which reads whichever writer currently owns that id (`events.rs:41`, `list.rs:153`). `session/created` no longer does this; it summarizes the carried header and seed (`events.rs:33`).
+
+**SHOULD-FIX** — Thread-policy follow-up, three `spawn_blocking` sites. Behavior matches the original; they are listed for that pass.
+
+- `events.rs:80` — each `api-session/*` signal is summarized on a blocking pool thread before emit.
+- `routes.rs:105` — unary session reads (`list`, `page`, `events`, `projections`, `search`) run on a blocking pool thread.
+- `session_query/observe.rs:133` — `observe_session` runs the cold or live read on a blocking pool thread.
+
+**NIT** — `publish_incoming` folds the frame and bumps the ordinal, then drops the signal if `serde_json::to_string` fails, and `publish_assistant_value` still returns `Ok` (`session_events.rs:263`). A follower that already took its baseline would miss that frame.
+
+### Follow, `startedAfterSeq`, and the merges
+
+`follow` subscribes, builds the history opening, then reads the assistant baseline and ordinal under the hub lock (`follow.rs:60`, `follow.rs:96`). That is `WebController.follow` (`web/controller.ts:35`): listeners first, `setCursor(opening.cursor)`, then `snapshot()` and `setOrdinalCut`. A frame published in the window is folded before the cut is taken, and `ordinal > cut` drops the queued copy (`follow.rs:168`). A durable append shares the writer lock with `observe`, so it is either inside the opening or the next `Published` signal, not both and not neither.
+
+`startedAfterSeq` is `seq == 0 ? -1 : seq - 1`, and it is inserted after the start frame’s own keys (`session_events.rs:238`, `agent_events.rs:38`). Chunk and end frames are not rewritten, so `outcome.seq` stays the seq the producer got back from the durable append (`agent_loop.rs:491`). `LiveAgents` passes the same cursor via `live_cursor()` (`live_agents.rs:159`). The host-wide ordinal is safe: another session’s frame only moves the cut forward, and this session’s later frame has a higher ordinal.
+
+`bases/runtime/src/sqlite_sessions/buffer.rs` and `bases/runtime/src/session_history.rs` match the current shared spine. The buffer override only adds the signal field, the publication inside `accept`, `observe`, and `live_cursor`. The history override adds `event_wires` and makes `observed_page` call `replay_snapshot`, so a fork’s inherited count reaches projection init. No spine logic was removed.
+
+integrate after blockers
+
+The earlier review is already with you. I’m checking the three finished passes only for status corrections that would change a FIXED / PARTLY call.
+
+Two statuses in the earlier table were too high. The verdict does not change.
+
+**Previous blocker 7 — PARTLY, not FIXED.** `identity` itself is right: with no `subagent` unit it returns `Missing` and does not fold the descriptor (`session_host_src/subagent.rs:27`). The desktop registry never mounts that unit. `native::units` is inbox only (`overrides/runtime/src/projection_native.rs:169`), `projection_registry` stops at `ProjectionRegistry::configured` (`patches/edited/runtime_src_desktop_profile.rs:498`), and `with_identity_unit` (`runtime/src/plugins/subagent/session_host_binding.rs:52`) is not called from the desktop patches or from `plugins/subagent/mod.rs`. A mounted `dsh-subagent` still reads as unsupported on a valid parent-addressed page.
+
+**BLOCKER** — register the identity unit on the host registry when `dsh-subagent` is mounted (`patches/edited/runtime_src_desktop_profile.rs:498`, via `session_host_binding.rs:52`).
+
+**Previous blocker 9 — PARTLY.** SQLite head and pending-create revisions are in place. JSONL still has no stat revision: `SessionReader::revisions` returns `None` (`overrides/runtime/src/session_files.rs:476`), and search substitutes the content fingerprint (`session_host_src/session_query/mod.rs:322`). Replacing a JSONL file with the same bytes and a new inode does not reindex. The original revision is device, inode, size, and timestamps.
+
+**SHOULD-FIX** — JSONL revision token (`session_files.rs:476`, `session_query/mod.rs:322`).
+
+**Previous should-fix 6 — still PARTLY, narrower than stated.** A bad inbox state does not drop the cursor: `take_failure` is logged and the cursor stays (`session_host_src/control.rs:156`). Only `drive` returning `Err` removes it (`control.rs:173`), and `next_frame` logs that and continues without the cursor (`control.rs:206`). The remaining silent stop is that framing path.
+
+**NIT** — search checks the abort flag around the stable observation (`session_query/mod.rs:301`, `:312`, `:326`) and does not re-check after a page that already succeeded, so one in-flight page can still be returned.
+
+The other statuses stand, including the remaining blockers: the `observeProjections` loss window (`control.rs:100`, `:111`, `:152`), `agent_events::listen` unwired on the desktop host, `api-session/added` for `agent/created` resolved at poll time, and `SpineHost::new` with no `sessionQuery` provider. The three thread-policy sites stay should-fix for the policy follow-up: `events.rs:80`, `routes.rs:105`, `session_query/observe.rs:133`.
+
+integrate after blockers
+EXIT 0

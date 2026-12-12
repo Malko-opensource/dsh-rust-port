@@ -1,0 +1,50 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the terminal backend port against the pinned original and the check corpus, read-only, focusing on PTY lifecycle, flow control, and the Remote error contract.
+
+The original `BrowserTerminal` and PTY teardown are in hand. Next I’ll compare the Rust PTY lifecycle, attach/ack ordering, and Remote error mapping against those contracts.
+
+The browser controller, Remote errors, attach ordering, retain, watch, UTF-8 splitting, and the TERM-then-KILL ladder match the original. One spawn-path leak should block integration.
+
+## BLOCKER
+
+**Inherited file descriptors are left open in the shell.** `subprocess_terminal.rs:798` (the child after `forkpty` at `783`, `execve` at `819`). The child resets signals, `chdir`s, and `execve`s. It never closes fds above stderr. On macOS the original does not use `forkpty`; `posix_spawn` is called with `POSIX_SPAWN_CLOEXEC_DEFAULT` (`node-pty` `pty.cc:759`), so the shell receives only the slave on 0, 1, and 2. On Linux the original calls `pty_close_inherited_fds()` before `execvp` (`pty.cc:476`). This process is multithreaded and holds sockets, databases, and pipes. Any of those without close-on-exec stays open in the interactive shell and in every process it starts, so the host cannot drop the last reference and the shell can read or write them. The master fd itself is closed in `Drop` (`subprocess_terminal.rs:681`) and is not leaked.
+
+## SHOULD-FIX
+
+**The slave is left on the kernel's default termios.** `subprocess_terminal.rs:783` passes a null `termios` into `forkpty`. node-pty sets `ICRNL|IXON|ONLCR|ECHO|ICANON` and `IUTF8`, plus the `c_cc` bytes (`pty.cc:352`). `IUTF8` off makes canonical erase count UTF-8 continuation bytes as separate columns. Bash and zsh switch to raw mode themselves, so the `/bin/sh -c` test does not catch it.
+
+**`forkpty` runs on the multithreaded runtime with signals unblocked.** `subprocess_terminal.rs:783` and the reset at `800`. node-pty blocks all signals across the fork and restores them in the parent (`pty.cc:436`); macOS avoids `fork` entirely and uses `POSIX_SPAWN_SETSIGDEF|POSIX_SPAWN_SETSIGMASK`. A libc lock held by another thread at the fork can deadlock the child before `exec`. The child also only resets signals `1..31`.
+
+**Dropping the last handle blocks a runtime worker in `waitpid`.** `subprocess_terminal.rs:913`. The normal reap loop is `WNOHANG` plus a 20 ms sleep, which is fine. The `strong_count() == 0` path sends `SIGKILL` and then `waitpid` with no `WNOHANG`. A child stuck in uninterruptible sleep stalls that worker. Closing the master in `Drop` already delivers `SIGHUP` to the foreground group.
+
+**`O_NONBLOCK` / `FD_CLOEXEC` failures are ignored.** `subprocess_terminal.rs:830`. node-pty fails the spawn if the master cannot be made non-blocking. A failed `F_SETFL` makes `pump`'s `read` block a runtime worker, which is the failure mode this poll loop was written to avoid.
+
+**Detaching aborts an in-flight input command.** `terminal.rs:847`. The original `attach` `finally` returns the uplink and then awaits the input pump, so the current write or resize finishes. `commands.abort()` drops that future at the next await. A partial write can reach the pty, and a resize can change the pty size without the emulator. The operation FIFO does not deadlock: `after` (`terminal.rs:77`) treats a dropped latch sender as completion.
+
+**Natural exit with `shell_activity: false` kills descendants.** `subprocess_terminal.rs:842` and `906`. The original never auto-calls `terminate()` from the exit callback. The browser controller always passes `shell_activity: true` (`controller.rs:978`), so that path is not what the client hits.
+
+**`terminal/create`'s inner `request` is not strict.** `remote.rs:109`. Unknown keys are ignored. The pinned client codec validates that object with `z.strictObject` (`dsh-api-terminal-controller.js:200`), which rejects them as `gateway/input-invalid`. Outer args are strict, and the seven mutations cover that. Uplink objects are non-strict unions, so ignoring extra uplink keys matches.
+
+## Checked, no new defect
+
+**Foreground signal.** `signal_foreground` uses `kill(-pgid, sig)` (`subprocess_terminal.rs:1303`) and refuses `SIGKILL` when the foreground group is the shell. The ladder matches the original: descendants `SIGTERM`, grace, `SIGKILL`, grace, then the shell the same way, then descendants again (`1050`–`1101`). Grace waits are 1–25 ms slices up to `grace_ms`. `kill(pid)` for the shell matches node-pty's `process.kill(pid)`, not a group kill.
+
+**UTF-8.** `Utf8Stream` (`terminal.rs:175`) keeps a short incomplete tail and flushes it as one U+FFFD, same as `TextDecoder('utf-8', { stream: true })` with `ignoreBOM: true`. A split character does not advance the output sequence until it is complete.
+
+**Snapshot, then output.** The new follower is added only after the snapshot is taken (`terminal.rs:414`), and `Attachment::next` yields that snapshot before the queue (`813`). Output and input share the FIFO, so a chunk enqueued after attach is a later `output` frame. Polling does not reorder bytes: echo and program output meet in the kernel buffer and are read in that order. It does coalesce everything that arrives during the 1–16 ms idle backoff into one `output` frame, and `readScreen`'s `drain` only waits for chunks already queued, so a read can miss up to 16 ms of output still sitting in the pty. That is the latency already called out, not a second ordering bug. Input acks are not delayed by the poll; `write` goes straight to the master.
+
+**Retain versus attach.** Attach does not require a hold, and a hold does not take input. The client waits for `{type:"retained"}` before it attaches (`model.js:135`, `retention.js:4`). `Hold` emits that once and stays open until the stream signal or close (`retention.rs:322`). Holders suppress idle reclaim (`retention.rs:205`), including `unattendedTimeoutMs === 0`.
+
+**Watch.** One listener per stream, dirty flag set on create, first pull is the current list, later pulls are coalesced whole sets (`controller.rs:503` and `1092`). `Notify` keeps a permit, so a change between the dirty check and the wait is not lost. Drop removes that listener only.
+
+**Limits and failed allocation.** Capacity is a set of terminal, pending, and allocation ids, compared with `>=` (`controller.rs:689`). An abort after the process exists records a failed allocation, terminates it, and frees the slot on success (`993`–`1052`). A failed cleanup stays in the count. Agent pending ids count toward the agent limit (`438`).
+
+**Remote errors.** `terminal/unavailable`, `terminal/control-unavailable` (`not-running` / `read-only`), and `terminal/limit-reached` (`{limit}`) keep their codes. Anything else is `gateway/internal`. `session/not-found` is returned from the resolver unchanged (`remote.rs:44`, `217`). Outer args use the missing/unexpected descriptor text.
+
+**`schedule/deliveryLimits`.** `new_session_interval_ms / 1000` (`schedule_activity.rs:458`) reports whole seconds, default 60, and does not touch storage. The profile value is already an integer number of seconds stored as milliseconds.
+
+Pid-only process fencing, `inputWaiting: false`, no host-exit kill, and the Windows stub match the port's own stated differences. The seven mutations do not cover fd inheritance, termios, or detach-during-write.
+
+integrate after blockers
+EXIT 0

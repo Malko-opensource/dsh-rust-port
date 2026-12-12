@@ -1,0 +1,6 @@
+300a301,305
+>         if (Object.values(entry.children).some(s => s.scope !== "root")) {
+>             const adapter = host.scope("session");
+>             if (adapter !== undefined)
+>                 props.SessionProvider = scopeAreaProvider(adapter);
+>         }

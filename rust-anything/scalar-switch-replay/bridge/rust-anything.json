@@ -1,0 +1,49 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/rust-anything/scalar-switch-replay/original",
+  "unit": "src/switches.ts",
+  "language": "ts",
+  "kind": "wasm",
+  "crate_name": "switches-rs",
+  "exports": [
+    {
+      "name": "errnoCode",
+      "file": "src/switches.ts",
+      "line": 9,
+      "params": [
+        {
+          "name": "win32Code",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sdkFailureCategory",
+      "file": "src/switches.ts",
+      "line": 30,
+      "params": [
+        {
+          "name": "subtype",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "scaffold"
+}

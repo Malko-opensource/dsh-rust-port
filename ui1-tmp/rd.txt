@@ -1,0 +1,62 @@
+11:18:08 PM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/client-ui-forge-review.test.js (38 tests | 1 failed | 29 skipped) 1206ms
+   ❯ ReviewDetail (9)
+     × reads the description again 30 seconds before its signed images expire, and stops once the detail closes 46ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-review.test.js > ReviewDetail > reads the description again 30 seconds before its signed images expire, and stops once the detail closes
+AssertionError: expected [ { step: 'render', …(3) }, …(5) ] to deeply equal [ { step: 'render', …(3) }, …(5) ]
+
+- Expected
++ Received
+
+@@ -3167,14 +3167,10 @@
+        ],
+        [
+          "description",
+          "https://github.com/octo/demo/pull/7",
+        ],
+-       [
+-         "description",
+-         "https://github.com/octo/demo/pull/7",
+-       ],
+      ],
+      "portals": [],
+      "root": [
+        {
+          "attributes": {
+@@ -3725,11 +3721,11 @@
+                              },
+                              "children": [
+                                {
+                                  "attributes": {},
+                                  "children": [
+-                                   "Unsigned",
++                                   "Expired",
+                                  ],
+                                  "tag": "p",
+                                },
+                              ],
+                              "tag": "div",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-review.test.js:34:18
+     32| async function compare(name,file,props,steps,options={}) {
+     33|   const [expected,actual]=await both(await original('src/client/'+file…
+     34|   expect(actual).toEqual(expected);
+       |                  ^
+     35|   return expected;
+     36| }
+ ❯ tools/ui-test/experimental/client-ui-forge-review.test.js:436:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed | 29 skipped (38)
+   Start at  23:18:08
+   Duration  2.83s (tests 45%, environment 40%, import 9%, transform 6%)
+

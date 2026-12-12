@@ -1,0 +1,13 @@
+Review (read-only) of the Svelte port of the DSH client schedule UI and its time utility, in /Volumes/Backup/dsh-rust-port:
+- app/src/experimental/shared/util-time/*.js (port of packages/util/time);
+- app/src/experimental/ui-schedule/* (port of packages/client/ui-schedule).
+Tests: tools/ui-test/experimental/{schedule-swap.js, util-time.test.js, client-ui-schedule-*.test.js} and the vitest.config.mjs changes (decorator transform, /client source resolution).
+The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages (pinned 841f76d). Policy: match the original's guarantees, not exceed them.
+The worker reports parity of 1043/1046, equal to the original baseline (the 3 that fail in both are a tooltip role and jsdom maxHeight), and 33/35 mutants killed (survivors: CRON_SEARCH_HORIZON_YEARS 400→399, register order -5→-4).
+Check:
+- util-time correctness vs the original: cron parsing and next-run search; RRULE handling with rrule 2.8.1; Temporal polyfill usage; local calendar/instant resolution across DST gaps and overlaps; time zones; durations;
+- the schedule UI behaviour: task editor timing, draft lifecycle, pickers (DatePicker, ClockPicker keyboard), delivery history, NewSessionLimit with the deliveryLimits call and its fallback, the task manager page filters, delete toast, turn card, sidebar row mark/hover slot registration, effect labels/inject list/ids/orders in register.js;
+- the controlledInput workaround (controlled.js) and the portal-owner capture in TaskEditorFields;
+- anything the swap harness cannot observe (real slot placement, catalog wiring);
+- whether the two surviving mutants hide real gaps.
+Classify as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review. Do not run the full UI suite.

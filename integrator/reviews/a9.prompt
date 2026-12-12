@@ -1,0 +1,9 @@
+FINAL follow-up review (read-only) of experimental runtime worker A, limited to the compact-stringify overflow model. Files: /Volumes/Backup/dsh-rust-port/runtime/src/experimental/liveshare_protocol/js_json.rs (stringify_overflows :362, fast_path_bails_out :394, constants :337-344, tests :959), timeline/config.rs:83, timeline/storage.rs:94, and liveshare/deep_input_tests.rs (:48, :183). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/a8.out; the notes are in integrator/briefs/expA-remaining.md (a8 section).
+The worker measured, on Node 26.13.1, these V8 compact fast-path bailouts that send the whole call to the recursive path: an array-index key; an own "toJSON" key; 128 or more properties; and the first two-byte string in output order being a key whose value is an array.
+Verify with local Node probes:
+(a) Codex's two a8 counterexamples ({"toJSON":null,"x":…} and 2,000 named properties) now report overflow;
+(b) the four conditions and their near misses;
+(c) the thresholds (5,611 / 2,684 / 1,815 / config 4,435) are conservative last-passing depths.
+Confirm the guard runs before every side effect (tunnel send, HTTP before the status check, Timeline append, host flush).
+Policy for this round: any further engine-internal bailout you find is recorded as a known difference ("modelled for the measured V8 fast-path bailouts only"), NOT a blocker, unless it is reachable by ordinary JSON input in a common shape. Say which.
+Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-experimental-inspector-bootstrap"
+description = "Enables the experimental_inspector_bootstrap command without any pre-configured scope."
+commands.allow = ["experimental_inspector_bootstrap"]
+
+[[permission]]
+identifier = "deny-experimental-inspector-bootstrap"
+description = "Denies the experimental_inspector_bootstrap command without any pre-configured scope."
+commands.deny = ["experimental_inspector_bootstrap"]

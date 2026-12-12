@@ -1,0 +1,34 @@
+#!/bin/bash
+# cargo-q.sh — run cargo through a machine-wide queue (integrator tool).
+# This Mac has 10 cores and 16 GB of RAM. Each worker builds the large
+# ported_runtime crate on its own, and several of those builds at once
+# exhaust memory and swap. This script lets only SLOTS cargo commands run
+# at the same time; the others wait for a free slot.
+# Usage: /Volumes/Backup/dsh-rust-port-checks/integrator/cargo-q.sh <cargo args...>
+#   (run it from the same directory you would run cargo from)
+SLOTS=${CARGO_Q_SLOTS:-4}
+QDIR=/Volumes/Backup/dsh-rust-port-checks/integrator/cargo-queue
+mkdir -p "$QDIR"
+slot=""
+waited=0
+while [ -z "$slot" ]; do
+  for i in $(seq 1 "$SLOTS"); do
+    d="$QDIR/slot-$i"
+    if mkdir "$d" 2>/dev/null; then
+      echo $$ > "$d/pid"; echo "$PWD cargo $*" > "$d/cmd"; slot="$d"; break
+    fi
+    # A slot whose owner process is gone is stale: free it.
+    owner=$(cat "$d/pid" 2>/dev/null)
+    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+      rm -rf "$d"
+    fi
+  done
+  if [ -z "$slot" ]; then
+    if [ $((waited % 60)) -eq 0 ]; then
+      echo "cargo-q: waiting for a build slot (${waited}s)" >&2
+    fi
+    sleep 5; waited=$((waited + 5))
+  fi
+done
+trap 'rm -rf "$slot"' EXIT INT TERM
+cargo "$@"

@@ -1,0 +1,4 @@
+            self.thread
+                .spawn(move || owner.teardown(host))
+                .await
+                .map_err(|error| BackendFailure::from_native(&error))?

@@ -1,0 +1,79 @@
+10:28:40 PM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js (92 tests | 2 failed) 4528ms
+   ❯ ReviewComposer (4)
+     × queues on the pending review and publishes through the split menu, keeping text on failure 40ms
+     × publishes directly without a review queue, blocked while a write runs, and hides the split action when not visible 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewComposer > queues on the pending review and publishes through the split menu, keeping text on failure
+AssertionError: expected [ { step: 'render', …(3) }, …(3) ] to deeply equal [ { step: 'render', …(3) }, …(3) ]
+
+- Expected
++ Received
+
+@@ -382,10 +382,11 @@
+              "tag": "div",
+            },
+            {
+              "attributes": {
+                ":defaultValue": "Draft",
++               ":focused": "true",
+                ":value": "Draft",
+                "aria-label": "Leave a comment…",
+                "class": "input",
+                "placeholder": "Leave a comment…",
+                "rows": "3",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:29:18
+     27| async function compare(name,file,props,steps,options={}) {
+     28|   const [expected,actual]=await both(await original('src/client/'+file…
+     29|   expect(actual).toEqual(expected);
+       |                  ^
+     30|   return expected;
+     31| }
+ ❯ composer tools/ui-test/experimental/client-ui-forge-remaining.test.js:378:19
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:407:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-remaining.test.js > ReviewComposer > publishes directly without a review queue, blocked while a write runs, and hides the split action when not visible
+AssertionError: expected [ { step: 'render', …(3) }, …(1) ] to deeply equal [ { step: 'render', …(3) }, …(1) ]
+
+- Expected
++ Received
+
+@@ -130,10 +130,11 @@
+              "tag": "div",
+            },
+            {
+              "attributes": {
+                ":defaultValue": "Draft",
++               ":focused": "true",
+                ":value": "Draft",
+                "aria-label": "Leave a comment…",
+                "class": "input",
+                "placeholder": "Leave a comment…",
+                "rows": "3",
+
+ ❯ compare tools/ui-test/experimental/client-ui-forge-remaining.test.js:29:18
+     27| async function compare(name,file,props,steps,options={}) {
+     28|   const [expected,actual]=await both(await original('src/client/'+file…
+     29|   expect(actual).toEqual(expected);
+       |                  ^
+     30|   return expected;
+     31| }
+ ❯ composer tools/ui-test/experimental/client-ui-forge-remaining.test.js:378:19
+ ❯ tools/ui-test/experimental/client-ui-forge-remaining.test.js:411:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  2 failed | 131 passed (133)
+   Start at  22:28:40
+   Duration  5.07s (tests 87%, environment 8%, transform 3%, import 2%)
+

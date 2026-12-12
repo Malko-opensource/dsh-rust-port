@@ -1,0 +1,15 @@
+Follow-up review (read-only) of the agentflow port in /Volumes/Backup/dsh-rust-port/runtime/src/plugins/agentflow/ (interim_host.rs, goal.rs, goal_round_driver.rs, command_compact.rs, compaction_basic.rs, assembler.rs, token_meter.rs, repeat_tool_reminder.rs, tests.rs) against /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages (goal/*, compaction/*, core/session; pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/agentflow2.out.
+For each agentflow2 local blocker, give FIXED / PARTLY / NOT FIXED with file:line:
+1. Re-entry: the Publication marker (session entry.appending) around agentflow appends and listeners; a nested append fails with the session index.ts:659 text; a per-agent plain mutex, try-lock inside publication; goal/changed delivered in commit order via a queue drained by whichever caller finds it undrained.
+2. Goal sequence: the pending activation keyed by the change's event identity (serialized goal/change data); listener or committer applies it once.
+3. Driver handles: spawned under the state lock, handle stored before release; a runs list of live handles.
+4. /compact: a disposed flag set before the drain wait; handlers count first, then check.
+Should-fixes: CloseGuard (built before start, closes only its own open start, catch_unwind, ctx.warn), assembler assertNever errors, the goals bridge revision, the repeat key __proto__ and per-instance deletes, the summarizer route fallthrough, toolHistory folding.
+Judge the proposed new known differences:
+(a) a goal mutation can return before its goal/changed is delivered when another thread is draining;
+(b) a nested goal/changed is delivered after the current listener returns, not depth-first;
+(c) a listener's mutation on a DIFFERENT agent can fail with "in progress" where the original succeeds. Is that a broken guarantee? Suggest a fix if so.
+(d) the Publication marker covers only agentflow appends and listeners.
+Look for deadlocks, lost activations, and ordering bugs in the new delivery queue. There is no unload-drain test for the driver yet: is one needed?
+Tests: 36 pass, 2 ignored (spine 31, 35).
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

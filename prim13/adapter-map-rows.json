@@ -1,0 +1,281 @@
+{
+  "$comment": "Proposed tools/adapter-map.json changes for the ui-primitives port (prim13). newRows: append; extend: add targets to the existing row; portOnly: helper modules with no single original source (suggest one row or a port-only allowlist).",
+  "newRows": [
+    {
+      "path": "packages/client/ui-primitives/src/client/DisclosureRow.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/DisclosureRow.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/AnimatedRows.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/AnimatedRows.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/TextShimmer.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/TextShimmer.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/document-zoom.ts",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/document-zoom.ts"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/InlineEditor.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/InlineEditor.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/useAnchoredMaxHeight.ts",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/hooks.svelte.js"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/HoverCardGroup.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/HoverCardGroup.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/user-text.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/ReferenceChip.svelte",
+        "app/src/primitives/UserTextRun.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/settings-form/SettingsForm.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/SettingsForm.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/settings-form/fields.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/SettingsSecretField.svelte",
+        "app/src/primitives/SettingsValueField.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/code-highlighting.ts",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/code-highlighting.svelte.js"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/TerminalBlock.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/TerminalBlock.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/CommandText.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/CommandText.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/DiffBlock.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/DiffBlock.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/SearchBlock.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/SearchBlock.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/WebBlock.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/WebBlock.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/DetailDocument.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/DetailDocument.svelte",
+        "app/src/primitives/detail-document-labels.svelte.js"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/QuotePreview.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/QuotePreview.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/ConfigField.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/ConfigField.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/FoldToggle.tsx",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/ported/packages/client/ui-primitives/src/client/FoldToggle.svelte"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/ansi.ts",
+      "track": "ui",
+      "coverage": "full",
+      "targets": [
+        "app/src/primitives/ansi.js"
+      ],
+      "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+    }
+  ],
+  "extend": [
+    {
+      "path": "packages/client/ui-primitives/src/client/useRowDragPreview.ts",
+      "addTargets": [
+        "app/src/primitives/hooks.svelte.js"
+      ]
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/ZoomControls.tsx",
+      "addTargets": [
+        "app/src/primitives/ZoomControls.svelte"
+      ]
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/useDismissOnOutsidePointer.ts",
+      "addTargets": [
+        "app/src/primitives/hooks.svelte.js"
+      ]
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/HoverCard.tsx",
+      "addTargets": [
+        "app/src/primitives/HoverCard.svelte"
+      ]
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/useModalLayer.ts",
+      "addTargets": [
+        "app/src/primitives/hooks.svelte.js"
+      ]
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/LinkIcon.tsx",
+      "addTargets": [
+        "app/src/primitives/LinkIconMedium.svelte",
+        "app/src/primitives/LinkIconRegular.svelte"
+      ]
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/markdown/CodeBlock.tsx",
+      "addTargets": [
+        "app/src/primitives/CodeBlock.svelte"
+      ]
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/markdown/FenceBlocks.tsx",
+      "addTargets": [
+        "app/src/primitives/FenceCodeBlock.svelte",
+        "app/src/primitives/FenceMathBlock.svelte"
+      ]
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/markdown/MarkdownDelegate.tsx",
+      "addTargets": [
+        "app/src/primitives/MarkdownDelegateProvider.svelte",
+        "app/src/primitives/markdown-delegate.js"
+      ]
+    },
+    {
+      "path": "packages/client/ui-primitives/src/client/markdown/MarkdownText.tsx",
+      "addTargets": [
+        "app/src/primitives/MarkdownText.svelte"
+      ]
+    }
+  ],
+  "inputScope": {
+    "path": "packages/client/ui-primitives/src/client/Input.tsx",
+    "scope": "Public input, wrapper, optional icon, forwarded element and original attribute order, with React onChange semantics: text edits and unseen change-event values (value tracker), checkbox/radio reports on click with controlled restore (also after a throwing handler), radio-group restore, controlled value write-back. Known difference: an input event with an already-seen value still reports."
+  },
+  "portOnly": [
+    "app/src/primitives/Content.svelte",
+    "app/src/primitives/FenceSnippet.svelte",
+    "app/src/primitives/InspectButton.svelte.d.ts",
+    "app/src/primitives/RiskConfirmation.svelte.d.ts",
+    "app/src/primitives/ShimmerScope.svelte",
+    "app/src/primitives/ShimmerText.svelte",
+    "app/src/primitives/UserMessageBubble.svelte.d.ts",
+    "app/src/primitives/anser-json.js",
+    "app/src/primitives/control-dom.js",
+    "app/src/primitives/hover-card-group.js",
+    "app/src/primitives/line-patch.js",
+    "app/src/primitives/svg-markup.js",
+    "app/src/primitives/text-shimmer-context.js"
+  ]
+}

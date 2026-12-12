@@ -1,0 +1,237 @@
+//! Pull-based raw browser uploads over bounded Tauri IPC.
+use crate::{
+    backend, native_documents,
+    native_session::{failure, upload_agent},
+};
+use ported_runtime::{
+    atomic_write::AbortSignal,
+    attachment_store::{Chunks, Result as StoreResult},
+    read_image::MediaType,
+    wire::WireText,
+};
+use serde::Deserialize;
+use serde_json::json;
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
+use tauri::{
+    ipc::{InvokeBody, Request},
+    Webview,
+};
+use tokio::sync::{mpsc, oneshot};
+use uuid::Uuid;
+
+const CHUNK_BYTES: usize = 256 * 1024;
+type UploadResult = Result<String, String>;
+
+struct Receiver(mpsc::Receiver<Vec<u8>>);
+impl Chunks for Receiver {
+    type Item = Vec<u8>;
+
+    async fn next(&mut self) -> StoreResult<Option<Self::Item>> {
+        Ok(self.0.recv().await)
+    }
+}
+
+struct Transfer {
+    sender: Mutex<Option<mpsc::Sender<Vec<u8>>>>,
+    result: Mutex<Option<oneshot::Receiver<UploadResult>>>,
+    signal: AbortSignal,
+}
+
+impl Transfer {
+    fn end(&self) {
+        self.sender.lock().unwrap().take();
+    }
+
+    fn cancel(&self) {
+        self.signal.abort("File upload cancelled".into());
+        self.end();
+    }
+}
+
+pub(crate) struct Uploads(Mutex<Option<HashMap<Uuid, Arc<Transfer>>>>);
+impl Uploads {
+    pub(crate) fn open() -> Self {
+        Self(Mutex::new(Some(HashMap::new())))
+    }
+
+    pub(crate) fn close(&self) {
+        if let Some(active) = self.0.lock().unwrap().take() {
+            for transfer in active.into_values() {
+                transfer.cancel();
+            }
+        }
+    }
+
+    fn insert(&self, id: Uuid, transfer: Arc<Transfer>) -> Result<(), String> {
+        self.0
+            .lock()
+            .unwrap()
+            .as_mut()
+            .ok_or_else(|| {
+                failure(
+                    "gateway/service-unavailable",
+                    "File uploads are closing",
+                    json!({}),
+                )
+            })?
+            .insert(id, transfer);
+        Ok(())
+    }
+
+    fn get(&self, id: &Uuid) -> Option<Arc<Transfer>> {
+        self.0.lock().unwrap().as_ref()?.get(id).cloned()
+    }
+
+    fn remove(&self, id: &Uuid) {
+        if let Some(active) = self.0.lock().unwrap().as_mut() {
+            active.remove(id);
+        }
+    }
+}
+
+fn invalid(message: &str) -> String {
+    failure("gateway/input-invalid", message, json!({}))
+}
+
+fn id(value: &str) -> Result<Uuid, String> {
+    Uuid::parse_str(value).map_err(|_| invalid("Invalid file upload id"))
+}
+
+#[tauri::command]
+pub(crate) async fn file_upload_begin(webview: Webview, request: String) -> Result<String, String> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase", deny_unknown_fields)]
+    struct Begin {
+        session_id: WireText,
+        name: Option<WireText>,
+        media_type: Option<WireText>,
+    }
+
+    native_documents::trusted(&webview)?;
+    let request: Begin =
+        serde_json::from_str(&request).map_err(|error| invalid(&error.to_string()))?;
+    let media_type = request
+        .media_type
+        .map(|media_type| {
+            let value = String::from_utf16_lossy(&media_type.0);
+            MediaType::from_wire_value(&value).ok_or_else(|| {
+                failure(
+                    "session/attachment-invalid",
+                    "Image type is not accepted by this deployment.",
+                    json!({"reason":"UNSUPPORTED_IMAGE_TYPE"}),
+                )
+            })
+        })
+        .transpose()?;
+    let host = backend::access(&webview)?;
+    let attachments = host
+        .attachments
+        .as_ref()
+        .map_err(|error| failure("gateway/service-unavailable", error, json!({})))?
+        .clone();
+    let agent = upload_agent(&host, &request.session_id).await?;
+    let (sender, receiver) = mpsc::channel(1);
+    let (finished, result) = oneshot::channel();
+    let signal = AbortSignal::default();
+    let transfer = Arc::new(Transfer {
+        sender: Mutex::new(Some(sender)),
+        result: Mutex::new(Some(result)),
+        signal: signal.clone(),
+    });
+    let id = Uuid::new_v4();
+    host.uploads.insert(id, transfer)?;
+    tauri::async_runtime::spawn(async move {
+        let _admission = host;
+        let result = agent
+            .upload_owner_stream(
+                &attachments,
+                &mut Receiver(receiver),
+                request.name,
+                media_type,
+                &signal,
+            )
+            .await
+            .map(|value| json!({"ok":true,"value":value}).to_string())
+            .map_err(|error| {
+                failure(
+                    error.code,
+                    &error.message,
+                    error
+                        .reason
+                        .map_or_else(|| json!({}), |reason| json!({"reason":reason})),
+                )
+            });
+        let _ = finished.send(result);
+    });
+    Ok(id.to_string())
+}
+
+#[tauri::command]
+pub(crate) async fn file_upload_chunk(
+    webview: Webview,
+    request: Request<'_>,
+) -> Result<bool, String> {
+    native_documents::trusted(&webview)?;
+    let raw_id = request
+        .headers()
+        .get("x-dsh-upload-id")
+        .and_then(|value| value.to_str().ok())
+        .ok_or_else(|| invalid("Missing file upload id"))?;
+    let id = id(raw_id)?;
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err(invalid("Expected raw file upload bytes"));
+    };
+    if bytes.is_empty() || bytes.len() > CHUNK_BYTES {
+        return Err(invalid("File upload chunk has an invalid length"));
+    }
+    let host = backend::access(&webview)?;
+    let transfer = host
+        .uploads
+        .get(&id)
+        .ok_or_else(|| invalid("File upload is no longer active"))?;
+    let sender = transfer
+        .sender
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or_else(|| invalid("File upload has already ended"))?;
+    Ok(sender.send(bytes.clone()).await.is_ok())
+}
+
+#[tauri::command]
+pub(crate) async fn file_upload_end(
+    webview: Webview,
+    upload_id: String,
+    cancel: bool,
+) -> Result<Option<String>, String> {
+    native_documents::trusted(&webview)?;
+    let id = id(&upload_id)?;
+    let host = backend::access(&webview)?;
+    let Some(transfer) = host.uploads.get(&id) else {
+        return if cancel {
+            Ok(None)
+        } else {
+            Err(invalid("File upload is no longer active"))
+        };
+    };
+    if cancel {
+        transfer.cancel();
+        host.uploads.remove(&id);
+        return Ok(None);
+    }
+    transfer.end();
+    let result = transfer
+        .result
+        .lock()
+        .unwrap()
+        .take()
+        .ok_or_else(|| invalid("File upload has already ended"))?;
+    let outcome = result.await;
+    host.uploads.remove(&id);
+    outcome
+        .map_err(|_| failure("gateway/internal", "File upload worker stopped", json!({})))?
+        .map(Some)
+}

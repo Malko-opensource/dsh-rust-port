@@ -1,0 +1,12 @@
+6:26:47 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+6:26:51 AM [vite-plugin-svelte] app/src/primitives/Menu.svelte:395:0 `<span>` with a pointerenter or pointerleave handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  06:26:47
+   Duration  4.81s (transform 47%, import 27%, tests 18%, environment 8%)
+

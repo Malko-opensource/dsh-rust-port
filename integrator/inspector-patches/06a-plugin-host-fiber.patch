@@ -1,0 +1,46 @@
+--- a/runtime/src/plugin_host/fiber.rs
++++ b/runtime/src/plugin_host/fiber.rs
+@@ -150,6 +150,11 @@
+         }
+     }
+ 
++    /// Id of the fiber whose context created this one (`None` for the root fiber).
++    pub fn parent_id(&self) -> Option<u64> {
++        self.parent.as_ref().and_then(Weak::upgrade).map(|parent| parent.id)
++    }
++
+     pub fn state(&self) -> FiberState {
+         *self.state.lock().unwrap()
+     }
+@@ -223,6 +228,7 @@
+             FiberState::Active if !satisfied || self.rebound(root, &ctx) => {
+                 self.unload(root);
+                 *self.state.lock().unwrap() = FiberState::Pending;
++                root.fibers_changed();
+                 self.check(root);
+             }
+             _ => {}
+@@ -234,6 +240,7 @@
+             return;
+         };
+         *self.state.lock().unwrap() = FiberState::Loading;
++        ctx.root.fibers_changed();
+         {
+             let mut bound = self.bound.lock().unwrap();
+             bound.clear();
+@@ -259,6 +266,7 @@
+                 *self.state.lock().unwrap() = FiberState::Failed;
+             }
+         }
++        ctx.root.fibers_changed();
+     }
+ 
+     /// Run every effect disposer, newest first; asynchronous ones are
+@@ -293,6 +301,7 @@
+             .lock()
+             .unwrap()
+             .retain(|fiber| !Arc::ptr_eq(fiber, self));
++        root.fibers_changed();
+     }
+ }
+ 

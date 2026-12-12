@@ -1,0 +1,22 @@
+//! Fast compile check of experimental modules of /Volumes/Backup/dsh-rust-port, mounted at the
+//! same `crate::experimental::*` paths as in the product crate.
+pub mod experimental {
+    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/forge/mod.rs"]
+    pub mod forge;
+    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/forge_github/mod.rs"]
+    pub mod forge_github;
+    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/forge_gitlab/mod.rs"]
+    pub mod forge_gitlab;
+    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/forge_session/mod.rs"]
+    pub mod forge_session;
+    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/webhook_github/mod.rs"]
+    pub mod webhook_github;
+    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/webhook/mod.rs"]
+    pub mod webhook;
+    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/worktree/mod.rs"]
+    pub mod worktree;
+    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/llm_mock/mod.rs"]
+    pub mod llm_mock;
+    #[path = "/Volumes/Backup/dsh-rust-port/runtime/src/experimental/skill_badge/mod.rs"]
+    pub mod skill_badge;
+}

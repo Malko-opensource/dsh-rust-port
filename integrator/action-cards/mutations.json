@@ -1,0 +1,200 @@
+[
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/register.js",
+"order: 13",
+"order: 14"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/register.js",
+"id: 'action-cards', order",
+"id: 'action-card', order"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/register.js",
+"return result.ok ? result.value : undefined;",
+"return result.value;"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/register.js",
+"setEnabled: enabled => form.set('enabled', enabled)",
+"setEnabled: enabled => form.set('enabled', !enabled)"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/register.js",
+"bind: locale => ctx.locale.bind(locale)",
+"bind: () => ctx.locale.bind('actionCards')"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/register.js",
+"ctx.configForms.whileServed([SETTINGS_NAMESPACE], () => ",
+"((register) => register())(() => "
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/register.js",
+"await ctx.remote.actionCards.act(sessionId, cardId, verb, payload)",
+"await ctx.remote.actionCards.act(sessionId, cardId, verb)"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/cards.js",
+"export const ACTION_CARD_FENCE = 'action-card';",
+"export const ACTION_CARD_FENCE = 'action_card';"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/cards.js",
+"proposal.cardId < found.cardId",
+"proposal.cardId > found.cardId"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/cards.js",
+"Object.hasOwn(view.decisions, cardId)",
+"cardId in view.decisions"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/cards.js",
+"if (width > FOLD_WIDTH)",
+"if (width >= FOLD_WIDTH)"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/cards.js",
+"? 2 : 1;",
+"? 1 : 1;"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/cards.js",
+"const compact = text.replace(/\\s+/g, ' ').trim();",
+"const compact = text;"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/registry.js",
+"if (this.bodies.has(action)) throw new Error(`action-cards: a body for \"${action}\" is already registered`);",
+""
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/registry.js",
+"next.delete(action);",
+""
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/registry.js",
+"for (const listener of [...this.listeners]) listener();",
+""
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/ActionCardTail.svelte",
+"turn.end === undefined || ",
+""
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/ActionCardTail.svelte",
+"?.closing == null",
+"?.closing === null"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/FallbackBody.svelte",
+"result.status === 'refused' || result.status === 'unconfirmed'",
+"result.status === 'refused'"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/FallbackBody.svelte",
+"} finally { pending = false; }",
+"} finally { }"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/FallbackBody.svelte",
+"error = undefined;\n",
+""
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/FallbackBody.svelte",
+"decision?.phase === 'dismissed'",
+"decision?.phase === 'finished'"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/FallbackBody.svelte",
+"{#if decision === undefined}",
+"{#if decision?.phase !== 'dismissed'}"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/ActionCard.svelte",
+"return (verb, payload) => perform(id, verb, payload);",
+"return (verb) => perform(id, verb);"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/ActionCard.svelte",
+"aria-label={proposal.title}",
+"aria-label={proposal.action}"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/ActionCard.svelte",
+"bind(body.locale)",
+"bind('actionCards')"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/ActionCard.svelte",
+"<strong class={css.title}>{proposal.title}</strong>",
+""
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/FoldedText.svelte",
+"aria-expanded={expanded}",
+"aria-expanded={!expanded}"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/FoldedText.svelte",
+"{expanded || preview === undefined ? text : preview}",
+"{preview === undefined ? text : preview}"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/SettingsRow.svelte",
+"failed = !accepted;",
+"failed = false;"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/SettingsRow.svelte",
+"busy || settings.status !== 'ready' || !settings.writable",
+"busy || !settings.writable"
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/SettingsRow.svelte",
+"side=\"bottom\"",
+"side=\"top\""
+],
+[
+"tools/ui-test/experimental/action-cards",
+"/Volumes/Backup/dsh-rust-port/app/src/action-cards/SettingsRow.svelte",
+"checked={settings.value?.enabled === true}",
+"checked={settings.value?.enabled !== false}"
+]
+]

@@ -1,0 +1,19 @@
+        self.step("agents.close");
+        let agent_cleanup = match &*host.live_agents {
+            Ok(Some(agents)) => agents.close().await.map_err(BackendFailure::error),
+            _ => Ok(()),
+        };
+        self.step("local_jobs.dispose");
+        if let Ok(Some(jobs)) = &*host.local_jobs {
+            jobs.dispose().await;
+        }
+        self.step("schedule.close");
+        let schedule_cleanup = match &*host.schedule_activity {
+            Ok(Some(schedule)) => schedule.close().map_err(BackendFailure::error),
+            _ => Ok(()),
+        };
+        self.step("sessions.close");
+        let session_cleanup = match &*host.live_sessions {
+            Some(sessions) => sessions.close().await.map_err(BackendFailure::error),
+            None => Ok(()),
+        };

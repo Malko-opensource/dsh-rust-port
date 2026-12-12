@@ -1,0 +1,30 @@
+{
+ "args": [
+  "--profile",
+  "sdk",
+  "--patch",
+  "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-resume-w38AnS/.snapshot-patches/0-legacy-context.patch.yml",
+  "--patch",
+  "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-resume-w38AnS/.snapshot-patches/1-cordis.yml",
+  "--patch",
+  "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-resume-w38AnS/.snapshot-patches/2-cordis.snapshot.yml",
+  "--patch",
+  "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-resume-w38AnS/.snapshot-patches/3-model.cordis.yml",
+  "--patch",
+  "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-resume-w38AnS/.snapshot-patches/4-replay.cordis.yml"
+ ],
+ "cwd": "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-resume-w38AnS",
+ "env": {
+  "DSH_SNAPSHOT_SKIP_WEB_ADAPTERS": "1",
+  "DSH_PORT_EXECUTABLE": "/Volumes/Backup/dsh-rust-port-checks/rust-spine/wrap-work.mjs",
+  "TZ": "UTC",
+  "DSH_SNAPSHOT": "replay",
+  "DSH_SNAPSHOT_PROVIDER": "deepseek-official",
+  "DSH_SNAPSHOT_MODEL": "deepseek-v4-flash",
+  "DSH_TELEMETRY_DISABLED": "1",
+  "DSH_AGENTS_HOME": "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-resume-w38AnS/.agents",
+  "DSH_SNAPSHOT_FILE": "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-resume-w38AnS/.replay-fixtures/session.v4.jsonl",
+  "DSH_SNAPSHOT_OVERRIDE": "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-resume-w38AnS/.snapshot-patches/resume-replay.json",
+  "DSH_HOME": "/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-session-resume-w38AnS/.dsh"
+ }
+}

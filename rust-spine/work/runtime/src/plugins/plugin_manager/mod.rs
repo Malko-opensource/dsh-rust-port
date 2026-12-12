@@ -1,0 +1,111 @@
+//! `@deepseek-ai/dsh-plugin-manager` (packages/boot/plugin-manager, pinned
+//! 841f76d): current-profile plugin and bundle management shared by the
+//! agent tool, the Web/desktop clients and the recommendation cards.
+//!
+//! Design note (original → Rust): each source file keeps its own module;
+//! records cross the wire as JSON objects built in the original's key order
+//! (the model reads `JSON.stringify` of them through the tool).
+pub mod args;
+pub mod build_approval;
+pub mod catalog;
+pub mod events;
+pub mod failure;
+pub mod git;
+pub mod grammar;
+pub mod hmr;
+pub mod install_failure;
+pub mod install_spec;
+pub mod operations;
+pub mod patch;
+pub mod process;
+pub mod profile;
+pub mod registry;
+pub mod remote;
+pub mod run_tree;
+pub mod service;
+pub mod service_ops;
+pub mod tools;
+pub mod versions;
+pub mod yaml_nodes;
+#[cfg(all(test, unix))]
+mod service_tests;
+
+use crate::plugin_host::fiber::{Inject, Plugin};
+use crate::plugin_host::Context;
+use serde_json::Value;
+use std::sync::Arc;
+
+/// Package names this module runs.
+pub const PACKAGE: &str = "@deepseek-ai/dsh-plugin-manager";
+pub const TOOLS_ENTRY: &str = "@deepseek-ai/dsh-plugin-manager/tools";
+
+/// The `pluginManager` plugin (`static inject = ['loader', 'profileContext']`).
+struct ManagerPlugin;
+
+impl Plugin for ManagerPlugin {
+    fn name(&self) -> &str {
+        PACKAGE
+    }
+    fn inject(&self) -> Inject {
+        Inject::required(&["loader", "profileContext"])
+    }
+    fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
+        let config = service::Config::from_value(&config)?;
+        let profile = profile_facts(ctx)?;
+        let manager = service::PluginManager::new(ctx, profile, config)?;
+        remote::provide(ctx, manager.clone())?;
+        let disposing = manager.clone();
+        ctx.effect_async(move || Box::pin(async move { disposing.dispose().await }))?;
+        Ok(())
+    }
+}
+
+/// The profile facts from the `profileContext` projection (name, home, cwd).
+fn profile_facts(ctx: &Context) -> Result<profile::ProfileFacts, String> {
+    let projected = ctx.bridge("profileContext").and_then(|bridge| bridge.project()).ok_or("the profileContext service is unavailable")?;
+    let name = projected["name"].as_str().ok_or("profileContext has no name")?.to_owned();
+    let home = std::path::PathBuf::from(projected["home"].as_str().ok_or("profileContext has no home")?);
+    let cwd = projected["cwd"].as_str().unwrap_or_default().to_owned();
+    let dir = match projected.get("dir").and_then(Value::as_str) {
+        Some(dir) => std::path::PathBuf::from(dir),
+        None => crate::plugin_cli::profile_dir(&home, &name)?,
+    };
+    Ok(profile::ProfileFacts::at(&name, dir, home, cwd))
+}
+
+/// The tools entry (`inject = ['tools', 'pluginManager', 'sandboxPolicy']`).
+struct ToolsPlugin;
+
+impl Plugin for ToolsPlugin {
+    fn name(&self) -> &str {
+        TOOLS_ENTRY
+    }
+    fn inject(&self) -> Inject {
+        Inject::required(&["tools", "pluginManager", "sandboxPolicy"])
+    }
+    fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
+        tools::apply(ctx)
+    }
+}
+
+pub fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
+    match name {
+        PACKAGE => Some(Arc::new(ManagerPlugin)),
+        TOOLS_ENTRY => Some(Arc::new(ToolsPlugin)),
+        _ => None,
+    }
+}
+
+/// A Node fs error message: `ENOENT: no such file or directory, open '<path>'`.
+pub(crate) fn io_message(error: &std::io::Error, syscall: &str, path: &std::path::Path) -> String {
+    use std::io::ErrorKind::*;
+    let (code, text) = match error.kind() {
+        NotFound => ("ENOENT", "no such file or directory"),
+        PermissionDenied => ("EACCES", "permission denied"),
+        AlreadyExists => ("EEXIST", "file already exists"),
+        IsADirectory => ("EISDIR", "illegal operation on a directory"),
+        NotADirectory => ("ENOTDIR", "not a directory"),
+        _ => return format!("{error}, {syscall} '{}'", path.display()),
+    };
+    format!("{code}: {text}, {syscall} '{}'", path.display())
+}

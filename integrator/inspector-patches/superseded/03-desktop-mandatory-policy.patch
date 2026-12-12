@@ -1,0 +1,39 @@
+--- a/desktop/src/mandatory_policy.rs
++++ b/desktop/src/mandatory_policy.rs
+@@ -1,4 +1,5 @@
+ //! Native lifetime for independently polled mandatory-update decisions.
++use ported_runtime::experimental::inspector::capture;
+ use reqwest::{Client, Url};
+ use serde::Serialize;
+ use serde_json::Value;
+@@ -265,13 +266,16 @@
+     ) {
+         request = request.header(name, &*value);
+     }
+-    let response = request
++    let request = request
+         .header("x-client-arch", identity.arch)
+         .header("x-client-update-channel", channel)
+         .header("x-client-bundled-dsh-version", identity.bundled_version)
+-        .send()
+-        .await
++        .build()
+         .map_err(|_| PolicyError::Unavailable)?;
++    let observed = capture::observe_built(&request);
++    let sent = client.execute(request).await;
++    let observed = capture::after_send(observed, &sent);
++    let response = sent.map_err(|_| PolicyError::Unavailable)?;
+     let status = response.status();
+     if matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308)
+         && response.headers().contains_key(reqwest::header::LOCATION)
+@@ -282,6 +286,10 @@
+         .bytes()
+         .await
+         .map_err(|_| PolicyError::Unavailable)?;
++    if let Some(mut observed) = observed {
++        observed.response_body(&bytes);
++        observed.finish(None);
++    }
+     let body = serde_json::from_slice(&bytes).map_err(|_| PolicyError::Unavailable)?;
+     config.decision(status, &body)
+ }

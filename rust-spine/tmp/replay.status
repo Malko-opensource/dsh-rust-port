@@ -1,0 +1,10 @@
+built
+replay-exit=0
+  "label": "spine-sdk-work6",
+  "port": "/Volumes/Backup/dsh-rust-port-checks/rust-spine/wrap-work.mjs",
+  "at": "2026-12-12T11:33:55.310Z",
+  "passed": 5,
+  "failed": 43,
+  "skipped": 0,
+  "total": 48
+}

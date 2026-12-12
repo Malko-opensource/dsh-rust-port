@@ -1,0 +1,15 @@
+Follow-up review (read-only) of the forge UI port in /Volumes/Backup/dsh-rust-port/app/src/experimental/client-ui-forge/, against the original /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/src/client (pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/forge1.out.
+For each forge1 finding, give FIXED / PARTLY / NOT FIXED with file:line:
+B1, annotation keys via JSON.stringify([source,key]); B2, tree keys `${kind}:${path}`; B3, one `noted` branch keeping records and lineThreads mounted across binary/oversized/collapsed. Also the should-fixes: async completions capturing queue and key, the $effect.pre budget sampling, FILE_PLACE, the bridge key check, per-step scrolls.
+NEW scope, steps 4–5:
+- register.js (mount.ts + index.ts), settings-forms.js, review-page/review-mount.js;
+- review-page/ReviewPage, DetailPane, ReviewChanges, ReviewChat, ReviewConversation (FactoryOutlet conversation.content with slots.views), ReviewChatView .svelte;
+- review-conversation.svelte.js (useReviewConversation).
+They are built against the composer at app/src/composer/ (plugin.js registerConversationContent, ui-conversation.js, session-scope SessionProvider).
+Tests:
+- the mount spec through the swap, 141/141 in both port and baseline;
+- review-page + review-chat specs, 44/44 in both;
+- changes-tab 173/182 in both (tooltip);
+- 15 step-5 mutations caught, 2 survived as likely equivalent: ReviewChat "start only without sessionId", and the hold inside .then. Are those really equivalent?
+Also the office-swap.js/forge-swap.js originalCss change to import.meta.glob: does it still load the original's CSS faithfully?
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review. Do not run the full UI suite.

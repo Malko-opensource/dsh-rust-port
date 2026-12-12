@@ -1,0 +1,23 @@
+// Test stand-in for the `conversation.user.text` Factory that ui-conversation registers in the original
+// (packages/client/ui-conversation/src/client/apply.ts:166-187 @ 841f76d) and the product does not register yet: the
+// same Factory options (inline, keyed inline `conversation.user.text.node` child, the userText revision hook, the
+// evaluator and the failure report) over the product UiConversation's UserTextRegistry, rendering UserTextFactory.svelte.
+// Its 'text' node renderer (PlainUserText) is registered as the original does.
+import UserTextFactory from './UserTextFactory.svelte';
+import PlainUserText from './PlainUserText.svelte';
+
+export const name='w3-test-user-text';
+export const inject=['slots','uiConversation'];
+export function apply(ctx) {
+  const userText=ctx.uiConversation.userText;
+  ctx.effect(()=>ctx.slots.registerFactory({
+    name:'conversation.user.text',scope:'session',inline:true,
+    children:{'conversation.user.text.node':{kind:'keyed',scope:'session',inline:true}},
+    inject:()=>({
+      hooks:{userTextRevision:{getSnapshot:()=>userText.getSnapshot(),subscribe:listener=>userText.subscribe(listener)}},
+      createUserTextEvaluator:()=>userText.createEvaluator(),
+      reportTransformFailure:error=>{console.error('[ui-conversation] user-text transformation failed:',error);},
+    }),
+  },UserTextFactory),'test: user text factory');
+  ctx.slots.inject('conversation.user.text.node',()=>ctx.slots.register({name:'conversation.user.text.node',key:'text',priority:100},PlainUserText));
+}

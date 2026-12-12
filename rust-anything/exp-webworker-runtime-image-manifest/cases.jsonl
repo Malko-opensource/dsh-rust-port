@@ -1,0 +1,248 @@
+{"fn":"parseImageManifest","args":[null,"ns:key.path"],"error":"webworker host: ns:key.path does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"a:b:c"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,""],"error":"webworker host:  does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","😀"],"error":"webworker host: 😀 does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"ns:key.path"],"error":"webworker host: ns:key.path does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"a.b.c"],"error":"webworker host: a.b.c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"src/a/b.ts"],"error":"webworker host: src/a/b.ts does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"Hello World"],"error":"webworker host: Hello World does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"İstanbul"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"src/a/b.ts"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"HELLO"],"error":"webworker host: HELLO does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"ab"],"error":"webworker host: ab does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"ünïcödé"],"error":"webworker host: ünïcödé does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","{name} has {count} items"],"error":"webworker host: {name} has {count} items does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"abc"],"error":"webworker host: abc does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","x"],"error":"webworker host: x does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"HELLO"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"tab\tseparated"],"error":"webworker host: tab\tseparated does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"./x/**/*.json"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x",".leading"],"error":"webworker host: .leading does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","abc"],"error":"webworker host: abc does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","hello"],"error":"webworker host: hello does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"straße"],"error":"webworker host: straße does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"a..bns:key.path"],"error":"webworker host: a..bns:key.path does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"İstanbul"],"error":"webworker host: İstanbul does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"hello worldHELLO"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"{name} has {count} items"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"ünïcödéhello world"],"error":"webworker host: ünïcödéhello world does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"a😀b😀c"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"hello world"],"error":"webworker host: hello world does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],":  padded  "],"error":"webworker host: :  padded   does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"é"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["﻿BOM","﻿bomabc"],"error":"webworker host: ﻿bomabc does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"hello world"],"error":"webworker host: hello world does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"é"],"error":"webworker host: é does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"a..b"],"error":"webworker host: a..b does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"hello world  padded  "],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"Hello World"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"emoji 👍🏽 mix"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"  padded  src/a/b.ts"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],":"],"error":"webworker host: : does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"ns:key.path"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,".leading"],"error":"webworker host: .leading does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"abc"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"trailing.a:b:c"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","trailing.a"],"error":"webworker host: trailing.a does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"akey_name-1"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],".leading"],"error":"webworker host: .leading does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"straße"],"error":"webworker host: straße does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"ΣΊΣΥΦΟΣ"],"error":"webworker host: ΣΊΣΥΦΟΣ does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"a:b:c"],"error":"webworker host: a:b:c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"key_name-1😀"],"error":"webworker host: key_name-1😀 does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"src/a/b.ts"],"error":"webworker host: src/a/b.ts does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"😀"],"error":"webworker host: 😀 does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"emoji 👍🏽 mixab"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"İstanbula:b:c"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"HELLO"],"error":"webworker host: HELLO does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"trailing."],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"a.b.c"],"error":"webworker host: a.b.c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","a😀b😀c"],"error":"webworker host: a😀b😀c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"日本語のテキストns:key.path"],"error":"webworker host: 日本語のテキストns:key.path does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","a"],"error":"webworker host: a does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"straße  padded  "],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","a..babc"],"error":"webworker host: a..babc does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"a:b:c"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"  padded  a😀b😀c"],"error":"webworker host:   padded  a😀b😀c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"ΣΊΣΥΦΟΣ"],"error":"webworker host: ΣΊΣΥΦΟΣ does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"﻿bom"],"error":"webworker host: ﻿bom does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"./x/**/*.json"],"error":"webworker host: ./x/**/*.json does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"é"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"trailing."],"error":"webworker host: trailing. does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"emoji 👍🏽 mix  padded  "],"error":"webworker host: emoji 👍🏽 mix  padded   does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"a"],"error":"webworker host: a does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},""],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","X"],"error":"webworker host: X does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"  padded  ./x/**/*.json"],"error":"webworker host:   padded  ./x/**/*.json does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"line1\nline2"],"error":"webworker host: line1\nline2 does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"key_name-1src/a/b.ts"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"  padded  "],"error":"webworker host:   padded   does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"HELLO"],"error":"webworker host: HELLO does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,".leadingabc"],"error":"webworker host: .leadingabc does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"./x/**/*.json"],"error":"webworker host: ./x/**/*.json does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"ΣΊΣΥΦΟΣstraße"],"error":"webworker host: ΣΊΣΥΦΟΣstraße does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"a"],"error":"webworker host: a does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"  padded  "],"error":"webworker host:   padded   does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"src/a/b.ts﻿bom"],"error":"webworker host: src/a/b.ts﻿bom does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"a..b"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"hello"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","HELLO"],"error":"webworker host: HELLO does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"a"],"error":"webworker host: a does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"hello world"],"error":"webworker host: hello world does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"a:b:c"],"error":"webworker host: a:b:c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"tab\tseparated"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"a.b.c"],"error":"webworker host: a.b.c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"line1\nline2"],"error":"webworker host: line1\nline2 does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"ünïcödé"],"error":"webworker host: ünïcödé does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],""],"error":"webworker host:  does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"tab\tseparated"],"error":"webworker host: tab\tseparated does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","İstanbul"],"error":"webworker host: İstanbul does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"key_name-1"],"error":"webworker host: key_name-1 does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"{name} has {count} itemstab\tseparated"],"error":"webworker host: {name} has {count} itemstab\tseparated does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"straße"],"error":"webworker host: straße does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"straße"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["-1","key_name-1"],"error":"webworker host: key_name-1 does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"ünïcödéns:key.path"],"error":"webworker host: ünïcödéns:key.path does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"tab\tseparated"],"error":"webworker host: tab\tseparated does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"Hello World{name} has {count} items"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"a..b"],"error":"webworker host: a..b does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"hello"],"error":"webworker host: hello does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,""],"error":"webworker host:  does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"line1\nline2abc"],"error":"webworker host: line1\nline2abc does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"hello"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"﻿bom"],"error":"webworker host: ﻿bom does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"tab\tseparated"],"error":"webworker host: tab\tseparated does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"a.b.c"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"éa😀b😀c"],"error":"webworker host: éa😀b😀c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"﻿bom"],"error":"webworker host: ﻿bom does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"key_name-1a.b.c"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"ΣΊΣΥΦΟΣ"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"a😀b😀c"],"error":"webworker host: a😀b😀c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"hello world"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"trailing."],"error":"webworker host: trailing. does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"./x/**/*.json"],"error":"webworker host: ./x/**/*.json does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"ΣΊΣΥΦΟΣ"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"  padded  "],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"ünïcödé"],"error":"webworker host: ünïcödé does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"trailing."],"error":"webworker host: trailing. does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"trailing."],"error":"webworker host: trailing. does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"emoji 👍🏽 mix"],"error":"webworker host: emoji 👍🏽 mix does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"😀"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"aa"],"error":"webworker host: aa does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","a:b:c"],"error":"webworker host: a:b:c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"src/a/b.tskey_name-1"],"error":"webworker host: src/a/b.tskey_name-1 does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"a:b:c"],"error":"webworker host: a:b:c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],".leading"],"error":"webworker host: .leading does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"hello world"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"abctrailing."],"error":"webworker host: abctrailing. does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["X","emoji 👍🏽 mix"],"error":"webworker host: emoji 👍🏽 mix does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"a"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"src/a/b.ts./x/**/*.json"],"error":"webworker host: src/a/b.ts./x/**/*.json does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"a:b:c"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"﻿boma😀b😀c"],"error":"webworker host: ﻿boma😀b😀c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"😀"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"hellohello world"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"line1\nline2"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","﻿bom"],"error":"webworker host: ﻿bom does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"é"],"error":"webworker host: é does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"HELLOa.b.c"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"line1\nline2"],"error":"webworker host: line1\nline2 does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"{name} has {count} items"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"İstanbul"],"error":"webworker host: İstanbul does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"Hello World"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"{name} has {count} items"],"error":"webworker host: {name} has {count} items does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"日本語のテキスト"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"tab\tseparated"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"a..b"],"error":"webworker host: a..b does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"😀"],"error":"webworker host: 😀 does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"HELLO"],"error":"webworker host: HELLO does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"日本語のテキスト"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","hello world"],"error":"webworker host: hello world does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},":a"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"İstanbul"],"error":"webworker host: İstanbul does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"é"],"error":"webworker host: é does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"HELLO"],"error":"webworker host: HELLO does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"  padded  "],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","emoji 👍🏽 mixemoji 👍🏽 mix"],"error":"webworker host: emoji 👍🏽 mixemoji 👍🏽 mix does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"ns:key.path"],"error":"webworker host: ns:key.path does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"a"],"error":"webworker host: a does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"a"],"error":"webworker host: a does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"src/a/b.ts"],"error":"webworker host: src/a/b.ts does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"ΣΊΣΥΦΟΣ"],"error":"webworker host: ΣΊΣΥΦΟΣ does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"  padded  "],"error":"webworker host:   padded   does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],".leading:"],"error":"webworker host: .leading: does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"trailing..leading"],"error":"webworker host: trailing..leading does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"emoji 👍🏽 mix"],"error":"webworker host: emoji 👍🏽 mix does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"{name} has {count} items"],"error":"webworker host: {name} has {count} items does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[true,"a.b.c"],"error":"webworker host: a.b.c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"a..b"],"error":"webworker host: a..b does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"key_name-1"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"helloa"],"error":"webworker host: helloa does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"hello"],"error":"webworker host: hello does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"a😀b😀c"],"error":"webworker host: a😀b😀c does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},".leading"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},"Hello World"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"ab"],"error":"webworker host: ab does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"😀"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","日本語のテキスト"],"error":"webworker host: 日本語のテキスト does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","é"],"error":"webworker host: é does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"日本語のテキスト"],"error":"webworker host: 日本語のテキスト does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[["a",1],"İstanbulİstanbul"],"error":"webworker host: İstanbulİstanbul does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"﻿bom"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[0,"Hello World"],"error":"webworker host: Hello World does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":["x","  padded  "],"error":"webworker host:   padded   does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":{"b":"c"}},":a:b:c"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[],"trailing."],"error":"webworker host: trailing. does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"key_name-1"],"error":"webworker host: key_name-1 does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"日本語のテキスト"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},"{name} has {count} items"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"src/a/b.ts"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"a":"b"},":"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6},"ns:key.path"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7},"ns:key.path"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[[3,1,2],"ns:key.path"],"error":"webworker host: ns:key.path does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{},"ns:key.path"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"héllo wörld"],"error":"webworker host: héllo wörld does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"👍🏽 thumbs"],"error":"webworker host: 👍🏽 thumbs does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"日本語"],"error":"webworker host: 日本語 does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"straße"],"error":"webworker host: straße does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"ılık ırmak"],"error":"webworker host: ılık ırmak does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"👨‍👩‍👧 family"],"error":"webworker host: 👨‍👩‍👧 family does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"a b"],"error":"webworker host: a b does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"ΣΊΣΥΦΟΣ"],"error":"webworker host: ΣΊΣΥΦΟΣ does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"a😀b"],"error":"webworker host: a😀b does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"﻿bom"],"error":"webworker host: ﻿bom does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"a²b x½ y①"],"error":"webworker host: a²b x½ y① does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"aⅠb Ⅻ"],"error":"webworker host: aⅠb Ⅻ does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"a𐐀b 𝐀bc"],"error":"webworker host: a𐐀b 𝐀bc does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[null,"कि ٣٤"],"error":"webworker host: कि ٣٤ does not hold an object","error_type":"Error","post":true}
+{"fn":"parseImageManifest","args":[{"root":"/dsh","profile":"web","lowered":"dsh-worker-transform/1","javascriptEntries":3,"visitedEntries":2,"rewrittenEntries":1,"lazy":[]},"config/vfs-manifest.json"],"ok":{"root":"/dsh","profile":"web","lowered":"dsh-worker-transform/1","javascriptEntries":3,"visitedEntries":2,"rewrittenEntries":1,"lazy":[]},"post":true,"from":{"source":"inputs","line":1,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/dsh","profile":"web","installation":"@d/dsh","lowered":"dsh-worker-transform/1","javascriptEntries":3,"visitedEntries":2,"rewrittenEntries":1,"extra":1,"lazy":[{"archive":"lazy/a.tar.gz","files":[{"path":"node_modules/p/lib/client.a.js","size":4,"x":1}]}]},"m"],"ok":{"root":"/dsh","profile":"web","installation":"@d/dsh","lowered":"dsh-worker-transform/1","javascriptEntries":3,"visitedEntries":2,"rewrittenEntries":1,"lazy":[{"archive":"lazy/a.tar.gz","files":[{"path":"node_modules/p/lib/client.a.js","size":4}]}]},"post":true,"from":{"source":"inputs","line":2,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/dsh","profile":"web","installation":"","lowered":"dsh-worker-transform/1","javascriptEntries":3,"visitedEntries":2,"rewrittenEntries":1,"lazy":[]},"m"],"error":"webworker host: m lacks a valid root, profile, installation, entry count, or lazy archive list","error_type":"Error","post":true,"from":{"source":"inputs","line":3,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/dsh","profile":"","lowered":"dsh-worker-transform/1","javascriptEntries":3,"visitedEntries":2,"rewrittenEntries":1,"lazy":[]},"m"],"error":"webworker host: m lacks a valid root, profile, installation, entry count, or lazy archive list","error_type":"Error","post":true,"from":{"source":"inputs","line":4,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/dsh","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":-1,"visitedEntries":2,"rewrittenEntries":1,"lazy":[]},"m"],"error":"webworker host: m lacks a valid root, profile, installation, entry count, or lazy archive list","error_type":"Error","post":true,"from":{"source":"inputs","line":5,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/dsh","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":1.5,"visitedEntries":2,"rewrittenEntries":1,"lazy":[]},"m"],"error":"webworker host: m lacks a valid root, profile, installation, entry count, or lazy archive list","error_type":"Error","post":true,"from":{"source":"inputs","line":6,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/dsh","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":9007199254740992,"visitedEntries":2,"rewrittenEntries":1,"lazy":[]},"m"],"error":"webworker host: m lacks a valid root, profile, installation, entry count, or lazy archive list","error_type":"Error","post":true,"from":{"source":"inputs","line":7,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":1,"profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":1,"visitedEntries":2,"rewrittenEntries":1,"lazy":[]},"m"],"error":"webworker host: m lacks a valid root, profile, installation, entry count, or lazy archive list","error_type":"Error","post":true,"from":{"source":"inputs","line":8,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":1,"visitedEntries":2,"rewrittenEntries":1,"lazy":{}},"m"],"error":"webworker host: m lacks a valid root, profile, installation, entry count, or lazy archive list","error_type":"Error","post":true,"from":{"source":"inputs","line":9,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"lowered":1e+21},"m"],"error":"webworker host: image was lowered by 1e+21, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true,"from":{"source":"inputs","line":10,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"lowered":[1,null,"a",[2,3]]},"m"],"error":"webworker host: image was lowered by 1,,a,2,3, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true,"from":{"source":"inputs","line":11,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"lowered":{"a":1}},"m"],"error":"webworker host: image was lowered by [object Object], this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true,"from":{"source":"inputs","line":12,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"lowered":null},"m"],"error":"webworker host: image was lowered by null, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true,"from":{"source":"inputs","line":13,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"lowered":true},"m"],"error":"webworker host: image was lowered by true, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true,"from":{"source":"inputs","line":14,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{},"m"],"error":"webworker host: image was lowered by undefined, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true,"from":{"source":"inputs","line":15,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[[],"m"],"error":"webworker host: m does not hold an object","error_type":"Error","post":true,"from":{"source":"inputs","line":16,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[null,"m"],"error":"webworker host: m does not hold an object","error_type":"Error","post":true,"from":{"source":"inputs","line":17,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":["text","m"],"error":"webworker host: m does not hold an object","error_type":"Error","post":true,"from":{"source":"inputs","line":18,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"lowered":0.000001},"m"],"error":"webworker host: image was lowered by 0.000001, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true,"from":{"source":"inputs","line":19,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"lowered":-1e-7},"m"],"error":"webworker host: image was lowered by -1e-7, this build runs dsh-worker-transform/1; rebuild the image","error_type":"Error","post":true,"from":{"source":"inputs","line":20,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":0,"visitedEntries":0,"rewrittenEntries":0,"lazy":[{"archive":"/a","files":[{"path":"a","size":1}]}]},"m"],"error":"webworker host: m lists an invalid or repeated lazy archive","error_type":"Error","post":true,"from":{"source":"inputs","line":21,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":0,"visitedEntries":0,"rewrittenEntries":0,"lazy":[{"archive":"a//b","files":[{"path":"a","size":1}]}]},"m"],"error":"webworker host: m lists an invalid or repeated lazy archive","error_type":"Error","post":true,"from":{"source":"inputs","line":22,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":0,"visitedEntries":0,"rewrittenEntries":0,"lazy":[{"archive":"a/./b","files":[{"path":"a","size":1}]}]},"m"],"error":"webworker host: m lists an invalid or repeated lazy archive","error_type":"Error","post":true,"from":{"source":"inputs","line":23,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":0,"visitedEntries":0,"rewrittenEntries":0,"lazy":[{"archive":"a","files":[]}]},"m"],"error":"webworker host: m lists an invalid or repeated lazy archive","error_type":"Error","post":true,"from":{"source":"inputs","line":24,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":0,"visitedEntries":0,"rewrittenEntries":0,"lazy":[{"archive":"a","files":[{"path":"x","size":1}]},{"archive":"a","files":[{"path":"y","size":1}]}]},"m"],"error":"webworker host: m lists an invalid or repeated lazy archive","error_type":"Error","post":true,"from":{"source":"inputs","line":25,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":0,"visitedEntries":0,"rewrittenEntries":0,"lazy":[{"archive":"a","files":[{"path":"x","size":1}]},{"archive":"b","files":[{"path":"x","size":1}]}]},"m"],"error":"webworker host: m lists an invalid or repeated file in lazy archive b","error_type":"Error","post":true,"from":{"source":"inputs","line":26,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":0,"visitedEntries":0,"rewrittenEntries":0,"lazy":[{"archive":"a","files":[{"path":"x","size":-1}]}]},"m"],"error":"webworker host: m lists an invalid or repeated file in lazy archive a","error_type":"Error","post":true,"from":{"source":"inputs","line":27,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":0,"visitedEntries":0,"rewrittenEntries":0,"lazy":[{"archive":"a","files":["x"]}]},"m"],"error":"webworker host: m lists an invalid or repeated file in lazy archive a","error_type":"Error","post":true,"from":{"source":"inputs","line":28,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":0,"visitedEntries":0,"rewrittenEntries":0,"lazy":[null]},"m"],"error":"webworker host: m lists an invalid or repeated lazy archive","error_type":"Error","post":true,"from":{"source":"inputs","line":29,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}
+{"fn":"parseImageManifest","args":[{"root":"/","profile":"p","lowered":"dsh-worker-transform/1","javascriptEntries":0,"visitedEntries":0,"rewrittenEntries":0,"lazy":[{"archive":"a","files":[{"path":"x/../y","size":1}]}]},"m"],"error":"webworker host: m lists an invalid or repeated file in lazy archive a","error_type":"Error","post":true,"from":{"source":"inputs","line":30,"file":"/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"}}

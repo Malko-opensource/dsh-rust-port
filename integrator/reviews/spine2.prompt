@@ -1,0 +1,22 @@
+Review (read-only) of the spine step (a) rework, now in the shared tree /Volumes/Backup/dsh-rust-port/runtime/src. Files: plugins/agent_loop.rs, agent_inbox_driver.rs, plugin_host/{context,fiber,mod}.rs, plugin_host/registries/{mod,projections}.rs, plugin_host/remote_error.rs (new), plugins/core.rs, plugins/interim/permissions.rs, system_prompt.rs, agents.rs, sqlite_sessions/buffer.rs, resources/sdk-cli-js-host.mjs. Pre-change copies are in /Volumes/Backup/dsh-rust-port-checks/rust-spine/pre-copyback/ (diff against them). The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/core (agent, agent-loop, session, plugin host, etc.; pinned 841f76d). The ask list is /Volumes/Backup/dsh-rust-port-checks/integrator/briefs/spine-asks.md.
+The step claims these asks:
+- 1: receiver-scoped dispatch through an agent child fiber.
+- 3: agent dispose awaits the scope's cleanups before closing the writer.
+- 5: the loop row owns the factory.
+- 6: CancelCause {User, Parent, Hook, Disposed} reaches turn/end, plus turn stopping after step/end.
+- 7: the event pump.
+- 9 and 12: the AgentRequestError waterfall with RequestErrorAction::Retry; a failed attempt records assistant/attempt.
+- 15 and 16: dispose fires the caller; the idle race.
+- 17: Agents::dispose / dispose_agent, identity-safe.
+- 18: Agent::seq.
+- 27: resume repairs an interrupted turn before announce.
+- 28: a failed announce detaches and closes the writer.
+- 31: splice numbers read as JS numbers.
+- 32: SessionProjections gets the real inherited count.
+- 35: Agent::cancel(cause, keep_inbox).
+- 43: publishing_on_current_thread; only same-thread appends refused.
+- G: RemoteError {code, message, details}.
+- Also: Agents::list, DeepseekApiExtensions, working_directory(ctx), and system_prompt Text::Fallible.
+For each ask, give FIXED / PARTLY / NOT FIXED with file:line, compared with the original's guarantee. Look for concurrency bugs (dispose vs in-flight turns, cancel vs inbox, publication thread tracking, the event pump ordering), lost events, writer-close ordering, and resume/announce rollback. Also check the cross-thread append under 43: does it wait or queue without reordering?
+Tests: 8/8 unit tests; SDK replay 5/48 = baseline.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

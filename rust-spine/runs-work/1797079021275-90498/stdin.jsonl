@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_99cc7590d928418ca157bb6894a6ed07","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-subagent-dsh-sdk-empty-route-gBPdrb","provider":"deepseek-official","model":"mock-delegate"}}
+{"jsonrpc":"2.0","id":"req_b3c07bc1748a49b4bacc59f2597cd945","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Delegate once; if the requested route is refused, retry on the default route."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_ac8e9a36e5ac4108ac8694dae1315913","method":"shutdown","params":{}}

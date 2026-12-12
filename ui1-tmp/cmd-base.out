@@ -1,0 +1,58 @@
+10:12:20 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+stderr | tools/ui-test/experimental/client-ui-shortcuts-commands.test.js > commands.client.spec.ts > assembled shortcut command owners > keeps desktop defaults out of Web and removes commands on owner unload
+web boot: warning: 1 entry did not activate
+@deepseek-ai/dsh-client-ui-shortcuts: import failed (see console for the import error)
+
+stderr | tools/ui-test/experimental/client-ui-shortcuts-commands.test.js > commands.client.spec.ts > assembled shortcut command owners > toggles foreground dialogs, permits shortcuts above settings, and blocks settings behind shortcuts
+web boot: warning: 1 entry did not activate
+@deepseek-ai/dsh-client-ui-shortcuts: import failed (see console for the import error)
+
+ ❯ tools/ui-test/experimental/client-ui-shortcuts-commands.test.js (3 tests | 2 failed) 4842ms
+   ❯ commands.client.spec.ts (2)
+     ❯ assembled shortcut command owners (2)
+       × keeps desktop defaults out of Web and removes commands on owner unload 4612ms
+       × toggles foreground dialogs, permits shortcuts above settings, and blocks settings behind shortcuts 106ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-shortcuts-commands.test.js > commands.client.spec.ts > assembled shortcut command owners > keeps desktop defaults out of Web and removes commands on owner unload
+Error: client-test-runtime: every roster entry must activate; pass allowInactiveEntries to tolerate it
+web boot: warning: 1 entry did not activate
+@deepseek-ai/dsh-client-ui-shortcuts: import failed (see console for the import error)
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/assembly/test-client.ts:266:17
+    264|       if (options.allowInactiveEntries !== true) {
+    265|         await assertEntriesActive(ctx, system, (report) => {
+    266|           throw new Error(`client-test-runtime: every roster entry mus…
+       |                 ^
+    267|         })
+    268|       }
+ ❯ assertEntriesActive ../dsh-rust-port-checks/original-841f76d/packages/client/web/src/boot-client.ts:135:3
+ ❯ TestClient.start ../dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/assembly/test-client.ts:265:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-shortcuts-commands.test.js > commands.client.spec.ts > assembled shortcut command owners > toggles foreground dialogs, permits shortcuts above settings, and blocks settings behind shortcuts
+Error: client-test-runtime: every roster entry must activate; pass allowInactiveEntries to tolerate it
+web boot: warning: 1 entry did not activate
+@deepseek-ai/dsh-client-ui-shortcuts: import failed (see console for the import error)
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/assembly/test-client.ts:266:17
+    264|       if (options.allowInactiveEntries !== true) {
+    265|         await assertEntriesActive(ctx, system, (report) => {
+    266|           throw new Error(`client-test-runtime: every roster entry mus…
+       |                 ^
+    267|         })
+    268|       }
+ ❯ assertEntriesActive ../dsh-rust-port-checks/original-841f76d/packages/client/web/src/boot-client.ts:135:3
+ ❯ TestClient.start ../dsh-rust-port-checks/original-841f76d/packages/test-support/client-runtime/src/assembly/test-client.ts:265:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  10:12:20
+   Duration  9.52s (tests 52%, import 22%, transform 18%, environment 8%)
+

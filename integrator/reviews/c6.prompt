@@ -1,0 +1,18 @@
+Follow-up review (read-only) of experimental runtime worker C in /Volumes/Backup/dsh-rust-port/runtime (a Rust port of the original at /Volumes/Backup/dsh-rust-port-checks/original-841f76d, pinned 841f76d). Previous review: /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/c5.out. Handoff: /Volumes/Backup/dsh-rust-port-checks/integrator/briefs/expC-remaining.md, "c5 fixes" section.
+For each c5 finding, give FIXED / PARTLY / NOT FIXED with file:line.
+1. hook_protocol/js_regexp.rs:
+   - the disjunction rewrite with ICU fold_key (:304/:427);
+   - one_byte_filter (:1474), modelled on V8 FilterOneByte, with the 100-deep cut counted per instruction rather than per node: is that approximation observable?;
+   - fold_classes_in_analysis_order (:1609), the case-flag quirk;
+   - the separate one-byte program.
+   Is the Node 24 corpus (5,564 patterns) adequate evidence?
+2. environment/js_value.rs: array_index (:349) and ResizableArrayBuffer tag '~' (:148).
+3. environment/mod.rs:738: on_cancel subscribe-or-err under one lock; daemon.rs:219.
+4. Process tree: escalate_tree (mod.rs:936), LocalControl::terminate (daemon.rs:399), stderr collector stop (daemon.rs:420/522), Windows taskkill /T /F.
+Also check the should-fixes:
+- the iterative codec (writer :474, reader :867, copy_into/extract), with MAX_DEPTH removed;
+- validate_frame (mod.rs:535) vs zod;
+- the structured cancel reason (WorkerFailure/AbortError);
+- webhook_github handler.rs:335/350;
+- environment_ssh ~/ expansion (mod.rs:291/300).
+New defects: unbounded memory in the iterative codec, kill loops that never end, races in escalate_tree with PID reuse, and regexp catastrophic cases. Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Don't run cargo; inspect statically.

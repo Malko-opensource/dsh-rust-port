@@ -1,0 +1,22 @@
+{"fn": "entryListProblem", "args": [[{"name": "a"}, {"name": "g", "group": true, "config": [{"name": "b"}, {"name": ""}]}]]}
+{"fn": "entryListProblem", "args": [[{"name": "g", "group": true, "config": {"x": 1}}], "outer"]}
+{"fn": "entryListProblem", "args": [[{"name": "g", "group": true, "config": {"$undefined": true}}]]}
+{"fn": "entryListProblem", "args": [[{"name": "g", "group": "true", "config": 5}]]}
+{"fn": "entryListProblem", "args": [[{"name": "g", "group": true, "config": [{"name": "h", "group": true, "config": [[]]}]}]]}
+{"fn": "entryListProblem", "args": [[null]]}
+{"fn": "entryListProblem", "args": [[[]]]}
+{"fn": "entryListProblem", "args": [["x"]]}
+{"fn": "entryListProblem", "args": [[{"name": 5}]]}
+{"fn": "entryListProblem", "args": [[{"name": {"$undefined": true}}]]}
+{"fn": "entryListProblem", "args": [[{}]]}
+{"fn": "entryListProblem", "args": [{}]}
+{"fn": "entryListProblem", "args": ["x"]}
+{"fn": "entryListProblem", "args": [null]}
+{"fn": "entryListProblem", "args": [{"$undefined": true}]}
+{"fn": "entryListProblem", "args": [[], "p"]}
+{"fn": "entryListProblem", "args": [{}, "p"]}
+{"fn": "entryListProblem", "args": [[{"name": "a"}], ""]}
+{"fn": "entryListProblem", "args": [[{"name": "a", "group": true, "config": []}], "z"]}
+{"fn": "entryListProblem", "args": [[{"name": {"$utf16": "\\ud800"}}]]}
+{"fn": "entryListProblem", "args": [[{"$map": []}]]}
+{"fn": "entryListProblem", "args": [[{"name": "a"}, {"name": "a"}, {"name": "a"}, 1]]}

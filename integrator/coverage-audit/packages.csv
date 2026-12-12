@@ -1,0 +1,420 @@
+group/pkg,src_lines,class,evidence,client_or_runtime,ship_scope,src_files,npm_name,importers_owned,value_importers_owned
+account/deepseek-account,1575,PORTED-MAPPED,tools/adapter-map.json (2 rows: runtimex2),runtime,desktop,7,@deepseek-ai/dsh-deepseek-account,5,1
+account/deepseek-auth,372,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,2,@deepseek-ai/dsh-deepseek-auth,6,4
+acp/acp,1786,UNOWNED,generated fragments only: runtime/src/error_classes/port_content_12626bb9f4d1.rs,runtime,outside,7,@deepseek-ai/dsh-acp,0,0
+api/gateway,5739,PORTED-MAPPED,"tools/adapter-map.json (13 rows: uix6,runtimex2,testx5)",runtime,desktop,12,@deepseek-ai/dsh-api-gateway,21,10
+api/job-controller,997,PORTED-UNMAPPED,app/src/client-modules/packages/api/job-controller (JS/TS mirror only; no Rust port found),runtime,desktop,8,@deepseek-ai/dsh-api-job-controller,2,1
+api/remote-access,1073,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,7,@deepseek-ai/dsh-api-remote-access,19,0
+api/remotes,479,PORTED-MAPPED,"tools/adapter-map.json (2 rows: uix1,runtimex1)",runtime,desktop,4,@deepseek-ai/dsh-api-remotes,50,0
+api/session-controller,9729,PORTED-MAPPED,"tools/adapter-map.json (11 rows: runtimex7,uix4)",runtime,desktop,44,@deepseek-ai/dsh-api-session-controller,40,9
+api/settings-controller,461,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,3,@deepseek-ai/dsh-api-settings-controller,1,1
+api/terminal-controller,2857,PORTED-UNMAPPED,runtime/src/plugins/terminal_controller/mod.rs; also app/src/ported/packages/api/terminal-controller,runtime,desktop,16,@deepseek-ai/dsh-api-terminal-controller,3,2
+api/workspace-controller,1963,PORTED-MAPPED,"tools/adapter-map.json (7 rows: runtimex4,uix3)",runtime,desktop,10,@deepseek-ai/dsh-api-workspace-controller,8,4
+api/workspace-files,1714,PORTED-MAPPED,"tools/adapter-map.json (7 rows: runtimex4,testx1,uix2)",runtime,desktop,10,@deepseek-ai/dsh-api-workspace-files,8,1
+attachment/attachment,717,PORTED-MAPPED,tools/adapter-map.json (4 rows: runtimex4),runtime,desktop,6,@deepseek-ai/dsh-attachment,23,9
+attachment/attachment-local,1622,PORTED-MAPPED,tools/adapter-map.json (8 rows: runtimex8),runtime,desktop,9,@deepseek-ai/dsh-attachment-local,0,0
+boot/app-boot,5647,PORTED-MAPPED,tools/adapter-map.json (12 rows: runtimex12),runtime,desktop,23,@deepseek-ai/dsh-app-boot,14,7
+boot/cmdline,239,PORTED-UNMAPPED,runtime/src/sdk_cli.rs (partial: cmdlineArgs service injected by SDK launcher),runtime,desktop,1,@deepseek-ai/dsh-cmdline,7,3
+boot/config-editor,291,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,1,@deepseek-ai/dsh-config-editor,4,0
+boot/hmr,1747,PORTED-UNMAPPED,runtime/src/plugins/hmr/mod.rs (+4 files),runtime,desktop,5,@deepseek-ai/dsh-hmr,3,0
+boot/plugin-manager,4338,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,21,@deepseek-ai/dsh-plugin-manager,8,5
+boot/plugin-market,2061,UNOWNED,generated fragments only: runtime/src/error_classes/port_error_00a77e0fa810.rs,runtime,outside,12,@deepseek-ai/dsh-plugin-market,2,1
+browser-use/browser-use,65,IN-PROGRESS,integrator/briefs/expB-remaining.md,runtime,outside,3,@deepseek-ai/dsh-browser-use,2,0
+bundle/acp-app,48,UNOWNED,,runtime,outside,1,@deepseek-ai/dsh-acp-app,1,0
+bundle/base,9,NOT-NEEDED,"bundle with empty src (export {}); its substance is cordis.patch.yml profile data, read by runtime/src/package_resources.rs",runtime,desktop,1,@deepseek-ai/dsh-base,2,0
+bundle/headless,978,UNOWNED,,runtime,outside,5,@deepseek-ai/dsh-headless,1,0
+bundle/sdk-app,62,PORTED-UNMAPPED,runtime/src/plugins/session/mod.rs (+1 files),runtime,outside,1,@deepseek-ai/dsh-sdk-app,1,0
+bundle/sdk-minimal,9,NOT-NEEDED,"bundle with empty src (export {}); its substance is cordis.patch.yml profile data, read by runtime/src/package_resources.rs",runtime,outside,1,@deepseek-ai/dsh-sdk-minimal,1,0
+bundle/web-app,428,UNOWNED,referenceInput of proposed main.ts row; read as data by runtime/src/package_resources.rs,runtime,desktop,3,@deepseek-ai/dsh-web-app,4,0
+client/config,59,PORTED-UNMAPPED,runtime/src/experimental/cua_windows/config.rs (name match); also app/src/client-modules/packages/client/config,client,outside,3,@deepseek-ai/dsh-client-config,10,0
+client/connection,2312,PORTED-MAPPED,"tools/adapter-map.json (12 rows: runtimex3,uix3,testx6)",client,desktop,19,@deepseek-ai/dsh-client-connection,21,1
+client/file-upload,975,PORTED-MAPPED,"tools/adapter-map.json (4 rows: runtimex2,uix2)",client,desktop,7,@deepseek-ai/dsh-client-file-upload,4,1
+client/hmr,387,PORTED-UNMAPPED,runtime/src/plugins/client_hmr/mod.rs (+1 files); also app/src/client-modules/packages/client/hmr,client,desktop,4,@deepseek-ai/dsh-client-hmr,2,0
+client/locale,1341,PORTED-MAPPED,"tools/adapter-map.json (6 rows: uix3,testx3)",client,desktop,18,@deepseek-ai/dsh-client-locale,75,0
+client/modules,3886,PORTED-MAPPED,"tools/adapter-map.json (9 rows: uix4,testx3,runtimex2)",client,desktop,16,@deepseek-ai/dsh-client-modules,10,2
+client/product-analytics,495,PORTED-UNMAPPED,app/src/client-modules/packages/client/product-analytics (JS/Svelte mirror),client,desktop,5,@deepseek-ai/dsh-client-product-analytics,12,1
+client/remote-connection,3736,PORTED-MAPPED,tools/adapter-map.json (1 rows: uix1),client,desktop,32,@deepseek-ai/dsh-client-remote-connection,1,0
+client/resources,371,PORTED-MAPPED,tools/adapter-map.json (2 rows: uix2),client,desktop,4,@deepseek-ai/dsh-client-resources,8,0
+client/script-realm,143,PORTED-UNMAPPED,app/src/ported/packages/client/script-realm (JS/Svelte mirror),client,desktop,3,@deepseek-ai/dsh-client-script-realm,2,1
+client/script-realm-iframe,189,PORTED-UNMAPPED,app/src/ported/packages/client/script-realm-iframe (JS/Svelte mirror),client,desktop,3,@deepseek-ai/dsh-client-script-realm-iframe,1,0
+client/shortcuts,1255,PORTED-MAPPED,tools/adapter-map.json (9 rows: uix9),client,desktop,13,@deepseek-ai/dsh-client-shortcuts,15,1
+client/store,427,PORTED-MAPPED,"tools/adapter-map.json (2 rows: uix1,testx1)",client,desktop,3,@deepseek-ai/dsh-client-store,75,70
+client/ui-account-notifications,599,PORTED-MAPPED,tools/adapter-map.json (1 rows: uix1),client,desktop,9,@deepseek-ai/dsh-client-ui-account-notifications,0,0
+client/ui-action-cards,539,PORTED-UNMAPPED,app/src/action-cards/ActionCard.svelte (+8 files); also app/src/ported/packages/client/ui-action-cards,client,desktop,10,@deepseek-ai/dsh-client-ui-action-cards,3,0
+client/ui-agent-preset,3272,PORTED-UNMAPPED,app/src/ported/packages/client/ui-agent-preset (JS/Svelte mirror),client,desktop,19,@deepseek-ai/dsh-client-ui-agent-preset,0,0
+client/ui-agent-team,1207,PORTED-UNMAPPED,app/src/agent-team/DisableConfirmationForm.svelte (+16 files); also app/src/ported/packages/client/ui-agent-team,client,desktop,14,@deepseek-ai/dsh-client-ui-agent-team,0,0
+client/ui-approval,852,PORTED-UNMAPPED,app/src/approval/ApprovalCard.svelte (+6 files); also app/src/ported/packages/client/ui-approval,client,desktop,9,@deepseek-ai/dsh-client-ui-approval,2,0
+client/ui-attachment,1541,PORTED-MAPPED,tools/adapter-map.json (9 rows: uix9),client,desktop,16,@deepseek-ai/dsh-client-ui-attachment,0,0
+client/ui-brand-official,482,PORTED-MAPPED,tools/adapter-map.json (2 rows: uix2),client,desktop,9,@deepseek-ai/dsh-client-ui-brand-official,0,0
+client/ui-chat,19638,PORTED-MAPPED,tools/adapter-map.json (21 rows: uix21),client,desktop,126,@deepseek-ai/dsh-client-ui-chat,21,1
+client/ui-commands,1998,PORTED-UNMAPPED,app/src/commands/PopupSelectView.svelte (+1 files); also app/src/ported/packages/client/ui-commands,client,desktop,13,@deepseek-ai/dsh-client-ui-commands,6,0
+client/ui-connector-account,1023,PORTED-UNMAPPED,app/src/ported/packages/client/ui-connector-account (JS/Svelte mirror),client,desktop,9,@deepseek-ai/dsh-client-ui-connector-account,3,1
+client/ui-context-menu,865,PORTED-MAPPED,tools/adapter-map.json (4 rows: uix4),client,desktop,14,@deepseek-ai/dsh-client-ui-context-menu,16,1
+client/ui-conversation,20809,PORTED-MAPPED,"tools/adapter-map.json (11 rows: uix9,testx2)",client,desktop,97,@deepseek-ai/dsh-client-ui-conversation,43,1
+client/ui-creation-recommendations,631,PORTED-UNMAPPED,app/src/ported/packages/client/ui-creation-recommendations (JS/Svelte mirror),client,desktop,8,@deepseek-ai/dsh-client-ui-creation-recommendations,0,0
+client/ui-deliverables,2799,PORTED-UNMAPPED,app/src/ported/packages/client/ui-deliverables (JS/Svelte mirror),client,desktop,26,@deepseek-ai/dsh-client-ui-deliverables,1,0
+client/ui-directory-picker-browse,1755,PORTED-MAPPED,tools/adapter-map.json (2 rows: uix2),client,outside,6,@deepseek-ai/dsh-client-ui-directory-picker-browse,1,0
+client/ui-directory-picker-native,121,PORTED-MAPPED,tools/adapter-map.json (2 rows: uix2),client,outside,3,@deepseek-ai/dsh-client-ui-directory-picker-native,1,0
+client/ui-dockkit,5466,PORTED-MAPPED,tools/adapter-map.json (10 rows: uix10),client,desktop,26,@deepseek-ai/dsh-client-ui-dockkit,8,1
+client/ui-entry-customization,263,PORTED-MAPPED,tools/adapter-map.json (2 rows: uix2),client,desktop,6,@deepseek-ai/dsh-client-ui-entry-customization,0,0
+client/ui-file-actions,424,PORTED-MAPPED,tools/adapter-map.json (2 rows: uix2),client,desktop,6,@deepseek-ai/dsh-client-ui-file-actions,0,0
+client/ui-file-drag,274,PORTED-MAPPED,"tools/adapter-map.json (4 rows: uix3,testx1)",client,desktop,5,@deepseek-ai/dsh-client-ui-file-drag,3,0
+client/ui-goal,1039,PORTED-UNMAPPED,app/src/goal/GoalBar.js (+7 files); also app/src/ported/packages/client/ui-goal,client,desktop,13,@deepseek-ai/dsh-client-ui-goal,0,0
+client/ui-input-trigger,2138,PORTED-UNMAPPED,app/src/input-trigger/MenuView.svelte (+1 files); also app/src/ported/packages/client/ui-input-trigger,client,desktop,14,@deepseek-ai/dsh-client-ui-input-trigger,6,0
+client/ui-jobs,1305,PORTED-UNMAPPED,app/src/jobs/JobItem.svelte (+4 files); also app/src/ported/packages/client/ui-jobs,client,desktop,7,@deepseek-ai/dsh-client-ui-jobs,0,0
+client/ui-layout,1513,PORTED-MAPPED,"tools/adapter-map.json (6 rows: uix3,testx3)",client,desktop,11,@deepseek-ai/dsh-client-ui-layout,24,0
+client/ui-message-feedback,1338,PORTED-UNMAPPED,app/src/message-feedback/FeedbackDialog.svelte (+3 files); also app/src/ported/packages/client/ui-message-feedback,client,desktop,12,@deepseek-ai/dsh-client-ui-message-feedback,1,0
+client/ui-model-selection,2102,PORTED-UNMAPPED,app/src/composer/ModelPicker.svelte (+2 files); also app/src/ported/packages/client/ui-model-selection,client,desktop,11,@deepseek-ai/dsh-client-ui-model-selection,1,0
+client/ui-open-in-app,1681,PORTED-MAPPED,tools/adapter-map.json (9 rows: uix9),client,desktop,18,@deepseek-ai/dsh-client-ui-open-in-app,0,0
+client/ui-permission-presets,1446,PORTED-UNMAPPED,app/src/permission-presets/PermissionRow.svelte (+2 files); also app/src/ported/packages/client/ui-permission-presets,client,desktop,11,@deepseek-ai/dsh-client-ui-permission-presets,0,0
+client/ui-plan,908,PORTED-UNMAPPED,app/src/plan/PlanCard.js (+8 files); also app/src/ported/packages/client/ui-plan,client,desktop,15,@deepseek-ai/dsh-client-ui-plan,0,0
+client/ui-plugin-manager,10569,PORTED-UNMAPPED,app/src/ported/packages/client/ui-plugin-manager (JS/Svelte mirror),client,desktop,26,@deepseek-ai/dsh-client-ui-plugin-manager,18,1
+client/ui-plugin-market,2675,PORTED-UNMAPPED,app/src/ported/packages/client/ui-plugin-market (JS/Svelte mirror),client,outside,9,@deepseek-ai/dsh-client-ui-plugin-market,0,0
+client/ui-plugin-recommendations,550,PORTED-UNMAPPED,app/src/ported/packages/client/ui-plugin-recommendations (JS/Svelte mirror),client,desktop,7,@deepseek-ai/dsh-client-ui-plugin-recommendations,0,0
+client/ui-primitives,19230,PORTED-MAPPED,tools/adapter-map.json (83 rows: uix83),client,desktop,163,@deepseek-ai/dsh-client-ui-primitives,78,77
+client/ui-reference,871,PORTED-UNMAPPED,app/src/reference/FileReference.svelte (+1 files); also app/src/ported/packages/client/ui-reference,client,desktop,7,@deepseek-ai/dsh-client-ui-reference,0,0
+client/ui-renderer,3296,PORTED-MAPPED,"tools/adapter-map.json (11 rows: uix9,testx2)",client,desktop,15,@deepseek-ai/dsh-client-ui-renderer,84,1
+client/ui-responsive,77,PORTED-MAPPED,tools/adapter-map.json (1 rows: uix1),client,desktop,2,@deepseek-ai/dsh-client-ui-responsive,9,0
+client/ui-schedule,10975,PORTED-MAPPED,tools/adapter-map.json (29 rows: uix29),client,desktop,57,@deepseek-ai/dsh-client-ui-schedule,0,0
+client/ui-secret-mask,978,PORTED-UNMAPPED,app/src/secret-mask/SecretText.js (+4 files); also app/src/ported/packages/client/ui-secret-mask,client,desktop,11,@deepseek-ai/dsh-client-ui-secret-mask,0,0
+client/ui-session,674,PORTED-UNMAPPED,app/src/session-scope/host.js (+1 files); also app/src/ported/packages/client/ui-session,client,desktop,3,@deepseek-ai/dsh-client-ui-session,38,1
+client/ui-session-panel,2024,PORTED-UNMAPPED,app/src/session-panel/EnvironmentSection.svelte (+8 files); also app/src/ported/packages/client/ui-session-panel,client,desktop,18,@deepseek-ai/dsh-client-ui-session-panel,4,0
+client/ui-session-status,739,PORTED-UNMAPPED,app/src/client-modules/packages/client/ui-session-status (JS/Svelte mirror),client,desktop,9,@deepseek-ai/dsh-client-ui-session-status,7,2
+client/ui-settings,1122,PORTED-MAPPED,"tools/adapter-map.json (5 rows: runtimex1,uix3,testx1)",client,desktop,10,@deepseek-ai/dsh-client-ui-settings,24,0
+client/ui-settings-account,3859,PORTED-MAPPED,"tools/adapter-map.json (5 rows: runtimex1,uix4)",client,desktop,49,@deepseek-ai/dsh-client-ui-settings-account,3,0
+client/ui-settings-agent-loop,314,PORTED-UNMAPPED,app/src/ported/packages/client/ui-settings-agent-loop (JS/Svelte mirror),client,desktop,6,@deepseek-ai/dsh-client-ui-settings-agent-loop,0,0
+client/ui-settings-general,2993,PORTED-MAPPED,tools/adapter-map.json (12 rows: uix12),client,desktop,31,@deepseek-ai/dsh-client-ui-settings-general,0,0
+client/ui-settings-models,8190,PORTED-MAPPED,tools/adapter-map.json (1 rows: uix1),client,desktop,35,@deepseek-ai/dsh-client-ui-settings-models,1,0
+client/ui-settings-session-log,232,PORTED-MAPPED,tools/adapter-map.json (2 rows: uix2),client,desktop,7,@deepseek-ai/dsh-client-ui-settings-session-log,0,0
+client/ui-settings-shell,352,PORTED-UNMAPPED,app/src/ported/packages/client/ui-settings-shell (JS/Svelte mirror),client,desktop,6,@deepseek-ai/dsh-client-ui-settings-shell,0,0
+client/ui-settings-subagent,1597,PORTED-UNMAPPED,app/src/ported/packages/client/ui-settings-subagent (JS/Svelte mirror),client,desktop,14,@deepseek-ai/dsh-client-ui-settings-subagent,0,0
+client/ui-settings-web-search,1616,PORTED-UNMAPPED,app/src/ported/packages/client/ui-settings-web-search (JS/Svelte mirror),client,desktop,7,@deepseek-ai/dsh-client-ui-settings-web-search,0,0
+client/ui-shortcuts,1124,PORTED-MAPPED,tools/adapter-map.json (4 rows: uix4),client,desktop,11,@deepseek-ai/dsh-client-ui-shortcuts,0,0
+client/ui-sidebar,2238,PORTED-MAPPED,"tools/adapter-map.json (6 rows: testx2,uix4)",client,desktop,12,@deepseek-ai/dsh-client-ui-sidebar,11,0
+client/ui-sidebar-browser,2063,PORTED-MAPPED,"tools/adapter-map.json (15 rows: uix14,testx1)",client,desktop,24,@deepseek-ai/dsh-client-ui-sidebar-browser,2,0
+client/ui-sidebar-documentpreview,7532,PORTED-MAPPED,"tools/adapter-map.json (94 rows: uix50,testx44)",client,desktop,97,@deepseek-ai/dsh-client-ui-sidebar-documentpreview,4,0
+client/ui-sidebar-files,4725,PORTED-MAPPED,tools/adapter-map.json (9 rows: uix9),client,desktop,22,@deepseek-ai/dsh-client-ui-sidebar-files,2,0
+client/ui-sidebar-right,5227,PORTED-MAPPED,tools/adapter-map.json (16 rows: uix16),client,desktop,33,@deepseek-ai/dsh-client-ui-sidebar-right,17,0
+client/ui-sidebar-terminal,1043,PORTED-UNMAPPED,app/src/sidebar-terminal-plugin.js (+8 files); also app/src/ported/packages/client/ui-sidebar-terminal,client,desktop,18,@deepseek-ai/dsh-client-ui-sidebar-terminal,0,0
+client/ui-skill,792,PORTED-UNMAPPED,app/src/skill/SkillReference.svelte (+4 files); also app/src/ported/packages/client/ui-skill,client,desktop,8,@deepseek-ai/dsh-client-ui-skill,0,0
+client/ui-slots,2069,PORTED-MAPPED,tools/adapter-map.json (1 rows: uix1),client,desktop,4,@deepseek-ai/dsh-client-ui-slots,86,10
+client/ui-subagent,2713,PORTED-UNMAPPED,app/src/ported/packages/client/ui-subagent (JS/Svelte mirror),client,desktop,15,@deepseek-ai/dsh-client-ui-subagent,0,0
+client/ui-theme,3006,PORTED-MAPPED,"tools/adapter-map.json (14 rows: uix8,runtimex3,testx3)",client,desktop,26,@deepseek-ai/dsh-client-ui-theme,6,0
+client/ui-tool,6513,PORTED-UNMAPPED,app/src/tool/ToolCallTree.svelte (+40 files); also app/src/ported/packages/client/ui-tool,client,desktop,55,@deepseek-ai/dsh-client-ui-tool,7,0
+client/ui-trajectory,14273,PORTED-MAPPED,"tools/adapter-map.json (11 rows: testx1,runtimex1,uix9)",client,desktop,41,@deepseek-ai/dsh-client-ui-trajectory,2,1
+client/ui-user-questions,3344,PORTED-MAPPED,tools/adapter-map.json (1 rows: testx1),client,desktop,13,@deepseek-ai/dsh-client-ui-user-questions,2,0
+client/ui-workflow-run,1196,PORTED-UNMAPPED,app/src/workflow-run/WorkflowMemberRow.svelte (+4 files); also app/src/ported/packages/client/ui-workflow-run,client,desktop,7,@deepseek-ai/dsh-client-ui-workflow-run,0,0
+client/ui-workspace,8419,PORTED-MAPPED,tools/adapter-map.json (9 rows: uix9),client,desktop,30,@deepseek-ai/dsh-client-ui-workspace,13,0
+client/web,1152,PORTED-MAPPED,"tools/adapter-map.json (10 rows: uix7,testx3)",client,outside,14,@deepseek-ai/dsh-client-web,2,2
+compaction/command-compact,109,PORTED-UNMAPPED,runtime/src/plugins/agentflow/command_compact.rs,runtime,desktop,1,@deepseek-ai/dsh-command-compact,1,0
+compaction/compaction,505,PORTED-UNMAPPED,runtime/src/plugins/agentflow/compaction.rs,runtime,desktop,5,@deepseek-ai/dsh-compaction,11,3
+compaction/compaction-basic,1806,PORTED-UNMAPPED,runtime/src/plugins/agentflow/compaction_basic.rs,runtime,desktop,6,@deepseek-ai/dsh-compaction-basic,0,0
+compaction/compaction-image-offload,197,PORTED-MAPPED,tools/adapter-map.json (4 rows: runtimex4),runtime,desktop,4,@deepseek-ai/dsh-compaction-image-offload,2,1
+compaction/compaction-tool-result-pruner,303,PORTED-UNMAPPED,runtime/src/plugins/agentflow/tool_result_pruner.rs,runtime,desktop,3,@deepseek-ai/dsh-compaction-tool-result-pruner,1,0
+computer-use/computer-use,65,UNOWNED,,runtime,outside,3,@deepseek-ai/dsh-computer-use,3,0
+connector/cli-account,886,UNOWNED,,runtime,desktop,6,@deepseek-ai/dsh-cli-account,0,0
+connector/dingtalk,1006,UNOWNED,generated fragments only: runtime/src/import_modules/port_index_08a27acd4727.rs,runtime,outside,6,@deepseek-ai/dsh-dingtalk,2,0
+connector/feishu,981,UNOWNED,generated fragments only: runtime/src/import_modules/port_index_d3364b12cc59.rs,runtime,outside,7,@deepseek-ai/dsh-feishu,2,0
+connector/linear,234,UNOWNED,generated fragments only: runtime/src/import_modules/port_index_f0d8c3b86451.rs,runtime,outside,2,@deepseek-ai/dsh-linear,2,0
+connector/notion,232,UNOWNED,generated fragments only: runtime/src/import_modules/port_index_44e58ad363fd.rs,runtime,outside,2,@deepseek-ai/dsh-notion,2,0
+connector/tencent-docs,235,UNOWNED,generated fragments only: runtime/src/import_modules/port_index_53482b71149f.rs,runtime,outside,2,@deepseek-ai/dsh-tencent-docs,2,0
+connector/tencent-meeting,663,UNOWNED,generated fragments only: runtime/src/import_modules/port_index_bf9b5b08d845.rs,runtime,outside,7,@deepseek-ai/dsh-tencent-meeting,2,0
+connector/upstream-skills,514,UNOWNED,,runtime,desktop,3,@deepseek-ai/dsh-upstream-skills,0,0
+connector/wecom,609,UNOWNED,generated fragments only: runtime/src/import_modules/port_index_8726ac71a705.rs,runtime,outside,7,@deepseek-ai/dsh-wecom,2,0
+context/agent-instructions,2114,PORTED-UNMAPPED,runtime/src/plugins/context/instructions/files.rs (+3 files),runtime,desktop,6,@deepseek-ai/dsh-agent-instructions,1,0
+context/file-reference,112,PORTED-UNMAPPED,app/src/composer/conversation-session.js (+2 files); also app/src/client-modules/packages/context/file-reference,runtime,desktop,3,@deepseek-ai/dsh-file-reference,6,4
+context/file-reference-local,523,PORTED-UNMAPPED,runtime/src/plugins/context/file_reference.rs (module doc names the package),runtime,desktop,2,@deepseek-ai/dsh-file-reference-local,0,0
+context/harness-dev-context,173,IN-PROGRESS,integrator/briefs/core-context.md,runtime,desktop,1,@deepseek-ai/dsh-harness-dev-context,0,0
+context/session-reference,1012,IN-PROGRESS,integrator/briefs/core-context.md,runtime,desktop,7,@deepseek-ai/dsh-session-reference,2,1
+context/time-context,359,PORTED-UNMAPPED,runtime/src/plugins/context/time_context.rs,runtime,outside,3,@deepseek-ai/dsh-time-context,0,0
+context/tmux-context,272,IN-PROGRESS,integrator/briefs/core-context.md,runtime,outside,1,@deepseek-ai/dsh-tmux-context,0,0
+core/agent,1831,PORTED-MAPPED,tools/adapter-map.json (2 rows: runtimex2),runtime,desktop,8,@deepseek-ai/dsh-agent,79,5
+core/agent-default-model,98,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,1,@deepseek-ai/dsh-agent-default-model,2,0
+core/agent-loop,2130,PORTED-MAPPED,tools/adapter-map.json (4 rows: runtimex4),runtime,desktop,6,@deepseek-ai/dsh-agent-loop,0,0
+core/agent-tool-presentation,54,UNOWNED,,runtime,outside,1,@deepseek-ai/dsh-agent-tool-presentation,0,0
+core/scope,471,PORTED-UNMAPPED,runtime/src/plugin_host/context.rs (partial: scopeOf/scope tags in plugin host; client scope.js re-exports session-controller copy),runtime,desktop,2,@deepseek-ai/dsh-scope,23,22
+core/session,3776,PORTED-MAPPED,tools/adapter-map.json (8 rows: runtimex8),runtime,desktop,12,@deepseek-ai/dsh-session,135,35
+core/system-prompt,1133,PORTED-MAPPED,tools/adapter-map.json (3 rows: runtimex3),runtime,desktop,3,@deepseek-ai/dsh-system-prompt,22,2
+core/tool-registry-native,20,UNOWNED,,runtime,desktop,1,@deepseek-ai/dsh-tool-registry-native,0,0
+core/tool-registry-ptc,1733,UNOWNED,generated fragments only: runtime/src/error_classes/port_errors_8d26b93b3f54.rs,runtime,desktop,10,@deepseek-ai/dsh-tool-registry-ptc,11,1
+core/tools,4455,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,14,@deepseek-ai/dsh-tools,50,34
+credentials/authorization,541,UNOWNED,generated fragments only: runtime/src/error_classes/port_index_c5c87e747870.rs,runtime,desktop,2,@deepseek-ai/dsh-authorization,2,0
+credentials/credentials,485,PORTED-UNMAPPED,runtime/src/plugins/credentials/mod.rs (+1 files),runtime,desktop,3,@deepseek-ai/dsh-credentials,17,13
+credentials/credentials-local,930,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,1,@deepseek-ai/dsh-credentials-local,0,0
+deliverables/deliverable-file-references,31,UNOWNED,,runtime,desktop,1,@deepseek-ai/dsh-deliverable-file-references,0,0
+deliverables/tool-present,127,UNOWNED,,runtime,outside,2,@deepseek-ai/dsh-tool-present,1,0
+deliverables/workspace-changes,1320,UNOWNED,,runtime,desktop,8,@deepseek-ai/dsh-workspace-changes,1,0
+document/office-kit,1922,PORTED-MAPPED,tools/adapter-map.json (4 rows: runtimex4),runtime,desktop,9,@deepseek-ai/dsh-office-kit,3,1
+document/tool-document,791,UNOWNED,generated fragments only: runtime/src/error_classes/port_error_2075a32353ae.rs,runtime,outside,4,@deepseek-ai/dsh-tool-document,0,0
+experimental/api-speech-to-text,137,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,2,@deepseek-ai/dsh-experimental-api-speech-to-text,2,1
+experimental/auto-review,876,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,2,@deepseek-ai/dsh-experimental-auto-review,1,0
+experimental/badge-skill-bundle,2,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-badge-skill-bundle,1,0
+experimental/browser-use-chrome-devtools-mcp,43,IN-PROGRESS,integrator/handoff/expB.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp,0,0
+experimental/browser-use-playwright-mcp,51,IN-PROGRESS,integrator/handoff/expB.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-browser-use-playwright-mcp,0,0
+experimental/browser-use-runtime,502,IN-PROGRESS,expB-worker/runtime/src/experimental/browser_use_runtime/mod.rs (check-area port); integrator/briefs/expB-remaining.md,runtime,experimental,3,@deepseek-ai/dsh-experimental-browser-use-runtime,3,3
+experimental/browser-use-stagehand-native,738,IN-PROGRESS,integrator/briefs/expB-remaining.md,runtime,experimental,7,@deepseek-ai/dsh-experimental-browser-use-stagehand-native,0,0
+experimental/claude-code-mods,3818,PORTED-UNMAPPED,runtime/src/experimental/claude_code_mods (name match),runtime,experimental,14,@deepseek-ai/dsh-experimental-claude-code-mods,2,1
+experimental/client-ui-claude-code-mods,470,PORTED-UNMAPPED,app/src/experimental/client-ui-claude-code-mods/Band.svelte (+2 files); also app/src/ported/packages/experimental/client-ui-claude-code-mods,client,experimental,7,@deepseek-ai/dsh-experimental-client-ui-claude-code-mods,0,0
+experimental/client-ui-connectors,3046,PORTED-UNMAPPED,app/src/experimental/client-ui-connectors/AddServerAction.svelte (+6 files); also app/src/ported/packages/experimental/client-ui-connectors,client,experimental,17,@deepseek-ai/dsh-client-ui-connectors,3,0
+experimental/client-ui-cot-translation,785,PORTED-UNMAPPED,app/src/experimental/client-ui-cot-translation/TranslationBody.svelte (+2 files); also app/src/ported/packages/experimental/client-ui-cot-translation,client,experimental,12,@deepseek-ai/dsh-experimental-client-ui-cot-translation,1,0
+experimental/client-ui-forge,34312,PORTED-UNMAPPED,app/src/experimental/client-ui-forge/AttentionIndicator.svelte (+125 files); also app/src/ported/packages/experimental/client-ui-forge,client,experimental,129,@deepseek-ai/dsh-experimental-client-ui-forge,0,0
+experimental/client-ui-office-frame-forwarding,5241,PORTED-UNMAPPED,app/src/experimental/client-ui-office-frame-forwarding/DocumentSurface.svelte (+10 files); also app/src/ported/packages/experimental/client-ui-office-frame-forwarding,client,experimental,40,@deepseek-ai/dsh-client-ui-office-frame-forwarding,0,0
+experimental/client-ui-read-aloud,1232,PORTED-UNMAPPED,app/src/experimental/client-ui-read-aloud/ReadAloudSettings.svelte (+2 files); also app/src/ported/packages/experimental/client-ui-read-aloud,client,experimental,13,@deepseek-ai/dsh-client-ui-read-aloud,0,0
+experimental/client-ui-sidechat,423,PORTED-UNMAPPED,app/src/experimental/client-ui-sidechat/SidechatTab.svelte (+3 files); also app/src/ported/packages/experimental/client-ui-sidechat,client,experimental,8,@deepseek-ai/dsh-client-ui-sidechat,0,0
+experimental/client-ui-stats,7525,PORTED-MAPPED,"tools/adapter-map.json (10 rows: uix7,testx3)",client,experimental,19,@deepseek-ai/dsh-experimental-client-ui-stats,0,0
+experimental/client-ui-voice-input,2238,PORTED-UNMAPPED,app/src/experimental/client-ui-voice-input/InputLevel.svelte (+7 files); also app/src/ported/packages/experimental/client-ui-voice-input,client,experimental,17,@deepseek-ai/dsh-experimental-client-ui-voice-input,0,0
+experimental/computer-use-cua-driver-mcp,72,IN-PROGRESS,integrator/briefs/expB-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp,0,0
+experimental/computer-use-cua-driver-native,183,IN-PROGRESS,integrator/briefs/expB-remaining.md,runtime,experimental,2,@deepseek-ai/dsh-experimental-computer-use-cua-driver-native,0,0
+experimental/cot-translation-bundle,2,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-cot-translation-bundle,2,0
+experimental/cua,4626,PORTED-UNMAPPED,app/src/experimental/cua/ApplicationApproval.svelte (+3 files); also app/src/ported/packages/experimental/cua,runtime,experimental,32,@deepseek-ai/dsh-cua,4,3
+experimental/cua-bundle,2,PORTED-UNMAPPED,runtime/src/experimental/bundles/mod.rs,runtime,experimental,1,@deepseek-ai/dsh-cua-bundle,3,0
+experimental/cua-macos,763,IN-PROGRESS,integrator/briefs/expB-remaining.md,runtime,experimental,7,@deepseek-ai/dsh-cua-macos,0,0
+experimental/cua-mcp,586,IN-PROGRESS,"integrator/briefs/expB-remaining.md (cua-mcp ""Not started""; runtime/src/experimental/bundles/mod.rs only holds its bundle composition)",runtime,experimental,4,@deepseek-ai/dsh-cua-mcp,1,0
+experimental/cua-windows,774,PORTED-UNMAPPED,runtime/src/experimental/cua_windows/mod.rs,runtime,experimental,6,@deepseek-ai/dsh-cua-windows,1,0
+experimental/deepseek-chat-import,3093,PORTED-UNMAPPED,app/src/experimental/deepseek-chat-import/ImportDialog.svelte (+2 files); also app/src/ported/packages/experimental/deepseek-chat-import,runtime,experimental,15,@deepseek-ai/dsh-deepseek-chat-import,1,0
+experimental/environment,2145,PORTED-UNMAPPED,runtime/src/experimental/environment/mod.rs (+1 files),runtime,experimental,8,@deepseek-ai/dsh-environment,3,0
+experimental/environment-local,91,PORTED-UNMAPPED,runtime/src/experimental/environment_local (name match),runtime,experimental,1,@deepseek-ai/dsh-environment-local,0,0
+experimental/environment-ssh,670,PORTED-UNMAPPED,runtime/src/experimental/environment_ssh/mod.rs (+1 files),runtime,experimental,4,@deepseek-ai/dsh-environment-ssh,1,1
+experimental/environment-ssh-config,379,PORTED-UNMAPPED,runtime/src/experimental/environment_ssh_config/mod.rs (+1 files),runtime,experimental,3,@deepseek-ai/dsh-environment-ssh-config,0,0
+experimental/forge,2160,PORTED-UNMAPPED,runtime/src/experimental/forge/keys.rs (+5 files),runtime,experimental,4,@deepseek-ai/dsh-experimental-forge,4,4
+experimental/forge-bundle,2,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-forge-bundle,2,0
+experimental/forge-github,3574,PORTED-UNMAPPED,runtime/src/experimental/forge_github/commands.rs (+2 files),runtime,experimental,18,@deepseek-ai/dsh-experimental-forge-github,0,0
+experimental/forge-gitlab,3853,PORTED-UNMAPPED,runtime/src/experimental/forge_gitlab/commands.rs (+2 files),runtime,experimental,17,@deepseek-ai/dsh-forge-gitlab,0,0
+experimental/forge-session,1354,PORTED-UNMAPPED,runtime/src/experimental/forge_session/commands.rs (+1 files),runtime,experimental,6,@deepseek-ai/dsh-experimental-forge-session,3,0
+experimental/frame-forwarding,2463,PORTED-UNMAPPED,runtime/src/experimental/frame_forwarding/mod.rs; also app/src/client-modules/packages/experimental/frame-forwarding,runtime,experimental,17,@deepseek-ai/dsh-frame-forwarding,1,0
+experimental/hook-protocol,759,PORTED-UNMAPPED,runtime/src/experimental/hook_protocol/mod.rs (+1 files),runtime,experimental,9,@deepseek-ai/dsh-hook-protocol,2,2
+experimental/hooks-claude-code,492,PORTED-UNMAPPED,runtime/src/experimental/hooks_claude_code/mod.rs (+1 files),runtime,experimental,2,@deepseek-ai/dsh-hooks-claude-code,0,0
+experimental/hooks-codex,418,PORTED-UNMAPPED,runtime/src/experimental/hooks_codex/mod.rs (+1 files),runtime,experimental,2,@deepseek-ai/dsh-hooks-codex,0,0
+experimental/im,6876,UNOWNED,generated fragments only: runtime/src/data_closures/port_schema_d7917c3d8d13.rs,runtime,experimental,19,@deepseek-ai/dsh-im,1,0
+experimental/im-bundle,2,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-im-bundle,0,0
+experimental/im-session-commands,600,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,4,@deepseek-ai/dsh-im-session-commands,0,0
+experimental/inspector,16374,PORTED-UNMAPPED,app/src/experimental/inspector/InspectorPage.svelte (+26 files); also app/src/ported/packages/experimental/inspector,runtime,experimental,157,@deepseek-ai/dsh-experimental-inspector,0,0
+experimental/inspector-profile,3,IN-PROGRESS,integrator/handoff/inspector.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-inspector-profile,1,0
+experimental/liveshare,21597,PORTED-UNMAPPED,app/src/experimental/liveshare/ManageSharesDialog.svelte (+19 files); also app/src/ported/packages/experimental/liveshare,runtime,experimental,91,@deepseek-ai/dsh-experimental-liveshare,1,0
+experimental/liveshare-protocol,1173,PORTED-UNMAPPED,runtime/src/experimental/liveshare_protocol/mod.rs (+1 files),runtime,experimental,8,@deepseek-ai/dsh-experimental-liveshare-protocol,1,1
+experimental/llm-mock,56,PORTED-UNMAPPED,runtime/src/experimental/llm_mock (name match),runtime,experimental,1,@deepseek-ai/dsh-llm-mock,1,0
+experimental/office-frame-forwarding-bundle,2,PORTED-UNMAPPED,runtime/src/experimental/bundles/mod.rs,runtime,experimental,1,@deepseek-ai/dsh-office-frame-forwarding-bundle,1,0
+experimental/plugin-market-bundle,2,IN-PROGRESS,integrator/briefs/client-ui-sweep.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-plugin-market-bundle,1,0
+experimental/ralph-bundle,2,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-ralph-bundle,1,0
+experimental/read-aloud,622,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,6,@deepseek-ai/dsh-read-aloud,2,1
+experimental/read-aloud-bundle,2,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-read-aloud-bundle,2,0
+experimental/sandbox-policy-git,221,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,2,@deepseek-ai/dsh-sandbox-policy-git,1,1
+experimental/session-inspector,3399,PORTED-UNMAPPED,app/src/experimental/session-inspector/DataRow.svelte (+9 files); also app/src/ported/packages/experimental/session-inspector,runtime,experimental,30,@deepseek-ai/dsh-experimental-session-inspector,0,0
+experimental/session-search,2,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-session-search,1,0
+experimental/session-title-all-prompts-llm,175,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-session-title-all-prompts-llm,0,0
+experimental/session-titles-bundle,2,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-session-titles-bundle,1,0
+experimental/skill-badge,60,PORTED-UNMAPPED,runtime/src/experimental/skill_badge (name match),runtime,experimental,1,@deepseek-ai/dsh-skill-badge,0,0
+experimental/speech-to-text,468,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,4,@deepseek-ai/dsh-experimental-speech-to-text,4,3
+experimental/speech-to-text-deepseek,372,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,5,@deepseek-ai/dsh-speech-to-text-deepseek,0,0
+experimental/speech-to-text-sensevoice,922,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,10,@deepseek-ai/dsh-experimental-speech-to-text-sensevoice,0,0
+experimental/subagent-oar,456,IN-PROGRESS,integrator/briefs/core-subagent.md,runtime,experimental,3,@deepseek-ai/dsh-experimental-subagent-oar,0,0
+experimental/terminal-bundle,2,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-terminal-bundle,1,0
+experimental/terminal-panel,755,IN-PROGRESS,expC-term/runtime/src/experimental/terminal_panel/mod.rs (check-area port); integrator/briefs/expC-remaining.md,runtime,experimental,5,@deepseek-ai/dsh-terminal-panel,0,0
+experimental/text-to-speech,337,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,3,@deepseek-ai/dsh-text-to-speech,3,2
+experimental/text-to-speech-deepseek,337,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,4,@deepseek-ai/dsh-text-to-speech-deepseek,0,0
+experimental/timeline,10924,PORTED-UNMAPPED,app/src/experimental/timeline/AnnotationEditor.svelte (+25 files); also app/src/ported/packages/experimental/timeline,runtime,experimental,48,@deepseek-ai/dsh-timeline,1,0
+experimental/tool-ralph,525,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,2,@deepseek-ai/dsh-tool-ralph,0,0
+experimental/tool-session-query,1414,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,6,@deepseek-ai/dsh-tool-session-query,0,0
+experimental/tool-subagent-oar,103,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-tool-subagent-oar,0,0
+experimental/tool-terminal,623,PORTED-UNMAPPED,runtime/src/experimental/tool_terminal/mod.rs,runtime,experimental,3,@deepseek-ai/dsh-tool-terminal,0,0
+experimental/tool-worktree,86,PORTED-UNMAPPED,runtime/src/experimental/worktree/tool.rs,runtime,experimental,1,@deepseek-ai/dsh-experimental-tool-worktree,1,0
+experimental/translator,825,UNOWNED,generated fragments only: runtime/src/error_classes/port_error_3df723df62b1.rs,runtime,experimental,6,@deepseek-ai/dsh-experimental-translator,1,1
+experimental/voice-input-bundle,2,IN-PROGRESS,integrator/briefs/expC-remaining.md,runtime,experimental,1,@deepseek-ai/dsh-experimental-voice-input-bundle,2,0
+experimental/webhook,457,PORTED-UNMAPPED,runtime/src/experimental/webhook/mod.rs (+1 files),runtime,experimental,4,@deepseek-ai/dsh-webhook,1,0
+experimental/webhook-github,286,PORTED-UNMAPPED,runtime/src/experimental/webhook_github/body.rs (+2 files),runtime,experimental,4,@deepseek-ai/dsh-webhook-github,0,0
+experimental/webworker-packer,1452,PORTED-UNMAPPED,runtime/src/experimental/webworker_packer/mod.rs,runtime,experimental,7,@deepseek-ai/dsh-experimental-webworker-packer,0,0
+experimental/webworker-runtime,14792,PORTED-UNMAPPED,app/src/experimental/webworker-runtime/client.js (+3 files); also app/src/ported/packages/experimental/webworker-runtime,runtime,experimental,98,@deepseek-ai/dsh-experimental-webworker-runtime,1,1
+experimental/worktree,1445,PORTED-UNMAPPED,runtime/src/experimental/worktree/spec.rs (+1 files),runtime,experimental,9,@deepseek-ai/dsh-experimental-worktree,2,2
+extensions/cordis-client-runner,11426,PORTED-UNMAPPED,app/src/ported/packages/extensions/cordis-client-runner (JS/TS mirror only; no Rust port found),runtime,desktop,10,@deepseek-ai/dsh-cordis-client-runner,1,0
+extensions/cordis-host-runner,16990,UNOWNED,generated fragments only: runtime/src/error_classes/port_guard_ac63fff0d692.rs,runtime,desktop,10,@deepseek-ai/dsh-cordis-host-runner,1,1
+extensions/creation-recommendations,543,PORTED-UNMAPPED,runtime/src/plugins/recommendations/creation_kind.rs,runtime,desktop,4,@deepseek-ai/dsh-creation-recommendations,1,0
+extensions/plugin-recommendations,453,PORTED-UNMAPPED,runtime/src/plugins/recommendations/mod.rs (module doc names the package),runtime,desktop,4,@deepseek-ai/dsh-plugin-recommendations,2,1
+extensions/tool-cordis,72,UNOWNED,,runtime,outside,2,@deepseek-ai/dsh-tool-cordis,0,0
+extensions/ui-cordis,2786,PORTED-UNMAPPED,app/src/ported/packages/extensions/ui-cordis (JS/Svelte mirror),client,desktop,19,@deepseek-ai/dsh-client-ui-cordis,0,0
+feedback/command-feedback,197,PORTED-UNMAPPED,runtime/src/plugins/interim/feedback.rs (module doc names the package),runtime,desktop,2,@deepseek-ai/dsh-command-feedback,4,2
+feedback/message-feedback,490,PORTED-UNMAPPED,app/src/message-feedback (name match),runtime,desktop,2,@deepseek-ai/dsh-message-feedback,2,1
+fs/fs,685,PORTED-UNMAPPED,runtime/src/plugins/fs/service.rs,runtime,desktop,3,@deepseek-ai/dsh-fs,22,8
+fs/fs-local,1424,PORTED-MAPPED,tools/adapter-map.json (2 rows: runtimex2),runtime,desktop,3,@deepseek-ai/dsh-fs-local,1,1
+fs/fs-observation-policy,170,PORTED-MAPPED,"tools/adapter-map.json (3 rows: testx1,runtimex2)",runtime,desktop,2,@deepseek-ai/dsh-fs-observation-policy,0,0
+fs/fs-patch,350,PORTED-MAPPED,"tools/adapter-map.json (6 rows: supportx1,runtimex3,testx2)",runtime,desktop,4,@deepseek-ai/dsh-fs-patch,4,3
+fs/fs-sandbox,278,PORTED-UNMAPPED,runtime/src/plugins/fs/fs_sandbox.rs,runtime,desktop,2,@deepseek-ai/dsh-fs-sandbox,0,0
+fs/tool-fs,2462,PORTED-MAPPED,"tools/adapter-map.json (13 rows: runtimex12,testx1)",runtime,desktop,21,@deepseek-ai/dsh-tool-fs,0,0
+fs/tool-fs-search,1543,PORTED-UNMAPPED,runtime/src/plugins/fs/search.rs,runtime,desktop,7,@deepseek-ai/dsh-tool-fs-search,0,0
+fs/tool-str-replace-editor,537,PORTED-UNMAPPED,runtime/src/plugins/fs/str_replace.rs,runtime,outside,1,@deepseek-ai/dsh-tool-str-replace-editor,0,0
+goal/command-goal,200,PORTED-UNMAPPED,runtime/src/plugins/agentflow/command_goal.rs,runtime,desktop,1,@deepseek-ai/dsh-command-goal,1,0
+goal/goal,1309,PORTED-UNMAPPED,runtime/src/plugins/agentflow/goal.rs (+1 files),runtime,desktop,6,@deepseek-ai/dsh-goal,7,2
+goal/goal-round-driver,510,PORTED-UNMAPPED,runtime/src/plugins/agentflow/goal_round_driver.rs,runtime,desktop,2,@deepseek-ai/dsh-goal-round-driver,0,0
+goal/tool-goal,483,PORTED-UNMAPPED,runtime/src/plugins/agentflow/tool_goal.rs,runtime,desktop,3,@deepseek-ai/dsh-tool-goal,0,0
+guard/repeat-tool-reminder,245,PORTED-UNMAPPED,runtime/src/plugins/agentflow/repeat_tool_reminder.rs,runtime,desktop,1,@deepseek-ai/dsh-repeat-tool-reminder,0,0
+guard/timeout-policy,81,IN-PROGRESS,integrator/briefs/spine-asks.md,runtime,desktop,1,@deepseek-ai/dsh-tool-call-timeout-policy,0,0
+host/authentication-desktop,42,UNOWNED,only a referenceInput of the proposed apps/desktop/src/main.ts row,runtime,desktop,1,@deepseek-ai/dsh-host-authentication-desktop,0,0
+host/authentication-token,629,UNOWNED,,runtime,desktop,3,@deepseek-ai/dsh-host-authentication-token,0,0
+host/directory-picker,154,PORTED-UNMAPPED,runtime/src/directory_picker.rs (name match),runtime,desktop,2,@deepseek-ai/dsh-host-directory-picker,2,2
+host/directory-picker-auto,217,PORTED-MAPPED,tools/adapter-map.json (3 rows: runtimex3),runtime,desktop,3,@deepseek-ai/dsh-host-directory-picker-auto,0,0
+host/directory-picker-browse,324,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,outside,1,@deepseek-ai/dsh-host-directory-picker-browse,1,0
+host/directory-picker-native,781,UNOWNED,,runtime,outside,7,@deepseek-ai/dsh-host-directory-picker-native,1,0
+host/frontend-static,153,UNOWNED,,runtime,desktop,1,@deepseek-ai/dsh-host-frontend-static,1,0
+host/open-in-app,1663,PORTED-UNMAPPED,app/src/client-modules/packages/host/open-in-app (JS/TS mirror only; no Rust port found),runtime,desktop,6,@deepseek-ai/dsh-host-open-in-app,1,1
+host/plugin-inventory,198,PORTED-UNMAPPED,runtime/src/plugins/plugin_inventory/mod.rs,runtime,desktop,2,@deepseek-ai/dsh-host-plugin-inventory,3,2
+host/product-telemetry-otel,121,UNOWNED,,runtime,desktop,1,@deepseek-ai/dsh-host-product-telemetry-otel,1,0
+host/webserver,991,PORTED-MAPPED,tools/adapter-map.json (2 rows: runtimex2),runtime,desktop,2,@deepseek-ai/dsh-host-webserver,17,2
+identity/anonymous-user-id,100,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,1,@deepseek-ai/dsh-anonymous-user-id,2,2
+interaction/action-cards,638,PORTED-UNMAPPED,runtime/src/plugins/action_cards/fence.rs (+3 files),runtime,desktop,4,@deepseek-ai/dsh-action-cards,5,3
+interaction/commands,734,PORTED-UNMAPPED,app/src/commands/directory.js (+4 files); also app/src/client-modules/packages/interaction/commands,runtime,desktop,4,@deepseek-ai/dsh-commands,20,3
+interaction/permission-presets,641,PORTED-UNMAPPED,runtime/src/plugins/permissions/permission_presets.rs,runtime,desktop,3,@deepseek-ai/dsh-permission-presets,7,2
+interaction/tool-ask-user,332,UNOWNED,,runtime,outside,2,@deepseek-ai/dsh-tool-ask-user,0,0
+interaction/user-approval,430,PORTED-UNMAPPED,runtime/src/plugins/permissions/user_approval.rs,runtime,desktop,2,@deepseek-ai/dsh-user-approval,11,1
+interaction/user-questions,985,IN-PROGRESS,core-permissions/runtime/src/plugins/permissions/user_questions/mod.rs (check-area port); integrator/briefs/permissions-report.md,runtime,desktop,4,@deepseek-ai/dsh-user-questions,9,5
+jobs/jobs,722,PORTED-UNMAPPED,app/src/jobs (name match),runtime,desktop,6,@deepseek-ai/dsh-jobs,8,1
+jobs/jobs-local,1055,PORTED-MAPPED,tools/adapter-map.json (4 rows: runtimex4),runtime,desktop,4,@deepseek-ai/dsh-jobs-local,0,0
+jobs/tool-jobs,699,PORTED-UNMAPPED,runtime/src/plugins/shell/tool_jobs.rs,runtime,desktop,2,@deepseek-ai/dsh-tool-jobs,0,0
+llm/deepseek-llm-api-extensions,308,PORTED-UNMAPPED,runtime/src/plugins/core.rs (registry register/registerHeader ported; module doc names the package),runtime,desktop,2,@deepseek-ai/dsh-deepseek-llm-api-extensions,3,0
+llm/llm,4273,PORTED-MAPPED,tools/adapter-map.json (8 rows: runtimex8),runtime,desktop,13,@deepseek-ai/dsh-llm,98,69
+llm/llm-deepseek,3861,PORTED-MAPPED,tools/adapter-map.json (12 rows: runtimex12),runtime,desktop,29,@deepseek-ai/dsh-llm-deepseek,1,1
+llm/llm-deepseek-account,272,UNOWNED,only a referenceInput of the proposed apps/desktop/src/main.ts row,runtime,desktop,3,@deepseek-ai/dsh-llm-deepseek-account,0,0
+llm/llm-deepseek-api-key,198,PORTED-MAPPED,tools/adapter-map.json (2 rows: runtimex2),runtime,desktop,2,@deepseek-ai/dsh-llm-deepseek-api-key,1,1
+llm/llm-pi-ai,5052,UNOWNED,only a referenceInput of the proposed apps/desktop/src/main.ts row; generated fragments only: runtime/src/error_classes/port_catalog_ba6163cbeab7.rs,runtime,desktop,19,@deepseek-ai/dsh-llm-pi-ai,0,0
+llm/llm-retry,319,PORTED-MAPPED,tools/adapter-map.json (2 rows: runtimex2),runtime,desktop,3,@deepseek-ai/dsh-llm-retry,3,0
+llm/plugin-package-inventory-deepseek,233,UNOWNED,,runtime,desktop,2,@deepseek-ai/dsh-plugin-package-inventory-deepseek,0,0
+llm/token-meter,1627,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,12,@deepseek-ai/dsh-token-meter,8,2
+lsp/lsp,320,UNOWNED,generated fragments only: runtime/src/error_classes/port_index_e76e2b0a0eaf.rs,runtime,outside,3,@deepseek-ai/dsh-lsp,0,0
+lsp/lsp-stdio,1757,UNOWNED,,runtime,outside,8,@deepseek-ai/dsh-lsp-stdio,0,0
+lsp/tool-lsp,439,UNOWNED,,runtime,outside,2,@deepseek-ai/dsh-tool-lsp,0,0
+mcp/mcp-account,559,PORTED-UNMAPPED,runtime/src/plugins/mcp/account.rs,runtime,desktop,4,@deepseek-ai/dsh-mcp-account,1,0
+mcp/mcp-client,3630,PORTED-UNMAPPED,runtime/src/plugins/mcp/client/config.rs (+2 files),runtime,desktop,19,@deepseek-ai/dsh-mcp-client,6,5
+mcp/mcp-manager,854,PORTED-UNMAPPED,runtime/src/plugins/mcp/manager.rs,runtime,desktop,4,@deepseek-ai/dsh-mcp-manager,4,2
+mcp/mcp-resources,224,PORTED-UNMAPPED,runtime/src/plugins/mcp/resources.rs,runtime,desktop,3,@deepseek-ai/dsh-mcp-resources,1,0
+plan/plan-mode,617,PORTED-UNMAPPED,runtime/src/plugins/agentflow/plan_mode.rs,runtime,desktop,4,@deepseek-ai/dsh-plan-mode,3,0
+preset/agent-preset,30,PORTED-UNMAPPED,runtime/src/plugins/skill/tests.rs (resource package: its skills/ dir is read from PACKAGED_ROOT),runtime,outside,1,@deepseek-ai/dsh-agent-preset,0,0
+preset/agent-preset-registry,1096,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,8,@deepseek-ai/dsh-agent-preset-registry,13,2
+preset/persona,67,UNOWNED,,runtime,outside,1,@deepseek-ai/dsh-persona,0,0
+ptc-runtime/ptc-runtime,391,UNOWNED,generated fragments only: runtime/src/error_classes/port_index_289f2c51b6fd.rs,runtime,desktop,4,@deepseek-ai/dsh-ptc-runtime,1,0
+ptc-runtime/ptc-runtime-node,4129,UNOWNED,,runtime,desktop,31,@deepseek-ai/dsh-ptc-runtime-node,1,1
+sandbox/sandbox,760,PORTED-UNMAPPED,runtime/src/plugins/permissions/sandbox.rs,runtime,desktop,5,@deepseek-ai/dsh-sandbox,20,10
+sandbox/sandbox-local,686,IN-PROGRESS,core-permissions/runtime/src/plugins/permissions/sandbox_local/mod.rs (check-area port); integrator/briefs/permissions-report.md,runtime,desktop,2,@deepseek-ai/dsh-sandbox-local,0,0
+sandbox/sandbox-policy,336,PORTED-UNMAPPED,runtime/src/plugins/permissions/sandbox_policy.rs,runtime,desktop,2,@deepseek-ai/dsh-sandbox-policy,21,1
+sandbox/sandbox-windows-acl,2194,IN-PROGRESS,core-permissions/runtime/src/plugins/permissions/windows_acl/abi.rs (check-area port); integrator/briefs/permissions-report.md,runtime,desktop,11,@deepseek-ai/dsh-sandbox-windows-acl,1,1
+schedule/schedule,3791,PORTED-MAPPED,tools/adapter-map.json (7 rows: runtimex7),runtime,desktop,12,@deepseek-ai/dsh-schedule,4,1
+schedule/tool-schedule,492,UNOWNED,"client-ui-sweep: host-only, not needed for UI; no runtime owner",runtime,outside,1,@deepseek-ai/dsh-tool-schedule,0,0
+sdk/client,1446,UNOWNED,"subagent handoff: ""No Rust sdk-client exists"" (blocks subagent-dsh-sdk); no owner; generated fragments only: runtime/src/error_classes/port_client_dcf93315b355.rs",runtime,outside,6,@deepseek-ai/dsh-sdk-client,1,1
+sdk/protocol,577,PORTED-UNMAPPED,runtime/src/sdk_cli/server.rs (+1 files),runtime,outside,3,@deepseek-ai/dsh-sdk-protocol,2,2
+sdk/server,1299,PORTED-UNMAPPED,runtime/src/sdk_cli/server.rs (+2 files),runtime,outside,7,@deepseek-ai/dsh-sdk-jsonrpc-server,0,0
+session-query/session-log-export,2015,PORTED-UNMAPPED,app/src/ported/packages/session-query/session-log-export (JS/TS mirror only; no Rust port found),runtime,desktop,10,@deepseek-ai/dsh-session-log-export,1,0
+session-query/session-query,2285,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,13,@deepseek-ai/dsh-session-query,8,2
+session-query/session-query-sqlite,1782,UNOWNED,,runtime,desktop,3,@deepseek-ai/dsh-session-query-sqlite,0,0
+session-query/tool-session-list,223,UNOWNED,,runtime,outside,2,@deepseek-ai/dsh-tool-session-list,0,0
+session/message-quotes,230,PORTED-UNMAPPED,app/src/ported/packages/session/message-quotes (JS/TS mirror only; no Rust port found),runtime,desktop,9,@deepseek-ai/dsh-message-quotes,0,0
+session/session-checkpoint-policy,83,UNOWNED,,runtime,desktop,1,@deepseek-ai/dsh-session-checkpoint-policy,0,0
+session/session-format,945,PORTED-MAPPED,tools/adapter-map.json (4 rows: runtimex4),runtime,desktop,8,@deepseek-ai/dsh-session-format,9,9
+session/session-format-catalog,150,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,6,@deepseek-ai/dsh-session-format-catalog,4,4
+session/session-format-v0-to-v1,2879,PORTED-MAPPED,tools/adapter-map.json (3 rows: runtimex3),runtime,desktop,10,@deepseek-ai/dsh-session-format-v0-to-v1,3,3
+session/session-format-v1-to-v2,1256,PORTED-MAPPED,tools/adapter-map.json (3 rows: runtimex3),runtime,desktop,6,@deepseek-ai/dsh-session-format-v1-to-v2,2,2
+session/session-format-v2-to-v3,815,PORTED-MAPPED,tools/adapter-map.json (4 rows: runtimex4),runtime,desktop,6,@deepseek-ai/dsh-session-format-v2-to-v3,2,2
+session/session-format-v3-to-v4,1717,PORTED-MAPPED,tools/adapter-map.json (15 rows: runtimex15),runtime,desktop,17,@deepseek-ai/dsh-session-format-v3-to-v4,4,4
+session/session-log-deepseek,417,PORTED-UNMAPPED,runtime/src/plugins/session/session_log_deepseek.rs,runtime,desktop,2,@deepseek-ai/dsh-session-log-deepseek,0,0
+session/session-persistence,659,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,5,@deepseek-ai/dsh-session-persistence,14,5
+session/session-persistence-jsonl,5218,PORTED-MAPPED,tools/adapter-map.json (8 rows: runtimex8),runtime,desktop,13,@deepseek-ai/dsh-session-persistence-jsonl,1,1
+session/session-persistence-sqlite,3788,PORTED-MAPPED,tools/adapter-map.json (18 rows: runtimex18),runtime,outside,21,@deepseek-ai/dsh-session-persistence-sqlite,0,0
+session/session-projection,1031,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,2,@deepseek-ai/dsh-session-projection,31,0
+session/session-projection-cache,579,PORTED-MAPPED,tools/adapter-map.json (2 rows: runtimex2),runtime,desktop,2,@deepseek-ai/dsh-session-projection-cache,7,0
+session/session-stats,299,UNOWNED,,runtime,desktop,4,@deepseek-ai/dsh-session-stats,2,0
+session/session-telemetry,479,UNOWNED,,runtime,desktop,2,@deepseek-ai/dsh-session-telemetry,0,0
+session/session-telemetry-otel,661,UNOWNED,generated fragments only: runtime/src/import_modules/port_index_7008b81354f5.rs,runtime,desktop,3,@deepseek-ai/dsh-session-telemetry-otel,0,0
+session/session-title,1025,PORTED-MAPPED,tools/adapter-map.json (2 rows: runtimex2),runtime,desktop,4,@deepseek-ai/dsh-session-title,8,4
+session/session-title-first-prompt-llm,166,UNOWNED,leaf handoff: skipped (no SDK profile composes it),runtime,desktop,1,@deepseek-ai/dsh-session-title-first-prompt-llm,0,0
+session/session-title-llm,291,UNOWNED,leaf handoff: skipped (sdk-app disables it),runtime,desktop,1,@deepseek-ai/dsh-session-title-llm,1,1
+session/session-turn-outline,229,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,4,@deepseek-ai/dsh-session-turn-outline,1,0
+session/tool-session-control,130,UNOWNED,generated fragments only: runtime/src/error_classes/port_index_016eb8766d3a.rs,runtime,desktop,1,@deepseek-ai/dsh-tool-session-control,0,0
+session/working-directory,319,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,3,@deepseek-ai/dsh-working-directory,29,0
+settings/settings,704,PORTED-MAPPED,tools/adapter-map.json (3 rows: runtimex3),runtime,desktop,4,@deepseek-ai/dsh-settings,22,0
+shared-texture/shared-texture,176,PORTED-UNMAPPED,app/src/client-modules/packages/shared-texture/shared-texture (JS/TS mirror only; no Rust port found),runtime,desktop,3,@deepseek-ai/dsh-shared-texture,1,0
+shell/bash-local,404,PORTED-UNMAPPED,runtime/src/plugins/shell/bash_local.rs,runtime,desktop,1,@deepseek-ai/dsh-bash-local,1,1
+shell/bash-sandbox,206,PORTED-UNMAPPED,runtime/src/plugins/shell/sandbox_exec.rs (+1 files),runtime,desktop,2,@deepseek-ai/dsh-bash-sandbox,0,0
+shell/pwsh-local,528,PORTED-UNMAPPED,runtime/src/plugins/shell/pwsh_local.rs,runtime,desktop,2,@deepseek-ai/dsh-pwsh-local,2,2
+shell/pwsh-sandbox,320,PORTED-UNMAPPED,runtime/src/plugins/shell/sandbox_exec.rs,runtime,desktop,2,@deepseek-ai/dsh-pwsh-sandbox,0,0
+shell/shell,377,PORTED-UNMAPPED,runtime/src/plugins/shell/shell.rs,runtime,desktop,3,@deepseek-ai/dsh-shell,11,5
+shell/shell-env,255,PORTED-UNMAPPED,runtime/src/plugins/shell/shell_env.rs,runtime,desktop,2,@deepseek-ai/dsh-shell-env,3,0
+shell/tool-bash,872,PORTED-UNMAPPED,runtime/src/plugins/shell/tool_bash.rs (+1 files),runtime,desktop,3,@deepseek-ai/dsh-tool-bash,0,0
+shell/tool-bash-persistent,488,IN-PROGRESS,integrator/handoff/expC.md,runtime,outside,1,@deepseek-ai/dsh-tool-bash-persistent,0,0
+shell/tool-pwsh,946,PORTED-UNMAPPED,runtime/src/plugins/shell/tool_bash.rs,runtime,desktop,3,@deepseek-ai/dsh-tool-pwsh,0,0
+shell/tool-pwsh-persistent,500,IN-PROGRESS,integrator/handoff/shell.md,runtime,outside,1,@deepseek-ai/dsh-tool-pwsh-persistent,0,0
+skill/skill,902,PORTED-UNMAPPED,runtime/src/plugin_host/registries/skills.rs (+1 files),runtime,desktop,2,@deepseek-ai/dsh-skill,9,8
+skill/skill-filesystem,1064,PORTED-UNMAPPED,runtime/src/plugins/skill/filesystem.rs,runtime,desktop,1,@deepseek-ai/dsh-skill-filesystem,0,0
+skill/skill-office,139,IN-PROGRESS,integrator/briefs/core-context.md,runtime,desktop,1,@deepseek-ai/dsh-skill-office,0,0
+skill/tool-skill,453,PORTED-UNMAPPED,runtime/src/plugins/skill/tool.rs,runtime,desktop,1,@deepseek-ai/dsh-tool-skill,0,0
+skill/tool-workspace-dependencies,388,IN-PROGRESS,integrator/briefs/core-context.md,runtime,desktop,2,@deepseek-ai/dsh-tool-workspace-dependencies,0,0
+spill/spill,138,PORTED-UNMAPPED,runtime/src/plugins/spill (name match),runtime,desktop,2,@deepseek-ai/dsh-spill,4,1
+spill/spill-local,727,PORTED-UNMAPPED,runtime/src/leaf_modules/spill_store.rs (+2 files),runtime,desktop,3,@deepseek-ai/dsh-spill-local,0,0
+spill/spill-policy,346,PORTED-UNMAPPED,runtime/src/leaf_modules/spill_notice.rs (+2 files); also app/src/client-modules/packages/spill/spill-policy,runtime,desktop,4,@deepseek-ai/dsh-spill-policy,1,1
+ssh/fs-ssh,136,UNOWNED,,runtime,outside,1,@deepseek-ai/dsh-fs-ssh,0,0
+ssh/sandbox-ssh,33,UNOWNED,,runtime,outside,1,@deepseek-ai/dsh-sandbox-ssh,0,0
+ssh/ssh,1527,UNOWNED,,runtime,outside,7,@deepseek-ai/dsh-ssh,0,0
+ssh/ssh-helper-runtime,39,UNOWNED,,runtime,outside,1,@deepseek-ai/dsh-ssh-helper-runtime,0,0
+ssh/subprocess-ssh,345,UNOWNED,,runtime,outside,1,@deepseek-ai/dsh-subprocess-ssh,0,0
+storage/storage,364,PORTED-MAPPED,tools/adapter-map.json (2 rows: runtimex2),runtime,desktop,4,@deepseek-ai/dsh-storage,3,3
+storage/storage-domain,910,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,5,@deepseek-ai/dsh-storage-domain,8,7
+storage/storage-json,844,PORTED-MAPPED,tools/adapter-map.json (2 rows: runtimex2),runtime,desktop,5,@deepseek-ai/dsh-storage-json,0,0
+storage/storage-sqlite,516,PORTED-MAPPED,tools/adapter-map.json (3 rows: runtimex3),runtime,outside,3,@deepseek-ai/dsh-storage-sqlite,0,0
+subagent/subagent,5539,PORTED-UNMAPPED,runtime/src/plugins/subagent/activation.rs (+20 files),runtime,desktop,23,@deepseek-ai/dsh-subagent,25,10
+subagent/subagent-acp,747,IN-PROGRESS,integrator/briefs/core-subagent.md,runtime,outside,2,@deepseek-ai/dsh-subagent-acp,0,0
+subagent/subagent-claude-code,893,IN-PROGRESS,integrator/briefs/core-subagent.md,runtime,outside,3,@deepseek-ai/dsh-subagent-claude-code,1,0
+subagent/subagent-codex,1277,IN-PROGRESS,integrator/briefs/core-subagent.md,runtime,outside,3,@deepseek-ai/dsh-subagent-codex,1,0
+subagent/subagent-dsh-sdk,561,IN-PROGRESS,integrator/briefs/core-subagent.md,runtime,outside,2,@deepseek-ai/dsh-subagent-dsh-sdk,0,0
+subagent/subagent-fork-in-process,83,PORTED-UNMAPPED,runtime/src/plugins/subagent/providers.rs (module doc names the package),runtime,desktop,1,@deepseek-ai/dsh-subagent-fork-in-process,0,0
+subagent/subagent-spawn-in-process,59,PORTED-UNMAPPED,runtime/src/plugins/subagent/providers.rs (module doc names the package),runtime,desktop,1,@deepseek-ai/dsh-subagent-spawn-in-process,0,0
+subagent/tool-subagent,910,PORTED-UNMAPPED,runtime/src/plugins/subagent/tool_list_models.rs (+2 files),runtime,desktop,6,@deepseek-ai/dsh-tool-subagent,0,0
+subagent/tool-subagent-control,388,PORTED-UNMAPPED,runtime/src/plugins/subagent/tool_control.rs,runtime,desktop,3,@deepseek-ai/dsh-tool-subagent-control,0,0
+subprocess/subprocess,576,PORTED-UNMAPPED,runtime/src/plugins/shell/subprocess.rs (+1 files),runtime,desktop,4,@deepseek-ai/dsh-subprocess,34,16
+subprocess/subprocess-local,5139,PORTED-UNMAPPED,runtime/src/plugins/shell/collector.rs (+2 files),runtime,desktop,17,@deepseek-ai/dsh-subprocess-local,0,0
+subprocess/win32-process,1195,IN-PROGRESS,core-permissions/runtime/src/plugins/permissions/windows_acl/abi.rs (check-area port),runtime,desktop,7,@deepseek-ai/dsh-win32-process,2,2
+team/agent-team,1115,UNOWNED,only the UI half (ui-agent-team -> app/src/agent-team) is ported; runtime package has gateway stubs only; generated fragments only: runtime/src/error_classes/port_error_5fb6d512c566.rs,runtime,desktop,10,@deepseek-ai/dsh-agent-team,3,1
+team/tool-agent-team,258,UNOWNED,,runtime,desktop,1,@deepseek-ai/dsh-tool-agent-team,0,0
+telemetry/otel,553,UNOWNED,,runtime,desktop,6,@deepseek-ai/dsh-otel,0,0
+terminal/terminal,694,PORTED-UNMAPPED,runtime/src/experimental/tool_terminal/mod.rs (+2 files),runtime,outside,3,@deepseek-ai/dsh-terminal,5,3
+terminal/terminal-bash,1369,PORTED-MAPPED,tools/adapter-map.json (2 rows: runtimex2),runtime,outside,4,@deepseek-ai/dsh-terminal-bash,0,0
+test-support/agent-loop-testkit,211,NOT-NEEDED,test-support group (test fixtures/mocks),runtime,outside,4,@deepseek-ai/dsh-agent-loop-testkit,0,0
+test-support/client-runtime,3303,PORTED-MAPPED,tools/adapter-map.json (1 rows: testx1),runtime,outside,22,@deepseek-ai/dsh-client-test-runtime,0,0
+test-support/llm-mock-server,1018,NOT-NEEDED,test-support group (test fixtures/mocks),runtime,outside,3,@deepseek-ai/dsh-llm-mock-server,0,0
+test-support/llm-replay,1212,PORTED-UNMAPPED,runtime/src/plugins/llm_replay.rs,runtime,outside,1,@deepseek-ai/dsh-llm-replay,0,0
+test-support/loader-smoke,377,NOT-NEEDED,test-support group (test fixtures/mocks),runtime,outside,2,@deepseek-ai/dsh-loader-smoke,0,0
+test-support/remote-mock,929,NOT-NEEDED,test-support group (test fixtures/mocks),runtime,outside,5,@deepseek-ai/dsh-remote-mock,1,1
+test-support/session-snapshot,4825,NOT-NEEDED,test-support group (test fixtures/mocks),runtime,outside,9,@deepseek-ai/dsh-session-snapshot,0,0
+test-support/tool-testkit,141,NOT-NEEDED,test-support group (test fixtures/mocks),runtime,outside,1,@deepseek-ai/dsh-tool-testkit,0,0
+todo/tool-todo,493,PORTED-UNMAPPED,runtime/src/plugins/agentflow/tests.rs (+1 files),runtime,desktop,4,@deepseek-ai/dsh-tool-todo,2,0
+typert/generator,7602,NOT-NEEDED,build-time code generator (TypeScript analyzer/artifact generator),runtime,outside,12,@deepseek-ai/dsh-typert-generator,0,0
+typert/loader,507,UNOWNED,,runtime,desktop,1,@deepseek-ai/dsh-typert-loader,0,0
+typert/protocol,1805,PORTED-MAPPED,tools/adapter-map.json (6 rows: runtimex6),runtime,desktop,8,@deepseek-ai/dsh-typert-protocol,67,52
+typert/registry,977,PORTED-MAPPED,"tools/adapter-map.json (4 rows: uix1,runtimex2,testx1)",runtime,desktop,4,@deepseek-ai/dsh-typert-registry,2,0
+util/atomic-write,293,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,1,@deepseek-ai/dsh-atomic-write,8,8
+util/brand,39,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,1,@deepseek-ai/dsh-brand,106,73
+util/chunked-list,58,UNOWNED,,runtime,desktop,1,@deepseek-ai/dsh-chunked-list,1,1
+util/code-language,233,PORTED-MAPPED,"tools/adapter-map.json (2 rows: testx1,runtimex1)",runtime,desktop,1,@deepseek-ai/dsh-util-code-language,2,2
+util/crypto,41,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,1,@deepseek-ai/dsh-util-crypto,17,17
+util/deque,95,PORTED-MAPPED,tools/adapter-map.json (1 rows: uix1),runtime,desktop,1,@deepseek-ai/dsh-deque,8,8
+util/error,22,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,1,@deepseek-ai/dsh-error,31,31
+util/file-drag,76,PORTED-MAPPED,"tools/adapter-map.json (2 rows: runtimex1,testx1)",runtime,desktop,1,@deepseek-ai/dsh-util-file-drag,4,3
+util/home-paths,238,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,1,@deepseek-ai/dsh-home-paths,11,11
+util/http-proxy,737,PORTED-UNMAPPED,runtime/src/plugins/mcp/wire/proxy.rs (module doc names the package) (partial: proxy policy only; sdk-server handoff calls it dev-only),runtime,desktop,3,@deepseek-ai/dsh-http-proxy,2,2
+util/launch-environment,137,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,1,@deepseek-ai/dsh-launch-environment,11,9
+util/lazy-require,24,UNOWNED,,runtime,desktop,1,@deepseek-ai/dsh-lazy-require,6,6
+util/native-command,1052,PORTED-MAPPED,tools/adapter-map.json (2 rows: runtimex2),runtime,desktop,9,@deepseek-ai/dsh-native-command,7,7
+util/official-bundles,308,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,4,@deepseek-ai/dsh-official-bundles,6,6
+util/output-retention,460,PORTED-UNMAPPED,runtime/src/leaf_modules/output_retention.rs; also app/src/client-modules/packages/util/output-retention,runtime,desktop,1,@deepseek-ai/dsh-output-retention,11,11
+util/package-manifest,185,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,outside,3,@deepseek-ai/dsh-package-manifest,19,0
+util/plugin-detail,485,PORTED-UNMAPPED,runtime/src/leaf_modules/plugin_detail_document.rs (+1 files),runtime,desktop,5,@deepseek-ai/dsh-plugin-detail,1,1
+util/plugin-market-index,535,PORTED-UNMAPPED,app/src/client-modules/packages/util/plugin-market-index (JS/TS mirror only; no Rust port found),runtime,outside,3,@deepseek-ai/dsh-plugin-market-index,1,1
+util/ripgrep,109,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,1,@deepseek-ai/dsh-util-ripgrep,2,2
+util/text-search,301,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,1,@deepseek-ai/dsh-util-text-search,10,10
+util/time,1708,PORTED-MAPPED,"tools/adapter-map.json (6 rows: runtimex3,uix3)",runtime,desktop,6,@deepseek-ai/dsh-util-time,7,7
+util/timeout,212,PORTED-UNMAPPED,runtime/src/experimental/forge/poller.rs (module doc names the package) (partial: deadline() semantics inlined),runtime,desktop,1,@deepseek-ai/dsh-timeout,32,32
+util/values,975,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,2,@deepseek-ai/dsh-util-values,82,67
+util/workspace-path,232,PORTED-MAPPED,tools/adapter-map.json (1 rows: runtimex1),runtime,desktop,2,@deepseek-ai/dsh-util-workspace-path,17,17
+web/tool-web,1151,PORTED-UNMAPPED,runtime/src/plugins/web/tool_web/mod.rs (+1 files),runtime,desktop,6,@deepseek-ai/dsh-tool-web,1,1
+web/web,545,PORTED-UNMAPPED,runtime/src/plugins/web/runtime.rs (+1 files),runtime,desktop,2,@deepseek-ai/dsh-web,7,4
+web/web-deepseek-api,943,IN-PROGRESS,integrator/handoff/sdk-server.md,runtime,desktop,4,@deepseek-ai/dsh-web-deepseek-api,0,0
+web/web-fetch-http,601,PORTED-UNMAPPED,runtime/src/plugins/web/fetch_http.rs (+1 files),runtime,desktop,4,@deepseek-ai/dsh-web-fetch-http,0,0
+web/web-search-deepseek,740,IN-PROGRESS,integrator/handoff/sdk-server.md,runtime,desktop,3,@deepseek-ai/dsh-web-search-deepseek,0,0
+workflow/tool-workflow,621,UNOWNED,,runtime,desktop,3,@deepseek-ai/dsh-tool-workflow,1,0
+workflow/workflow,397,UNOWNED,,runtime,desktop,3,@deepseek-ai/dsh-workflow,2,0
+workflow/workflow-ptc,1355,UNOWNED,generated fragments only: runtime/src/error_classes/port_realm_647421d87f67.rs,runtime,desktop,9,@deepseek-ai/dsh-workflow-ptc,0,0
+workspace/workspace,1475,PORTED-MAPPED,tools/adapter-map.json (4 rows: runtimex4),runtime,desktop,5,@deepseek-ai/dsh-workspace,11,1

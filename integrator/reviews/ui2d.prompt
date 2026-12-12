@@ -1,0 +1,18 @@
+Review (read-only) of experimental UI worker 2's core slot registrations in /Volumes/Backup/dsh-rust-port, a Svelte 5.60.2 port of React client packages. Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/client/{ui-session, ui-conversation, ui-chat, ui-workspace, ui-approval} (pinned 841f76d). Previous review: /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/ui2c.out.
+New code to review:
+- app/src/session-scope/{index.js, session-provider.js, host.js}, a port of ui-session index.ts:633 (UiSession, apply, installScope).
+- app/src/composer/ (plugin.js, ConversationContent.svelte, ComposerBar, ConversationSession, HeroShell, WorkspaceChip, OpenedSession, plus edits to SessionComposer, QueueDock, WorkspaceSessions). These cover conversation.content (apply.ts:347-397), conversation.session, conversation.composer.bar, and QueueDock as input.dock 'queue' with order 20.
+- app/src/transcript-reasoning/ (plugin.js, ReasoningContent, DefaultReasoningBody, ReasoningRow, TurnTail), plus the SessionTranscript edits.
+- app/src/workspace-picker/ (WorkspacePickFlow, WorkspacePickerFactory, plugin.js, root hook `workspaces`), plus the WorkspacePicker.svelte changes.
+- app/src/approval/, moved from experimental/cua/approval-card, with plugin.js and ApprovalPanel.
+- Tests under tools/ui-test/experimental: session-scope, ui2-core-*, workspace-picker, approval, chat-import-picker-registration.
+The worker's notes: the desktop path has no `sessions` service, so OpenedSession builds an explicit binding. Registration happens at apply time, not under slots.inject('main'). Stubbed: the conversation store, composerBlock, moveDraft (text only), DraftEditor, ContextMeter, Toast, openView/ledger, pendingSubmissions. Not ported: ChatFlow, TurnUsagePanel, message.images. 7 ApprovalWarning timing cases are not replayed.
+Baseline: /Volumes/Backup/dsh-rust-port-checks/ui2-core/{baseline,after,after2}.log and compare*.txt. 3 transcript tests timed out under full-suite load in run 1.
+Assess:
+(1) The fidelity of each slot registration: ids, order, props passed, and lifecycle/dispose vs the original.
+(2) Whether the apply-time registration (vs slots.inject('main')) changes observable behaviour.
+(3) Whether today's product UI changed in any visible way not justified by the original (the WorkspacePicker changes, SessionTranscript reasoning rendering, QueueDock API).
+(4) Whether the stubs silently drop behaviour the user relies on today.
+(5) Whether the transcript timeouts are a performance regression: compare render cost before and after.
+(6) Test strength.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not run the full UI suite.

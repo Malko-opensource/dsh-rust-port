@@ -1,0 +1,316 @@
+{
+  "revision": "841f76d3c51966375ebed9b25512ebce4ac02079",
+  "byScope": {
+    "outside": {
+      "required": 2205,
+      "retained": 539,
+      "generated": 114,
+      "integratedOrReplaced": 26,
+      "pending": 1526
+    },
+    "desktop": {
+      "required": 4992,
+      "retained": 2196,
+      "generated": 393,
+      "integratedOrReplaced": 250,
+      "pending": 2153
+    },
+    "experimental": {
+      "required": 1953,
+      "retained": 706,
+      "generated": 189,
+      "integratedOrReplaced": 4,
+      "pending": 1054
+    }
+  },
+  "ready": false,
+  "pendingEntrypoints": [
+    "apps/desktop/src/main.ts",
+    "packages/boot/app-boot/src/index.ts"
+  ],
+  "required": 9150,
+  "filesCovered": 4417,
+  "coverage": {
+    "retainedResources": 2857,
+    "retainedClientAndStyles": 584,
+    "convertedOrIntegrated": 976
+  },
+  "completedCode": {
+    "generated": 696,
+    "integratedOrReplaced": 280
+  },
+  "generatedBindings": {
+    "linkedBrowserValues": {
+      "files": 142,
+      "runtime": 89,
+      "whole": 138
+    },
+    "packagedClientDiscovery": {
+      "available": 8,
+      "nativeProfile": 4
+    },
+    "errorModuleFacades": 22,
+    "supplementalUiComponents": 5,
+    "projectionFacades": 2,
+    "nativeModuleImports": {
+      "candidates": 1539,
+      "knownImports": 792,
+      "modules": 260,
+      "whole": 3,
+      "publicValues": 573,
+      "reexportedValues": 239,
+      "importedBindings": 405,
+      "typedExports": 1062,
+      "importSites": 898,
+      "generatedBodies": 21
+    },
+    "configuredHostEntries": 5,
+    "nodeCoreModules": {
+      "files": 11,
+      "functions": 10
+    },
+    "byteGuards": {
+      "candidates": 2,
+      "whole": 2,
+      "functions": 2,
+      "calls": 4
+    },
+    "latestObservers": {
+      "classes": 2,
+      "methods": 10,
+      "constructionSites": 2,
+      "complete": 0
+    },
+    "errnoPredicates": {
+      "files": 67,
+      "sites": 100,
+      "functions": 19,
+      "systemSites": 72,
+      "complete": 0
+    },
+    "hostFunctionBodies": {
+      "candidates": 2050,
+      "skippedOwners": 120,
+      "modules": 64,
+      "whole": 0,
+      "functions": 67
+    },
+    "typedHostModules": {
+      "candidates": 1708,
+      "modules": 10,
+      "whole": 3,
+      "bodies": 6,
+      "hostFacades": 6,
+      "scalarFacades": 0,
+      "linkedCalls": 8
+    },
+    "multiInputProjections": {
+      "filesScanned": 620,
+      "supported": 6,
+      "duplicates": 0,
+      "emitted": 6,
+      "filesEmitted": 6,
+      "operations": {
+        "new-object": 5,
+        "early-return": 1,
+        "property-read": 3,
+        "conditional": 2,
+        "new-array": 2,
+        "nullish-default": 1
+      },
+      "multiParameterDeclarations": 1087
+    },
+    "pathExpressions": {
+      "modules": 185,
+      "sites": 638,
+      "calls": 671,
+      "rustExpressions": 163,
+      "moduleExpressionLinks": 425,
+      "uniqueExpressions": 163,
+      "completeFunctions": 0,
+      "fullyLiteral": 1,
+      "bindingInputs": 724,
+      "propertyInputs": 148,
+      "methods": {
+        "join": 368,
+        "dirname": 161,
+        "basename": 44,
+        "isAbsolute": 81,
+        "extname": 17
+      }
+    },
+    "nativeTextTables": {
+      "modules": 3,
+      "tables": 24
+    },
+    "stylesheetTypes": {
+      "owners": 73,
+      "concreteModules": 265
+    },
+    "stringLookups": {
+      "modules": 114,
+      "tables": 178,
+      "reads": 181,
+      "inlineReads": 46,
+      "comparisonReads": 84
+    },
+    "nodePathCalls": {
+      "candidates": 116,
+      "pathImports": 39,
+      "modules": 21,
+      "expressions": 60,
+      "mounted": 4
+    },
+    "jsonSchemaValidators": {
+      "candidates": 79,
+      "sources": 12,
+      "declarations": 18,
+      "directSafeParse": 4,
+      "outputOnly": 3,
+      "speechConsumers": 2,
+      "completeModules": 0
+    },
+    "originalHostDeclarations": {
+      "projects": 399,
+      "sources": 2421
+    },
+    "inferredMemberBodies": {
+      "sources": 9,
+      "functions": 12
+    },
+    "originalProjectDeclarations": {
+      "projects": 261,
+      "declarations": 2682,
+      "used": 31,
+      "namedImports": 171
+    },
+    "nativeCleanup": 3,
+    "nativeConstantModules": {
+      "files": 7,
+      "whole": 7,
+      "expressionFiles": 27,
+      "expressions": 38
+    },
+    "conditionalValueBodies": {
+      "files": 83,
+      "functions": 100
+    },
+    "publicRecordConsumers": {
+      "files": 16,
+      "functions": 36
+    },
+    "publicTypeModules": {
+      "files": 270,
+      "whole": 40
+    },
+    "predicateConsumers": {
+      "files": 14,
+      "functions": 25
+    },
+    "nativePredicates": {
+      "files": 74,
+      "functions": 89
+    },
+    "linkedFunctions": {
+      "files": 179,
+      "whole": 0,
+      "functions": 142,
+      "expressions": 245,
+      "importedPackages": 7
+    },
+    "publishedTypeInference": {
+      "implementations": 10,
+      "supportingTypes": 2,
+      "runtimeChecks": 6
+    },
+    "clientSurfaces": {
+      "implementationFiles": 366,
+      "supportingFiles": 114
+    },
+    "ipcBodies": {
+      "fragments": 14,
+      "mounted": 4
+    },
+    "moduleFacades": {
+      "files": 2,
+      "names": 66
+    },
+    "literalInitializers": {
+      "files": 310,
+      "declarations": 490
+    },
+    "recordFunctions": {
+      "files": 13,
+      "functions": 15
+    },
+    "ipcTypes": {
+      "pairedChannels": 35,
+      "typed": 1
+    },
+    "scalarDeclarations": {
+      "files": 306,
+      "names": 485
+    },
+    "scalarReexports": {
+      "files": 32,
+      "names": 77
+    },
+    "typeReexports": {
+      "files": 144,
+      "names": 545
+    },
+    "uiProjections": {
+      "completeFiles": 14,
+      "partialFiles": 123,
+      "components": 95,
+      "helpers": 85
+    },
+    "preload": {
+      "lowered": 5,
+      "partial": 29,
+      "listeners": 12,
+      "loweredListeners": 1
+    }
+  },
+  "hosts": {
+    "buildConfigs": 108,
+    "entries": 110,
+    "dependencies": 323,
+    "translatedPlugins": 63,
+    "translatedEmptyNamespaces": 17,
+    "syncedSchemas": 14
+  },
+  "functionBodies": {
+    "sourceFiles": 114,
+    "functions": 170,
+    "partialSourceFiles": 113
+  },
+  "pluginConfigs": {
+    "sourceFiles": 93,
+    "declarations": 91,
+    "supportingSchemas": 3
+  },
+  "errorClasses": {
+    "sourceFiles": 112,
+    "constructors": 143,
+    "completeModules": 15
+  },
+  "remaining": 4733,
+  "pending": {
+    "review": 1874,
+    "adapted-scope": 417,
+    "requires-rule": 1445,
+    "queued": 546,
+    "no-public-runtime-value": 55,
+    "requires-adapter": 366,
+    "client-values-emitted": 29,
+    "rust-data-emitted": 1
+  },
+  "firstPass": {
+    "coveredWithOutput": 890,
+    "coveredWithoutOutput": 291,
+    "pendingWithOutput": 1806,
+    "pendingWithoutOutput": 918,
+    "outsideProductInputs": 0
+  }
+}

@@ -1,0 +1,102 @@
+//! `LocalFileSystem.watch` off Windows: chokidar (`watch(root, { ignoreInitial:
+//! true, depth: 0, ignored })`, which runs on Node `fs.watch`) over the
+//! `notify` crate's native backend (FSEvents, inotify, kqueue). Windows keeps
+//! the native chokidar emulation in `crate::local_watch`.
+//!
+//! Shape kept from the original:
+//! - the watched root is the target directory, or the file's parent;
+//! - depth 0: the root and its direct entries, never deeper;
+//! - a directory target invalidates on any entry event, a file target only on
+//!   events naming the file itself;
+//! - a missing root watches nothing (chokidar's fallback is ignored by the
+//!   file filter), as the Windows emulation does;
+//! - every backend error is reported through `changed(error)`.
+//!
+//! Event names (`add`, `change`, `unlink`, ...) are not part of the callback,
+//! so they are not reconstructed; read-only access events never invalidate.
+use super::service::{FsError, FsErrorCode, WatchCallback, WatchClose};
+use notify::{EventKind, RecursiveMode, Watcher};
+use std::path::{Path, PathBuf};
+
+/// The forms a backend may report one path in: as given, and canonical
+/// (FSEvents reports real paths, e.g. `/private/var/...` for `/var/...`).
+fn forms(path: &Path) -> Vec<PathBuf> {
+    let mut forms = vec![path.to_owned()];
+    if let Ok(real) = std::fs::canonicalize(path) {
+        if real != path {
+            forms.push(real);
+        }
+    } else if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
+        // A missing file: canonicalize its parent.
+        if let Ok(real) = std::fs::canonicalize(parent) {
+            let real = real.join(name);
+            if real != path {
+                forms.push(real);
+            }
+        }
+    }
+    forms
+}
+
+/// Whether one reported entry invalidates the watch (`ignored` + the `all` filter).
+fn relevant(directory: bool, roots: &[PathBuf], targets: &[PathBuf], entry: &Path) -> bool {
+    if directory {
+        roots.iter().any(|root| entry == root || entry.parent() == Some(root.as_path()))
+    } else {
+        targets.iter().any(|target| entry == target)
+    }
+}
+
+/// Start watching; returns after the backend watch is installed.
+pub fn open(path: &str, directory: bool, changed: WatchCallback) -> Result<WatchClose, FsError> {
+    let path = PathBuf::from(path);
+    let root = if directory {
+        path.clone()
+    } else {
+        path.parent().map_or_else(|| path.clone(), Path::to_path_buf)
+    };
+    if !root.is_dir() {
+        return Ok(Box::new(|| Ok(())));
+    }
+    let roots = forms(&root);
+    let targets = forms(&path);
+    let report = changed.clone();
+    let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| match result {
+        Ok(event) => {
+            if matches!(event.kind, EventKind::Access(_)) {
+                return;
+            }
+            if event.paths.iter().any(|entry| relevant(directory, &roots, &targets, entry)) {
+                report(None);
+            }
+        }
+        Err(error) => report(Some(error.to_string())),
+    })
+    .map_err(|error| FsError::new(error.to_string(), FsErrorCode::IoError))?;
+    if let Err(error) = watcher.watch(&root, RecursiveMode::NonRecursive) {
+        let message = error.to_string();
+        changed(Some(message.clone()));
+        return Err(FsError::new(message, FsErrorCode::IoError));
+    }
+    Ok(Box::new(move || {
+        drop(watcher);
+        Ok(())
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn depth_zero_and_the_file_filter() {
+        let root = vec![PathBuf::from("/w")];
+        let file = vec![PathBuf::from("/w/selected")];
+        assert!(relevant(true, &root, &file, Path::new("/w")));
+        assert!(relevant(true, &root, &file, Path::new("/w/child")));
+        assert!(!relevant(true, &root, &file, Path::new("/w/child/deeper")));
+        assert!(relevant(false, &root, &file, Path::new("/w/selected")));
+        assert!(!relevant(false, &root, &file, Path::new("/w/Selected")));
+        assert!(!relevant(false, &root, &file, Path::new("/w")));
+    }
+}

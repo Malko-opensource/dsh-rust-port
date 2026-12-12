@@ -1,0 +1,736 @@
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"p","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"p","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"p","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"p","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"p","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"p","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"p","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"p","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"p","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"p","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"tenant/a","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"tenant/a","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"tenant/a","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"tenant/a","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"user:one","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"user:one","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"user:one","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"user:one","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"user:one","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"user:one","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"user:one","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"a b","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"a b","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"a b","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"a b","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"a b","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"a b","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"a b","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"a b","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"a b","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"a b","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"ü","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"ü","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"ü","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"ü","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"ü","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"ü","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"ü","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"ü","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"ü","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"ü","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"日本","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"日本","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"日本","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"日本","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"日本","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"日本","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"日本","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"日本","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"日本","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"日本","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"😀","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"😀","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"😀","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"😀","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"😀","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"😀","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"😀","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"😀","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"😀","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"😀","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"%","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"%","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"%","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"%","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"%","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"%","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"%","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"%","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"%","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"%","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"~!*()'","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"~!*()'","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"~!*()'","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"~!*()'","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"a?b#c&d=e","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"a?b#c&d=e","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"a?b#c&d=e","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"a?b#c&d=e","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"\u0000","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"\u0000","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"","tenantId":"\u0000","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"\u0000","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"\u0000","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"","tenantId":"\u0000","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"","tenantId":"\u0000","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"p","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"p","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"p","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"p","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"p","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"p","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"p","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"p","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"p","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"p","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"tenant/a","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"tenant/a","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"tenant/a","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"tenant/a","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"user:one","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"user:one","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"user:one","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"user:one","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"user:one","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"user:one","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"user:one","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"a b","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"a b","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"a b","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"a b","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"a b","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"a b","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"a b","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"a b","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"a b","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"a b","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"ü","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"ü","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"ü","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"ü","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"ü","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"ü","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"ü","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"ü","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"ü","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"ü","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"日本","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"日本","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"日本","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"日本","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"日本","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"日本","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"日本","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"日本","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"日本","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"日本","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"😀","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"😀","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"😀","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"😀","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"😀","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"😀","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"😀","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"😀","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"😀","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"😀","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"%","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"%","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"%","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"%","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"%","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"%","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"%","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"%","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"%","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"%","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"~!*()'","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"~!*()'","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"~!*()'","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"~!*()'","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"a?b#c&d=e","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"a?b#c&d=e","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"a?b#c&d=e","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"a?b#c&d=e","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"\u0000","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"\u0000","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"p","tenantId":"\u0000","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"\u0000","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"\u0000","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"p","tenantId":"\u0000","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"p","tenantId":"\u0000","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"p","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"p","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"p","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"p","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"p","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"p","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"p","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"p","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"p","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"p","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"tenant/a","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"tenant/a","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"tenant/a","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"tenant/a","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"user:one","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"user:one","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"user:one","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"user:one","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"user:one","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"user:one","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"user:one","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"a b","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"a b","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"a b","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"a b","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"a b","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"a b","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"a b","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"a b","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"a b","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"a b","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"ü","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"ü","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"ü","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"ü","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"ü","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"ü","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"ü","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"ü","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"ü","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"ü","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"日本","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"日本","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"日本","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"日本","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"日本","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"日本","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"日本","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"日本","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"日本","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"日本","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"😀","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"😀","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"😀","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"😀","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"😀","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"😀","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"😀","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"😀","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"😀","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"😀","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"%","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"%","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"%","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"%","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"%","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"%","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"%","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"%","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"%","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"%","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"~!*()'","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"~!*()'","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"~!*()'","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"~!*()'","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"a?b#c&d=e","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"a?b#c&d=e","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"a?b#c&d=e","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"a?b#c&d=e","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"\u0000","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"\u0000","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"tenant/a","tenantId":"\u0000","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"\u0000","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"\u0000","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"tenant/a","tenantId":"\u0000","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"tenant/a","tenantId":"\u0000","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"p","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"p","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"p","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"p","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"p","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"p","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"p","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"p","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"p","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"p","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"tenant/a","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"tenant/a","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"tenant/a","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"tenant/a","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"user:one","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"user:one","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"user:one","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"user:one","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"user:one","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"user:one","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"user:one","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"a b","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"a b","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"a b","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"a b","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"a b","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"a b","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"a b","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"a b","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"a b","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"a b","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"ü","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"ü","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"ü","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"ü","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"ü","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"ü","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"ü","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"ü","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"ü","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"ü","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"日本","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"日本","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"日本","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"日本","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"日本","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"日本","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"日本","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"日本","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"日本","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"日本","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"😀","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"😀","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"😀","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"😀","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"😀","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"😀","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"😀","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"😀","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"😀","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"😀","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"%","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"%","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"%","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"%","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"%","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"%","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"%","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"%","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"%","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"%","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"~!*()'","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"~!*()'","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"~!*()'","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"~!*()'","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"a?b#c&d=e","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"a?b#c&d=e","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"a?b#c&d=e","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"a?b#c&d=e","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"\u0000","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"\u0000","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"user:one","tenantId":"\u0000","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"\u0000","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"\u0000","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"user:one","tenantId":"\u0000","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"user:one","tenantId":"\u0000","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"p","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"p","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"p","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"p","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"p","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"p","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"p","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"p","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"p","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"p","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"tenant/a","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"tenant/a","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"tenant/a","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"tenant/a","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"user:one","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"user:one","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"user:one","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"user:one","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"user:one","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"user:one","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"user:one","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"a b","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"a b","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"a b","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"a b","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"a b","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"a b","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"a b","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"a b","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"a b","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"a b","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"ü","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"ü","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"ü","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"ü","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"ü","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"ü","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"ü","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"ü","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"ü","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"ü","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"日本","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"日本","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"日本","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"日本","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"日本","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"日本","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"日本","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"日本","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"日本","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"日本","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"😀","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"😀","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"😀","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"😀","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"😀","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"😀","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"😀","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"😀","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"😀","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"😀","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"%","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"%","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"%","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"%","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"%","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"%","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"%","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"%","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"%","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"%","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"~!*()'","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"~!*()'","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"~!*()'","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"~!*()'","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"a?b#c&d=e","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"a?b#c&d=e","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"a?b#c&d=e","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"a?b#c&d=e","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"\u0000","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"\u0000","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"a b","tenantId":"\u0000","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"\u0000","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"\u0000","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"a b","tenantId":"\u0000","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"a b","tenantId":"\u0000","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"p","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"p","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"p","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"p","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"p","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"p","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"p","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"p","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"p","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"p","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"tenant/a","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"tenant/a","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"tenant/a","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"tenant/a","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"tenant/a","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"tenant/a","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"user:one","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"user:one","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"user:one","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"user:one","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"user:one","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"user:one","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"user:one","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"user:one","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"a b","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"a b","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"a b","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"a b","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"a b","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"a b","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"a b","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"a b","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"a b","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"a b","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"ü","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"ü","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"ü","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"ü","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"ü","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"ü","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"ü","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"ü","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"ü","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"ü","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"日本","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"日本","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"日本","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"日本","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"日本","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"日本","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"日本","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"日本","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"日本","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"日本","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"😀","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"😀","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"😀","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"😀","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"😀","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"😀","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"😀","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"😀","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"😀","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"😀","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"%","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"%","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"%","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"%","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"%","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"%","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"%","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"%","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"%","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"%","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"~!*()'","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"~!*()'","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"~!*()'","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"~!*()'","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"~!*()'","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"~!*()'","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"a?b#c&d=e","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"a?b#c&d=e","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"a?b#c&d=e","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"a?b#c&d=e","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"a?b#c&d=e","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"a?b#c&d=e","subjectId":""}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"\u0000","subjectId":"user","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"\u0000","subjectId":"user"},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"\u0000","subjectId":"user"}]}
+{"fn":"identityKeyOf","args":[{"providerId":"ü","tenantId":"\u0000","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"\u0000","subjectId":""}]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"\u0000","subjectId":"","displayName":"D"},"fb"]}
+{"fn":"normalizeIdentity","args":[{"providerId":"ü","tenantId":"\u0000","subjectId":""},""]}
+{"fn":"requireIdentityTenant","args":[{"providerId":"ü","tenantId":"\u0000","subjectId":""}]}
+{"fn":"identityFromKey","args":["p:t:s"]}
+{"fn":"identityFromKey","args":["p::s"]}
+{"fn":"identityFromKey","args":["p:t"]}
+{"fn":"identityFromKey","args":["a:b:c:d"]}
+{"fn":"identityFromKey","args":["example:%E0%A4%A:user"]}
+{"fn":"identityFromKey","args":["%41:%62:%F0%9F%98%80"]}
+{"fn":"identityFromKey","args":["%:a:b"]}
+{"fn":"identityFromKey","args":["%zz:a:b"]}
+{"fn":"identityFromKey","args":["%C3:a:b"]}
+{"fn":"identityFromKey","args":["%C3%A9:a:b"]}
+{"fn":"identityFromKey","args":["%ED%A0%80:a:b"]}
+{"fn":"identityFromKey","args":["%C0%AF:a:b"]}
+{"fn":"identityFromKey","args":["%f0%9f%98%80:a:b"]}
+{"fn":"identityFromKey","args":["::"]}
+{"fn":"identityFromKey","args":["a:b:"]}
+{"fn":"identityFromKey","args":["%3A:%3a:x"]}

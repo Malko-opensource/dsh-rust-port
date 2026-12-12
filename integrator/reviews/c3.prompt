@@ -1,0 +1,12 @@
+Follow-up review (read-only) of experimental runtime worker C in /Volumes/Backup/dsh-rust-port/runtime/src/experimental/. Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/<pkg> (pinned 841f76d). The previous review's text is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/c2.out.
+Part 1: give FIXED / PARTLY / NOT FIXED, with file:line, for each earlier blocker:
+- webhook_github body limit inside the HTTP reader (body.rs:157/162, handler.rs:379);
+- worktree checkoutIdentity and restore_preflight (worktree/spec.rs:402/448/480);
+- webhook runtime register/teardown race and dispose order (webhook/runtime.rs:165/218/240);
+- the new hand-written JS RegExp engine (hook_protocol/js_regexp.rs, compile_regex at mod.rs:101). Scrutinise it hard: catastrophic backtracking or stack overflow on hostile patterns (does the original's V8 have the same exposure?), grammar gaps against non-Unicode Annex B, the lookbehind approach, flags, case-insensitivity, and whether 58x42 recorded cases are representative;
+- environment exec kill escalation (environment/mod.rs:719);
+- SSH strict semver and abort checks (environment_ssh/mod.rs:753/830);
+- hosts:[null] (environment_ssh_config/mod.rs:596);
+- hook_protocol track/drain race (mod.rs:516).
+Also the should-fixes: config filename and the ** glob, strict wire validators, loud fixtures, the codex ask test.
+Part 2: any new defects the fixes introduced. Scope rule: match the original, nothing more. Classify BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

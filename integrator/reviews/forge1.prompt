@@ -1,0 +1,14 @@
+Review (read-only) of the forge UI port, steps 1–3, in /Volumes/Backup/dsh-rust-port/app/src/experimental/client-ui-forge/:
+- DiffFile/DiffBody/DiffLines/DiffAnnotation/DiffFileMenu.svelte and diff-file.js
+- ReviewThread.svelte and file-review.js
+- ChangesTab/ChangesView/ChangeHeader/LocalHeader/ChangesScopeMenu/ChangesNotice/OrphanReviews.svelte and changes-view.js
+- forge-copy.svelte.js, lens-filter.svelte.js, shared/text-change.js
+- the edits to ChangedFiles, SubmitReview, TextForm, WorktreeNameDialog, HostSettings, ReviewComposer
+The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/src/client (pinned 841f76d): DiffFile.tsx, ReviewThread.tsx, ChangesTab.tsx, forge-copy.ts, lens-filter.ts.
+Tests in tools/ui-test/experimental/client-ui-forge-*.test.js. The original specs are run through a swap harness (forge-swap.js): changes-tab 173/182 in both port and original baseline, with the 9 failures being tooltip hover.
+Check:
+(1) Behaviour fidelity: diff rendering (split/unified, hunks, expansion, context read-ahead), annotations, review threads, the changes tab (scope menu, lens filter, notices, orphan reviews, tree toggle), and keyboard/ARIA.
+(2) React→Svelte pitfalls: effect timing and order, stale closures vs current values, keyed each blocks, the controlled inputs via textChange, and derived ordering.
+(3) Each known difference (annotation call frequency, FILE_PLACE sampling, a duplicate-key throw, DOM reuse on split toggle, handlers reading current values, the review state re-read cadence): acceptable, or a broken guarantee?
+(4) Test quality: does the swap harness really run the original specs against the port? The parity tests and mutation coverage.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review. Do not run the full UI suite.

@@ -1,0 +1,1 @@
+{"version":1,"projects":{"":{"files":{"packages/client/hmr/tests/transport.client.spec.ts":{"failed":true,"duration":126.09058299999742,"lastRun":1797070758863,"failedTests":["forwards the baseline and increments to the entry controller while access allows the stream, and unmounts its namespace"]}}}}}

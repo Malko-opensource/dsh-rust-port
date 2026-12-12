@@ -1,0 +1,73 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Volumes/Backup/dsh-rust-port-checks/original-841f76d",
+  "unit": "packages/spill/spill-local/src/store.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "store-rs",
+  "exports": [
+    {
+      "name": "encodeSegment",
+      "file": "packages/spill/spill-local/src/store.ts",
+      "line": 55,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sessionDir",
+      "file": "packages/spill/spill-local/src/store.ts",
+      "line": 78,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "sessionId",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "isErrno",
+      "file": "packages/spill/spill-local/src/store.ts",
+      "line": 25,
+      "reason": "checks `instanceof`: class identity does not survive the bridge"
+    },
+    {
+      "name": "privateRoot",
+      "file": "packages/spill/spill-local/src/store.ts",
+      "line": 36,
+      "reason": "creates a fresh mkdtemp directory per process; the name is random"
+    },
+    {
+      "name": "saveTextFile",
+      "file": "packages/spill/spill-local/src/store.ts",
+      "line": 108,
+      "reason": "writes under a name with 6 random bytes"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+Follow-up review (read-only) of experimental UI worker 1's Office port in /Volumes/Backup/dsh-rust-port/app/src/experimental/client-ui-office-frame-forwarding/, against the original at /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding (pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/ui1h.out.
+For each ui1h finding, give FIXED / PARTLY / NOT FIXED with file:line:
+- BLOCKER: release while the native stop is pending (View.svelte:45-47/551; test "unmounting a live view releases its document only after…" in tools/ui-test/experimental/client-ui-office-view-port.test.js);
+- two Pause clicks (View.svelte:896);
+- onLoaded captured with untrack (View.svelte:211). Does untrack really mean a callback change doesn't reopen, while a dependency change does?
+- FileToolbarButton focus/blur once; the local disabled filter removed in favour of the primitives' control-dom.js. Does control-dom.js now cover FileToolbarButton's use?
+- data-office-viewport;
+- rendered(): documented safe use, not changed (shared/rendered.svelte.js header, RenderedProbe). Check that every consumer really reads untracked only in handlers and async continuations.
+- The identity known difference: the claim is that it is unobservable because ChangesTab.tsx (:843/:994/:1296) only reads the values. Verify.
+- New coverage: client-ui-office-service.test.js; the "new document geometry…" clip-count test.
+Also look for regressions from these changes.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not run the full UI suite.

@@ -1,0 +1,1 @@
+/Volumes/Backup/dsh-rust-port/tools/generate-messages-http-contract.mjs

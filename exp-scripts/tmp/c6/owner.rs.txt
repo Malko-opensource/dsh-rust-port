@@ -1,0 +1,94 @@
+/// The daemon's process tree as subprocess-local's `fallbackOwner` owns it: its process group on POSIX, the tree
+/// under its direct child on Windows. Once absence is observed it is latched, so nothing is signalled afterwards
+/// (a reused group id included).
+struct TreeOwner {
+    pid: u32,
+    /// The group's exit was observed (`stopped`, `rangeExitObserved`).
+    gone: AtomicBool,
+    /// The direct child's outcome is known.
+    direct_settled: AtomicBool,
+}
+
+impl TreeOwner {
+    /// `alive()`: the group answers signal 0 (EPERM counts as alive, ESRCH as gone); on Linux, once the direct
+    /// child settled, only a member that is not a zombie keeps it alive (`linuxProcessGroupLiveMember`).
+    #[cfg(unix)]
+    fn alive(&self) -> bool {
+        if self.gone.load(Ordering::SeqCst) {
+            return false;
+        }
+        let answered = unsafe { libc::kill(-(self.pid as i32), 0) } == 0;
+        let alive = answered
+            || std::io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH);
+        #[cfg(target_os = "linux")]
+        let alive = alive
+            && !(answered
+                && self.direct_settled.load(Ordering::SeqCst)
+                && linux_group_has_no_live_member(self.pid));
+        if !alive {
+            self.gone.store(true, Ordering::SeqCst);
+        }
+        alive
+    }
+
+    /// Windows: alive while the direct child has not exited.
+    #[cfg(not(unix))]
+    fn alive(&self) -> bool {
+        if self.gone.load(Ordering::SeqCst) || self.direct_settled.load(Ordering::SeqCst) {
+            self.gone.store(true, Ordering::SeqCst);
+            return false;
+        }
+        true
+    }
+
+    /// `owner.signal(sig)`: nothing once the tree is gone.
+    fn signal(&self, kill: bool) {
+        if !self.alive() {
+            return;
+        }
+        #[cfg(unix)]
+        unsafe {
+            // ESRCH: the group exited between the probe and the signal.
+            libc::kill(
+                -(self.pid as i32),
+                if kill { libc::SIGKILL } else { libc::SIGTERM },
+            );
+        }
+        // `taskkillProcessTree`: any signal force-terminates the tree.
+        #[cfg(not(unix))]
+        {
+            let _ = kill;
+            let _ = std::process::Command::new("taskkill")
+                .args(["/PID", &self.pid.to_string(), "/T", "/F"])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+        }
+    }
+}
+
+/// `/proc` has no member of the group that is not a zombie (an unreadable `/proc` proves nothing).
+#[cfg(target_os = "linux")]
+fn linux_group_has_no_live_member(pgid: u32) -> bool {
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if !name.to_string_lossy().bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        let Ok(stat) = std::fs::read_to_string(entry.path().join("stat")) else {
+            continue;
+        };
+        // `pid (comm) state ppid pgrp …`; `comm` may hold spaces and parentheses.
+        let Some(rest) = stat.rfind(')').map(|i| &stat[i + 1..]) else {
+            continue;
+        };
+        let fields: Vec<&str> = rest.split_whitespace().collect();
+        if fields.len() > 2 && fields[2] == pgid.to_string() && fields[0] != "Z" && fields[0] != "X" {
+            return false;
+        }
+    }
+    true
+}

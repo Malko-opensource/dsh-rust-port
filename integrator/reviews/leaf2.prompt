@@ -1,0 +1,10 @@
+Follow-up review (read-only) of the leaf-unit ports in /Volumes/Backup/dsh-rust-port/runtime/src/leaf_modules/ (native_file_applications.rs, preset_display.rs, workspace_path.rs, js_ops.rs, spill_store.rs, plugin_detail_files.rs, plugin_detail_document.rs), plus the rust-anything comparison crates and probes the worker made under /Volumes/Backup/dsh-rust-port-checks/ (look for *-port dirs and leaf-shared/). Original: /Volumes/Backup/dsh-rust-port-checks/original-841f76d (pinned 841f76d). The previous review is in /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/leaf.out.
+Part 1, each FIXED / PARTLY / NOT FIXED with file:line:
+- lone surrogate in native_file_applications (now &RawValue plus js_text::from_json, Vec<u16>);
+- preset_display constructor/__proto__ lookup;
+- fileMediaUrl xn-- labels and percent-decoded hosts;
+- output-retention Buffer (40 off-type pushes remain unmatched: are such pushes reachable from real callers?);
+- plugin-document UTF-16 and DetailFailure;
+- the Windows path oracle (path.win32 shim leaf-shared/win32-path.mjs: is it a faithful stand-in for Node on Windows?);
+- js_ops empty-separator split.
+Part 2: new defects, and whether the recordings are representative. Scope rule: match the original, nothing more. Classify BLOCKER / SHOULD-FIX / NIT. End with one line: "integrate" / "integrate after blockers" / "do not integrate".

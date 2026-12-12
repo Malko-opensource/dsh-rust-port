@@ -1,0 +1,547 @@
+/// `v8.deserialize(bytes)`: the value, with Node's messages for what it refuses. Bytes after the value are ignored.
+/// The reader keeps its own stack of open objects, so nesting has no bound but memory.
+pub fn deserialize(bytes: &[u8]) -> Result<JsGraph, String> {
+    let mut reader = Reader {
+        bytes,
+        at: 0,
+        graph: JsGraph::default(),
+        ids: Vec::new(),
+    };
+    if reader.byte() != Some(0xFF) {
+        return Err(BAD_VERSION.into());
+    }
+    let version = reader.varint().ok_or(BAD_VERSION)?;
+    if !(13..=VERSION as u64).contains(&version) {
+        return Err(BAD_VERSION.into());
+    }
+    let root = reader.run()?;
+    reader.graph.root = root;
+    Ok(reader.graph)
+}
+
+struct Reader<'a> {
+    bytes: &'a [u8],
+    at: usize,
+    graph: JsGraph,
+    /// Heap index of each object id, in the order objects begin.
+    ids: Vec<usize>,
+}
+
+enum Read {
+    Value(JsValue),
+    /// An object that is still being read.
+    Open(Open),
+    /// An end tag where a value or key may stand.
+    End(u8),
+    Hole,
+}
+
+/// An object whose contents are being read, with what has been read so far.
+enum Open {
+    /// Key/value pairs until `end` (`{` object, `$` dense array after its elements, `@` sparse array).
+    Pairs {
+        index: usize,
+        kind: PairsOf,
+        end: u8,
+        pairs: Vec<(JsString, JsValue)>,
+        key: Option<JsString>,
+    },
+    Map {
+        index: usize,
+        entries: Vec<(JsValue, JsValue)>,
+        key: Option<JsValue>,
+        read: usize,
+    },
+    Set {
+        index: usize,
+        items: Vec<JsValue>,
+        read: usize,
+    },
+    Error {
+        index: usize,
+        prototype: ErrorPrototype,
+        message: Option<JsString>,
+        stack: Option<JsString>,
+        /// Reading the value after `c`.
+        cause: Option<Option<JsValue>>,
+    },
+}
+
+enum PairsOf {
+    Object,
+    /// A dense array's elements, all read before its properties.
+    Array {
+        length: usize,
+        items: Vec<Option<JsValue>>,
+    },
+    Sparse {
+        length: u32,
+    },
+}
+
+impl Reader<'_> {
+    fn byte(&mut self) -> Option<u8> {
+        let b = *self.bytes.get(self.at)?;
+        self.at += 1;
+        Some(b)
+    }
+
+    fn peek_tag(&mut self) -> Option<u8> {
+        while self.bytes.get(self.at) == Some(&0) {
+            self.at += 1;
+        }
+        self.bytes.get(self.at).copied()
+    }
+
+    fn varint(&mut self) -> Option<u64> {
+        let mut value: u64 = 0;
+        let mut shift = 0;
+        loop {
+            let b = self.byte()?;
+            if shift < 64 {
+                value |= ((b & 0x7F) as u64) << shift;
+            }
+            shift += 7;
+            if b & 0x80 == 0 {
+                return Some(value);
+            }
+        }
+    }
+
+    fn count(&mut self) -> Result<usize, String> {
+        self.varint()
+            .map(|n| n as usize)
+            .ok_or_else(|| DECODE_FAILED.into())
+    }
+
+    fn take(&mut self, n: usize) -> Result<&[u8], String> {
+        if n > self.bytes.len() - self.at {
+            return Err(DECODE_FAILED.into());
+        }
+        let slice = &self.bytes[self.at..self.at + n];
+        self.at += n;
+        Ok(slice)
+    }
+
+    fn double(&mut self) -> Result<f64, String> {
+        let bytes = self.take(8)?;
+        Ok(f64::from_le_bytes(bytes.try_into().expect("eight bytes")))
+    }
+
+    fn string_body(&mut self, tag: u8) -> Result<JsString, String> {
+        let len = self.count()?;
+        match tag {
+            b'"' => Ok(JsString(
+                self.take(len)?.iter().map(|b| *b as u16).collect(),
+            )),
+            b'c' => {
+                if len % 2 == 1 {
+                    return Err(DECODE_FAILED.into());
+                }
+                let raw = self.take(len)?;
+                Ok(JsString(
+                    raw.chunks_exact(2)
+                        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                        .collect(),
+                ))
+            }
+            _ => {
+                let raw = self.take(len)?;
+                Ok(JsString::from(String::from_utf8_lossy(raw).as_ref()))
+            }
+        }
+    }
+
+    fn string(&mut self) -> Result<JsString, String> {
+        match self.peek_tag() {
+            Some(tag @ (b'"' | b'c' | b'S')) => {
+                self.at += 1;
+                self.string_body(tag)
+            }
+            _ => Err(DECODE_FAILED.into()),
+        }
+    }
+
+    fn bigint(&mut self) -> Result<JsBigInt, String> {
+        let bitfield = self.varint().ok_or(DECODE_FAILED)?;
+        let len = (bitfield >> 1) as usize;
+        let digits = self.take(len)?.to_vec();
+        Ok(JsBigInt::new(bitfield & 1 == 1, digits))
+    }
+
+    fn begin(&mut self, placeholder: JsHeap) -> usize {
+        self.graph.heap.push(placeholder);
+        let index = self.graph.heap.len() - 1;
+        self.ids.push(index);
+        index
+    }
+
+    fn key(&mut self, value: JsValue) -> Result<JsString, String> {
+        match value {
+            JsValue::String(s) => Ok(s),
+            JsValue::Number(n) => Ok(crate::scalar_ops::number_text(n).as_str().into()),
+            _ => Err(DECODE_FAILED.into()),
+        }
+    }
+
+    /// The root value: read tags, keeping the objects still open on a stack; a finished value goes to the
+    /// innermost open object, or is the result when none is open.
+    fn run(&mut self) -> Result<JsValue, String> {
+        let mut open: Vec<Open> = Vec::new();
+        loop {
+            let read = match open.last_mut() {
+                // An error's fields are tags of their own; only a cause is a value.
+                Some(Open::Error {
+                    prototype,
+                    message,
+                    stack,
+                    cause,
+                    ..
+                }) if cause.is_none() => match self.byte().ok_or(DECODE_FAILED)? {
+                    b'E' => {
+                        *prototype = ErrorPrototype::EvalError;
+                        continue;
+                    }
+                    b'R' => {
+                        *prototype = ErrorPrototype::RangeError;
+                        continue;
+                    }
+                    b'F' => {
+                        *prototype = ErrorPrototype::ReferenceError;
+                        continue;
+                    }
+                    b'S' => {
+                        *prototype = ErrorPrototype::SyntaxError;
+                        continue;
+                    }
+                    b'T' => {
+                        *prototype = ErrorPrototype::TypeError;
+                        continue;
+                    }
+                    b'U' => {
+                        *prototype = ErrorPrototype::UriError;
+                        continue;
+                    }
+                    b'm' => {
+                        *message = Some(self.string()?);
+                        continue;
+                    }
+                    b's' => {
+                        *stack = Some(self.string()?);
+                        continue;
+                    }
+                    b'c' => {
+                        *cause = Some(None);
+                        continue;
+                    }
+                    b'.' => Read::End(b'.'),
+                    _ => return Err(DECODE_FAILED.into()),
+                },
+                _ => self.read()?,
+            };
+            let done = match read {
+                Read::Open(object) => {
+                    open.push(object);
+                    continue;
+                }
+                Read::Value(value) => value,
+                Read::Hole => match open.last_mut() {
+                    Some(Open::Pairs {
+                        kind: PairsOf::Array { length, items },
+                        ..
+                    }) if items.len() < *length => {
+                        items.push(None);
+                        continue;
+                    }
+                    _ => return Err(DECODE_FAILED.into()),
+                },
+                Read::End(tag) => {
+                    let object = open.pop().ok_or(DECODE_FAILED)?;
+                    self.close(object, tag)?
+                }
+            };
+            match open.last_mut() {
+                None => return Ok(done),
+                Some(object) => self.add(object, done)?,
+            }
+        }
+    }
+
+    /// One value read into an open object.
+    fn add(&mut self, object: &mut Open, value: JsValue) -> Result<(), String> {
+        match object {
+            Open::Pairs {
+                kind: PairsOf::Array { length, items },
+                ..
+            } if items.len() < *length => items.push(Some(value)),
+            Open::Pairs { pairs, key, .. } => match key.take() {
+                None => *key = Some(self.key(value)?),
+                // A repeated key keeps its first position and takes the last value.
+                Some(k) => match pairs.iter_mut().find(|(p, _)| *p == k) {
+                    Some(slot) => slot.1 = value,
+                    None => pairs.push((k, value)),
+                },
+            },
+            Open::Map {
+                entries, key, read, ..
+            } => match key.take() {
+                None => *key = Some(value),
+                Some(k) => {
+                    *read += 2;
+                    match entries.iter_mut().find(|(e, _)| same_value_zero(e, &k)) {
+                        Some(slot) => slot.1 = value,
+                        None => entries.push((k, value)),
+                    }
+                }
+            },
+            Open::Set { items, read, .. } => {
+                *read += 1;
+                if !items.iter().any(|item| same_value_zero(item, &value)) {
+                    items.push(value);
+                }
+            }
+            Open::Error { cause, .. } => *cause = Some(Some(value)),
+        }
+        Ok(())
+    }
+
+    /// An open object meets an end tag: check it and the counts after it, and store the object.
+    fn close(&mut self, object: Open, tag: u8) -> Result<JsValue, String> {
+        let (index, heap) = match object {
+            Open::Pairs {
+                index,
+                kind,
+                end,
+                pairs,
+                key,
+            } => {
+                if tag != end || key.is_some() {
+                    return Err(DECODE_FAILED.into());
+                }
+                match kind {
+                    PairsOf::Object => {
+                        if self.count()? != pairs.len() {
+                            return Err(DECODE_FAILED.into());
+                        }
+                        (index, JsHeap::Object(pairs))
+                    }
+                    PairsOf::Array { length, items } => {
+                        if items.len() < length
+                            || self.count()? != pairs.len()
+                            || self.count()? != length
+                        {
+                            return Err(DECODE_FAILED.into());
+                        }
+                        let heap = if items.iter().all(Option::is_some) {
+                            JsHeap::Array {
+                                items: items.into_iter().flatten().collect(),
+                                properties: pairs,
+                            }
+                        } else {
+                            JsHeap::SparseArray {
+                                length: length as u32,
+                                items: items
+                                    .into_iter()
+                                    .enumerate()
+                                    .filter_map(|(i, v)| v.map(|v| (i as u32, v)))
+                                    .collect(),
+                                properties: pairs,
+                            }
+                        };
+                        (index, heap)
+                    }
+                    PairsOf::Sparse { length } => {
+                        let count = pairs.len();
+                        let mut items: Vec<(u32, JsValue)> = Vec::new();
+                        let mut properties = Vec::new();
+                        for (k, v) in pairs {
+                            match array_index(&k) {
+                                Some(i) => items.push((i, v)),
+                                None => properties.push((k, v)),
+                            }
+                        }
+                        items.sort_by_key(|(i, _)| *i);
+                        if self.count()? != count || self.varint() != Some(length as u64) {
+                            return Err(DECODE_FAILED.into());
+                        }
+                        let length = items.last().map_or(length, |(i, _)| length.max(i + 1));
+                        (
+                            index,
+                            JsHeap::SparseArray {
+                                length,
+                                items,
+                                properties,
+                            },
+                        )
+                    }
+                }
+            }
+            Open::Map {
+                index,
+                entries,
+                key,
+                read,
+            } => {
+                if tag != b':' || key.is_some() || self.count()? != read {
+                    return Err(DECODE_FAILED.into());
+                }
+                (index, JsHeap::Map(entries))
+            }
+            Open::Set { index, items, read } => {
+                if tag != b',' || self.count()? != read {
+                    return Err(DECODE_FAILED.into());
+                }
+                (index, JsHeap::Set(items))
+            }
+            Open::Error {
+                index,
+                prototype,
+                message,
+                stack,
+                cause,
+            } => {
+                // `.` ends an error only between its fields, not where its cause should be.
+                if tag != b'.' || matches!(cause, Some(None)) {
+                    return Err(DECODE_FAILED.into());
+                }
+                (
+                    index,
+                    JsHeap::Error {
+                        prototype,
+                        message,
+                        stack,
+                        cause: cause.flatten(),
+                    },
+                )
+            }
+        };
+        self.graph.heap[index] = heap;
+        Ok(JsValue::Ref(index))
+    }
+
+    /// One tag and what follows it, up to the contents of an object.
+    fn read(&mut self) -> Result<Read, String> {
+        let tag = self.peek_tag().ok_or(DECODE_FAILED)?;
+        self.at += 1;
+        let value = match tag {
+            b'_' => JsValue::Undefined,
+            b'0' => JsValue::Null,
+            b'T' => JsValue::Bool(true),
+            b'F' => JsValue::Bool(false),
+            b'I' => {
+                let z = self.varint().ok_or(DECODE_FAILED)? as u32;
+                JsValue::Number(((z >> 1) as i32 ^ -((z & 1) as i32)) as f64)
+            }
+            b'U' => JsValue::Number(self.varint().ok_or(DECODE_FAILED)? as u32 as f64),
+            b'N' => JsValue::Number(self.double()?),
+            b'Z' => JsValue::BigInt(self.bigint()?),
+            b'"' | b'c' | b'S' => JsValue::String(self.string_body(tag)?),
+            b'-' => return Ok(Read::Hole),
+            b'{' | b'$' | b'@' | b':' | b',' => return Ok(Read::End(tag)),
+            b'^' => {
+                let id = self.count()?;
+                let index = *self.ids.get(id).ok_or(DECODE_FAILED)?;
+                JsValue::Ref(index)
+            }
+            b'o' => {
+                let index = self.begin(JsHeap::Object(Vec::new()));
+                return Ok(Read::Open(Open::Pairs {
+                    index,
+                    kind: PairsOf::Object,
+                    end: b'{',
+                    pairs: Vec::new(),
+                    key: None,
+                }));
+            }
+            b'A' => {
+                let length = self.count()?;
+                if length > self.bytes.len() - self.at {
+                    return Err(DECODE_FAILED.into());
+                }
+                let index = self.begin(JsHeap::Array {
+                    items: Vec::new(),
+                    properties: Vec::new(),
+                });
+                return Ok(Read::Open(Open::Pairs {
+                    index,
+                    kind: PairsOf::Array {
+                        length,
+                        items: Vec::with_capacity(length),
+                    },
+                    end: b'$',
+                    pairs: Vec::new(),
+                    key: None,
+                }));
+            }
+            b'a' => {
+                let length = self.varint().ok_or(DECODE_FAILED)?;
+                let length = u32::try_from(length).map_err(|_| DECODE_FAILED.to_string())?;
+                let index = self.begin(JsHeap::SparseArray {
+                    length,
+                    items: Vec::new(),
+                    properties: Vec::new(),
+                });
+                return Ok(Read::Open(Open::Pairs {
+                    index,
+                    kind: PairsOf::Sparse { length },
+                    end: b'@',
+                    pairs: Vec::new(),
+                    key: None,
+                }));
+            }
+            b'D' => {
+                let t = self.double()?;
+                let index = self.begin(JsHeap::Date(t));
+                JsValue::Ref(index)
+            }
+            b'R' => {
+                let index = self.begin(JsHeap::Date(0.0));
+                let source = self.string()?;
+                let flags = self.varint().ok_or(DECODE_FAILED)? as u32;
+                if flags >= 512 {
+                    return Err(DECODE_FAILED.into());
+                }
+                self.graph.heap[index] = JsHeap::RegExp { source, flags };
+                JsValue::Ref(index)
+            }
+            b';' => {
+                let index = self.begin(JsHeap::Map(Vec::new()));
+                return Ok(Read::Open(Open::Map {
+                    index,
+                    entries: Vec::new(),
+                    key: None,
+                    read: 0,
+                }));
+            }
+            b'\'' => {
+                let index = self.begin(JsHeap::Set(Vec::new()));
+                return Ok(Read::Open(Open::Set {
+                    index,
+                    items: Vec::new(),
+                    read: 0,
+                }));
+            }
+            b'B' => {
+                let len = self.count()?;
+                let bytes = self.take(len)?.to_vec();
+                JsValue::Ref(self.begin(JsHeap::ArrayBuffer(bytes)))
+            }
+            b'~' => {
+                // V8 `ReadJSArrayBuffer` for a resizable buffer: the length may not exceed the maximum.
+                let len = self
+                    .varint()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .ok_or(DECODE_FAILED)?;
+                let max_byte_length = self
+                    .varint()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .ok_or(DECODE_FAILED)?;
+                if len > max_byte_length {
+                    return Err(DECODE_FAILED.into());
+                }
+                let bytes = self.take(len as usize)?.to_vec();
+                JsValue::Ref(self.begin(JsHeap::ResizableArrayBuffer {
+                    bytes,
+                    max_byte_length,
+                }))
+            }

@@ -1,0 +1,68 @@
+{
+  "unit": "src/request-projection.ts",
+  "files": 1,
+  "fingerprint": "beb81710d3f02d14",
+  "file_sha256": {
+    "src/request-projection.ts": "e7baa57c4481a66f6cc59c2085898903a6f5c745063265635a602532303ae56c"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": "C.UTF-8",
+    "LC_CTYPE": "C.UTF-8",
+    "LC_MESSAGES": null,
+    "LANG": "C.UTF-8"
+  },
+  "cases": 1172,
+  "cases_hash": "8eebe3f76ae1f61e",
+  "coverage": {
+    "lines": 63,
+    "reached": 63,
+    "files": [
+      {
+        "file": "src/request-projection.ts",
+        "lines": 63,
+        "reached": 63,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 1172,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/request-projection.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "/Volumes/Backup/dsh-rust-port-checks/rust-anything/geometry-port",
+      "--count",
+      "0",
+      "--inputs",
+      "/Volumes/Backup/dsh-rust-port-checks/rust-anything/geometry-inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

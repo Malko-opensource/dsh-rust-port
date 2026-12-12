@@ -1,0 +1,5 @@
+{ skipped: 285, passed: 1585, failed: 88 } regressions 4
+/Volumes/Backup/dsh-rust-port/tools/ui-test/ports.test.js	runs the workspace folder flow through the desktop IPC contract, including error and retry -> failed
+/Volumes/Backup/dsh-rust-port/tools/ui-test/ports.test.js	paginates one passive observation and releases it when the transcript closes -> failed
+/Volumes/Backup/dsh-rust-port/tools/ui-test/ports.test.js	uses the whole-log outline to page through an unloaded turn on the original lease -> failed
+/Volumes/Backup/dsh-rust-port/tools/ui-test/ports.test.js	closes a late history lease after switching away before the open completes -> failed

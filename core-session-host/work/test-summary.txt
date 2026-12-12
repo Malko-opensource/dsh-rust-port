@@ -1,0 +1,15 @@
+exit 101
+test sqlite_sessions::buffer::tests::logical_events_from_matches_the_full_clone ... FAILED
+test result: FAILED. 43 passed; 1 failed; 26 ignored; 0 measured; 682 filtered out; finished in 0.22s
+error: test failed, to rerun pass `--lib`
+2114:thread 'sqlite_sessions::buffer::tests::logical_events_from_matches_the_full_clone' (3429051) panicked at src/sqlite_sessions/buffer.rs:1095:54:
+2115-called `Result::unwrap()` on an `Err` value: "Missing JSONL Session working directory"
+2116-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+2117-
+2118-
+2119-failures:
+2120-    sqlite_sessions::buffer::tests::logical_events_from_matches_the_full_clone
+2121-
+2122-test result: FAILED. 43 passed; 1 failed; 26 ignored; 0 measured; 682 filtered out; finished in 0.22s
+2123-
+2124:error: test failed, to rerun pass `--lib`

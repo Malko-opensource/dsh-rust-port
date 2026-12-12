@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_f1c81cfb920c479c84b2299de619f2b9","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-team-default-enabled-38jaFD","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_a92c29879fe847df9733b92a8d64b08f","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Create a shared task titled Configured Team with description Enabled by Cordis patch, delegate verification of the shared task board to a subagent, then reply TEAM_CONFIG_OK."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_074ef088d8f9443296f9f22711f1168f","method":"shutdown","params":{}}

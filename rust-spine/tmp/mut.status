@@ -1,0 +1,29 @@
+exit=101
+restored
+test plugins::agent_loop::tests::js_index_accepts_integral_floats ... ok
+test plugin_host::registries::tools::pure_tests::arguments_parse_and_blocked_messages_render_like_the_original ... FAILED
+test plugins::agent_loop::tests::attempt_assembles_like_the_pinned_block_assembler ... ok
+test plugins::agent_loop::tests::lifecycle::listeners_outlive_a_pending_async_disposer ... FAILED
+test plugins::agent_loop::tests::lifecycle::failing_setup_rolls_back ... ok
+test plugins::agent_loop::tests::lifecycle::dropped_create_does_not_block_teardown ... ok
+test plugins::agent_loop::tests::lifecycle::create_with_runs_setup_scoped_to_an_owner ... FAILED
+test plugins::agent_loop::tests::lifecycle::disposal_refuses_another_services_agent ... ok
+test plugins::agent_loop::tests::lifecycle::agent_scoped_tools_are_visible_to_their_agent_only ... FAILED
+test plugins::agent_loop::tests::inbox_notices_follow_committed_splices ... ok
+test plugins::agent_loop::tests::lifecycle::seeded_create_marks_the_inherited_cut ... FAILED
+test plugins::agent_loop::tests::lifecycle::claim_splices_publish_before_claims ... ok
+test plugins::agent_loop::tests::lifecycle::maintenance_holds_waking_input_until_it_settles ... ok
+test plugins::agent_loop::tests::lifecycle::model_selection_records_and_reads_back ... FAILED
+test plugins::agent_loop::tests::lifecycle::latched_restart_publishes_both_transitions ... ok
+test plugins::agent_loop::tests::lifecycle::panicking_created_listener_rolls_back ... ok
+test plugins::agent_loop::tests::lifecycle::notices_survive_listener_removal_mid_delivery ... ok
+test plugins::agent_loop::tests::lifecycle::racing_disposers_share_one_teardown ... ok
+test plugins::agent_loop::tests::lifecycle::root_shutdown_keeps_writers_open_through_agent_teardown ... ok
+test plugins::agent_loop::tests::lifecycle::turn_publishes_assistant_stream_frames ... ok
+test plugins::agent_loop::tests::lifecycle::kept_input_waits_for_a_wake ... ok
+test plugins::agent_loop::tests::lifecycle::unload_starts_every_teardown_at_once ... ok
+test plugins::agent_loop::tests::lifecycle::tool_pipeline_runs_policy_body_post_and_final_content ... FAILED
+test plugins::agent_loop::tests::lifecycle::unload_during_created_listener_fails_the_create ... ok
+test plugins::agent_loop::tests::lifecycle::wake_during_publication_waits_for_it ... ok
+test result: FAILED. 18 passed; 7 failed; 0 ignored; 0 measured; 742 filtered out; finished in 0.25s
+error: test failed, to rerun pass `--lib`

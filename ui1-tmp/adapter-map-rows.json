@@ -1,0 +1,453 @@
+{
+ "newRows": [
+  {
+   "path": "packages/client/ui-schedule/src/client/index.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/register.js"
+   ],
+   "scope": "Plugin entry: catalogs, task tab, Tasks page, turn card, header catalog, session row mark/hover, delete toast."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/DeleteToast.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/ScheduleDeleteToast.svelte",
+    "app/src/experimental/ui-schedule/delete-toast.js"
+   ],
+   "scope": "Deletion toast and its source."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/SessionScheduleMark.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/SessionScheduleMark.svelte"
+   ],
+   "scope": "Session row reminder mark."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/SessionScheduleHover.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/SessionScheduleHover.svelte"
+   ],
+   "scope": "Session row hover reminder list."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/CatalogFeedback.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/CatalogFeedback.svelte"
+   ],
+   "scope": "Catalog loading/failure feedback."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/NewSessionLimit.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/NewSessionLimit.svelte"
+   ],
+   "scope": "Effective new-session delivery interval (deliveryLimits)."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/PickerPopover.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/PickerPopover.svelte"
+   ],
+   "scope": "Anchored picker popover."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/ClockPicker.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/ClockPicker.svelte"
+   ],
+   "scope": "Clock picker."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/DatePicker.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/DatePicker.svelte"
+   ],
+   "scope": "Date picker."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/ScheduleCreateCard.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/ScheduleCreateCard.svelte",
+    "app/src/experimental/ui-schedule/CurrentScheduleCards.svelte"
+   ],
+   "scope": "schedule_create tool card."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/ScheduleTurnCard.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/ScheduleTurnCard.svelte"
+   ],
+   "scope": "Created-task card under a Turn."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/ScheduleCatalogAction.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/ScheduleCatalogAction.svelte",
+    "app/src/experimental/ui-schedule/SessionScheduleCatalog.svelte"
+   ],
+   "scope": "Session header reminder catalog."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/TaskMenu.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/TaskMenu.svelte"
+   ],
+   "scope": "Task actions menu."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/RuleSelectRow.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/RuleSelectRow.svelte",
+    "app/src/experimental/ui-schedule/RuleZoneRow.svelte",
+    "app/src/experimental/ui-schedule/system-zone.svelte.js"
+   ],
+   "scope": "Rule select rows and the searchable zone menu; system zone resampled on clock refresh."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/TaskRuleControls.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/RuleWeekdayRow.svelte",
+    "app/src/experimental/ui-schedule/RuleStepper.svelte",
+    "app/src/experimental/ui-schedule/controlled.js"
+   ],
+   "scope": "Weekday row and whole-number stepper (controlled native fields)."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/TaskEditorFields.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/TaskEditorFields.svelte",
+    "app/src/experimental/ui-schedule/task-editor-draft.js"
+   ],
+   "scope": "Task editor fields and draft helpers."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/TaskDetail.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/TaskDetail.svelte",
+    "app/src/experimental/ui-schedule/TaskDetailView.svelte",
+    "app/src/experimental/ui-schedule/SavedPrompt.svelte",
+    "app/src/experimental/ui-schedule/task-detail.svelte.js"
+   ],
+   "scope": "Task detail, selection state keyed by task id."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/DeliveryHistory.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/DeliveryHistory.svelte"
+   ],
+   "scope": "Delivery history records."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/TaskManagerPage.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/TaskManagerPage.svelte"
+   ],
+   "scope": "Tasks page."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/ScheduleTaskTab.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/ScheduleTaskTab.svelte"
+   ],
+   "scope": "Right-sidebar task tab body."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/task-tab-target.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/task-tab-target.svelte.js"
+   ],
+   "scope": "Task tab target resolution."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/ScheduleTaskTabTitle.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/ScheduleTaskTabTitle.svelte"
+   ],
+   "scope": "Task tab title."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/ScheduleRecommendations.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/ScheduleRecommendations.svelte"
+   ],
+   "scope": "Recommended tasks."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/relative-clock.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/relative-clock.svelte.js"
+   ],
+   "scope": "Relative-time clock (also resamples the system zone)."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/editor-timing.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/editor-timing.js"
+   ],
+   "scope": "Editor timing logic."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/schedule-create-card.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/schedule-create-card.js"
+   ],
+   "scope": "Create-card logic."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/schedule-format.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/schedule-format.js"
+   ],
+   "scope": "Formatting."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/schedule-turn.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/schedule-turn.js"
+   ],
+   "scope": "Turn-card definition."
+  },
+  {
+   "path": "packages/client/ui-schedule/src/client/task-cron.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-schedule/task-cron.js"
+   ],
+   "scope": "Cron helpers."
+  },
+  {
+   "path": "packages/client/ui-open-in-app/src/client/index.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-open-in-app/register.js"
+   ],
+   "scope": "Plugin entry."
+  },
+  {
+   "path": "packages/client/ui-open-in-app/src/client/OpenTargetButton.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-open-in-app/OpenTargetButton.svelte",
+    "app/src/experimental/ui-open-in-app/ApplicationIcon.svelte",
+    "app/src/experimental/ui-open-in-app/open-target-gesture.js"
+   ],
+   "scope": "Open target split button."
+  },
+  {
+   "path": "packages/client/ui-open-in-app/src/client/FileRouteAction.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-open-in-app/FileRouteAction.svelte",
+    "app/src/experimental/ui-open-in-app/file-route.js"
+   ],
+   "scope": "File route action."
+  },
+  {
+   "path": "packages/client/ui-open-in-app/src/client/OpenInAppAction.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-open-in-app/OpenInAppAction.svelte"
+   ],
+   "scope": "Open workspace in app."
+  },
+  {
+   "path": "packages/client/ui-open-in-app/src/client/OpenPathAction.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-open-in-app/OpenPathAction.svelte",
+    "app/src/experimental/ui-open-in-app/FileOpenTarget.svelte"
+   ],
+   "scope": "Open path action."
+  },
+  {
+   "path": "packages/client/ui-open-in-app/src/client/OpenPathEmptyAction.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-open-in-app/OpenPathEmptyAction.svelte"
+   ],
+   "scope": "Unpreviewable document action."
+  },
+  {
+   "path": "packages/client/ui-open-in-app/src/client/context-menus.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-open-in-app/context-menus.js",
+    "app/src/experimental/ui-open-in-app/ContextMenuApplicationIcon.svelte"
+   ],
+   "scope": "Path and URL menu contributions."
+  },
+  {
+   "path": "packages/client/ui-open-in-app/src/client/file-applications.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-open-in-app/file-applications.js",
+    "app/src/experimental/ui-open-in-app/file-applications.svelte.js"
+   ],
+   "scope": "File application associations."
+  },
+  {
+   "path": "packages/client/ui-open-in-app/src/client/open-toast.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-open-in-app/open-toast.js",
+    "app/src/experimental/ui-open-in-app/OpenInAppToast.svelte"
+   ],
+   "scope": "Open outcome toast."
+  },
+  {
+   "path": "packages/client/ui-shortcuts/src/client/index.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-shortcuts/register.js"
+   ],
+   "scope": "Plugin entry."
+  },
+  {
+   "path": "packages/client/ui-shortcuts/src/client/Reference.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-shortcuts/ShortcutReference.svelte",
+    "app/src/experimental/ui-shortcuts/ShortcutsRow.svelte"
+   ],
+   "scope": "Shortcut reference and settings row."
+  },
+  {
+   "path": "packages/client/ui-shortcuts/src/client/Editor.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-shortcuts/ShortcutEditor.svelte"
+   ],
+   "scope": "Shortcut editor."
+  },
+  {
+   "path": "packages/client/ui-shortcuts/src/client/Icons.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-shortcuts/ShortcutIcon.svelte"
+   ],
+   "scope": "Shortcut icons."
+  },
+  {
+   "path": "packages/client/ui-settings-session-log/src/client/index.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-settings-session-log/register.js"
+   ],
+   "scope": "General settings companion of the Session-log upload configuration."
+  },
+  {
+   "path": "packages/client/ui-settings-session-log/src/client/UploadRow.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-settings-session-log/UploadRow.svelte",
+    "app/src/experimental/ui-settings-session-log/UploadToast.svelte"
+   ],
+   "scope": "Upload row and save notice."
+  },
+  {
+   "path": "packages/client/ui-file-actions/src/client/index.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-file-actions/register.js"
+   ],
+   "scope": "fileActions service, menu icons."
+  },
+  {
+   "path": "packages/client/ui-file-actions/src/client/context-menus.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-file-actions/context-menus.js"
+   ],
+   "scope": "File and image menu contributions."
+  },
+  {
+   "path": "packages/client/ui-brand-official/src/client/index.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-brand-official/register.js"
+   ],
+   "scope": "Profile-gated sidebar brand slots and home whale frame."
+  },
+  {
+   "path": "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/ui-brand-official/PixelWhale.svelte",
+    "app/src/experimental/ui-brand-official/assets/breach-atlas.webp"
+   ],
+   "scope": "Home whale frame layer (the atlas is a byte copy of src/client/assets/breach-atlas.webp)."
+  },
+  {
+   "path": "packages/client/remote-connection/src/client/index.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/remote-connection/register.js"
+   ],
+   "scope": "Desktop profile only: mounts the Remote; browser-profile settings, toasts, pairing and QR deferred.",
+   "coverage": "partial"
+  },
+  {
+   "path": "packages/util/time/src/duration.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/shared/util-time/duration.js"
+   ],
+   "scope": "util-time JS port for the client UI (ui-schedule)."
+  },
+  {
+   "path": "packages/util/time/src/index.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/shared/util-time/index.js"
+   ],
+   "scope": "util-time JS port for the client UI (ui-schedule)."
+  },
+  {
+   "path": "packages/util/time/src/recurrence.ts",
+   "track": "ui",
+   "targets": [
+    "app/src/experimental/shared/util-time/recurrence.js"
+   ],
+   "scope": "util-time JS port for the client UI (ui-schedule)."
+  }
+ ],
+ "addTargetsToExistingRows": {
+  "packages/util/time/src/cron.ts": [
+   "app/src/experimental/shared/util-time/cron.js"
+  ],
+  "packages/util/time/src/instant.ts": [
+   "app/src/experimental/shared/util-time/instant.js"
+  ],
+  "packages/util/time/src/rrule.ts": [
+   "app/src/experimental/shared/util-time/rrule.js"
+  ]
+ }
+}

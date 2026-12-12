@@ -1,0 +1,7 @@
+full exit=0
+test result: ok. 78 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.56s
+m6 exit 101 CAUGHT restored
+test backend::tests::exit_teardown_does_not_wait_for_an_admission_parked_on_the_ui_thread ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 84 filtered out; finished in 10.23s
+error: test failed, to rerun pass `--bin ported-desktop`
+done

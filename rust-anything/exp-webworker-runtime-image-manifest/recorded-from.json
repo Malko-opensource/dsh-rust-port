@@ -1,0 +1,75 @@
+{
+  "unit": "src/image-manifest.ts",
+  "files": 2,
+  "fingerprint": "7ea7451c525051dc",
+  "file_sha256": {
+    "src/image-layout.ts": "77275ab4cb2c32e6c4338b01d0490c337f009128072583275cefb6e4199a14c9",
+    "src/image-manifest.ts": "2af3170bc2ab1d049717c0de1e4c99628841b4fb147957af1d0172e92a1b0248"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 248,
+  "cases_hash": "35ef6c85d17b38dc",
+  "coverage": {
+    "lines": 154,
+    "reached": 154,
+    "files": [
+      {
+        "file": "src/image-layout.ts",
+        "lines": 55,
+        "reached": 55,
+        "missed": ""
+      },
+      {
+        "file": "src/image-manifest.ts",
+        "lines": 99,
+        "reached": 99,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 248,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/image-layout.ts",
+    "src/image-manifest.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest",
+      "--messages",
+      "--inputs",
+      "/Volumes/Backup/dsh-rust-port-checks/rust-anything/exp-webworker-runtime-image-manifest-inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

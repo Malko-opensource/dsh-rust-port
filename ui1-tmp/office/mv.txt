@@ -1,0 +1,18 @@
+11:57:22 PM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+
+  Snapshots  9 written
+             4 obsolete
+             ↳ tools/ui-test/experimental/office-baseline.tmp.test.js
+               · docx: a new range starts inside the old selection while native input is pending > docx replacement selection 1
+               · selection-gestures > docx: a new range starts inside the old selection while native input is pending > docx replacement selection 1
+               · selection-gestures > xlsx: a new range starts inside the old selection while native input is pending > xlsx replacement selection 1
+               · xlsx: a new range starts inside the old selection while native input is pending > xlsx replacement selection 1
+
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+   Start at  23:57:22
+   Duration  3.00s (import 33%, transform 31%, environment 21%, tests 14%)
+

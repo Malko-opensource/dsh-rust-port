@@ -1,0 +1,76 @@
+{
+  "unit": "packages/experimental/timeline/src/periods.ts",
+  "files": 2,
+  "fingerprint": "6e73357c69e5d768",
+  "file_sha256": {
+    "packages/experimental/timeline/src/periods.ts": "00d406b236c7764af951c5164f2bdcff69f602b775e105e18bf8a407c1a6b091",
+    "packages/experimental/timeline/src/policy.ts": "992ae5202c96200a94a63f7a0ded6f91355d8f9b98fb66885d3f9b9a7d72540b"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 230,
+  "cases_hash": "4ca6a7134871b67a",
+  "coverage": {
+    "lines": 236,
+    "reached": 181,
+    "files": [
+      {
+        "file": "packages/experimental/timeline/src/periods.ts",
+        "lines": 116,
+        "reached": 76,
+        "missed": "13-21, 31-40, 49-51, 59-66, 74-83"
+      },
+      {
+        "file": "packages/experimental/timeline/src/policy.ts",
+        "lines": 120,
+        "reached": 105,
+        "missed": "75-78, 87-89, 98-99, 107-108, 116-117, 125-126"
+      }
+    ]
+  },
+  "generated": 230,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "packages/experimental/timeline/src/periods.ts",
+    "packages/experimental/timeline/src/policy.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "exp-timeline-periods",
+      "--count",
+      "150",
+      "--inputs",
+      "exp-timeline-periods/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

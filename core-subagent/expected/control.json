@@ -1,0 +1,748 @@
+[
+ {
+  "method": "subagent.prompt",
+  "payload": {
+   "childSessionId": "c",
+   "delivery": "queue"
+  },
+  "ok": true
+ },
+ {
+  "method": "subagent.prompt",
+  "payload": {
+   "childSessionId": "",
+   "delivery": "queue"
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.prompt",
+   "details": {
+    "issues": [
+     {
+      "origin": "string",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Too small: expected string to have >=1 characters"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.prompt",
+  "payload": {
+   "childSessionId": "c",
+   "delivery": "later"
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.prompt",
+   "details": {
+    "issues": [
+     {
+      "code": "invalid_value",
+      "values": [
+       "queue",
+       "steer"
+      ],
+      "path": [
+       "delivery"
+      ],
+      "message": "Invalid option: expected one of \"queue\"|\"steer\""
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.prompt",
+  "payload": {
+   "childSessionId": "",
+   "delivery": "later"
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.prompt",
+   "details": {
+    "issues": [
+     {
+      "origin": "string",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Too small: expected string to have >=1 characters"
+     },
+     {
+      "code": "invalid_value",
+      "values": [
+       "queue",
+       "steer"
+      ],
+      "path": [
+       "delivery"
+      ],
+      "message": "Invalid option: expected one of \"queue\"|\"steer\""
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.prompt",
+  "payload": {
+   "delivery": "steer"
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.prompt",
+   "details": {
+    "issues": [
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Invalid input: expected string, received undefined"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.prompt",
+  "payload": {
+   "childSessionId": 5,
+   "delivery": "queue"
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.prompt",
+   "details": {
+    "issues": [
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Invalid input: expected string, received number"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.prompt",
+  "payload": {},
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.prompt",
+   "details": {
+    "issues": [
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Invalid input: expected string, received undefined"
+     },
+     {
+      "code": "invalid_value",
+      "values": [
+       "queue",
+       "steer"
+      ],
+      "path": [
+       "delivery"
+      ],
+      "message": "Invalid option: expected one of \"queue\"|\"steer\""
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.prompt",
+  "payload": null,
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.prompt",
+   "details": {
+    "issues": [
+     {
+      "expected": "object",
+      "code": "invalid_type",
+      "path": [],
+      "message": "Invalid input: expected object, received null"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.prompt",
+  "payload": "text",
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.prompt",
+   "details": {
+    "issues": [
+     {
+      "expected": "object",
+      "code": "invalid_type",
+      "path": [],
+      "message": "Invalid input: expected object, received string"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.prompt",
+  "payload": [],
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.prompt",
+   "details": {
+    "issues": [
+     {
+      "expected": "object",
+      "code": "invalid_type",
+      "path": [],
+      "message": "Invalid input: expected object, received array"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.prompt",
+  "payload": {
+   "childSessionId": "c",
+   "delivery": "queue",
+   "extra": 1
+  },
+  "ok": true
+ },
+ {
+  "method": "subagent.interrupt",
+  "payload": {
+   "childSessionId": ""
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.interrupt",
+   "details": {
+    "issues": [
+     {
+      "origin": "string",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Too small: expected string to have >=1 characters"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.interrupt",
+  "payload": {
+   "childSessionId": "x"
+  },
+  "ok": true
+ },
+ {
+  "method": "subagent.interrupt",
+  "payload": {},
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.interrupt",
+   "details": {
+    "issues": [
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Invalid input: expected string, received undefined"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.interrupt",
+  "payload": {
+   "childSessionId": null
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.interrupt",
+   "details": {
+    "issues": [
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Invalid input: expected string, received null"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.selectModel",
+  "payload": {
+   "childSessionId": "c",
+   "provider": "p",
+   "model": "m"
+  },
+  "ok": true
+ },
+ {
+  "method": "subagent.selectModel",
+  "payload": {
+   "childSessionId": "c",
+   "provider": "p",
+   "model": "m",
+   "reasoningEffort": ""
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.selectModel",
+   "details": {
+    "issues": [
+     {
+      "origin": "string",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "reasoningEffort"
+      ],
+      "message": "Too small: expected string to have >=1 characters"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.selectModel",
+  "payload": {
+   "childSessionId": "c",
+   "provider": "",
+   "model": "",
+   "reasoningEffort": "high"
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.selectModel",
+   "details": {
+    "issues": [
+     {
+      "origin": "string",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "provider"
+      ],
+      "message": "Too small: expected string to have >=1 characters"
+     },
+     {
+      "origin": "string",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "model"
+      ],
+      "message": "Too small: expected string to have >=1 characters"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.selectModel",
+  "payload": {
+   "childSessionId": "",
+   "provider": "p",
+   "model": "m"
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.selectModel",
+   "details": {
+    "issues": [
+     {
+      "origin": "string",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Too small: expected string to have >=1 characters"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.selectModel",
+  "payload": {
+   "childSessionId": "c",
+   "provider": "p"
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.selectModel",
+   "details": {
+    "issues": [
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "model"
+      ],
+      "message": "Invalid input: expected string, received undefined"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.selectModel",
+  "payload": {
+   "childSessionId": "c",
+   "provider": "p",
+   "model": "m",
+   "reasoningEffort": 3
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.selectModel",
+   "details": {
+    "issues": [
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "reasoningEffort"
+      ],
+      "message": "Invalid input: expected string, received number"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.selectModel",
+  "payload": {
+   "childSessionId": "c",
+   "provider": true,
+   "model": [],
+   "reasoningEffort": null
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.selectModel",
+   "details": {
+    "issues": [
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "provider"
+      ],
+      "message": "Invalid input: expected string, received boolean"
+     },
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "model"
+      ],
+      "message": "Invalid input: expected string, received array"
+     },
+     {
+      "origin": "array",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "model"
+      ],
+      "message": "Too small: expected array to have >=1 items"
+     },
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "reasoningEffort"
+      ],
+      "message": "Invalid input: expected string, received null"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.selectModel",
+  "payload": {
+   "childSessionId": [
+    1
+   ],
+   "provider": {
+    "length": 0
+   },
+   "model": {
+    "length": ""
+   },
+   "reasoningEffort": {
+    "length": 2
+   }
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.selectModel",
+   "details": {
+    "issues": [
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Invalid input: expected string, received array"
+     },
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "provider"
+      ],
+      "message": "Invalid input: expected string, received object"
+     },
+     {
+      "origin": "unknown",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "provider"
+      ],
+      "message": "Too small: expected unknown to be >=1"
+     },
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "model"
+      ],
+      "message": "Invalid input: expected string, received object"
+     },
+     {
+      "origin": "unknown",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "model"
+      ],
+      "message": "Too small: expected unknown to be >=1"
+     },
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "reasoningEffort"
+      ],
+      "message": "Invalid input: expected string, received object"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.selectModel",
+  "payload": {
+   "childSessionId": {
+    "length": null
+   },
+   "provider": {
+    "length": []
+   },
+   "model": {
+    "length": [
+     3
+    ]
+   },
+   "reasoningEffort": {
+    "size": 0
+   }
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.selectModel",
+   "details": {
+    "issues": [
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Invalid input: expected string, received object"
+     },
+     {
+      "origin": "unknown",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Too small: expected unknown to be >=1"
+     },
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "provider"
+      ],
+      "message": "Invalid input: expected string, received object"
+     },
+     {
+      "origin": "unknown",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "provider"
+      ],
+      "message": "Too small: expected unknown to be >=1"
+     },
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "model"
+      ],
+      "message": "Invalid input: expected string, received object"
+     },
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "reasoningEffort"
+      ],
+      "message": "Invalid input: expected string, received object"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "method": "subagent.selectModel",
+  "payload": {
+   "childSessionId": {
+    "length": true
+   },
+   "provider": {
+    "length": false
+   },
+   "model": {
+    "length": "x"
+   },
+   "reasoningEffort": []
+  },
+  "error": {
+   "code": "gateway/bad-request",
+   "message": "invalid payload for subagent.selectModel",
+   "details": {
+    "issues": [
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "childSessionId"
+      ],
+      "message": "Invalid input: expected string, received object"
+     },
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "provider"
+      ],
+      "message": "Invalid input: expected string, received object"
+     },
+     {
+      "origin": "unknown",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "provider"
+      ],
+      "message": "Too small: expected unknown to be >=1"
+     },
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "model"
+      ],
+      "message": "Invalid input: expected string, received object"
+     },
+     {
+      "origin": "unknown",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "model"
+      ],
+      "message": "Too small: expected unknown to be >=1"
+     },
+     {
+      "expected": "string",
+      "code": "invalid_type",
+      "path": [
+       "reasoningEffort"
+      ],
+      "message": "Invalid input: expected string, received array"
+     },
+     {
+      "origin": "array",
+      "code": "too_small",
+      "minimum": 1,
+      "inclusive": true,
+      "path": [
+       "reasoningEffort"
+      ],
+      "message": "Too small: expected array to have >=1 items"
+     }
+    ]
+   }
+  }
+ }
+]

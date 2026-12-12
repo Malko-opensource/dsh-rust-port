@@ -1,0 +1,73 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the thread-policy mechanism against the brief and the audit, starting with the policy, the claimed enforcement points, and the port files that implement them.
+
+The policy and the three runtime modules are in place. Next I’ll check how `enter()` classifies real threads, and whether the ratchet and clippy paths actually hold.
+
+The CLI wiring does not panic a debug `dsh` on tokio's filesystem pool or on reqwest. The ratchet gate is already red, and the foreign-thread check will panic a debug desktop if the prepared spine assertions are applied.
+
+## BLOCKER
+
+**The ratchet test fails on this tree.** `node --test tools/thread-policy.test.mjs` (imported from `tools/port.test.mjs:2`) reports `send_sync 35 > 33` (`all 209` against a baseline of `207`). The only rise is `runtime/src/plugin_host/registries/tools.rs`: the baseline at `inventory/thread-policy-baseline.json:167` allows 1, and the file has three live `Send + Sync` bounds:
+
+```129:129:runtime/src/plugin_host/registries/tools.rs
+pub trait ToolHandler: Send + Sync {
+```
+
+```246:246:runtime/src/plugin_host/registries/tools.rs
+    type Listener = dyn Fn(&ToolExecution, &ToolOutcome) + Send + Sync;
+```
+
+```251:251:runtime/src/plugin_host/registries/tools.rs
+pub trait ToolApproval: Send + Sync {
+```
+
+Every other kind matches the baseline. The "570 pass / 0 fail" claim does not hold for this gate.
+
+**`spine.patch` on this classifier panics a debug desktop.** `violation()` treats a missing thread name as a bare `std::thread::spawn`, and the name `tokio-rt-worker` as a blocking-pool thread:
+
+```143:150:runtime/src/host_thread.rs
+            None => Some("unnamed thread (bare std::thread::spawn)".into()),
+            Some("tokio-rt-worker" | "tokio-runtime-worker") => {
+                Some("tokio blocking-pool or worker thread (spawn_blocking)".into())
+            }
+            Some(_) if STRICT.load(Ordering::Relaxed) => {
+                Some("not the runtime thread entered by host_thread::enter".into())
+            }
+```
+
+That name is tokio 1.54's default (`runtime/builder.rs` in the 1.54.1 sources: `|| "tokio-rt-worker".into()`). Tauri 2.13 builds its runtime with `Runtime::new()` (`tauri-2.13.0/src/async_runtime.rs:244`), so the threads that run desktop async host code carry that name. Rust's main thread name is `None`, so the UI thread is foreign until it calls `enter()`. Nothing under `desktop/` calls `enter()`; the only call is `runtime/src/sdk_cli.rs:145`. `debug_assert_host_thread!` is on for debug builds (`host_thread.rs:233`), and the default mode is panic (`host_thread.rs:167-170`). The spine plan inserts that macro into `LiveSqliteSessions`, `Context`, and `Agent` methods the desktop calls from those threads. `DSH_HOST_THREAD=log` is how the spine inventory avoided panicking; a normal debug desktop would not set it.
+
+The CLI path is sound. `sdk_cli::run` builds a current-thread runtime and calls `enter()` on that same thread before `block_on`, so tasks on it stay `Role::Host` (the role is thread-local and is checked before the name). `tokio::fs` and hyper DNS use the blocking pool (`tokio-rt-worker`), and those closures do not enter host APIs. reqwest is built without the `blocking` feature (`runtime/Cargo.toml:39`), so `reqwest-internal-sync-runtime` is not in the binary. Release builds compile the macro to nothing, and `enter()` only sets a thread-local and an atomic, so a release CLI/desktop does not change behavior.
+
+## SHOULD-FIX
+
+**Ratchet holes that keep the count flat while sites grow** (`tools/thread-policy.mjs:39-45`, markers at `159` and `183-187`, drops ignored at `thread-policy.test.mjs:76`):
+
+- `use std::thread::spawn as t; t(|| ())`, `pub use std::thread::spawn; spawn(|| ())`, and `thread :: spawn(` count as 0.
+- `thread::scope(|s| { s.spawn(..); s.spawn(..); })` and one `Builder::new()` followed by several `.spawn()` count as 1.
+- `Sync + Send` counts as 0. The pattern only matches `Send + Sync`.
+- `let t = thread::current(); t.id()` counts as 0.
+- A `thread-policy: allow(thread)` comment inside `#[cfg(test)]`, or the same words inside a string literal, exempts the next production `thread::spawn`. The marker list is taken from the raw file, before test items are blanked.
+- A count may fall and later rise back to the recorded ceiling. The test prints the drop and still passes. `--write-baseline` can also raise the ceiling. The three sanctioned files are skipped entirely, so new spawns in `host_thread.rs`, `mailbox.rs`, and `offthread.rs` are invisible to the ratchet and allowed through clippy.
+
+**Clippy paths do not cover the calls the tree actually makes** (`runtime/clippy.toml:15-17`). This crate enables tokio `rt`, not `rt-multi-thread` (`runtime/Cargo.toml:35`), so `Runtime::new` and `Builder::new_multi_thread` are not in the library. Only `new_multi_thread` sets `allow-invalid`. An unresolved `Runtime::new` warns now and fails the build once the lint is `deny`, without having banned a callable method. `Handle::block_on` is a different function from `Runtime::block_on` (`tokio` `runtime.rs:343`), which is what `runtime.block_on(...)` resolves to. `Runtime::spawn_blocking` is likewise not the banned `tokio::task::spawn_blocking`. The text ratchet still counts `block_on(` and `spawn_blocking(`.
+
+**`Reply::wait` misses one deadlock** (`mailbox.rs:376-379`). It panics only when `is_host_thread()` is true. On the `block_on` thread, tokio 1.54's `blocking_recv` panics anyway ("Cannot block the current thread from within a runtime"), because that thread has entered the runtime. A pool thread has only `Handle::enter` (`blocking/pool.rs:524`), so `wait()` is allowed there. If that pool job is `offthread::blocking` (`offthread.rs:36-39`) and the host task is awaiting that same job, the host cannot drain the mailbox and the pool thread cannot finish. Neither check fires.
+
+**Shutdown can accept a job and then drop it** (`mailbox.rs:173-180`, `329-341`). `closed` is checked, then `send` happens, with no lock across both. `shutdown` can set `closed` and enqueue `Shutdown` in between, so `post` returns `Ok` and `close` later drops the job. `request` eventually surfaces `Refused` because the oneshot is dropped. `post` does not.
+
+**`request_async` does not itself run to the first await** (`mailbox.rs:231-240`, `301-308`). The future is `spawn_local`'d and the loop `yield_now`s. On a `LocalSet` that reaches the new task in the same tick, the prefix does run before the next job, which is why the test passes. `RunUntil::poll` polls the mailbox future before `tick`, and `tick` stops after 61 ready tasks (`tokio` `local.rs:466`, `1072-1080`). Past that, the next mailbox job runs before the prefix. Outside a `LocalSet`, `spawn_local` panics, `run_one` swallows it (`mailbox.rs:316-324`), and the oneshot drop makes the `Reply` `Refused` rather than `Panicked`. A panic in the synchronous `job(cx)` before `spawn_local` takes the same path. `sdk_cli::run` has no `LocalSet` yet. The fix-list's wiring step is what makes `request_async` valid.
+
+**`ReentrantGate` is right for two tasks on one current-thread runtime.** `Holder::current` uses `tokio::task::try_id()` (`host_thread.rs:251-254`). The interleaving test (`host_thread.rs:490-529`) matches tokio's rule that `block_on`'s root future has no task id. `enter` waits on `Notify` and does not park the thread (`host_thread.rs:306-315`), so the old `Condvar` deadlock is gone for callers that switch. `join!` / `select!` inside one task, and the whole `sdk_cli::run` body until it is split into `spawn_local` tasks, still share one holder.
+
+## NIT
+
+`enter()` sets `Role::Host` on every caller (`host_thread.rs:89-94`). A later call on another thread becomes a second host. `FIRST_HOST` records only the first id and is not what `violation()` checks. `cfg!(test)` forces `STRICT` off inside this crate's tests, so the production rule (any other named thread is foreign) has no test. The module comment names `tokio-runtime-worker`; 1.54's default is `tokio-rt-worker`, and the match arm includes both. `#![cfg(test)]` and `#[cfg(all(feature = "…", test))]` are not treated as test code, so those spawns are counted. That direction fails closed.
+
+integrate after blockers
+
+The full test assertion matches the blocker already in the review. `tools/thread-policy.test.mjs` is 3 pass / 1 fail: `runtime/src/plugin_host/registries/tools.rs` has `send_sync` 3 against a baseline of 1. The shell exit code is 0 only because the output was piped through `tail`.
+
+integrate after blockers
+EXIT 0

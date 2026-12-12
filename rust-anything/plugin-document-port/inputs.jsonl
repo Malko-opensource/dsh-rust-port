@@ -1,0 +1,80 @@
+{"fn": "languageChain", "args": ["en"]}
+{"fn": "languageChain", "args": ["zh-CN"]}
+{"fn": "languageChain", "args": ["ZH-hant-TW"]}
+{"fn": "languageChain", "args": ["en-US"]}
+{"fn": "languageChain", "args": ["x"]}
+{"fn": "languageChain", "args": ["toolongxx-a"]}
+{"fn": "languageChain", "args": ["de-1996"]}
+{"fn": "languageChain", "args": ["sr-Latn-RS-x"]}
+{"fn": "languageChain", "args": ["en-"]}
+{"fn": "languageChain", "args": ["-en"]}
+{"fn": "languageChain", "args": ["\u212aa"]}
+{"fn": "languageChain", "args": ["en-US-en"]}
+{"fn": "languageChain", "args": ["ab-cdefghi"]}
+{"fn": "languageChain", "args": ["\u0130t"]}
+{"fn": "languageChain", "args": ["EN"]}
+{"fn": "detailPath", "args": [{"$undefined": true}, "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["docs/x.md", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["x.MARKDOWN", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["x.mar\u212adown", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["a\\b.md", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["http:x.md", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["C:x.md", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["a1+.-:b.md", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["1a:b.md", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["./x.md", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["a/../x.md", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["a//x.md", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["/x.md", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["x.txt", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["  ", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": [5, "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": [null, "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": [{"a": 1}, "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": [["x.md"], "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["x.md/", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": ["readme.Md", "locale/en.json: meta.detail"]}
+{"fn": "detailPath", "args": [" x.md ", "locale/en.json: meta.detail"]}
+{"fn": "markdownOf", "args": [{"$bytes": [45, 45, 45, 10, 97, 58, 32, 49, 10, 45, 45, 45, 10, 98, 111, 100, 121]}]}
+{"fn": "markdownOf", "args": [{"$bytes": [45, 45, 45, 13, 10, 97, 13, 10, 45, 45, 45, 32, 32, 13, 10, 98, 111, 100, 121]}]}
+{"fn": "markdownOf", "args": [{"$bytes": [239, 187, 191, 239, 187, 191, 45, 45, 45, 10, 120, 10, 45, 45, 45]}]}
+{"fn": "markdownOf", "args": [{"$bytes": [45, 45, 45, 10, 45, 45, 45, 10, 98, 111, 100, 121]}]}
+{"fn": "markdownOf", "args": [{"$bytes": [45, 45, 45, 10, 120, 10, 45, 45, 45, 32, 9]}]}
+{"fn": "markdownOf", "args": [{"$bytes": [45, 45, 45, 10, 120, 10, 45, 45, 45, 121, 10, 45, 45, 45, 10, 122]}]}
+{"fn": "markdownOf", "args": [{"$bytes": [35, 32, 84, 105, 116, 108, 101, 10, 45, 45, 45, 10, 120, 10, 45, 45, 45, 10]}]}
+{"fn": "markdownOf", "args": [{"$bytes": [45, 45, 45, 10, 10, 45, 45, 45, 10, 114, 101, 115, 116]}]}
+{"fn": "markdownOf", "args": [{"$bytes": [239, 187, 191, 239, 187, 191, 104, 105]}]}
+{"fn": "markdownOf", "args": [{"$bytes": [255, 254, 195]}]}
+{"fn": "markdownOf", "args": [{"$bytes": [45, 45, 45, 10, 120, 10, 45, 45, 45, 10, 237, 160, 128, 122]}]}
+{"fn": "markdownOf", "args": [{"$bytes": []}]}
+{"fn": "markdownOf", "args": [{"$undefined": true}]}
+{"fn": "detailImage", "args": ["docs/README.md", "img/a.png"]}
+{"fn": "detailImage", "args": ["README.md", "/assets/x.SVG?raw#f"]}
+{"fn": "detailImage", "args": ["a/b.md", "../../x.png"]}
+{"fn": "detailImage", "args": ["a/b.md", "../x.webp"]}
+{"fn": "detailImage", "args": ["a.md", "%E4%BD%A0.jpg"]}
+{"fn": "detailImage", "args": ["a.md", "%zz.png"]}
+{"fn": "detailImage", "args": ["a.md", "%C0%80.png"]}
+{"fn": "detailImage", "args": ["a.md", "a%5Cb.png"]}
+{"fn": "detailImage", "args": ["a.md", "a%00b.png"]}
+{"fn": "detailImage", "args": ["a.md", "/"]}
+{"fn": "detailImage", "args": ["a.md", "./x.avif#"]}
+{"fn": "detailImage", "args": ["a/b.md", "x.gif?q=../.."]}
+{"fn": "detailImage", "args": ["a.md", "x.jpeg.txt"]}
+{"fn": "detailImage", "args": ["a.md", "%2E%2E/x.png"]}
+{"fn": "detailImage", "args": ["a.md", "a%2Fb.png"]}
+{"fn": "detailImage", "args": ["", "x.png"]}
+{"fn": "detailImage", "args": ["a.md", "//x.png"]}
+{"fn": "detailImage", "args": ["a.md", "x.PNG"]}
+{"fn": "detailImage", "args": ["a.md", "%ED%A0%80.png"]}
+{"fn": "detailImage", "args": ["a.md", "%F0%9F%98%80.png"]}
+{"fn": "detailPath", "args": [{"$utf16": [55296, 46, 109, 100]}, "L"]}
+{"fn": "detailPath", "args": [{"$utf16": [100, 111, 99, 115, 47, 56320, 46, 77, 68]}, "L"]}
+{"fn": "detailImage", "args": [{"$utf16": [97, 55296, 47, 98, 46, 109, 100]}, "x.png"]}
+{"fn": "detailImage", "args": ["a/b.md", {"$utf16": [56320, 46, 112, 110, 103]}]}
+{"fn": "detailImage", "args": [{"$utf16": [55296, 46, 109, 100]}, {"$utf16": [46, 46, 47, 55296, 46, 115, 118, 103]}]}
+{"fn": "detailPath", "args": [5, {"$utf16": [108, 111, 99, 97, 108, 101, 47, 55296, 46, 106, 115, 111, 110, 58, 32, 109, 101, 116, 97, 46, 100, 101, 116, 97, 105, 108]}]}
+{"fn": "detailPath", "args": ["a/../x.md", {"$utf16": [56320]}]}
+{"fn": "detailPath", "args": ["x.txt", {"$utf16": [76, 34, 92, 55296]}]}
+{"fn": "detailPath", "args": ["ok.md", {"$utf16": [55296]}]}

@@ -1,0 +1,7 @@
+export const CRON_SEARCH_HORIZON_YEARS = 400; => cron.js: Tests  166 passed (166)
+export function taskName(record) {     return record.title; => schedule-format.js: Tests  20 failed | 156 passed (176)
+const step = event.key === 'ArrowDown' ? 1 : -1; => ClockPicker.svelte: NO RESULT
+ArrowUp: -7, ArrowDown: 7 => DatePicker.svelte: Tests  4 failed | 326 passed (330)
+statusFilter = 'all'; selectedId = task.id; => TaskManagerPage.svelte: Tests  3 failed | 327 passed (330)
+const endedCount = $derived(records.filter(record => record.status === => TaskManagerPage.svelte: Tests  3 failed | 327 passed (330)
+DONE

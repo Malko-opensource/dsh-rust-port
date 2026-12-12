@@ -1,0 +1,49 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the MCP family port against the prior mcp2 findings and the original packages, read-only. First I'll load the previous review and the port, crate, and original layout.
+
+The mcp2 review held integration on B2–B4, B6–B8, B10, and B12. I’ll check those paths in the shared port, then the test and mutation evidence.
+
+The shared port matches the check crate. mcp2’s B2–B11 and S1–S5 are fixed in the current sources. One wire-seam mismatch is still a blocker, so this round does not integrate yet.
+
+### mcp2 blockers
+
+| Finding | Verdict | Evidence |
+|---|---|---|
+| **B2 · Kill ladder after host exit** | **FIXED** | A process-wide ladder count is registered with `atexit` and joined for up to 6 s. `close` still runs stdin-end, 2 s, SIGTERM, 2 s, SIGKILL on the MCP thread, and `Live::signal` skips a child that has already exited. The waiter reaps with `child.wait()` (Unix) or `try_wait` while not holding the handle (Windows). `stdio.rs:176`, `stdio.rs:103`, `stdio.rs:336`, `stdio.rs:427` |
+| **B3 · Manager disposal** | **FIXED** | Teardown is an `effect_async` disposer: `stop`, await the queue tail, then snapshot and unmount. A mount still inside the running operation publishes before that tail. Disposal awaits `stop_and_settle` on the host runtime. `manager.rs:729`, `manager.rs:820` |
+| **B4 · Body reads abortable** | **FIXED** | `body_text` selects the body read against the abort signal, so dropping the read drops the response. `http.rs:444` |
+| **B5 · Response ID matching** | **FIXED** | String ids go through the JavaScript number conversion; removal requires a finite integral safe integer. `"1.5"` does not take request `1`. `client.rs:378` |
+| **B6 · Per-era result shapes** | **FIXED** | A modern `tools/call` without `content` is `INVALID_RESULT`. Annotations check audience, priority, and `z.iso.datetime({ offset: true })`. Base64 follows forgiving `atob` (`"YQ==="` fails, `"YQ"` passes). `client.rs:1294`, `shape.rs:86`, `shape.rs:104` |
+| **B7 · Output-schema formats** | **FIXED** | Full-mode date, time (leap second, `t`/`T`, `z`/`Z`), date-time, hostname length (253, one trailing dot), and `uri` versus `uri-reference` follow ajv-formats 3.0.1. `pattern` / `patternProperties` use the JavaScript RegExp port, and an uncompilable key refuses the schema. `schema_check.rs:81`, `schema_check.rs:199`, `schema_check.rs:225` |
+| **B8 · YAML credential writes** | **FIXED** | Double-quoted escapes walk `JSON.stringify` one escape at a time, so a literal backslash before `u` is consumed and no longer panics. Quote choice matches yaml 2.9.0. Values round-trip; lines are not folded at 80 columns. `local.rs:316`, `local.rs:410` |
+| **B9 · Credential disclosure** | **FIXED** | Shape failures stay fixed diagnostics. `http.rs:416` |
+| **B10 · Child proxy overlay** | **FIXED** | An accepted policy sets `NODE_USE_ENV_PROXY=1` and keeps the exported proxy names. `NO_PROXY` splits on JavaScript whitespace and strips one trailing dot. `proxy.rs:21`, `proxy.rs:181`, `generation.rs:62` |
+| **B11 · Agent scope** | **PARTLY** | Another agent’s call is `ToolNotFoundError` / `UNKNOWN_TOOL`. Definitions are still one global registry, so two agent-scoped instances with the same public name share one registration. `status.rs:176`, `status.rs:268`, `tool_loading.rs:163` |
+| **B12 · Canonical results** | **FIXED** | Success keeps the canonical value (`{content, structuredContent}` or the raw resource, blobs included) and projected model content. Failures keep `McpToolError` `MCP_TOOL_ERROR` / `MCP_INVALID_RESULT`, `ToolArgsError` `INVALID_ARGS`, and `ToolNotFoundError` `UNKNOWN_TOOL`. `tools.rs:411`, `args.rs:44`, `resources.rs:272` |
+
+### mcp2 should-fix
+
+| Finding | Verdict | Evidence |
+|---|---|---|
+| **S1 · Stdio overflow** | **FIXED** | `state.live` is published before the reader starts, so an overflow close sees the child. `stdio.rs:268` |
+| **S2 · Late abort** | **FIXED** | After `subscriptions/listen` is acknowledged, the caller’s signal stays attached and a later abort sends `notifications/cancelled`. `client.rs:947` |
+| **S3 · Session-expiry ordering** | **FIXED** | Unchanged from mcp2. `http.rs:682` |
+| **S4 · Probe retirement** | **FIXED** | Unchanged from mcp2. `probe.rs:67` |
+| **S5 · `x-mcp-header`** | **FIXED** | The scan walks property schemas. A property named `x-mcp-header` is not a declaration. Valid declarations are mirrored as `Mcp-Param-*`. `param_headers.rs:59`, `param_headers.rs:98` |
+| **S6 · Activation and public surface** | **NOT FIXED** | Standalone `apply` still waits for the first attempt. The ask 23 test is ignored. Volatile `servers` updates, Remote `watch`, and the `mcpAccounts` service are still absent. `client/mod.rs:189`, `tests.rs:988`, `manager.rs:12`, `account.rs:8` |
+
+`run11.log` records 46 passed and 1 ignored. `mutate3/results.txt` records 28/28 single-mutation builds caught. m05 and m09 survived the first batch and were caught on the resume. Those tests do not cover the legacy family-key case below.
+
+### New findings
+
+**BLOCKER · Legacy `tools/call` defaults the wrong family.** `runtime/src/plugins/mcp/wire/client.rs:1297`. The 2025 wire seam (`CallToolResultWireSchema` in the pinned client) refuses to invent `content: []` when the body carries `task`, `inputRequests`, or `requestState`, and then fails schema validation. A body without those keys and without `content` becomes `{content: []}`. This port skips that default only when `toolResult` is present, a key the seam does not treat as foreign. A legacy result such as `{"task":{}}` is therefore returned as a successful empty tool result. A body whose only extra key is `toolResult` is returned without `content`, where the seam would add `content: []` and drop the unknown key.
+
+**SHOULD-FIX · Helper threads touch host state.** `runtime/src/plugins/mcp/manager.rs:428` and `runtime/src/plugins/mcp/manager.rs:546`. The manager worker calls `McpClientHost::mount`, which runs `Context::plugin` and the child `apply` off the host thread (`client/mod.rs:250`). `set_status` invokes `ctx.listeners` on that same worker (`manager.rs:652`). The schedule thread calls `ctx.warn` (`manager.rs:431`). The thread policy allows module-private worker state, and host calls go back through the host thread. Stdio reader, writer, and waiter threads only send transport events. They do not touch the host.
+
+**NIT · `pattern` is not compiled with the `u` flag.** `runtime/src/plugins/mcp/client/schema_check.rs:116`. A pattern that is valid only without `u` is accepted where Ajv’s `new RegExp(pattern, "u")` refuses the schema. Lookaheads and an uncompilable `patternProperties` key are handled.
+
+**NIT · Rejected-proxy diagnostics are still not reported.** `runtime/src/plugins/mcp/wire/proxy.rs:6`. Routing matches: an unsupported proxy resolves to no policy.
+
+integrate after blockers
+EXIT 0

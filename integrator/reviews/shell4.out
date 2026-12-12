@@ -1,0 +1,83 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the shell plugin against the previous shell3 blockers and the original jobs/subprocess behavior, read-only. First I'm loading the prior review and the port and original trees.
+
+The prior review left Windows launch, Job failures, notice delivery, and first-owner teardown open. I'll read those paths in the port and the pinned original next.
+
+The launcher, resolver, and delivery paths are the parts that changed. I'll compare those implementations with the pinned runner and with libuv's Windows errno table.
+
+I'll confirm the last unread delivery path and the line numbers the verdict depends on, then write the review.
+
+The shell3 fixes close the primary-thread resume, the notice-erasure race, the delivery-lock deadlock, the first-owner teardown race, and `.com`-before-`.exe` resolution. Four blockers remain: a resume failure can outlive the live-set lock, a Job API failure after the direct child exits still reports a clean range, preset scopes still have no parent, and `ToolOutcome` literals no longer compile against the host struct.
+
+The 14 shell files were read against pinned `841f76d`. No files were modified and the claimed test run was not repeated. `enqueue_live` only queues a snapshot and wakes the writer (`buffer.rs:725`); it does not dispatch inbox listeners.
+
+### Shell3 findings 1–7
+
+| # | Was | Status | Where |
+|---|---|---|---|
+| 1 | BLOCKER secondary-thread resume | **FIXED** | `ResumeThread` uses the creation-time `hThread` and treats `u32::MAX` as failure. `subprocess.rs:847`, `subprocess.rs:853` |
+| 2 | BLOCKER Job API false success / stuck teardown | **PARTLY** | Before `direct_settled`, a query or terminate failure is stored and the range is marked stopped (`subprocess.rs:434`, `subprocess.rs:516`, `subprocess.rs:550`). After the direct exit, the error is dropped, the kill-on-close Job is closed, and `confirm_stopped` reports a clean range (`subprocess.rs:435`, `subprocess.rs:471`). The pin keeps the exit code and rejects the range with `SUBPROCESS_RUNNER_FAILED` (`spawn-runner.ts:394`, `windows-job.ts:171`). |
+| 3 | BLOCKER consuming read erases the terminal notice | **FIXED** | Snapshot, `pending.remove`, and `replace_inbox` share `delivery`. `tool_jobs.rs:776`–`803` |
+| 4 | BLOCKER delivery mutex spans plugin callbacks | **FIXED** | Register and durable insert happen under the lock; `agent.pump` / `wake` run after `drop(delivery)`. `tool_jobs.rs:453`, `tool_jobs.rs:502`, `tool_jobs.rs:803`. `enqueue_live` does not re-enter listeners (`buffer.rs:725`). |
+| 5 | BLOCKER first owner misses agent teardown | **FIXED** | `effect_async`, then a re-check of `Active`/`Loading`; unloading disposes the effect and returns `None`. The owners mutex is held through the push, so the cleanup cannot finish before the entry is visible. `jobs.rs:129`–`162` |
+| 6 | SHOULD-FIX Windows error classification | **PARTLY** | `CreateProcessW` uses the six-code table (`subprocess.rs:254`). Other Job Win32 failures stay `Win32Error` (`subprocess.rs:1585`). The std fallback’s libuv subset is wrong in two places (`subprocess.rs:293`). |
+| 7 | BLOCKER `.exe` chosen over `.com` | **FIXED** on the Job path | `resolve_windows_executable` searches `.com` then `.exe` per root, cwd-first unless `NoDefaultCurrentDirectoryInExePath` is set on the host env, then PATH from the child env and the host env, including quoted, drive-relative, rooted, and UNC entries. `subprocess.rs:1691`, `subprocess.rs:1699`. The `Command::new` fallback remains only when Job creation fails (`subprocess.rs:1336`). |
+
+### Shell3 PARTLY rows
+
+| Row | Status | Where |
+|---|---|---|
+| Shell2 item 1, disposal can miss a launched child | **PARTLY** | Assign calls `TerminateProcess` inside `spawn_job_process`, which runs while the live-set lock is held (`subprocess.rs:849`, lock at `subprocess.rs:1328`). Resume failure does not terminate or close the Job until after `drop(live)` (`subprocess.rs:853`, `subprocess.rs:1344`). |
+| Windows Job ownership | **PARTLY** | Primary thread is fixed (finding 1). Post-settle Job API failure is not (finding 2). |
+| Ownership of surviving processes | **PARTLY** | Same two residuals: resume across the live-set unlock, and closing the Job after a post-settle query failure. |
+| Agent and registry disposal | **FIXED** | Finding 5. `jobs.rs:150` |
+| Controller admission across presets | **NOT FIXED** | Every receiver scope is `Scope::new(None)`. `jobs.rs:81` |
+| Steered-read and model-kill settlement ordering | **FIXED** for the erasure | Finding 3. Kill acceptance is unchanged: only `Ok(Kill::Requested)` counts. |
+| Structured errors and successful return values | **NOT FIXED** | `outcome` and `text_outcome` still build `ToolOutcome` with only `content`, `is_error`, and `meta`. `tool_support.rs:175`, `tool_support.rs:194`. The host struct now also has `value` and `error` (`tools.rs:69`) and persists `error.info` (`tools.rs:293`). |
+| Mounted contract tests | **PARTLY** | Notice-after-snapshot (`mounted_tests.rs:214`) and the first-registration race (`mounted_tests.rs:486`) are covered. Preset ancestry is not. |
+
+### Libuv subset against `src/win/error.c` (v1.49.2)
+
+`libuv_win32_code` (`subprocess.rs:293`) is used only by the no-Job fallback.
+
+Wrong mappings:
+
+- `998` `ERROR_NOACCESS` is `EACCES` here and `UV_EFAULT` in libuv.
+- `170` `ERROR_BUSY` is `EBUSY` here. libuv’s switch has no `ERROR_BUSY`, so the result is `UV_UNKNOWN`.
+
+Spawn-relevant omissions, reported as `UNKNOWN`:
+
+- `33` `ERROR_LOCK_VIOLATION` is `UV_EBUSY`.
+- `111` `ERROR_BUFFER_OVERFLOW` is `UV_ENAMETOOLONG`.
+
+These now match libuv: `5` → `EPERM`, `15` → `ENOENT`, `32` → `EBUSY`, and `2`, `3`, `193`, `206`, `267`, `740`.
+
+### Launcher, where it matches the pin
+
+Command-line quoting follows `quoteArg` for BMP text (`subprocess.rs:647`): empty becomes `""`, quote and whitespace are quoted, and backslashes before a quote or the end are doubled. Environment entries are sorted by the UTF-16 units of the uppercased key, then written `key=value\0` plus a final `\0` (`subprocess.rs:680`). `CreateProcessW` is suspended, Unicode environment, `bInheritHandles = 1`, `STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW`, `wShowWindow = 0`, and no `CREATE_NO_WINDOW` (`subprocess.rs:784`, `subprocess.rs:810`). The handle list is the three child ends only (`subprocess.rs:747`). That is stricter than the runner, which inherited every inheritable handle in a short-lived process; the child still receives the same three standard handles. The exit code does not match: `GetExitCodeProcess` returns a `u32`, and `wait` stores `code as i32` (`subprocess.rs:1516`). `0xC0000005` becomes `-1073741819` instead of `3221225477` (`process.ts:597` uses `decodeUint32`).
+
+### Residual findings
+
+**BLOCKER** — Resume failure leaves a suspended, Job-assigned process alive across the live-set unlock. `ResumeThread == u32::MAX` returns without `TerminateProcess` and without closing the Job (`subprocess.rs:853`). `spawn` then drops the live-set lock and returns (`subprocess.rs:1344`). The Job handle drops only as `spawn` returns, so `dispose` can snapshot an empty set and return while the process still exists. The pin closes the kill-on-close Job before `ResumeThread`’s error leaves `spawnJobProcess` (`process.ts:511`).
+
+**BLOCKER** — A Job API failure after the direct child has settled confirms a clean range and kills survivors by closing the Job (`subprocess.rs:434`, `subprocess.rs:516`). The pin’s `runnerFailure` still `finish(127)` after `resultStarted`, and `settleRange` rejects with `SUBPROCESS_RUNNER_FAILED` (`spawn-runner.ts:406`, `windows-job.ts:185`). A query failure that lands before `settle_direct` also replaces an exit the pin would already have published.
+
+**BLOCKER** — Preset scopes have no parent. `ReceiverScopes::of` inserts `Scope::new(None)` (`jobs.rs:81`), so a preset mount cannot serve descendant agents by ancestry.
+
+**BLOCKER** — `ToolError::outcome` and `text_outcome` omit `value` and `error` (`tool_support.rs:175`, `tool_support.rs:194`). `ToolOutcome` requires both (`tools.rs:69`), so these literals do not compile in this crate. The comment at `tool_support.rs:172` still says the host has no `error` field. The host persists `error.info` when it is present (`tools.rs:293`); these constructors never set it, and successes stay rendered text (`tool_bash.rs:1085`).
+
+**SHOULD-FIX** — Fallback libuv mappings `998` and `170`, plus omissions `33` and `111`. `subprocess.rs:293`.
+
+**SHOULD-FIX** — Job exit codes are cast to `i32`. `subprocess.rs:1516`.
+
+**SHOULD-FIX** — A reader can observe a settled job before `pending.insert`. It returns the final result with nothing to acknowledge, then delivery queues the notice. That is a second delivery, not erasure. `tool_jobs.rs:776` and `tool_jobs.rs:471`.
+
+**SHOULD-FIX** — `SUBPROCESS_DISPOSED` is still returned for a spawn after dispose (`subprocess.rs:1329`). The pin’s `spawn` has no disposed-state rejection.
+
+**NIT** — Null `CreateProcessW` handles become `Win32Error` with raw code 0 (`subprocess.rs:840`). The pin throws a plain `Error` (`process.ts:501`).
+
+**NIT** — The attribute handle list is an in-process stand-in for the runner’s inherit-all. The three standard handles match (`subprocess.rs:747`).
+
+integrate after blockers
+EXIT 0

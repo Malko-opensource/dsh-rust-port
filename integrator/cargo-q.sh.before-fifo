@@ -1,0 +1,52 @@
+#!/bin/bash
+# cargo-q.sh — run cargo through a machine-wide queue (integrator tool).
+# This Mac has 10 cores and 16 GB of RAM. Each worker builds the large
+# ported_runtime crate on its own, and several of those builds at once
+# exhaust memory and swap. This script lets only SLOTS cargo commands run
+# at the same time; the others wait for a free slot.
+# Usage: /Volumes/Backup/dsh-rust-port-checks/integrator/cargo-q.sh <cargo args...>
+#   (run it from the same directory you would run cargo from)
+SLOTS=${CARGO_Q_SLOTS:-2}
+# Smaller dev builds (2026-12-12, user approved): line tables only — backtraces keep file:line,
+# but full DWARF (most of the target size and link time) is dropped. A directory (or an ancestor)
+# holding a `.keep-debuginfo` file opts out, e.g. while a script there hard-codes a test-binary hash.
+keep_debug=""; d="$PWD"; while [ "$d" != "/" ]; do [ -e "$d/.keep-debuginfo" ] && keep_debug=1 && break; d=$(dirname "$d"); done
+if [ -z "$keep_debug" ] && [ -z "${CARGO_PROFILE_DEV_DEBUG+x}" ]; then export CARGO_PROFILE_DEV_DEBUG=line-tables-only; fi
+# Third-party dependencies get no debuginfo at all (they're rebuilt identically by every worker).
+deps_cfg=(); if [ -z "$keep_debug" ]; then deps_cfg=(--config 'profile.dev.package."*".debug=false'); fi
+# Low SSD space: sweep idle incremental caches (at most once per 10 min, in the background).
+free_g=$(df -g /Users/potatoclone 2>/dev/null | awk 'NR==2{print $4}')
+stamp=/Users/potatoclone/dsh-build/.last-sweep
+if [ -n "$free_g" ] && [ "$free_g" -lt 20 ] && [ -z "$(find "$stamp" -newermt '-10 minutes' 2>/dev/null)" ]; then touch "$stamp"; (/Volumes/Backup/dsh-rust-port-checks/integrator/ssd-sweep.sh >/dev/null 2>&1 &); fi
+# sccache (2026-12-12, user approved): one shared compile cache on the internal SSD, so the
+# third-party dependencies every worker builds identically are compiled once. Incremental crates
+# (our own) pass through uncached. Same `.keep-debuginfo` opt-out keeps a directory's builds unchanged.
+if [ -z "$keep_debug" ] && [ -z "${RUSTC_WRAPPER+x}" ] && [ -x /opt/homebrew/bin/sccache ]; then
+  export RUSTC_WRAPPER=/opt/homebrew/bin/sccache
+  export SCCACHE_DIR=/Users/potatoclone/dsh-build/sccache SCCACHE_CACHE_SIZE=25G
+fi
+QDIR=/Volumes/Backup/dsh-rust-port-checks/integrator/cargo-queue
+mkdir -p "$QDIR"
+slot=""
+waited=0
+while [ -z "$slot" ]; do
+  for i in $(seq 1 "$SLOTS"); do
+    d="$QDIR/slot-$i"
+    if mkdir "$d" 2>/dev/null; then
+      echo $$ > "$d/pid"; echo "$PWD cargo $*" > "$d/cmd"; slot="$d"; break
+    fi
+    # A slot whose owner process is gone is stale: free it.
+    owner=$(cat "$d/pid" 2>/dev/null)
+    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+      rm -rf "$d"
+    fi
+  done
+  if [ -z "$slot" ]; then
+    if [ $((waited % 60)) -eq 0 ]; then
+      echo "cargo-q: waiting for a build slot (${waited}s)" >&2
+    fi
+    sleep 5; waited=$((waited + 5))
+  fi
+done
+trap 'rm -rf "$slot"' EXIT INT TERM
+cargo "${deps_cfg[@]}" "$@"

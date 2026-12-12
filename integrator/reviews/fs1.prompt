@@ -1,0 +1,8 @@
+Review (read-only) of the core fs port in /Volumes/Backup/dsh-rust-port/runtime/src/plugins/fs/ (check crate /Volumes/Backup/dsh-rust-port-checks/core-fs). The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/fs/{fs, fs-local, fs-observation-policy, fs-patch, tool-fs, tool-fs-search, tool-str-replace-editor} (pinned 841f76d). The worker's full report, with test counts and the known-difference list, is /Volumes/Backup/dsh-rust-port-checks/integrator/briefs/fs-report.md.
+Check:
+(1) Fidelity: read/write/edit semantics and rendering (windows, truncation, line numbers, CRLF handling), write/edit/delete intents and the observation policy (stale-read rejection), apply_patch plan/preflight/commit and partial failure, diff output, glob/grep (rg flags, caps, sampling, ignore rules), str_replace_editor, sandbox escalation via the permissions API, and error codes and messages.
+(2) fs-local: atomic write (temp plus rename / ReplaceFileW), DACL copy, permission and mode preservation, errno mapping, symlink handling. Any data-loss or partial-write risk?
+(3) Search process handling: rg spawn, kill/grace, output caps, deadlocks.
+(4) Each known difference: acceptable as recorded, or a broken guarantee? Which need host APIs?
+(5) Test quality: Node-recorded values, snapshots, mutation check.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

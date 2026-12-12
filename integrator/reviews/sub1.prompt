@@ -1,0 +1,21 @@
+Review (read-only) of the Rust port of the DSH subagent family, in the worker's check crate /Volumes/Backup/dsh-rust-port-checks/core-subagent/runtime/src/plugins/subagent/ (mirrored under /Volumes/Backup/dsh-rust-port/runtime/src/plugins/subagent/), plus session_host_binding.rs. The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages (subagent family: subagent, the subagent fork/spawn providers, tool-subagent, tool-subagent-control; pinned 841f76d). Find them with: ls packages/*/ | grep -i subagent.
+Policy: the port must match the original's guarantees, not exceed them. A gap that waits on a declared host seam (spine asks 7, 8, 11, 19, 25, 33, 44, listed in /Volumes/Backup/dsh-rust-port-checks/integrator/briefs/spine-asks.md) is acceptable only if it fails loudly rather than silently doing something different. The worker's declared known differences are in its report, summarized here:
+- projection apply can't fail (ask 25);
+- the archive-admission hooks are unregistered (no workspace events);
+- config is read at apply time;
+- panics stand in for throwing listeners;
+- wait_agent uses call_id as rootCallId, and its listeners stay registered behind an alive flag;
+- per-activation agent.on;
+- placeholders: inbox_pending=0, options() defaults, model_current None;
+- json_schema.rs duplicates fs/schema.rs.
+Check:
+- manager lifecycle: activation capacity, depth limits, naming, interrupt/self-interrupt, draining, disposal ordering, child-agent teardown, archive admission logic;
+- structured output and its guard; lifecycle events, and containment when emit throws;
+- tool schemas and texts vs resources/sdk-cli-catalog.json;
+- send_message/interrupt/list_agents/wait_agent semantics, and the wait_agent timeout/cancellation;
+- fork vs spawn provider differences (context inheritance, inherited_event_count use);
+- concurrency (locks across awaits/callbacks, races between spawn and dispose);
+- each declared difference: is it acceptable, or does it silently change behaviour?
+- the placeholders: do any of them produce wrong-but-plausible results instead of failing loudly?
+- test quality: do tests_manager's fake-host tests and the fixtures actually pin the original's behaviour?
+Classify as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review. Don't run cargo (the machine is shared); read only.

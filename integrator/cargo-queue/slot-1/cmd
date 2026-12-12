@@ -1,0 +1,1 @@
+/Volumes/Backup/dsh-rust-port-checks/expC-term cargo test --offline --manifest-path runtime/Cargo.toml --lib -- terminal

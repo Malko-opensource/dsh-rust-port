@@ -1,0 +1,102 @@
+{"fn": "desktopEntryFields", "args": ["[Desktop Entry]\nName=Foo\nExec=foo %U\nIcon=foo\n[Desktop Action new]\nName=New"]}
+{"fn": "desktopEntryFields", "args": ["# c\n[Desktop Entry]\r\n Name = Spaced \r\n#Comment=x\n=novalue\nKey==eq\nName=Again\n10=ten\n2=two\n01=lead\n4294967295=big\n4294967294=max\n\n[Other]\nX=1\n[Desktop Entry]\nY=2"]}
+{"fn": "desktopEntryFields", "args": ["[Desktop Entry]\nNoSep\n  [Desktop Entry]  \nA=\u00a0b\u3000\nTerminal=false\r\r\nB=c\r"]}
+{"fn": "desktopEntryFields", "args": ["[desktop entry]\nA=1"]}
+{"fn": "desktopEntryFields", "args": ["[Desktop Entry]\n__proto__=x\nconstructor=y\nA=\ud83d\ude00"]}
+{"fn": "desktopDataDirectories", "args": ["/home/u", {}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u", {"XDG_DATA_HOME": "/x/data"}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u", {"XDG_DATA_HOME": ""}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u", {"XDG_DATA_DIRS": "::/a::b:"}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u", {"XDG_DATA_DIRS": ""}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u", {"XDG_DATA_HOME": "h", "XDG_DATA_DIRS": "/p:/q"}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u", {"XDG_DATA_HOME": {"$undefined": true}, "XDG_DATA_DIRS": {"$undefined": true}}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u", "x"]}
+{"fn": "desktopDataDirectories", "args": ["/home/u", []]}
+{"fn": "desktopDataDirectories", "args": ["/home/u", 0]}
+{"fn": "desktopDataDirectories", "args": ["", {}]}
+{"fn": "desktopDataDirectories", "args": ["", {"XDG_DATA_HOME": "/x/data"}]}
+{"fn": "desktopDataDirectories", "args": ["", {"XDG_DATA_HOME": ""}]}
+{"fn": "desktopDataDirectories", "args": ["", {"XDG_DATA_DIRS": "::/a::b:"}]}
+{"fn": "desktopDataDirectories", "args": ["", {"XDG_DATA_DIRS": ""}]}
+{"fn": "desktopDataDirectories", "args": ["", {"XDG_DATA_HOME": "h", "XDG_DATA_DIRS": "/p:/q"}]}
+{"fn": "desktopDataDirectories", "args": ["", {"XDG_DATA_HOME": {"$undefined": true}, "XDG_DATA_DIRS": {"$undefined": true}}]}
+{"fn": "desktopDataDirectories", "args": ["", "x"]}
+{"fn": "desktopDataDirectories", "args": ["", []]}
+{"fn": "desktopDataDirectories", "args": ["", 0]}
+{"fn": "desktopDataDirectories", "args": ["a/../..", {}]}
+{"fn": "desktopDataDirectories", "args": ["a/../..", {"XDG_DATA_HOME": "/x/data"}]}
+{"fn": "desktopDataDirectories", "args": ["a/../..", {"XDG_DATA_HOME": ""}]}
+{"fn": "desktopDataDirectories", "args": ["a/../..", {"XDG_DATA_DIRS": "::/a::b:"}]}
+{"fn": "desktopDataDirectories", "args": ["a/../..", {"XDG_DATA_DIRS": ""}]}
+{"fn": "desktopDataDirectories", "args": ["a/../..", {"XDG_DATA_HOME": "h", "XDG_DATA_DIRS": "/p:/q"}]}
+{"fn": "desktopDataDirectories", "args": ["a/../..", {"XDG_DATA_HOME": {"$undefined": true}, "XDG_DATA_DIRS": {"$undefined": true}}]}
+{"fn": "desktopDataDirectories", "args": ["a/../..", "x"]}
+{"fn": "desktopDataDirectories", "args": ["a/../..", []]}
+{"fn": "desktopDataDirectories", "args": ["a/../..", 0]}
+{"fn": "desktopDataDirectories", "args": ["/", {}]}
+{"fn": "desktopDataDirectories", "args": ["/", {"XDG_DATA_HOME": "/x/data"}]}
+{"fn": "desktopDataDirectories", "args": ["/", {"XDG_DATA_HOME": ""}]}
+{"fn": "desktopDataDirectories", "args": ["/", {"XDG_DATA_DIRS": "::/a::b:"}]}
+{"fn": "desktopDataDirectories", "args": ["/", {"XDG_DATA_DIRS": ""}]}
+{"fn": "desktopDataDirectories", "args": ["/", {"XDG_DATA_HOME": "h", "XDG_DATA_DIRS": "/p:/q"}]}
+{"fn": "desktopDataDirectories", "args": ["/", {"XDG_DATA_HOME": {"$undefined": true}, "XDG_DATA_DIRS": {"$undefined": true}}]}
+{"fn": "desktopDataDirectories", "args": ["/", "x"]}
+{"fn": "desktopDataDirectories", "args": ["/", []]}
+{"fn": "desktopDataDirectories", "args": ["/", 0]}
+{"fn": "desktopDataDirectories", "args": ["/home/u/", {}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u/", {"XDG_DATA_HOME": "/x/data"}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u/", {"XDG_DATA_HOME": ""}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u/", {"XDG_DATA_DIRS": "::/a::b:"}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u/", {"XDG_DATA_DIRS": ""}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u/", {"XDG_DATA_HOME": "h", "XDG_DATA_DIRS": "/p:/q"}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u/", {"XDG_DATA_HOME": {"$undefined": true}, "XDG_DATA_DIRS": {"$undefined": true}}]}
+{"fn": "desktopDataDirectories", "args": ["/home/u/", "x"]}
+{"fn": "desktopDataDirectories", "args": ["/home/u/", []]}
+{"fn": "desktopDataDirectories", "args": ["/home/u/", 0]}
+{"fn": "desktopDataDirectories", "args": ["./x/./y/../z", {}]}
+{"fn": "desktopDataDirectories", "args": ["./x/./y/../z", {"XDG_DATA_HOME": "/x/data"}]}
+{"fn": "desktopDataDirectories", "args": ["./x/./y/../z", {"XDG_DATA_HOME": ""}]}
+{"fn": "desktopDataDirectories", "args": ["./x/./y/../z", {"XDG_DATA_DIRS": "::/a::b:"}]}
+{"fn": "desktopDataDirectories", "args": ["./x/./y/../z", {"XDG_DATA_DIRS": ""}]}
+{"fn": "desktopDataDirectories", "args": ["./x/./y/../z", {"XDG_DATA_HOME": "h", "XDG_DATA_DIRS": "/p:/q"}]}
+{"fn": "desktopDataDirectories", "args": ["./x/./y/../z", {"XDG_DATA_HOME": {"$undefined": true}, "XDG_DATA_DIRS": {"$undefined": true}}]}
+{"fn": "desktopDataDirectories", "args": ["./x/./y/../z", "x"]}
+{"fn": "desktopDataDirectories", "args": ["./x/./y/../z", []]}
+{"fn": "desktopDataDirectories", "args": ["./x/./y/../z", 0]}
+{"fn": "desktopDataDirectories", "args": ["/h", {"$undefined": true}]}
+{"fn": "desktopApplicationIcon", "args": ["foo", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2"]]}
+{"fn": "desktopApplicationIcon", "args": ["foo", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1"]]}
+{"fn": "desktopApplicationIcon", "args": ["foo", []]}
+{"fn": "desktopApplicationIcon", "args": ["bar", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2"]]}
+{"fn": "desktopApplicationIcon", "args": ["bar", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1"]]}
+{"fn": "desktopApplicationIcon", "args": ["bar", []]}
+{"fn": "desktopApplicationIcon", "args": ["baz", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2"]]}
+{"fn": "desktopApplicationIcon", "args": ["baz", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1"]]}
+{"fn": "desktopApplicationIcon", "args": ["baz", []]}
+{"fn": "desktopApplicationIcon", "args": ["qux", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2"]]}
+{"fn": "desktopApplicationIcon", "args": ["qux", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1"]]}
+{"fn": "desktopApplicationIcon", "args": ["qux", []]}
+{"fn": "desktopApplicationIcon", "args": ["dir", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2"]]}
+{"fn": "desktopApplicationIcon", "args": ["dir", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1"]]}
+{"fn": "desktopApplicationIcon", "args": ["dir", []]}
+{"fn": "desktopApplicationIcon", "args": ["missing", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2"]]}
+{"fn": "desktopApplicationIcon", "args": ["missing", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1"]]}
+{"fn": "desktopApplicationIcon", "args": ["missing", []]}
+{"fn": "desktopApplicationIcon", "args": ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1/icons/hicolor/48x48/apps/foo.png", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2"]]}
+{"fn": "desktopApplicationIcon", "args": ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1/icons/hicolor/48x48/apps/foo.png", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1"]]}
+{"fn": "desktopApplicationIcon", "args": ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1/icons/hicolor/48x48/apps/foo.png", []]}
+{"fn": "desktopApplicationIcon", "args": ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2/pixmaps/dir.png", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2"]]}
+{"fn": "desktopApplicationIcon", "args": ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2/pixmaps/dir.png", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1"]]}
+{"fn": "desktopApplicationIcon", "args": ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2/pixmaps/dir.png", []]}
+{"fn": "desktopApplicationIcon", "args": ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1/pixmaps/qux.xpm", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2"]]}
+{"fn": "desktopApplicationIcon", "args": ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1/pixmaps/qux.xpm", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1"]]}
+{"fn": "desktopApplicationIcon", "args": ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1/pixmaps/qux.xpm", []]}
+{"fn": "desktopApplicationIcon", "args": ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1/pixmaps/qux.svg", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2"]]}
+{"fn": "desktopApplicationIcon", "args": ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1/pixmaps/qux.svg", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1"]]}
+{"fn": "desktopApplicationIcon", "args": ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1/pixmaps/qux.svg", []]}
+{"fn": "desktopApplicationIcon", "args": ["../s2/pixmaps/baz", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2"]]}
+{"fn": "desktopApplicationIcon", "args": ["../s2/pixmaps/baz", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1"]]}
+{"fn": "desktopApplicationIcon", "args": ["../s2/pixmaps/baz", []]}
+{"fn": "desktopApplicationIcon", "args": ["", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2"]]}
+{"fn": "desktopApplicationIcon", "args": ["", ["/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s2", "/Volumes/Backup/dsh-rust-port-checks/rust-anything/desktop-entry-port/fixtures/s1"]]}
+{"fn": "desktopApplicationIcon", "args": ["", []]}

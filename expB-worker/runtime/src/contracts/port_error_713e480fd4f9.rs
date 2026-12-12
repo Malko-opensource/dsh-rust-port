@@ -1,0 +1,77 @@
+#![allow(non_camel_case_types)]
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum T_ImageAdmissionErrorCode {
+    #[serde(rename = "TOO_MANY_IMAGES")] V_TOO_MANY_IMAGES,
+    #[serde(rename = "IMAGES_TOO_LARGE")] V_IMAGES_TOO_LARGE,
+    #[serde(rename = "UNSUPPORTED_IMAGE_TYPE")] V_UNSUPPORTED_IMAGE_TYPE,
+    #[serde(rename = "INVALID_IMAGE_BASE64")] V_INVALID_IMAGE_BASE64,
+    #[serde(rename = "INVALID_IMAGE")] V_INVALID_IMAGE,
+    #[serde(rename = "IMAGE_TYPE_MISMATCH")] V_IMAGE_TYPE_MISMATCH,
+    #[serde(rename = "IMAGE_TOO_LARGE")] V_IMAGE_TOO_LARGE,
+    #[serde(rename = "IMAGE_TOO_MANY_PIXELS")] V_IMAGE_TOO_MANY_PIXELS,
+    #[serde(rename = "IMAGE_DIMENSION_TOO_LARGE")] V_IMAGE_DIMENSION_TOO_LARGE,
+}
+impl T_ImageAdmissionErrorCode {
+    pub const ALL: &'static [Self] = &[Self::V_TOO_MANY_IMAGES, Self::V_IMAGES_TOO_LARGE, Self::V_UNSUPPORTED_IMAGE_TYPE, Self::V_INVALID_IMAGE_BASE64, Self::V_INVALID_IMAGE, Self::V_IMAGE_TYPE_MISMATCH, Self::V_IMAGE_TOO_LARGE, Self::V_IMAGE_TOO_MANY_PIXELS, Self::V_IMAGE_DIMENSION_TOO_LARGE];
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::V_TOO_MANY_IMAGES => "TOO_MANY_IMAGES",
+            Self::V_IMAGES_TOO_LARGE => "IMAGES_TOO_LARGE",
+            Self::V_UNSUPPORTED_IMAGE_TYPE => "UNSUPPORTED_IMAGE_TYPE",
+            Self::V_INVALID_IMAGE_BASE64 => "INVALID_IMAGE_BASE64",
+            Self::V_INVALID_IMAGE => "INVALID_IMAGE",
+            Self::V_IMAGE_TYPE_MISMATCH => "IMAGE_TYPE_MISMATCH",
+            Self::V_IMAGE_TOO_LARGE => "IMAGE_TOO_LARGE",
+            Self::V_IMAGE_TOO_MANY_PIXELS => "IMAGE_TOO_MANY_PIXELS",
+            Self::V_IMAGE_DIMENSION_TOO_LARGE => "IMAGE_DIMENSION_TOO_LARGE",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum T_AttachmentErrorCode {
+    #[serde(rename = "TOO_MANY_IMAGES")] V_TOO_MANY_IMAGES,
+    #[serde(rename = "IMAGES_TOO_LARGE")] V_IMAGES_TOO_LARGE,
+    #[serde(rename = "UNSUPPORTED_IMAGE_TYPE")] V_UNSUPPORTED_IMAGE_TYPE,
+    #[serde(rename = "INVALID_IMAGE_BASE64")] V_INVALID_IMAGE_BASE64,
+    #[serde(rename = "INVALID_IMAGE")] V_INVALID_IMAGE,
+    #[serde(rename = "IMAGE_TYPE_MISMATCH")] V_IMAGE_TYPE_MISMATCH,
+    #[serde(rename = "IMAGE_TOO_LARGE")] V_IMAGE_TOO_LARGE,
+    #[serde(rename = "IMAGE_TOO_MANY_PIXELS")] V_IMAGE_TOO_MANY_PIXELS,
+    #[serde(rename = "IMAGE_DIMENSION_TOO_LARGE")] V_IMAGE_DIMENSION_TOO_LARGE,
+    #[serde(rename = "INVALID_FILE_BASE64")] V_INVALID_FILE_BASE64,
+    #[serde(rename = "INVALID_ATTACHMENT_REF")] V_INVALID_ATTACHMENT_REF,
+    #[serde(rename = "ATTACHMENT_CORRUPT")] V_ATTACHMENT_CORRUPT,
+    #[serde(rename = "ATTACHMENT_WRITE_FAILED")] V_ATTACHMENT_WRITE_FAILED,
+    #[serde(rename = "ATTACHMENT_NOT_FOUND")] V_ATTACHMENT_NOT_FOUND,
+    #[serde(rename = "ATTACHMENT_READ_FAILED")] V_ATTACHMENT_READ_FAILED,
+    #[serde(rename = "ATTACHMENT_PROJECTION_UNSUPPORTED")] V_ATTACHMENT_PROJECTION_UNSUPPORTED,
+    #[serde(rename = "IMAGE_REQUEST_TOO_LARGE")] V_IMAGE_REQUEST_TOO_LARGE,
+    #[serde(rename = "ATTACHMENT_FILES_UNSUPPORTED")] V_ATTACHMENT_FILES_UNSUPPORTED,
+}
+impl T_AttachmentErrorCode {
+    pub const ALL: &'static [Self] = &[Self::V_TOO_MANY_IMAGES, Self::V_IMAGES_TOO_LARGE, Self::V_UNSUPPORTED_IMAGE_TYPE, Self::V_INVALID_IMAGE_BASE64, Self::V_INVALID_IMAGE, Self::V_IMAGE_TYPE_MISMATCH, Self::V_IMAGE_TOO_LARGE, Self::V_IMAGE_TOO_MANY_PIXELS, Self::V_IMAGE_DIMENSION_TOO_LARGE, Self::V_INVALID_FILE_BASE64, Self::V_INVALID_ATTACHMENT_REF, Self::V_ATTACHMENT_CORRUPT, Self::V_ATTACHMENT_WRITE_FAILED, Self::V_ATTACHMENT_NOT_FOUND, Self::V_ATTACHMENT_READ_FAILED, Self::V_ATTACHMENT_PROJECTION_UNSUPPORTED, Self::V_IMAGE_REQUEST_TOO_LARGE, Self::V_ATTACHMENT_FILES_UNSUPPORTED];
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::V_TOO_MANY_IMAGES => "TOO_MANY_IMAGES",
+            Self::V_IMAGES_TOO_LARGE => "IMAGES_TOO_LARGE",
+            Self::V_UNSUPPORTED_IMAGE_TYPE => "UNSUPPORTED_IMAGE_TYPE",
+            Self::V_INVALID_IMAGE_BASE64 => "INVALID_IMAGE_BASE64",
+            Self::V_INVALID_IMAGE => "INVALID_IMAGE",
+            Self::V_IMAGE_TYPE_MISMATCH => "IMAGE_TYPE_MISMATCH",
+            Self::V_IMAGE_TOO_LARGE => "IMAGE_TOO_LARGE",
+            Self::V_IMAGE_TOO_MANY_PIXELS => "IMAGE_TOO_MANY_PIXELS",
+            Self::V_IMAGE_DIMENSION_TOO_LARGE => "IMAGE_DIMENSION_TOO_LARGE",
+            Self::V_INVALID_FILE_BASE64 => "INVALID_FILE_BASE64",
+            Self::V_INVALID_ATTACHMENT_REF => "INVALID_ATTACHMENT_REF",
+            Self::V_ATTACHMENT_CORRUPT => "ATTACHMENT_CORRUPT",
+            Self::V_ATTACHMENT_WRITE_FAILED => "ATTACHMENT_WRITE_FAILED",
+            Self::V_ATTACHMENT_NOT_FOUND => "ATTACHMENT_NOT_FOUND",
+            Self::V_ATTACHMENT_READ_FAILED => "ATTACHMENT_READ_FAILED",
+            Self::V_ATTACHMENT_PROJECTION_UNSUPPORTED => "ATTACHMENT_PROJECTION_UNSUPPORTED",
+            Self::V_IMAGE_REQUEST_TOO_LARGE => "IMAGE_REQUEST_TOO_LARGE",
+            Self::V_ATTACHMENT_FILES_UNSUPPORTED => "ATTACHMENT_FILES_UNSUPPORTED",
+        }
+    }
+}

@@ -1,0 +1,72 @@
+4:32:30 AM [vite-plugin-svelte] no Svelte config found at /Volumes/Backup/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Volumes/Backup/dsh-rust-port
+
+4:34:06 AM [vite-plugin-svelte] tools/ui-test/experimental/SessionBridge.svelte:6:15 This reference only captures the initial value of `createRoot`. Did you mean to reference it inside a `$derived(...)` instead?
+https://svelte.dev/e/state_referenced_locally
+ ❯ tools/ui-test/experimental/client-ui-forge-review-page.test.js (44 tests | 3 failed) 927ms
+   ❯ review-page (17)
+     ❯ ReviewPage lists (7)
+       × reads the chosen repository's lists and keeps the request filter, list view, search, and folds in the page store 88ms
+     ❯ ChangesView without a target (1)
+       × draws no plugin slot for annotations, the file menu, the More menu, or the comment form, and offers no sidebar file 16ms
+   ❯ review-chat (26)
+     ❯ ReviewChat start (3)
+       × starts a conversation about the change request once, retains it, binds the change request, and quotes it in the draft 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-review-page.test.js > review-page > ReviewPage lists > reads the chosen repository's lists and keeps the request filter, list view, search, and folds in the page store
+AssertionError: expected '' to be 'parser' // Object.is equality
+
+- Expected
++ Received
+
+- parser
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/review-page.client.spec.tsx:270:41
+    268|
+    269|     fireEvent.change(b.view.getByRole('textbox'), { target: { value: '…
+    270|     expect(b.store.getSnapshot().query).toBe('parser')
+       |                                         ^
+    271|     b.list().push(frame(host({ 'review-requested': list([summary(7)]) …
+    272|     await settle()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-review-page.test.js > review-page > ChangesView without a target > draws no plugin slot for annotations, the file menu, the More menu, or the comment form, and offers no sidebar file
+AssertionError: expected '<!---->' to be '' // Object.is equality
+
+- Expected
++ Received
+
++ <!---->
+
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/review-page.client.spec.tsx:585:84
+    583|     const section = view.container.querySelector('[data-forge-diff-fil…
+    584|     if (!(section instanceof HTMLElement)) throw new Error('no section…
+    585|     expect(section.querySelector('[data-forge-annotation="notes/n1"]')…
+       |                                                                                    ^
+    586|
+    587|     fireEvent.click(within(section).getByRole('button', { name: 'More …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tools/ui-test/experimental/client-ui-forge-review-page.test.js > review-chat > ReviewChat start > starts a conversation about the change request once, retains it, binds the change request, and quotes it in the draft
+AssertionError: expected "vi.fn()" to be called once, but got 2 times
+ ❯ ../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-forge/tests/review-chat.client.spec.tsx:124:28
+    122|     expect(b.view.container.textContent).toBe('')
+    123|     await settle()
+    124|     expect(b.chat.connect).toHaveBeenCalledOnce()
+       |                            ^
+    125|     expect(b.chat.retain).toHaveBeenCalledOnce()
+    126|     expect(b.chat.retain).toHaveBeenCalledWith(S1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 41 passed (44)
+   Start at  04:32:30
+   Duration  99.35s (import 44%, transform 42%, environment 13%, tests 1%)
+

@@ -1,0 +1,11 @@
+Follow-up review (read-only) of the inspector port in /Volumes/Backup/dsh-rust-port: runtime/src/experimental/inspector/, plus the patches in /Volumes/Backup/dsh-rust-port-checks/integrator/inspector-patches/ (01, 06a, 06b, 07, 08a, 08b, 09a, 09b, 09c). The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages/experimental/inspector (pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/insp5.out.
+For each insp5 finding, give FIXED / PARTLY / NOT FIXED with file:line:
+- B2 page origin: Option, Windows tauri.localhost only (08b);
+- bootstrap abandonment: navigation gives Ok(None)/503; readNativeBootstrap races the lifetime signal, so dispose doesn't wait (09b);
+- shutdown deadline: uninstall(source, deadline) and Lifetime::stop(deadline) return an error if a guard is held, propagated by close();
+- settle_capture after the queued chunks are drained, plus Drop for MessagesStream (01). Is a Drop-time settle sound in async Rust, e.g. no blocking in drop, and no double settle?
+- regex now uses hook_protocol::js_regexp::JsRegExp, with ignore-case as (?i:pattern). Does V8 support the (?i:) modifier syntax, and does the original actually build `new RegExp(query, flags)` with which flags? Is the recorded u-flag gap relevant to how the original calls it?
+- multiple fiber publishers; launch thread spawn checks;
+- Latin-1 headers.
+The adapter-map row and catalog regeneration are the integrator's; exclude them. The scheduled Windows compile is not yet done.
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.

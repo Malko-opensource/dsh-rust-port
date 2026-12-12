@@ -1,0 +1,96 @@
+{
+  "unit": "packages/storage/storage-json/src/format.ts",
+  "files": 21,
+  "fingerprint": "1ed6fd2bdeff202c",
+  "file_sha256": {
+    "packages/storage/storage-json/src/format.ts": "213a3a4b70644069ac97dc57f801a9bfda3cd8aad860b421ead9a6aa56993496",
+    "packages/storage/storage/src/backend.ts": "481bb98faf36815bd5cf19923909c4754ea9fffc28085c69a5c22c5ddd7acd92",
+    "packages/storage/storage/src/error.ts": "f1c2df2f3b214cb015bfe123785786782f185f39f27450e332ef7f6886e4fb2e",
+    "packages/storage/storage/src/index.ts": "007fd253361aba1f65b0e846a58ebf5f4ae29e5c834ccc3732b1977cc2c78c6b",
+    "packages/storage/storage/src/registry.ts": "c8f5005c8a8b3376743b0bac3f5ec8861df9a68da916b6064ce73246852e7fae",
+    "vendor/cordis/src/context.ts": "bafba86b1ee343789a430f675b7834741fefa4cc6ba2c7067e2bda5fe45049fe",
+    "vendor/cordis/src/events.ts": "5be223a4f8a1c7edddfc9b1509d2b52a2d98e5ec645d72d26c0d00820ea380f8",
+    "vendor/cordis/src/fiber.ts": "927bb4933683120ba99c62e8801d2f9da6acf812fbbeac7608d777a664824540",
+    "vendor/cordis/src/index.ts": "071fb226e9a21556625e4391b28e6641b9b34b1cd402155246e0437993d8b740",
+    "vendor/cordis/src/logger.ts": "c380b67eadaf97506c92ca37b92706897da280c912ce14d01a68d53b9d7e3141",
+    "vendor/cordis/src/reflect.ts": "b1d01770568cb7d5074ce2b7ac4f39cdd77cbf9178b9d8cd9cbf48b4e292f305",
+    "vendor/cordis/src/registry.ts": "ae425a8ebe6768d5334958628591d8956d3c92d36eb6ca59b4aafde020a44163",
+    "vendor/cordis/src/service.ts": "219ffc1d78d00006552e245c46c0fdb5bba9b9c560c6c222b9c6dced131519bf",
+    "vendor/cordis/src/utils.ts": "65d3b72f52344a6e5df182c59558ff60a5dc27fc0c58f05b1056d764a763e096",
+    "vendor/cosmokit/src/array.ts": "cf4de899ecffd66a90d8cef6f4c7d127d31f77f776d8e173d41c30d2d7632cf7",
+    "vendor/cosmokit/src/index.ts": "1087da74b9c461984e547d524ee766eebcf329a78e4720bff5b60a004ccf6e8c",
+    "vendor/cosmokit/src/misc.ts": "117617943074ea57c15f216905dacd2f6d1c4c2ff16586f97a7a7a87dbf2141f",
+    "vendor/cosmokit/src/string.ts": "5564272b3e15e49235cbe3a8b453f27306baf282d23a893982841670f65d3c04",
+    "vendor/cosmokit/src/time.ts": "49957c4608465a1fbd738186a92c47fffcd1fc4ba59dbf89524f8a773fe16fe2",
+    "vendor/cosmokit/src/types.ts": "cc49c12e4a637f7b0754ff78a8299e9c42fa40ee8c678550af0c538a80146a92",
+    "vendor/cosmokit/src/volatile.ts": "937433215595f89da249ec7cabb89e331ff4135a40c6686a95666d2095315e55"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Seoul"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 1416,
+  "cases_hash": "958322dfe0e7a53f",
+  "generated": 1416,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "packages/storage/storage/src/backend.ts",
+    "packages/storage/storage/src/error.ts",
+    "packages/storage/storage/src/index.ts",
+    "packages/storage/storage/src/registry.ts",
+    "packages/storage/storage-json/src/format.ts",
+    "vendor/cordis/src/context.ts",
+    "vendor/cordis/src/events.ts",
+    "vendor/cordis/src/fiber.ts",
+    "vendor/cordis/src/index.ts",
+    "vendor/cordis/src/logger.ts",
+    "vendor/cordis/src/reflect.ts",
+    "vendor/cordis/src/registry.ts",
+    "vendor/cordis/src/service.ts",
+    "vendor/cordis/src/utils.ts",
+    "vendor/cosmokit/src/array.ts",
+    "vendor/cosmokit/src/index.ts",
+    "vendor/cosmokit/src/misc.ts",
+    "vendor/cosmokit/src/string.ts",
+    "vendor/cosmokit/src/time.ts",
+    "vendor/cosmokit/src/types.ts",
+    "vendor/cosmokit/src/volatile.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.1",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "storage-format-port",
+      "--node-arg=--import=/Volumes/Backup/dsh-rust-port-checks/original-841f76d/node_modules/tsx/dist/esm/index.mjs",
+      "--inputs",
+      "storage-format-port/inputs.jsonl",
+      "--messages"
+    ],
+    "cwd": ".."
+  }
+}

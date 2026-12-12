@@ -1,0 +1,199 @@
+--- a/desktop/src/backend.rs
++++ b/desktop/src/backend.rs
+@@ -42,6 +42,9 @@
+     pub theme_bootstrap: Option<serde_json::Value>,
+     pub module_bootstrap: serde_json::Value,
+     pub injections: Vec<ported_runtime::index_injections::IndexInjection>,
++    /// The running `experimental-inspector` hub, held until the Host stops. Its Client
++    /// bootstrap is served by `experimental_inspector_bootstrap`, not injected.
++    pub inspector: Option<ported_runtime::experimental::inspector::InspectorHandle>,
+     pub streams: Arc<ported_runtime::host_stream::HostStreams>,
+     pub projection_registry:
+         Result<Option<ported_runtime::projection_cache::ProjectionRegistry>, String>,
+@@ -78,12 +81,99 @@
+     }
+ }
+ 
+-fn mount(profile: DesktopProfile, paths: &Paths) -> Result<Host, BackendFailure> {
++/// `experimental-inspector` Host face for the packaged desktop (host/plugin.ts `apply`).
++/// The shell has no WebServer principal model, so `/inspector/devtools*` answers 503 and the
++/// owner reaches the target through its loopback `devtools://` URL, as `--inspect` did.
++struct DesktopInspector {
++    config: serde_json::Value,
++    assets: PathBuf,
++}
++
++impl ported_runtime::experimental::inspector::InspectorHost for DesktopInspector {
++    fn config(&self) -> serde_json::Value {
++        self.config.clone()
++    }
++    fn devtools_assets_dir(&self) -> Option<PathBuf> {
++        Some(self.assets.clone()).filter(|dir| dir.is_dir())
++    }
++    fn admission(
++        &self,
++    ) -> Option<Arc<dyn ported_runtime::experimental::inspector::InspectorAdmission>> {
++        None
++    }
++}
++
++/// The workspace document's origin when the hub's loopback rule does not already admit it:
++/// Windows serves the app from `http(s)://tauri.localhost`. Elsewhere the document is
++/// `tauri://localhost` (hostname `localhost`, admitted; also not a canonical origin that
++/// `clientOrigins` would accept) or a dev server on localhost, so nothing is added.
++pub(crate) fn workspace_page_origin(app: &AppHandle) -> Option<String> {
++    crate::shell_window::local_scheme(app).map(|scheme| format!("{scheme}://tauri.localhost"))
++}
++
++/// The profile row's configuration with the workspace document admitted as a Client origin
++/// (`clientOrigins`, as a WebServer host listed its own page origin). A non-object row is
++/// left as it is so the original schema rejects it.
++fn desktop_inspector_config(config: serde_json::Value, page_origin: Option<&str>) -> serde_json::Value {
++    let Some(origin) = page_origin else { return config };
++    let mut config = match config {
++        serde_json::Value::Null => serde_json::Value::Object(Default::default()),
++        other => other,
++    };
++    if let Some(map) = config.as_object_mut() {
++        let origins = map
++            .entry("clientOrigins")
++            .or_insert_with(|| serde_json::Value::Array(Vec::new()));
++        if let Some(list) = origins.as_array_mut() {
++            if !list.iter().any(|item| item.as_str() == Some(origin)) {
++                list.push(serde_json::Value::String(origin.to_owned()));
++            }
++        }
++    }
++    config
++}
++
++/// Start the inspector when the profile enables it. The Client asks for its bootstrap with
++/// `experimental_inspector_bootstrap`, which settles only after this Host is ready (the
++/// original registered its bootstrap route before starting the Worker). A startup failure
++/// leaves the Host running without the inspector, as the original rejected only its own
++/// fiber; the bootstrap then answers `null` (the route's 503).
++fn mount_inspector(
++    profile: &DesktopProfile,
++    paths: &Paths,
++    page_origin: Option<&str>,
++) -> Option<ported_runtime::experimental::inspector::InspectorHandle> {
++    let config = match profile.inspector_config() {
++        Ok(config) => config?,
++        Err(error) => {
++            eprintln!("experimental-inspector: {error}");
++            return None;
++        }
++    };
++    let host = DesktopInspector {
++        config: desktop_inspector_config(config, page_origin),
++        assets: paths.resources.join("experimental-inspector").join("devtools"),
++    };
++    match ported_runtime::experimental::inspector::start_inspector(&host) {
++        Ok(handle) => Some(handle),
++        Err(error) => {
++            eprintln!("experimental-inspector: {error}");
++            None
++        }
++    }
++}
++
++fn mount(
++    profile: DesktopProfile,
++    paths: &Paths,
++    page_origin: Option<&str>,
++) -> Result<Host, BackendFailure> {
+     let home = &paths.home;
+     let module_bootstrap = profile.module_bootstrap().map_err(BackendFailure::error)?;
+     let injections = profile
+         .index_injections(&module_bootstrap)
+         .map_err(BackendFailure::error)?;
++    let inspector = mount_inspector(&profile, paths, page_origin);
+     let (gateway, events) = profile
+         .gateway_stream_services()
+         .map_err(BackendFailure::error)?;
+@@ -159,6 +249,7 @@
+         instance: Arc::new(()),
+         module_bootstrap,
+         injections,
++        inspector,
+         streams,
+         projection_registry: profile.projection_registry(),
+         uploads: crate::native_upload::Uploads::open(),
+@@ -292,11 +383,13 @@
+                     "dsh", BackendFailure::error("Missing prepared desktop profile"),
+                 ))?;
+             let paths = self.paths.clone();
++            let page_origin = self.shell.upgrade().and_then(|app| workspace_page_origin(&app));
+             let mut host = tauri::async_runtime::spawn_blocking(move || {
+                 let version = crate::client_metadata::desktop_client_version().map_err(|message|
+                     BackendFailure::boot_preparation_failure("dsh", BackendFailure::error(message)))?;
+                 let profile = profile.with_client_version(version).start_for_host()?;
+-                mount(profile, &paths).map_err(|cause| BackendFailure::boot_plugin_failure("dsh", cause))
++                mount(profile, &paths, page_origin.as_deref())
++                    .map_err(|cause| BackendFailure::boot_plugin_failure("dsh", cause))
+             })
+             .await
+             .map_err(|error| BackendFailure::from_native(&error))?
+@@ -325,6 +418,17 @@
+             let host = self.services.lock().unwrap().take();
+             let Some(host) = host else { return Ok(()) };
+             host.quit_inspection.dispose();
++            // Stop capture and the hub first; `close` waits up to `stopTimeoutMs`.
++            if host.inspector.is_some() {
++                let owner = host.clone();
++                let stopped = tauri::async_runtime::spawn_blocking(move || {
++                    owner.inspector.as_ref().map(|inspector| inspector.close())
++                })
++                .await;
++                if let Ok(Some(Err(error))) = stopped {
++                    eprintln!("experimental-inspector: disposal failed: {error}");
++                }
++            }
+             if let Some(driver) = &host.schedule_driver {
+                 driver.dispose().await;
+             }
+--- a/desktop/src/renderer_startup.rs
++++ b/desktop/src/renderer_startup.rs
+@@ -235,6 +235,32 @@
+         .await?
+         .module_bootstrap
+         .clone())
++}
++
++/// `GET /api/experimental-inspector/bootstrap` (host/plugin.ts `bootstrapResponse`) for the
++/// packaged Client: wait until the Host is ready, then answer the running inspector's Client
++/// bootstrap, or `null` (the route's 503) when the profile does not enable it or it failed to
++/// start. A navigation abandons the wait and answers `null`, as the abandoned route answered
++/// 503. The Client calls it at start and on every `connection/reset`.
++#[tauri::command]
++pub(crate) async fn experimental_inspector_bootstrap(
++    webview: Webview,
++) -> Result<Option<serde_json::Value>, String> {
++    if webview.label() != "main" {
++        return Err("Unknown workspace window".into());
++    }
++    let mut navigation = observe_navigation(&webview)?;
++    let witness = navigation.clone();
++    let host = match ready_host(&webview, &mut navigation).await {
++        Ok(host) => host,
++        // The browser abandoned the pinned request on navigation, which the route answered 503.
++        Err(_) if witness.has_changed().unwrap_or(true) => return Ok(None),
++        Err(error) => return Err(error),
++    };
++    Ok(host
++        .inspector
++        .as_ref()
++        .map(|inspector| inspector.endpoint.client.clone()))
+ }
+ 
+ #[tauri::command]
+--- a/desktop/src/main.rs
++++ b/desktop/src/main.rs
+@@ -756,6 +756,7 @@
+         })
+         .invoke_handler(tauri::generate_handler![
+             renderer_startup::shell_boot_ready,
++            renderer_startup::experimental_inspector_bootstrap,
+             welcome_window::welcome_action,
+             welcome_flow::shell_onboarding_api_key,
+             shell_window::shell_onboarding_active,

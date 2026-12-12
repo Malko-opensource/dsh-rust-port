@@ -1,0 +1,18 @@
+Follow-up review (read-only) of the permissions port. The check crate is /Volumes/Backup/dsh-rust-port-checks/core-permissions/runtime (src/plugins/permissions/: mod.rs, sandbox.rs, permission_presets.rs, windows_acl/*, sandbox_local/*, user_questions/*, path_boundary.rs, win32.rs); the Windows harness is core-permissions/wincheck-acl. The original is /Volumes/Backup/dsh-rust-port-checks/original-841f76d/packages (permissions/*, sandbox/*, user-questions; pinned 841f76d). The previous review is /Volumes/Backup/dsh-rust-port-checks/integrator/reviews/perm2.out.
+For each perm2 finding, give FIXED / PARTLY / NOT FIXED with file:line:
+1. DefaultDacl lifetime (token_information returns the aligned Vec<u64>).
+2. Path comparison via canonicalize, verbatim on Windows (path_boundary.rs).
+3. Landlock launcher resolved once, absolute and canonical (trusted_launcher).
+4. Unload vs confine (Grants.closed under the same mutex).
+5. Runner entry runner::dispatch / dispatch_args (exit code bit pattern, 127 failures, non-Unicode fails closed).
+6. The fork test (ignored, spine ask 32).
+Should-fixes:
+- node_realpath_spelling (libuv spelling at any length) and the SID derivation;
+- the atomic answer reservation plus a recheck;
+- WaitClaim (claim on first recv), settle(timeout, unclaimed_only);
+- the WaitRegistration drop guard keyed by the live instance (Weak ptr eq + call id);
+- one auto() lookup, and the reentrant SwitchGate (is reentrancy on the owning thread faithful to the original's synchronous nesting, and safe?);
+- ErrorCause fields and the io_cause mapping.
+Look for new races or Windows API misuse (read win32.rs carefully: buffer alignment, LocalFree, handle closing, SetEntriesInAclW usage).
+Tests: 173 pass; 5/6 mutations caught (the reservation check-and-insert survived because the race window didn't interleave; is the recheck sufficient on its own?).
+Scope rule: match the original, nothing more. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review.
