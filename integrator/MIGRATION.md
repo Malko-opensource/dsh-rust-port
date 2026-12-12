@@ -7,7 +7,7 @@ Written 2026-12-12 by the integrator, when the user said the work will move to a
 | Repo | Local path today | Branch |
 |---|---|---|
 | dsh-rust-port | /Volumes/Backup/dsh-rust-port | `port/2026-12-12` (latest), `main` (2026-12-11 snapshot) |
-| dsh-rust-port-checks | /Volumes/Backup/dsh-rust-port-checks | `main` |
+| dsh-rust-port (branch `checks`) | /Volumes/Backup/dsh-rust-port-checks | `checks` — merged into the product repo on 2026-12-13; clone it a second time with `-b checks` into the checks folder |
 | software-factory | /Volumes/Backup/software-factory | `main` — research side; keep it away from implementation agents (AGENTS.md) |
 | imfacto-atlas-harness | ~/dsh-fork (another session) | `imfacto-main` (working-tree snapshots) |
 
@@ -36,3 +36,4 @@ Many scripts, configs and briefs hard-code `/Volumes/Backup/dsh-rust-port`, `/Vo
 ## Update 2026-12-13
 - Only the port moves. The Imfacto-Atlas-Harness fork (~/dsh-fork, repo imfacto-atlas-harness) stays on the old Mac because it needs the company network; backup-push.sh skips it when ~/dsh-fork is absent.
 - The continuation plan is also in the software-factory wiki: openwiki/operations/direct-port.md, section "새 PC에서 이어 갈 작업 (2026-12-13)".
+- 2026-12-13: the two port repos were merged. The checks folder now lives in Malko-opensource/dsh-rust-port as branch `checks` (`git clone -b checks https://github.com/Malko-opensource/dsh-rust-port.git dsh-rust-port-checks`). The old repo dsh-rust-port-checks is archived.

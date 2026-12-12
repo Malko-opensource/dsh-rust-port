@@ -412,3 +412,34 @@ No human input has been received since the last genuine user message in this con
 <status>completed</status>
 <summary>Background command "Read the closed Session from disk in the teardown test and rerun" completed (exit code 0)</summary>
 </task-notification>
+
+## 2026-12-13 — shell round 2 (fresh worker), stopped for the PC move
+
+Brief: integrator/briefs/core-shell-2.md. No mutant is applied (no `mutant(` in core-shell sources, mutation/backup empty).
+
+### Item status
+1. **Grok shell6 — DONE in code + tests, mutation NOT run.**
+   - SF1 (tool_jobs.rs job_output wait): a coded failure now stays coded after a caller abort; only an unclassified cancellation is stamped. `ToolError` gained `cancellation: bool`, `ToolError::cancellation(msg)` and `ToolError::after_body(caller_aborted)` (pipeline `isUnclassifiedCancellation`), applied in both `ToolHandler::execute` (tool_bash, tool_jobs). `Jobs::wait` maps the registry's `AbortError` to `ToolError::cancellation`.
+   - SF2 (tool_bash.rs): one `launch_failure(rejection, exec_signal, program)` for every call site (foreground and job-backed): the caller's own reason → cancellation → stamped `AbortError`/`ABORTED`; `tool_error` marks `AbortError`-named errors as cancellations. `foreground_failure` removed.
+   - NIT (subprocess.rs exit_outcome): Windows std fallback decodes the exit code unsigned via `job_exit_outcome(code as u32)`.
+   - Tests: tool_jobs `a_coded_wait_failure_keeps_its_identity_after_the_caller_aborted`, `a_wait_cancellation_is_stamped_only_after_the_caller_aborted`; tool_bash_tests `a_launch_rejected_by_the_callers_abort_is_an_abort_error`; subprocess unsigned case added.
+2. **Preset ancestry — DONE in code + mounted test, mutation NOT run.** jobs.rs `ReceiverScopes` rewritten: `of(&Context)`; scopes still keyed by receiver; an agent's scope is computed from its own scope fiber's `scope_chain()`; a receiver that names no live agent is a preset mount (its fiber id recorded); the nearest preset fiber in the chain becomes the scope parent (re-minted if the parent or agent instance changes). Another agent is never a parent (original links agent scopes only to presets). Test: mounted_tests `a_preset_mount_serves_the_agents_composed_under_it`. Known limit: a preset is recognised only when a context of the preset fiber itself (not a child) registers with the jobs service; the host exposes ancestor ids, not their receivers.
+3. **user_approval override — DONE.** core-shell/overrides/permissions/user_approval.rs deleted; sync.sh re-run, permissions_check/user_approval.rs is a symlink to shared again.
+4. **tool-bash-persistent / tool-pwsh-persistent — WRITTEN, NOT GREEN, only in core-shell.** core-shell/runtime/src/plugins/shell/tool_persistent.rs (one generic implementation, `Dialect::{Bash,Pwsh}`, packages @deepseek-ai/dsh-tool-{bash,pwsh}-persistent, inject tools/terminals/workingDirectory) + tool_persistent_tests.rs (28 tests: bash tools.spec ported in full with the scripted backend, pwsh differences: no init send, echo stripping, padded status accept/reject/split, `[exit code: N]` only when nonzero, timeout without status marker). Registered in core-shell's shell/mod.rs only (shared shell/mod.rs NOT changed).
+   - Last run: 163 ok; `settles_cancellation_during_the_first_spawn_and_releases_queued_work` FAILED and `waits_for_rollback_when_a_cancelled_spawn_returns_a_shell` HUNG (killed). Likely cause (test-side): the abort propagates to the backend's spawn signal through several spawned bridge tasks (watch → from_registry → deadline → any → to_registry), and the test releases the gated spawn before it lands. Next fix: after `abort.send_replace(true)`, wait until the spawn signal is seen aborted (e.g. let the Gated/Returns scripts wait for `signal` OR sleep ~50 ms before releasing), then rerun.
+   - Needs expC fix in shared plugins/terminal/mod.rs (radio #93): `start_send` releases `record.active` in a detached task, so an immediate re-send gets SEND_ACTIVE (pin index.ts:231 releases first). core-shell uses an override: overrides/terminal/mod.rs (ReleasedSend wrapper) mirrored via runtime/src/plugins/terminal_check (sync.sh warns when shared mod.rs changes; base copy overrides/terminal/mod.rs.base).
+   - core-shell sync.sh now also declares subprocess_terminal, terminal_controller and terminal (via terminal_check) in the check copy.
+   - loader-composition.spec (real terminal-bash) NOT ported: terminal-bash has no Plugin registration yet.
+
+### Other change
+- mounted_tests `a_notice_newer_than_the_read_snapshot_is_kept`: the simulated settlement published from a bare std::thread, which the new host-thread asserts reject; it now publishes from a tokio task on the runtime thread (`read_hooks::publish_after`). Mutant M8 (delivery lock) is expected to become equivalent under the single-thread policy.
+
+### Shared vs core-shell
+- Copied to shared plugins/shell (green in the 2026-12-13 run): jobs.rs, mounted_tests.rs, subprocess.rs, tool_bash.rs, tool_bash_tests.rs, tool_jobs.rs, tool_support.rs. Shared shell/mod.rs unchanged.
+- Only in core-shell: tool_persistent.rs, tool_persistent_tests.rs, shell/mod.rs (with tool_persistent), overrides/terminal/, mutation/apply.py + run.sh updated (backups *.before-round2) with M6 retargeted, M22 moved to `after_body`, new M23–M33.
+
+### Next steps
+1. Fix the two persistent cancellation tests (above), rerun `cargo-q.sh test --offline --lib plugins::shell` in core-shell.
+2. Run `round.sh` (mutants M1–M33; check M8 equivalence, M23 preset parent, M22/M24/M25 shell6, M26–M33 persistent). Note round.sh copies ALL shell/*.rs (incl. tool_persistent*, mod.rs) to shared — only do that once expC's start_send fix is in shared (else drop the override first and confirm).
+3. Then registration lines: native() already routes through `shell::plugin`; persistent packages need `pub mod terminal;` (+ subprocess_terminal, terminal_controller) declared in plugins/mod.rs and a `terminals` provider (TerminalSessionService with OwnerHooks from agents). Adapter rows: shell/tool-bash-persistent, shell/tool-pwsh-persistent → runtime/src/plugins/shell/tool_persistent.rs.
+- Shared check after the copy (2026-12-13): `cargo-q.sh check --offline --manifest-path runtime/Cargo.toml --lib --tests` rc=0 (core-shell/shared-check.log). Shell is still undeclared in shared, so this does not compile plugins/shell.

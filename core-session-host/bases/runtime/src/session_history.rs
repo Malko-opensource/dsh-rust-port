@@ -185,6 +185,11 @@ impl Snapshot {
         self.events.len()
     }
 
+    /// Wire events in seq order.
+    pub(crate) fn event_wires(&self) -> impl Iterator<Item = &RawValue> + '_ {
+        self.events.iter().map(|event| event.wire.as_ref())
+    }
+
     /// Stored rows `[from, end)`, for readers that already hold the prefix.
     pub(crate) fn stored_range(&self, from: usize, end: usize) -> Result<Vec<String>, String> {
         let range = self.events.get(from.min(end)..end).ok_or("Session log range is out of bounds")?;
@@ -452,6 +457,14 @@ impl Replay {
 
     pub(crate) fn len(&self) -> usize {
         self.snapshot.events.len()
+    }
+
+    pub(crate) fn snapshot(&self) -> &Snapshot {
+        &self.snapshot
+    }
+
+    pub(crate) fn into_snapshot(self) -> Snapshot {
+        self.snapshot
     }
 
     pub(crate) fn logical_events(&self) -> Result<Vec<String>, String> {

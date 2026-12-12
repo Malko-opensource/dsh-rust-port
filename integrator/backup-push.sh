@@ -2,7 +2,7 @@
 # Push the end-of-cycle state of all four private backup repos (user request 2026-12-12:
 # "작업이 한 사이클이 끝나면 원격에 푸시해둬").
 #   1. /Volumes/Backup/dsh-rust-port           -> Malko-opensource/dsh-rust-port (branch port/2026-12-12)
-#   2. /Volumes/Backup/dsh-rust-port-checks    -> Malko-opensource/dsh-rust-port-checks (main)
+#   2. /Volumes/Backup/dsh-rust-port-checks    -> Malko-opensource/dsh-rust-port, branch checks (merged 2026-12-13)
 #   3. /Volumes/Backup/software-factory        -> Malko-opensource/software-factory (main)
 #   4. ~/dsh-fork (another session's tree)     -> Malko-opensource/imfacto-atlas-harness (imfacto-main),
 #      as a snapshot commit built from a temporary index, so that tree's index/branch stay untouched.
@@ -39,7 +39,7 @@ commit_push() { # $1 dir, $2 branch
 }
 
 commit_push /Volumes/Backup/dsh-rust-port port/2026-12-12
-commit_push /Volumes/Backup/dsh-rust-port-checks main
+commit_push /Volumes/Backup/dsh-rust-port-checks checks
 commit_push /Volumes/Backup/software-factory main
 
 # 4. fork snapshot (do not touch the other session's index or branch)

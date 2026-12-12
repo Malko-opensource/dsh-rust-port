@@ -409,3 +409,58 @@ The build is still queued. I'll wait for the monitor and background notification
 
 ### assistant 2026-12-11T21:40:59.975Z
 I'll let the monitor deliver the result rather than poll further.
+
+## 2026-12-13 handover (replacement worker, before the move to the new PC)
+
+### In shared now (landed 2026-12-13 00:09; `cargo-q.sh check --offline --manifest-path runtime/Cargo.toml --lib --tests` exit 0)
+Session-storage set: runtime/src/session_events.rs and session_events_tests.rs (new), lib.rs `pub mod session_events;`,
+sqlite_sessions/{live,buffer,archive}.rs, live_agents.rs, live_agents/owner_prompt.rs, session_files.rs,
+session_history.rs (only `event_wires` plus the `Replay::snapshot`/`into_snapshot` accessors).
+New APIs:
+- `LiveSqliteSessions::close_writer(&w).await` and `release(&w)` (`dispose` = both), `set_signals`, `agent_session`;
+- `SessionStore::revisions` (stat tokens; for older formats, plus a digest of every generation path);
+- AgentCreated/AgentDisposed carry `Option<Arc<AgentSession>>`;
+- `Subscription::first_queued_seq`; `SessionSignals::publish_assistant_value`.
+Shared originals from before the copy-back are in core-session-host/work/shared-backup/.
+
+### Only in core-session-host (held copy-back, pending Grok sesshost4 and later reviews)
+- session_host_src/ → runtime/src/plugins/session_host/ (needs `pub mod session_host;` in plugins/mod.rs).
+- Overrides still differing from shared:
+  - session_history.rs (`replay_snapshot` use);
+  - projection_native.rs, projection_fold.rs, projection_cache.rs;
+  - session_inbox.rs, sqlite_sessions.rs (SQLite revisions + pending creates);
+  - host_stream/mod.rs, desktop_profile.rs.
+  - Never copy host_stream/contract.rs or tool_results_contract.rs.
+  - bases/ match shared as of 2026-12-13 00:10; re-check drift (cmp bases vs shared, 3-way `git merge-file -p override base shared`) before any copy-back.
+- Patches (patches/, all dry-run clean against shared on 2026-12-12 23:00):
+  - desktop_src_{backend,main,native_session}.rs.patch: rebased on desktop-host's host-thread change and Exit-deadlock fix; the desktop farm at core-session-host/desktop checks with exit 0.
+  - app_src_host-stream{,-iterator}.js.patch: apply these together (UI2).
+  - runtime_src_desktop_profile.rs.patch.
+  - runtime_src_desktop_profile.rs.identity-unit.patch: apply only together with `pub mod subagent;` and `pub mod session_host_binding;`.
+- Waiting on integration: the identity unit; `SessionHost::attach_spine(&ctx)` once the desktop runs on a plugin_host root; session_query_service for observe error codes.
+- Last check-crate state:
+  - tests: 81 passed, 0 failed, 26 ignored (`cd core-session-host/runtime && cargo-q.sh test --offline --lib -- session_events plugins::session_host sqlite_sessions projection_cache session_history`);
+  - mutation batches mutants3..8 are all killed, except equivalent mutants that are recorded in work/*-result.txt.
+
+### Agreed with the spine (radio #79/#80/#99, landed API #104)
+Change plugins/agent_loop.rs `run_teardown` (~:776) from `agents.persistence.dispose(&self.session)` to:
+1. `agents.persistence.live.close_writer(&self.session).await` (push its error into failures);
+2. remove the agent from `agents.agents`;
+3. emit AgentDisposed (listeners still see the bound, closed Session through `agent_session`);
+4. `agents.persistence.live.release(&self.session)`.
+This is the Grok sesshost4 BLOCKER. The spine applies it; then run session-host's spine end-to-end test and add an assertion that `api-session/added` (`agentAvailable: false`) comes before `api-session/removed` on spine teardown.
+
+### Open sesshost4 SHOULD-FIXes (not started)
+1. A writer that is closed but still bound must be served as the live in-memory log (and not promoted). Plan:
+   - buffer.rs `begin_close_retaining()`: takes the Replay out of `live_log`, then runs the usual begin_close, then `finish_close()`;
+   - live.rs `closed_logs` holds `Arc<Replay>` (keyed by the writer Arc), plus `observe_bound(&writer, read)`, which falls back to that Replay;
+   - use `observe_bound` in session_host mod.rs `observe_with` (serve as Source::Live), control.rs:76/116, list.rs:171/185, projections.rs:29, session_query/mod.rs:340, and in `agent_session`.
+2. `first_queued_seq` (session_events.rs) must stop at a Disposed or Created queued for the same id before the first Published, and return "don't seed" (that generation is seeded by its Created).
+3. Framing errors: don't fail `session/control` or `observeProjections` (control.rs next_frame). Instead reseed that session's cursor from the bound writer (`cursor_snapshot`) and emit a resync projection frame holding all baseline values. Unit fold failures stay as they are: logged, unit frozen, cursor kept.
+
+### Next steps (in order)
+1. Re-run farm.sh or relink by hand. New shared files: offthread/mailbox/host_thread, plugin dirs. Check overrides against bases.
+2. Do the 3 should-fixes above, each with a reproducing test and a mutant (mutate.sh; restore check with cmp against work/mutant.bak).
+3. Re-run the tests, the desktop farm check (core-session-host/desktop, `--target-dir /Users/potatoclone/dsh-build/core-session-host-runtime`; app → shared app symlink), and the patch dry-runs.
+4. Report to the integrator with SendMessage (hand-backs were not reaching it); the copy-back of session_host waits for the integrator's go.
+5. Spine ask 25 landed as `ProjectionDefinition::try_apply`: consider replacing the state-carried failure workaround in projection_native.rs.
