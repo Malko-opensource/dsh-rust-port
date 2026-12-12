@@ -7,6 +7,7 @@
 //! (the model reads `JSON.stringify` of them through the tool).
 pub mod args;
 pub mod build_approval;
+pub mod bundle_detail;
 pub mod catalog;
 pub mod events;
 pub mod failure;
@@ -17,6 +18,7 @@ pub mod install_failure;
 pub mod install_spec;
 pub mod operations;
 pub mod patch;
+pub mod plugin_reference;
 pub mod process;
 pub mod profile;
 pub mod registry;
@@ -54,9 +56,34 @@ impl Plugin for ManagerPlugin {
         let profile = profile_facts(ctx)?;
         let manager = service::PluginManager::new(ctx, profile, config)?;
         remote::provide(ctx, manager.clone())?;
+        plugin_reference::install(ctx, Arc::new(reference_reader(ctx, &manager)))?;
         let disposing = manager.clone();
         ctx.effect_async(move || Box::pin(async move { disposing.dispose().await }))?;
         Ok(())
+    }
+}
+
+/// The reads `installPluginReference` makes through the manager.
+fn reference_reader(ctx: &Context, manager: &Arc<service::PluginManager>) -> plugin_reference::Reader {
+    let listing = Arc::downgrade(manager);
+    let inventory = ctx.clone();
+    let dir = manager.profile.dir.clone();
+    plugin_reference::Reader {
+        list_bundles: Box::new(move |names| {
+            let manager = listing.upgrade();
+            Box::pin(async move {
+                let manager = manager.ok_or("the plugin manager is disposed")?;
+                let only: std::collections::HashSet<String> = names.into_iter().collect();
+                manager.listing(Some(&only)).map_err(|e| e.message())
+            })
+        }),
+        read_inventory: Box::new(move || {
+            let ctx = inventory.clone();
+            Box::pin(async move { crate::plugins::plugin_inventory::read_plugin_inventory(&ctx).await })
+        }),
+        bundle_dir: Box::new(move |name| profile::resolve_bundle_dir(name, &dir).map(|d| d.path())),
+        profile_dir: manager.profile.dir.clone(),
+        patch_path: manager.profile.patch_path.clone(),
     }
 }
 

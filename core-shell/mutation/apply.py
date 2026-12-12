@@ -40,13 +40,19 @@ edits = {
   ('''        drop(delivery);
         match queued {''', '''        if !super::mutant("9") { drop(delivery); }
         match queued {'''),
-  ('''                    return Err(ToolError::harness("AbortError", TOOL_ABORTED, message));''', '''                    return Err(if super::mutant("22") { ToolError::plain(message) } else { ToolError::harness("AbortError", TOOL_ABORTED, message) });'''),
+  ('''                if !*input_signal.borrow() {
+                    return Err(error);''', '''                if super::mutant("25") && *call.signal.borrow() {
+                    return Err(ToolError::harness("AbortError", "ABORTED", error.message));
+                }
+                if !*input_signal.borrow() {
+                    return Err(error);'''),
   ('''        if self.state.lock().unwrap().read_settled.remove(&id) {''', '''        if !super::mutant("12") && self.state.lock().unwrap().read_settled.remove(&id) {'''),
   ('''    fn finalize_content(&self, exec: &ToolExecution, outcome: &ToolOutcome) -> Option<Vec<Value>> {''', '''    fn finalize_content(&self, exec: &ToolExecution, outcome: &ToolOutcome) -> Option<Vec<Value>> {
         if super::mutant("15") { return None; }'''),
  ],
  'tool_support.rs': [
   ('''            self.info.as_ref().map(|(name, code)| ToolErrorInfo {''', '''            self.info.as_ref().filter(|_| !super::mutant("13")).map(|(name, code)| ToolErrorInfo {'''),
+  ('''        if caller_aborted && self.cancellation && self.info.is_none() {''', '''        if caller_aborted && self.cancellation && self.info.is_none() && !super::mutant("22") {'''),
   ('''        ..ToolOutcome::success(vec![json!({"type": "text", "text": text})], value)''', '''        ..ToolOutcome::success(vec![json!({"type": "text", "text": text})], if super::mutant("14") { Value::Null } else { value })'''),
  ],
  'sandbox_exec.rs': [
@@ -66,8 +72,24 @@ edits = {
   ('''        if mode == SandboxMode::DangerFullAccess {''', '''        if mode == SandboxMode::DangerFullAccess && !super::mutant("19") {'''),
   ('''                    if let Some(reason) = signal.reason() {''', '''                    if let Some(reason) = signal.reason().filter(|_| !super::mutant("20")) {'''),
  ],
+ 'tool_bash.rs': [
+  ('''            ToolError::cancellation(rejection_message(rejection))''', '''            if super::mutant("24") { ToolError::plain(rejection_message(rejection)) } else { ToolError::cancellation(rejection_message(rejection)) }'''),
+ ],
+ 'tool_persistent.rs': [
+  ('''        let turn = queue.lock().await;''', '''        let turn = if super::mutant("26") { None } else { Some(queue.lock().await) };'''),
+  ('''                Err(error) => {
+                    self.reset(owner, &dialect.reason("send failed")).await?;''', '''                Err(error) => {
+                    if !super::mutant("27") { self.reset(owner, &dialect.reason("send failed")).await?; }'''),
+  ('''                    if upstream.reason().as_ref() == Some(&reason) {''', '''                    if !super::mutant("28") && upstream.reason().as_ref() == Some(&reason) {'''),
+  ('''        rest = rest.trim_start_matches(' ');''', '''        if !super::mutant("29") { rest = rest.trim_start_matches(' '); }'''),
+  ('''                pages.insert(0, page.text.clone());''', '''                if super::mutant("30") { pages.push(page.text.clone()) } else { pages.insert(0, page.text.clone()) }'''),
+  ('''        let _ = creating.wait_for(|count| *count == 0).await;''', '''        if !super::mutant("31") { let _ = creating.wait_for(|count| *count == 0).await; }'''),
+  ('''                if matches!(result.session_status, SessionStatus::Exited { .. }) || result.wait_reason == WaitReason::Timeout {''', '''                if !super::mutant("32") && (matches!(result.session_status, SessionStatus::Exited { .. }) || result.wait_reason == WaitReason::Timeout) {'''),
+  ('''            if self.dialect == Dialect::Bash {''', '''            if self.dialect == Dialect::Bash && !super::mutant("33") {'''),
+ ],
  'jobs.rs': [
-  ('''        let receiver = receiver?;''', '''        let receiver = receiver.filter(|_| !super::mutant("6"))?;'''),
+  ('''        let receiver = ctx.receiver()?.to_owned();''', '''        let receiver = ctx.receiver().filter(|_| !super::mutant("6"))?.to_owned();'''),
+  ('''                    .filter(|preset| preset.as_str() != receiver)''', '''                    .filter(|preset| preset.as_str() != receiver && !super::mutant("23"))'''),
   ('''            scope_ctx
                 .effect_async(move || {''', '''            (if super::mutant("7") { self.ctx.clone() } else { scope_ctx.clone() })
                 .effect_async(move || {'''),

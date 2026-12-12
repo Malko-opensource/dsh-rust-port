@@ -157,20 +157,11 @@ impl Plugin for CapturedSkills {
         let skills = ctx
             .get::<Skills>("skills")
             .ok_or("the skills service is unavailable")?;
-        // The originals register these as bundled providers (rank 600) with real bodies, and only
-        // while their plugins can apply (plugin-recommendations/src/skill.ts:80-86,
-        // creation-recommendations/src/skill.ts:11-16, skill-office/src/index.ts:110-123). Their
-        // bodies need the action-cards / plugin-manager services and packaged office assets, which
-        // the port doesn't have yet, so registering them here would offer the model empty skills.
-        // They register through skill::bundled::register_bundled once those exist (context ctx2/ctx3).
-        if matches!(
-            self.name.as_str(),
-            "@deepseek-ai/dsh-plugin-recommendations"
-                | "@deepseek-ai/dsh-creation-recommendations"
-                | "@deepseek-ai/dsh-skill-office"
-        ) {
-            return Ok(());
-        }
+        // Interim (integrator, 2026-12-12): the recommendation and office skills stay listed here
+        // because the original SDK bundle applies their plugins and the recorded transcripts list
+        // them; dropping them broke the SDK replay (5/48 → 1/48). The real providers
+        // (plugins::recommendations, skill-office via skill::bundled::register_bundled, rank 600,
+        // with bodies) replace these entries when they are mounted at integration.
         let (provider, user_invocable) = (self.name.as_str(), true);
         for entry in CATALOG["pluginSkills"][&self.name]
             .as_array()

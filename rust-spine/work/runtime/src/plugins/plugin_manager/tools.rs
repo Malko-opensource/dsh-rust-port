@@ -162,12 +162,12 @@ impl Handler {
                 return ToolOutcome::failure(error.message.clone(), Some(ToolErrorInfo { name: error.name.into(), code: error.code.into(), reason: None }))
             }
             Err(EscalationFailure::Aborted) => {
-                return ToolOutcome::failure("This operation was aborted", Some(ToolErrorInfo { name: "AbortError".into(), code: "ABORT_ERR".into(), reason: None }))
+                return ToolOutcome::failure("This operation was aborted", Some(ToolErrorInfo { name: "AbortError".into(), code: crate::plugin_host::registries::tools::TOOL_ABORTED.into(), reason: None }))
             }
             Err(EscalationFailure::Approval(message)) => return ToolOutcome::failure(message, None),
         }
         if *call.signal.borrow() {
-            return ToolOutcome::failure("This operation was aborted", Some(ToolErrorInfo { name: "AbortError".into(), code: "ABORT_ERR".into(), reason: None }));
+            return ToolOutcome::failure("This operation was aborted", Some(ToolErrorInfo { name: "AbortError".into(), code: crate::plugin_host::registries::tools::TOOL_ABORTED.into(), reason: None }));
         }
         match execute(&manager, &args).await {
             Ok(text) => ToolOutcome::success(vec![json!({"type": "text", "text": text})], Value::String(text)),
@@ -209,7 +209,7 @@ pub async fn execute(manager: &Arc<PluginManager>, args: &Value) -> Result<Strin
             if offset.fract() != 0.0 || offset < 0.0 || limit.fract() != 0.0 || !(1.0..=100.0).contains(&limit) {
                 return Err(args_error("offset must be a non-negative integer and limit must be an integer from 1 to 100"));
             }
-            let rows = if action == "list_plugins" { manager.list_plugins() } else { manager.list_bundles() }.map_err(failure_outcome)?;
+            let rows = if action == "list_plugins" { manager.list_plugins().await } else { manager.list_bundles() }.map_err(failure_outcome)?;
             let (offset, limit) = (offset as usize, limit as usize);
             let entries: Vec<Value> = rows
                 .iter()

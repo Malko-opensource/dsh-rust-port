@@ -351,3 +351,11 @@ pub fn modern_resource_order(method: &str, result: &mut Value) {
         }
     }
 }
+
+/// Zod's output order for a `tools/call` result: `_meta`, `content`,
+/// `structuredContent`, `isError`, then loose extra keys (recorded with
+/// Node: a legacy `{"toolResult":"x"}` comes back as
+/// `{"content":[],"toolResult":"x"}`).
+pub fn call_tool_result_order(result: &mut Value) {
+    reorder(result, &["_meta", "content", "structuredContent", "isError"]);
+}

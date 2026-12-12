@@ -180,3 +180,78 @@ impl Event for AgentRequestError {
     const NAME: &'static str = "agent/request-error";
     type Listener = crate::plugin_host::events::Waterfall<RequestError, Option<RequestErrorAction>>;
 }
+
+/// `AgentOptions`: the live route fallback and loop limits of one agent.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tokens: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subagent_depth: Option<u64>,
+}
+
+/// `ModelSelection`: a provider route, its model and an optional effort.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelSelection {
+    pub provider: String,
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<String>,
+}
+
+/// `meta` of `agents.create`: the header facts of a new Session.
+#[derive(Clone, Debug, Default)]
+pub struct AgentMeta {
+    pub cwd: Option<String>,
+    pub parent_session: Option<String>,
+    pub is_seeded: bool,
+    pub origin: Option<String>,
+    pub delegation_depth: u64,
+    pub agent_preset: Option<String>,
+}
+
+/// `setup(agentCtx, agent)`: runs inside publication, after the Session is
+/// announced and before the agent is registered and `agent/created` runs.
+/// Registrations made through `agentCtx` are agent-scoped (receiver = id)
+/// and withdrawn when the agent disposes. A failure rolls creation back.
+pub type AgentSetup = Box<
+    dyn FnOnce(
+            crate::plugin_host::Context,
+            AgentRef,
+        ) -> crate::plugin_host::BoxFuture<'static, Result<(), String>>
+        + Send,
+>;
+
+/// `CreateAgentOptions`.
+#[derive(Default)]
+pub struct CreateAgentOptions {
+    pub session_id: String,
+    pub meta: AgentMeta,
+    /// Fork-inherited prefix length of a seeded Session.
+    pub inherited_event_count: Option<u64>,
+    /// Committed events the new Session starts with (their own seqs 0..n).
+    pub seed: Option<Vec<Value>>,
+    /// `parentSource: { sessionId, endSeq }` (recorded; the seed is stored
+    /// as a copy, see the module note).
+    pub parent_source: Option<(String, u64)>,
+    pub agent_options: AgentOptions,
+    pub signal: Option<Signal>,
+    pub setup: Option<AgentSetup>,
+}
+
+/// `ResumeAgentOptions`.
+#[derive(Default)]
+pub struct ResumeAgentOptions {
+    pub session_id: String,
+    pub agent_options: AgentOptions,
+    pub signal: Option<Signal>,
+    pub setup: Option<AgentSetup>,
+}

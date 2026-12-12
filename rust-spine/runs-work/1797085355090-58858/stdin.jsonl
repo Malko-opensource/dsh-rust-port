@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_030bd7f7b67b4511bac3b798532c83d2","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-ptc-cancel-scoped-xKR7ZY","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_f4b3bb0306cf414183319569c1d4123d","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Start a run_code program, call job_list, then keep running until I stop it."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_78d18dde2b554ff8b8d2d7808394f14b","method":"shutdown","params":{}}

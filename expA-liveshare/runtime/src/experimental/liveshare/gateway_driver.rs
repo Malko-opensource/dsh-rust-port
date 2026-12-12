@@ -59,6 +59,13 @@ impl Clock {
             start: tokio::time::Instant::now(),
         }
     }
+    /// A clock that reads `start_ms` now (tests pin `Date.now()` with it).
+    pub fn at(start_ms: u64) -> Self {
+        Self {
+            start_ms,
+            start: tokio::time::Instant::now(),
+        }
+    }
     pub fn now(&self) -> u64 {
         self.start_ms + self.start.elapsed().as_millis() as u64
     }

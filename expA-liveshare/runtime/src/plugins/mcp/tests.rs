@@ -496,7 +496,9 @@ fn legacy_session_writes_the_recorded_lines() {
 
 // ------------------------------------------------------- plugin scenarios
 
-struct Log(Mutex<Vec<Value>>);
+/// A recording agent; the registry reads its context (the host's root
+/// context here) to run the tool pipeline's receiver-filtered events.
+struct Log(Mutex<Vec<Value>>, Option<Context>);
 
 impl AgentHandle for Log {
     fn id(&self) -> String {
@@ -509,7 +511,7 @@ impl AgentHandle for Log {
         String::new()
     }
     fn context(&self) -> Context {
-        unreachable!("MCP tools never read the agent context")
+        self.1.clone().expect("a registry-driven call has a context")
     }
     fn append(&self, kind: &str, data: Value, _: Option<Vec<u64>>, _: bool) -> Result<u64, String> {
         let mut events = self.0.lock().unwrap();
@@ -583,7 +585,7 @@ impl Host {
     /// The `tool/result` event data of one call.
     fn result_data(&self, name: &str, arguments: Value) -> Value {
         let tools = self.ctx.get::<Tools>("tools").unwrap();
-        let log = Arc::new(Log(Mutex::default()));
+        let log = Arc::new(Log(Mutex::default(), Some(self.ctx.clone())));
         let agent: AgentRef = log.clone();
         let signal = crate::plugin_host::registries::never();
         let call = json!({"id": "c1", "name": name, "arguments": arguments.to_string()});
@@ -595,7 +597,7 @@ impl Host {
 
     fn call(&self, name: &str, arguments: Value) -> Called {
         let tools = self.ctx.get::<Tools>("tools").unwrap();
-        let log = Arc::new(Log(Mutex::default()));
+        let log = Arc::new(Log(Mutex::default(), Some(self.ctx.clone())));
         let agent: AgentRef = log.clone();
         let signal = crate::plugin_host::registries::never();
         let call = json!({"id": "c1", "name": name, "arguments": arguments.to_string()});
@@ -1123,7 +1125,7 @@ fn scoped_handlers_refuse_other_agents() {
         }
     }
     let run = |handler: &ScopedHandler| {
-        let agent: AgentRef = Arc::new(Log(Mutex::default()));
+        let agent: AgentRef = Arc::new(Log(Mutex::default(), None));
         let call = ToolInvocation {
             agent,
             turn: 1,
@@ -1401,7 +1403,7 @@ fn tool_outcomes_carry_the_canonical_value_and_failure_identity() {
     use crate::plugin_host::registries::tools::{ToolErrorInfo, ToolHandler, ToolInvocation};
     let answer = |result: Value| -> CallFn { Arc::new(move |_, _| { let result = result.clone(); Box::pin(async move { Ok(result) }) }) };
     let invoke = |handler: &McpToolHandler| {
-        let agent: AgentRef = Arc::new(Log(Mutex::default()));
+        let agent: AgentRef = Arc::new(Log(Mutex::default(), None));
         wait(handler.execute(ToolInvocation {
             agent,
             turn: 1,
@@ -1441,4 +1443,141 @@ fn tool_outcomes_carry_the_canonical_value_and_failure_identity() {
     assert!(data.get("value").is_none());
     let data = h.result_data("mcp__docs__fail", json!({}));
     assert_eq!(data["error"], json!({"name": "McpToolError", "code": "MCP_TOOL_ERROR"}));
+}
+
+// ------------------------------------------------------- manager S6 slice
+
+/// Session generations a fixture served (one `initialize` each).
+fn sessions(fixture: &Fixture) -> usize {
+    fixture.lines().iter().filter(|(_, line)| line.contains("\"method\":\"initialize\"")).count()
+}
+
+fn state_of(h: &Host, server: &str) -> Option<String> {
+    states(h).into_iter().find(|(name, _, _)| name == server).map(|(_, _, state)| state)
+}
+
+/// manager.spec.ts "rebuilds an instance when its entry changes and leaves an
+/// unchanged sibling alone", "disable unmounts the instance and keeps the
+/// entry listed; re-enable remounts it", "deleting the entry unmounts the
+/// instance and drops it from the list", "refuses a settings entry that takes
+/// a registered name": a changed `servers` value through `reconfigure`.
+#[test]
+fn changed_servers_reconcile_only_what_changed() {
+    let (one, two) = (Fixture::new(), Fixture::new());
+    let script = legacy_fixture();
+    let h = host(&[]);
+    let alpha = entry(&one, &script);
+    let beta = entry(&two, &script);
+    h.mount("@deepseek-ai/dsh-mcp-manager", json!({"servers": {"alpha": alpha, "beta": beta}}));
+    wait_until("both connected", || state_of(&h, "alpha").as_deref() == Some("connected") && state_of(&h, "beta").as_deref() == Some("connected"));
+    let (alpha_before, beta_before) = (sessions(&one), sessions(&two));
+    let m = manager(&h);
+
+    let mut changed = alpha.clone();
+    changed["toolCallTimeoutMs"] = json!(5000);
+    m.reconfigure(&json!({"alpha": changed, "beta": beta})).unwrap();
+    wait_until("alpha rebuilt", || sessions(&one) == alpha_before + 1 && state_of(&h, "alpha").as_deref() == Some("connected"));
+    assert_eq!(sessions(&two), beta_before, "the unchanged sibling was rebuilt");
+
+    let mut disabled = changed.clone();
+    disabled["enabled"] = json!(false);
+    m.reconfigure(&json!({"alpha": disabled, "beta": beta})).unwrap();
+    wait_until("alpha disabled", || state_of(&h, "alpha").as_deref() == Some("disabled"));
+    wait_until("alpha tools removed", || !h.names().iter().any(|name| name.starts_with("mcp__alpha__")));
+    assert!(states(&h).iter().any(|(name, configured, _)| name == "alpha" && *configured));
+    m.reconfigure(&json!({"alpha": changed, "beta": beta})).unwrap();
+    wait_until("alpha re-enabled", || state_of(&h, "alpha").as_deref() == Some("connected"));
+
+    m.reconfigure(&json!({"beta": beta})).unwrap();
+    wait_until("alpha dropped", || state_of(&h, "alpha").is_none());
+    wait_until("alpha tools gone", || !h.names().iter().any(|name| name.starts_with("mcp__alpha__")));
+
+    m.register(&h.ctx, "app", &json!({"transport": "stdio", "command": "echo"})).unwrap();
+    assert_eq!(
+        m.reconfigure(&json!({"beta": beta, "app": beta})).unwrap_err(),
+        "servers.app: a plugin already registers this server name \u{2014} rename the entry key"
+    );
+    assert!(state_of(&h, "beta").is_some());
+    assert_eq!(m.reconfigure(&json!(["x"])).unwrap_err(), "$.servers expected object but got x");
+}
+
+/// manager.spec.ts "restarts and probes a registered server through its
+/// Remote operations": `restart` and `probe` over the service bridge.
+#[test]
+fn restart_and_probe_are_remote_operations() {
+    let fixture = Fixture::new();
+    let script = legacy_fixture();
+    let h = host(&[]);
+    h.mount("@deepseek-ai/dsh-mcp-manager", json!({}));
+    let mut row = entry(&fixture, &script);
+    row["serverName"] = json!("app");
+    h.mount("@deepseek-ai/dsh-mcp-manager/server", row);
+    wait_until("app connected", || state_of(&h, "app").as_deref() == Some("connected"));
+    let bridge = h.ctx.bridge("mcpManager").expect("the manager has a Remote bridge");
+    let before = sessions(&fixture);
+    assert_eq!(wait(bridge.call(h.ctx.clone(), "restart".into(), vec![json!("app")])).unwrap(), Value::Null);
+    wait_until("app rebuilt", || sessions(&fixture) == before + 1 && state_of(&h, "app").as_deref() == Some("connected"));
+    let probed = wait(bridge.call(h.ctx.clone(), "probe".into(), vec![json!("app")])).unwrap();
+    assert_eq!((&probed["ok"], &probed["toolNames"]), (&json!(true), &json!(["a", "b"])), "{probed}");
+    assert!(wait(bridge.call(h.ctx.clone(), "restart".into(), vec![json!("ghost")])).unwrap_err().contains("unknown server \"ghost\""));
+    assert_eq!(wait(bridge.call(h.ctx.clone(), "restart".into(), vec![])).unwrap_err(), "restart: argument 0 must be a string");
+    assert_eq!(wait(bridge.call(h.ctx.clone(), "list".into(), vec![])).unwrap_err(), "list() is not available to JavaScript plugins");
+}
+
+/// manager.spec.ts "streams the server list on subscription and after each
+/// change until the subscriber aborts" and "ends a waiting stream when the
+/// manager is disposed".
+#[test]
+fn watch_streams_lists_until_abort_or_disposal() {
+    let fixture = Fixture::new();
+    let h = host(&[]);
+    let fiber = h.mount("@deepseek-ai/dsh-mcp-manager", json!({}));
+    let m = manager(&h);
+    let subscriber = AbortSignal::new();
+    let mut stream = m.watch(subscriber.clone());
+    assert_eq!(wait(stream.next()).unwrap(), Vec::new());
+    m.reconfigure(&json!({"srv": entry(&fixture, &legacy_fixture())})).unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    loop {
+        let views = wait(stream.next()).unwrap();
+        let rendered: Vec<Value> = views.iter().map(|view| json!({"name": view.name, "configured": view.configured, "state": view.status.to_json()["state"]})).collect();
+        if rendered == vec![json!({"name": "srv", "configured": true, "state": "connected"})] {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline, "{rendered:?}");
+    }
+    subscriber.abort(ErrorValue::plain("done"));
+    assert!(wait(stream.next()).is_none());
+    let aborted = AbortSignal::new();
+    aborted.abort(ErrorValue::plain("early"));
+    assert!(wait(m.watch(aborted).next()).is_none());
+
+    let mut waiting = m.watch(AbortSignal::new());
+    wait(waiting.next()).unwrap();
+    let pending = std::thread::spawn(move || wait(waiting.next()));
+    std::thread::sleep(Duration::from_millis(100));
+    let ctx = h.ctx.clone();
+    bounded("manager disposal", 30, move || wait(fiber.stop_and_settle(&ctx)));
+    assert!(pending.join().unwrap().is_none());
+}
+
+/// mcp-account over the real manager: `retry` restarts the server and is
+/// reported as the page's own result; without OAuth `connect` and
+/// `sign-out` fail as the original does for a server without OAuth.
+#[test]
+fn an_account_retries_through_the_manager() {
+    use super::account::{AccountManager, ServerAccount};
+    let fixture = Fixture::new();
+    let h = host(&[]);
+    h.mount("@deepseek-ai/dsh-mcp-manager", json!({"servers": {"app": entry(&fixture, &legacy_fixture())}}));
+    wait_until("app connected", || state_of(&h, "app").as_deref() == Some("connected"));
+    let account = ServerAccount::new(&h.ctx, Arc::new(manager(&h)) as Arc<dyn AccountManager>, "app");
+    assert_eq!(account.snapshot()["account"]["name"], "app");
+    let before = sessions(&fixture);
+    let id = wait(account.start("retry")).unwrap();
+    assert_eq!(account.snapshot()["result"], json!({"id": id, "kind": "retry", "outcome": "succeeded"}));
+    wait_until("app rebuilt", || sessions(&fixture) == before + 1);
+    for kind in ["connect", "sign-out"] {
+        assert_eq!(wait(account.start(kind)).unwrap_err(), "mcp-manager: OAuth is not configured for this server");
+    }
 }

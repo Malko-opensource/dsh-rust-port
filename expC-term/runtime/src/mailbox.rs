@@ -28,7 +28,6 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::panic::AssertUnwindSafe;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::task::{Context as TaskContext, Poll};
 
@@ -87,19 +86,26 @@ impl HostCx {
 type Job = Box<dyn FnOnce(&HostCx) + Send + 'static>;
 
 enum Envelope {
-    /// A job; `true` when it starts a local task (request_async) whose
-    /// synchronous prefix must run before the next job.
-    Job(Job, bool),
+    Job(Job),
     Shutdown,
 }
 
 struct Shared {
     name: String,
-    closed: AtomicBool,
+    /// Set by shutdown (or the loop's end). Held across the check and the
+    /// send in `enqueue`, so a job is either queued before the shutdown mark
+    /// (and runs) or refused; never accepted and then dropped.
+    closed: std::sync::Mutex<bool>,
     /// Set once the loop has stopped (returned or dropped).
     stopped: std::sync::Mutex<bool>,
     stopped_cv: std::sync::Condvar,
     stopped_notify: tokio::sync::Notify,
+}
+
+impl Shared {
+    fn lock_closed(&self) -> std::sync::MutexGuard<'_, bool> {
+        self.closed.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
 }
 
 /// The sending side: `Send + Clone`, usable from any thread.
@@ -146,7 +152,7 @@ pub fn mailbox(name: impl Into<String>) -> (Mailbox, MailboxLoop) {
     let (sender, receiver) = mpsc::unbounded_channel();
     let shared = Arc::new(Shared {
         name: name.into(),
-        closed: AtomicBool::new(false),
+        closed: std::sync::Mutex::new(false),
         stopped: std::sync::Mutex::new(false),
         stopped_cv: std::sync::Condvar::new(),
         stopped_notify: tokio::sync::Notify::new(),
@@ -167,16 +173,18 @@ pub fn mailbox(name: impl Into<String>) -> (Mailbox, MailboxLoop) {
 impl Mailbox {
     /// Queue `job` for the runtime thread. Refused (loudly) after shutdown.
     pub fn post(&self, job: impl FnOnce(&HostCx) + Send + 'static) -> Result<(), MailboxError> {
-        self.enqueue(Box::new(job), false)
+        self.enqueue(Box::new(job))
     }
 
-    fn enqueue(&self, job: Job, starts_task: bool) -> Result<(), MailboxError> {
-        if self.shared.closed.load(Ordering::Acquire) {
+    fn enqueue(&self, job: Job) -> Result<(), MailboxError> {
+        let closed = self.shared.lock_closed();
+        if *closed {
+            drop(closed);
             return Err(self.refuse());
         }
-        self.sender
-            .send(Envelope::Job(job, starts_task))
-            .map_err(|_| self.refuse())
+        let sent = self.sender.send(Envelope::Job(job));
+        drop(closed);
+        sent.map_err(|_| self.refuse())
     }
 
     /// Queue `job` and get its result back: await the [`Reply`], or block on
@@ -205,7 +213,9 @@ impl Mailbox {
     /// Close the mailbox: jobs queued so far still run, later ones are
     /// refused, and the loop returns once it has run the queued ones.
     pub fn shutdown(&self) {
-        if !self.shared.closed.swap(true, Ordering::AcqRel) {
+        let mut closed = self.shared.lock_closed();
+        if !*closed {
+            *closed = true;
             let _ = self.sender.send(Envelope::Shutdown);
         }
     }
@@ -213,11 +223,13 @@ impl Mailbox {
     /// Like [`Mailbox::request`] for host work that awaits: `job` runs on
     /// the runtime thread and returns a future (it may hold host handles,
     /// it need not be `Send`), which the loop starts with `spawn_local`; the
-    /// [`Reply`] answers when that future completes (`Panicked` if it
-    /// panics). The future runs to its first `.await` before the next job
-    /// (Node runs an async function that far before the next message); jobs
-    /// posted after it are not held back by the rest. The loop must run
-    /// inside a `LocalSet`.
+    /// [`Reply`] answers when that future completes (`Panicked` if `job` or
+    /// the future panics). The job itself polls the future to its first
+    /// `.await`, so that part runs before the next job (Node runs an async
+    /// function that far before the next message); the rest runs as a
+    /// `spawn_local` task and does not hold later jobs back. The loop must
+    /// run inside a `LocalSet` (else the reply is `Panicked` with a message
+    /// saying so).
     pub fn request_async<T, Fut>(
         &self,
         job: impl FnOnce(&HostCx) -> Fut + Send + 'static,
@@ -229,15 +241,53 @@ impl Mailbox {
         let (answer, receiver) = oneshot::channel();
         let name = self.shared.name.clone();
         let posted = self.enqueue(Box::new(move |cx: &HostCx| {
-            let future = job(cx);
-            tokio::task::spawn_local(async move {
-                let outcome = CatchUnwind(Box::pin(future)).await;
-                let _ = answer.send(outcome.map_err(|payload| MailboxError::Panicked {
-                    mailbox: name,
-                    message: panic_message(payload.as_ref()),
-                }));
-            });
-        }), true);
+            let panicked = |payload: Box<dyn Any + Send>| MailboxError::Panicked {
+                mailbox: name.clone(),
+                message: panic_message(payload.as_ref()),
+            };
+            let future = match std::panic::catch_unwind(AssertUnwindSafe(|| job(cx))) {
+                Ok(future) => future,
+                Err(payload) => {
+                    let _ = answer.send(Err(panicked(payload)));
+                    return;
+                }
+            };
+            // Run the future to its first await inside this job, before the
+            // next job (Node runs an async function that far before the next
+            // message). The no-op waker is fine: a spawned task is always
+            // polled once, which registers the task's own waker.
+            let mut future = Box::pin(CatchUnwind(Box::pin(future)));
+            let mut first = TaskContext::from_waker(std::task::Waker::noop());
+            match future.as_mut().poll(&mut first) {
+                Poll::Ready(outcome) => {
+                    let _ = answer.send(outcome.map_err(panicked));
+                }
+                Poll::Pending => {
+                    let answer = Arc::new(std::sync::Mutex::new(Some(answer)));
+                    let task_answer = answer.clone();
+                    let task_name = name.clone();
+                    let spawned = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                        tokio::task::spawn_local(async move {
+                            let outcome = future.await;
+                            if let Some(answer) = task_answer.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
+                                let _ = answer.send(outcome.map_err(|payload| MailboxError::Panicked {
+                                    mailbox: task_name,
+                                    message: panic_message(payload.as_ref()),
+                                }));
+                            }
+                        })
+                    }));
+                    if spawned.is_err() {
+                        if let Some(answer) = answer.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
+                            let _ = answer.send(Err(MailboxError::Panicked {
+                                mailbox: name.clone(),
+                                message: "request_async needs the mailbox loop to run inside a tokio LocalSet".into(),
+                            }));
+                        }
+                    }
+                }
+            }
+        }));
         Reply {
             state: match posted {
                 Ok(()) => ReplyState::Pending(receiver, self.shared.name.clone()),
@@ -279,7 +329,7 @@ impl Mailbox {
 
     /// Whether the mailbox still accepts jobs.
     pub fn is_open(&self) -> bool {
-        !self.shared.closed.load(Ordering::Acquire) && !self.sender.is_closed()
+        !*self.shared.lock_closed() && !self.sender.is_closed()
     }
 
     fn refuse(&self) -> MailboxError {
@@ -298,15 +348,7 @@ impl MailboxLoop {
         crate::debug_assert_host_thread!();
         while let Some(envelope) = self.receiver.recv().await {
             match envelope {
-                Envelope::Job(job, starts_task) => {
-                    self.run_one(job, &cx);
-                    if starts_task {
-                        // Let the task just started run to its first await
-                        // before the next job, as a Node async function runs
-                        // to its first await before the next message.
-                        tokio::task::yield_now().await;
-                    }
-                }
+                Envelope::Job(job) => self.run_one(job, &cx),
                 Envelope::Shutdown => break,
             }
         }
@@ -328,11 +370,11 @@ impl MailboxLoop {
     /// later post.
     fn close(&mut self) {
         self.finished = true;
-        self.shared.closed.store(true, Ordering::Release);
+        *self.shared.lock_closed() = true;
         self.receiver.close();
         let mut refused = 0usize;
         while let Ok(envelope) = self.receiver.try_recv() {
-            if let Envelope::Job(job, _) = envelope {
+            if let Envelope::Job(job) = envelope {
                 // Dropping the job drops a request's answer: its Reply fails
                 // with Refused.
                 drop(job);
@@ -376,6 +418,9 @@ impl<T> Reply<T> {
     pub fn wait(self) -> Result<T, MailboxError> {
         if crate::host_thread::is_host_thread() {
             panic!("Reply::wait on the runtime thread would deadlock; await the Reply instead");
+        }
+        if crate::host_thread::in_blocking_job() {
+            panic!("Reply::wait inside offthread::blocking: the job's awaiting task may hold up the mailbox; pass host facts in and apply the result after the await");
         }
         match self.state {
             ReplyState::Failed(error) => Err(error.expect("reply already taken")),
@@ -601,6 +646,133 @@ mod tests {
             mailbox.stopped().await;
             running.await.unwrap();
             assert_eq!(*record.borrow(), vec![10, 20, 1]);
+        });
+    }
+
+    #[test]
+    fn an_async_prefix_runs_before_the_next_job_even_on_a_busy_local_set() {
+        host(|| async {
+            let (mailbox, lane) = mailbox("busy");
+            let cx = HostCx::new(None);
+            let record: Seen = Rc::default();
+            cx.insert(record.clone());
+            // Many ready tasks: the LocalSet's tick budget no longer reaches a
+            // newly spawned task before the loop's next job.
+            for _ in 0..200 {
+                tokio::task::spawn_local(async {
+                    for _ in 0..50 {
+                        tokio::task::yield_now().await;
+                    }
+                });
+            }
+            let running = tokio::task::spawn_local(lane.run(cx));
+            for round in 0..20u32 {
+                let reply = mailbox.request_async(move |cx| {
+                    let record = seen(cx);
+                    async move {
+                        record.borrow_mut().push(round * 2);
+                        tokio::task::yield_now().await;
+                    }
+                });
+                mailbox.post(move |cx| seen(cx).borrow_mut().push(round * 2 + 1)).unwrap();
+                drop(reply);
+            }
+            let last = mailbox.request(|cx| seen(cx).borrow().clone()).await.unwrap();
+            assert_eq!(last, (0..40).collect::<Vec<_>>());
+            mailbox.shutdown();
+            running.await.unwrap();
+        });
+    }
+
+    #[test]
+    fn a_panicking_async_job_and_a_missing_local_set_answer_panicked() {
+        host(|| async {
+            let (mailbox, lane) = mailbox("async-panics");
+            let running = tokio::task::spawn_local(lane.run(HostCx::new(None)));
+            let failed = mailbox.request_async(|_| -> std::future::Ready<()> { panic!("job body fails") });
+            assert!(matches!(failed.await, Err(MailboxError::Panicked { message, .. }) if message == "job body fails"));
+            mailbox.shutdown();
+            running.await.unwrap();
+        });
+        // A loop driven by block_on without a LocalSet: a future that does
+        // not finish in its first poll cannot be started.
+        std::thread::Builder::new()
+            .name("mailbox::tests::no_local_set".into())
+            .spawn(|| {
+                crate::host_thread::enter();
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap();
+                let (mailbox, lane) = mailbox("no-local-set");
+                let ready = mailbox.request_async(|_| async { 5 });
+                let pending = mailbox.request_async(|_| async { tokio::task::yield_now().await });
+                mailbox.shutdown();
+                runtime.block_on(lane.run(HostCx::new(None)));
+                assert_eq!(runtime.block_on(ready), Ok(5));
+                let error = runtime.block_on(pending).unwrap_err();
+                assert!(error.to_string().contains("LocalSet"), "{error}");
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+
+    #[test]
+    fn a_post_racing_shutdown_is_either_run_or_refused() {
+        for round in 0..20 {
+            let (mailbox, lane) = mailbox("race");
+            let ran = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let posters: Vec<_> = (0..4)
+                .map(|_| {
+                    let mailbox = mailbox.clone();
+                    let ran = ran.clone();
+                    std::thread::spawn(move || {
+                        let mut accepted = 0usize;
+                        for _ in 0..500 {
+                            let ran = ran.clone();
+                            if mailbox
+                                .post(move |_| {
+                                    ran.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                                })
+                                .is_ok()
+                            {
+                                accepted += 1;
+                            }
+                        }
+                        accepted
+                    })
+                })
+                .collect();
+            let stopper = {
+                let mailbox = mailbox.clone();
+                std::thread::spawn(move || {
+                    for _ in 0..round * 10 {
+                        std::hint::spin_loop();
+                    }
+                    mailbox.shutdown();
+                })
+            };
+            host(move || async move { lane.run(HostCx::new(None)).await });
+            stopper.join().unwrap();
+            let accepted: usize = posters.into_iter().map(|p| p.join().unwrap()).sum();
+            assert_eq!(accepted, ran.load(std::sync::atomic::Ordering::SeqCst), "round {round}");
+        }
+    }
+
+    #[test]
+    fn waiting_inside_a_blocking_job_is_refused() {
+        host(|| async {
+            let (mailbox, lane) = mailbox("blocking-wait");
+            let running = tokio::task::spawn_local(lane.run(HostCx::new(None)));
+            let probe = mailbox.clone();
+            let refused = crate::offthread::blocking(move || {
+                std::panic::catch_unwind(AssertUnwindSafe(|| probe.request(|_| 1).wait())).is_err()
+            })
+            .await;
+            assert!(refused);
+            mailbox.shutdown();
+            running.await.unwrap();
         });
     }
 

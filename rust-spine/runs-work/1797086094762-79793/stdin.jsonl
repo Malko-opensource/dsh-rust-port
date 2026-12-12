@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_d1797b720d474144a5afaa19bc3b06af","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-tool-error-details-oko2Lr","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_228d69a8a547456c9c37da99e039d375","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Exercise a native denial and a caught PTC inner denial, then reply ERROR_DETAILS_OK."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_3df2d6766b26498db6552441fe4abd42","method":"shutdown","params":{}}

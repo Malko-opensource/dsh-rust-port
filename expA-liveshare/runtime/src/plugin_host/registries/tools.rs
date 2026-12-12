@@ -45,6 +45,15 @@ pub struct ToolInvocation {
     pub signal: Signal,
 }
 
+impl ToolInvocation {
+    /// `exec.rootCallId` (ask 52): the model-requested call owning this
+    /// execution tree. The port dispatches no nested (program) calls, so
+    /// every invocation is its own root.
+    pub fn root_call_id(&self) -> &str {
+        &self.call_id
+    }
+}
+
 /// `ToolErrorInfo`: the structured identity of a failure (`HarnessError`
 /// name and code). Persisted on `tool/result` as `error`.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -386,6 +395,7 @@ impl Tools {
         definition: ToolDefinition,
         handler: Option<Arc<dyn ToolHandler>>,
     ) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         let id = {
             let mut next = self.next.lock().unwrap();
             *next += 1;
@@ -494,6 +504,7 @@ impl Tools {
         calls: &[Value],
         signal: &Signal,
     ) -> Result<ToolBatchResult, String> {
+        crate::debug_assert_host_thread!();
         let mut contexts = Vec::new();
         let mut batch = ToolBatchResult::default();
         for call in calls {

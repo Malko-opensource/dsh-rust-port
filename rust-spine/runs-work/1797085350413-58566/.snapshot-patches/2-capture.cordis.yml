@@ -1,0 +1,5 @@
+- insert:
+    - id: goal-request-capture
+      name: file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/snapshots/sdk/manual-compact/capture-requests.mjs
+      config:
+        path: !!js dshHomePath('goal-requests.jsonl')

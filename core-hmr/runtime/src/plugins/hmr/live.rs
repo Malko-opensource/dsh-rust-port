@@ -56,7 +56,7 @@ impl Recomposer for LiveRecomposer {
             Ok(rows) => *rows,
             Err(_) => return Box::pin(async { Err("profile recomposition received foreign layers".to_owned()) }),
         };
-        let outcome = if crate::plugins::hmr::mutant(20) { Default::default() } else { self.loader.recompose(&rows, &required_ids) };
+        let outcome = self.loader.recompose(&rows, &required_ids);
         let mut warnings = outcome.errors;
         warnings.extend(outcome.unsupported.into_iter().map(|row| format!("not started: {row}")));
         warnings.extend(outcome.warnings);

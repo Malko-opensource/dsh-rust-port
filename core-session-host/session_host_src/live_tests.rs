@@ -632,7 +632,7 @@ fn bind_publishes_creation_before_any_other_thread_can_append() {
     let racer: Arc<Mutex<Option<std::thread::JoinHandle<()>>>> = Arc::default();
     let slot = racer.clone();
     *f.live.after_insert.lock().unwrap() = Some(Box::new(move || {
-        let handle = std::thread::spawn(move || {
+        let handle = std::thread::Builder::new().name("concurrent-writer".into()).spawn(move || {
             let writer = loop {
                 if let Some(writer) = live.bound(&WireText::from("raced")) {
                     break writer;
@@ -640,7 +640,7 @@ fn bind_publishes_creation_before_any_other_thread_can_append() {
                 std::thread::yield_now();
             };
             writer.append(vec![title("raced")]).unwrap();
-        });
+        }).unwrap();
         // Give the other thread every chance to append before `bind` returns.
         std::thread::sleep(Duration::from_millis(100));
         *slot.lock().unwrap() = Some(handle);
@@ -827,9 +827,22 @@ fn a_writer_attaching_during_the_cold_read_wins_the_observation() {
     rt.block_on(f.live.dispose(&writer)).unwrap();
     let store = hooked(&f, None);
     let live = f.live.clone();
+    // The cold read runs on an offthread job; the attaching owner is
+    // another thread (named, as the test build's host-thread rule allows),
+    // finished before the read goes on.
+    let handle = rt.handle().clone();
     *store.during_read.lock().unwrap() = Some(Box::new(move || {
-        let writer = live.open(&h).unwrap().unwrap();
-        writer.append(vec![title("attached")]).unwrap();
+        let (live, h) = (live.clone(), h.clone());
+        std::thread::Builder::new()
+            .name("attaching-owner".into())
+            .spawn(move || {
+                let _runtime = handle.enter();
+                let writer = live.open(&h).unwrap().unwrap();
+                writer.append(vec![title("attached")]).unwrap();
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }));
     f.host.store = store as Arc<dyn crate::session_files::SessionReader>;
     let (_abort, signal) = tokio::sync::watch::channel(false);
@@ -968,7 +981,12 @@ fn observe_projections_reports_a_change_committed_between_subscribe_and_fold() {
         let (watched, appender) = (watched.clone(), appender.clone());
         move || {
             let watched = watched.clone();
-            *appender.lock().unwrap() = Some(std::thread::spawn(move || watched.append(vec![title("raced")]).map(drop).unwrap()));
+            *appender.lock().unwrap() = Some(
+                std::thread::Builder::new()
+                    .name("concurrent-writer".into())
+                    .spawn(move || watched.append(vec![title("raced")]).map(drop).unwrap())
+                    .unwrap(),
+            );
             std::thread::sleep(Duration::from_millis(100));
         }
     }));

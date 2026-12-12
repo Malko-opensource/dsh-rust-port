@@ -26,7 +26,6 @@
 //!   worker loader does. `hmr/reload` is never emitted and `getLinked()`
 //!   answers `[]` (index.ts `esmJob` without a cache).
 pub mod glob;
-pub(crate) fn mutant(n: u32) -> bool { std::env::var("HMR_MUT").ok().and_then(|v| v.parse::<u32>().ok()) == Some(n) }
 pub mod live;
 pub mod module_files;
 pub mod urls;
@@ -317,7 +316,7 @@ impl Inner {
     /// or in a continuation that carries its invocation (a disposer of a fiber
     /// the operation unloads included).
     fn in_transaction(&self) -> bool {
-        executing() || (self.running_under_current().is_some() && !mutant(15))
+        executing() || self.running_under_current().is_some()
     }
 
     /// Whether a new `run_exclusive` call is nested. A continuation that
@@ -325,7 +324,7 @@ impl Inner {
     /// unrelated work of that caller, so only the operation's own task, or a
     /// continuation of an invocation created for the operation, counts.
     fn nested(&self) -> bool {
-        executing() || self.running_under_current().is_some_and(|transaction| transaction.own && !mutant(16))
+        executing() || self.running_under_current().is_some_and(|transaction| transaction.own)
     }
 }
 
@@ -452,7 +451,7 @@ impl Hmr {
                 return Err(HmrError::Nested.into());
             };
             let _ = previous.wait_for(|settled| *settled).await;
-            let result = if inner.closing.load(Ordering::SeqCst) && !mutant(1) {
+            let result = if inner.closing.load(Ordering::SeqCst) {
                 Err(HmrError::Disposed.into())
             } else {
                 let transaction = match Invocation::current() {
@@ -571,7 +570,7 @@ impl Hmr {
     /// inside [`Hmr::run_exclusive`]). `required_ids`: entry ids whose
     /// inactive state is a failure even when it predates this call.
     pub async fn reconcile_profile(&self, required_ids: Vec<String>) -> Result<ProfileReconciliation, String> {
-        if !self.inner.in_transaction() && !mutant(12) {
+        if !self.inner.in_transaction() {
             return Err("HMR profile reconciliation must run inside runExclusive".into());
         }
         let Some(profile) = self.inner.profile.clone() else {
@@ -611,12 +610,12 @@ impl Hmr {
         if let Some((roots, _, comparison)) = &comparison {
             let retained: HashSet<String> = pending.iter().map(|module| module.url.clone()).collect();
             // The modules loaded now, after the recomposition (index.ts:990).
-            let after = if mutant(19) { loaded.clone() } else { recomposer.loaded_modules().unwrap_or_default() };
+            let after = recomposer.loaded_modules().unwrap_or_default();
             let urls = self.profile_modules(&after, roots);
             self.inner.files.lock().unwrap().observe(&urls, Some(&comparison.seen), Some(&retained), Some(compared_at));
         }
         let result = result?;
-        let restart_reason = if comparison.is_none() || (unavailable && !mutant(6)) {
+        let restart_reason = if comparison.is_none() || unavailable {
             Some("module-comparison".to_owned())
         } else {
             result.restart_reason
@@ -708,7 +707,7 @@ impl Hmr {
             .cloned()
             .unwrap_or_else(|| json!([]))
             .to_string();
-        if !mutant(2) && manifest_only && state.lock().unwrap().last_bundles == bundles {
+        if manifest_only && state.lock().unwrap().last_bundles == bundles {
             return Ok(());
         }
         let mut inputs = vec![Value::String(bundles.clone())];
@@ -741,7 +740,7 @@ impl Hmr {
         }
         {
             let mut state = state.lock().unwrap();
-            if !mutant(3) { state.last_inputs = Some(inputs); }
+            state.last_inputs = Some(inputs);
             state.last_bundles = bundles;
         }
         for diagnostic in reconciliation.warnings {
@@ -841,7 +840,7 @@ impl Hmr {
                     let configured = resolve(&this.inner.base_dir.join(&relative));
                     {
                         let registered = this.inner.config_paths.lock().unwrap();
-                        if (registered.contains(&filename) || registered.contains(&configured)) && !mutant(7) {
+                        if registered.contains(&filename) || registered.contains(&configured) {
                             continue;
                         }
                     }
@@ -981,7 +980,7 @@ async fn scan_tree(
                     .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
                     .map_or(0, |elapsed| elapsed.as_nanos() as i128);
                 #[cfg(unix)]
-                let ino = if mutant(18) { 0 } else { std::os::unix::fs::MetadataExt::ino(&metadata) };
+                let ino = std::os::unix::fs::MetadataExt::ino(&metadata);
                 #[cfg(not(unix))]
                 let ino = 0;
                 out.insert(path, (ino, metadata.len(), mtime));

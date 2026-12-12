@@ -1,1 +1,40 @@
 [grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the spine landing read-only against the original and the late asks, starting with the thread policy and the claimed changes.
+
+The late asks are thread-policy step 0 plus 46, 47, 50, 52, 53, and 51. I'll diff those against the pre-change copies and the original packages.
+
+The registry shadowing, the projection service, `root_call_id`, and the 68 host-thread assertions match the claim. Four behaviors do not match the original, and the failing SDK test is asserting the original.
+
+## BLOCKER
+
+**Mailbox drain overlaps root disposal.** `sdk_cli.rs:198-200` calls `mailbox.shutdown()`, then `dispose_all()`, then joins the loop. `shutdown` only sets the closed flag and enqueues `Shutdown` (`mailbox.rs:215-220`); it does not wait. On the `LocalSet`, `dispose_all` and `MailboxLoop::run` are concurrent, so a job accepted before shutdown can run after fibers have started unloading. `request_async` tasks are not joined at all (`mailbox.rs:299-301`). Accepted jobs are not dropped — the closed flag is held across the enqueue, so a post cannot land after `Shutdown` — but they are reordered against teardown. The order that matches the claim is drain, then dispose, then join.
+
+**A restarted loader entry overlaps its predecessor.** `LiveLoader::recompose` (`loader.rs:358`) stops a changed row with `Fiber::stop` (`loader.rs:400-419`, `fiber.rs:316-318`) and mounts the replacement before those disposers finish. `stop` unloads and returns; asynchronous disposers only join at `Root::settle`. Cordis `Fiber.restart` awaits `fiber.await()` before the reload is settled (`vendor/cordis/src/fiber.ts:790-795`), and `Entry.update` awaits that restart. The same gap applies to rows removed after the walk (`loader.rs:368-376`): `recompose` returns while their disposers are still running. `recomposeProfile` does not return until `loader.await()` (`packages/boot/app-boot/src/index.ts:414-415`).
+
+**SDK query still discovers commands globally.** `Commands::list_for` / `find_for` / `execute` do shadow the way ask 50 says (`commands.rs:196-221`, `commands.rs:271`). `session/query` does not use that view: `sdk_cli/server.rs:693` gates on `commands.list()`, which is global-only. A command registered only on the agent is sent to the model; the original `CommandRuntime.view(agent)` executes it (`packages/interaction/commands/src/index.ts:361-370`). The JavaScript bridge has the same hole: `plugins/core.rs:96` resolves the agent, then returns `commands.list()`.
+
+**Root disposal still emits `session.status: idle`.** The test `end_of_input_with_a_wait_in_flight_does_not_deadlock` is right, and it matches the original. `performShutdown` pops every listener, then disposes agents (`packages/sdk/server/src/server.ts:592-606`), so a disposal-caused idle is not notified. Ask 34 makes that early dispose a no-op: `Fiber::unload` moves every older disposer into a private chain that runs only after the async disposer settles (`fiber.rs:277-307`). `Effect::dispose` looks the disposer up on the fiber (`context.rs:269-274`) and finds nothing. `release_listeners` (`sdk_cli/server.rs:284-291` and `989-999`) therefore does not detach `agent/status`. `shutdown` then tears the agent down, `Agent::drive` publishes idle (`agent_loop.rs:874`), and the listener is still registered.
+
+## SHOULD-FIX
+
+**Working directory is lexical, and it never canonicalizes.** `resolve_directory` (`plugins/interim/session.rs:48-68`) joins and folds `.` / `..`. The original `set` / `ensure` go through `fs.resolve` and `fs.processPath`, which realpath (`packages/session/working-directory/src/index.ts:217-230`). A symlinked directory is stored as the link, so the workspace root and later relative moves diverge. `defaultDirectory` is ignored (`session.rs:230`, `_config`), and a relative deployment default is not rejected.
+
+**`set` / `ensure` skip the original hooks.** There is no `working-directory/access` waterfall, so a listener rejection cannot keep the recorded directory (`working-directory/src/index.ts:169-208`; worktree and sandbox-policy-git listen). There is no `system-prompt/assemble` listener, so a vanished directory is not recovered at prompt assembly and a later transform can drop `working-directory:current` (`working-directory/src/index.ts:128-141`, `session.rs:241-254`). Notices and the per-session lock match: the text uses JSON string quoting, `ensure` appends `workspace-root/change` when nothing is recorded, and the second `set` resolves only after it takes the lane.
+
+**Required and new loader failures do not reject the recomposition.** Inactive required ids become `warnings` and the new tree is kept (`loader.rs:380-396`). `recomposeProfile` throws for a required id or a new failure, and its warnings are the unchanged pre-existing inactive diagnostics (`app-boot/src/index.ts:416-427`). A config-only change always remounts; cordis keeps an active fiber when only volatile values changed. That in-place update is ask 56, not this claim.
+
+## NIT
+
+An already-aborted `set` fails with `"working-directory: operation aborted"` instead of the signal's reason (`session.rs:212-214`). The original rejects with `signal.reason` (`working-directory/src/index.ts:134-137`).
+
+## Assertions
+
+None of the host-thread assertions sits on a path the shipped CLI or desktop reaches from another thread. The desktop enters the policy on `dsh-host` and touches host state only from mailbox jobs (`desktop/src/host_thread.rs:141-146`). The CLI enters on the `current_thread` runtime (`sdk_cli.rs:147`). The stdin reader and the SQLite `spawn_blocking` pool do not call these entry points. `Root::spawn_cleanup` uses `Handle::spawn` (`context.rs:162`), which stays on that same thread under the current-thread runtime.
+
+## Failing test
+
+`end_of_input_with_a_wait_in_flight_does_not_deadlock` should keep failing until listener removal actually happens before agent teardown. Expecting no idle frame is the original behavior, not an over-tight test. The `release_listeners` patch does not implement that order while ask 34 has already detached those disposers.
+
+integrate after blockers
+EXIT 0

@@ -1,1 +1,0 @@
-/Volumes/Backup/dsh-rust-port cargo check --offline --manifest-path runtime/Cargo.toml --lib --tests

@@ -271,6 +271,7 @@ impl Agent {
     /// nested call (an observer appended) only queues: the outer delivery
     /// loop reaches the new rows after the ones already queued.
     pub fn pump(&self) {
+        crate::debug_assert_host_thread!();
         self.sync();
         {
             let mut observed = self.observed.lock().unwrap();
@@ -300,6 +301,7 @@ impl Agent {
     }
 
     fn deliver(&self, agent: &AgentRef, (notice, snapshot): (Notice, Arc<Snapshot>)) {
+        crate::debug_assert_host_thread!();
         match notice {
             Notice::Event(event) => {
                 self.observed.lock().unwrap().publishing = Some(std::thread::current().id());
@@ -452,6 +454,7 @@ impl Agent {
     /// `agent/assistant-stream`: one live attempt frame; `body` is the frame
     /// without its `revision`, which is allocated here.
     fn emit_frame(&self, mut body: Map<String, Value>) {
+        crate::debug_assert_host_thread!();
         use std::sync::atomic::Ordering;
         let revision = self.stream_revision.fetch_add(1, Ordering::SeqCst) + 1;
         body.insert("revision".into(), revision.into());
@@ -533,6 +536,7 @@ impl Agent {
     }
 
     fn set_status(&self, status: AgentStatusKind) {
+        crate::debug_assert_host_thread!();
         let agent = self.handle();
         for listener in self.listeners::<AgentStatus>() {
             contained(&self.ctx, AgentStatus::NAME, || {
@@ -553,6 +557,7 @@ impl Agent {
     /// while the current activity is already aborted cannot join it, so it
     /// starts the next turn.
     fn send(&self, message: Value, target: InboxTarget, wakeup: bool) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         self.refuse_reentry()?;
         let message = inbox_message(&message)?;
         let target = {
@@ -585,6 +590,7 @@ impl Agent {
     /// wake, so its driver restarts once it ends with input pending. The
     /// shutdown check and arming happen under the activity lock.
     pub fn wake(&self) {
+        crate::debug_assert_host_thread!();
         {
             let mut activity = self.running.lock().unwrap();
             if *self.shutdown.borrow() {
@@ -640,6 +646,7 @@ impl Agent {
     /// `keep_inbox`, queued input is discarded too, from the same activity
     /// the cancellation reaches. Idle agents only lose their queue.
     pub fn cancel(&self, cause: CancelCause, keep_inbox: bool) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         if !keep_inbox {
             self.refuse_reentry()?;
         }
@@ -675,6 +682,7 @@ impl Agent {
     /// Resolve once the loop is idle, following any activity that replaced
     /// the one that ended.
     pub async fn when_idle(&self) {
+        crate::debug_assert_host_thread!();
         let mut idle = self.idle.subscribe();
         loop {
             if idle.wait_for(|idle| *idle).await.is_err() {
@@ -762,6 +770,9 @@ impl Agent {
         self.drain().await;
         self.scope.fiber().stop_and_settle(&self.scope).await;
         self.drain().await;
+        // Pinned index.ts:530 closes the writer before `agent/disposed`; the
+        // port's dispose also unbinds the Session (close and unbind are one
+        // step in LiveSqliteSessions), so listeners no longer find it bound.
         if let Err(error) = agents.persistence.dispose(&self.session).await {
             failures.push(error);
         }
@@ -1583,6 +1594,7 @@ impl AgentHandle for Agent {
         source_event_seqs: Option<Vec<u64>>,
         surface_append: bool,
     ) -> Result<u64, String> {
+        crate::debug_assert_host_thread!();
         self.refuse_reentry()?;
         let input = SessionEventInput {
             event_type: kind.into(),
@@ -1600,6 +1612,7 @@ impl AgentHandle for Agent {
         Ok(seq)
     }
     fn messages(&self) -> Result<Vec<Value>, String> {
+        crate::debug_assert_host_thread!();
         let history = self.session.request_history(ToolUpdateMode::InHistory)?;
         history
             .messages()
@@ -1611,6 +1624,7 @@ impl AgentHandle for Agent {
             .collect()
     }
     fn inject(&self, message: Value) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         self.send(message, InboxTarget::NextStep, false)
     }
     fn event_at(&self, seq: u64) -> Option<Arc<Value>> {
@@ -1904,6 +1918,7 @@ impl Drop for Admission<'_> {
 
 impl Agents {
     pub fn get(&self, id: &str) -> Option<Arc<Agent>> {
+        crate::debug_assert_host_thread!();
         self.agents
             .lock()
             .unwrap()
@@ -1923,6 +1938,7 @@ impl Agents {
 
     /// The live agents in registration order.
     pub fn list(&self) -> Vec<AgentRef> {
+        crate::debug_assert_host_thread!();
         self.agents
             .lock()
             .unwrap()
@@ -1967,6 +1983,7 @@ impl Agents {
         options: AgentOptions,
         source: SessionStartSource,
     ) -> Result<Arc<Agent>, String> {
+        crate::debug_assert_host_thread!();
         let mut header_json = serde_json::to_value(header).unwrap_or(Value::Null);
         if let Value::Object(map) = &mut header_json {
             let mut ordered = Map::new();
@@ -2030,6 +2047,7 @@ impl Agents {
         restore_claims: bool,
         setup: Option<AgentSetup>,
     ) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         /// Clears `publication` however publication ends; a publication
         /// abandoned midway (its create/resume future dropped) also tears
         /// the registered agent down, as no caller will own it.
@@ -2164,6 +2182,8 @@ impl Agents {
         owner: Option<&Context>,
         options: CreateAgentOptions,
     ) -> Result<Arc<Agent>, String> {
+        crate::debug_assert_host_thread!();
+        crate::debug_assert_host_thread!();
         let _admission = self.admit()?;
         let id = options.session_id.clone();
         if self.claimed(&id) {
@@ -2372,6 +2392,7 @@ impl Agents {
     /// Dispose exactly this agent; every owner awaits the same teardown,
     /// and a replacement registered under the same id is left alone.
     pub async fn dispose_agent(&self, agent: &Arc<Agent>) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         if !Weak::ptr_eq(&agent.owner, &self.me) {
             return Err(format!(
                 "agent \"{}\" belongs to another agents service",
@@ -2383,6 +2404,7 @@ impl Agents {
 
     /// Dispose every agent: abort owned work, wait for each loop, close writers.
     pub async fn dispose_all(&self) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         let started = self.start_teardowns();
         let mut errors = Vec::new();
         for teardown in started {
@@ -3545,6 +3567,90 @@ mod tests {
             host.agents().dispose_agent(&b).await.unwrap();
         }
 
+        /// Ask 46: the working-directory service follows a move: `set`
+        /// records `workspace-root/change`, `get` reads it, a notice is queued
+        /// for the next step; a missing directory is refused.
+        #[tokio::test]
+        async fn working_directory_follows_a_move() {
+            use crate::plugin_host::registries::working_directory::WorkingDirectoryRead;
+            let host = host();
+            let sub = host._dir.path().join("sub");
+            std::fs::create_dir(&sub).unwrap();
+            let agent = host.create("wd").await.unwrap();
+            let handle = agent.clone() as AgentRef;
+            let service = crate::plugins::interim::WorkingDirectory;
+            let moved = service.set(&handle, "sub", None).await.unwrap();
+            assert_eq!(moved, sub.to_string_lossy());
+            assert_eq!(WorkingDirectoryRead::get(&service, &*agent), moved);
+            let events = AgentHandle::snapshot_events(&*agent, 0, None);
+            assert!(events.iter().any(
+                |e| e["type"] == "workspace-root/change" && e["data"]["cwd"] == moved.as_str()
+            ));
+            assert!(
+                agent.session().inbox().unwrap().has_pending(),
+                "no change notice was queued"
+            );
+            let missing = service.set(&handle, "nowhere", None).await.unwrap_err();
+            assert_eq!(
+                missing,
+                "working-directory: directory does not exist: \"nowhere\""
+            );
+            host.agents().dispose_agent(&agent).await.unwrap();
+        }
+
+        /// Ask 50: a command registered through an agent's context is listed
+        /// and resolved for that agent only, shadowing a global one.
+        #[tokio::test]
+        async fn agent_scoped_commands_shadow_global_ones() {
+            use crate::plugin_host::registries::commands::*;
+            let host = host();
+            host.ctx
+                .plugin(
+                    package("@deepseek-ai/dsh-commands"),
+                    json!({}),
+                    Scope::default(),
+                )
+                .unwrap();
+            let commands = host.ctx.get::<Commands>("commands").unwrap();
+            let definition = |description: &str| CommandDefinition {
+                definition_id: None,
+                name: "probe".into(),
+                description: description.into(),
+                accepts_attachments: false,
+                record_input: true,
+                handler: Arc::new(|_| {
+                    Box::pin(async {
+                        Ok(CommandResult::Success {
+                            text: None,
+                            source_event_seq: None,
+                        })
+                    })
+                }),
+            };
+            let a = host.create("ca").await.unwrap();
+            let b = host.create("cb").await.unwrap();
+            commands.register(&host.ctx, definition("global")).unwrap();
+            commands
+                .register(&a.context(), definition("scoped"))
+                .unwrap();
+            let seen = |agent: &Arc<Agent>| -> Vec<Value> {
+                commands
+                    .list_for(&(agent.clone() as AgentRef))
+                    .iter()
+                    .map(|d| d["description"].clone())
+                    .collect()
+            };
+            assert_eq!(seen(&a), [json!("scoped")]);
+            assert_eq!(seen(&b), [json!("global")]);
+            assert_eq!(commands.list().len(), 1);
+            assert_eq!(
+                commands.find_for("probe", Some("ca")).unwrap().description,
+                "scoped"
+            );
+            host.agents().dispose_agent(&a).await.unwrap();
+            host.agents().dispose_agent(&b).await.unwrap();
+        }
+
         /// spine3 blocker 3: a service disposes only its own agents.
         #[tokio::test]
         async fn disposal_refuses_another_services_agent() {
@@ -3785,53 +3891,53 @@ mod tests {
         }
 
         /// Blocker 5: a notice keeps the observers selected when its row was
-        /// read; a cross-thread append during delivery is not lost when the
-        /// observer is removed meanwhile. Blocker 7 (ask 43): a same-thread
-        /// inbox mutation from an observer is refused.
+        /// read: an observer removed by an earlier observer of the same
+        /// notice still hears it, and not later ones. Blocker 7 (ask 43): a
+        /// same-thread inbox mutation from an observer is refused. (Single
+        /// runtime thread, thread policy: no cross-thread append.)
         #[tokio::test]
         async fn notices_survive_listener_removal_mid_delivery() {
             let host = host();
             let agent = host.create("t5").await.unwrap();
-            let seen = Arc::new(Mutex::new(Vec::<u64>::new()));
+            let heard = Arc::new(Mutex::new(Vec::<u64>::new()));
             let reentry = Arc::new(Mutex::new(Vec::<bool>::new()));
-            let (entered_tx, entered_rx) = std::sync::mpsc::channel::<()>();
-            let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
-            let release_rx = Mutex::new(release_rx);
-            let entered_tx = Mutex::new(entered_tx);
-            let effect = host
-                .ctx
+            let removal: Arc<Mutex<Option<crate::plugin_host::Effect>>> = Arc::default();
+            host.ctx
                 .on::<SessionEvent>(Arc::new({
-                    let (seen, reentry) = (seen.clone(), reentry.clone());
+                    let (reentry, removal) = (reentry.clone(), removal.clone());
                     move |agent: &AgentRef, event: &Value| {
                         if event["type"] != "agent/inbox/spliced" {
                             return;
                         }
-                        let first = {
-                            let mut seen = seen.lock().unwrap();
-                            seen.push(event["seq"].as_u64().unwrap());
-                            seen.len() == 1
-                        };
-                        if first {
+                        if let Some(effect) = removal.lock().unwrap().take() {
                             reentry
                                 .lock()
                                 .unwrap()
                                 .push(agent.inject(reminder("nested")).is_err());
-                            entered_tx.lock().unwrap().send(()).unwrap();
-                            release_rx.lock().unwrap().recv().unwrap();
+                            effect.dispose();
                         }
                     }
                 }))
                 .unwrap();
-            let delivering = std::thread::spawn({
-                let agent = agent.clone();
-                move || AgentHandle::inject(&*agent, reminder("first")).unwrap()
-            });
-            entered_rx.recv().unwrap();
+            let later = host
+                .ctx
+                .on::<SessionEvent>(Arc::new({
+                    let heard = heard.clone();
+                    move |_: &AgentRef, event: &Value| {
+                        if event["type"] == "agent/inbox/spliced" {
+                            heard.lock().unwrap().push(event["seq"].as_u64().unwrap());
+                        }
+                    }
+                }))
+                .unwrap();
+            *removal.lock().unwrap() = Some(later);
+            AgentHandle::inject(&*agent, reminder("first")).unwrap();
             AgentHandle::inject(&*agent, reminder("second")).unwrap();
-            effect.dispose();
-            release_tx.send(()).unwrap();
-            delivering.join().unwrap();
-            assert_eq!(seen.lock().unwrap().len(), 2, "the queued notice was lost");
+            assert_eq!(
+                heard.lock().unwrap().len(),
+                1,
+                "the removed observer lost its selected notice or heard a later one"
+            );
             assert_eq!(*reentry.lock().unwrap(), vec![true]);
             host.agents().dispose_agent(&agent).await.unwrap();
         }

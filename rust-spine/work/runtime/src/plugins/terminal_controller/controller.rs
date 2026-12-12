@@ -215,6 +215,7 @@ impl ShellProvider for Provider {
 }
 
 /// The agent's handle of a committed terminal (`AgentTerminalHandle`).
+#[derive(Clone)]
 pub struct AgentTerminal {
     terminal: Arc<BrowserTerminal>,
     controller: Arc<TerminalController>,

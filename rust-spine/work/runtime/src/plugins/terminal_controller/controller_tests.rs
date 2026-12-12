@@ -38,6 +38,8 @@ struct Fake {
     fail_terminate: AtomicBool,
     terminated: AtomicUsize,
     signals: Mutex<Vec<&'static str>>,
+    write_gate: Mutex<Option<watch::Receiver<bool>>>,
+    completed: Arc<Mutex<Vec<String>>>,
 }
 
 impl Fake {
@@ -53,6 +55,8 @@ impl Fake {
             fail_terminate: AtomicBool::new(false),
             terminated: AtomicUsize::new(0),
             signals: Mutex::default(),
+            write_gate: Mutex::default(),
+            completed: Arc::default(),
         })
     }
 
@@ -84,14 +88,19 @@ impl TerminalHandle for Fake {
     fn write(&self, data: String) -> BoxFuture<'static, Result<(), String>> {
         let exited = self.outcome.borrow().is_some();
         if !exited {
-            self.writes.lock().unwrap().push(data);
+            self.writes.lock().unwrap().push(data.clone());
         }
+        let gate = self.write_gate.lock().unwrap().clone();
+        let completed = self.completed.clone();
         Box::pin(async move {
             if exited {
-                Err("terminal process has exited".into())
-            } else {
-                Ok(())
+                return Err("terminal process has exited".into());
             }
+            if let Some(mut gate) = gate {
+                let _ = gate.wait_for(|open| *open).await;
+            }
+            completed.lock().unwrap().push(data);
+            Ok(())
         })
     }
     fn resize(&self, cols: u16, rows: u16) -> BoxFuture<'static, Result<(), String>> {
@@ -475,6 +484,8 @@ fn remote_routes_create_list_watch_rename_and_close() {
         assert_eq!((invalid.code.as_str(), invalid.message.as_str()), ("gateway/internal", "Invalid terminal identity"));
         let too_wide = routes.request("terminal/create", &json!({"agentId": "s1", "request": {"id": "w", "cols": 501, "rows": 24}}), never()).await.unwrap_err();
         assert_eq!(too_wide.message, "Terminal dimensions exceed the configured limits");
+        let loose = routes.request("terminal/create", &json!({"agentId": "s1", "request": {"id": "l", "cols": 80, "rows": 24, "extra": 1}}), never()).await.unwrap_err();
+        assert_eq!((loose.code.as_str(), loose.message.as_str()), ("gateway/input-invalid", "wire field \"request\" failed boundary validation"));
         let unlisted = routes.request("terminal/create", &json!({"agentId": "s1", "request": {"id": "u", "cols": 80, "rows": 24, "shellPath": "/bin/fish"}}), never()).await.unwrap_err();
         assert_eq!(unlisted.message, "Selected shell is not available in this execution environment");
 
@@ -664,3 +675,27 @@ fn a_real_shell_runs_through_the_remote_routes() {
     });
 }
 
+
+/// Detaching while an input write is in flight lets that write finish (the original awaits the input pump).
+#[test]
+fn detaching_completes_the_input_command_in_flight() {
+    run(async {
+        let fake = Fake::new(45);
+        let (open, gate) = watch::channel(false);
+        *fake.write_gate.lock().unwrap() = Some(gate);
+        let terminal = BrowserTerminal::new(fake.clone(), info("t5"), 100.0, 1_000_000.0, None);
+        let (input, uplink) = mpsc::channel(8);
+        let mut attachment = terminal.attach(uplink, limits(), never(), None).await.unwrap();
+        frame(&mut attachment).await;
+        input.send(TerminalInput::Write { sequence: 1.0, data: "make\r".into(), typed: None }).await.unwrap();
+        while fake.writes.lock().unwrap().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        drop(attachment);
+        open.send_replace(true);
+        terminal.drain().await;
+        assert_eq!(fake.completed.lock().unwrap().as_slice(), ["make\r"]);
+        fake.exit(0);
+        terminal.close().await.unwrap();
+    });
+}

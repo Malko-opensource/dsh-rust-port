@@ -25,13 +25,121 @@ fn events(agent: &Agent) -> Vec<Value> {
         .collect()
 }
 
-/// `workingDirectory`: the Session's opening directory (no changes yet).
+/// `workingDirectory` (pinned session/working-directory): the agent's
+/// directory is the latest `workspace-root/change`, else the header
+/// directory, else the process directory. `set` and `ensure` run one at a
+/// time per Session; a change appends `workspace-root/change` and queues a
+/// notice for the next step, so policy reading `get` follows moves (ask 46).
 pub struct WorkingDirectory;
 
+/// Per-Session serialization of `ensure`/`set` (`pending`).
+fn session_lane(id: &str) -> Arc<tokio::sync::Mutex<()>> {
+    static LANES: std::sync::OnceLock<
+        std::sync::Mutex<
+            std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>,
+        >,
+    > = std::sync::OnceLock::new();
+    let mut lanes = LANES.get_or_init(Default::default).lock().unwrap();
+    lanes.retain(|_, lane| lane.strong_count() > 0);
+    if let Some(lane) = lanes.get(id).and_then(std::sync::Weak::upgrade) {
+        return lane;
+    }
+    let lane = Arc::new(tokio::sync::Mutex::new(()));
+    lanes.insert(id.to_owned(), Arc::downgrade(&lane));
+    lane
+}
+
+/// `fs.resolve(path, { cwd })` + `processPath`: absolute as is, relative
+/// against `cwd`, `.`/`..` folded lexically.
+fn resolve_directory(path: &str, cwd: &str) -> String {
+    use std::path::{Component, Path, PathBuf};
+    let joined = if Path::new(path).is_absolute() {
+        PathBuf::from(path)
+    } else {
+        Path::new(cwd).join(path)
+    };
+    let mut out = PathBuf::new();
+    for component in joined.components() {
+        match component {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::CurDir => {}
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out.to_string_lossy().into_owned()
+}
+
+async fn is_directory(path: &str) -> bool {
+    tokio::fs::metadata(path)
+        .await
+        .map(|info| info.is_dir())
+        .unwrap_or(false)
+}
+
 impl WorkingDirectory {
-    /// The header directory; `AgentHandle::cwd` routes through this service.
+    /// The recorded directory (`stateOf`): the latest change, else the
+    /// header directory.
+    fn recorded(agent: &dyn AgentHandle) -> Option<String> {
+        let changed = agent
+            .snapshot_events(0, None)
+            .iter()
+            .rev()
+            .find(|event| event["type"] == "workspace-root/change")
+            .and_then(|event| event["data"]["cwd"].as_str().map(str::to_owned));
+        changed.or_else(|| agent.header()["cwd"].as_str().map(str::to_owned))
+    }
+
+    fn default_directory() -> String {
+        std::env::current_dir()
+            .map(|dir| dir.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+
+    /// `get(session)`: the recorded directory, else the default.
     pub fn get(&self, agent: &dyn AgentHandle) -> String {
-        agent.header()["cwd"].as_str().unwrap_or_default().to_owned()
+        Self::recorded(agent).unwrap_or_else(Self::default_directory)
+    }
+
+    /// `commit`: record a different directory and queue its notice.
+    fn commit(&self, agent: &AgentRef, directory: &str, recovered: bool) -> Result<(), String> {
+        let previous = self.get(agent.as_ref());
+        if previous == directory {
+            return Ok(());
+        }
+        agent.append(
+            "workspace-root/change",
+            json!({ "cwd": directory }),
+            None,
+            false,
+        )?;
+        let text = if recovered {
+            format!(
+                "The working directory {} is unavailable. The working directory is now {}.",
+                Value::String(previous),
+                Value::String(directory.to_owned())
+            )
+        } else {
+            format!(
+                "The working directory changed from {} to {}.",
+                Value::String(previous),
+                Value::String(directory.to_owned())
+            )
+        };
+        let notice = json!({
+            "role": "user",
+            "id": uuid::Uuid::new_v4().to_string(),
+            "content": [{"type": "text", "text": text}],
+            "source": {"kind": "working-directory"},
+        });
+        if let Err(error) = agent.inject(notice) {
+            agent.context().warn(format!(
+                "working-directory: committed {}, but could not queue its notice: {error}",
+                Value::String(directory.to_owned())
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -42,18 +150,70 @@ impl WorkingDirectoryRead for WorkingDirectory {
     fn ensure<'a>(
         &'a self,
         agent: &'a AgentRef,
-        _signal: Option<Signal>,
+        signal: Option<Signal>,
     ) -> BoxFuture<'a, Result<String, String>> {
-        Box::pin(async move { Ok(WorkingDirectory::get(self, agent.as_ref())) })
+        Box::pin(async move {
+            let lane = session_lane(&agent.id());
+            let _turn = lane.lock().await;
+            let aborted = || signal.as_ref().is_some_and(|signal| *signal.borrow());
+            let current = self.get(agent.as_ref());
+            if is_directory(&current).await {
+                if aborted() {
+                    return Err("working-directory: operation aborted".to_owned());
+                }
+                if Self::recorded(agent.as_ref()).is_none() {
+                    agent.append(
+                        "workspace-root/change",
+                        json!({ "cwd": current }),
+                        None,
+                        false,
+                    )?;
+                }
+                return Ok(current);
+            }
+            let original = agent.header()["cwd"]
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(Self::default_directory);
+            let restored = resolve_directory(&original, &original);
+            if !is_directory(&restored).await {
+                return Err(format!(
+                    "working-directory: directory does not exist: {}; the current working directory {} is also unavailable",
+                    Value::String(original),
+                    Value::String(current)
+                ));
+            }
+            if aborted() {
+                return Err("working-directory: operation aborted".to_owned());
+            }
+            self.commit(agent, &restored, true)?;
+            Ok(restored)
+        })
     }
     fn set<'a>(
         &'a self,
-        _agent: &'a AgentRef,
-        _path: &'a str,
-        _signal: Option<Signal>,
+        agent: &'a AgentRef,
+        path: &'a str,
+        signal: Option<Signal>,
     ) -> BoxFuture<'a, Result<String, String>> {
         Box::pin(async move {
-            Err("session/working-directory/set is not available in the Rust runtime yet".to_owned())
+            let lane = session_lane(&agent.id());
+            let _turn = lane.lock().await;
+            if path.is_empty() {
+                return Err("working-directory: path must not be empty".to_owned());
+            }
+            let directory = resolve_directory(path, &self.get(agent.as_ref()));
+            if !is_directory(&directory).await {
+                return Err(format!(
+                    "working-directory: directory does not exist: {}",
+                    Value::String(path.to_owned())
+                ));
+            }
+            if signal.as_ref().is_some_and(|signal| *signal.borrow()) {
+                return Err("working-directory: operation aborted".to_owned());
+            }
+            self.commit(agent, &directory, false)?;
+            Ok(directory)
         })
     }
 }

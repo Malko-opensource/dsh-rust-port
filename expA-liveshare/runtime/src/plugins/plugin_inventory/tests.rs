@@ -40,7 +40,7 @@ fn lists_non_group_entries_with_phase_and_diagnostic() {
     )
     .unwrap();
     assert_eq!(
-        read_plugin_inventory(&ctx),
+        read_entries(&ctx),
         json!({"entries": [
             {"entryId": "include:a", "moduleName": "pkg-a", "enabled": true, "fiberPhase": "active"},
             {"entryId": "include:b", "moduleName": "pkg-b", "enabled": false, "fiberPhase": null},
@@ -48,10 +48,45 @@ fn lists_non_group_entries_with_phase_and_diagnostic() {
         ]})
     );
     ctx.provide("pluginManager", Arc::new(()), None).unwrap();
-    assert_eq!(read_plugin_inventory(&ctx)["managementAvailable"], true);
+    assert_eq!(read_entries(&ctx)["managementAvailable"], true);
 }
 
 #[test]
 fn lists_nothing_without_an_entry_source() {
-    assert_eq!(read_plugin_inventory(&root()), json!({"entries": []}));
+    assert_eq!(read_entries(&root()), json!({"entries": []}));
+}
+
+struct Presets;
+impl CompositionInventory for Presets {
+    fn composition_inventory(&self) -> crate::plugin_host::BoxFuture<'static, Result<Vec<Value>, String>> {
+        Box::pin(async {
+            Ok(vec![
+                json!({"id": "local", "isDefault": true, "rows": [
+                    {"entryId": "feature", "moduleName": "local-plugin/feature", "enabled": false},
+                    {"entryId": null, "moduleName": "local-plugin/private", "enabled": "conditional", "condition": "x", "fiberState": 2},
+                    {"entryId": "gone", "moduleName": "m", "enabled": true, "fiberState": 4},
+                ]}),
+                json!({"id": "broken", "isDefault": false, "broken": "no", "rows": []}),
+            ])
+        })
+    }
+}
+
+#[tokio::test]
+async fn carries_each_preset_composition_with_its_fiber_phases() {
+    let ctx = root();
+    assert_eq!(read_plugin_inventory(&ctx).await.unwrap(), json!({"entries": []}));
+    ctx.provide("agentPresets", Arc::new(AgentPresetsInventory(Arc::new(Presets))), None).unwrap();
+    ctx.provide("pluginManager", Arc::new(()), None).unwrap();
+    assert_eq!(
+        read_plugin_inventory(&ctx).await.unwrap(),
+        json!({"entries": [], "agentPresets": [
+            {"id": "local", "isDefault": true, "rows": [
+                {"entryId": "feature", "moduleName": "local-plugin/feature", "enabled": false, "fiberPhase": null},
+                {"entryId": null, "moduleName": "local-plugin/private", "enabled": "conditional", "condition": "x", "fiberPhase": "active"},
+                {"entryId": "gone", "moduleName": "m", "enabled": true, "fiberPhase": null},
+            ]},
+            {"id": "broken", "isDefault": false, "broken": "no", "rows": []},
+        ], "managementAvailable": true})
+    );
 }

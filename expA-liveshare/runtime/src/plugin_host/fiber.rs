@@ -314,12 +314,14 @@ impl Fiber {
     /// Unload this fiber now and remove it (ending a scope early, such as
     /// one agent's); its asynchronous disposers join at [`Root::settle`].
     pub fn stop(self: &Arc<Self>, ctx: &Context) {
+        crate::debug_assert_host_thread!();
         self.dispose(&ctx.root);
     }
 
     /// [`Fiber::stop`], then wait for the asynchronous disposers of this
     /// fiber and its descendants (awaited scope cleanup).
     pub async fn stop_and_settle(self: &Arc<Self>, ctx: &Context) {
+        crate::debug_assert_host_thread!();
         self.dispose(&ctx.root);
         ctx.root.settle_scope(self.id).await;
     }
@@ -368,6 +370,7 @@ async fn settle_async(label: &str, dispose: Box<dyn FnOnce() -> BoxFuture<'stati
 }
 
 pub(super) fn run_disposer(root: &Arc<Root>, owner: &Fiber, dispose: Disposer) {
+    crate::debug_assert_host_thread!();
     let outcome = catch_unwind(AssertUnwindSafe(|| match dispose {
         Disposer::Sync(dispose) => dispose(),
         Disposer::Async(dispose) => root.spawn_cleanup(owner.ancestry(), dispose()),

@@ -616,8 +616,12 @@ impl Agent {
         }
         self.set_status(AgentStatusKind::Running);
         let agent = self.me.upgrade().expect("live agent");
-        // The driver keeps the waker's invocation (`withInitiator`).
-        crate::plugin_host::Invocation::spawn(async move { agent.drive().await });
+        // The driver keeps the waker's invocation and runs as its own
+        // agent (`agents.withInitiator(this, kick)`, agent.ts:252).
+        crate::plugin_host::Invocation::spawn(async move {
+            let id = agent.id.clone();
+            crate::plugin_host::Initiator::with(&id, agent.drive()).await
+        });
     }
 
     /// A fresh cancel signal for the next run (call under the activity lock).
@@ -3096,7 +3100,7 @@ mod tests {
                 Box::pin(async move {
                     crate::plugin_host::registries::tools::ToolOutcome::success(
                         vec![json!({"type": "text", "text": "raw"})],
-                        json!({"echo": call.arguments}),
+                        json!({"echo": call.arguments, "initiator": crate::plugin_host::Initiator::current()}),
                     )
                 })
             }
@@ -3246,7 +3250,11 @@ mod tests {
                     json!({"type": "text", "text": "final"})
                 ]
             );
-            assert_eq!(results[0].2, Some(json!({"echo": {"x": 1}})));
+            // Ask 13: the tool ran under the driver's initiator.
+            assert_eq!(
+                results[0].2,
+                Some(json!({"echo": {"x": 1}, "initiator": "p1"}))
+            );
             assert_eq!(
                 results[1].1[0],
                 json!({"type": "text", "text": "Error: not allowed"})

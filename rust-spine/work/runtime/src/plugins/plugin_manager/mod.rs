@@ -7,6 +7,7 @@
 //! (the model reads `JSON.stringify` of them through the tool).
 pub mod args;
 pub mod build_approval;
+pub mod bundle_detail;
 pub mod catalog;
 pub mod events;
 pub mod failure;
@@ -17,6 +18,7 @@ pub mod install_failure;
 pub mod install_spec;
 pub mod operations;
 pub mod patch;
+pub mod plugin_reference;
 pub mod process;
 pub mod profile;
 pub mod registry;
@@ -51,17 +53,47 @@ impl Plugin for ManagerPlugin {
     }
     fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
         let config = service::Config::from_value(&config)?;
-        let profile = profile_facts(ctx)?;
-        let manager = service::PluginManager::new(ctx, profile, config)?;
+        let (profile, package_manager) = profile_facts(ctx)?;
+        let manager = match package_manager {
+            Some(package_manager) => service::PluginManager::with_package_manager(ctx, profile, config, package_manager)?,
+            None => service::PluginManager::new(ctx, profile, config)?,
+        };
         remote::provide(ctx, manager.clone())?;
+        plugin_reference::install(ctx, Arc::new(reference_reader(ctx, &manager)))?;
         let disposing = manager.clone();
         ctx.effect_async(move || Box::pin(async move { disposing.dispose().await }))?;
         Ok(())
     }
 }
 
-/// The profile facts from the `profileContext` projection (name, home, cwd).
-fn profile_facts(ctx: &Context) -> Result<profile::ProfileFacts, String> {
+/// The reads `installPluginReference` makes through the manager.
+fn reference_reader(ctx: &Context, manager: &Arc<service::PluginManager>) -> plugin_reference::Reader {
+    let listing = Arc::downgrade(manager);
+    let inventory = ctx.clone();
+    let dir = manager.profile.dir.clone();
+    plugin_reference::Reader {
+        list_bundles: Box::new(move |names| {
+            let manager = listing.upgrade();
+            Box::pin(async move {
+                let manager = manager.ok_or("the plugin manager is disposed")?;
+                let only: std::collections::HashSet<String> = names.into_iter().collect();
+                manager.listing(Some(&only)).map_err(|e| e.message())
+            })
+        }),
+        read_inventory: Box::new(move || {
+            let ctx = inventory.clone();
+            Box::pin(async move { crate::plugins::plugin_inventory::read_plugin_inventory(&ctx).await })
+        }),
+        bundle_dir: Box::new(move |name| profile::resolve_bundle_dir(name, &dir).map(|d| d.path())),
+        profile_dir: manager.profile.dir.clone(),
+        patch_path: manager.profile.patch_path.clone(),
+    }
+}
+
+/// The profile facts from the `profileContext` projection: name, home and
+/// cwd, and, when the launcher projects them, `dir`, `startedBundles`,
+/// `overlayPaths`, `telemetryDisabledEnv` and `packageManager`.
+fn profile_facts(ctx: &Context) -> Result<(profile::ProfileFacts, Option<operations::PackageManager>), String> {
     let projected = ctx.bridge("profileContext").and_then(|bridge| bridge.project()).ok_or("the profileContext service is unavailable")?;
     let name = projected["name"].as_str().ok_or("profileContext has no name")?.to_owned();
     let home = std::path::PathBuf::from(projected["home"].as_str().ok_or("profileContext has no home")?);
@@ -70,7 +102,25 @@ fn profile_facts(ctx: &Context) -> Result<profile::ProfileFacts, String> {
         Some(dir) => std::path::PathBuf::from(dir),
         None => crate::plugin_cli::profile_dir(&home, &name)?,
     };
-    Ok(profile::ProfileFacts::at(&name, dir, home, cwd))
+    let strings = |key: &str| projected.get(key).and_then(Value::as_array).map(|items| items.iter().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>());
+    let mut facts = profile::ProfileFacts::at(&name, dir, home, cwd);
+    if let Some(started) = strings("startedBundles") {
+        facts.started_bundles = started;
+    }
+    if let Some(overlays) = strings("overlayPaths") {
+        facts.overlay_paths = overlays.into_iter().map(std::path::PathBuf::from).collect();
+    }
+    if let Some(env) = projected.get("telemetryDisabledEnv") {
+        facts.telemetry_disabled_env = env.as_str().map(str::to_owned);
+    }
+    let manager = projected.get("packageManager").and_then(|pm| {
+        Some(operations::PackageManager {
+            command: pm.get("command")?.as_str()?.to_owned(),
+            args: pm.get("args").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect()).unwrap_or_default(),
+            env: pm.get("env").and_then(Value::as_object).map(|e| e.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect()).unwrap_or_default(),
+        })
+    });
+    Ok((facts, manager))
 }
 
 /// The tools entry (`inject = ['tools', 'pluginManager', 'sandboxPolicy']`).

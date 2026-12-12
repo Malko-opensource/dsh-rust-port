@@ -1,1 +1,0 @@
-/Volumes/Backup/dsh-rust-port-checks/rust-spine/work cargo test --offline --manifest-path runtime/Cargo.toml --lib --message-format short -- sdk_cli::server plugins::agent_loop plugin_host:: plugins::core agent_inbox_driver publish_tests

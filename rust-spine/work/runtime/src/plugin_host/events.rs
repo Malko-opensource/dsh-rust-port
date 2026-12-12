@@ -8,10 +8,7 @@ use super::context::{Context, Effect};
 /// `""` stop it too. `serial` dispatch awaits listeners in order and stops
 /// at the first error.
 pub fn bail_stops(result: Option<&serde_json::Value>) -> bool {
-    !matches!(
-        result,
-        None | Some(serde_json::Value::Null) | Some(serde_json::Value::Bool(false))
-    )
+    !matches!(result, None | Some(serde_json::Value::Null) | Some(serde_json::Value::Bool(false)))
 }
 use std::sync::Arc;
 
@@ -70,14 +67,12 @@ impl Context {
 }
 
 /// The continuation a waterfall listener calls to run the rest of the chain.
-pub type Next<O> =
-    Box<dyn FnOnce() -> crate::plugin_host::BoxFuture<'static, Result<O, String>> + Send>;
+pub type Next<O> = Box<dyn FnOnce() -> crate::plugin_host::BoxFuture<'static, Result<O, String>> + Send>;
 
 /// A waterfall listener: it may transform the input's outcome, call `next`,
 /// or answer without it.
-pub type Waterfall<I, O> = dyn Fn(Arc<I>, Next<O>) -> crate::plugin_host::BoxFuture<'static, Result<O, String>>
-    + Send
-    + Sync;
+pub type Waterfall<I, O> =
+    dyn Fn(Arc<I>, Next<O>) -> crate::plugin_host::BoxFuture<'static, Result<O, String>> + Send + Sync;
 
 /// Run a waterfall: the first listener is outermost and `inner` is the
 /// default at the end of the chain.

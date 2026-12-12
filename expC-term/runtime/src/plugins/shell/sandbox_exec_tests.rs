@@ -631,7 +631,7 @@ async fn overlapping_background_jobs_settle_with_their_own_modes() {
 
 // ------------------------------------------------------------ classifyDenial
 
-fn run_result(exit_code: Option<i32>, stderr: &str) -> ShellRunResult {
+fn run_result(exit_code: Option<i64>, stderr: &str) -> ShellRunResult {
     ShellRunResult {
         exit_code,
         signal: None,
@@ -670,7 +670,7 @@ async fn keeps_a_launched_wrapped_child_exit_126_or_127_ordinary() {
     for code in [126, 127] {
         let s = setup(json!({}), runner_form("env"));
         let result = s.run(request(&format!("exit {code}"))).await.unwrap();
-        assert_eq!(result.exit_code, Some(code));
+        assert_eq!(result.exit_code, Some(i64::from(code)));
         assert_eq!(result.sandbox, facts(RO, false, Some("full"), false));
     }
 }
@@ -1030,7 +1030,7 @@ async fn landlock_notice_only_exits_and_insufficient_fatal_lines_stay_ordinary()
     let s = setup(json!({}), landlock(fake_launcher(dir.path(), None)));
     for code in [0, 1, 2, LAUNCHER_FAILURE_EXIT, 126, 127] {
         let result = s.run(request(&format!("exit {code}"))).await.unwrap();
-        assert_eq!(result.exit_code, Some(code));
+        assert_eq!(result.exit_code, Some(i64::from(code)));
         assert_eq!(result.stderr.text, format!("{NOTICE}\n"));
         assert_eq!(result.sandbox, facts(RO, false, Some("partial"), false), "exit {code}");
     }
@@ -1038,7 +1038,7 @@ async fn landlock_notice_only_exits_and_insufficient_fatal_lines_stay_ordinary()
         let dir = temp_dir("dsh-partial-landlock-");
         let s = setup(json!({}), landlock(fake_launcher(dir.path(), Some(code))));
         let result = s.run(request("true")).await.unwrap();
-        assert_eq!(result.exit_code, Some(code));
+        assert_eq!(result.exit_code, Some(i64::from(code)));
         assert_eq!(result.stderr.text, format!("{NOTICE}\n{FATAL}\n"));
         assert_eq!(result.sandbox, facts(RO, false, Some("partial"), false));
     }
@@ -1085,7 +1085,8 @@ fn fake_pwsh() -> (tempfile::TempDir, String) {
     use std::os::unix::fs::PermissionsExt;
     let dir = temp_dir("dsh-pwsh-sandbox-");
     let fake = dir.path().join("pwsh");
-    std::fs::write(&fake, "#!/bin/sh\nfor last; do :; done\nexec sh -c \"${last#*\\$OutputEncoding = [System.Text.Encoding]::UTF8; }\"\n").unwrap();
+    // Drops ENCODING_PREAMBLE (both statements end in `]::new($false); `).
+    std::fs::write(&fake, "#!/bin/sh\nfor last; do :; done\nexec sh -c \"${last#*\\$OutputEncoding = *]::new(\\$false); }\"\n").unwrap();
     std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
     let fake = fake.to_string_lossy().into_owned();
     (dir, fake)

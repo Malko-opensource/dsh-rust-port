@@ -234,7 +234,9 @@ impl PluginRecommendations {
     /// Wait for one profile change; an unload while waiting reports `None`.
     async fn until_stopped<T>(&self, change: impl std::future::Future<Output = T>) -> Option<T> {
         let mut stopped = self.stopped.subscribe();
+        // A change that has settled wins over a stop that is ready at the same time (`Promise.race`).
         tokio::select! {
+            biased;
             value = change => Some(value),
             _ = stopped.wait_for(|s| *s) => None,
         }
@@ -254,7 +256,7 @@ impl PluginRecommendations {
         }
     }
 
-    fn record(&self, agent: &AgentRef, card_id: &str, phase: &str, data: Map<String, Value>) -> Value {
+    fn record(&self, agent: &AgentRef, card_id: &str, phase: &str, data: Map<String, Value>) -> Result<Value, String> {
         let mut decision = Map::new();
         decision.insert("cardId".into(), json!(card_id));
         decision.insert("action".into(), json!(ACTION));
@@ -263,17 +265,15 @@ impl PluginRecommendations {
             decision.insert("data".into(), Value::Object(data));
         }
         let decision = Value::Object(decision);
-        if let Err(error) = self.cards.record(agent, decision.clone()) {
-            self.ctx.warn(error);
-        }
-        json!({"status": "settled", "decision": decision})
+        self.cards.record(agent, decision.clone())?;
+        Ok(json!({"status": "settled", "decision": decision}))
     }
 
-    async fn settle(&self, agent: &AgentRef, card_id: &str, name: &str, change: BoxFuture<'_, Result<Map<String, Value>, Failure>>) -> Value {
+    async fn settle(&self, agent: &AgentRef, card_id: &str, name: &str, change: BoxFuture<'_, Result<Map<String, Value>, Failure>>) -> Result<Value, String> {
         match self.until_stopped(change).await {
             None => {
-                self.record(agent, card_id, "unconfirmed", Map::new());
-                json!({"status": "unconfirmed", "reason": "closing"})
+                self.record(agent, card_id, "unconfirmed", Map::new())?;
+                Ok(json!({"status": "unconfirmed", "reason": "closing"}))
             }
             Some(Err(error)) => {
                 self.ctx.warn(format!("The profile change for {name} was rejected: {error}"));
@@ -302,7 +302,7 @@ impl PluginRecommendations {
     }
 
     /// `enable(agent, proposal, verb)`.
-    async fn enable(self: Arc<Self>, agent: AgentRef, proposal: Value, verb: String) -> Value {
+    async fn enable(self: Arc<Self>, agent: AgentRef, proposal: Value, verb: String) -> Result<Value, String> {
         let card_id = proposal["cardId"].as_str().unwrap_or_default().to_owned();
         let view = self.cards.view(&agent);
         let previous = own_entry(&view["decisions"], &card_id).cloned();
@@ -312,17 +312,18 @@ impl PluginRecommendations {
             .filter(|builds| !builds.is_empty() && builds.iter().all(Value::is_string))
             .map(|builds| builds.iter().filter_map(Value::as_str).map(str::to_owned).collect());
         if verb == "approve" && approved_builds.is_none() {
-            return refused("unavailable");
+            return Ok(refused("unavailable"));
         }
         if let Some(previous) = previous.as_ref().filter(|d| d["phase"] != "failed" && d["phase"] != "unconfirmed") {
-            return json!({"status": "settled", "decision": previous});
+            return Ok(json!({"status": "settled", "decision": previous}));
         }
         let bundles = match self.manager.list_bundles() {
             Ok(bundles) => bundles,
-            Err(error) => return json!({"status": "refused", "reason": error.message()}),
+            // A listing failure rejects the action, as `await listBundles()` does.
+            Err(error) => return Err(error.message()),
         };
         let name = proposal["details"]["name"].as_str().unwrap_or_default().to_owned();
-        let Some(target) = target_of(&bundles, &name) else { return refused("unavailable") };
+        let Some(target) = target_of(&bundles, &name) else { return Ok(refused("unavailable")) };
         let mut refusal = self.change_refusal(&agent);
         let has_connector = matches!(&target, Target::Install { .. } | Target::Enable { connector: Some(_), .. });
         if refusal.is_none() && has_connector {
@@ -330,7 +331,7 @@ impl PluginRecommendations {
             refusal = self.change_refusal(&agent);
         }
         if let Some(refusal) = refusal {
-            return refusal;
+            return Ok(refusal);
         }
         match target {
             Target::Enable { bundle, .. } => {
@@ -424,7 +425,7 @@ impl ActionCardKind for Kind {
         let service = self.0.clone();
         Some(Box::pin(async move { service.confirm(&agent, &proposal) }))
     }
-    fn act(&self, agent: AgentRef, proposal: Value, verb: String, _payload: Option<Value>) -> BoxFuture<'static, Value> {
+    fn act(&self, agent: AgentRef, proposal: Value, verb: String, _payload: Option<Value>) -> BoxFuture<'static, Result<Value, String>> {
         Box::pin(self.0.clone().enable(agent, proposal, verb))
     }
 }

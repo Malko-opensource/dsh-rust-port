@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_442701f16e06458ab0a0755c66226efa","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-bash-tool-gcYw3p","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_0e1083430d5c4c6f81172b6761d298db","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Run this exact command with your bash tool, then reply with its stdout only: echo dsh-sdk-proof-7391"}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_fca348ebcdc7474188f80e92856358ac","method":"shutdown","params":{}}

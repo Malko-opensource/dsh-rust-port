@@ -71,8 +71,8 @@ async fn readable(repository: &str, dir: &Path, timeout_ms: u64, signal: &Signal
             group: true,
         },
         Bounds { timeout: Some(Duration::from_millis(timeout_ms)), signal: Some(signal.clone()), kill_hard: true, ..Default::default() },
-        |_, _| {},
-        |_| {},
+        |_, _| Ok(()),
+        |_| Ok(()),
     )
     .await;
     !outcome.failed()
@@ -156,8 +156,8 @@ pub async fn check_git_connection(
     let outcome = process::run(
         Spawn { program: argv[0].clone(), args: argv[1..].to_vec(), cwd: dir.into(), env: git_env(env, false), capture: true, group: true },
         Bounds { timeout: Some(Duration::from_millis(timeout_ms)), signal: Some(signal.clone()), kill_hard: true, ..Default::default() },
-        |_, _| {},
-        |_| {},
+        |_, _| Ok(()),
+        |_| Ok(()),
     )
     .await;
     let mut log = outcome.stderr.clone();

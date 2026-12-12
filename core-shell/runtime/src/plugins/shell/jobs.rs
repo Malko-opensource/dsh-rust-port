@@ -66,19 +66,123 @@ impl SessionJobJournal for AgentJournal {
 }
 
 /// The registry scope of each host event receiver: the plugin host's analog
-/// of `scopeOf(ctx)`. A context mounted for a receiver (an agent id) files its
-/// controllers and `{ owners: 'scope' }` subscriptions into that receiver's
-/// scope, and an owner is dispatched under its agent's receiver; an unscoped
-/// context is the global layer and serves every owner. The host has no
-/// enclosing (preset) scope chain yet, so each scope has no parent.
+/// of `scopeOf(ctx)` with its enclosing chain (`scopeChainOf`). A context
+/// mounted for a receiver files its controllers and `{ owners: 'scope' }`
+/// subscriptions into that receiver's scope, and an owner is dispatched under
+/// its agent's receiver; an unscoped context is the global layer and serves
+/// every owner.
+///
+/// Enclosing scopes follow fiber ancestry (`Context::scope_chain`). The host
+/// sets receivers only on agent scopes, so a receiver that names no agent is
+/// a preset mount (the original's `createScope(owner, key)` of a preset
+/// generation): an agent created under it (`create_with(owner)` inside that
+/// mount) gets that preset's scope as its parent (`bindScopeParent`), so the
+/// preset's controllers serve it and its subscriptions observe it. Another
+/// agent is never a scope parent: the original links an agent's scope only to
+/// its preset, not to the agent that owns it.
+pub struct ReceiverScopes {
+    ctx: Option<Context>,
+    state: Mutex<ScopeState>,
+}
+
 #[derive(Default)]
-pub struct ReceiverScopes(Mutex<HashMap<String, Scope>>);
+struct ScopeState {
+    /// Receiver → its minted scope.
+    minted: HashMap<String, Minted>,
+    /// Fiber id of each preset mount seen → its receiver.
+    presets: HashMap<u64, String>,
+}
+
+struct Minted {
+    scope: Scope,
+    /// Bumped on every re-mint of this receiver, so children see a new parent.
+    generation: u64,
+    /// The agent scope fiber it was minted for, when the receiver is a live agent.
+    boundary: Option<u64>,
+    /// The enclosing preset's receiver and generation.
+    parent: Option<(String, u64)>,
+}
+
+impl Default for ReceiverScopes {
+    fn default() -> Self {
+        Self::new(None)
+    }
+}
 
 impl ReceiverScopes {
-    pub fn of(&self, receiver: Option<&str>) -> Option<Scope> {
-        let receiver = receiver?;
-        let mut scopes = self.0.lock().unwrap();
-        Some(scopes.entry(receiver.to_owned()).or_insert_with(|| Scope::new(None)).clone())
+    /// Scopes resolved against `ctx`'s `agents` service (none: every
+    /// receiver is its own root scope).
+    pub fn new(ctx: Option<Context>) -> Self {
+        Self {
+            ctx,
+            state: Mutex::default(),
+        }
+    }
+
+    pub fn of(&self, ctx: &Context) -> Option<Scope> {
+        let receiver = ctx.receiver()?.to_owned();
+        let agent = self
+            .ctx
+            .as_ref()
+            .and_then(|own| own.get::<Agents>("agents"))
+            .and_then(|agents| agents.get(&receiver));
+        // An agent's scope hangs where the agent's own scope fiber does,
+        // whichever of its contexts asks.
+        let (boundary, chain) = match &agent {
+            Some(agent) => {
+                let scope = AgentHandle::context(agent.as_ref());
+                (Some(scope.fiber().id), scope.scope_chain())
+            }
+            None => {
+                self.state.lock().unwrap().presets.insert(ctx.fiber().id, receiver.clone());
+                (None, ctx.scope_chain())
+            }
+        };
+        Some(self.mint(&receiver, boundary, &chain).0)
+    }
+
+    /// The scope of `receiver` whose own fiber chain is `chain` (nearest
+    /// first), with its generation.
+    fn mint(&self, receiver: &str, boundary: Option<u64>, chain: &[u64]) -> (Scope, u64) {
+        let enclosing = {
+            let state = self.state.lock().unwrap();
+            chain.iter().enumerate().find_map(|(index, id)| {
+                state
+                    .presets
+                    .get(id)
+                    .filter(|preset| preset.as_str() != receiver)
+                    .map(|preset| (index, preset.clone()))
+            })
+        };
+        let parent = enclosing.map(|(index, preset)| {
+            let (scope, generation) = self.mint(&preset, None, &chain[index + 1..]);
+            (scope, (preset, generation))
+        });
+        let parent_key = parent.as_ref().map(|(_, key)| key.clone());
+        let mut state = self.state.lock().unwrap();
+        let mut generation = 0;
+        if let Some(known) = state.minted.get_mut(receiver) {
+            let same_instance = match (known.boundary, boundary) {
+                (Some(known), Some(boundary)) => known == boundary,
+                _ => true,
+            };
+            if known.parent == parent_key && same_instance {
+                known.boundary = known.boundary.or(boundary);
+                return (known.scope.clone(), known.generation);
+            }
+            generation = known.generation + 1;
+        }
+        let scope = Scope::new(parent.map(|(scope, _)| scope));
+        state.minted.insert(
+            receiver.to_owned(),
+            Minted {
+                scope: scope.clone(),
+                generation,
+                boundary,
+                parent: parent_key,
+            },
+        );
+        (scope, generation)
     }
 }
 
@@ -116,7 +220,7 @@ impl JobOwners for AgentOwners {
         let journal: Arc<dyn SessionJobJournal> = Arc::new(AgentJournal(Arc::downgrade(&handle)));
         let owner = Arc::new(LiveJobOwner::new(
             session.clone(),
-            self.scopes.of(scope_ctx.receiver()),
+            self.scopes.of(&scope_ctx),
             Some(journal),
         ));
         // `ensureOwnerCleanup`: the agent's disposal awaits cancelling and
@@ -253,7 +357,8 @@ impl JobsService {
             .map(|view| json(&view))
             .map_err(|error| {
                 if error.code == "AbortError" {
-                    ToolError::plain(error.message)
+                    // `waitAborted()`: an `Error` named `AbortError`, no identity.
+                    ToolError::cancellation(error.message)
                 } else {
                     job_error(error)
                 }
@@ -270,7 +375,7 @@ impl JobsService {
     /// Serve the owners `ctx`'s scope covers until the returned controller
     /// drops (`attachController`): every owner from an unscoped context.
     pub fn attach_controller(&self, ctx: &Context) -> Controller {
-        self.registry.attach_controller(self.scopes.of(ctx.receiver()))
+        self.registry.attach_controller(self.scopes.of(ctx))
     }
 
     /// `events.subscribe({ owners: 'scope' })` from `ctx`: the events of the
@@ -280,7 +385,7 @@ impl JobsService {
         ctx: &Context,
         listener: impl Fn(&JobEvent) + Send + Sync + 'static,
     ) -> Option<Subscription> {
-        self.registry.subscribe(EventFilter::Scope(self.scopes.of(ctx.receiver())), listener)
+        self.registry.subscribe(EventFilter::Scope(self.scopes.of(ctx)), listener)
     }
 }
 
@@ -295,7 +400,7 @@ impl Plugin for JobsLocal {
     }
     fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
         let config = JobConfig::from_profile(&config)?;
-        let scopes = Arc::new(ReceiverScopes::default());
+        let scopes = Arc::new(ReceiverScopes::new(Some(ctx.clone())));
         let owners = Arc::new_cyclic(|me| AgentOwners {
             me: me.clone(),
             ctx: ctx.clone(),

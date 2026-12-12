@@ -4,10 +4,11 @@
 //! skills behind the action-card switch, the `enable_official_plugin` card
 //! kind and its `describe` Remote.
 //!
-//! Not ported: the `create_personalized_page` card kind (its Creator
-//! subagent jobs, generated-bundle validation and the `tools.guard`); a
-//! page card is refused as `unavailable` while no kind is registered.
+//! The `create_personalized_page` kind runs its Creator through the
+//! [`creation_kind::Creator`] seam; the original's `tools.guard` has no port.
 pub mod creation;
+pub mod creation_kind;
+pub mod generated_bundle;
 pub mod official;
 
 use crate::plugin_host::fiber::Plugin;

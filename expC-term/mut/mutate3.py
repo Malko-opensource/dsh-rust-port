@@ -10,6 +10,8 @@ M=[
  ('P4 truncation marker', 'experimental/terminal_panel/mod.rs', 'let marker = if page.truncated { TRUNCATED } else { "" };', 'let marker = "";'),
  ('P5 interrupt on cancel', 'experimental/terminal_panel/session.rs', '            self.interrupt();\n', ''),
 ]
+only=set(sys.argv[2:])
+if only: M=[m for m in M if m[0].split()[0] in only]
 cmd=sys.argv[1]
 if cmd=='apply':
     for name,f,a,b in M:

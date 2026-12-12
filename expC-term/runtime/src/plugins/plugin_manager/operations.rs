@@ -111,12 +111,23 @@ fn run_record_path(dir: &Path) -> PathBuf {
     dir.join(".plugin-manager").join("run.json")
 }
 
-fn record_run(dir: &Path, tree: RunTree) {
+/// `recordRun(dir, tree)`; a failed write fails the run.
+fn record_run(dir: &Path, tree: RunTree) -> Result<(), String> {
     if tree.pid.is_none() {
-        return;
+        return Ok(());
     }
     let text = format!("{}\n", serde_json::to_string(&tree).expect("run tree"));
-    let _ = crate::atomic_write::write_file_atomic(&run_record_path(dir), text.as_bytes(), 0o600, Some(0o700));
+    let path = run_record_path(dir);
+    crate::atomic_write::write_file_atomic(&path, text.as_bytes(), 0o600, Some(0o700)).map_err(|e| super::io_message(&e, "open", &path))
+}
+
+/// Removes the run record however the run ends (the original's `finally`).
+struct RecordGuard(PathBuf);
+
+impl Drop for RecordGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
 }
 
 /// `activeRecordedRun(dir)`: the diagnostic of a still-active recorded run.
@@ -257,8 +268,8 @@ pub async fn view_profile_package(
     let outcome = process::run(
         Spawn { program: manager.command.clone(), args: args.clone(), cwd: dir.into(), env: service_env(&manager.env), capture: true, group: false },
         Bounds { timeout: Some(Duration::from_millis(timeout_ms)), signal, ..Default::default() },
-        |_, _| {},
-        |_| {},
+        |_, _| Ok(()),
+        |_| Ok(()),
     )
     .await;
     let cause = (outcome.exit_code.is_none() && !outcome.timed_out && !outcome.cancelled).then(|| {
@@ -281,8 +292,8 @@ pub async fn read_profile_registry(dir: &Path, manager: &PackageManager, timeout
     let outcome = process::run(
         Spawn { program: manager.command.clone(), args, cwd: dir.into(), env: service_env(&manager.env), capture: true, group: false },
         Bounds { timeout: Some(Duration::from_millis(timeout_ms)), ..Default::default() },
-        |_, _| {},
-        |_| {},
+        |_, _| Ok(()),
+        |_| Ok(()),
     )
     .await;
     if outcome.exit_code != Some(0) {
@@ -325,8 +336,8 @@ async fn named_spec_manifest(dir: &Path, spec: &str, manager: &PackageManager, s
                     signal,
                     ..Default::default()
                 },
-                |_, _| {},
-                |_| {},
+                |_, _| Ok(()),
+                |_| Ok(()),
             )
             .await;
             if outcome.exit_code != Some(0) {
@@ -369,7 +380,7 @@ impl Output {
 pub async fn run_profile_pnpm(dir: &Path, cwd: &str, args: &[String], options: RunOptions<'_>) -> Result<PackageResult, Failure> {
     let active = active_recorded_run(dir).await?;
     let log_root = dir.join(".plugin-manager").join("logs");
-    std::fs::create_dir_all(&log_root).map_err(|e| Failure::Other(super::io_message(&e, "mkdir", &log_root)))?;
+    crate::atomic_write::mkdir(&log_root, Some(0o700)).map_err(|e| Failure::Other(super::io_message(&e, "mkdir", &log_root)))?;
     let log_dir = tempfile::Builder::new()
         .prefix("operation-")
         .rand_bytes(6)
@@ -409,9 +420,12 @@ pub async fn run_profile_pnpm(dir: &Path, cwd: &str, args: &[String], options: R
     let restore = || -> Result<(), Failure> {
         for (path, text) in &saved {
             match text {
-                None => {
-                    let _ = std::fs::remove_file(path);
-                }
+                None => match std::fs::remove_file(path) {
+                    Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                        return Err(Failure::Other(super::io_message(&error, "rm", path)))
+                    }
+                    _ => {}
+                },
                 Some(text) => crate::atomic_write::write_file_atomic(path, text.as_bytes(), 0o600, None)
                     .map_err(|e| Failure::Other(super::io_message(&e, "open", path)))?,
             }
@@ -426,7 +440,7 @@ pub async fn run_profile_pnpm(dir: &Path, cwd: &str, args: &[String], options: R
     let registry_flags: Vec<String> = args.iter().filter(|a| a.starts_with("--registry=")).cloned().collect();
     for raw in named_specs(args) {
         let Ok(Some(manifest)) = named_spec_manifest(dir, &anchor_path_spec(&raw, cwd), manager, signal.clone(), lookup_timeout_ms, &registry_flags).await else { continue };
-        let runtime = Value::String(profile::runtime_version()?);
+        let Ok(runtime) = profile::runtime_version().map(Value::String) else { continue };
         let Ok(Some(issue)) = crate::profile_compatibility::evaluate(&manifest, &profile::exemptions(dir), &runtime) else { continue };
         if !issue.exempted {
             preflight.push(crate::profile_compatibility::warning(&issue));
@@ -463,13 +477,23 @@ pub async fn run_profile_pnpm(dir: &Path, cwd: &str, args: &[String], options: R
             ..Default::default()
         },
         |stream, bytes| {
-            let _ = log_for_chunks.write_all(bytes);
+            log_for_chunks.write_all(bytes).map_err(|e| e.to_string())?;
             on_output(&String::from_utf8_lossy(bytes), stream);
             output_for_chunks.append(bytes);
+            Ok(())
         },
         |pid| record_run(&record_dir, RunTree { pid: Some(i64::from(pid)), grouped }),
     )
     .await;
+    let _record = RecordGuard(run_record_path(dir));
+    // A failed reading, log write or run record is the run's own failure: the
+    // tree was terminated, and the caller restores the profile files.
+    if let Some(failure) = outcome.failure.clone().filter(|_| !outcome.cut) {
+        if let Some(pid) = outcome.pid {
+            await_tree_gone(RunTree { pid: Some(i64::from(pid)), grouped }, RunTreeInternals::default()).await;
+        }
+        return Err(Failure::Other(failure));
+    }
     let finish = |exit_code: i32, output: &Output, timed_out: bool, incompatible: Vec<Value>, unmet: Option<&str>| {
         let _ = std::fs::remove_file(run_record_path(dir));
         let mut extra = Map::new();
@@ -596,7 +620,7 @@ pub async fn run_profile_pnpm(dir: &Path, cwd: &str, args: &[String], options: R
             let repaired = process::run(
                 Spawn { program: manager.command.clone(), args: repair, cwd: dir.into(), env, capture: true, group: false },
                 Bounds { timeout: idle_timeout_ms.map(Duration::from_millis), ..Default::default() },
-                |_, _| {},
+                |_, _| Ok(()),
                 |pid| record_run(dir, RunTree { pid: Some(i64::from(pid)), grouped: false }),
             )
             .await;

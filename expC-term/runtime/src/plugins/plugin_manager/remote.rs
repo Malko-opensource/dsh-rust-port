@@ -30,7 +30,7 @@ pub async fn call(manager: Arc<PluginManager>, method: &str, args: Vec<Value>) -
     let flag = |index: usize| -> Result<bool, String> { arg(index).as_bool().ok_or_else(|| format!("{method}: argument {index} must be a boolean")) };
     let failure = |error: super::failure::Failure| error.message();
     Ok(match method {
-        "listPlugins" => Value::Array(manager.list_plugins().map_err(failure)?),
+        "listPlugins" => Value::Array(manager.list_plugins().await.map_err(failure)?),
         "listBundles" => Value::Array(manager.list_bundles().map_err(failure)?),
         "listVersionExemptions" => manager.list_version_exemptions(),
         "registries" => manager.registries().await.to_json(),
@@ -77,10 +77,16 @@ pub async fn call(manager: Arc<PluginManager>, method: &str, args: Vec<Value>) -
                     .map_err(failure)?,
             )
         }
-        "waitForInstall" => manager.wait_for_install(&text(0)?).await.map_or(Value::Null, Value::Object),
+        "waitForInstall" => manager.wait_for_install(&text(0)?).await?.map_or(Value::Null, Value::Object),
         "cancelInstall" => manager.cancel_install(&text(0)?).await,
         "removeBundle" => Value::Object(manager.remove_bundle(&text(0)?).await.map_err(failure)?),
-        "readBundleDetail" => return Err("plugin-manager/detail-unavailable: bundle detail documents are not ported yet".into()),
+        "readBundleDetail" => {
+            let sources = strings(arg(2).get("npmFileSources")).unwrap_or_default();
+            manager
+                .read_bundle_detail(&text(0)?, &text(1)?, &sources)
+                .await
+                .map_err(|error| serde_json::to_string(&error).unwrap_or(error.message))?
+        }
         other => return Err(format!("{other}() is not available to JavaScript plugins")),
     })
 }

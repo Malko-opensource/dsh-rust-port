@@ -6,12 +6,18 @@
 //! instance lifecycle, the aggregated status registry, `restart`, `probe`,
 //! `list` and `whenSettled`.
 //!
-//! Known differences: `servers` is read once at activation (the host has no
-//! volatile config or `loader/volatile-update`); `watch`, `restart` and
-//! `probe` are not exposed over Remote; OAuth entries are refused by the
-//! client host, so `startAuthorization`, `cancelAuthorization` and `signOut`
-//! are absent. Lifecycle operations run on the manager's own worker thread
-//! because a mount waits for the instance's first attempt (ask 23).
+//! Remote surface (the service bridge): `restart(name)` and `probe(name)`.
+//! `watch` is [`McpServerManager::watch`] for host callers.
+//!
+//! Known differences: the host has no volatile config, so a changed
+//! `servers` value reaches the manager only through
+//! [`McpServerManager::reconfigure`] (the `internal/config` check plus the
+//! `loader/volatile-update` reconcile), which no loader calls yet; `watch`
+//! is not streamed over Remote (the bridge has no stream mode); OAuth entries
+//! are refused by the client host, so `startAuthorization`,
+//! `cancelAuthorization` and `signOut` are absent. Lifecycle operations run
+//! on the manager's own worker thread because a mount waits for the
+//! instance's first attempt (ask 23).
 use super::client::config::{boolean, child, dict, fail, number, string, text, NumberRule, MAX_TIMER_DELAY_MS};
 use super::client::generation::CloseResult;
 use super::client::probe::ProbeOptions;
@@ -191,11 +197,69 @@ pub struct McpServerManager {
     revision: watch::Sender<u64>,
     queue: Mutex<Option<mpsc::Sender<Operation>>>,
     worker: Mutex<Option<std::thread::JoinHandle<()>>>,
+    /// The host thread, for the worker's host calls (thread policy).
+    route: HostRoute,
     me: Weak<McpServerManager>,
 }
 
-struct Opaque;
-impl ServiceBridge for Opaque {}
+/// The manager's `@Remote` methods, called with typert positional arguments.
+struct ManagerBridge(Weak<McpServerManager>);
+
+impl ServiceBridge for ManagerBridge {
+    fn call(&self, _caller: Context, method: String, args: Vec<Value>) -> crate::plugin_host::BoxFuture<'static, Result<Value, String>> {
+        let manager = self.0.upgrade();
+        Box::pin(async move {
+            let manager = manager.ok_or("mcp-manager: the manager is disposed")?;
+            let name = || -> Result<String, String> {
+                args.first().and_then(Value::as_str).map(str::to_owned).ok_or_else(|| format!("{method}: argument 0 must be a string"))
+            };
+            match method.as_str() {
+                "restart" => manager.restart(&name()?).await.map(|()| Value::Null),
+                // `probeFromClient(name, signal)`: the bridge carries no caller signal.
+                "probe" => manager.probe(&name()?, ProbeOptions::default()).await,
+                _ => Err(format!("{method}() is not available to JavaScript plugins")),
+            }
+        })
+    }
+}
+
+/// One `watch(signal)` subscription: the current list first, then the
+/// complete list again after each status or entry change (coalesced), until
+/// the subscriber's signal aborts or the manager stops.
+pub struct Watch {
+    manager: Weak<McpServerManager>,
+    revisions: watch::Receiver<u64>,
+    signal: AbortSignal,
+    dirty: bool,
+}
+
+impl Watch {
+    /// The next list, or `None` once the stream ended.
+    pub async fn next(&mut self) -> Option<Vec<ServerView>> {
+        loop {
+            {
+                let manager = self.manager.upgrade()?;
+                if self.signal.aborted() || manager.state.lock().unwrap().stopped {
+                    return None;
+                }
+                if self.dirty {
+                    self.dirty = false;
+                    let _ = self.revisions.borrow_and_update();
+                    return Some(manager.list());
+                }
+            }
+            tokio::select! {
+                changed = self.revisions.changed() => {
+                    if changed.is_err() {
+                        return None;
+                    }
+                    self.dirty = true;
+                }
+                _ = self.signal.wait() => {}
+            }
+        }
+    }
+}
 
 fn record_fresh(entry: &Value) -> Arc<Mutex<Record>> {
     Arc::new(Mutex::new(Record::new(entry.clone())))
@@ -245,6 +309,41 @@ impl McpServerManager {
 
     fn changed(&self) {
         self.revision.send_modify(|revision| *revision += 1);
+    }
+
+    /// `watch(signal)`.
+    pub fn watch(&self, signal: AbortSignal) -> Watch {
+        Watch { manager: self.me.clone(), revisions: self.subscribe(), signal, dirty: true }
+    }
+
+    /// A changed `servers` value: the `internal/config` check (a name a
+    /// plugin registered is refused, every entry validated) and then the
+    /// `loader/volatile-update` reconcile, which rebuilds only changed
+    /// entries. Nothing changes when the check fails.
+    pub fn reconfigure(&self, servers: &Value) -> Result<(), String> {
+        let servers = match servers {
+            Value::Null => Map::new(),
+            Value::Object(map) => map.clone(),
+            other => return Err(format!("$.servers expected object but got {}", text(Some(other)))),
+        };
+        let mut configured = Vec::new();
+        for (name, entry) in crate::entry_yaml::ordered_fields(&servers) {
+            configured.push((name.clone(), resolve_entry(entry, &["servers".to_owned(), name.clone()])?));
+        }
+        {
+            let mut state = self.state.lock().unwrap();
+            if state.stopped {
+                return Err("mcp-manager: the manager is disposed".into());
+            }
+            if let Some((taken, _)) = configured.iter().find(|(name, _)| state.registrations.iter().any(|(n, _)| n == name)) {
+                return Err(format!("servers.{taken}: a plugin already registers this server name \u{2014} rename the entry key"));
+            }
+            let entries: Vec<(String, Value)> = configured.iter().chain(state.registrations.iter()).cloned().collect();
+            self.validate_entries(&entries)?;
+            state.configured = configured;
+        }
+        drop(self.entries_changed("config reconcile"));
+        Ok(())
     }
 
     /// `whenSettled(signal)`: wait until no listed server is in its first
@@ -423,16 +522,35 @@ impl McpServerManager {
         what: String,
     ) -> tokio::sync::oneshot::Receiver<()> {
         let (done, receiver) = tokio::sync::oneshot::channel();
-        let ctx = self.ctx.clone();
-        let future = self.enqueue(operation);
-        std::thread::spawn(move || {
-            let outcome = futures_lite_block_on(future);
+        // The operation reports its own failure from the worker; the warning
+        // itself is written on the host thread.
+        let report = {
+            let ctx = self.ctx.clone();
+            let route = self.route.clone();
+            move |error: String| {
+                route.post(move || {
+                    ctx.warn(format!("mcp-manager: {what} failed"));
+                    ctx.warn(error);
+                })
+            }
+        };
+        let me = self.me();
+        let job: Operation = Box::new(move || {
+            let outcome = if me.state.lock().unwrap().stopped {
+                Err("mcp-manager: the manager is disposed".to_owned())
+            } else {
+                operation(&me)
+            };
             if let Err(error) = outcome {
-                ctx.warn(format!("mcp-manager: {what} failed"));
-                ctx.warn(error);
+                report(error);
             }
             let _ = done.send(());
         });
+        let queued = self.queue.lock().unwrap().as_ref().map(|queue| queue.send(job));
+        if let Some(Err(mpsc::SendError(job))) = queued {
+            // The worker is gone: run the job's disposed branch here.
+            job();
+        }
         receiver
     }
 
@@ -607,7 +725,8 @@ impl McpServerManager {
         let instance = record.lock().unwrap().instance.take();
         if let Some(instance) = instance {
             let host = self.host.clone();
-            let closure = futures_lite_block_on(async move { host.dispose(&instance).await });
+            // Disposal is host work: it runs on the host thread.
+            let closure = self.route.run_async(move || async move { host.dispose(&instance).await }).unwrap_or(None);
             if let Some(closure) = closure.filter(|closure| !closure.clean()) {
                 Self::retain_cleanup_failure(record, closure);
             }
@@ -649,11 +768,16 @@ impl McpServerManager {
         }
         self.changed();
         let json = status.to_json();
-        for listener in self.ctx.listeners::<StatusChanged>() {
-            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| listener(name, &json))).is_err() {
-                self.ctx.warn(format!("mcp-manager: a mcp-manager/status listener failed for \"{name}\""));
+        // Listeners are host state: they run on the host thread.
+        let ctx = self.ctx.clone();
+        let name = name.to_owned();
+        self.route.post(move || {
+            for listener in ctx.listeners::<StatusChanged>() {
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| listener(&name, &json))).is_err() {
+                    ctx.warn(format!("mcp-manager: a mcp-manager/status listener failed for \"{name}\""));
+                }
             }
-        }
+        });
     }
 
     /// `validateEntries(entries)`.
@@ -756,22 +880,6 @@ impl McpServerManager {
     }
 }
 
-/// Block on a future from a plain thread (never the MCP thread).
-/// Runs on its own thread, so a caller inside a Tokio runtime (a host
-/// disposer during shutdown) never nests one runtime in another.
-fn futures_lite_block_on<F>(future: F) -> F::Output
-where
-    F: std::future::Future + Send,
-    F::Output: Send,
-{
-    std::thread::scope(|scope| {
-        scope
-            .spawn(|| tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime").block_on(future))
-            .join()
-            .expect("manager block_on")
-    })
-}
-
 /// The `mcp-manager` plugin.
 pub struct McpManagerPlugin;
 
@@ -811,6 +919,7 @@ impl Plugin for McpManagerPlugin {
             revision: watch::channel(0).0,
             queue: Mutex::new(Some(sender)),
             worker: Mutex::new(Some(worker)),
+            route: HostRoute::of(ctx),
             me: me.clone(),
         });
         let entries = manager.state.lock().unwrap().entries();
@@ -819,7 +928,7 @@ impl Plugin for McpManagerPlugin {
             let manager = manager.clone();
             ctx.effect_async(move || Box::pin(manager.shutdown()))?;
         }
-        ctx.provide("mcpManager", manager.clone(), Some(Arc::new(Opaque)))?;
+        ctx.provide("mcpManager", manager.clone(), Some(Arc::new(ManagerBridge(Arc::downgrade(&manager)))))?;
         drop(manager.schedule(|manager| manager.reconcile_once(), "initial reconcile".into()));
         Ok(())
     }
@@ -850,5 +959,63 @@ impl Plugin for McpServerRowPlugin {
         resolve_entry(&Value::Object(entry.clone()), &[])?;
         let manager = ctx.get::<McpServerManager>("mcpManager").ok_or("mcpManager service is not available")?;
         manager.register(ctx, &server, &Value::Object(entry))
+    }
+}
+
+// ------------------------------------------------------------ host route
+
+/// The thread policy for the MCP helper threads (the manager's worker): host
+/// state (fibers, listeners, warnings, disposal) is touched only on the host
+/// thread, reached through the host's `hostMailbox`. A host without one (a
+/// test root, a bare embedding) runs the call where it is.
+#[derive(Clone, Default)]
+pub struct HostRoute(Option<crate::mailbox::Mailbox>);
+
+impl HostRoute {
+    /// Read on the host thread (at `apply`), used from any thread after.
+    pub fn of(ctx: &Context) -> Self {
+        HostRoute(ctx.get::<crate::mailbox::Mailbox>("hostMailbox").map(|mailbox| (*mailbox).clone()))
+    }
+
+    fn remote(&self) -> Option<&crate::mailbox::Mailbox> {
+        self.0.as_ref().filter(|_| !crate::host_thread::is_host_thread())
+    }
+
+    /// Run `job` on the host thread and wait for its answer.
+    pub fn run<T: Send + 'static>(&self, job: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+        match self.remote() {
+            Some(mailbox) => mailbox.request(move |_| job()).wait().map_err(|error| error.to_string()),
+            None => Ok(job()),
+        }
+    }
+
+    /// Queue `job` for the host thread without waiting.
+    pub fn post(&self, job: impl FnOnce() + Send + 'static) {
+        match self.remote() {
+            Some(mailbox) => {
+                if let Err(error) = mailbox.post(move |_| job()) {
+                    eprintln!("dsh: mcp: {error}");
+                }
+            }
+            None => job(),
+        }
+    }
+
+    /// Run host work that awaits (a disposal) on the host thread and wait for
+    /// it; without a mailbox, on a current-thread runtime here (the caller is
+    /// a helper thread, never inside a runtime).
+    pub fn run_async<T, Fut>(&self, job: impl FnOnce() -> Fut + Send + 'static) -> Result<T, String>
+    where
+        T: Send + 'static,
+        Fut: std::future::Future<Output = T> + 'static,
+    {
+        match self.remote() {
+            Some(mailbox) => mailbox.request_async(move |_| job()).wait().map_err(|error| error.to_string()),
+            None => tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|error| error.to_string())
+                .map(|runtime| runtime.block_on(job())),
+        }
     }
 }

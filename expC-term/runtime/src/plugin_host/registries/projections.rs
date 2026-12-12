@@ -61,6 +61,7 @@ impl SessionProjections {
         ctx: &Context,
         definition: P,
     ) -> Result<ProjectionHandle<P>, String> {
+        crate::debug_assert_host_thread!();
         let key = definition.key();
         {
             let mut registrations = self.registrations.lock().unwrap();
@@ -110,6 +111,7 @@ impl SessionProjections {
 
     /// Drop every folded state of a Session that left its registry.
     pub fn forget(&self, session_id: &str) {
+        crate::debug_assert_host_thread!();
         self.cells
             .lock()
             .unwrap()
@@ -136,6 +138,7 @@ impl<P: ProjectionDefinition> Clone for ProjectionHandle<P> {
 impl<P: ProjectionDefinition> ProjectionHandle<P> {
     /// The state at the agent's current committed end (`handle.stateOf`).
     pub fn state_of(&self, agent: &dyn AgentHandle) -> P::State {
+        crate::debug_assert_host_thread!();
         let definition = &*self.definition;
         let key = (agent.id(), definition.key());
         let mut cells = self.service.cells.lock().unwrap();

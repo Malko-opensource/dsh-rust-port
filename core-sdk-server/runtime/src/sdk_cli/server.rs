@@ -690,7 +690,10 @@ impl SdkServer {
                 let record = self.get_or_create(session_id).await?;
                 self.throw_if_aborted()?;
                 self.assert_live(&record, session_id)?;
-                if let Some(line) = query::query_command(text, &commands.list()) {
+                // `commands.list(rec.handle.agent)`: global definitions with
+                // the receiving agent's scoped shadows.
+                let receiver: AgentRef = record.agent.clone();
+                if let Some(line) = query::query_command(text, &commands.list_for(&receiver)) {
                     let images = query::query_command_images(&blocks, text_index.unwrap_or(0))?;
                     return self.run_command(&record, &commands, &line, images).await;
                 }

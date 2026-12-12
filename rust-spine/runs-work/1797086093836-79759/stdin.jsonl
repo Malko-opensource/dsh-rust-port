@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_af7ec9ee310e467f8d9ddc13a7c336c6","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-team-session-mode-tiLXNL","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_cc50bf31f50040838b506db73f7e9ddc","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Use list_agents to inspect your agents, attempt to message an unknown teammate and observe its rejection, then reply TEAM_TARGETS_OK."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_3acd3f4c102044b4ae12dd5acb7e3a74","method":"shutdown","params":{}}

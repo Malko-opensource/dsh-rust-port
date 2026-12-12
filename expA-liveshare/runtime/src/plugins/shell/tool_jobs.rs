@@ -4,6 +4,7 @@
 use super::jobs::JobsService;
 use super::tool_support::{
     parameters_schema, parse_arguments, text_outcome, validate_args, Param, ParamType, ToolError,
+    TOOL_ABORTED,
 };
 use crate::leaf_modules::output_retention::{
     encode_utf8, Chunk as RetainChunk, TextRetainer, TextRetentionStrategy,
@@ -773,11 +774,14 @@ impl JobTool {
                 released_by = Some("user steered");
             }
             if let Err(error) = waited {
+                // A caller-aborted call fails as the pipeline stamps it: an
+                // `AbortError` with code `ABORTED`, keeping the thrown message.
+                if *call.signal.borrow() {
+                    let message = if *input_signal.borrow() { "wait aborted".to_owned() } else { error.message };
+                    return Err(ToolError::harness("AbortError", TOOL_ABORTED, message));
+                }
                 if !*input_signal.borrow() {
                     return Err(error);
-                }
-                if *call.signal.borrow() {
-                    return Err(ToolError::plain("wait aborted"));
                 }
             }
         }
@@ -1424,6 +1428,30 @@ mod flow_tests {
         assert_eq!(text_of(&output), "done-early\n[status: completed, exit code: 0]");
         reader.shared.on_job_event(&settled_event(&id));
         assert!(delivered(&reader).is_empty(), "the read already delivered the completion");
+    }
+
+    /// shell5: a `job_output` wait the caller aborts fails as an `AbortError`
+    /// with code `ABORTED` (the pipeline's stamp), keeping the thrown message.
+    #[tokio::test]
+    async fn a_caller_aborted_wait_is_an_abort_error() {
+        let h = harness(true, true);
+        h.call(json!({"command": "sleep 30", "description": "d", "run_in_background": true})).await;
+        let id = h.jobs.list(Some("s-1"))[0]["id"].as_str().unwrap().to_owned();
+        let (abort, signal) = tokio::sync::watch::channel(false);
+        let mut call = h.call_with(json!({"job_id": id, "wait": true, "timeout_ms": 10_000}), signal);
+        call.name = "job_output".into();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            abort.send_replace(true);
+            std::mem::forget(abort);
+        });
+        let output = tool(h.jobs.clone(), Tool::Output).execute(call).await;
+        assert!(output.is_error, "{}", text_of(&output));
+        let info = output.error.clone().and_then(|failure| failure.info).expect("an identity");
+        assert_eq!((info.name.as_str(), info.code.as_str()), ("AbortError", "ABORTED"));
+        let mut kill = h.call_with(json!({"job_id": id}), crate::plugin_host::registries::never());
+        kill.name = "job_kill".into();
+        tool(h.jobs.clone(), Tool::Kill).execute(kill).await;
     }
 
     fn quiet(tool: &JobTool, id: &str) -> bool {

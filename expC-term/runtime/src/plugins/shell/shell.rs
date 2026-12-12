@@ -62,7 +62,7 @@ pub struct ShellExecSpec {
 /// The outcome of a foreground run (`ShellRunResult`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShellRunResult {
-    pub exit_code: Option<i32>,
+    pub exit_code: Option<i64>,
     pub signal: Option<String>,
     pub timed_out: bool,
     pub aborted: bool,
@@ -94,7 +94,7 @@ pub type Classify = Arc<dyn Fn() -> (bool, bool) + Send + Sync>;
 
 pub(super) struct ProcessState {
     pub status: ProcessStatus,
-    pub exit_code: Option<i32>,
+    pub exit_code: Option<i64>,
     pub signal: Option<String>,
     pub sandbox: Option<ShellSandboxInfo>,
     pub stdout_offset: u64,
@@ -196,7 +196,7 @@ impl ShellExecution {
         self.inner.state.lock().unwrap().status
     }
 
-    pub fn exit_code(&self) -> Option<i32> {
+    pub fn exit_code(&self) -> Option<i64> {
         self.inner.state.lock().unwrap().exit_code
     }
 

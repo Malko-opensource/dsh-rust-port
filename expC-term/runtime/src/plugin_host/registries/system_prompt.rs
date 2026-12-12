@@ -181,6 +181,7 @@ impl SystemPrompt {
         ctx: &Context,
         section: PromptSection,
     ) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         self.insert(ctx, |registry, id| registry.sections.push((id, section)))
     }
 
@@ -190,6 +191,7 @@ impl SystemPrompt {
         ctx: &Context,
         context: PromptContext,
     ) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         if self
             .registry
             .lock()
@@ -213,6 +215,7 @@ impl SystemPrompt {
         name: &str,
         provider: Arc<VariableProvider>,
     ) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         if !valid_variable(name) {
             return Err(format!(
                 "prompt variable name \"{name}\" must match /^[a-z][a-z0-9_]*$/"
@@ -236,6 +239,7 @@ impl SystemPrompt {
 
     /// Assemble the sections and contexts of one step.
     pub fn assemble(&self, context: &AssembleContext) -> Result<Assembly, String> {
+        crate::debug_assert_host_thread!();
         let (sections, contexts, variables) = {
             let registry = self.registry.lock().unwrap();
             let mut by_name: Vec<PromptSection> = Vec::new();

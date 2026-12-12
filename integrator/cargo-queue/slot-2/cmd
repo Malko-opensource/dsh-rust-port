@@ -1,1 +1,0 @@
-/Volumes/Backup/dsh-rust-port-checks/core-plugin-manager/runtime cargo test --offline --lib -- plugin_manager plugin_inventory action_cards recommendations

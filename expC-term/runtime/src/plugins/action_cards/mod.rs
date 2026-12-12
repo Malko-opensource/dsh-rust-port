@@ -54,7 +54,8 @@ pub trait ActionCardKind: Send + Sync {
     fn reconcile(&self, _agent: AgentRef, _proposal: Value) -> Option<BoxFuture<'static, Result<(), String>>> {
         None
     }
-    fn act(&self, agent: AgentRef, proposal: Value, verb: String, payload: Option<Value>) -> BoxFuture<'static, Value>;
+    /// `act`: the result, or the rejection the original's promise rejects with.
+    fn act(&self, agent: AgentRef, proposal: Value, verb: String, payload: Option<Value>) -> BoxFuture<'static, Result<Value, String>>;
 }
 
 fn refused(reason: &str) -> Value {
@@ -76,7 +77,7 @@ pub struct ActionCards {
     projection: ProjectionHandle<ActionCardProjection>,
     kinds: Mutex<HashMap<String, Arc<dyn ActionCardKind>>>,
     retired: Mutex<HashSet<String>>,
-    actions: Mutex<HashMap<String, watch::Receiver<Option<Value>>>>,
+    actions: Mutex<HashMap<String, watch::Receiver<Option<Result<Value, String>>>>>,
     closing: Mutex<bool>,
 }
 
@@ -137,14 +138,14 @@ impl ActionCards {
     }
 
     /// `act(agent, cardId, verb, payload)`.
-    pub async fn act(self: &Arc<Self>, agent: AgentRef, card_id: &str, verb: &str, payload: Option<Value>) -> Value {
+    pub async fn act(self: &Arc<Self>, agent: AgentRef, card_id: &str, verb: &str, payload: Option<Value>) -> Result<Value, String> {
         if self.is_stopping() {
-            return refused("closing");
+            return Ok(refused("closing"));
         }
         if !self.is_live_root(&agent) {
-            return refused("not-live-root");
+            return Ok(refused("not-live-root"));
         }
-        let Some(proposal) = self.state(&agent).proposals.get(card_id).cloned() else { return refused("unknown") };
+        let Some(proposal) = self.state(&agent).proposals.get(card_id).cloned() else { return Ok(refused("unknown")) };
         let kind = self.kinds.lock().unwrap().get(proposal["action"].as_str().unwrap_or_default()).cloned();
         if verb == DISMISS {
             let service = self.clone();
@@ -152,12 +153,12 @@ impl ActionCards {
             return self.coalesce(&agent, card_id, Box::pin(async move { service.dismiss(agent2, kind, proposal, payload).await })).await;
         }
         let policy = kind.as_ref().and_then(|kind| kind.verbs().into_iter().find(|(name, _)| name == verb).map(|(_, v)| v));
-        let (Some(kind), Some(policy)) = (kind, policy) else { return refused("unavailable") };
+        let (Some(kind), Some(policy)) = (kind, policy) else { return Ok(refused("unavailable")) };
         if policy.global {
             if let Some(access) = self.ctx.bridge("remoteAccess") {
                 let allowed = access.call(self.ctx.clone(), "allows".into(), vec![json!({"kind": "global"})]).await;
                 if allowed.ok().and_then(|v| v.as_bool()) != Some(true) {
-                    return refused("access-denied");
+                    return Ok(refused("access-denied"));
                 }
             }
         }
@@ -168,11 +169,11 @@ impl ActionCards {
     }
 
     /// One operation per card until it settles.
-    async fn coalesce(&self, agent: &AgentRef, card_id: &str, run: BoxFuture<'static, Value>) -> Value {
+    async fn coalesce(&self, agent: &AgentRef, card_id: &str, run: BoxFuture<'static, Result<Value, String>>) -> Result<Value, String> {
         let key = serde_json::to_string(&json!([agent.id(), card_id])).unwrap_or_default();
         let existing = self.actions.lock().unwrap().get(&key).cloned();
         if let Some(mut existing) = existing {
-            return existing.wait_for(Option::is_some).await.ok().and_then(|v| v.clone()).unwrap_or_else(|| refused("closing"));
+            return existing.wait_for(Option::is_some).await.ok().and_then(|v| v.clone()).unwrap_or_else(|| Ok(refused("closing")));
         }
         let (tx, rx) = watch::channel(None);
         self.actions.lock().unwrap().insert(key.clone(), rx);
@@ -192,17 +193,17 @@ impl ActionCards {
         (!self.is_live_root(agent)).then(|| refused("not-live-root"))
     }
 
-    async fn dismiss(&self, agent: AgentRef, kind: Option<Arc<dyn ActionCardKind>>, proposal: Value, payload: Option<Value>) -> Value {
+    async fn dismiss(&self, agent: AgentRef, kind: Option<Arc<dyn ActionCardKind>>, proposal: Value, payload: Option<Value>) -> Result<Value, String> {
         if let Some(kind) = &kind {
             if let Some(refusal) = self.reconciled(&agent, kind, &proposal, DISMISS).await {
-                return refusal;
+                return Ok(refusal);
             }
         }
         let card_id = proposal["cardId"].as_str().unwrap_or_default().to_owned();
         if let Some(decision) = self.state(&agent).decisions.get(&card_id).cloned() {
             let phase = decision["phase"].as_str().unwrap_or_default().to_owned();
             if phase == "dismissed" || !kind.as_ref().is_some_and(|k| k.open_phases().contains(&phase)) {
-                return json!({"status": "settled", "decision": decision});
+                return Ok(json!({"status": "settled", "decision": decision}));
             }
         }
         let data = kind.as_ref().and_then(|kind| typed(kind.as_ref(), &proposal).and_then(|card| kind.dismissal(&card, payload.as_ref())));
@@ -214,30 +215,31 @@ impl ActionCards {
             dismissed.insert("data".into(), data);
         }
         let dismissed = Value::Object(dismissed);
-        let _ = agent.append("action-cards/decision", dismissed.clone(), None, false);
-        json!({"status": "settled", "decision": dismissed})
+        agent.append("action-cards/decision", dismissed.clone(), None, false)?;
+        Ok(json!({"status": "settled", "decision": dismissed}))
     }
 
-    async fn perform(&self, agent: AgentRef, kind: Arc<dyn ActionCardKind>, proposal: Value, verb: String, policy: Verb, payload: Option<Value>) -> Value {
+    async fn perform(&self, agent: AgentRef, kind: Arc<dyn ActionCardKind>, proposal: Value, verb: String, policy: Verb, payload: Option<Value>) -> Result<Value, String> {
         if let Some(refusal) = self.reconciled(&agent, &kind, &proposal, &verb).await {
-            return refusal;
+            return Ok(refusal);
         }
         let card_id = proposal["cardId"].as_str().unwrap_or_default();
         if let Some(decision) = self.state(&agent).decisions.get(card_id).cloned() {
             if decision["phase"] == "dismissed" {
-                return json!({"status": "settled", "decision": decision});
+                return Ok(json!({"status": "settled", "decision": decision}));
             }
         }
         if policy.writes {
             if let Some(sandbox) = self.ctx.get::<crate::plugins::permissions::sandbox_policy::SandboxPolicyService>("sandboxPolicy") {
-                if sandbox.resolve(Some(&agent), None).is_ok_and(|p| p.mode.as_str() == "read-only") {
-                    return refused("read-only");
+                // A policy that cannot resolve rejects the action, as `resolve` throws in the original.
+                if sandbox.resolve(Some(&agent), None).map_err(|e| e.message.clone())?.mode.as_str() == "read-only" {
+                    return Ok(refused("read-only"));
                 }
             }
         }
         match typed(kind.as_ref(), &proposal) {
             Some(card) => kind.act(agent, card, verb, payload).await,
-            None => refused("unavailable"),
+            None => Ok(refused("unavailable")),
         }
     }
 
@@ -309,7 +311,7 @@ impl ServiceBridge for Bridge {
                     let agent: AgentRef = agent;
                     let card = args.get(1).and_then(Value::as_str).unwrap_or_default().to_owned();
                     let verb = args.get(2).and_then(Value::as_str).unwrap_or_default().to_owned();
-                    Ok(service.act(agent, &card, &verb, args.get(3).cloned().filter(|p| !p.is_null())).await)
+                    service.act(agent, &card, &verb, args.get(3).cloned().filter(|p| !p.is_null())).await
                 }
                 other => Err(format!("{other}() is not available to JavaScript plugins")),
             }

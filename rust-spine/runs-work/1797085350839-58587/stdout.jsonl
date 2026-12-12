@@ -1,0 +1,6 @@
+{"jsonrpc":"2.0","id":"req_1247720b85824cd6beaf46fc2d51207e","result":{"serverInfo":{"name":"deepseek-harness-sdk-runtime","version":"0.0.1"}}}
+{"jsonrpc":"2.0","method":"session.event","params":{"sessionId":"fixture-root-session","event":{"type":"permission/preset","data":{"preset":"danger-full-access"},"seq":0,"time":1797085350915}}}
+{"jsonrpc":"2.0","method":"session.event","params":{"sessionId":"fixture-root-session","event":{"type":"sandbox/mode","data":{"mode":"danger-full-access"},"seq":1,"time":1797085350915}}}
+{"jsonrpc":"2.0","method":"session.event","params":{"sessionId":"fixture-root-session","event":{"type":"approval/policy","data":{"policy":"never"},"seq":2,"time":1797085350915}}}
+{"jsonrpc":"2.0","id":"req_d971060778cf4fb6af172c2328c33632","error":{"code":-32603,"message":"SDK image prompt requires an attachment store"}}
+{"jsonrpc":"2.0","id":"req_43367b83e45b4e619a79f715bae26666","result":{}}

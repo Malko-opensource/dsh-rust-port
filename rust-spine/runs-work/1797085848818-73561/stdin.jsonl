@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":"req_70587b2750ca42528a3bce173c3816ff","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-subagent-dsh-sdk-diagnostic-1H9JSg","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_5bf8f1428de94926844ffd60d898a7ac","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Observe the DSH SDK diagnostic twice. Call subagent_dsh_sdk and subagent_dsh_sdk_second, then use their automatic failure notices to reply with exactly PARENT_OBSERVED_DSH_SDK_DIAGNOSTIC. Do not call any other tools."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_4b6bfb801f98482488c59b05c9714e0a","method":"shutdown","params":{}}

@@ -891,10 +891,14 @@ fn server_rows_register_for_their_lifetime() {
 /// not finished within `secs`.
 fn bounded(what: &str, secs: u64, work: impl FnOnce() + Send + 'static) {
     let (done, finished) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        work();
-        let _ = done.send(());
-    });
+    // A named thread: the host-thread check refuses host work on unnamed ones.
+    std::thread::Builder::new()
+        .name(format!("bounded {what}"))
+        .spawn(move || {
+            work();
+            let _ = done.send(());
+        })
+        .unwrap();
     assert!(finished.recv_timeout(Duration::from_secs(secs)).is_ok(), "{what} did not complete (cleanup waits on itself)");
 }
 
@@ -1554,7 +1558,7 @@ fn watch_streams_lists_until_abort_or_disposal() {
 
     let mut waiting = m.watch(AbortSignal::new());
     wait(waiting.next()).unwrap();
-    let pending = std::thread::spawn(move || wait(waiting.next()));
+    let pending = std::thread::Builder::new().name("watch subscriber".into()).spawn(move || wait(waiting.next())).unwrap();
     std::thread::sleep(Duration::from_millis(100));
     let ctx = h.ctx.clone();
     bounded("manager disposal", 30, move || wait(fiber.stop_and_settle(&ctx)));

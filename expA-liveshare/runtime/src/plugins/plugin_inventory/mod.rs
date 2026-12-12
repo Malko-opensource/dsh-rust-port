@@ -65,8 +65,63 @@ fn meta_of(name: &str, base_url: &str) -> Option<Value> {
     crate::package_resources::profile_plugin_meta(name, &dir)
 }
 
-/// `readPluginInventory(ctx)`: `{ entries, managementAvailable? }`.
-pub fn read_plugin_inventory(ctx: &Context) -> Value {
+/// The agent-preset roster's per-preset compositions
+/// (`agentPresets.compositionInventory()`), each `{ id, name?, isDefault,
+/// broken?, rows: [{ entryId, moduleName, enabled, condition?, fiberState? }] }`
+/// with `fiberState` the numeric Cordis `FiberState`.
+pub trait CompositionInventory: Send + Sync {
+    fn composition_inventory(&self) -> crate::plugin_host::BoxFuture<'static, Result<Vec<Value>, String>>;
+}
+
+/// The value the agent-preset roster provides under `agentPresets` for the inventory.
+pub struct AgentPresetsInventory(pub Arc<dyn CompositionInventory>);
+
+/// `FIBER_PHASE[state]`.
+fn fiber_phase(state: Option<&Value>) -> Value {
+    match state.and_then(Value::as_u64) {
+        Some(0) => json!("pending"),
+        Some(1) => json!("loading"),
+        Some(2) => json!("active"),
+        Some(3) => json!("failed"),
+        Some(5) => json!("unloading"),
+        _ => Value::Null,
+    }
+}
+
+/// `readPluginInventory(ctx)`: `{ entries, agentPresets?, managementAvailable? }`.
+pub async fn read_plugin_inventory(ctx: &Context) -> Result<Value, String> {
+    let snapshot = read_entries(ctx);
+    let Some(presets) = ctx.get::<AgentPresetsInventory>("agentPresets") else { return Ok(snapshot) };
+    let groups = presets.0.composition_inventory().await?;
+    let base = ctx.base_url().map(str::to_owned);
+    let groups: Vec<Value> = groups
+        .into_iter()
+        .map(|mut group| {
+            if let Some(rows) = group.get_mut("rows").and_then(Value::as_array_mut) {
+                for row in rows.iter_mut() {
+                    let Some(object) = row.as_object_mut() else { continue };
+                    let state = object.shift_remove("fiberState");
+                    object.insert("fiberPhase".into(), fiber_phase(state.as_ref()));
+                    let name = object.get("moduleName").and_then(Value::as_str).unwrap_or_default().to_owned();
+                    if let Some(meta) = base.as_deref().and_then(|base| meta_of(&name, base)) {
+                        object.insert("meta".into(), meta);
+                    }
+                }
+            }
+            group
+        })
+        .collect();
+    let mut out = Map::new();
+    out.insert("entries".into(), snapshot["entries"].clone());
+    out.insert("agentPresets".into(), Value::Array(groups));
+    if let Some(available) = snapshot.get("managementAvailable") {
+        out.insert("managementAvailable".into(), available.clone());
+    }
+    Ok(Value::Object(out))
+}
+
+/// The Loader entries part of the snapshot (no preset roster).
+pub fn read_entries(ctx: &Context) -> Value {
     let mut entries = Vec::new();
     for entry in loader_entries(ctx) {
         if crate::profile_tree::truthy(entry.options.get("group")) {
@@ -104,8 +159,8 @@ pub struct PluginInventoryGateway {
 
 impl PluginInventoryGateway {
     /// `@Remote('list')`.
-    pub fn list(&self) -> Value {
-        read_plugin_inventory(&self.ctx)
+    pub async fn list(&self) -> Result<Value, String> {
+        read_plugin_inventory(&self.ctx).await
     }
 }
 
@@ -120,7 +175,7 @@ impl ServiceBridge for Bridge {
         let gateway = self.0.clone();
         Box::pin(async move {
             match method.as_str() {
-                "list" => Ok(gateway.list()),
+                "list" => gateway.list().await,
                 other => Err(format!("{other}() is not available to JavaScript plugins")),
             }
         })

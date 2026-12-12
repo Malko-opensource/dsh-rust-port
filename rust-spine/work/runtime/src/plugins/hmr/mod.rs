@@ -26,6 +26,7 @@
 //!   worker loader does. `hmr/reload` is never emitted and `getLinked()`
 //!   answers `[]` (index.ts `esmJob` without a cache).
 pub mod glob;
+pub mod live;
 pub mod module_files;
 pub mod urls;
 pub mod watch_config;
@@ -43,7 +44,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::plugin_host::fiber::{Inject, Plugin};
-use crate::plugin_host::{BoxFuture, Context, Event, ServiceBridge};
+use crate::plugin_host::{BoxFuture, Context, Event, Invocation, ServiceBridge};
 use module_files::ModuleFiles;
 use urls::{canonical_path, node_error, path_to_file_url, resolve};
 use watch_config::{ExactWatch, Refresh, WatchOptions};
@@ -242,6 +243,31 @@ fn executing() -> bool {
     EXECUTING.try_with(|executing| *executing).unwrap_or(false)
 }
 
+/// The running operation's async context. The original's `executing`
+/// AsyncLocalStorage follows every continuation of the operation, including
+/// disposers Cordis runs for a fiber the operation unloads. A tokio
+/// task-local stays on one task, so the operation also runs under an
+/// [`Invocation`] (the caller's, or a fresh one when it has none), which
+/// plugin_host carries into spawned continuations and fiber cleanups; code
+/// running under that invocation while the operation runs counts as inside
+/// it.
+#[derive(Clone, Copy)]
+struct Transaction {
+    invocation: Invocation,
+    /// The invocation was created for this operation (the caller had none),
+    /// so only the operation's own continuations carry it.
+    own: bool,
+}
+
+/// Clears the running transaction when the operation ends or is dropped.
+struct TransactionGuard<'a>(&'a Mutex<Option<Transaction>>);
+
+impl Drop for TransactionGuard<'_> {
+    fn drop(&mut self) {
+        *self.0.lock().unwrap() = None;
+    }
+}
+
 /// Where HMR's log lines go (`ctx.logger`).
 #[derive(Clone)]
 pub struct Log {
@@ -276,6 +302,30 @@ struct Inner {
     recomposer: Option<Arc<dyn Recomposer>>,
     emit_change: Arc<dyn Fn(&str) + Send + Sync>,
     module_watch: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// The operation `run_exclusive` is running, if any.
+    transaction: Mutex<Option<Transaction>>,
+}
+
+impl Inner {
+    fn running_under_current(&self) -> Option<Transaction> {
+        let current = Invocation::current()?;
+        self.transaction.lock().unwrap().filter(|transaction| transaction.invocation == current)
+    }
+
+    /// `executing.getStore() === true`, sampled now: on the operation's task
+    /// or in a continuation that carries its invocation (a disposer of a fiber
+    /// the operation unloads included).
+    fn in_transaction(&self) -> bool {
+        executing() || self.running_under_current().is_some()
+    }
+
+    /// Whether a new `run_exclusive` call is nested. A continuation that
+    /// shares an invocation the caller already had is not told apart from
+    /// unrelated work of that caller, so only the operation's own task, or a
+    /// continuation of an invocation created for the operation, counts.
+    fn nested(&self) -> bool {
+        executing() || self.running_under_current().is_some_and(|transaction| transaction.own)
+    }
 }
 
 /// The `hmr` service. Cloning shares the instance.
@@ -303,10 +353,22 @@ pub struct ConfigWatch {
 }
 
 impl ConfigWatch {
+    /// Close at once without waiting for a running refresh (rolling back a
+    /// registration whose startup failed).
+    fn release_now(&self) {
+        if let Some(watch) = self.watch.lock().unwrap().take() {
+            watch.close_now();
+            let mut registered = self.inner.config_paths.lock().unwrap();
+            for path in &self.paths {
+                registered.remove(path);
+            }
+        }
+    }
+
     /// Close this registration and wait for its pending refresh (unless
     /// called from inside a queued operation). Idempotent.
     pub fn dispose(&self) -> impl Future<Output = ()> + Send + 'static {
-        let in_transaction = executing();
+        let in_transaction = self.inner.in_transaction();
         let watch = self.watch.lock().unwrap().take();
         let paths = self.paths.clone();
         let inner = self.inner.clone();
@@ -341,6 +403,7 @@ impl Hmr {
                 recomposer: parts.recomposer,
                 emit_change: parts.emit_change,
                 module_watch: Mutex::default(),
+                transaction: Mutex::default(),
             }),
         }
     }
@@ -375,7 +438,7 @@ impl Hmr {
         Fut: Future<Output = Result<T, E>>,
         E: From<HmrError>,
     {
-        let ticket = if executing() {
+        let ticket = if self.inner.nested() {
             None
         } else {
             let (done, next) = tokio::sync::watch::channel(false);
@@ -391,7 +454,13 @@ impl Hmr {
             let result = if inner.closing.load(Ordering::SeqCst) {
                 Err(HmrError::Disposed.into())
             } else {
-                EXECUTING.scope(true, operation()).await
+                let transaction = match Invocation::current() {
+                    Some(invocation) => Transaction { invocation, own: false },
+                    None => Transaction { invocation: Invocation::fresh(), own: true },
+                };
+                *inner.transaction.lock().unwrap() = Some(transaction);
+                let _running = TransactionGuard(&inner.transaction);
+                transaction.invocation.scope(EXECUTING.scope(true, operation())).await
             };
             let _ = done.send(true);
             result
@@ -435,6 +504,12 @@ impl Hmr {
     /// Watch a configuration path through the same queue as module
     /// replacement. `refresh` rebuilds configuration from its current files.
     pub async fn watch_config(&self, filename: &Path, refresh: Refresh) -> Result<ConfigWatch, String> {
+        self.watch_config_now(filename, refresh)
+    }
+
+    /// [`Hmr::watch_config`] for synchronous callers: the polling watcher is
+    /// ready when it returns.
+    pub fn watch_config_now(&self, filename: &Path, refresh: Refresh) -> Result<ConfigWatch, String> {
         let paths = vec![resolve(filename), canonical_path(filename)?];
         {
             let mut registered = self.inner.config_paths.lock().unwrap();
@@ -495,14 +570,14 @@ impl Hmr {
     /// inside [`Hmr::run_exclusive`]). `required_ids`: entry ids whose
     /// inactive state is a failure even when it predates this call.
     pub async fn reconcile_profile(&self, required_ids: Vec<String>) -> Result<ProfileReconciliation, String> {
-        if !executing() {
+        if !self.inner.in_transaction() {
             return Err("HMR profile reconciliation must run inside runExclusive".into());
         }
         let Some(profile) = self.inner.profile.clone() else {
             return Err("HMR profile reconciliation requires profileContext".into());
         };
         let Some(recomposer) = self.inner.recomposer.clone() else {
-            return Err("HMR profile reconciliation requires profileContext".into());
+            return Err("HMR profile reconciliation requires a live profile recomposer".into());
         };
         let prepared = recomposer.prepare(&profile)?;
         let compared_at = self.inner.files.lock().unwrap().now();
@@ -534,7 +609,9 @@ impl Hmr {
         let result = recomposer.recompose(prepared, required_ids).await;
         if let Some((roots, _, comparison)) = &comparison {
             let retained: HashSet<String> = pending.iter().map(|module| module.url.clone()).collect();
-            let urls = self.profile_modules(&loaded, roots);
+            // The modules loaded now, after the recomposition (index.ts:990).
+            let after = recomposer.loaded_modules().unwrap_or_default();
+            let urls = self.profile_modules(&after, roots);
             self.inner.files.lock().unwrap().observe(&urls, Some(&comparison.seen), Some(&retained), Some(compared_at));
         }
         let result = result?;
@@ -565,7 +642,7 @@ impl Hmr {
 
     /// The profile watches (index.ts:361-389): register every patch file and
     /// the manifest. Returns the registrations for the owner to dispose.
-    async fn watch_profile(&self) -> Result<Vec<ConfigWatch>, String> {
+    fn watch_profile(&self) -> Result<Vec<ConfigWatch>, String> {
         let Some(profile) = self.inner.profile.clone() else { return Ok(Vec::new()) };
         let manifest_path = profile.dir.join("package.json");
         // A file named by several layers or repeated `--patch` options, under
@@ -598,24 +675,16 @@ impl Hmr {
             })
         };
         let mut watches = Vec::new();
-        for filename in &patch_files {
-            match self.watch_config(filename, refresh(false)).await {
+        let targets = patch_files.iter().map(|filename| (filename.clone(), false)).chain([(manifest_path, true)]);
+        for (filename, manifest_only) in targets {
+            match self.watch_config_now(&filename, refresh(manifest_only)) {
                 Ok(watch) => watches.push(watch),
                 Err(error) => {
                     for watch in &watches {
-                        watch.dispose().await;
+                        watch.release_now();
                     }
                     return Err(error);
                 }
-            }
-        }
-        match self.watch_config(&manifest_path, refresh(true)).await {
-            Ok(watch) => watches.push(watch),
-            Err(error) => {
-                for watch in &watches {
-                    watch.dispose().await;
-                }
-                return Err(error);
             }
         }
         Ok(watches)
@@ -683,6 +752,15 @@ impl Hmr {
     /// Module-root watching (index.ts:391-462): changed files outside the
     /// configuration watches announce `hmr/change` after `debounce`.
     async fn watch_modules(&self) -> Result<(), String> {
+        if let Some(plan) = self.module_watch_setup()? {
+            self.start_module_watch(plan).await;
+        }
+        Ok(())
+    }
+
+    /// The synchronous part of module-root watching: log the roots and
+    /// resolve the watch base (a missing base fails startup).
+    fn module_watch_setup(&self) -> Result<Option<PathBuf>, String> {
         let config = &self.inner.config;
         let roots: Vec<String> = config.root.iter().map(|root| quote(root)).collect();
         if config.base.is_none() {
@@ -692,9 +770,12 @@ impl Hmr {
         }
         let watch_base_dir = std::fs::canonicalize(&self.inner.base_dir)
             .map_err(|error| node_error(&error, "realpath", &self.inner.base_dir))?;
-        if config.root.is_empty() {
-            return Ok(());
-        }
+        Ok((!config.root.is_empty()).then_some(watch_base_dir))
+    }
+
+    /// Scan the module roots once, then poll them.
+    async fn start_module_watch(&self, watch_base_dir: PathBuf) {
+        let config = &self.inner.config;
         let ignored = Arc::new(glob::Ignored::new(&config.ignored));
         let roots: Vec<PathBuf> = config.root.iter().map(|root| resolve(&watch_base_dir.join(root))).collect();
         let interval = WatchOptions::from_config(&config.raw).interval.max(Duration::from_millis(1));
@@ -710,11 +791,15 @@ impl Hmr {
                 tokio::time::sleep(interval).await;
                 let current = scan_tree(roots.clone(), watch_base_dir.clone(), ignored.clone()).await;
                 let mut any = false;
-                for (path, stat) in &current {
-                    if previous.get(path).is_some_and(|before| before != stat) {
-                        changed.lock().unwrap().insert(path.clone());
-                        any = true;
-                    }
+                let mut found: Vec<&PathBuf> = current
+                    .iter()
+                    .filter(|(path, stat)| previous.get(*path).is_some_and(|before| before != *stat))
+                    .map(|(path, _)| path)
+                    .collect();
+                found.sort();
+                for path in found {
+                    changed.lock().unwrap().insert(path.clone());
+                    any = true;
                 }
                 previous = current;
                 if !any {
@@ -737,7 +822,6 @@ impl Hmr {
             }
         });
         *self.inner.module_watch.lock().unwrap() = Some(task);
-        Ok(())
     }
 
     /// The debounced module dispatch: in the port no file is a cached module
@@ -780,7 +864,7 @@ impl Hmr {
     /// the module watcher and, unless disposed from inside an operation, wait
     /// for the queue.
     fn close(&self) -> impl Future<Output = ()> + Send + 'static {
-        let in_transaction = executing();
+        let in_transaction = self.inner.in_transaction();
         let inner = self.inner.clone();
         async move {
             inner.closing.store(true, Ordering::SeqCst);
@@ -853,7 +937,8 @@ fn profile_roots(dir: &Path) -> Result<Vec<String>, String> {
     Ok(roots)
 }
 
-type TreeStat = (u64, i128);
+/// `(inode, size, mtime)`: `fs.watchFile` reports an inode change too.
+type TreeStat = (u64, u64, i128);
 
 /// One scan of the module roots (Chokidar polling over `root`), off the
 /// runtime thread: every file not ignored, with its size and mtime.
@@ -894,7 +979,11 @@ async fn scan_tree(
                     .ok()
                     .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
                     .map_or(0, |elapsed| elapsed.as_nanos() as i128);
-                out.insert(path, (metadata.len(), mtime));
+                #[cfg(unix)]
+                let ino = std::os::unix::fs::MetadataExt::ino(&metadata);
+                #[cfg(not(unix))]
+                let ino = 0;
+                out.insert(path, (ino, metadata.len(), mtime));
             }
         }
         out
@@ -989,27 +1078,25 @@ impl Plugin for HmrPlugin {
                 hmr.decide_ready(false);
             })?;
         }
+        // A failed profile or module watch fails activation, as a rejected
+        // `Service.init` does.
+        for watch in hmr.watch_profile()? {
+            let watch = Arc::new(watch);
+            let disposer = watch.clone();
+            if let Err(error) = ctx.effect_async(move || Box::pin(disposer.dispose())) {
+                watch.release_now();
+                return Err(error);
+            }
+        }
+        let bridge = HmrBridge { base_dir: hmr.base_dir().to_path_buf(), config: hmr.config().raw.clone() };
+        let Some(watch_base_dir) = hmr.module_watch_setup()? else {
+            ctx.provide(SERVICE, Arc::new(hmr), Some(Arc::new(bridge)))?;
+            return Ok(());
+        };
         let owner = ctx.for_fiber(ctx.fiber().clone());
         crate::plugin_host::Invocation::spawn(async move {
-            match hmr.watch_profile().await {
-                Ok(watches) => {
-                    for watch in watches {
-                        let watch = Arc::new(watch);
-                        let disposer = watch.clone();
-                        if owner.effect_async(move || Box::pin(disposer.dispose())).is_err() {
-                            watch.dispose().await;
-                        }
-                    }
-                }
-                Err(error) => {
-                    owner.warn(error);
-                    return;
-                }
-            }
-            if let Err(error) = hmr.watch_modules().await {
-                owner.warn(error);
-                return;
-            }
+            // The service appears once the first scan (Chokidar's `ready`) is done.
+            hmr.start_module_watch(watch_base_dir).await;
             if hmr.inner.closing.load(Ordering::SeqCst) {
                 // Disposed during startup: the closing disposer already ran.
                 if let Some(task) = hmr.inner.module_watch.lock().unwrap().take() {
@@ -1017,7 +1104,6 @@ impl Plugin for HmrPlugin {
                 }
                 return;
             }
-            let bridge = HmrBridge { base_dir: hmr.base_dir().to_path_buf(), config: hmr.config().raw.clone() };
             if let Err(error) = owner.provide(SERVICE, Arc::new(hmr.clone()), Some(Arc::new(bridge))) {
                 // The fiber unloaded during startup.
                 let _ = error;

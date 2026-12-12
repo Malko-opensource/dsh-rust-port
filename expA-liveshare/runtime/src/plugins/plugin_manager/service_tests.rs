@@ -252,3 +252,256 @@ async fn reports_operation_facts_around_each_change() {
     assert_eq!(seen[1]["restartReason"], "no-hmr");
     assert_eq!(seen[0]["id"], seen[1]["id"]);
 }
+
+// ---- failure, restore and cancellation paths --------------------------
+
+fn manager_for(f: &Fixture, ctx: &Context, extra_env: &[(&str, &str)]) -> Arc<PluginManager> {
+    let mut pm = f.manager.clone();
+    for (k, v) in extra_env {
+        pm.env.push((k.to_string(), v.to_string()));
+    }
+    let profile = ProfileFacts {
+        name: "test".into(),
+        dir: f.dir.clone(),
+        patch_path: f.dir.join("cordis.patch.yml"),
+        started_bundles: vec![],
+        cwd: f.cwd.clone(),
+        home: f.dir.clone(),
+    };
+    PluginManager::with_package_manager(ctx, profile, Config::default(), pm).unwrap()
+}
+
+#[tokio::test]
+async fn cancels_a_running_install_restores_its_files_and_reports_each_phase() {
+    let h = harness(None, &[]);
+    let states = Arc::new(Mutex::new(Vec::new()));
+    let sink = states.clone();
+    h.ctx.on::<super::events::InstallState>(Arc::new(move |state: &Value| sink.lock().unwrap().push(state.clone()))).unwrap();
+    let logs = Arc::new(Mutex::new(Vec::new()));
+    let log_sink = logs.clone();
+    h.ctx.on::<super::events::InstallLog>(Arc::new(move |chunk: &Value| log_sink.lock().unwrap().push(chunk.clone()))).unwrap();
+    let before = fs::read_to_string(h.f.dir.join("package.json")).unwrap();
+    h.f.on("add", "echo '{\"name\":\"half\"}' > package.json\necho started\nsleep 30\n");
+    let manager = h.manager.clone();
+    let install = tokio::spawn(async move {
+        manager.install_bundle("x@1", InstallOptions { request_id: Some("r1".into()), ..Default::default() }).await
+    });
+    for _ in 0..200 {
+        if logs.lock().unwrap().iter().any(|c| c["text"].as_str().is_some_and(|t| t.contains("started"))) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let waiting = {
+        let manager = h.manager.clone();
+        tokio::spawn(async move { manager.wait_for_install("r1").await })
+    };
+    tokio::task::yield_now().await;
+    assert_eq!(h.manager.cancel_install("r1").await, json!({"status": "cancelled"}));
+    let result = install.await.unwrap().unwrap();
+    assert_eq!(result["application"], "cancelled");
+    assert!(result.get("error").is_none());
+    assert_eq!(fs::read_to_string(h.f.dir.join("package.json")).unwrap(), before);
+    assert_eq!(waiting.await.unwrap().map(|r| r["application"].clone()), Some(json!("cancelled")));
+    let phases: Vec<Value> = states.lock().unwrap().iter().map(|s| s["phase"].clone()).collect();
+    assert_eq!(phases, [json!("installing"), json!("cancelling")]);
+    assert_eq!(states.lock().unwrap()[0]["attempt"], json!({"registry": null, "index": 1, "total": 2}));
+    let last = logs.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(last["exitCode"], Value::Null);
+    assert_eq!(last["requestId"], "r1");
+    assert_eq!(last["argv"], json!(["pnpm", "add", "x@1"]));
+    assert_eq!(h.manager.cancel_install("r1").await, json!({"status": "not-running"}));
+}
+
+#[tokio::test]
+async fn falls_back_to_the_next_registry_and_restores_between_attempts() {
+    let h = harness(None, &[]);
+    let before = fs::read_to_string(h.f.dir.join("package.json")).unwrap();
+    h.f.on(
+        "add",
+        &format!(
+            "case \"$*\" in *registry.npmmirror*) {} ;; *) echo '{{}}' > package.json; echo 'ERR_PNPM_META_FETCH_FAIL getaddrinfo ENOTFOUND registry.npmjs.org' >&2; exit 1 ;; esac\n",
+            format!("{}printf -- '- insert: []\\n' > node_modules/plugin/p.yml", install_script("plugin", "1.0.0", r#","dsh":{"bundle":{"patch":"./p.yml"}}"#))
+        ),
+    );
+    let _ = before;
+    let result = h.manager.install_bundle("plugin@1.0.0", InstallOptions::default()).await.unwrap();
+    assert_eq!(result["registries"], json!([null, "https://registry.npmmirror.com/"]), "{result:?}");
+    assert_eq!(result["application"], "restart-required");
+    assert!(result.get("failedAt").is_none());
+    let adds: Vec<String> = h.f.calls().into_iter().filter(|c| c.starts_with("add")).collect();
+    assert_eq!(adds, ["add plugin@1.0.0", "add plugin@1.0.0 --registry=https://registry.npmmirror.com/"]);
+}
+
+#[tokio::test]
+async fn records_blocked_build_scripts_and_refuses_a_stale_approval() {
+    let h = harness(None, &[]);
+    h.f.on("add", "echo '[ERR_PNPM_IGNORED_BUILDS] Ignored build scripts: native@1.0.0' >&2\nexit 1\n");
+    let result = h.manager.install_bundle("x@1", InstallOptions::default()).await.unwrap();
+    assert_eq!(result["packageResult"]["kind"], "build-blocked");
+    assert_eq!(result["pendingBuilds"], json!(["native@1.0.0"]));
+    assert_eq!(
+        super::tools::with_next_step(result)["nextStep"],
+        "Ask the user whether to allow the install scripts of the packages in pendingBuilds; if they approve, retry with approvedBuilds."
+    );
+    let stale = h.manager.install_bundle("x@1", InstallOptions { approved_builds: Some(vec!["other".into()]), ..Default::default() }).await.unwrap();
+    assert_eq!(stale["error"], json!({"code": "stale-approval"}));
+    assert!(stale.get("approvedBuilds").is_none());
+    h.f.on("add", "exit 1\n");
+    let approved = h.manager.install_bundle("x@1", InstallOptions { approved_builds: Some(vec!["native@1.0.0".into()]), ..Default::default() }).await.unwrap();
+    assert_eq!(approved["approvedBuilds"], json!(["native@1.0.0"]));
+    let workspace = fs::read_to_string(h.f.dir.join("pnpm-workspace.yaml")).unwrap();
+    assert!(workspace.contains("true"), "{workspace}");
+}
+
+#[tokio::test]
+async fn stops_before_pnpm_when_github_is_unreachable_and_streams_the_check() {
+    let f = fixture();
+    f.on("config", "echo https://registry.npmjs.org/");
+    let git_config = f.fake.join("git.config");
+    fs::write(&git_config, "[url \"http://127.0.0.1:1/\"]\n insteadOf = https://github.com/\n[http]\n proxy =\n").unwrap();
+    let ctx = root();
+    let logs = Arc::new(Mutex::new(Vec::new()));
+    let sink = logs.clone();
+    ctx.on::<super::events::InstallLog>(Arc::new(move |chunk: &Value| sink.lock().unwrap().push(chunk.clone()))).unwrap();
+    let manager = manager_for(&f, &ctx, &[("GIT_CONFIG_GLOBAL", &git_config.to_string_lossy()), ("GIT_CONFIG_NOSYSTEM", "1")]);
+    let result = manager.install_bundle("github:acme/plugin", InstallOptions { request_id: Some("g".into()), ..Default::default() }).await.unwrap();
+    assert_eq!(result["application"], "failed", "{result:?}");
+    assert_eq!(result["failedAt"], "spec-host");
+    assert_eq!(result["packageResult"]["kind"], "network");
+    assert_eq!(result["registries"], json!([]));
+    assert!(f.calls().iter().all(|c| !c.starts_with("add")));
+    let logs = logs.lock().unwrap();
+    assert_eq!(logs.len(), 1);
+    assert_eq!(logs[0]["argv"], json!(["git", "-c", "credential.helper=", "ls-remote", "--", "https://github.com/acme/plugin", "HEAD"]));
+    assert_eq!(logs[0]["stream"], "stderr");
+}
+
+#[tokio::test]
+async fn reports_a_failed_removal_and_keeps_the_dependency() {
+    let h = harness(None, &[]);
+    local_bundle(&h.f, "plugin", "1.0.0");
+    set_manifest(&h.f, json!({"plugin": "^1.0.0"}), json!([]));
+    h.f.on("remove", "echo 'EACCES: permission denied, unlink' >&2\nexit 1\n");
+    let result = h.manager.remove_bundle("plugin").await.unwrap();
+    assert_eq!(result["application"], "failed");
+    assert_eq!(result["packageResult"]["kind"], "permission");
+    assert_eq!(result["error"]["code"], "operation-error");
+    assert_eq!(
+        super::tools::with_next_step(result)["nextStep"],
+        "Tell the user DSH cannot write the profile directory; retry after they fix its permissions."
+    );
+    assert_eq!(h.f.manifest()["dependencies"]["plugin"], "^1.0.0");
+}
+
+#[tokio::test]
+async fn refuses_updates_it_cannot_check_and_lists_newer_versions() {
+    let h = harness(None, &[]);
+    local_bundle(&h.f, "plugin", "1.0.0");
+    set_manifest(&h.f, json!({"plugin": "^1.0.0"}), json!(["plugin"]));
+    let older = h.manager.update_bundle("plugin", "0.9.0", Default::default()).await.unwrap();
+    assert_eq!(older["step"], "check");
+    assert_eq!(older["result"]["error"], json!({"code": "invalid-spec", "diagnostic": "0.9.0 is not a version newer than the installed 1.0.0"}));
+    h.f.on(
+        "view",
+        "case \"$*\" in *versions*) echo '{\"versions\":[\"1.0.0\",\"1.1.0\",\"2.0.0\"],\"dist-tags\":{\"latest\":\"2.0.0\"}}' ;; *2.0.0*) echo '{\"name\":\"plugin\",\"version\":\"2.0.0\",\"engines\":{\"dsh\":\">=999.0.0\"},\"dsh\":{\"bundle\":{\"patch\":\"p.yml\"}}}' ;; *) echo '{\"name\":\"plugin\",\"version\":\"1.1.0\",\"deprecated\":\"old\"}' ;; esac\n",
+    );
+    let listed = h.manager.list_versions("plugin", None, None).await.unwrap();
+    assert_eq!(listed["status"], "listed", "{listed}");
+    assert_eq!(listed["installed"], "1.0.0");
+    assert_eq!(listed["versions"][0]["version"], "2.0.0");
+    assert_eq!(listed["versions"][0]["tags"], json!(["latest"]));
+    assert_eq!(listed["versions"][0]["bundle"], true);
+    assert_eq!(listed["versions"][0]["incompatible"]["name"], "plugin");
+    assert_eq!(listed["versions"][1]["deprecated"], "old");
+    assert_eq!(listed["versions"][1]["bundle"], false);
+    let incompatible = h.manager.update_bundle("plugin", "2.0.0", Default::default()).await.unwrap();
+    assert_eq!(incompatible["step"], "check");
+    assert_eq!(incompatible["result"]["error"]["code"], "incompatible-version");
+    let not_bundle = h.manager.update_bundle("plugin", "1.1.0", Default::default()).await.unwrap();
+    assert_eq!(not_bundle["result"]["error"], json!({"code": "not-bundle"}));
+}
+
+#[tokio::test]
+async fn the_tool_pages_listings_strips_display_fields_and_checks_its_arguments() {
+    let h = harness(None, &[]);
+    local_bundle(&h.f, "plugin", "1.0.0");
+    set_manifest(&h.f, json!({"plugin": "^1.0.0"}), json!(["plugin"]));
+    let text = super::tools::execute(&h.manager, &json!({"action": "list_bundles", "limit": 1})).await.unwrap();
+    let page: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(page["entries"].as_array().unwrap().len(), 1);
+    assert_eq!(page["nextOffset"], 1);
+    let all = h.manager.list_bundles().unwrap();
+    assert_eq!(page["total"], all.len());
+    let text = super::tools::execute(&h.manager, &json!({"action": "list_bundles", "limit": 100})).await.unwrap();
+    let page: Value = serde_json::from_str(&text).unwrap();
+    let plugin = page["entries"].as_array().unwrap().iter().find(|b| b["name"] == "plugin").unwrap().clone();
+    assert!(plugin.get("meta").is_none() && plugin.get("update").is_none() && plugin.get("listedByDefault").is_none());
+    assert!(plugin["rows"][0].get("meta").is_none());
+    assert_eq!(page["nextOffset"], Value::Null);
+    let error = |args: Value| {
+        let h = &h;
+        async move {
+            let outcome = super::tools::execute(&h.manager, &args).await.unwrap_err();
+            outcome.content[0]["text"].as_str().unwrap().to_owned()
+        }
+    };
+    assert_eq!(
+        error(json!({"action": "list_plugins", "limit": 0})).await,
+        "Error: invalid arguments: offset must be a non-negative integer and limit must be an integer from 1 to 100"
+    );
+    assert_eq!(error(json!({"action": "set_bundle", "target": "plugin"})).await, "Error: invalid arguments: target and enabled are required");
+    assert_eq!(error(json!({"action": "install_bundle"})).await, "Error: invalid arguments: target package spec is required");
+    assert_eq!(error(json!({"action": "remove_bundle"})).await, "Error: invalid arguments: target bundle name is required");
+    assert_eq!(
+        error(json!({"action": "set_version_exemption", "target": "x@1.0.0"})).await,
+        "Error: invalid arguments: target package-name@version, runtimeVersion, and enabled are required"
+    );
+    let changed: Value = serde_json::from_str(&super::tools::execute(&h.manager, &json!({"action": "set_bundle", "target": "plugin", "enabled": false})).await.unwrap()).unwrap();
+    assert_eq!(changed["nextStep"], "Tell the user to restart DSH to apply this change: this profile applies changes only at startup.");
+    let exemptions: Value = serde_json::from_str(&super::tools::execute(&h.manager, &json!({"action": "list_version_exemptions"})).await.unwrap()).unwrap();
+    assert_eq!(exemptions["runtimeVersion"], json!(super::profile::runtime_version().unwrap()));
+    assert_eq!(exemptions["exemptions"], json!({}));
+}
+
+#[tokio::test]
+async fn lists_addressable_plugins_and_switches_one_in_the_profile_patch() {
+    use crate::plugins::plugin_inventory::{EntryFiber, LoaderEntries, LoaderEntriesService, LoaderEntry, LOADER_ENTRIES};
+    struct Entries;
+    impl LoaderEntries for Entries {
+        fn entries(&self) -> Vec<LoaderEntry> {
+            let entry = |id: &str, name: &str, tree: &str| LoaderEntry {
+                id: format!("include:{id}"),
+                options: json!({"id": id, "name": name}),
+                enabled: true,
+                fiber: Some(EntryFiber { uid: Some(1), phase: Some("active"), error: None }),
+                base_url: None,
+                tree_entry_id: Some(tree.into()),
+            };
+            // The same row composed in another tree (an agent preset) is not the profile's to switch.
+            let mut preset = entry("plugin-row", "plugin", "preset");
+            preset.id = "preset:plugin-row".into();
+            vec![preset, entry("plugin-row", "plugin", "include"), entry("manager", "@deepseek-ai/dsh-plugin-manager", "include")]
+        }
+    }
+    let h = harness(None, &[]);
+    h.ctx.provide(LOADER_ENTRIES, Arc::new(LoaderEntriesService(Arc::new(Entries))), None).unwrap();
+    local_bundle(&h.f, "plugin", "1.0.0");
+    set_manifest(&h.f, json!({"plugin": "^1.0.0"}), json!(["plugin"]));
+    let plugins = h.manager.list_plugins().await.unwrap();
+    assert_eq!(plugins[0]["readOnlyReason"], "unaddressable");
+    assert_eq!(plugins[1]["patchId"], "plugin-row");
+    assert_eq!(plugins[2]["readOnlyReason"], "management-required");
+    let off = h.manager.set_plugin_enabled("include:plugin-row", false).await.unwrap();
+    assert_eq!(off["application"], "restart-required", "{off:?}");
+    assert_eq!(off["changed"], true);
+    assert_eq!(super::profile::read_patch_file(&h.f.dir.join("cordis.patch.yml")).unwrap().last().map(|p| Value::Object(p.clone())), Some(json!({"id": "plugin-row", "disabled": true})));
+    assert_eq!(h.manager.set_plugin_enabled("include:manager", false).await.unwrap()["error"], json!({"code": "management-required"}));
+    assert_eq!(h.manager.set_plugin_enabled("preset:plugin-row", false).await.unwrap()["error"], json!({"code": "unaddressable"}));
+    assert_eq!(h.manager.set_plugin_enabled("include:nothing", true).await.unwrap()["error"], json!({"code": "unknown-plugin"}));
+    // The bundle's rows carry the live entry id of the last entry with the row's id.
+    let bundle = h.manager.list_bundles().unwrap().into_iter().find(|b| b["name"] == "plugin").unwrap();
+    assert_eq!(bundle["rows"][0]["entryId"], "include:plugin-row");
+    // A bundle whose rows run cannot be removed without HMR.
+    assert_eq!(h.manager.remove_bundle("plugin").await.unwrap()["error"], json!({"code": "stop-profile"}));
+}

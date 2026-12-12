@@ -6,12 +6,18 @@
 //! instance lifecycle, the aggregated status registry, `restart`, `probe`,
 //! `list` and `whenSettled`.
 //!
-//! Known differences: `servers` is read once at activation (the host has no
-//! volatile config or `loader/volatile-update`); `watch`, `restart` and
-//! `probe` are not exposed over Remote; OAuth entries are refused by the
-//! client host, so `startAuthorization`, `cancelAuthorization` and `signOut`
-//! are absent. Lifecycle operations run on the manager's own worker thread
-//! because a mount waits for the instance's first attempt (ask 23).
+//! Remote surface (the service bridge): `restart(name)` and `probe(name)`.
+//! `watch` is [`McpServerManager::watch`] for host callers.
+//!
+//! Known differences: the host has no volatile config, so a changed
+//! `servers` value reaches the manager only through
+//! [`McpServerManager::reconfigure`] (the `internal/config` check plus the
+//! `loader/volatile-update` reconcile), which no loader calls yet; `watch`
+//! is not streamed over Remote (the bridge has no stream mode); OAuth entries
+//! are refused by the client host, so `startAuthorization`,
+//! `cancelAuthorization` and `signOut` are absent. Lifecycle operations run
+//! on the manager's own worker thread because a mount waits for the
+//! instance's first attempt (ask 23).
 use super::client::config::{boolean, child, dict, fail, number, string, text, NumberRule, MAX_TIMER_DELAY_MS};
 use super::client::generation::CloseResult;
 use super::client::probe::ProbeOptions;
@@ -194,8 +200,64 @@ pub struct McpServerManager {
     me: Weak<McpServerManager>,
 }
 
-struct Opaque;
-impl ServiceBridge for Opaque {}
+/// The manager's `@Remote` methods, called with typert positional arguments.
+struct ManagerBridge(Weak<McpServerManager>);
+
+impl ServiceBridge for ManagerBridge {
+    fn call(&self, _caller: Context, method: String, args: Vec<Value>) -> crate::plugin_host::BoxFuture<'static, Result<Value, String>> {
+        let manager = self.0.upgrade();
+        Box::pin(async move {
+            let manager = manager.ok_or("mcp-manager: the manager is disposed")?;
+            let name = || -> Result<String, String> {
+                args.first().and_then(Value::as_str).map(str::to_owned).ok_or_else(|| format!("{method}: argument 0 must be a string"))
+            };
+            match method.as_str() {
+                "restart" => manager.restart(&name()?).await.map(|()| Value::Null),
+                // `probeFromClient(name, signal)`: the bridge carries no caller signal.
+                "probe" => manager.probe(&name()?, ProbeOptions::default()).await,
+                _ => Err(format!("{method}() is not available to JavaScript plugins")),
+            }
+        })
+    }
+}
+
+/// One `watch(signal)` subscription: the current list first, then the
+/// complete list again after each status or entry change (coalesced), until
+/// the subscriber's signal aborts or the manager stops.
+pub struct Watch {
+    manager: Weak<McpServerManager>,
+    revisions: watch::Receiver<u64>,
+    signal: AbortSignal,
+    dirty: bool,
+}
+
+impl Watch {
+    /// The next list, or `None` once the stream ended.
+    pub async fn next(&mut self) -> Option<Vec<ServerView>> {
+        loop {
+            {
+                let manager = self.manager.upgrade()?;
+                if self.signal.aborted() || manager.state.lock().unwrap().stopped {
+                    return None;
+                }
+                if self.dirty {
+                    self.dirty = false;
+                    let _ = self.revisions.borrow_and_update();
+                    return Some(manager.list());
+                }
+            }
+            tokio::select! {
+                changed = self.revisions.changed() => {
+                    if changed.is_err() {
+                        return None;
+                    }
+                    self.dirty = true;
+                }
+                _ = self.signal.wait() => {}
+            }
+        }
+    }
+}
 
 fn record_fresh(entry: &Value) -> Arc<Mutex<Record>> {
     Arc::new(Mutex::new(Record::new(entry.clone())))
@@ -245,6 +307,41 @@ impl McpServerManager {
 
     fn changed(&self) {
         self.revision.send_modify(|revision| *revision += 1);
+    }
+
+    /// `watch(signal)`.
+    pub fn watch(&self, signal: AbortSignal) -> Watch {
+        Watch { manager: self.me.clone(), revisions: self.subscribe(), signal, dirty: true }
+    }
+
+    /// A changed `servers` value: the `internal/config` check (a name a
+    /// plugin registered is refused, every entry validated) and then the
+    /// `loader/volatile-update` reconcile, which rebuilds only changed
+    /// entries. Nothing changes when the check fails.
+    pub fn reconfigure(&self, servers: &Value) -> Result<(), String> {
+        let servers = match servers {
+            Value::Null => Map::new(),
+            Value::Object(map) => map.clone(),
+            other => return Err(format!("$.servers expected object but got {}", text(Some(other)))),
+        };
+        let mut configured = Vec::new();
+        for (name, entry) in crate::entry_yaml::ordered_fields(&servers) {
+            configured.push((name.clone(), resolve_entry(entry, &["servers".to_owned(), name.clone()])?));
+        }
+        {
+            let mut state = self.state.lock().unwrap();
+            if state.stopped {
+                return Err("mcp-manager: the manager is disposed".into());
+            }
+            if let Some((taken, _)) = configured.iter().find(|(name, _)| state.registrations.iter().any(|(n, _)| n == name)) {
+                return Err(format!("servers.{taken}: a plugin already registers this server name \u{2014} rename the entry key"));
+            }
+            let entries: Vec<(String, Value)> = configured.iter().chain(state.registrations.iter()).cloned().collect();
+            self.validate_entries(&entries)?;
+            state.configured = configured;
+        }
+        drop(self.entries_changed("config reconcile"));
+        Ok(())
     }
 
     /// `whenSettled(signal)`: wait until no listed server is in its first
@@ -819,7 +916,7 @@ impl Plugin for McpManagerPlugin {
             let manager = manager.clone();
             ctx.effect_async(move || Box::pin(manager.shutdown()))?;
         }
-        ctx.provide("mcpManager", manager.clone(), Some(Arc::new(Opaque)))?;
+        ctx.provide("mcpManager", manager.clone(), Some(Arc::new(ManagerBridge(Arc::downgrade(&manager)))))?;
         drop(manager.schedule(|manager| manager.reconcile_once(), "initial reconcile".into()));
         Ok(())
     }

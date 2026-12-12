@@ -25,7 +25,9 @@ use crate::mailbox::Mailbox;
 
 /// Run `f` on the blocking pool and await its value. The job starts when the
 /// future is first polled (inside a tokio runtime). A panic in `f` resumes in
-/// the awaiting task, as a synchronous call would.
+/// the awaiting task, as a synchronous call would. The job may not wait on a
+/// [`Mailbox`] reply ([`crate::mailbox::Reply::wait`] panics there): pass the
+/// host facts in and apply the result after the await.
 pub fn blocking<F, T>(f: F) -> impl Future<Output = T>
 where
     F: FnOnce() -> T + Send + 'static,
@@ -34,7 +36,7 @@ where
     // Started on first poll, inside the awaiting task's runtime.
     async move {
         let task = tokio::task::spawn_blocking(move || {
-            let _foreign = crate::host_thread::foreign_scope();
+            let _foreign = crate::host_thread::blocking_job_scope();
             f()
         });
         match task.await {

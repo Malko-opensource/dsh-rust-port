@@ -41,6 +41,8 @@ struct FakeAgent {
     refuse_maintenance: std::sync::atomic::AtomicBool,
     /// Report options/model/inbox as unavailable (the spine's seams).
     unavailable: std::sync::atomic::AtomicBool,
+    /// Refuse listener registration.
+    refuse_listeners: std::sync::atomic::AtomicBool,
     /// Reply text of each turn; `None` leaves input unclaimed.
     reply: Mutex<Option<String>>,
     turns: Mutex<u64>,
@@ -79,6 +81,7 @@ impl FakeAgent {
             cancels: Mutex::default(),
             refuse_maintenance: Default::default(),
             unavailable: Default::default(),
+            refuse_listeners: Default::default(),
             reply: Mutex::new(reply.map(str::to_owned)),
             turns: Mutex::new(0),
             received: Mutex::default(),
@@ -244,6 +247,9 @@ impl HostAgent for FakeAgent {
         true
     }
     fn on(&self, event: AgentEvent, listener: AgentListener) -> Result<Subscription, Failure> {
+        if self.refuse_listeners.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(Failure::Other("listeners refused".into()));
+        }
         let id = self.next_listener.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.listeners.lock().unwrap().push((id, event, listener));
         let me = self.me.clone();
@@ -327,6 +333,10 @@ struct FakeHost {
     no_llm: std::sync::atomic::AtomicBool,
     /// Child creation never completes (a startup dropped mid-await).
     stall_create: std::sync::atomic::AtomicBool,
+    /// Children refuse listener registration (publication fails).
+    refuse_child_listeners: std::sync::atomic::AtomicBool,
+    /// Child disposal never completes.
+    stall_dispose: std::sync::atomic::AtomicBool,
     /// The `subagentCatalog` projection value `sessionQuery` reports, if any.
     catalog_view: Mutex<Option<Value>>,
 }
@@ -369,6 +379,11 @@ impl SubagentHost for FakeHost {
             self.owners.clone(),
             options.seed.clone().unwrap_or_default().iter().map(|event| (**event).clone()).collect(),
         );
+        agent.refuse_listeners.store(
+            self.refuse_child_listeners.load(std::sync::atomic::Ordering::Relaxed),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+        let stall_dispose = self.stall_dispose.load(std::sync::atomic::Ordering::Relaxed);
         let scope = Arc::new(FakeScope::default());
         self.fakes.lock().unwrap().insert(options.session_id.clone(), agent.clone());
         self.scopes.lock().unwrap().insert(options.session_id.clone(), scope.clone());
@@ -381,6 +396,9 @@ impl SubagentHost for FakeHost {
             Ok(OwnedChild {
                 agent: rc,
                 dispose: Arc::new(move || {
+                    if stall_dispose {
+                        return Box::pin(std::future::pending());
+                    }
                     let removed = agents.lock().unwrap().remove(&id).is_some();
                     if removed {
                         agent.dispose_now();
@@ -1349,4 +1367,18 @@ async fn wait_agent_runs_at_tools_execute_with_the_root_call_id() {
     assert_eq!(pending, json!({ "timedOut": true }));
     let invalid = wait.execute_in(&exec("inner-2", 5)).await;
     assert_eq!(invalid.error.unwrap().info.unwrap().code, "WAIT_INVALID_TIMEOUT");
+}
+
+/// sub3 SHOULD-FIX: once the activation exists it owns its slot. A startup
+/// dropped while its rollback disposal is still running keeps the slot
+/// until that disposal returns it.
+#[tokio::test]
+async fn a_slot_stays_held_while_a_cancelled_rollback_disposes() {
+    let (host, manager, root) = setup(2, Some("done"));
+    host.refuse_child_listeners.store(true, std::sync::atomic::Ordering::Relaxed);
+    host.stall_dispose.store(true, std::sync::atomic::Ordering::Relaxed);
+    let started =
+        tokio::time::timeout(std::time::Duration::from_millis(30), manager.start_local(spec(&root, None), prepare())).await;
+    assert!(started.is_err(), "the startup was still in its rollback");
+    assert_eq!(manager.capacity_of(&root).unwrap().running, 1);
 }

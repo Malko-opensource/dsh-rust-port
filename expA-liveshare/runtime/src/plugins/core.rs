@@ -58,6 +58,17 @@ fn tools(ctx: &Context, _config: Value) -> Result<(), String> {
     provide(ctx, "tools", Tools::new()).map(drop)
 }
 
+/// `@deepseek-ai/dsh-session-projection` (ask 47): the `sessionProjections`
+/// registry of pure Session folds.
+fn session_projection(ctx: &Context, _config: Value) -> Result<(), String> {
+    provide(
+        ctx,
+        "sessionProjections",
+        crate::plugin_host::registries::projections::SessionProjections::new(),
+    )
+    .map(drop)
+}
+
 fn commands(ctx: &Context, _config: Value) -> Result<(), String> {
     let commands = Commands::new();
     ctx.provide(
@@ -547,6 +558,9 @@ pub(super) fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
     let (name, apply): (&'static str, fn(&Context, Value) -> Result<(), String>) = match name {
         "@deepseek-ai/dsh-tools" => ("@deepseek-ai/dsh-tools", tools),
         "@deepseek-ai/dsh-commands" => ("@deepseek-ai/dsh-commands", commands),
+        "@deepseek-ai/dsh-session-projection" => {
+            ("@deepseek-ai/dsh-session-projection", session_projection)
+        }
         "@deepseek-ai/dsh-system-prompt" => ("@deepseek-ai/dsh-system-prompt", system_prompt),
         "@deepseek-ai/dsh-llm" => ("@deepseek-ai/dsh-llm", llm),
         "@deepseek-ai/dsh-skill" => ("@deepseek-ai/dsh-skill", skill),

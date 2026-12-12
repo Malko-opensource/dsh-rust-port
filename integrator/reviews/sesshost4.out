@@ -1,0 +1,52 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the session-controller host round against sesshost3, starting with the previous findings and the claimed close/release, listing, and observeProjections changes.
+
+The prior review left dispose ordering, generation listing, and the observe fold open. I'll read those paths in the crate and the pinned original next.
+
+Desktop detach now matches the original order. Spine teardown still unbinds the session before `agent/disposed`, so that path still loses the summary and emits `api-session/removed` first.
+
+### Previous items
+
+| # | Verdict | Where it stands |
+|---|---|---|
+| 4 Queued facts on dispose | **PARTLY** | `session/created` is still published with its seed before the writer is shared (`sqlite_sessions/live.rs:162`). Desktop detach closes the handle, keeps it bound, captures the final log, emits `AgentDisposed`, then unbinds (`live_agents.rs:588`, `live_agents.rs:598`, `live_agents.rs:608`). `agent_session` reads that log after `observe` fails (`sqlite_sessions/live.rs:243`). Spine `run_teardown` still calls `persistence.dispose`, which unbinds and publishes `session/disposed`, and only then runs `agent/disposed` (`agent_loop.rs:776`, `agent_loop.rs:785`). |
+| 5 `Subscription::next` | **FIXED** | Empty and closed are still one locked queue (`session_events.rs:166`). |
+| 6 Cold history cut | **FIXED** | A writer whose `observe` fails is remembered and is not treated as a new owner; a different writer that attaches during the cold read is retried (`session_host_src/mod.rs:161`, `session_host_src/mod.rs:183`). |
+| 9 Generation corpus | **FIXED** | `listing` records every directory’s selected generation path before the header read (`session_files.rs:460`). An unreadable header stays in that list. A file that is gone becomes `missing` (`session_files.rs:599`). The older-format digest is over that list. |
+
+### observeProjections should-fixes
+
+| # | Verdict | Where it stands |
+|---|---|---|
+| Unbound re-check drops commits | **FIXED** | One subscription is taken first (`control.rs:105`). A session bound before the fold is primed from the live log up to the first queued seq (`control.rs:117`). Its queued `session/created` then sees that cursor and keeps it (`control.rs:158`). |
+| Closed writer subscribes with no re-check | **PARTLY** | The subscription is no longer replaced, so a replacement’s `session/created` stays queued (`control.rs:121`). If `observe` fails, no cursor is installed (`control.rs:123`). `drive` then ignores a `Published` that has no cursor (`control.rs:171`), so an append committed after subscribe and before the close is dropped. `closed_logs` is not folded. |
+| `api-session/added` on `agent/disposed` | **PARTLY** | Desktop `LiveAgents::detach` emits it with `agentAvailable: false` before `session/disposed` (`live_agents.rs:601`, `list.rs:150`). Spine still disposes first, and `agent_events.rs:67` looks the session up after it is gone, so the signal’s session is `None` and the added event is skipped (`events.rs:41`). |
+
+### Callers of the split
+
+A closed-but-bound writer rejects appends (`buffer.rs:328`, `live_log` is cleared in `begin_close` at `buffer.rs:729`) and cannot be re-bound while its id stays in `writers` (`sqlite_sessions/live.rs:142`). `release` is what publishes `session/disposed`.
+
+| Caller | Order |
+|---|---|
+| Desktop `LiveAgents::detach` | `close_writer` → remove agent → `AgentDisposed` with the captured log → `release`. Matches `handle.close`, then `detachAgent`, then `detachSession` (`agent-loop/src/index.ts:533`). |
+| `owner_prompt.rs:67` | `dispose` only when `enter` failed, before an agent exists. |
+| Spine `run_teardown`, reached from sdk shutdown at `sdk_cli/server.rs:1034` | `dispose` (close and `session/disposed`) then `agent/disposed`. |
+| `LiveSqliteSessions::dispose` | Close and unbind together, with no agent signal. |
+
+On one generation the fold is exact. `first_queued_seq` is `count - events.len()` (`session_events.rs:150`), the prefix of that length is folded, and `drive` starts at that same index (`control.rs:179`), so those events are neither skipped nor emitted twice. `Created` for that same generation is a no-op once the cursor exists.
+
+`mutants7` is 4 killed and 1 survivor (`if created`), and that branch is gone from `control.rs`. `mutants8` is 3/3 killed. I did not re-run the suite. The activator is `Fn(&Header)` (`session_host_src/mod.rs:48`); follow passes the header it just observed (`follow.rs:83`, `follow.rs:109`); a failed resume publishes `SessionSignal::Error` (`patches/edited/desktop/src/backend.rs:119`).
+
+### New findings
+
+**BLOCKER** — Spine teardown still publishes `session/disposed` before `agent/disposed`, and the disposed signal carries no session. `agents.persistence.dispose` (`agent_loop.rs:776`) is `close_writer` plus `release`, so `api-session/removed` is queued while the writer is already unbound. The `agent/disposed` listener then calls `agent_session(&id, None, None)` (`agent_events.rs:67`) and publishes `AgentDisposed` with `session: None` (`agent_events.rs:68`). `remote_events` emits `api-session/added` only when that capture is present (`events.rs:41`). The original emits `agent/disposed` while `sessions.get(agent.id) === agent.session` (`index.ts:204`) and only then detaches the session (`agent-loop/src/index.ts:538`). sdk shutdown uses this path (`sdk_cli/server.rs:1034`). Desktop `LiveAgents` does not.
+
+**SHOULD-FIX** — A closed-but-bound writer is not the live log for follow, page, list, or control. `observe_with` treats a failed `observe` as a cold read (`session_host_src/mod.rs:168`) and, when the same writer is still bound, returns that cold snapshot as `Source::Prepared` (`session_host_src/mod.rs:186`). During `close().await` the flush has not finished, so the read can miss events already stored in `closed_logs` (`sqlite_sessions/live.rs:272`). The cold path also adds interrupted-turn closers. `follow({activate: true})` promotes a `Prepared` observation (`follow.rs:83`), and `bind` then fails because the id is still taken. `session/control` skips the writer (`control.rs:76`). `session/list` summarizes it as cold (`list.rs:182`). The original still serves the in-memory Session until `detachSession`, and does not promote it.
+
+**SHOULD-FIX** — `first_queued_seq` keeps the first `Published` for the id and ignores a `Disposed` or `Created` ahead of it in the queue (`session_events.rs:149`). If the same id is disposed and rebound in the subscribe-to-fold window, the new log is folded up to the old generation’s seq (`control.rs:118`), `attach` then keeps that cursor (`control.rs:158`), and `drive` applies the old event. The seq check fails and `next_frame` ends the stream (`control.rs:233`). The original projection listener keeps going; projection seqs need not be contiguous (`history/listener.ts:159`).
+
+**SHOULD-FIX** — A framing error fails the whole `session/control` stream as well as `session/observeProjections` (`control.rs:233`). The original control iterator ends on abort (`control.ts:103`). The throw this matches is the follow event stream (`history/listener.ts:113`), which `Follower::next_frame` already fails (`follow.rs:188`). Unit fold failures are still logged and the cursor stays (`control.rs:183`).
+
+integrate after blockers
+EXIT 0

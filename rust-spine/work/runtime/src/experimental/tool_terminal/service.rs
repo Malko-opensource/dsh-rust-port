@@ -7,7 +7,9 @@ use crate::plugins::terminal as service;
 use std::sync::Arc;
 
 fn failure(error: service::TerminalError) -> Failure {
-    Failure::new(error.name, error.message)
+    let mut failure = Failure::new(error.name, error.message);
+    failure.code = error.code;
+    failure
 }
 
 fn status(status: service::SessionStatus) -> SessionStatus {

@@ -67,6 +67,9 @@ pub struct Outcome {
     pub spawn_code: Option<&'static str>,
     /// The deadline a timed-out run outlived.
     pub timeout_ms: u128,
+    /// The first failure reading the pipes, consuming a chunk or recording
+    /// the run (`failure` of runProfilePnpm); the run was terminated for it.
+    pub failure: Option<String>,
 }
 
 impl Outcome {
@@ -159,8 +162,8 @@ async fn until(deadline: Option<Instant>) {
 pub async fn run(
     spawn: Spawn,
     mut bounds: Bounds,
-    mut on_chunk: impl FnMut(Stream, &[u8]),
-    on_spawn: impl FnOnce(u32),
+    mut on_chunk: impl FnMut(Stream, &[u8]) -> Result<(), String>,
+    on_spawn: impl FnOnce(u32) -> Result<(), String>,
 ) -> Outcome {
     let mut outcome = Outcome::default();
     if bounds.signal.as_ref().is_some_and(|signal| *signal.borrow()) {
@@ -187,8 +190,13 @@ pub async fn run(
     };
     let pid = child.id();
     outcome.pid = Some(pid);
-    on_spawn(pid);
-    let (tx, mut rx) = mpsc::unbounded_channel::<(Stream, Vec<u8>)>();
+    let mut killed_at: Option<Instant> = None;
+    if let Err(error) = on_spawn(pid) {
+        outcome.failure = Some(error);
+        kill(pid, spawn.group, bounds.kill_hard);
+        killed_at = Some(Instant::now());
+    }
+    let (tx, mut rx) = mpsc::unbounded_channel::<Result<(Stream, Vec<u8>), String>>();
     let mut pumps = Vec::new();
     for (stream, pipe) in [
         (Stream::Stdout, child.stdout.take().map(|p| Box::new(p) as Box<dyn std::io::Read + Send>)),
@@ -200,9 +208,13 @@ pub async fn run(
             let mut buffer = vec![0u8; 65536];
             loop {
                 match pipe.read(&mut buffer) {
-                    Ok(0) | Err(_) => break,
+                    Ok(0) => break,
+                    Err(error) => {
+                        let _ = tx.send(Err(error.to_string()));
+                        break;
+                    }
                     Ok(n) => {
-                        if tx.send((stream, buffer[..n].to_vec())).is_err() {
+                        if tx.send(Ok((stream, buffer[..n].to_vec()))).is_err() {
                             break;
                         }
                     }
@@ -219,13 +231,28 @@ pub async fn run(
     let started = Instant::now();
     let deadline = bounds.timeout.map(|timeout| started + timeout);
     let mut idle_deadline = bounds.idle.map(|idle| started + idle);
-    let mut killed_at: Option<Instant> = None;
     let mut pipes_open = spawn.capture;
-    let mut record = |outcome: &mut Outcome, stream: Stream, bytes: Vec<u8>| {
-        on_chunk(stream, &bytes);
-        match stream {
-            Stream::Stdout => outcome.stdout.extend_from_slice(&bytes),
-            Stream::Stderr => outcome.stderr.extend_from_slice(&bytes),
+    // A failed reading or consumer ends the run: the tree is terminated.
+    let mut record = |outcome: &mut Outcome, killed_at: &mut Option<Instant>, chunk: Result<(Stream, Vec<u8>), String>| {
+        let failed = match chunk {
+            Err(error) => Err(error),
+            Ok((stream, bytes)) => {
+                let consumed = on_chunk(stream, &bytes);
+                match stream {
+                    Stream::Stdout => outcome.stdout.extend_from_slice(&bytes),
+                    Stream::Stderr => outcome.stderr.extend_from_slice(&bytes),
+                }
+                consumed
+            }
+        };
+        if let Err(error) = failed {
+            if outcome.failure.is_none() {
+                outcome.failure = Some(error);
+            }
+            if killed_at.is_none() {
+                kill(pid, spawn.group, false);
+                *killed_at = Some(Instant::now());
+            }
         }
     };
     let status = loop {
@@ -239,9 +266,9 @@ pub async fn run(
                 }
             }
             chunk = rx.recv(), if pipes_open => match chunk {
-                Some((stream, bytes)) => {
+                Some(chunk) => {
                     if let Some(idle) = bounds.idle { if killed_at.is_none() { idle_deadline = Some(Instant::now() + idle); } }
-                    record(&mut outcome, stream, bytes);
+                    record(&mut outcome, &mut killed_at, chunk);
                 }
                 None => pipes_open = false,
             },
@@ -276,13 +303,26 @@ pub async fn run(
             outcome.signal = status.signal();
         }
     }
+    // A terminated tree whose leader exited first keeps its SIGKILL timer: a
+    // descendant that survived SIGTERM is killed 5 s after it, as execa's
+    // `forceKillAfterDelay` does while the run's pipes are still held.
+    if let (Some(at), false, true) = (killed_at, bounds.kill_hard, spawn.group) {
+        let escalate = at + Duration::from_secs(5);
+        tokio::spawn(async move {
+            tokio::time::sleep_until(escalate).await;
+            let tree = super::run_tree::RunTree { pid: Some(i64::from(pid)), grouped: true };
+            if super::run_tree::tree_alive(tree, &mut Default::default()) {
+                kill(pid, true, true);
+            }
+        });
+    }
     // The tail drains after exit, under the bound when one is given.
     if pipes_open {
         let drain_deadline = bounds.drain.map(|drain| Instant::now() + drain);
         loop {
             tokio::select! {
                 chunk = rx.recv() => match chunk {
-                    Some((stream, bytes)) => record(&mut outcome, stream, bytes),
+                    Some(chunk) => record(&mut outcome, &mut killed_at, chunk),
                     None => break,
                 },
                 _ = until(drain_deadline), if drain_deadline.is_some() => {
@@ -313,7 +353,7 @@ mod tests {
     #[tokio::test]
     async fn captures_streams_and_exit_codes() {
         let mut chunks = Vec::new();
-        let outcome = run(sh("echo out; echo err >&2; exit 3"), Bounds::default(), |s, b| chunks.push((s, b.to_vec())), |_| {}).await;
+        let outcome = run(sh("echo out; echo err >&2; exit 3"), Bounds::default(), |s, b| { chunks.push((s, b.to_vec())); Ok(()) }, |_| Ok(())).await;
         assert_eq!(outcome.exit_code, Some(3));
         assert_eq!(outcome.stdout, b"out\n");
         assert_eq!(outcome.stderr, b"err\n");
@@ -323,16 +363,60 @@ mod tests {
 
     #[tokio::test]
     async fn bounds_a_silent_or_slow_run_and_cancels() {
-        let idle = run(sh("sleep 30"), Bounds { idle: Some(Duration::from_millis(100)), ..Default::default() }, |_, _| {}, |_| {}).await;
+        let idle = run(sh("sleep 30"), Bounds { idle: Some(Duration::from_millis(100)), ..Default::default() }, |_, _| Ok(()), |_| Ok(())).await;
         assert!(idle.stalled && !idle.timed_out);
-        let slow = run(sh("sleep 30"), Bounds { timeout: Some(Duration::from_millis(100)), kill_hard: true, ..Default::default() }, |_, _| {}, |_| {}).await;
+        let slow = run(sh("sleep 30"), Bounds { timeout: Some(Duration::from_millis(100)), kill_hard: true, ..Default::default() }, |_, _| Ok(()), |_| Ok(())).await;
         assert!(slow.timed_out);
         let (tx, rx) = watch::channel(false);
-        let task = tokio::spawn(run(sh("sleep 30"), Bounds { signal: Some(rx), ..Default::default() }, |_, _| {}, |_| {}));
+        let task = tokio::spawn(run(sh("sleep 30"), Bounds { signal: Some(rx), ..Default::default() }, |_, _| Ok(()), |_| Ok(())));
         tokio::time::sleep(Duration::from_millis(100)).await;
         tx.send(true).unwrap();
         assert!(task.await.unwrap().cancelled);
-        let missing = run(Spawn { program: "/nonexistent/pnpm".into(), ..sh("") }, Bounds::default(), |_, _| {}, |_| {}).await;
+        let missing = run(Spawn { program: "/nonexistent/pnpm".into(), ..sh("") }, Bounds::default(), |_, _| Ok(()), |_| Ok(())).await;
         assert_eq!(missing.spawn_code, Some("ENOENT"));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod escalation_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn kills_a_descendant_that_survives_sigterm_after_the_leader_exited() {
+        let spawn = Spawn {
+            program: "/bin/sh".into(),
+            args: vec!["-c".into(), "(trap '' TERM; sleep 30) & sleep 30".into()],
+            cwd: std::env::temp_dir(),
+            env: vec![("PATH".into(), "/usr/bin:/bin".into())],
+            capture: true,
+            group: true,
+        };
+        let outcome = run(
+            spawn,
+            Bounds { idle: Some(Duration::from_millis(200)), drain: Some(Duration::from_millis(100)), ..Default::default() },
+            |_, _| Ok(()),
+            |_| Ok(()),
+        )
+        .await;
+        assert!(outcome.stalled);
+        let tree = super::super::run_tree::RunTree { pid: outcome.pid.map(i64::from), grouped: true };
+        assert!(super::super::run_tree::tree_alive(tree, &mut Default::default()), "the TERM-proof descendant is still running");
+        tokio::time::sleep(Duration::from_millis(5500)).await;
+        assert!(!super::super::run_tree::tree_alive(tree, &mut Default::default()), "SIGKILL reached the group 5 s after SIGTERM");
+    }
+
+    #[tokio::test]
+    async fn a_failing_consumer_ends_the_run() {
+        let spawn = Spawn {
+            program: "/bin/sh".into(),
+            args: vec!["-c".into(), "echo first; sleep 30".into()],
+            cwd: std::env::temp_dir(),
+            env: vec![("PATH".into(), "/usr/bin:/bin".into())],
+            capture: true,
+            group: true,
+        };
+        let outcome = run(spawn, Bounds::default(), |_, _| Err("disk full".into()), |_| Ok(())).await;
+        assert_eq!(outcome.failure.as_deref(), Some("disk full"));
+        assert_ne!(outcome.exit_code, Some(0));
     }
 }

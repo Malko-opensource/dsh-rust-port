@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":"req_b5a3a099fcc3470282567fdc4f86a08b","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-max-tokens-continue-ab97qT","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_8f708db6482740e8957b6c5ec56e10a7","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"This turn is cut off at the output limit while calling a tool."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_9fbc59c344e348cd835b0605d25e4b39","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Continue: summarize what happened without retrying the tool."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_866af1eebfde4a59bb0b78132e8ba7df","method":"shutdown","params":{}}

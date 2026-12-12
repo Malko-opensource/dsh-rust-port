@@ -620,3 +620,38 @@ async fn the_composition_reads_the_home_patch_and_the_telemetry_opt_out() {
     let patches: Vec<Value> = super::profile::read_profile_patches(&facts).unwrap().into_iter().map(Value::Object).collect();
     assert_ne!(patches.last(), Some(&json!({"id": "session-telemetry-otel", "disabled": true})));
 }
+
+#[tokio::test]
+async fn lists_plugins_from_the_live_loader() {
+    use crate::plugin_host::fiber::Plugin;
+    use crate::plugin_host::loader::{Catalog, LiveLoader};
+    struct Probe;
+    impl Plugin for Probe {
+        fn name(&self) -> &str {
+            "plugin"
+        }
+        fn apply(&self, _ctx: &Context, _config: Value) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    struct Probes;
+    impl Catalog for Probes {
+        fn resolve(&self, _ctx: &Context, _name: &str) -> Result<Arc<dyn Plugin>, String> {
+            Ok(Arc::new(Probe))
+        }
+    }
+    let h = harness(None, &[]);
+    local_bundle(&h.f, "plugin", "1.0.0");
+    set_manifest(&h.f, json!({"plugin": "^1.0.0"}), json!(["plugin"]));
+    let rows = vec![json!({"id": "plugin-row", "name": "plugin"}), json!({"id": "plugin-manager", "name": "@deepseek-ai/dsh-plugin-manager"})];
+    let (loader, _) = LiveLoader::mount(&h.ctx, &rows, Arc::new(Probes), None);
+    h.ctx.provide(crate::plugins::plugin_inventory::LIVE_LOADER, loader, None).unwrap();
+    let plugins = h.manager.list_plugins().await.unwrap();
+    assert_eq!(plugins.len(), 2);
+    assert_eq!(plugins[0]["entryId"], "include:plugin-row");
+    assert_eq!(plugins[0]["fiberPhase"], "active");
+    assert_eq!(plugins[0]["patchId"], "plugin-row");
+    assert_eq!(plugins[1]["readOnlyReason"], "management-required");
+    let bundle = h.manager.list_bundles().unwrap().into_iter().find(|b| b["name"] == "plugin").unwrap();
+    assert_eq!(bundle["rows"][0]["entryId"], "include:plugin-row");
+}

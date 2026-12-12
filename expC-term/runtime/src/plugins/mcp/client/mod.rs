@@ -209,6 +209,8 @@ impl ServerInstance {
 /// `McpClientHost` (`ctx.mcpClientHost`).
 pub struct McpClientHost {
     owner: Context,
+    /// The host thread, for the manager worker's fiber work.
+    route: crate::plugins::mcp::manager::HostRoute,
 }
 
 struct Opaque;
@@ -217,7 +219,10 @@ impl ServiceBridge for Opaque {}
 impl McpClientHost {
     /// Provide `mcpClientHost` for the managing plugin's lifetime.
     pub fn provide(ctx: &Context) -> Result<Arc<McpClientHost>, String> {
-        let host = Arc::new(McpClientHost { owner: ctx.clone() });
+        let host = Arc::new(McpClientHost {
+            owner: ctx.clone(),
+            route: crate::plugins::mcp::manager::HostRoute::of(ctx),
+        });
         ctx.provide("mcpClientHost", host.clone(), Some(Arc::new(Opaque)))?;
         Ok(host)
     }
@@ -247,11 +252,20 @@ impl McpClientHost {
     pub fn mount(&self, config: &Config) -> Result<ServerInstance, String> {
         let readiness: ReadinessSlot = Arc::default();
         let plugin = Arc::new(HostedClientPlugin { readiness: readiness.clone() });
-        let fiber = self.owner.plugin(plugin, config.json.clone(), Scope::default())?;
-        // Another thread's activation pass may still hold this fiber: wait
-        // (bounded by the startup budget) until it activated or failed.
+        // The fiber is created and read on the host thread (thread policy);
+        // only the wait for the first attempt stays on the caller.
+        let owner = self.owner.clone();
+        let json = config.json.clone();
+        let fiber = self.route.run(move || owner.plugin(plugin, json, Scope::default()))??;
+        // An activation pass may still hold this fiber: wait (bounded by the
+        // startup budget) until it activated or failed.
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(config.startup_timeout_ms.unwrap_or(30_000.0) as u64);
-        while matches!(fiber.state(), FiberState::Pending | FiberState::Loading) && std::time::Instant::now() < deadline {
+        loop {
+            let probe = fiber.clone();
+            let state = self.route.run(move || probe.state())?;
+            if !matches!(state, FiberState::Pending | FiberState::Loading) || std::time::Instant::now() >= deadline {
+                break;
+            }
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         let attempt = readiness.lock().unwrap().take();

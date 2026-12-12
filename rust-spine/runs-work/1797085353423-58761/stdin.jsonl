@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":"req_fc218c0c7ee6431c89fdf36f951ff27d","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-permission-switch-qHpaup","provider":"deepseek-official","model":"deepseek-v4-flash"}}
+{"jsonrpc":"2.0","id":"req_ba5505ff799b43f7966da284e9b027bf","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Remember this task. Reply SDK_PERMISSION_READY without using tools."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_a9f16c5b931a4583b8cabffa3dc5f3c7","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"/permission read-only"}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_02b4c707d2844d4c8651715a9261d192","method":"shutdown","params":{}}

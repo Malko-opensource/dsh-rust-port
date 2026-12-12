@@ -77,6 +77,8 @@ fn decode(buffer: &mut Vec<u8>, out: &mut Vec<Value>) {
 struct ServerLog {
     request: serde_json::Map<String, Value>,
     received: Vec<Value>,
+    /// The client half-closed (`'end'` on the server socket).
+    ended: bool,
 }
 
 async fn serve(stream: TcpStream, script: Vec<Value>, log: Rc<RefCell<ServerLog>>) {
@@ -132,6 +134,8 @@ async fn serve(stream: TcpStream, script: Vec<Value>, log: Rc<RefCell<ServerLog>
             let _ = more_tx.send(());
             let n = rd.read(&mut chunk).await.unwrap_or(0);
             if n == 0 {
+                reader_log.borrow_mut().ended = true;
+                let _ = more_tx.send(());
                 return;
             }
             buffer.extend_from_slice(&chunk[..n]);
@@ -216,6 +220,30 @@ async fn serve(stream: TcpStream, script: Vec<Value>, log: Rc<RefCell<ServerLog>
             "end" => {
                 let _ = wr.shutdown().await;
             }
+            "manyFragments" => {
+                let n = a.as_u64().unwrap() as usize;
+                let mut bytes = server_frame(1, b"a", false);
+                for _ in 1..n {
+                    bytes.extend_from_slice(&server_frame(0, b"", false));
+                }
+                let _ = wr.write_all(&bytes).await;
+            }
+            "expectEnd" => {
+                let wait = async {
+                    while !log.borrow().ended {
+                        if more.recv().await.is_none() {
+                            break;
+                        }
+                    }
+                };
+                let ms = a.as_u64().unwrap();
+                let _ = tokio::time::timeout(std::time::Duration::from_millis(ms), wait).await;
+                let ended = log.borrow().ended;
+                let marker = if ended { "ended" } else { "open" };
+                log.borrow_mut()
+                    .received
+                    .push(json!([-1, true, false, marker]));
+            }
             "destroy" => return,
             other => panic!("unknown server action {other}"),
         }
@@ -231,16 +259,19 @@ type Actions = Vec<Value>;
 
 fn act(socket: &RelaySocket, actions: &Actions) {
     for action in actions {
-        match js_str(&action[0]).unwrap() {
+        let _ = match js_str(&action[0]).unwrap() {
             "send" => socket.send(js_str(&action[1]).unwrap().to_owned()),
             "ping" => socket.ping(js_str(&action[1]).unwrap().as_bytes().to_vec()),
             "close" => socket.close(
                 action[1].as_u64().map(|c| c as u16),
                 js_str(&action[2]).unwrap_or_default(),
             ),
-            "terminate" => socket.terminate(),
+            "terminate" => {
+                socket.terminate();
+                Ok(())
+            }
             other => panic!("unknown client action {other}"),
-        }
+        };
     }
 }
 
@@ -365,12 +396,113 @@ impl Plain for Value {
 async fn replays_every_recorded_ws_client_scenario() {
     let recorded = js_json::parse(RECORDED).expect("recorded scenarios");
     let scenarios = recorded.as_array().unwrap().clone();
-    assert_eq!(scenarios.len(), 18);
+    assert_eq!(scenarios.len(), 22);
     tokio::task::LocalSet::new()
         .run_until(async move {
             for scenario in scenarios {
                 run(scenario).await;
             }
+        })
+        .await;
+}
+
+/// `ws` throws for `send`/`ping` while connecting, and for an invalid close code or an over-long
+/// close reason while open (leaving the socket CLOSING with no close frame).
+#[tokio::test]
+async fn refuses_what_ws_throws_for() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let url = url::Url::parse(&format!("ws://127.0.0.1:{port}/")).unwrap();
+            let client = relay_client().unwrap();
+            let opened: Rc<RefCell<Vec<SocketEvent>>> = Rc::new(RefCell::new(Vec::new()));
+            let sink = {
+                let opened = opened.clone();
+                Box::new(move |e: SocketEvent| opened.borrow_mut().push(e))
+            };
+            let socket = RelaySocket::connect(&client, &url, &[], sink);
+            assert_eq!(socket.send("x".into()), Err(NOT_OPEN.to_owned()));
+            assert_eq!(socket.ping(Vec::new()), Err(NOT_OPEN.to_owned()));
+            // Answer the handshake.
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut head = Vec::new();
+            let mut chunk = [0u8; 1024];
+            while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = stream.read(&mut chunk).await.unwrap();
+                head.extend_from_slice(&chunk[..n]);
+            }
+            let text = String::from_utf8_lossy(&head).into_owned();
+            let key = text
+                .split("\r\n")
+                .find_map(|l| l.strip_prefix("sec-websocket-key: "))
+                .unwrap()
+                .to_owned();
+            let answer = format!(
+                "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n",
+                accept_key(&key)
+            );
+            stream.write_all(answer.as_bytes()).await.unwrap();
+            for _ in 0..200 {
+                if socket.ready_state() == OPEN {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+            assert_eq!(socket.ready_state(), OPEN);
+            assert_eq!(
+                socket.close(Some(1006), ""),
+                Err("TypeError: First argument must be a valid error code number".to_owned())
+            );
+            assert_eq!(socket.ready_state(), CLOSING);
+            // Closing: further closes are quiet, sends are dropped.
+            assert_eq!(socket.close(Some(1000), &"r".repeat(124)), Ok(()));
+            assert_eq!(socket.send("x".into()), Ok(()));
+            socket.terminate();
+            for _ in 0..200 {
+                if socket.ready_state() == CLOSED {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+            // No close frame was written before the terminate.
+            let mut rest = Vec::new();
+            let _ = tokio::time::timeout(
+                std::time::Duration::from_millis(200),
+                stream.read_to_end(&mut rest),
+            )
+            .await;
+            assert!(rest.is_empty(), "{rest:?}");
+            let second = RelaySocket::connect(&client, &url, &[], Box::new(|_| {}));
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut head = Vec::new();
+            while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = stream.read(&mut chunk).await.unwrap();
+                head.extend_from_slice(&chunk[..n]);
+            }
+            let text = String::from_utf8_lossy(&head).into_owned();
+            let key = text
+                .split("\r\n")
+                .find_map(|l| l.strip_prefix("sec-websocket-key: "))
+                .unwrap()
+                .to_owned();
+            let answer = format!(
+                "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n",
+                accept_key(&key)
+            );
+            stream.write_all(answer.as_bytes()).await.unwrap();
+            for _ in 0..200 {
+                if second.ready_state() == OPEN {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+            assert_eq!(
+                second.close(Some(1000), &"r".repeat(124)),
+                Err("RangeError: The message must not be greater than 123 bytes".to_owned())
+            );
+            assert_eq!(second.close(Some(1000), &"r".repeat(123)), Ok(()));
+            second.terminate();
         })
         .await;
 }

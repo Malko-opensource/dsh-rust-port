@@ -98,3 +98,7 @@ pub mod permissions;
 
 #[path = "fs_check/mod.rs"]
 pub mod fs;
+pub mod subprocess_terminal;
+pub mod terminal_controller;
+#[path = "terminal_check/mod.rs"]
+pub mod terminal;

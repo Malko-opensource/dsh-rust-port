@@ -121,7 +121,7 @@ impl RelaySocket {
     /// `socket.send(text)`: `Err` (the thrown error) while connecting; dropped once closing.
     pub fn send(&self, text: String) -> Result<(), String> {
         match self.state.get() {
-            CONNECTING => Ok(()),
+            CONNECTING => Err(NOT_OPEN.into()),
             OPEN => {
                 let _ = self.commands.send(Command::Send(text.into_bytes()));
                 Ok(())
@@ -133,7 +133,7 @@ impl RelaySocket {
     /// `socket.ping(data)`, with `send`'s contract.
     pub fn ping(&self, data: Vec<u8>) -> Result<(), String> {
         match self.state.get() {
-            CONNECTING => Ok(()),
+            CONNECTING => Err(NOT_OPEN.into()),
             OPEN => {
                 let _ = self.commands.send(Command::Ping(data));
                 Ok(())

@@ -56,9 +56,15 @@ impl LocalArgv for PwshLocalExecutor {
     }
 }
 
+/// The permissions classifiers read an `i32` exit; a Windows Job code past
+/// `i32::MAX` keeps its bits (still nonzero, never one of the gated codes).
+fn signed(code: Option<i64>) -> Option<i32> {
+    code.map(|code| code as i32)
+}
+
 /// `classifyDenial`: a failed run against the active wrap's denial dialect.
 pub fn classify_denial(result: &ShellRunResult, signatures: &[String]) -> bool {
-    matches_signature(result.exit_code, &result.stderr.text, signatures)
+    matches_signature(signed(result.exit_code), &result.stderr.text, signatures)
 }
 
 fn enforcement_name(enforcement: SandboxEnforcement) -> String {
@@ -187,12 +193,12 @@ impl<L: LocalArgv> SandboxShellExecutor<L> {
                         runner_spawn_failure(error, facts.argv.first().map(String::as_str), &workdir)
                     })
                 } else {
-                    classify_runner_failure(process.exit_code(), stderr, &facts.runner_failure_rules).is_some()
+                    classify_runner_failure(signed(process.exit_code()), stderr, &facts.runner_failure_rules).is_some()
                 };
                 process.set_sandbox(Some(ShellSandboxInfo {
                     mode,
                     denied: !runner_failed
-                        && matches_signature(process.exit_code(), stderr, &facts.denial_signatures),
+                        && matches_signature(signed(process.exit_code()), stderr, &facts.denial_signatures),
                     enforcement: Some(enforcement_name(facts.enforcement)),
                     runner_failed: runner_failed.then_some(true),
                 }));
@@ -222,7 +228,7 @@ impl<L: LocalArgv> SandboxShellExecutor<L> {
                     // Runner failure outranks denial because the command did not
                     // run; carry the matched fatal line.
                     if let Some(failure) = classify_runner_failure(
-                        result.exit_code,
+                        signed(result.exit_code),
                         &result.stderr.text,
                         &confined.runner_failure_rules,
                     ) {

@@ -27,7 +27,11 @@ impl Invocation {
 
     /// The invocation the current task runs under, if any.
     pub fn current() -> Option<Self> {
-        CURRENT.try_with(|id| Self(*id)).ok()
+        CURRENT
+            .try_with(|id| *id)
+            .ok()
+            .filter(|id| *id != 0)
+            .map(Self)
     }
 
     /// Run `fut` under `self`.
@@ -35,12 +39,10 @@ impl Invocation {
         CURRENT.scope(self.0, fut).await
     }
 
-    /// Run synchronous `f` under `invocation` (unchanged when `None`).
+    /// Run synchronous `f` under `invocation`; `None` runs it with no
+    /// invocation (an enclosing one is masked, not inherited).
     pub fn sync_scope<R>(invocation: Option<Self>, f: impl FnOnce() -> R) -> R {
-        match invocation {
-            Some(Self(id)) => CURRENT.sync_scope(id, f),
-            None => f(),
-        }
+        CURRENT.sync_scope(invocation.map_or(0, |Self(id)| id), f)
     }
 
     /// Spawn `fut` on the current runtime under the caller's invocation
@@ -79,5 +81,12 @@ mod tests {
             Some(other)
         );
         assert_eq!(Invocation::sync_scope(None, Invocation::current), None);
+        let masked = id
+            .scope(async { Invocation::sync_scope(None, Invocation::current) })
+            .await;
+        assert_eq!(
+            masked, None,
+            "sync_scope(None) inherited the enclosing invocation"
+        );
     }
 }

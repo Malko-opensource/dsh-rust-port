@@ -53,6 +53,7 @@ impl SessionPersistence {
 
     /// Materialize a new Session; an existing id is refused by the store.
     pub fn create(&self, header: &Header) -> Result<Arc<BufferedSessionEvents>, String> {
+        crate::debug_assert_host_thread!();
         self.live
             .create(header, None)?
             .ok_or_else(|| "session persistence cannot create JSONL sessions".to_owned())
@@ -85,6 +86,7 @@ impl SessionPersistence {
 
     /// Open a stored Session for writing, migrating older formats.
     pub fn open(&self, id: &str) -> Result<Arc<BufferedSessionEvents>, String> {
+        crate::debug_assert_host_thread!();
         let id = WireText::from(id);
         let header = self.store.header_for_id(&id)?.ok_or_else(|| {
             format!(
@@ -98,6 +100,7 @@ impl SessionPersistence {
     }
 
     pub async fn dispose(&self, session: &Arc<BufferedSessionEvents>) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         self.live.dispose(session).await
     }
 }

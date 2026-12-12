@@ -35,6 +35,7 @@ pub struct Config {
     pub detail_max_bytes: u64,
     pub detail_image_max_bytes: u64,
     pub detail_fetch_timeout_ms: u64,
+    pub detail_npm_file_sources: Vec<String>,
 }
 
 impl Default for Config {
@@ -54,6 +55,7 @@ impl Default for Config {
             detail_max_bytes: 1024 * 1024,
             detail_image_max_bytes: 5 * 1024 * 1024,
             detail_fetch_timeout_ms: 15000,
+            detail_npm_file_sources: super::bundle_detail::NPM_FILE_SOURCES.iter().map(|s| s.to_string()).collect(),
         }
     }
 }
@@ -98,6 +100,25 @@ impl Config {
         if let Some(n) = integer("versionLookupConcurrency", 1)? {
             config.version_lookup_concurrency = n as usize;
         }
+        if let Some(n) = integer("detailMaxBytes", 1)? {
+            config.detail_max_bytes = n;
+        }
+        if let Some(n) = integer("detailImageMaxBytes", 1)? {
+            config.detail_image_max_bytes = n;
+        }
+        if let Some(n) = integer("detailFetchTimeoutMs", 1)? {
+            config.detail_fetch_timeout_ms = n;
+        }
+        if let Some(list) = value.get("detailNpmFileSources").and_then(Value::as_array) {
+            let sources: Vec<String> = list
+                .iter()
+                .map(|v| v.as_str().filter(|s| super::bundle_detail::NPM_FILE_SOURCES.contains(s)).map(str::to_owned).ok_or("detailNpmFileSources must name npm file CDNs"))
+                .collect::<Result<_, _>>()?;
+            if sources.is_empty() {
+                return Err("detailNpmFileSources must not be empty".into());
+            }
+            config.detail_npm_file_sources = sources;
+        }
         if let Some(registry) = value.get("registry").and_then(Value::as_str) {
             if !super::registry::REGISTRY_URL.is_match(registry) {
                 return Err(format!("registry must be an http(s) URL: {registry}"));
@@ -118,7 +139,8 @@ impl Config {
 struct InstallControl {
     abort: watch::Sender<bool>,
     applying: bool,
-    result: watch::Receiver<Option<Map<String, Value>>>,
+    /// The settled call: its result, or the rejection of `change()`.
+    result: watch::Receiver<Option<Result<Map<String, Value>, String>>>,
 }
 
 /// The `pluginManager` service.
@@ -133,6 +155,8 @@ pub struct PluginManager {
     pub(super) installed_from: Mutex<HashMap<String, Registry>>,
     installs: Mutex<HashMap<String, InstallControl>>,
     pub(super) abort: watch::Sender<bool>,
+    /// The npm file CDN client of offered bundles' detail documents.
+    pub(super) fetcher: Mutex<Arc<dyn super::bundle_detail::Fetcher>>,
     /// Package operations in flight; disposal waits for them.
     pub(super) operations: tokio::sync::RwLock<()>,
 }
@@ -168,12 +192,23 @@ impl PluginManager {
             installed_from: Mutex::default(),
             installs: Mutex::default(),
             abort: watch::channel(false).0,
+            fetcher: Mutex::new(Arc::new(super::bundle_detail::HttpFetcher)),
             operations: tokio::sync::RwLock::new(()),
         });
         for name in manager.profile.started_bundles.clone() {
             manager.protects_manager(&name);
         }
         Ok(manager)
+    }
+
+    /// The managed profile's directory (`profileContext.dir`).
+    pub fn profile_dir(&self) -> &std::path::Path {
+        &self.profile.dir
+    }
+
+    /// The profile's working directory (`profileContext.cwd`).
+    pub fn profile_cwd(&self) -> &str {
+        &self.profile.cwd
     }
 
     pub(super) fn hmr(&self) -> Option<Arc<HmrService>> {
@@ -208,10 +243,10 @@ impl PluginManager {
     }
 
     /// `listPlugins()`.
-    pub fn list_plugins(&self) -> Result<Vec<Value>, Failure> {
+    pub async fn list_plugins(&self) -> Result<Vec<Value>, Failure> {
         let patches = profile::read_profile_patches(&self.profile).map_err(Failure::profile_read)?;
         let rows = profile::flatten(&profile::compose_entries(&patches).map_err(Failure::profile_read)?);
-        let snapshot = crate::plugins::plugin_inventory::read_plugin_inventory(&self.ctx);
+        let snapshot = crate::plugins::plugin_inventory::read_plugin_inventory(&self.ctx).await.map_err(Failure::Other)?;
         let entries = self.entries();
         let mut out = Vec::new();
         for entry in snapshot["entries"].as_array().into_iter().flatten() {
@@ -505,8 +540,11 @@ impl PluginManager {
             if let Some((entry_id, _)) = live.get(id) {
                 out.insert("entryId".into(), json!(entry_id));
             }
-            if let Some(meta) = plugin_meta(module, &dir, &self.profile.dir) {
-                out.insert("meta".into(), meta);
+            // `packages?.metaOf(...)`: row metadata needs the `pluginPackages` resolution.
+            if self.ctx.has("pluginPackages") {
+                if let Some(meta) = plugin_meta(module, &dir, &self.profile.dir) {
+                    out.insert("meta".into(), meta);
+                }
             }
             declared.insert(id.to_owned());
             rows.push(Value::Object(out));
@@ -552,6 +590,67 @@ impl PluginManager {
             registry: self.configured.0.clone(),
             fallback_registries: self.configured.1.clone(),
             resolved: super::operations::read_profile_registry(&self.profile.dir, &self.package_manager, self.config.inspect_timeout_ms).await,
+        }
+    }
+
+    // ---- bundle detail ---------------------------------------------------
+
+    /// Replace the CDN client (tests record CDN answers instead of the network).
+    pub fn set_fetcher(&self, fetcher: Arc<dyn super::bundle_detail::Fetcher>) {
+        *self.fetcher.lock().unwrap() = fetcher;
+    }
+
+    fn detail_options(&self) -> super::bundle_detail::DetailOptions {
+        super::bundle_detail::DetailOptions {
+            profile_dir: self.profile.dir.clone(),
+            max_document_bytes: self.config.detail_max_bytes,
+            max_image_bytes: self.config.detail_image_max_bytes,
+            npm_file_sources: self.config.detail_npm_file_sources.clone(),
+            timeout: std::time::Duration::from_millis(self.config.detail_fetch_timeout_ms),
+            fetcher: self.fetcher.lock().unwrap().clone(),
+            lifetime: Some(self.lifetime()),
+        }
+    }
+
+    fn listed_bundle(&self, name: &str) -> Result<Value, crate::plugin_host::remote_error::RemoteError> {
+        use crate::plugin_host::remote_error::RemoteError;
+        let bundles = self.list_bundles().map_err(|e| RemoteError::new("gateway/internal", e.message(), Value::Null))?;
+        bundles
+            .into_iter()
+            .find(|b| b["name"] == name)
+            .ok_or_else(|| RemoteError::new("plugin-manager/unknown-bundle", format!("No such bundle: {name}"), json!({"name": name})))
+    }
+
+    /// `readBundleDetail(name, language, { npmFileSources })`.
+    pub async fn read_bundle_detail(&self, name: &str, language: &str, npm_file_sources: &[String]) -> Result<Value, crate::plugin_host::remote_error::RemoteError> {
+        let bundle = self.listed_bundle(name)?;
+        super::bundle_detail::read_bundle_document(&bundle, language, npm_file_sources, &self.detail_options()).await
+    }
+
+    /// `GET /api/plugin-manager/detail-file?bundle=&document=&path=[&sources=]`
+    /// (`serveDetailFile`); `Err` is a failure the route rethrows.
+    pub async fn serve_detail_file(&self, query: &str) -> Result<super::bundle_detail::DetailResponse, String> {
+        use super::bundle_detail::detail_image_response;
+        let params: Vec<(String, String)> = url::form_urlencoded::parse(query.trim_start_matches('?').as_bytes()).into_owned().collect();
+        let get = |key: &str| params.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
+        let cache = "no-store";
+        let (Some(bundle), Some(document), Some(path)) = (get("bundle"), get("document"), get("path")) else {
+            return Ok(detail_image_response(Err("invalid"), cache));
+        };
+        let sources: Vec<String> = get("sources").map(|s| s.split(',').map(str::to_owned).collect()).unwrap_or_default();
+        let listed = match self.listed_bundle(&bundle) {
+            Ok(listed) => listed,
+            Err(error) if error.code == "plugin-manager/unknown-bundle" => return Ok(detail_image_response(Ok(None), cache)),
+            Err(error) => return Err(error.message),
+        };
+        match super::bundle_detail::read_bundle_image(&listed, &document, &path, &sources, &self.detail_options()).await {
+            Ok(image) => Ok(detail_image_response(Ok(image), cache)),
+            Err(error) if error.code == "plugin-manager/unknown-bundle" => Ok(detail_image_response(Ok(None), cache)),
+            Err(error) if error.code == "plugin-manager/detail-unavailable" => {
+                let reason = error.details["reason"].as_str().unwrap_or("invalid").to_owned();
+                Ok(detail_image_response(Err(reason.as_str()), cache))
+            }
+            Err(error) => Err(error.message),
         }
     }
 
@@ -754,7 +853,6 @@ impl PluginManager {
                 Err(Failure::Cancelled) => {
                     result.insert("application".into(), json!("cancelled"));
                 }
-                Err(Failure::Manager { code, message }) => return Err(Failure::Manager { code, message }),
                 Err(error) => {
                     result.insert("application".into(), json!("failed"));
                     result.insert("error".into(), management_error(&error));
@@ -833,7 +931,7 @@ impl PluginManager {
     pub async fn set_plugin_enabled(&self, id: &str, enabled: bool) -> Result<ChangeResult, Failure> {
         self.change(("enable", id, Some(enabled)), "plugin", None, |result| async move {
             self.configure(async {
-                let row = self.list_plugins()?.into_iter().find(|item| item["entryId"] == id).ok_or(Failure::management("unknown-plugin"))?;
+                let row = self.list_plugins().await?.into_iter().find(|item| item["entryId"] == id).ok_or(Failure::management("unknown-plugin"))?;
                 if let Some(reason) = row.get("readOnlyReason").and_then(Value::as_str) {
                     return Err(Failure::management(if reason == "management-required" { "management-required" } else { "unaddressable" }));
                 }
@@ -841,7 +939,7 @@ impl PluginManager {
                 super::patch::write_plugin_enabled(&self.profile, &patch_id, row["moduleName"].as_str().unwrap_or_default(), enabled)?;
                 let reload = self.reload(if enabled { vec![patch_id] } else { Vec::new() }).await?;
                 result.lock().unwrap().extend(reload);
-                let current = self.list_plugins()?.into_iter().find(|item| item["entryId"] == id);
+                let current = self.list_plugins().await?.into_iter().find(|item| item["entryId"] == id);
                 Ok((current.and_then(|c| c.get("enabled").and_then(Value::as_bool)) != Some(enabled) && self.hmr().is_some()).then_some("overridden"))
             })
             .await
@@ -871,7 +969,7 @@ impl PluginManager {
     // ---- installs ------------------------------------------------------
 
     /// Register an installation under its request id (`installs.set`).
-    pub(super) fn track_install(&self, request_id: &str) -> (watch::Receiver<bool>, watch::Sender<Option<Map<String, Value>>>) {
+    pub(super) fn track_install(&self, request_id: &str) -> (watch::Receiver<bool>, watch::Sender<Option<Result<Map<String, Value>, String>>>) {
         let (abort, abort_rx) = watch::channel(false);
         let (result_tx, result_rx) = watch::channel(None);
         self.installs.lock().unwrap().insert(request_id.to_owned(), InstallControl { abort, applying: false, result: result_rx });
@@ -888,11 +986,12 @@ impl PluginManager {
         self.installs.lock().unwrap().remove(request_id);
     }
 
-    /// `waitForInstall(requestId)`.
-    pub async fn wait_for_install(&self, request_id: &str) -> Option<Map<String, Value>> {
-        let mut result = self.installs.lock().unwrap().get(request_id)?.result.clone();
-        let settled = result.wait_for(Option::is_some).await.ok()?.clone();
-        settled
+    /// `waitForInstall(requestId)`: the active installation's result, or
+    /// `Ok(None)` for no active request; a rejected installation rejects.
+    pub async fn wait_for_install(&self, request_id: &str) -> Result<Option<Map<String, Value>>, String> {
+        let Some(mut result) = self.installs.lock().unwrap().get(request_id).map(|c| c.result.clone()) else { return Ok(None) };
+        let settled = result.wait_for(Option::is_some).await.map_err(|e| e.to_string())?.clone();
+        settled.expect("settled").map(Some)
     }
 
     /// `cancelInstall(requestId)`.

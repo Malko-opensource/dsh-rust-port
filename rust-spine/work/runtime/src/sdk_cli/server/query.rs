@@ -11,7 +11,9 @@
 //!   `goalUnavailable` need the goal service, which this build does not
 //!   compose; goal outcomes still come from durable `goal/change` events.
 use super::{SdkServer, Transport};
-use crate::plugin_host::registries::agents::{AgentDisposed, AgentError, AgentStatus, SessionEvent};
+use crate::plugin_host::registries::agents::{
+    AgentDisposed, AgentError, AgentStatus, SessionEvent,
+};
 use crate::plugin_host::registries::commands::{CommandExecution, CommandResult};
 use crate::plugin_host::registries::{AgentHandle, AgentRef, AgentStatusKind};
 use crate::plugin_host::{Effect, Invocation};
@@ -32,7 +34,10 @@ pub(crate) fn js_space(c: char) -> bool {
 
 /// `queryContent`: validate the fields input routing reads.
 pub(crate) fn query_content(value: Option<&Value>) -> Result<Vec<Value>, String> {
-    let Some(values) = value.and_then(Value::as_array).filter(|values| !values.is_empty()) else {
+    let Some(values) = value
+        .and_then(Value::as_array)
+        .filter(|values| !values.is_empty())
+    else {
         return Err("session/query requires a non-empty contentBlocks array".into());
     };
     let mut blocks = Vec::with_capacity(values.len());
@@ -55,7 +60,10 @@ pub(crate) fn query_content(value: Option<&Value>) -> Result<Vec<Value>, String>
         if kind == "image" && map.contains_key("data") {
             let mime = map.get("mimeType").and_then(Value::as_str);
             let valid = map["data"].is_string()
-                && matches!(mime, Some("image/png" | "image/jpeg" | "image/webp" | "image/gif"))
+                && matches!(
+                    mime,
+                    Some("image/png" | "image/jpeg" | "image/webp" | "image/gif")
+                )
                 && !map.get("name").is_some_and(|name| !name.is_string())
                 && map
                     .keys()
@@ -107,7 +115,9 @@ fn resolve_command<'a>(token: &str, descriptors: &'a [Value]) -> Option<&'a Valu
     let (_, definition, _) = BUILTINS
         .iter()
         .find(|(name, _, zh)| *zh == token || *name == token)?;
-    descriptors.iter().find(|d| d["definitionId"] == *definition)
+    descriptors
+        .iter()
+        .find(|d| d["definitionId"] == *definition)
 }
 
 /// `builtinCommandName`.
@@ -124,7 +134,10 @@ pub(crate) fn query_command(text: &str, descriptors: &[Value]) -> Option<String>
     if !trimmed.starts_with('/') {
         return None;
     }
-    let separator = trimmed.char_indices().find(|(_, c)| js_space(*c)).map(|(i, _)| i);
+    let separator = trimmed
+        .char_indices()
+        .find(|(_, c)| js_space(*c))
+        .map(|(i, _)| i);
     let name = &trimmed[1..separator.unwrap_or(trimmed.len())];
     let descriptor = resolve_command(name, descriptors)?;
     let registered = descriptor["name"].as_str()?;
@@ -150,7 +163,10 @@ pub(crate) fn query_command(text: &str, descriptors: &[Value]) -> Option<String>
 }
 
 /// `queryCommandImages`: the encoded images beside the command's text block.
-pub(crate) fn query_command_images(blocks: &[Value], text_index: usize) -> Result<Vec<Value>, String> {
+pub(crate) fn query_command_images(
+    blocks: &[Value],
+    text_index: usize,
+) -> Result<Vec<Value>, String> {
     let mut images = Vec::new();
     for (index, block) in blocks.iter().enumerate() {
         if index == text_index {
@@ -220,17 +236,21 @@ impl QueryActivity {
         let ctx = &server.ctx;
         let mut listeners = Vec::new();
         let weak = activity.me.clone();
-        listeners.push(ctx.on::<SessionEvent>(Arc::new(move |agent: &AgentRef, event: &Value| {
-            if let Some(activity) = weak.upgrade().filter(|a| same(agent, &a.agent)) {
-                activity.session_event(event);
-            }
-        }))?);
+        listeners.push(ctx.on::<SessionEvent>(Arc::new(
+            move |agent: &AgentRef, event: &Value| {
+                if let Some(activity) = weak.upgrade().filter(|a| same(agent, &a.agent)) {
+                    activity.session_event(event);
+                }
+            },
+        ))?);
         let weak = activity.me.clone();
-        listeners.push(ctx.on::<AgentStatus>(Arc::new(move |agent: &AgentRef, _status: &str| {
-            if let Some(activity) = weak.upgrade().filter(|a| same(agent, &a.agent)) {
-                activity.check();
-            }
-        }))?);
+        listeners.push(ctx.on::<AgentStatus>(Arc::new(
+            move |agent: &AgentRef, _status: &str| {
+                if let Some(activity) = weak.upgrade().filter(|a| same(agent, &a.agent)) {
+                    activity.check();
+                }
+            },
+        ))?);
         let weak = activity.me.clone();
         listeners.push(ctx.on::<AgentError>(Arc::new(
             move |agent: &AgentRef, _turn: u64, _step: u64, _error: &str| {
@@ -272,9 +292,9 @@ impl QueryActivity {
                     }
                 }
                 "agent/inbox/spliced" if own => {
-                    let user = data["inserted"]
-                        .as_array()
-                        .is_some_and(|inserted| inserted.iter().any(|m| m["source"]["kind"] == "user"));
+                    let user = data["inserted"].as_array().is_some_and(|inserted| {
+                        inserted.iter().any(|m| m["source"]["kind"] == "user")
+                    });
                     if user {
                         state.input = true;
                     }
@@ -376,7 +396,10 @@ impl QueryActivity {
             let Some(result) = state.result.as_ref().filter(|_| !state.closed) else {
                 return;
             };
-            let turn_reason = state.turn_reason.clone().unwrap_or_else(|| "completed".into());
+            let turn_reason = state
+                .turn_reason
+                .clone()
+                .unwrap_or_else(|| "completed".into());
             if let CommandResult::Error { text } = result {
                 Some(("error".to_owned(), text.clone()))
             } else if state.input && !state.input_idle {
@@ -386,7 +409,11 @@ impl QueryActivity {
                     None => None,
                     Some(_) if self.agent.status() != AgentStatusKind::Idle => None,
                     Some(outcome) => {
-                        let reason = if outcome == "completed" { turn_reason } else { outcome.to_owned() };
+                        let reason = if outcome == "completed" {
+                            turn_reason
+                        } else {
+                            outcome.to_owned()
+                        };
                         let response = state.response.clone().filter(|text| !text.is_empty());
                         Some((reason, response.unwrap_or_default()))
                     }

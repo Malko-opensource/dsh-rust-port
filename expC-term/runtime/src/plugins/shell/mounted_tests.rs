@@ -247,22 +247,16 @@ async fn a_notice_newer_than_the_read_snapshot_is_kept() {
     h.call(&agent, "job_kill", json!({"job_id": id})).await;
 }
 
-/// Run `future` to completion on this thread (a listener has no executor).
+/// Run `future` to completion on this thread (a listener has no executor):
+/// poll, then sleep briefly, until it is ready.
 fn block_on<F: std::future::Future>(future: F) -> F::Output {
-    struct Unpark(std::thread::Thread);
-    impl std::task::Wake for Unpark {
-        fn wake(self: Arc<Self>) {
-            self.0.unpark();
-        }
-    }
-    let waker = std::task::Waker::from(Arc::new(Unpark(std::thread::current())));
-    let mut cx = std::task::Context::from_waker(&waker);
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
     let mut future = std::pin::pin!(future);
     loop {
         if let std::task::Poll::Ready(output) = future.as_mut().poll(&mut cx) {
             return output;
         }
-        std::thread::park_timeout(Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(5));
     }
 }
 

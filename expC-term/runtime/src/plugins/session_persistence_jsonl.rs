@@ -53,13 +53,40 @@ impl SessionPersistence {
 
     /// Materialize a new Session; an existing id is refused by the store.
     pub fn create(&self, header: &Header) -> Result<Arc<BufferedSessionEvents>, String> {
+        crate::debug_assert_host_thread!();
         self.live
             .create(header, None)?
             .ok_or_else(|| "session persistence cannot create JSONL sessions".to_owned())
     }
 
+    /// Materialize a new Session whose first `inherited` events are a
+    /// fork-inherited prefix (`inheritedEventCount`).
+    pub fn create_inherited(
+        &self,
+        header: &Header,
+        inherited: Option<u64>,
+    ) -> Result<Arc<BufferedSessionEvents>, String> {
+        self.live
+            .create(header, inherited)?
+            .ok_or_else(|| "session persistence cannot create JSONL sessions".to_owned())
+    }
+
+    /// Materialize a forked Session from its parent's cut and constructor
+    /// log (`parentSource`).
+    pub fn fork_inherited(
+        &self,
+        header: &Header,
+        inherited: Option<u64>,
+        source: crate::sqlite_sessions::ForkSource<'_>,
+    ) -> Result<Arc<BufferedSessionEvents>, String> {
+        self.live
+            .fork(header, inherited, source)?
+            .ok_or_else(|| "session persistence cannot fork JSONL sessions".to_owned())
+    }
+
     /// Open a stored Session for writing, migrating older formats.
     pub fn open(&self, id: &str) -> Result<Arc<BufferedSessionEvents>, String> {
+        crate::debug_assert_host_thread!();
         let id = WireText::from(id);
         let header = self.store.header_for_id(&id)?.ok_or_else(|| {
             format!(
@@ -73,6 +100,7 @@ impl SessionPersistence {
     }
 
     pub async fn dispose(&self, session: &Arc<BufferedSessionEvents>) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         self.live.dispose(session).await
     }
 }

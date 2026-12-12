@@ -269,9 +269,10 @@ impl SystemPrompt {
         });
         let mut rendered = Vec::new();
         for section in sections {
-            let text = section.text.resolve(context).map_err(|error| {
-                format!("system prompt section {:?} failed: {error}", section.name)
-            })?;
+            let text = section
+                .text
+                .resolve(context)
+                .map_err(|error| format!("system prompt section {:?} failed: {error}", section.name))?;
             let text = if section.interpolate {
                 interpolate(&text, &variables, "section", &section.name)?
             } else {

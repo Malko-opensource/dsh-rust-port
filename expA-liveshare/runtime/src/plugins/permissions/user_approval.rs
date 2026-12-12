@@ -441,7 +441,7 @@ impl Plugin for PolicyContext {
 /// `tools/pre-execute` Ask routed through this service (`serviceAsk` of
 /// dsh-tools, which reads `ctx.get('approval')`): the host's tools registry
 /// holds this adapter while both services are live.
-struct ToolApprovalAdapter(Weak<ApprovalService>);
+pub(super) struct ToolApprovalAdapter(pub(super) Weak<ApprovalService>);
 
 impl ToolApproval for ToolApprovalAdapter {
     fn request(
@@ -449,7 +449,7 @@ impl ToolApproval for ToolApprovalAdapter {
         exec: &ToolExecution,
         reason: Option<String>,
         display_reason: Option<Vec<(String, String)>>,
-    ) -> BoxFuture<'static, &'static str> {
+    ) -> BoxFuture<'static, Result<&'static str, String>> {
         let service = self.0.upgrade();
         let request = exec.agent.clone().map(|agent| ApprovalRequest {
             agent,
@@ -460,13 +460,15 @@ impl ToolApproval for ToolApprovalAdapter {
             signal: Some(exec.signal.clone()),
         });
         Box::pin(async move {
-            // No agent: nothing to audit to or route through (the original
-            // denies it before asking). A thrown request (outside a turn)
-            // cannot be carried by the host's outcome strings: unavailable.
+            // The host denies an agentless Ask before asking (the original's
+            // text); answering one here would have nothing to audit to. A
+            // service that went away answers unavailable. A throwing
+            // `approval.request` (outside a turn) rejects, failing the call
+            // as the original's awaited throw does.
             let (Some(service), Some(request)) = (service, request) else {
-                return ApprovalOutcome::Unavailable.as_str();
+                return Ok(ApprovalOutcome::Unavailable.as_str());
             };
-            service.request(request).await.map_or(ApprovalOutcome::Unavailable.as_str(), ApprovalOutcome::as_str)
+            service.request(request).await.map(ApprovalOutcome::as_str)
         })
     }
 }

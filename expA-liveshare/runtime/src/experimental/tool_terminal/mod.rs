@@ -486,7 +486,7 @@ fn require_agent(agent: &Option<AgentRef>) -> Result<AgentRef, ToolError> {
         .ok_or_else(|| ToolError::unavailable("terminal tools require an initiating agent"))
 }
 
-fn session_id(args: &Value) -> Result<(String, Value), ToolError> {
+fn session_id(args: &Value) -> Result<String, ToolError> {
     let id = args["sessionId"].as_str().unwrap_or_default();
     if id.is_empty() {
         return Err(ToolError::args(vec![
@@ -515,7 +515,7 @@ pub async fn execute(
     services: &Services,
     config: &Config,
     call: Call,
-) -> Result<String, ToolError> {
+) -> Result<(String, Value), ToolError> {
     let definition = definitions(config)
         .into_iter()
         .find(|definition| definition.name == call.name)
@@ -523,6 +523,13 @@ pub async fn execute(
             message: format!("Unknown tool: {}", call.name),
             info: None,
         })?;
+    // JSON `null` is a non-object argument value (the fs helper reads `null` as omitted arguments).
+    if call.arguments.is_null() {
+        return Err(ToolError {
+            message: "invalid arguments: \"arguments\" must be an object".into(),
+            info: Some(("ToolArgsError".into(), "INVALID_ARGS".into())),
+        });
+    }
     let args =
         crate::plugins::fs::schema::checked_arguments(&definition.parameters, &call.arguments)
             .map_err(|failure| ToolError {

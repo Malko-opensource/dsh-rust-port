@@ -3,11 +3,10 @@
 //! the `pluginInventory/list` Remote, and `readPluginInventory(ctx)` that the
 //! plugin manager reads.
 //!
-//! The port's `loader` service is opaque and the native loader keeps no
-//! entry list (disabled rows are not mounted at all), so the entries come
-//! from a [`LoaderEntries`] source provided under [`LOADER_ENTRIES`]. Until
-//! the spine provides one (spine ask in the plugin-manager report), the
-//! inventory lists no entries.
+//! The entries come from the profile's `LiveLoader` (service
+//! [`LIVE_LOADER`], spine ask 53), which records every row including
+//! disabled ones; a [`LoaderEntries`] source under [`LOADER_ENTRIES`]
+//! takes precedence (tests, other hosts).
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::{Context, ServiceBridge};
 use serde_json::{json, Map, Value};
@@ -53,20 +52,107 @@ pub trait LoaderEntries: Send + Sync {
 /// The service value provided under [`LOADER_ENTRIES`].
 pub struct LoaderEntriesService(pub Arc<dyn LoaderEntries>);
 
-/// The current entries, or none when no source is provided.
+/// Service name of the live profile Loader (`plugin_host::loader::LiveLoader`).
+pub const LIVE_LOADER: &str = "liveLoader";
+
+/// One `LiveLoader` entry as the inventory reads it. A fiber that reached
+/// `disposed` has no `uid` (`fiber.uid === null`).
+fn from_mounted(entry: crate::plugin_host::loader::MountedEntry) -> LoaderEntry {
+    let phase = entry.phase();
+    let fiber = entry.fiber.as_ref().map(|fiber| EntryFiber {
+        uid: (fiber.state() != crate::plugin_host::FiberState::Disposed).then_some(fiber.id),
+        phase,
+        error: (phase == Some("failed")).then(|| fiber.error()).flatten(),
+    });
+    LoaderEntry {
+        id: entry.id,
+        options: entry.options,
+        enabled: entry.enabled,
+        fiber,
+        base_url: entry.base_url,
+        tree_entry_id: entry.tree_entry_id,
+    }
+}
+
+/// The current entries (`ctx.loader.entries()`): an explicit
+/// [`LoaderEntriesService`], else the profile's `LiveLoader`, else none.
+/// Read on every call, so entries mounted after this plugin are seen.
 pub fn loader_entries(ctx: &Context) -> Vec<LoaderEntry> {
-    ctx.get::<LoaderEntriesService>(LOADER_ENTRIES).map(|service| service.0.entries()).unwrap_or_default()
+    if let Some(service) = ctx.get::<LoaderEntriesService>(LOADER_ENTRIES) {
+        return service.0.entries();
+    }
+    ctx.get::<crate::plugin_host::loader::LiveLoader>(LIVE_LOADER)
+        .map(|loader| loader.entries().into_iter().map(from_mounted).collect())
+        .unwrap_or_default()
 }
 
-/// Package display metadata for a module at a base URL (`pluginPackages.metaOf`).
-fn meta_of(name: &str, base_url: &str) -> Option<Value> {
-    let path = base_url.strip_prefix("file://").map(|p| p.to_owned())?;
-    let dir = std::path::Path::new(&path).parent()?.to_path_buf();
-    crate::package_resources::profile_plugin_meta(name, &dir)
+/// Package display metadata for a module at a base URL (`pluginPackages.metaOf`);
+/// none without the `pluginPackages` resolution, as in the original.
+fn meta_of(ctx: &Context, name: &str, base_url: &str) -> Option<Value> {
+    if !ctx.has("pluginPackages") {
+        return None;
+    }
+    let path = url::Url::parse(base_url).ok()?.to_file_path().ok()?;
+    crate::package_resources::profile_plugin_meta(name, path.parent()?)
 }
 
-/// `readPluginInventory(ctx)`: `{ entries, managementAvailable? }`.
-pub fn read_plugin_inventory(ctx: &Context) -> Value {
+/// The agent-preset roster's per-preset compositions
+/// (`agentPresets.compositionInventory()`), each `{ id, name?, isDefault,
+/// broken?, rows: [{ entryId, moduleName, enabled, condition?, fiberState? }] }`
+/// with `fiberState` the numeric Cordis `FiberState`.
+pub trait CompositionInventory: Send + Sync {
+    fn composition_inventory(&self) -> crate::plugin_host::BoxFuture<'static, Result<Vec<Value>, String>>;
+}
+
+/// The value the agent-preset roster provides under `agentPresets` for the inventory.
+pub struct AgentPresetsInventory(pub Arc<dyn CompositionInventory>);
+
+/// `FIBER_PHASE[state]`.
+fn fiber_phase(state: Option<&Value>) -> Value {
+    match state.and_then(Value::as_u64) {
+        Some(0) => json!("pending"),
+        Some(1) => json!("loading"),
+        Some(2) => json!("active"),
+        Some(3) => json!("failed"),
+        Some(5) => json!("unloading"),
+        _ => Value::Null,
+    }
+}
+
+/// `readPluginInventory(ctx)`: `{ entries, agentPresets?, managementAvailable? }`.
+pub async fn read_plugin_inventory(ctx: &Context) -> Result<Value, String> {
+    let snapshot = read_entries(ctx);
+    let Some(presets) = ctx.get::<AgentPresetsInventory>("agentPresets") else { return Ok(snapshot) };
+    let groups = presets.0.composition_inventory().await?;
+    let base = ctx.base_url().map(str::to_owned);
+    let groups: Vec<Value> = groups
+        .into_iter()
+        .map(|mut group| {
+            if let Some(rows) = group.get_mut("rows").and_then(Value::as_array_mut) {
+                for row in rows.iter_mut() {
+                    let Some(object) = row.as_object_mut() else { continue };
+                    let state = object.shift_remove("fiberState");
+                    object.insert("fiberPhase".into(), fiber_phase(state.as_ref()));
+                    let name = object.get("moduleName").and_then(Value::as_str).unwrap_or_default().to_owned();
+                    if let Some(meta) = base.as_deref().and_then(|base| meta_of(ctx, &name, base)) {
+                        object.insert("meta".into(), meta);
+                    }
+                }
+            }
+            group
+        })
+        .collect();
+    let mut out = Map::new();
+    out.insert("entries".into(), snapshot["entries"].clone());
+    out.insert("agentPresets".into(), Value::Array(groups));
+    if let Some(available) = snapshot.get("managementAvailable") {
+        out.insert("managementAvailable".into(), available.clone());
+    }
+    Ok(Value::Object(out))
+}
+
+/// The Loader entries part of the snapshot (no preset roster).
+pub fn read_entries(ctx: &Context) -> Value {
     let mut entries = Vec::new();
     for entry in loader_entries(ctx) {
         if crate::profile_tree::truthy(entry.options.get("group")) {
@@ -84,7 +170,7 @@ pub fn read_plugin_inventory(ctx: &Context) -> Value {
             }
         }
         let name = entry.options.get("name").and_then(Value::as_str).unwrap_or_default();
-        if let Some(meta) = entry.base_url.as_deref().and_then(|base| meta_of(name, base)) {
+        if let Some(meta) = entry.base_url.as_deref().and_then(|base| meta_of(ctx, name, base)) {
             out.insert("meta".into(), meta);
         }
         entries.push(Value::Object(out));
@@ -104,8 +190,8 @@ pub struct PluginInventoryGateway {
 
 impl PluginInventoryGateway {
     /// `@Remote('list')`.
-    pub fn list(&self) -> Value {
-        read_plugin_inventory(&self.ctx)
+    pub async fn list(&self) -> Result<Value, String> {
+        read_plugin_inventory(&self.ctx).await
     }
 }
 
@@ -120,7 +206,7 @@ impl ServiceBridge for Bridge {
         let gateway = self.0.clone();
         Box::pin(async move {
             match method.as_str() {
-                "list" => Ok(gateway.list()),
+                "list" => gateway.list().await,
                 other => Err(format!("{other}() is not available to JavaScript plugins")),
             }
         })

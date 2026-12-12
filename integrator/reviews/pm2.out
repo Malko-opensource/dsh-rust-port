@@ -1,0 +1,92 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the plugin-manager family against the pm1 findings and the original, read-only. First I'll load the previous review and map the port and original trees.
+
+The previous review listed five blockers and fourteen should-fixes. I'll check each against the current port, then the round-2 files.
+
+The change-path and profile composition look updated. I'll verify the process-kill timer, error folding at the outer catch, and the remaining should-fixes against the original.
+
+The five pm1 blockers are fixed. Two pm1 should-fixes are still open, and the pipe-error fix is only partial. Round 2 matches the original on path checks, headers, and the create/install/undo shape, with the gaps below.
+
+## pm1 blockers
+
+**FIXED** — `change()` folds every operation error, including `Failure::Manager`, into `application: "failed"` with `{code: "operation-error", diagnostic}` and still emits `plugin-manager/changed` at phase `settled`. Only a lock failure, disposal before the operation, or `disk_state` leaves that block and reports phase `unknown`.
+
+```844:866:runtime/src/plugins/plugin_manager/service.rs
+            match outcome {
+                Ok(Some(application)) => {
+                    result.insert("application".into(), json!(application));
+                }
+                // ...
+                Err(error) => {
+                    result.insert("application".into(), json!("failed"));
+                    result.insert("error".into(), management_error(&error));
+                }
+            }
+            // ...
+            events::emit::<Changed>(&self.ctx, &json!({"reason": reason}));
+```
+
+`remove_bundle` / `set_plugin_enabled` profile-read failures are covered at `service_tests.rs:527` and `:544`.
+
+**FIXED** — A group kill still sends `SIGKILL` 5 s after `SIGTERM` when the leader has already exited (`process.rs:306-317`). A stalled run waits for that tree before restore (`operations.rs:512-515`). A cancel still returns after the 2 s drain while that timer runs, which is the same split as the original (`awaitTreeGone` only when the silence bound fired).
+
+**FIXED** — `started_bundles` is the layers that load (`profile.rs:35-60`), and a projected `startedBundles` replaces that (`mod.rs:107-108`).
+
+**FIXED** — Composition is bundle layers, the profile patch, `home/cordis.patch.yml`, `overlayPaths`, then the telemetry opt-out when `DSH_TELEMETRY_DISABLED` is non-empty and `session-telemetry-otel` is present (`profile.rs:240-257`).
+
+**FIXED** — `waitForInstall` gets the `change()` rejection (`service_ops.rs:474-475`, `service.rs:991-994`), not `{}`.
+
+## pm1 should-fixes
+
+| Item | Status | Where |
+|---|---|---|
+| Git probes get `packageManager.env` | **FIXED** | `service_ops.rs:531`, `:550`, `:898`; merged in `git.rs:42-59` |
+| Missing runtime version skips that spec | **FIXED** | `operations.rs:443` |
+| Dispose waits for git checks | **FIXED** | `service_ops.rs:530`, `:897` hold `operations`; `service.rs:228-230` takes the write lock |
+| `record_run` failure fails the run; `run.json` is removed on every exit | **FIXED** | `operations.rs:115-130`; spawn failure kills at `process.rs:194-197` |
+| `enable` lets `listBundles` reject the act | **FIXED** | `recommendations/official.rs:320-323` |
+| Dismissal / decision append failures reject | **FIXED** | `action_cards/mod.rs:218`; `official.rs:268` |
+| Sandbox `resolve` failure rejects `act` | **FIXED** | `action_cards/mod.rs:234-236` |
+| Abort code is `ABORTED` | **FIXED** | `tools.rs:165`, `:170` |
+| Restore ignores only a missing file | **FIXED** | `operations.rs:423-427`, `service_ops.rs:429-433` |
+| Projected `packageManager` is what `new` runs | **FIXED** | `mod.rs:56-59`, `:116-122` |
+| `agentPresets` plus percent-decoded `meta` only when `pluginPackages` exists | **FIXED** | `plugin_inventory/mod.rs:91-96`, `:122-151`; LiveLoader adapter `:60-86` |
+| Proxy overlay after the scrub | **NOT FIXED** | `operations.rs:63-70` still returns the scrubbed parent env with no `proxyEnvironmentForChild` overlay, so pnpm and git do not inherit the parent's proxy routing |
+| Ancestor `UNLOADING` / disposed fibers refuse card work | **NOT FIXED** | `action_cards/mod.rs:99-100` and `creation_kind.rs:178-179` look only at this fiber |
+| Pipe or log errors fail the run | **PARTLY** | A read or log error is stored and the tree is killed (`process.rs:212-214`, `:248-255`). `operations.rs:491` then drops that error when the 2 s drain also sets `cut` (`process.rs:328-330`). A run that already exited 0 can continue into the post-install check instead of restoring `package.json` and `pnpm-lock.yaml` |
+
+## Round 2
+
+Bundle detail matches the original on the checks that matter. `meta.detail` rejects empty segments, `.`, `..`, backslashes, and schemes (`bundle_detail.rs:258-260`). Image paths are normalized and rejected when they leave the root (`:354-368`). Local reads `canonicalize` and require the file to stay inside the package (`:169-177`), so a symlink to the outside is absent. Response headers are `nosniff` and `sandbox; default-src 'none'; style-src 'unsafe-inline'` (`:480-484`). `HttpFetcher` does not follow a redirect off the original origin and stops after 3 hops (`:54-79`). Language chain, locale lookup, README ranking, and npm CDN order match.
+
+Generated-bundle checks match on insert-only operations, alias refusal, contained relative symlinks, and `resolve.exports`-style `import` / `default` / `node` targets (`generated_bundle.rs:27-31`, `:102-117`, `:121-174`). `!!js` scalars are refused, which is the tag the profile loader would turn into an expression.
+
+Plugin-reference is a prepended `agent/pre-step` listener that runs the other listeners first, then appends the recall message (`plugin_reference.rs:176-186`). Inventory reads `LiveLoader` entries when no test double is provided (`plugin_inventory/mod.rs:77-86`), including disabled rows and `tree_entry_id`.
+
+Create records `creating`, validates, copies, validates the copy, then installs. Undo removes only from `installed` or `kept` and moves to `removed` only when application is `applied`. Restore revalidates the profile copy. A thrown install is recorded as `failed`. Reopen reconciles `creating` / `installing` / `unconfirmed` against what is actually installed (`creation_kind.rs:206-236`, `:386-519`).
+
+## New findings
+
+**SHOULD-FIX** `bundle_detail.rs:85-91` — If `Content-Length` is missing or smaller than the body, `bytes()` buffers the whole response and only then applies `max`. The original stops the stream at `maxBytes`.
+
+**SHOULD-FIX** `yaml_nodes.rs:100-103` and `generated_bundle.rs:27-31` — Only scalar tags and aliases are refused. A tag on a map or sequence is discarded, so a patch the original rejects as non-plain YAML can pass validation. The profile loader later rejects unknown collection tags, so this does not execute them.
+
+**SHOULD-FIX** `creation_kind.rs:182-186` — A failed decision append is logged and the job continues. The original `record` throws, so the client does not see a phase that was not saved.
+
+**SHOULD-FIX** `creation_kind.rs:288-313` and `:596-598` — `listBundles` or `removeBundle` throwing during undo becomes a settled card (`application: "failed"`, phase unchanged). `act` always returns `Ok`. The original rejects the act and leaves the previous decision.
+
+**SHOULD-FIX** `creation_kind.rs:402` — The Creator workspace is created with the process umask. The original uses mode `0o700`.
+
+**SHOULD-FIX** `creation_kind.rs:634-643` — Unload aborts Creator jobs and waits for those jobs. It does not wait for an in-flight undo, restore, or recover. The original waits for that set before the plugin finishes disposing.
+
+**SHOULD-FIX** `creation_kind.rs:9` — The Creator guard is not registered. While a job is running, the original refuses `plugin_manager` except the three list actions for any agent under that Creator. Nothing here enforces that, so the child can install or edit the profile before validation.
+
+**NIT** `creation_kind.rs:257-260` — `select!` is not biased. Official recommendations was fixed so a change that has already settled wins (`official.rs:237-240`). Here an unload can drop a finished install and report `unconfirmed`; reopen reconciles it.
+
+**NIT** `bundle_detail.rs:178-181` — Size is taken from metadata before `read`, with no second check on the bytes. The original rejects a file that grew past the limit.
+
+**NIT** `operations.rs:129` — Removing `run.json` ignores every error. The original `rm` ignores only a missing file.
+
+integrate
+EXIT 0

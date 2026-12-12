@@ -184,6 +184,10 @@ fn a_real_bash_session_sends_reads_interrupts_and_closes() {
         let interrupted = sleeping.done().await.unwrap();
         assert_eq!(interrupted.wait_reason, WaitReason::StdinRead, "{interrupted:?}");
         assert!(!sleeping.cancel(), "a settled send cannot be cancelled");
+        // A program that queries the cursor position gets the emulator's reply through the PTY.
+        let query = send("printf '\\033[6n'; IFS= read -rs -d R reply; echo \"cpr:${reply#*[}\"");
+        let answered = query.done().await.unwrap();
+        assert!(answered.viewport.contains("cpr:") && answered.viewport.rsplit("cpr:").next().is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit())), "{:?}", answered.viewport);
         let page = session.read(ReadRequest { offset: None, count: Some(500.0) }).unwrap();
         assert!(page.text.contains("hello-pty-1"), "{page:?}");
         assert!(page.total_lines >= 2.0);

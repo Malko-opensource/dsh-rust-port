@@ -1,1 +1,0 @@
-/Volumes/Backup/dsh-rust-port-checks/expC-term/wincheck cargo check --offline --target x86_64-pc-windows-msvc

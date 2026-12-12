@@ -169,7 +169,7 @@ fn stream_text(output: &CollectedOutput) -> String {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Foreground {
     pub cwd: String,
-    pub exit_code: Option<i32>,
+    pub exit_code: Option<i64>,
     pub signal: Option<String>,
     pub timed_out: bool,
     pub aborted: bool,
@@ -366,7 +366,7 @@ pub fn process_outcome(process: &ShellExecution, escalation_modes: &[&str]) -> O
         (
             TerminalStatus::Completed,
             format!("exit code: {code}"),
-            WireNumber::from_finite(f64::from(code)),
+            WireNumber::from_finite(code as f64),
         )
     };
     let notes = sandbox_notes(process.sandbox().as_ref(), escalation_modes);
@@ -1454,7 +1454,7 @@ mod tests {
         }
     }
 
-    fn result(stdout: &str, stderr: &str, exit_code: Option<i32>, signal: Option<&str>) -> Foreground {
+    fn result(stdout: &str, stderr: &str, exit_code: Option<i64>, signal: Option<&str>) -> Foreground {
         Foreground {
             cwd: "/w".into(),
             exit_code,
@@ -1467,6 +1467,15 @@ mod tests {
             sandbox: None,
             stopped: None,
         }
+    }
+
+    /// shell5: a Windows Job exit past `i32::MAX` (`0xC0000005`) keeps its
+    /// unsigned value in the rendering and the canonical value.
+    #[test]
+    fn an_unsigned_windows_exit_code_survives_end_to_end() {
+        let crashed = result("", "", Some(3_221_225_477), None);
+        assert_eq!(render_result(&crashed, &[]), "(no output)\n[exit code: 3221225477]");
+        assert_eq!(crashed.canonical()["exitCode"], serde_json::json!(3_221_225_477_i64));
     }
 
     #[test]

@@ -1,0 +1,43 @@
+[grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review both slices read-only against the pinned original and the a12 notes, starting with the tunnel worker, the fold-in, and the thread-policy rules those claims depend on.
+
+The tunnel supervisor matches `tunnel-worker.ts` on the races you named. The a12 socket fixes are in the source. None of this is in the crate, so the tests do not run.
+
+## a12 fold-in
+
+| a12 item | Status | Where |
+|---|---|---|
+| Fragment cap 16,384, `Too many message fragments`, status 1008, no `Invalid WebSocket frame:` prefix | **FIXED** | `relay_socket.rs:37-38`, `relay_socket.rs:593-598`. Increment-then-compare matches `receiver.js:504`. |
+| `advance_to` before `on_open` / a queued pong losing to a timer | **FIXED** | Events are stamped at `gateway_driver.rs:86-88` and the driver advances to that stamp at `gateway_driver.rs:170-176`, not to handling time. `ready_state` stays `CONNECTING` until `open` is handled (`gateway_driver.rs:92-97`, `gateway_driver.rs:205-207`), so a heartbeat that does run first does not see `OPEN` and does not ping or count a miss (`worker.ts:195`, `gateway_worker.rs:628-630`). |
+| Protocol error does not half-close | **FIXED** | `relay_socket.rs:378-383` sets `errored` then `close()`; `relay_socket.rs:436-438` shuts the write side down after the close frame, which is `receiverOnError` → `socket.end()`. |
+| `close` / invalid code or reason does not throw | **FIXED** | `relay_socket.rs:150-163`. `close` while `CONNECTING` still aborts and does not throw (`websocket.js:302-307`). |
+| `send` / `ping` while `CONNECTING` dropped | **FIXED** | `relay_socket.rs:121-127`, `relay_socket.rs:133-136`. |
+| One monotonic clock for `openedAt`, the 30 s stability check, and `elapsedMs` | **NOT FIXED** | Kept on purpose at `gateway_driver.rs:42-45`, `gateway_driver.rs:52-64`. Timer delays still match. A wall-clock step does not move those reads. |
+
+On the event-time change: Node runs timers, then poll. `ws` emits `open` inside the poll callback, and `on_open` clears the one-hour deadline before the next timer phase (`worker.ts:213-218`). On this single-threaded `LocalSet` the socket task can emit only while the driver is waiting, and the driver runs immediately afterwards. A stamp from before the deadline therefore still clears it, even if handling is later. That is the bug a12 described, and it is gone. What remains is the same millisecond: `advance_to` runs every timer with `expiry <= stamp` (`gateway_worker.rs:308`) before the event. A handshake or a pong observed on the deadline's own millisecond still loses to that timer. Node can run that poll callback first. Nothing in the tree forces that order.
+
+## Tunnel supervisor
+
+Checked against `tunnel-worker.ts`. These match.
+
+Restart and replay. `on_exit` drops the queue, emits one `share-rpc-cancel` per pending request, then one `share-error` per registration, then arms the backoff (`tunnel_worker.rs:472-511`). The timer replays after dropping queued `add-share`s (`tunnel_worker.rs:530-538`). An add during the backoff updates the registration and stays queued (`tunnel_worker.rs:248-270`, `tunnel_worker.rs:289-293`); the replay sends that spec and that token, not a second fresh one. A remove during the backoff stays in the queue ahead of the surviving adds, which is the recorded "replay past a non-registration command" case. Backoff is 500 ms doubling, cap 10 s (`RESTART_BACKOFF_MAX_MS`), and a process alive 30 s resets it before the next delay is read.
+
+Exit during `stop`. `stopping` is set, registrations and the queue are cleared, `shutdown` is sent, SIGTERM is at 1 s and SIGKILL at 2 s (`tunnel_worker.rs:299-316`). The exit path returns before `share-error` and before another restart (`tunnel_worker.rs:490-491`), then the stop arm clears both timers (`tunnel_worker.rs:350-360`). A second cancel is a no-op. If the 1 s timer and a clean `Exit` are both ready, SIGTERM is applied to a task that has already finished and the delivered status is still the exit code. Node's kill of a dead child does not change the exit status either.
+
+Requests and cancels across a restart. The exit cancel uses the stored token, id, and share, then deletes the request, so a late answer misses the map and is dropped (`tunnel_worker.rs:219-246`). Replay keeps the registration token. A cancel or answer whose token, share, id, or current registration does not match is not emitted (`tunnel_worker.rs:391-395`, `tunnel_worker.rs:439-450`). A new `add-share` mints a new token and cancels that share's requests first.
+
+The 24 recorded scenarios describe that state machine. `tunnel_child` maps spawn, message, `Exit`, `Crash` → `exit(1)`, and kill → `exit(null, signal)` onto it, and the log path is `liveshare-worker-*/tunnel.log` with mode `0600`.
+
+## Findings
+
+**BLOCKER** — `runtime/src/experimental/liveshare/mod.rs:5-16`. `relay_socket`, `gateway_driver`, `gateway_worker`, `random`, `tunnel_worker`, and `tunnel_child` are never declared. `cargo test` does not build the 24 tunnel replays, the socket replays, `refuses_what_ws_throws_for`, or the live driver tests. This is the same hole a12 blocked on. The "139 tests" and "3+3 mutations" claims are not exercised by this tree.
+
+**SHOULD-FIX** — `tunnel_child.rs:63-76` and `tunnel_child.rs:217-219`. Each start does a blocking temp-directory create and open on the runtime thread, and every worker log line is a blocking `writeln`. `thread-policy.md:7-8` puts blocking I/O off that thread; the original `createWriteStream` pipe writes through libuv. A stalled log stalls the host, the gateway task, and the 1 s / 2 s stop timers. `open_log` failure is ignored and the worker still starts (`tunnel_child.rs:98`); `mkdtempSync` throws and `start()` does not spawn.
+
+**NIT** — `gateway_driver.rs:5-7` still says every socket event advances to current time. The event arm uses the stamp (`gateway_driver.rs:173`). A timer due on that exact millisecond still runs first (`gateway_worker.rs:308`), so a handshake that completes on the one-hour deadline, or a pong on a miss deadline, can `stop_reconnect` or count a miss that Node's poll callback would have cleared. No test locks this.
+
+**NIT** — `gateway_driver.rs:42-45`. The single monotonic clock is still the a12 clock difference.
+
+integrate after blockers
+EXIT 0

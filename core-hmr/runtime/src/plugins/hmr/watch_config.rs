@@ -233,7 +233,7 @@ impl Shared {
             let ready = state.ready;
             match (&self.options.await_write_finish, state.pending.as_mut()) {
                 (Some(_), Some(pending)) => {
-                    if !super::mutant(5) { pending.last_change = now; }
+                    pending.last_change = now;
                     false
                 }
                 (Some(awf), None) if event != FileEvent::Unlink && ready => {
@@ -266,7 +266,7 @@ impl Shared {
                 return;
             }
             match (self.options.await_write_finish, state.pending.take()) {
-                (Some(_), Some(pending)) => if super::mutant(17) { state.pending = Some(pending); false } else { pending.event != FileEvent::Add },
+                (Some(_), Some(pending)) => pending.event != FileEvent::Add,
                 _ => true,
             }
         };
@@ -339,7 +339,7 @@ impl Shared {
         {
             let mut state = self.state.lock().unwrap();
             state.dirty = true;
-            if state.running && !super::mutant(4) {
+            if state.running {
                 return;
             }
             state.running = true;
@@ -406,7 +406,6 @@ impl ExactWatch {
         });
         // Initial scan (`ignoreInitial: false`): an existing target is added
         // before `ready`, so its refresh starts at once.
-        if super::mutant(11) { shared.state.lock().unwrap().ready = true; }
         shared.poll();
         shared.state.lock().unwrap().ready = true;
         let interval = shared.options.interval.max(Duration::from_millis(1));
@@ -444,7 +443,7 @@ impl ExactWatch {
     /// runs inside the refresh being removed, wait for the running refresh.
     pub async fn close(&self, in_transaction: bool) {
         self.close_now();
-        if !in_transaction && !super::mutant(13) {
+        if !in_transaction {
             let mut idle = self.shared.idle.subscribe();
             let _ = idle.wait_for(|idle| *idle).await;
         }

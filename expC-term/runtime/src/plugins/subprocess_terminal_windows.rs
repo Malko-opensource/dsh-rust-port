@@ -513,5 +513,3 @@ impl TerminalHandle for WindowsTerminal {
         Box::pin(settled(rx))
     }
 }
-
-fn wincheck_probe() -> u32 { "not a number" }

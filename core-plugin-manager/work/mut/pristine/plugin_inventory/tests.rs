@@ -90,3 +90,68 @@ async fn carries_each_preset_composition_with_its_fiber_phases() {
         ], "managementAvailable": true})
     );
 }
+
+#[tokio::test]
+async fn reads_the_live_loader_entries_including_disabled_rows() {
+    use crate::plugin_host::fiber::Plugin;
+    use crate::plugin_host::loader::{Catalog, LiveLoader};
+    struct Probe;
+    impl Plugin for Probe {
+        fn name(&self) -> &str {
+            "probe"
+        }
+        fn apply(&self, _ctx: &Context, _config: Value) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    struct Failing;
+    impl Plugin for Failing {
+        fn name(&self) -> &str {
+            "failing"
+        }
+        fn apply(&self, _ctx: &Context, _config: Value) -> Result<(), String> {
+            Err("boom".into())
+        }
+    }
+    struct Probes;
+    impl Catalog for Probes {
+        fn resolve(&self, _ctx: &Context, name: &str) -> Result<Arc<dyn Plugin>, String> {
+            match name {
+                "probe" => Ok(Arc::new(Probe)),
+                "failing" => Ok(Arc::new(Failing)),
+                other => Err(format!("unknown {other}")),
+            }
+        }
+    }
+    let ctx = root();
+    let rows = vec![
+        json!({"id": "a", "name": "probe"}),
+        json!({"id": "off", "name": "probe", "disabled": true}),
+        json!({"id": "g", "group": true, "config": [{"id": "c", "name": "probe"}]}),
+        json!({"id": "bad", "name": "failing"}),
+    ];
+    let (loader, _) = LiveLoader::mount(&ctx, &rows, Arc::new(Probes), None);
+    ctx.provide(LIVE_LOADER, loader, None).unwrap();
+    let entries = loader_entries(&ctx);
+    let ids: Vec<(&str, Option<&str>)> = entries.iter().map(|e| (e.id.as_str(), e.tree_entry_id.as_deref())).collect();
+    assert_eq!(ids, [("include:a", Some("include")), ("include:off", Some("include")), ("include:g", Some("include")), ("include:c", Some("include:g")), ("include:bad", Some("include"))]);
+    let snapshot = read_entries(&ctx);
+    let listed: Vec<(Value, Value, Value)> = snapshot["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| (e["entryId"].clone(), e["enabled"].clone(), e["fiberPhase"].clone()))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            (json!("include:a"), json!(true), json!("active")),
+            (json!("include:off"), json!(false), Value::Null),
+            (json!("include:c"), json!(true), json!("active")),
+            (json!("include:bad"), json!(true), json!("failed")),
+        ]
+    );
+    let bad = &snapshot["entries"][3];
+    assert!(bad["diagnostic"].as_str().unwrap().contains("boom"), "{bad}");
+    assert!(entries[0].fiber.as_ref().unwrap().uid.is_some());
+}

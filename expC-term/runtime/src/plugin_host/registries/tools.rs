@@ -45,6 +45,15 @@ pub struct ToolInvocation {
     pub signal: Signal,
 }
 
+impl ToolInvocation {
+    /// `exec.rootCallId` (ask 52): the model-requested call owning this
+    /// execution tree. The port dispatches no nested (program) calls, so
+    /// every invocation is its own root.
+    pub fn root_call_id(&self) -> &str {
+        &self.call_id
+    }
+}
+
 /// `ToolErrorInfo`: the structured identity of a failure (`HarnessError`
 /// name and code). Persisted on `tool/result` as `error`.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -249,13 +258,14 @@ impl Event for ToolsResult {
 /// The approval channel `PreToolDecision::Ask` is routed through
 /// (`ctx.get('approval')`); set by the permissions package.
 pub trait ToolApproval: Send + Sync {
-    /// `"allowed-once" | "rejected" | "cancelled" | "unavailable"`.
+    /// `"allowed-once" | "rejected" | "cancelled" | "unavailable"`; an
+    /// `Err` (the request threw) fails the call.
     fn request(
         &self,
         exec: &ToolExecution,
         reason: Option<String>,
         display_reason: Option<Vec<(String, String)>>,
-    ) -> BoxFuture<'static, &'static str>;
+    ) -> BoxFuture<'static, Result<&'static str, String>>;
 }
 
 /// The settled batch of one assistant message (`ToolBatchResult`).
@@ -306,19 +316,40 @@ fn approval_denial(reason: String, code: &str) -> PreToolDecision {
     }
 }
 
-/// `failureMessageFromContent`: the text of a blocked result.
+/// `parseArguments`: JSON text parsed, empty text as `{}`, malformed text
+/// kept as the string for tool-owned diagnostics; structured arguments as
+/// they are.
+fn parse_arguments(raw: &Value) -> Value {
+    match raw {
+        Value::String(text) if text.is_empty() => json!({}),
+        Value::String(text) => serde_json::from_str(text).unwrap_or_else(|_| raw.clone()),
+        Value::Null => json!({}),
+        other => other.clone(),
+    }
+}
+
+/// `failureMessageFromContent`: every block, text as is and others as
+/// `[<type> content]`; a fallback when that is empty.
 fn failure_message(content: &[Value]) -> String {
-    let text: Vec<&str> = content
+    let text = content
         .iter()
-        .filter(|block| block["type"] == "text")
-        .filter_map(|block| block["text"].as_str())
-        .collect();
-    let joined = text.join("\n");
-    joined.strip_prefix("Error: ").unwrap_or(&joined).to_owned()
+        .map(|block| match block["type"].as_str() {
+            Some("text") => block["text"].as_str().unwrap_or_default().to_owned(),
+            other => format!("[{} content]", other.unwrap_or("undefined")),
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    if text.is_empty() {
+        return "tool result blocked by post-execute policy".to_owned();
+    }
+    text
 }
 
 struct Entry {
     id: u64,
+    /// The agent this registration is scoped to (`createScope(ctx, agent)`):
+    /// visible and callable only for that agent.
+    receiver: Option<String>,
     definition: ToolDefinition,
     handler: Option<Arc<dyn ToolHandler>>,
 }
@@ -364,6 +395,7 @@ impl Tools {
         definition: ToolDefinition,
         handler: Option<Arc<dyn ToolHandler>>,
     ) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         let id = {
             let mut next = self.next.lock().unwrap();
             *next += 1;
@@ -371,9 +403,10 @@ impl Tools {
         };
         {
             let mut entries = self.entries.lock().unwrap();
+            let receiver = ctx.receiver().map(str::to_owned);
             if entries
                 .iter()
-                .any(|entry| entry.definition.name == definition.name)
+                .any(|entry| entry.definition.name == definition.name && entry.receiver == receiver)
             {
                 return Err(format!(
                     "tool \"{}\" is already registered",
@@ -382,6 +415,7 @@ impl Tools {
             }
             entries.push(Entry {
                 id,
+                receiver,
                 definition,
                 handler,
             });
@@ -398,23 +432,53 @@ impl Tools {
 
     /// Current definitions, by name.
     pub fn definitions(&self) -> Vec<ToolDefinition> {
-        let mut out: Vec<ToolDefinition> = self
-            .entries
-            .lock()
-            .unwrap()
-            .iter()
-            .map(|entry| entry.definition.clone())
-            .collect();
+        self.visible(None)
+    }
+
+    /// The definitions one agent sees (ask 24): global registrations plus
+    /// those scoped to it; a scoped registration shadows a global one of
+    /// the same name.
+    pub fn definitions_for(&self, agent: &str) -> Vec<ToolDefinition> {
+        self.visible(Some(agent))
+    }
+
+    fn visible(&self, agent: Option<&str>) -> Vec<ToolDefinition> {
+        let entries = self.entries.lock().unwrap();
+        let mut out: Vec<ToolDefinition> = Vec::new();
+        for entry in entries.iter() {
+            match (&entry.receiver, agent) {
+                (None, _) => {
+                    let shadowed = agent.is_some_and(|agent| {
+                        entries.iter().any(|other| {
+                            other.receiver.as_deref() == Some(agent)
+                                && other.definition.name == entry.definition.name
+                        })
+                    });
+                    if !shadowed {
+                        out.push(entry.definition.clone());
+                    }
+                }
+                (Some(own), Some(agent)) if own == agent => out.push(entry.definition.clone()),
+                _ => {}
+            }
+        }
         out.sort_by(|a, b| a.name.cmp(&b.name));
         out
     }
 
-    fn handler(&self, name: &str) -> Option<Option<Arc<dyn ToolHandler>>> {
-        self.entries
-            .lock()
-            .unwrap()
-            .iter()
-            .find(|entry| entry.definition.name == name)
+    fn handler(&self, name: &str, agent: Option<&str>) -> Option<Option<Arc<dyn ToolHandler>>> {
+        let entries = self.entries.lock().unwrap();
+        let scoped = agent.and_then(|agent| {
+            entries.iter().find(|entry| {
+                entry.definition.name == name && entry.receiver.as_deref() == Some(agent)
+            })
+        });
+        scoped
+            .or_else(|| {
+                entries
+                    .iter()
+                    .find(|entry| entry.definition.name == name && entry.receiver.is_none())
+            })
             .map(|entry| entry.handler.clone())
     }
 
@@ -423,8 +487,8 @@ impl Tools {
         *self.approval.lock().unwrap() = approval;
     }
 
-    fn entry(&self, name: &str) -> Option<Option<Arc<dyn ToolHandler>>> {
-        self.handler(name)
+    fn entry(&self, name: &str, agent: &str) -> Option<Option<Arc<dyn ToolHandler>>> {
+        self.handler(name, Some(agent))
     }
 
     /// Run the tool calls of one assistant message in order, recording each
@@ -440,18 +504,42 @@ impl Tools {
         calls: &[Value],
         signal: &Signal,
     ) -> Result<ToolBatchResult, String> {
+        crate::debug_assert_host_thread!();
         let mut contexts = Vec::new();
         let mut batch = ToolBatchResult::default();
         for call in calls {
             let call_id = call["id"].as_str().unwrap_or_default().to_owned();
             let name = call["name"].as_str().unwrap_or_default().to_owned();
-            let arguments = call.get("arguments").cloned().unwrap_or(Value::Null);
+            // tool/call keeps the model's raw arguments; policy and the
+            // body see them parsed (`parseArguments`).
+            let raw_arguments = call.get("arguments").cloned().unwrap_or(Value::Null);
+            let arguments = parse_arguments(&raw_arguments);
             let call_seq = agent.append(
                 "tool/call",
-                json!({"turn": turn, "step": step, "callId": call_id, "name": name, "arguments": arguments}),
+                json!({"turn": turn, "step": step, "callId": call_id, "name": name, "arguments": raw_arguments}),
                 None,
                 false,
             )?;
+            if *signal.borrow() {
+                // A call the aborted batch never started (`settlement.skip`):
+                // only its synthetic result is recorded.
+                let skipped = aborted_before_dispatch(None);
+                let message = json!({
+                    "role": "tool",
+                    "source": {"kind": "tool", "callId": call_id},
+                    "toolCallId": call_id,
+                    "content": skipped.content,
+                    "isError": true,
+                    "id": uuid::Uuid::new_v4().to_string(),
+                });
+                let mut data = json!({"turn": turn, "step": step, "message": message});
+                if let Some(info) = skipped.error.as_ref().and_then(|error| error.info.as_ref()) {
+                    data["error"] =
+                        serde_json::to_value(info).map_err(|error| error.to_string())?;
+                }
+                agent.append("tool/result", data, Some(vec![call_seq]), true)?;
+                continue;
+            }
             let exec = Arc::new(ToolExecution {
                 agent: Some(agent.clone()),
                 parent: None,
@@ -464,7 +552,7 @@ impl Tools {
                 call_seq,
                 signal: signal.clone(),
             });
-            let entry = self.entry(&name);
+            let entry = self.entry(&name, &agent.id());
             let handler = entry.clone().flatten();
             let outcome = self.run(agent, &exec, entry).await;
             let outcome = match handler
@@ -540,7 +628,11 @@ impl Tools {
             PreToolDecision::Ask {
                 reason,
                 display_reason,
-            } => self.ask(exec, reason, display_reason).await,
+            } => match self.ask(exec, reason, display_reason).await {
+                Ok(resolved) => resolved,
+                // A throwing approval request fails the call (no policy).
+                Err(error) => return ToolOutcome::failure(error, None),
+            },
             other => (other, false),
         };
         let early = match decision {
@@ -553,6 +645,8 @@ impl Tools {
         let result = match early {
             Some(result) => result,
             None => {
+                let invoked = Arc::new(std::sync::atomic::AtomicBool::new(false));
+                let body_invoked = invoked.clone();
                 // Dispatch through `tools/execute` around the body.
                 let body_exec = exec.clone();
                 let name = exec.name.clone();
@@ -590,6 +684,7 @@ impl Tools {
                             call_seq: body_exec.call_seq,
                             signal: body_exec.signal.clone(),
                         };
+                        body_invoked.store(true, std::sync::atomic::Ordering::SeqCst);
                         let result = handler.execute(call).await;
                         Ok(if *body_exec.signal.borrow() && !result.is_error {
                             aborted_after_dispatch(&result)
@@ -598,20 +693,42 @@ impl Tools {
                         })
                     })
                 });
+                let ran = || invoked.load(std::sync::atomic::Ordering::SeqCst);
                 let dispatched =
                     match waterfall(ctx.listeners_for::<ToolsExecute>(&id), exec.clone(), body)
                         .await
                     {
                         Ok(result) => result,
-                        // A wrapper failure skips post-execute.
+                        // A wrapper failure skips post-execute; after the
+                        // caller's abort it is that cancellation.
+                        Err(error) if fired(exec) => {
+                            let code = if ran() {
+                                TOOL_ABORTED
+                            } else {
+                                TOOL_ABORTED_BEFORE_DISPATCH
+                            };
+                            return ToolOutcome::failure(
+                                error,
+                                Some(ToolErrorInfo {
+                                    name: "AbortError".into(),
+                                    code: code.into(),
+                                    reason: None,
+                                }),
+                            );
+                        }
                         Err(error) => return ToolOutcome::failure(error, None),
                     };
-                let dispatched = if fired(exec) && !dispatched.is_error {
-                    aborted_after_dispatch(&dispatched)
+                if fired(exec) && !dispatched.is_error {
+                    // A wrapper that returned without running the body ends
+                    // before dispatch.
+                    if ran() {
+                        aborted_after_dispatch(&dispatched)
+                    } else {
+                        aborted_before_dispatch(Some(&dispatched))
+                    }
                 } else {
                     dispatched
-                };
-                dispatched
+                }
             }
         };
         // Post-execute policy.
@@ -689,42 +806,76 @@ impl Tools {
         exec: &ToolExecution,
         reason: Option<String>,
         display_reason: Option<Vec<(String, String)>>,
-    ) -> (PreToolDecision, bool) {
+    ) -> Result<(PreToolDecision, bool), String> {
         let approval = self.approval.lock().unwrap().clone();
         let name = &exec.name;
         let Some(approval) = approval else {
             let reason = reason.unwrap_or_else(|| {
                 format!("tool \"{name}\" requires approval (not yet supported)")
             });
-            return (approval_denial(reason, "APPROVAL_UNAVAILABLE"), false);
+            return Ok((approval_denial(reason, "APPROVAL_UNAVAILABLE"), false));
         };
-        match approval.request(exec, reason, display_reason).await {
-            "allowed-once" => (PreToolDecision::Allow, false),
-            "rejected" => (
+        if exec.agent.is_none() {
+            return Ok((
                 approval_denial(
-                    format!("the user rejected tool \"{name}\""),
-                    "APPROVAL_REJECTED",
-                ),
-                false,
-            ),
-            "cancelled" => (
-                approval_denial(
-                    format!("approval for tool \"{name}\" was cancelled"),
-                    "APPROVAL_CANCELLED",
-                ),
-                true,
-            ),
-            _ => (
-                approval_denial(
-                    format!(
-                        "tool \"{name}\" requires approval, but no approval channel is available"
-                    ),
+                    format!("tool \"{name}\" requires approval, but the call has no agent to route it through"),
                     "APPROVAL_UNAVAILABLE",
                 ),
                 false,
-            ),
+            ));
         }
+        Ok(
+            match approval.request(exec, reason, display_reason).await? {
+                "allowed-once" => (PreToolDecision::Allow, false),
+                "rejected" => (
+                    approval_denial(
+                        format!("the user rejected tool \"{name}\""),
+                        "APPROVAL_REJECTED",
+                    ),
+                    false,
+                ),
+                "cancelled" => (
+                    approval_denial(
+                        format!("approval for tool \"{name}\" was cancelled"),
+                        "APPROVAL_CANCELLED",
+                    ),
+                    true,
+                ),
+                _ => (
+                    approval_denial(
+                        format!(
+                        "tool \"{name}\" requires approval, but no approval channel is available"
+                    ),
+                        "APPROVAL_UNAVAILABLE",
+                    ),
+                    false,
+                ),
+            },
+        )
     }
 }
 
 impl ServiceBridge for Tools {}
+
+#[cfg(test)]
+mod pure_tests {
+    use super::*;
+
+    /// spine6 1 and 5: `parseArguments` and `failureMessageFromContent`.
+    #[test]
+    fn arguments_parse_and_blocked_messages_render_like_the_original() {
+        assert_eq!(parse_arguments(&json!("{\"a\":1}")), json!({"a": 1}));
+        assert_eq!(parse_arguments(&json!("")), json!({}));
+        assert_eq!(parse_arguments(&json!("{oops")), json!("{oops"));
+        assert_eq!(parse_arguments(&json!({"b": 2})), json!({"b": 2}));
+        let content = vec![
+            json!({"type": "text", "text": "Error: no"}),
+            json!({"type": "image", "data": "x"}),
+        ];
+        assert_eq!(failure_message(&content), "Error: no\n[image content]");
+        assert_eq!(
+            failure_message(&[]),
+            "tool result blocked by post-execute policy"
+        );
+    }
+}

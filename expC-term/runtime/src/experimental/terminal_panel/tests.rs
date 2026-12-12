@@ -95,7 +95,8 @@ struct Mark(Arc<Scripted>, usize);
 impl PanelMark for Mark {
     fn lines(&self) -> Result<MarkedLines, AgentTerminalError> {
         let screen = self.0.lines.lock().unwrap();
-        Ok(MarkedLines { lines: screen[self.1.min(screen.len())..].to_vec(), truncated: false })
+        // renderLines trims each logical line's trailing cell padding.
+        Ok(MarkedLines { lines: screen[self.1.min(screen.len())..].iter().map(|line| line.trim_end().to_string()).collect(), truncated: false })
     }
     fn dispose(&self) {}
 }
@@ -291,6 +292,8 @@ fn config_and_rendering_follow_the_original() {
     );
     let page = TerminalScreenPage { text: String::new(), total_lines: 0.0, line_begin: 0.0, line_end: 0.0, truncated: false };
     assert_eq!(render_user_screen(&page, 1000.0), "(empty screen)\n[lines: 0-0 of 0]");
+    let short = TerminalScreenPage { text: "ab".into(), total_lines: 1.0, line_begin: 0.0, line_end: 1.0, truncated: true };
+    assert_eq!(render_user_screen(&short, 1000.0), "ab\n[lines: 0-1 of 1]\n[output truncated]");
     let long = TerminalScreenPage { text: "x".repeat(100), total_lines: 1.0, line_begin: 0.0, line_end: 1.0, truncated: true };
     let rendered = render_user_screen(&long, 64.0);
     assert!(rendered.ends_with("\n[lines: 0-1 of 1]\n[output truncated]") && rendered.len() <= 64, "{rendered:?}");

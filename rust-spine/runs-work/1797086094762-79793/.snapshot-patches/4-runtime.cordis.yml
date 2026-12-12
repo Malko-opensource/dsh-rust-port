@@ -1,0 +1,11 @@
+- id: tool-registry-native
+  disabled: false
+- id: tool-registry-ptc
+  disabled: true
+- insert:
+    - id: ptc-runtime
+      name: '@deepseek-ai/dsh-ptc-runtime-node'
+      config:
+        executionMode: per-call
+    - id: structured-denial-fixture
+      name: file:///Volumes/Backup/dsh-rust-port-checks/original-841f76d/snapshots/sdk/tool-error-details/deny.mjs

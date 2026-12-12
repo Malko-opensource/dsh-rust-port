@@ -525,7 +525,7 @@ impl PluginManager {
                     result.lock().unwrap().insert("registries".into(), json!([]));
                     let parsed = parsed_for_registry(spec)?;
                     let signal = any_signal(vec![manager.lifetime(), install_abort.clone()]);
-                    let connection = check_github_connection(&parsed, &manager.profile.dir, manager.config.github_connection_timeout_ms, manager.config.output_bytes, &signal, &[]).await?;
+                    let connection = check_github_connection(&parsed, &manager.profile.dir, manager.config.github_connection_timeout_ms, manager.config.output_bytes, &signal, &manager.package_manager.env).await?;
                     if stopped() {
                         return Err(Failure::Cancelled);
                     }
@@ -544,7 +544,7 @@ impl PluginManager {
                         }
                         return Err(Failure::Other(failure.output().to_owned()));
                     }
-                    let install_spec = choose_git_transport(&parsed, &manager.profile.dir, manager.config.git_transport_timeout_ms, &signal, &[]).await;
+                    let install_spec = choose_git_transport(&parsed, &manager.profile.dir, manager.config.git_transport_timeout_ms, &signal, &manager.package_manager.env).await;
                     if stopped() {
                         return Err(Failure::Cancelled);
                     }
@@ -890,7 +890,7 @@ impl PluginManager {
         if !matches!(parsed, ParsedInstallSpec::Git { .. }) {
             return Ok(None);
         }
-        let failure = check_git_connection(&parsed, &self.profile.dir, self.config.github_connection_timeout_ms, self.config.output_bytes, &self.lifetime(), &[]).await?;
+        let failure = check_git_connection(&parsed, &self.profile.dir, self.config.github_connection_timeout_ms, self.config.output_bytes, &self.lifetime(), &self.package_manager.env).await?;
         if self.aborted() {
             return Err(Failure::Other("This operation was aborted".into()));
         }

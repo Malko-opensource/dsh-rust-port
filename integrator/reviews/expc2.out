@@ -1,1 +1,58 @@
 [grok-cc] Running grok (grok).
+[grok-cc] Grok finished.
+I'll review the terminal backend against the previous expc1 findings and the original node-pty/terminal sources, read-only. First I'll load that review and the claimed spawn, termios, and sanitizer paths.
+
+The previous review left one blocker (inherited fds) and seven should-fixes. I'll check each against the current port and the pinned node-pty sources.
+
+Termios and the Linux `close_range` path are in view. Next I’ll check the macOS spawn helper, the utf8 flag, and whether the child stays async-signal-safe between fork and exec.
+
+The review is still open on a few line citations. I’ll confirm those against the port and the pinned original, then write the verdict.
+
+The expc1 blocker and the should-fixes that were real are fixed in the current tree. The natural-exit item does not hold against the original. Nothing new blocks integration. Four should-fixes remain, all outside the recorded bash-prompt and tool corpora.
+
+## Previous review
+
+**Inherited fds — FIXED.** `subprocess_terminal.rs:809` calls `close_inherited_fds` (`955–967`) before `execve`. On Linux, `close_range(3, u32::MAX, 0)` closes them immediately; the fallback and macOS walk `3..limit`. `forkpty` has already placed the slave on 0, 1, and 2, so the shell keeps only those. That is the same outcome as `pty_close_inherited_fds` (`pty.cc:132–146`, called at `476`) and as `POSIX_SPAWN_CLOEXEC_DEFAULT` (`pty.cc:759`). The patch does not touch `pty.cc`.
+
+**Null termios — FIXED.** `node_pty_termios` (`902–940`) matches `pty.cc:350–386` flag for flag and byte for byte. `c_iflag` is `ICRNL|IXON|IXANY|IMAXBEL|BRKINT` plus `IUTF8`. `c_oflag` is `OPOST|ONLCR`. `c_cflag` is `CREAD|CS8|HUPCL`. `c_lflag` is `ICANON|ISIG|IEXTEN|ECHO|ECHOE|ECHOK|ECHOKE|ECHOCTL`. `c_cc` is `VEOF=4`, `VEOL=0xff`, `VEOL2=0xff` (that is `(cc_t)-1`), `VERASE=0x7f`, `VWERASE=23`, `VKILL=21`, `VREPRINT=18`, `VINTR=3`, `VQUIT=0x1c`, `VSUSP=26`, `VSTART=17`, `VSTOP=19`, `VLNEXT=22`, `VDISCARD=15`, `VMIN=1`, `VTIME=0`. On macOS, `VDSUSP=25` and `VSTATUS=20` (`931–934`, `pty.cc:380–382`). Both speeds are `B38400`. `VMIN`/`VTIME` do not share slots with `VEOF`/`VEOL` on Linux or Darwin. `IUTF8` is unconditional; the original sets it only when the encoding argument is utf8 (`pty.cc:354–357`), and `unixTerminal.js:79` and `:107` pass that by default. `subprocess-local` never overrides the encoding.
+
+**Signals across fork — FIXED.** `787–792` blocks every signal around `forkpty`; the parent restores the previous mask at `837`. The child sets `SIG_DFL` for `1..64` except `SIGKILL`/`SIGSTOP`, then installs an empty mask (`799–806`). The `strerror` table is built at `783` (`errno_messages`, `888`). Between `fork` and `execve` the child only calls `signal`, `sigemptyset`, `sigprocmask`, `close`/`syscall`, `chdir`, `execve`, `write`, and `_exit`, plus a non-allocating scan of the `Vec` prepared beforehand. No allocation and no Rust lock. Darwin still uses `forkpty` rather than `posix_spawn`; the child staying in that set is what the previous review required. The empty mask matches macOS `posix_spawnattr_setsigmask` of an empty set (`pty.cc:838–839`).
+
+**Blocking `waitpid` on drop — FIXED.** `strong_count() == 0` sends `SIGKILL` and then `reap_detached` (`1035–1040`). That waiter is `WNOHANG` plus a 20 ms sleep (`971–978`). The `fcntl` failure path uses the same reap (`858`).
+
+**Ignored `fcntl` — FIXED.** `846–862` fails the spawn unless `O_NONBLOCK` and `FD_CLOEXEC` both stick, then kills and reaps the child. node-pty only checks non-blocking and leaks the child on failure (`pty.cc:415–416` and `488–489`).
+
+**Detach drops an in-flight write — FIXED.** `consume_input` (`terminal.rs:449–479`) awaits `enqueue` to completion before it selects again. `apply_input` (`506`) checks the signal once, then awaits the write or resize (`537`). `Attachment`'s `Drop` (`854`) only sets `detached`.
+
+**`terminal/create` not strict — FIXED.** `remote.rs:111–113` rejects any key other than `id`, `shellPath`, `cols`, and `rows`, which becomes `gateway/input-invalid`.
+
+**Natural exit with `shell_activity: false` kills descendants — the finding does not hold.** The original `spawnTerminal` release returns early only when `shellActivity === true` and otherwise `await handle.terminate()` (`subprocess-local/src/index.ts:370–371`). The port sets `auto_terminate: !spec.shell_activity` (`871`) and calls `terminate()` from the reap (`1030`). The browser path still passes `shell_activity: true`.
+
+## New findings
+
+**SHOULD-FIX. `PWD` is the host's, not the terminal cwd.** `subprocess_terminal.rs:758–759` only rewrites `TERM`. `child_env` (`191`) copies the process environment, so an inherited `PWD` stays. `unixTerminal.js:74–75` does `cwd = opt.cwd || process.cwd()` and then `env.PWD = cwd`. Bash repairs `PWD` from `getcwd` during its own startup. `pwsh`'s `$env:PWD`, and any non-shell `shellPath`, keep the host directory.
+
+**SHOULD-FIX. No headless query replies.** `session.rs:4–6`. The original writes cursor-position and device-report replies back into the PTY (`session.ts:285–287`, `queueEmulatorData` at `647`). The deadline retain also omits `protocolWorkPending` (`session.rs:376` against `session.ts:361–363`). The controlled bash prompt (`--noprofile --norc`, plain `PS1`) never needs those replies. A program inside the session that queries the terminal gets none, and a send can settle on the timeout while the original would still be answering.
+
+**SHOULD-FIX. The child `execve` loop is not `execvp`.** `subprocess_terminal.rs:824–829` continues only on `ENOENT`, `ENOTDIR`, and `EACCES`, and the reported errno is the last candidate's. glibc and libSystem `execvp` (`pty.cc:482`) remember an earlier `EACCES`, keep searching on `ESTALE`/`ENODEV`/`ETIMEDOUT`, and on `ENOEXEC` run `/bin/sh` with the original `argv[0]`. A binary or a shebang script matches. An executable script with no shebang runs in the original and exits 1 here, with `execvp(3) failed.:` on the pty.
+
+**SHOULD-FIX. A send that aborts before the write loses its error identity.** `start_send_op` returns `AbortError` / `"PTY send aborted before write"` with no code (`session.rs:344`). `From<Failure>` (`tool_terminal/mod.rs:474–477`) keeps `{name, code}` only when `code` is `Some`, so this becomes `info: null`. The spine restamps a cancellation only for a successful outcome (`plugin_host/registries/tools.rs:689`). The original pipeline, on an aborted signal, keeps that message and sets `{name: AbortError, code: ABORTED}` (`pipeline.ts:355–356`, `isUnclassifiedCancellation` at `782–785`). The post-`done` path still returns `"terminal send aborted"` with `AbortError`/`ABORTED` (`mod.rs:662–663`). The 71 recorded calls use that path, plus `ToolArgsError`/`INVALID_ARGS` and `ToolContextUnavailableError`/`TOOL_CONTEXT_UNAVAILABLE`, and they match.
+
+**NIT.** An empty `cwd` is always `chdir`'d (`820`). `pty.cc:458` skips `chdir` when `strlen(cwd) == 0`, and `unixTerminal.js:74` turns `""` into `process.cwd()` before the native call. Callers that go through `ensure_working_directory` pass a real directory.
+
+**NIT.** Every failure writes the Linux `perror` line (`779–780`, `831`). On macOS the original's `spawn-helper` exits 1 with no message. Exit status 1 matches. `forkpty(3) failed.: {io}` (`843`) and `Could not set the pty master non-blocking: {error}` (`862`) are not the node-pty strings (`pty.cc:456`, `416`). An errno missing from the pre-fork table is written as `Unknown error` with no number (`816`).
+
+**NIT.** `inherited_fd_limit` (`951`) caps the fallback walk at `1 << 20`. A descriptor at or above that number survives on macOS and on a Linux `close_range` failure. A successful Linux `close_range` has no such hole.
+
+**NIT.** The child installs an empty mask (`806`). Linux node-pty restores the mask from before the block (`pty.cc:452`). This process does not block signals on the spawning thread, so the executed image sees the same mask. The empty mask is what macOS `posix_spawn` sets.
+
+## Checked, no new defect
+
+The sanitizer matches the 412 recorded cases. An ESC before a supplementary character consumes one Rust scalar, sees `len_utf16() == 2`, and emits U+FFFD (`sanitize.rs:119–125`). The corpus stores that same U+FFFD, because a lone surrogate cannot sit in the JSON. BMP text, including multibyte UTF-8, is one UTF-16 unit either way. CSI finals `0x40–0x7e` and OSC delimiters are ASCII, so the byte scan and the original UTF-16 scan meet on character boundaries.
+
+Readiness and cancel match for the ASCII prompt `"dsh> "`. `initialize` replaces a failure with the abort error when the signal is set (`session.rs:316–318`). A signal already set refuses the send before any write (`343`). The pwsh startup uses one absolute deadline, cancels the in-flight operation, and returns `STARTUP_TIMEOUT` (`bash/mod.rs:363–367`); bash startup races `initialize` with the abort (`323–325`). Cancel after a write waits for that write, then `SIGINT`s the foreground (`session.rs:630–638`); a failed write returns without resuming the poll (`649`). Prompt-seen, exact `"dsh> "`, tail poison to `"dsh> \0"`, handoff grace, and tail grace match. The tail window uses `chars().count()` (`695`); the prompt is ASCII, so that equals UTF-16 length. `input_waiting` stays false, so the exact-probe path never fires. That is the macOS inspector's result, and the prompt path does not use it.
+
+`sandbox_mode_fence` (`bash/mod.rs:217–223`) is the host's call, as `mod.rs` states, and the refusal text matches. `NO_SANDBOX`, the empty-argv `SubprocessError`, the pwsh preamble, and `PROMPT_COMMAND` match.
+
+integrate
+EXIT 0

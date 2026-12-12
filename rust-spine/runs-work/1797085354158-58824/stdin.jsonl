@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":"req_2e9299c8c3964415989153dc1666eadf","method":"initialize","params":{"cwd":"/private/var/folders/yh/gcq1b3hn7ys4npbxd3kblggm0000gn/T/sdk-snapshot-plan-review-KvDRGi","provider":"deepseek-official","model":"deepseek-v4-flash","capabilities":{"userQuestions":true}}}
+{"jsonrpc":"2.0","id":"req_49be45e50ebb4f91b114cd0e7f23eb6c","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"Reply SDK_PLAN_INITIAL without tools."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_de54560437bf497294bce326166d7550","method":"session/query","params":{"sessionId":"fixture-root-session","contentBlocks":[{"type":"text","text":"/plan Prepare a plan through exit_plan_mode; revise after feedback and acknowledge approval."}],"timeZone":"UTC"}}
+{"jsonrpc":"2.0","id":"req_a2374b3f076349aa9afb0b8d349c553e","method":"shutdown","params":{}}

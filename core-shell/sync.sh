@@ -25,3 +25,19 @@ printf '\n#[path = "permissions_check/mod.rs"]\npub mod permissions;\n' >> $C/ru
 # Interim: the shared tree references crate::plugins::fs (read_tool/native.rs) before its
 # plugins/mod.rs declares it; this check copy declares a stub with only fs/service.rs.
 if [ -d $P/runtime/src/plugins/fs ] && ! grep -q '^pub mod fs;' $C/runtime/src/plugins/mod.rs; then printf '\n#[path = "fs_check/mod.rs"]\npub mod fs;\n' >> $C/runtime/src/plugins/mod.rs; fi
+# The persistent shell tools (plugins/shell/tool_persistent.rs) sit on expC's terminal service,
+# which the shared tree carries undeclared: declare it and its two siblings in this check copy.
+for m in subprocess_terminal terminal_controller; do
+  if [ -e $P/runtime/src/plugins/$m ] || [ -e $P/runtime/src/plugins/$m.rs ]; then
+    grep -q "^pub mod $m;" $C/runtime/src/plugins/mod.rs || printf 'pub mod %s;\n' $m >> $C/runtime/src/plugins/mod.rs
+  fi
+done
+# terminal: a REAL mirror directory whose mod.rs is the check-crate override (startSend release
+# ordering); everything else symlinks the shared files. Warn when the shared mod.rs moved on.
+T=$C/runtime/src/plugins/terminal_check
+if [ -L "$T" ]; then echo "ERROR: $T is a symlink; refusing to write"; exit 1; fi
+mkdir -p "$T"
+for f in $P/runtime/src/plugins/terminal/*; do b=$(basename $f); [ $b = mod.rs ] && continue; ln -sfn $f "$T/$b"; done
+cmp -s $P/runtime/src/plugins/terminal/mod.rs $C/overrides/terminal/mod.rs.base || echo "WARN: shared terminal/mod.rs changed since the override was cut"
+rm -f "$T/mod.rs"; cp $C/overrides/terminal/mod.rs "$T/mod.rs"
+grep -q 'terminal_check/mod.rs' $C/runtime/src/plugins/mod.rs || printf '#[path = "terminal_check/mod.rs"]\npub mod terminal;\n' >> $C/runtime/src/plugins/mod.rs

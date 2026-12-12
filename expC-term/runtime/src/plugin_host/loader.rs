@@ -9,10 +9,10 @@
 //! interpolates its configuration when its injections resolve.
 use super::context::{Context, Scope};
 use super::expr;
-use super::fiber::Plugin;
+use super::fiber::{Fiber, FiberState, Plugin};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// Resolve a row's module specifier to a plugin runtime.
 pub trait Catalog: Send + Sync {
@@ -21,11 +21,56 @@ pub trait Catalog: Send + Sync {
 
 /// Problems found while mounting; activation failures are reported by the
 /// fibers themselves and by [`super::Root::diagnostics`].
-#[derive(Default, Debug)]
+#[derive(Default)]
 pub struct MountReport {
     pub errors: Vec<String>,
     /// Rows whose package has no runtime in this build.
     pub unsupported: Vec<String>,
+    /// Every row of the tree, disabled ones included, in tree order (ask 53).
+    pub entries: Vec<MountedEntry>,
+}
+
+impl std::fmt::Debug for MountReport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MountReport")
+            .field("errors", &self.errors)
+            .field("unsupported", &self.unsupported)
+            .field("entries", &self.entries.len())
+            .finish()
+    }
+}
+
+/// One Loader entry as mounted (`ctx.loader.entries()`): its row, effective
+/// enablement and root fiber.
+#[derive(Clone)]
+pub struct MountedEntry {
+    /// `include:<row id>`.
+    pub id: String,
+    /// The row's own options (`id`, `name`, `group`, `disabled`, `config`).
+    pub options: Value,
+    /// Enabled, with every ancestor group enabled too.
+    pub enabled: bool,
+    /// The entry's root fiber, when it started one.
+    pub fiber: Option<Arc<Fiber>>,
+    pub base_url: Option<String>,
+    /// The entry id of the tree carrying this entry: `include` for the
+    /// profile's include tree, the group's entry id inside a group.
+    pub tree_entry_id: Option<String>,
+}
+
+impl MountedEntry {
+    /// `pending`, `loading`, `active`, `failed`, `unloading`, or `None` once
+    /// disposed (or without a fiber).
+    pub fn phase(&self) -> Option<&'static str> {
+        Some(match self.fiber.as_ref()?.state() {
+            FiberState::Pending => "pending",
+            FiberState::Loading => "loading",
+            FiberState::Active => "active",
+            FiberState::Failed => "failed",
+            FiberState::Unloading => "unloading",
+            FiberState::Disposed => return None,
+        })
+    }
 }
 
 fn row_label(row: &serde_json::Map<String, Value>) -> String {
@@ -105,6 +150,51 @@ pub fn mount(
     base_url: Option<&str>,
     report: &mut MountReport,
 ) {
+    mount_tree(ctx, rows, catalog, base_url, report, "include");
+}
+
+/// Record rows that do not mount (a disabled entry and its subtree).
+fn record_disabled(rows: &[Value], base_url: Option<&str>, report: &mut MountReport, tree: &str) {
+    for row in rows {
+        let Some(map) = row.as_object() else { continue };
+        let id = map.get("id").and_then(Value::as_str).unwrap_or_default();
+        report.entries.push(MountedEntry {
+            id: format!("include:{id}"),
+            options: own_options(map),
+            enabled: false,
+            fiber: None,
+            base_url: base_url.map(str::to_owned),
+            tree_entry_id: Some(tree.to_owned()),
+        });
+        if crate::profile_tree::truthy(map.get("group")) {
+            record_disabled(
+                &children_of(map),
+                base_url,
+                report,
+                &format!("include:{id}"),
+            );
+        }
+    }
+}
+
+/// The row's own options: a group's children are their own entries.
+fn own_options(map: &serde_json::Map<String, Value>) -> Value {
+    let mut options = map.clone();
+    if crate::profile_tree::truthy(map.get("group")) {
+        options.remove("config");
+    }
+    Value::Object(options)
+}
+
+fn mount_tree(
+    ctx: &Context,
+    rows: &[Value],
+    catalog: &dyn Catalog,
+    base_url: Option<&str>,
+    report: &mut MountReport,
+    tree: &str,
+) {
+    crate::debug_assert_host_thread!();
     for row in rows {
         let Some(map) = row.as_object() else {
             report
@@ -113,19 +203,33 @@ pub fn mount(
             continue;
         };
         let label = row_label(map);
-        match disabled(ctx, map, base_url) {
-            Ok(true) => continue,
-            Ok(false) => {}
-            Err(error) => {
-                report.errors.push(format!("{label}: {error}"));
-                continue;
-            }
-        }
         let id = map
             .get("id")
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned();
+        match disabled(ctx, map, base_url) {
+            Ok(true) => {
+                record_disabled(std::slice::from_ref(row), base_url, report, tree);
+                continue;
+            }
+            Ok(false) => {}
+            Err(error) => {
+                report.errors.push(format!("{label}: {error}"));
+                record_disabled(std::slice::from_ref(row), base_url, report, tree);
+                continue;
+            }
+        }
+        let entry_index = report.entries.len();
+        report.entries.push(MountedEntry {
+            id: format!("include:{id}"),
+            options: own_options(map),
+            enabled: true,
+            fiber: None,
+            base_url: base_url.map(str::to_owned),
+            tree_entry_id: Some(tree.to_owned()),
+        });
+        let group_tree = format!("include:{id}");
         let isolate = match isolate_of(map, &id) {
             Ok(isolate) => isolate,
             Err(error) => {
@@ -136,7 +240,7 @@ pub fn mount(
         if crate::profile_tree::truthy(map.get("group")) {
             let children = children_of(map);
             if isolate.is_empty() {
-                mount(ctx, &children, catalog, base_url, report);
+                mount_tree(ctx, &children, catalog, base_url, report, &group_tree);
             } else {
                 let group = Arc::new(Group);
                 let scope = Scope {
@@ -148,8 +252,9 @@ pub fn mount(
                 // Children of an isolated group mount below its own fiber.
                 match ctx.plugin(group, Value::Null, scope) {
                     Ok(fiber) => {
+                        report.entries[entry_index].fiber = Some(fiber.clone());
                         let child = ctx.for_fiber(fiber);
-                        mount(&child, &children, catalog, base_url, report);
+                        mount_tree(&child, &children, catalog, base_url, report, &group_tree);
                     }
                     Err(error) => report.errors.push(format!("{label}: {error}")),
                 }
@@ -178,8 +283,9 @@ pub fn mount(
             .get("config")
             .cloned()
             .unwrap_or_else(|| Value::Object(Default::default()));
-        if let Err(error) = ctx.plugin(plugin, config, scope) {
-            report.errors.push(format!("{label}: {error}"));
+        match ctx.plugin(plugin, config, scope) {
+            Ok(fiber) => report.entries[entry_index].fiber = Some(fiber),
+            Err(error) => report.errors.push(format!("{label}: {error}")),
         }
     }
 }
@@ -200,5 +306,275 @@ impl Plugin for Group {
     }
     fn apply(&self, _ctx: &Context, _config: Value) -> Result<(), String> {
         Ok(())
+    }
+}
+
+/// The profile tree as a live Loader (asks 51/53): it keeps its entries
+/// and recomposes in place (app-boot `recomposeProfile`): an entry whose
+/// own options and enablement are unchanged keeps its fiber; a changed one
+/// restarts; a new one starts; a removed or newly disabled one stops.
+pub struct LiveLoader {
+    ctx: Context,
+    catalog: Arc<dyn Catalog>,
+    base_url: Option<String>,
+    entries: Mutex<Vec<MountedEntry>>,
+}
+
+/// The outcome of [`LiveLoader::recompose`].
+#[derive(Default, Debug)]
+pub struct Recomposed {
+    pub errors: Vec<String>,
+    pub unsupported: Vec<String>,
+    /// Required entries left inactive.
+    pub warnings: Vec<String>,
+}
+
+impl LiveLoader {
+    /// Mount `rows` below `ctx` and keep the entries.
+    pub fn mount(
+        ctx: &Context,
+        rows: &[Value],
+        catalog: Arc<dyn Catalog>,
+        base_url: Option<&str>,
+    ) -> (Arc<Self>, MountReport) {
+        let mut report = MountReport::default();
+        mount(ctx, rows, catalog.as_ref(), base_url, &mut report);
+        let loader = Arc::new(Self {
+            ctx: ctx.clone(),
+            catalog,
+            base_url: base_url.map(str::to_owned),
+            entries: Mutex::new(report.entries.clone()),
+        });
+        (loader, report)
+    }
+
+    /// The current entries (`ctx.loader.entries()`), in tree order.
+    pub fn entries(&self) -> Vec<MountedEntry> {
+        self.entries.lock().unwrap().clone()
+    }
+
+    /// Apply a recomposed tree; `required` names entry ids (`include:<id>`)
+    /// that must end active.
+    pub fn recompose(&self, rows: &[Value], required: &[String]) -> Recomposed {
+        crate::debug_assert_host_thread!();
+        let old: Vec<MountedEntry> = self.entries();
+        let mut report = MountReport::default();
+        let mut kept: Vec<String> = Vec::new();
+        self.reconcile(&self.ctx, rows, &old, &mut kept, &mut report, "include");
+        // Whatever the new tree no longer carries stops.
+        for entry in &old {
+            if kept.contains(&entry.id) {
+                continue;
+            }
+            if let Some(fiber) = &entry.fiber {
+                if fiber.state() != FiberState::Disposed {
+                    fiber.stop(&self.ctx);
+                }
+            }
+        }
+        let mut warnings = Vec::new();
+        for id in required {
+            match report.entries.iter().find(|entry| &entry.id == id) {
+                Some(entry) if entry.phase() == Some("active") => {}
+                Some(entry) => {
+                    warnings.push(match entry.fiber.as_ref().and_then(|fiber| fiber.error()) {
+                        Some(error) => format!("{id} is not active: {error}"),
+                        None => format!("{id} is not active"),
+                    })
+                }
+                None => warnings.push(format!("{id} is not in the profile")),
+            }
+        }
+        *self.entries.lock().unwrap() = report.entries;
+        Recomposed {
+            errors: report.errors,
+            unsupported: report.unsupported,
+            warnings,
+        }
+    }
+
+    /// Stop an old entry and every entry of its subtree.
+    fn stop_subtree(&self, old: &[MountedEntry], entry_id: &str) {
+        for entry in old {
+            if entry.id == entry_id || entry.tree_entry_id.as_deref() == Some(entry_id) {
+                if entry.id != entry_id {
+                    self.stop_subtree(old, &entry.id);
+                }
+                if let Some(fiber) = &entry.fiber {
+                    if fiber.state() != FiberState::Disposed {
+                        fiber.stop(&self.ctx);
+                    }
+                }
+            }
+        }
+    }
+
+    fn reconcile(
+        &self,
+        ctx: &Context,
+        rows: &[Value],
+        old: &[MountedEntry],
+        kept: &mut Vec<String>,
+        report: &mut MountReport,
+        tree: &str,
+    ) {
+        let base_url = self.base_url.as_deref();
+        for row in rows {
+            let Some(map) = row.as_object() else {
+                report
+                    .errors
+                    .push(format!("entry must be an object: {row}"));
+                continue;
+            };
+            let id = map.get("id").and_then(Value::as_str).unwrap_or_default();
+            let entry_id = format!("include:{id}");
+            let enabled = matches!(disabled(ctx, map, base_url), Ok(false));
+            let previous = old.iter().find(|entry| entry.id == entry_id);
+            let unchanged = previous.is_some_and(|entry| {
+                entry.enabled == enabled
+                    && entry.options == own_options(map)
+                    && entry.tree_entry_id.as_deref() == Some(tree)
+                    && entry
+                        .fiber
+                        .as_ref()
+                        .map_or(true, |fiber| fiber.state() != FiberState::Disposed)
+            });
+            let group = crate::profile_tree::truthy(map.get("group"));
+            if let (true, Some(entry)) = (unchanged, previous) {
+                kept.push(entry_id.clone());
+                report.entries.push(entry.clone());
+                if group && enabled {
+                    let child = match &entry.fiber {
+                        Some(fiber) => ctx.for_fiber(fiber.clone()),
+                        None => ctx.clone(),
+                    };
+                    self.reconcile(&child, &children_of(map), old, kept, report, &entry_id);
+                } else if group {
+                    record_disabled(&children_of(map), base_url, report, &entry_id);
+                }
+                continue;
+            }
+            // Changed or new: the previous fiber (and its subtree) stops
+            // before the row mounts again.
+            if previous.is_some() {
+                self.stop_subtree(old, &entry_id);
+            }
+            mount_tree(
+                ctx,
+                std::slice::from_ref(row),
+                self.catalog.as_ref(),
+                base_url,
+                report,
+                tree,
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plugin_host::{Root, RootFacts};
+    use serde_json::json;
+    use std::collections::HashMap;
+
+    struct Probe;
+    impl Plugin for Probe {
+        fn name(&self) -> &str {
+            "probe"
+        }
+        fn apply(&self, _ctx: &Context, _config: Value) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    struct Probes;
+    impl Catalog for Probes {
+        fn resolve(&self, _ctx: &Context, name: &str) -> Result<Arc<dyn Plugin>, String> {
+            match name {
+                "probe" => Ok(Arc::new(Probe)),
+                other => Err(format!("unknown {other}")),
+            }
+        }
+    }
+
+    fn root() -> Context {
+        Root::new(RootFacts {
+            home: std::env::temp_dir(),
+            cwd: "/".into(),
+            env: HashMap::new(),
+            platform: "darwin",
+            resolve_package: Box::new(|_| None),
+        })
+    }
+
+    /// Asks 51/53: entries record every row (disabled ones with their
+    /// subtree, `include` vs group trees); recomposition keeps unchanged
+    /// fibers, restarts changed ones, starts new ones, stops removed and
+    /// newly disabled ones, and reports required entries left inactive.
+    #[tokio::test]
+    async fn live_loader_records_entries_and_recomposes_in_place() {
+        let ctx = root();
+        let rows = vec![
+            json!({"id": "a", "name": "probe", "config": {"v": 1}}),
+            json!({"id": "b", "name": "probe", "config": {"v": 1}}),
+            json!({"id": "g", "group": true, "disabled": true, "config": [
+                {"id": "c", "name": "probe"}
+            ]}),
+            json!({"id": "d", "name": "probe"}),
+        ];
+        let (loader, report) = LiveLoader::mount(&ctx, &rows, Arc::new(Probes), None);
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        let summary = |entries: &[MountedEntry]| -> Vec<(String, bool, Option<String>)> {
+            entries
+                .iter()
+                .map(|e| (e.id.clone(), e.enabled, e.tree_entry_id.clone()))
+                .collect()
+        };
+        let entries = loader.entries();
+        assert_eq!(
+            summary(&entries),
+            vec![
+                ("include:a".into(), true, Some("include".into())),
+                ("include:b".into(), true, Some("include".into())),
+                ("include:g".into(), false, Some("include".into())),
+                ("include:c".into(), false, Some("include:g".into())),
+                ("include:d".into(), true, Some("include".into())),
+            ]
+        );
+        assert_eq!(entries[0].phase(), Some("active"));
+        let fiber = |entries: &[MountedEntry], id: &str| {
+            entries
+                .iter()
+                .find(|e| e.id == id)
+                .and_then(|e| e.fiber.clone())
+        };
+        let (a0, b0, d0) = (
+            fiber(&entries, "include:a").unwrap(),
+            fiber(&entries, "include:b").unwrap(),
+            fiber(&entries, "include:d").unwrap(),
+        );
+        let next = vec![
+            json!({"id": "a", "name": "probe", "config": {"v": 1}}),
+            json!({"id": "b", "name": "probe", "config": {"v": 2}}),
+            json!({"id": "e", "name": "probe"}),
+            json!({"id": "f", "name": "missing"}),
+        ];
+        let outcome = loader.recompose(&next, &["include:e".into(), "include:f".into()]);
+        let entries = loader.entries();
+        assert!(
+            Arc::ptr_eq(&fiber(&entries, "include:a").unwrap(), &a0),
+            "unchanged entry restarted"
+        );
+        assert!(
+            !Arc::ptr_eq(&fiber(&entries, "include:b").unwrap(), &b0),
+            "changed entry kept its fiber"
+        );
+        assert_eq!(b0.state(), FiberState::Disposed);
+        assert_eq!(d0.state(), FiberState::Disposed, "removed entry still runs");
+        assert_eq!(
+            fiber(&entries, "include:e").unwrap().state(),
+            FiberState::Active
+        );
+        assert_eq!(outcome.warnings, vec!["include:f is not active".to_owned()]);
     }
 }

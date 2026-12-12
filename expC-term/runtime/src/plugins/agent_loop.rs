@@ -34,9 +34,10 @@ use crate::plugin_host::events::{waterfall, Next};
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::agents::{
     pre_step_chain, AgentAssistantStream, AgentCreated, AgentDisposed, AgentError,
-    AgentInboxClaimed, AgentInboxDiscarded, AgentInboxInserted, AgentPreStep, AgentRequestError,
-    AgentStatus, AgentTurnStopping, PreStep, PreStepDecision, PreStepNext, RequestError,
-    RequestErrorAction, SessionEvent, SessionStartSource,
+    AgentInboxClaimed, AgentInboxDiscarded, AgentInboxInserted, AgentMeta, AgentOptions,
+    AgentPreStep, AgentRequestError, AgentSetup, AgentStatus, AgentTurnStopping,
+    CreateAgentOptions, ModelSelection, PreStep, PreStepDecision, PreStepNext, RequestError,
+    RequestErrorAction, ResumeAgentOptions, SessionEvent, SessionStartSource,
 };
 use crate::plugin_host::registries::llm::{GenerateOptions, Llm};
 use crate::plugin_host::registries::system_prompt::{AssembleContext, SystemPrompt};
@@ -143,7 +144,10 @@ pub struct Agent {
     source: Mutex<SessionStartSource>,
     session: Arc<BufferedSessionEvents>,
     observed: Mutex<Observed>,
-    selection: Mutex<(String, String)>,
+    /// `agent.options`: the route fallback until a selection is recorded.
+    options: Mutex<AgentOptions>,
+    /// Registered and visible through `agents.get/list` (after setup).
+    listed: std::sync::atomic::AtomicBool,
     request: Mutex<crate::step_request::RequestState>,
     projection: Mutex<crate::runtime_context::Projection>,
     /// The current activity (`phase`): wake, cancel and disposal change it
@@ -245,6 +249,7 @@ impl Agent {
                 observed.inherited = seq as u64;
             }
             let event = Arc::new(event);
+            observed.fold_model(&event);
             observed.fold(&event);
             observed.events.push(event);
         }
@@ -266,6 +271,7 @@ impl Agent {
     /// nested call (an observer appended) only queues: the outer delivery
     /// loop reaches the new rows after the ones already queued.
     pub fn pump(&self) {
+        crate::debug_assert_host_thread!();
         self.sync();
         {
             let mut observed = self.observed.lock().unwrap();
@@ -295,6 +301,7 @@ impl Agent {
     }
 
     fn deliver(&self, agent: &AgentRef, (notice, snapshot): (Notice, Arc<Snapshot>)) {
+        crate::debug_assert_host_thread!();
         match notice {
             Notice::Event(event) => {
                 self.observed.lock().unwrap().publishing = Some(std::thread::current().id());
@@ -447,6 +454,7 @@ impl Agent {
     /// `agent/assistant-stream`: one live attempt frame; `body` is the frame
     /// without its `revision`, which is allocated here.
     fn emit_frame(&self, mut body: Map<String, Value>) {
+        crate::debug_assert_host_thread!();
         use std::sync::atomic::Ordering;
         let revision = self.stream_revision.fetch_add(1, Ordering::SeqCst) + 1;
         body.insert("revision".into(), revision.into());
@@ -528,6 +536,7 @@ impl Agent {
     }
 
     fn set_status(&self, status: AgentStatusKind) {
+        crate::debug_assert_host_thread!();
         let agent = self.handle();
         for listener in self.listeners::<AgentStatus>() {
             contained(&self.ctx, AgentStatus::NAME, || {
@@ -548,6 +557,7 @@ impl Agent {
     /// while the current activity is already aborted cannot join it, so it
     /// starts the next turn.
     fn send(&self, message: Value, target: InboxTarget, wakeup: bool) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         self.refuse_reentry()?;
         let message = inbox_message(&message)?;
         let target = {
@@ -580,6 +590,7 @@ impl Agent {
     /// wake, so its driver restarts once it ends with input pending. The
     /// shutdown check and arming happen under the activity lock.
     pub fn wake(&self) {
+        crate::debug_assert_host_thread!();
         {
             let mut activity = self.running.lock().unwrap();
             if *self.shutdown.borrow() {
@@ -635,6 +646,7 @@ impl Agent {
     /// `keep_inbox`, queued input is discarded too, from the same activity
     /// the cancellation reaches. Idle agents only lose their queue.
     pub fn cancel(&self, cause: CancelCause, keep_inbox: bool) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         if !keep_inbox {
             self.refuse_reentry()?;
         }
@@ -670,6 +682,7 @@ impl Agent {
     /// Resolve once the loop is idle, following any activity that replaced
     /// the one that ended.
     pub async fn when_idle(&self) {
+        crate::debug_assert_host_thread!();
         let mut idle = self.idle.subscribe();
         loop {
             if idle.wait_for(|idle| *idle).await.is_err() {
@@ -698,7 +711,7 @@ impl Agent {
                     let (sender, done) = watch::channel(None);
                     *slot = Some(done.clone());
                     let agent = self.clone();
-                    tokio::spawn(async move {
+                    crate::plugin_host::Invocation::spawn(async move {
                         let result = agent.run_teardown(&agents).await;
                         sender.send_replace(Some(result));
                     });
@@ -757,6 +770,9 @@ impl Agent {
         self.drain().await;
         self.scope.fiber().stop_and_settle(&self.scope).await;
         self.drain().await;
+        // Pinned index.ts:530 closes the writer before `agent/disposed`; the
+        // port's dispose also unbinds the Session (close and unbind are one
+        // step in LiveSqliteSessions), so listeners no longer find it bound.
         if let Err(error) = agents.persistence.dispose(&self.session).await {
             failures.push(error);
         }
@@ -877,8 +893,60 @@ impl Agent {
         }
     }
 
+    /// The route the next request uses (`agent.model.current()`).
+    fn route(&self) -> (String, String) {
+        self.current_selection()
+            .map(|selection| (selection.provider, selection.model))
+            .unwrap_or_default()
+    }
+
+    /// `agent.model.current()`: the recorded selection (pending, else last
+    /// used), else the options' route.
+    pub fn current_selection(&self) -> Option<ModelSelection> {
+        self.sync();
+        let recorded = {
+            let observed = self.observed.lock().unwrap();
+            observed
+                .model_pending
+                .clone()
+                .or_else(|| observed.model_last_used.clone())
+        };
+        if recorded.is_some() {
+            return recorded;
+        }
+        let options = self.options.lock().unwrap();
+        match (&options.provider, &options.model) {
+            (Some(provider), Some(model)) if !provider.is_empty() && !model.is_empty() => {
+                Some(ModelSelection {
+                    provider: provider.clone(),
+                    model: model.clone(),
+                    reasoning_effort: options.reasoning_effort.clone(),
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// `agent.model.select(selection)`: append `model/selection` unless it
+    /// equals the recorded one.
+    pub fn select_model(&self, selection: &ModelSelection) -> Result<(), String> {
+        self.sync();
+        let recorded = {
+            let observed = self.observed.lock().unwrap();
+            observed
+                .model_pending
+                .clone()
+                .or_else(|| observed.model_last_used.clone())
+        };
+        if recorded.as_ref() == Some(selection) {
+            return Ok(());
+        }
+        let data = serde_json::to_value(selection).map_err(|error| error.to_string())?;
+        self.append("model/selection", data, None, false).map(drop)
+    }
+
     fn assemble_context(&self) -> AssembleContext {
-        let (provider, model) = self.selection.lock().unwrap().clone();
+        let (provider, model) = self.route();
         AssembleContext {
             agent: Some(self.handle()),
             provider,
@@ -996,7 +1064,7 @@ impl Agent {
         // One attempt per iteration; `agent/request-error` may ask for
         // another, which prepares its call (model info, tools, config) anew.
         loop {
-            let (provider, model) = self.selection.lock().unwrap().clone();
+            let (provider, model) = self.route();
             let llm = self
                 .ctx
                 .get::<Llm>("llm")
@@ -1004,7 +1072,7 @@ impl Agent {
             let definitions = self
                 .ctx
                 .get::<Tools>("tools")
-                .map(|tools| tools.definitions())
+                .map(|tools| tools.definitions_for(&self.id))
                 .unwrap_or_default();
             let info = llm.model_info(&provider, &model).unwrap_or_default();
             // Typed request snapshot for `request/header` and `request/context`.
@@ -1526,6 +1594,7 @@ impl AgentHandle for Agent {
         source_event_seqs: Option<Vec<u64>>,
         surface_append: bool,
     ) -> Result<u64, String> {
+        crate::debug_assert_host_thread!();
         self.refuse_reentry()?;
         let input = SessionEventInput {
             event_type: kind.into(),
@@ -1543,6 +1612,7 @@ impl AgentHandle for Agent {
         Ok(seq)
     }
     fn messages(&self) -> Result<Vec<Value>, String> {
+        crate::debug_assert_host_thread!();
         let history = self.session.request_history(ToolUpdateMode::InHistory)?;
         history
             .messages()
@@ -1554,6 +1624,7 @@ impl AgentHandle for Agent {
             .collect()
     }
     fn inject(&self, message: Value) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         self.send(message, InboxTarget::NextStep, false)
     }
     fn event_at(&self, seq: u64) -> Option<Arc<Value>> {
@@ -1609,6 +1680,35 @@ impl AgentHandle for Agent {
             surface_append,
         )
     }
+    fn followup(&self, message: Value) -> Result<(), String> {
+        Agent::followup(self, message)
+    }
+    fn steer(&self, message: Value) -> Result<(), String> {
+        Agent::steer(self, message)
+    }
+    fn cancel(&self, cause: CancelCause, keep_inbox: bool) -> Result<(), String> {
+        Agent::cancel(self, cause, keep_inbox)
+    }
+    fn when_idle(&self) -> crate::plugin_host::BoxFuture<'static, ()> {
+        let agent = self.me.upgrade().expect("live agent");
+        Box::pin(async move { Agent::when_idle(&agent).await })
+    }
+    fn seq(&self) -> u64 {
+        Agent::seq(self)
+    }
+    fn options(&self) -> AgentOptions {
+        self.options.lock().unwrap().clone()
+    }
+    fn model_current(&self) -> Option<ModelSelection> {
+        self.current_selection()
+    }
+    fn model_select(&self, selection: &ModelSelection) -> Result<(), String> {
+        self.select_model(selection)
+    }
+    fn flush(&self) -> crate::plugin_host::BoxFuture<'static, Result<bool, String>> {
+        let session = self.session.clone();
+        Box::pin(async move { session.flush(None).await.map(|()| true) })
+    }
     fn start_source(&self) -> SessionStartSource {
         *self.source.lock().unwrap()
     }
@@ -1644,6 +1744,10 @@ struct Snapshot {
 /// lists replayed from `agent/inbox/spliced`, and undelivered notices.
 #[derive(Default)]
 struct Observed {
+    /// `modelSelection` projection: the selection of the latest request.
+    model_last_used: Option<ModelSelection>,
+    /// A recorded selection not yet used by a matching request.
+    model_pending: Option<ModelSelection>,
     /// Logical rows read, the header included.
     rows: usize,
     events: Vec<Arc<Value>>,
@@ -1667,6 +1771,47 @@ struct Observed {
 }
 
 impl Observed {
+    /// The `modelSelection` fold (pinned model-selection.ts:72): a recorded
+    /// selection becomes pending; a request header records the selection
+    /// it used and retires a matching pending one.
+    fn fold_model(&mut self, event: &Value) {
+        match event["type"].as_str() {
+            Some("model/selection") => {
+                if let Ok(selection) =
+                    serde_json::from_value::<ModelSelection>(event["data"].clone())
+                {
+                    if self.model_pending.as_ref() != Some(&selection) {
+                        self.model_pending = Some(selection);
+                    }
+                }
+            }
+            Some("request/header") => {
+                let header = &event["data"]["header"];
+                let config = &header["config"];
+                let (Some(provider), Some(model)) =
+                    (config["provider"].as_str(), config["model"].as_str())
+                else {
+                    return;
+                };
+                let effort = if header["adapterDefaults"]["reasoningEffort"] == true {
+                    None
+                } else {
+                    config["reasoningEffort"].as_str().map(str::to_owned)
+                };
+                let used = ModelSelection {
+                    provider: provider.to_owned(),
+                    model: model.to_owned(),
+                    reasoning_effort: effort,
+                };
+                if self.model_pending.as_ref() == Some(&used) {
+                    self.model_pending = None;
+                }
+                self.model_last_used = Some(used);
+            }
+            _ => {}
+        }
+    }
+
     /// Advance the inbox mirror by one event and queue its notices
     /// (packages/core/agent-loop/src/inbox.ts `mutate` and `claim`).
     fn fold(&mut self, event: &Arc<Value>) {
@@ -1773,20 +1918,32 @@ impl Drop for Admission<'_> {
 
 impl Agents {
     pub fn get(&self, id: &str) -> Option<Arc<Agent>> {
+        crate::debug_assert_host_thread!();
         self.agents
             .lock()
             .unwrap()
             .iter()
-            .find(|agent| agent.id == id)
+            .find(|agent| agent.id == id && agent.listed.load(std::sync::atomic::Ordering::SeqCst))
             .cloned()
+    }
+
+    /// Any registered agent under `id`, listed or still being set up.
+    fn claimed(&self, id: &str) -> bool {
+        self.agents
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|agent| agent.id == id)
     }
 
     /// The live agents in registration order.
     pub fn list(&self) -> Vec<AgentRef> {
+        crate::debug_assert_host_thread!();
         self.agents
             .lock()
             .unwrap()
             .iter()
+            .filter(|agent| agent.listed.load(std::sync::atomic::Ordering::SeqCst))
             .map(|agent| agent.clone() as AgentRef)
             .collect()
     }
@@ -1820,12 +1977,13 @@ impl Agents {
 
     fn adopt(
         &self,
+        owner: &Context,
         header: &Header,
         session: Arc<BufferedSessionEvents>,
-        provider: &str,
-        model: &str,
+        options: AgentOptions,
         source: SessionStartSource,
     ) -> Result<Arc<Agent>, String> {
+        crate::debug_assert_host_thread!();
         let mut header_json = serde_json::to_value(header).unwrap_or(Value::Null);
         if let Value::Object(map) = &mut header_json {
             let mut ordered = Map::new();
@@ -1834,7 +1992,8 @@ impl Agents {
             *map = ordered;
         }
         let id = String::from_utf16_lossy(&header.id.0);
-        let fiber = self.ctx.owned_plugin(
+        // The agent's scope is a child of its owner: it ends with the owner.
+        let fiber = owner.owned_plugin(
             Arc::new(AgentScope),
             Value::Null,
             Scope {
@@ -1842,7 +2001,7 @@ impl Agents {
                 ..Scope::default()
             },
         )?;
-        let scope = self.ctx.for_fiber(fiber);
+        let scope = owner.for_fiber(fiber);
         let request = session.request_state().unwrap_or_default();
         let agent = Arc::new_cyclic(|me| Agent {
             me: me.clone(),
@@ -1854,7 +2013,8 @@ impl Agents {
             source: Mutex::new(source),
             session,
             observed: Mutex::default(),
-            selection: Mutex::new((provider.to_owned(), model.to_owned())),
+            options: Mutex::new(options),
+            listed: Default::default(),
             request: Mutex::new(request),
             projection: Mutex::default(),
             running: Mutex::new(Activity::default()),
@@ -1881,7 +2041,13 @@ impl Agents {
     /// retained; check liveness after the listeners settle. A failure or a
     /// listener panic cancels without releasing queued input and tears the
     /// agent down (one `agent/disposed`).
-    async fn publish(&self, agent: &Arc<Agent>, restore_claims: bool) -> Result<(), String> {
+    async fn publish(
+        &self,
+        agent: &Arc<Agent>,
+        restore_claims: bool,
+        setup: Option<AgentSetup>,
+    ) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         /// Clears `publication` however publication ends; a publication
         /// abandoned midway (its create/resume future dropped) also tears
         /// the registered agent down, as no caller will own it.
@@ -1897,8 +2063,15 @@ impl Agents {
                     let _ = self.agent.cancel(CancelCause::Disposed, true);
                     let (agent, service) = (self.agent.clone(), self.service.clone());
                     if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+                        let invocation = crate::plugin_host::Invocation::current();
                         runtime.spawn(async move {
-                            let _ = agent.teardown(service).await;
+                            let teardown = async move {
+                                let _ = agent.teardown(service).await;
+                            };
+                            match invocation {
+                                Some(id) => id.scope(teardown).await,
+                                None => teardown.await,
+                            }
                         });
                     }
                 }
@@ -1921,6 +2094,21 @@ impl Agents {
                         agent.session.restore_interrupted_claims()?;
                         agent.pump();
                     }
+                    // `setup(agent.ctx, agent)`: agent-scoped registrations,
+                    // before the agent is listed and announced.
+                    if let Some(setup) = setup {
+                        let called = catch_unwind(AssertUnwindSafe(|| {
+                            setup(agent.scope.clone(), agent.handle())
+                        }))
+                        .map_err(|_| "agent setup panicked".to_owned())?;
+                        CatchUnwind(called)
+                            .await
+                            .map_err(|()| "agent setup panicked".to_owned())??;
+                        self.assert_live(agent)?;
+                    }
+                    agent
+                        .listed
+                        .store(true, std::sync::atomic::Ordering::SeqCst);
                     for listener in self.ctx.listeners_for::<AgentCreated>(&agent.id) {
                         self.assert_live(agent)?;
                         let called = catch_unwind(AssertUnwindSafe(|| listener(agent.handle())))
@@ -1962,38 +2150,154 @@ impl Agents {
         provider: &str,
         model: &str,
     ) -> Result<Arc<Agent>, String> {
+        let options = CreateAgentOptions {
+            session_id: id.to_owned(),
+            meta: AgentMeta {
+                cwd: Some(cwd.to_owned()),
+                ..AgentMeta::default()
+            },
+            agent_options: AgentOptions {
+                provider: Some(provider.to_owned()),
+                model: Some(model.to_owned()),
+                ..AgentOptions::default()
+            },
+            ..CreateAgentOptions::default()
+        };
+        self.create_owned(None, options).await
+    }
+
+    /// `agents.create(ownerCtx, options)`: an agent over a new Session whose
+    /// lifecycle `owner` owns (it is disposed when `owner` ends), with
+    /// header `meta`, an optional seed, loop options and `setup`.
+    pub async fn create_with(
+        &self,
+        owner: &Context,
+        options: CreateAgentOptions,
+    ) -> Result<Arc<Agent>, String> {
+        self.create_owned(Some(owner), options).await
+    }
+
+    async fn create_owned(
+        &self,
+        owner: Option<&Context>,
+        options: CreateAgentOptions,
+    ) -> Result<Arc<Agent>, String> {
+        crate::debug_assert_host_thread!();
+        crate::debug_assert_host_thread!();
         let _admission = self.admit()?;
-        if self.get(id).is_some() {
+        let id = options.session_id.clone();
+        if self.claimed(&id) {
             return Err(format!("agent for session \"{id}\" already exists"));
         }
+        let aborted =
+            |signal: &Option<Signal>| signal.as_ref().is_some_and(|signal| *signal.borrow());
+        if aborted(&options.signal) {
+            return Err(format!("agent \"{id}\" creation aborted"));
+        }
+        let meta = &options.meta;
         let header = Header {
             version: crate::session_files::CURRENT,
             stored_version: crate::session_files::CURRENT,
-            id: id.into(),
+            id: id.as_str().into(),
             created_at: super::now_ms() as u64,
-            cwd: Some(cwd.into()),
-            parent: None,
-            seeded: false,
-            origin: None,
-            delegation_depth: 0,
-            agent_preset: None,
+            cwd: meta.cwd.as_deref().map(Into::into),
+            parent: meta.parent_session.as_deref().map(Into::into),
+            seeded: meta.is_seeded,
+            origin: meta.origin.clone(),
+            delegation_depth: meta.delegation_depth,
+            agent_preset: meta.agent_preset.as_deref().map(Into::into),
         };
-        let session = self.persistence.create(&header)?;
-        let agent = match self.adopt(
-            &header,
-            session.clone(),
-            provider,
-            model,
-            SessionStartSource::Startup,
-        ) {
+        // The constructor log: the seed, then its marker (pinned session
+        // index.ts:424): a seeded child owns one tagged marker at its
+        // inherited cut; any other seed ends with a plain one.
+        let mut log: Vec<String> = Vec::new();
+        if let Some(seed) = &options.seed {
+            for event in seed {
+                log.push(serde_json::to_string(event).map_err(|error| error.to_string())?);
+            }
+            let inherited =
+                meta.is_seeded && options.inherited_event_count == Some(seed.len() as u64);
+            let last_is_marker = seed
+                .last()
+                .is_some_and(|event| event["type"] == "session/end-seed");
+            if inherited || !last_is_marker {
+                let data = if inherited {
+                    json!({"inherited": true})
+                } else {
+                    json!({})
+                };
+                log.push(
+                    json!({"type": "session/end-seed", "data": data, "seq": seed.len(), "time": super::now_ms()})
+                        .to_string(),
+                );
+            }
+        }
+        // A forked child stores its constructor log against the parent
+        // (`parentSource`); any other seed is appended after creation.
+        let (session, unstored) = match &options.parent_source {
+            Some((parent, end_seq)) if options.seed.is_some() => {
+                let parent: crate::wire::WireText = parent.as_str().into();
+                let session = self.persistence.fork_inherited(
+                    &header,
+                    options.inherited_event_count,
+                    crate::sqlite_sessions::ForkSource {
+                        session_id: &parent,
+                        end_seq: *end_seq,
+                        events: &log,
+                    },
+                )?;
+                (session, Vec::new())
+            }
+            _ => (
+                self.persistence
+                    .create_inherited(&header, options.inherited_event_count)?,
+                log,
+            ),
+        };
+        let stored = if unstored.is_empty() {
+            Ok(())
+        } else {
+            session.publish(unstored)
+        };
+        let owner_ctx = owner.cloned().unwrap_or_else(|| self.ctx.clone());
+        let agent = match stored.and_then(|()| {
+            self.adopt(
+                &owner_ctx,
+                &header,
+                session.clone(),
+                options.agent_options,
+                SessionStartSource::Startup,
+            )
+        }) {
             Ok(agent) => agent,
             Err(error) => {
                 self.persistence.dispose(&session).await?;
                 return Err(error);
             }
         };
-        self.publish(&agent, false).await?;
+        if aborted(&options.signal) {
+            let _ = agent.teardown(self.me()).await;
+            return Err(format!("agent \"{id}\" creation aborted"));
+        }
+        self.publish(&agent, false, options.setup).await?;
+        if let Some(owner) = owner {
+            self.own(owner, &agent)?;
+        }
         Ok(agent)
+    }
+
+    /// The owner's disposal disposes the agent it owns.
+    fn own(&self, owner: &Context, agent: &Arc<Agent>) -> Result<(), String> {
+        let (service, agent) = (self.me(), Arc::downgrade(agent));
+        owner
+            .effect_async(move || {
+                Box::pin(async move {
+                    if let Some(agent) = agent.upgrade() {
+                        let _ = service.dispose_agent(&agent).await;
+                    }
+                })
+            })
+            .map(drop)
     }
 
     /// Restore a stored Session (`agents.resume`): an interrupted turn is
@@ -2006,16 +2310,50 @@ impl Agents {
         provider: &str,
         model: &str,
     ) -> Result<Arc<Agent>, String> {
+        let options = ResumeAgentOptions {
+            session_id: id.to_owned(),
+            agent_options: AgentOptions {
+                provider: Some(provider.to_owned()),
+                model: Some(model.to_owned()),
+                ..AgentOptions::default()
+            },
+            ..ResumeAgentOptions::default()
+        };
+        self.resume_owned(None, options).await
+    }
+
+    /// `agents.resume(ownerCtx, options)` with loop options and `setup`.
+    pub async fn resume_with(
+        &self,
+        owner: &Context,
+        options: ResumeAgentOptions,
+    ) -> Result<Arc<Agent>, String> {
+        self.resume_owned(Some(owner), options).await
+    }
+
+    async fn resume_owned(
+        &self,
+        owner: Option<&Context>,
+        options: ResumeAgentOptions,
+    ) -> Result<Arc<Agent>, String> {
         let _admission = self.admit()?;
-        if self.get(id).is_some() {
+        let id = options.session_id.clone();
+        if self.claimed(&id) {
             return Err(format!("SDK session is already open or opening: {id}"));
+        }
+        if options
+            .signal
+            .as_ref()
+            .is_some_and(|signal| *signal.borrow())
+        {
+            return Err(format!("agent \"{id}\" creation aborted"));
         }
         let header = self
             .persistence
             .store
-            .header_for_id(&id.into())?
+            .header_for_id(&id.as_str().into())?
             .ok_or_else(|| format!("session \"{id}\" was not found"))?;
-        let session = self.persistence.open(id)?;
+        let session = self.persistence.open(&id)?;
         let repaired = match session.close_interrupted_turn() {
             Ok(()) => session.flush(None).await,
             Err(error) => Err(error),
@@ -2024,11 +2362,12 @@ impl Agents {
             self.persistence.dispose(&session).await?;
             return Err(error);
         }
+        let owner_ctx = owner.cloned().unwrap_or_else(|| self.ctx.clone());
         let agent = match self.adopt(
+            &owner_ctx,
             &header,
             session.clone(),
-            provider,
-            model,
+            options.agent_options,
             SessionStartSource::Resume,
         ) {
             Ok(agent) => agent,
@@ -2037,7 +2376,10 @@ impl Agents {
                 return Err(error);
             }
         };
-        self.publish(&agent, true).await?;
+        self.publish(&agent, true, options.setup).await?;
+        if let Some(owner) = owner {
+            self.own(owner, &agent)?;
+        }
         Ok(agent)
     }
 
@@ -2050,6 +2392,7 @@ impl Agents {
     /// Dispose exactly this agent; every owner awaits the same teardown,
     /// and a replacement registered under the same id is left alone.
     pub async fn dispose_agent(&self, agent: &Arc<Agent>) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         if !Weak::ptr_eq(&agent.owner, &self.me) {
             return Err(format!(
                 "agent \"{}\" belongs to another agents service",
@@ -2061,6 +2404,7 @@ impl Agents {
 
     /// Dispose every agent: abort owned work, wait for each loop, close writers.
     pub async fn dispose_all(&self) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         let started = self.start_teardowns();
         let mut errors = Vec::new();
         for teardown in started {
@@ -2086,7 +2430,7 @@ impl Agents {
             .into_iter()
             .map(|agent| {
                 let service = self.me();
-                tokio::spawn(async move { agent.teardown(service).await })
+                crate::plugin_host::Invocation::spawn(async move { agent.teardown(service).await })
             })
             .collect()
     }
@@ -2766,7 +3110,7 @@ mod tests {
             let llm = host.ctx.get::<Llm>("llm").unwrap();
             let call = |id: &str, name: &str, index: u64| {
                 json!({"type": "block-end", "index": index,
-                    "block": {"type": "tool-call", "id": id, "name": name, "arguments": {"x": 1}}})
+                    "block": {"type": "tool-call", "id": id, "name": name, "arguments": "{\"x\":1}"}})
             };
             let _adapter = llm
                 .register_adapter(
@@ -2900,6 +3244,9 @@ mod tests {
                 .collect();
             assert_eq!(tool_results.len(), 2);
             assert!(tool_results[0]["data"].get("value").is_none());
+            // tool/call keeps the raw arguments text; the body saw it parsed.
+            let first_call = events.iter().find(|e| e["type"] == "tool/call").unwrap();
+            assert_eq!(first_call["data"]["arguments"], json!("{\"x\":1}"));
             assert_eq!(
                 tool_results[1]["data"]["error"],
                 json!({"name": "PolicyError", "code": "DENIED"})
@@ -2915,6 +3262,393 @@ mod tests {
                 "the additional context never reached the next step"
             );
             host.agents().dispose_agent(&agent).await.unwrap();
+        }
+
+        /// Ask 7: `create_with` builds the header from `meta`, runs `setup`
+        /// with the agent-scoped context before the agent is listed and
+        /// announced, and ties the agent to its owner: ending the owner
+        /// disposes the agent and withdraws the setup's registrations.
+        #[tokio::test]
+        async fn create_with_runs_setup_scoped_to_an_owner() {
+            let host = host();
+            let disposed = host.count_disposed();
+            let owner_fiber = host
+                .ctx
+                .plugin(Arc::new(AgentScope), Value::Null, Scope::default())
+                .unwrap();
+            let owner = host.ctx.for_fiber(owner_fiber.clone());
+            let heard = Arc::new(AtomicUsize::new(0));
+            let listed_in_setup = Arc::new(AtomicBool::new(true));
+            let announced = Arc::new(AtomicBool::new(false));
+            host.ctx
+                .on::<AgentCreated>(Arc::new({
+                    let announced = announced.clone();
+                    move |_agent: AgentRef| {
+                        announced.store(true, Ordering::SeqCst);
+                        Box::pin(async { Ok(()) })
+                    }
+                }))
+                .unwrap();
+            let setup: AgentSetup = {
+                let (heard, listed, agents) =
+                    (heard.clone(), listed_in_setup.clone(), host.agents());
+                Box::new(move |ctx: Context, agent: AgentRef| {
+                    listed.store(agents.get(&agent.id()).is_some(), Ordering::SeqCst);
+                    let heard = heard.clone();
+                    let result = ctx
+                        .on::<SessionEvent>(Arc::new(move |_: &AgentRef, _: &Value| {
+                            heard.fetch_add(1, Ordering::SeqCst);
+                        }))
+                        .map(drop);
+                    Box::pin(async move { result })
+                })
+            };
+            let agent = host
+                .agents()
+                .create_with(
+                    &owner,
+                    CreateAgentOptions {
+                        session_id: "o2".into(),
+                        meta: AgentMeta {
+                            cwd: Some(host._dir.path().to_string_lossy().into_owned()),
+                            parent_session: Some("parent".into()),
+                            origin: Some("subagent".into()),
+                            delegation_depth: 2,
+                            agent_preset: Some("preset".into()),
+                            ..AgentMeta::default()
+                        },
+                        agent_options: AgentOptions {
+                            provider: Some("mock".into()),
+                            model: Some("mock".into()),
+                            subagent_depth: Some(2),
+                            ..AgentOptions::default()
+                        },
+                        setup: Some(setup),
+                        ..CreateAgentOptions::default()
+                    },
+                )
+                .await
+                .unwrap();
+            assert!(
+                !listed_in_setup.load(Ordering::SeqCst),
+                "listed before setup ran"
+            );
+            assert!(announced.load(Ordering::SeqCst));
+            let header = AgentHandle::header(&*agent);
+            assert_eq!(
+                (
+                    header["parentSession"].clone(),
+                    header["origin"].clone(),
+                    header["delegationDepth"].clone(),
+                    header["agentPreset"].clone()
+                ),
+                (
+                    json!("parent"),
+                    json!("subagent"),
+                    json!(2),
+                    json!("preset")
+                )
+            );
+            assert_eq!(AgentHandle::options(&*agent).subagent_depth, Some(2));
+            agent
+                .append(
+                    "session/title",
+                    json!({"title": "t", "messageSeqs": [], "source": {"kind": "user"}}),
+                    None,
+                    false,
+                )
+                .unwrap();
+            assert_eq!(
+                heard.load(Ordering::SeqCst),
+                1,
+                "the setup listener is agent-scoped and live"
+            );
+            owner_fiber.stop_and_settle(&owner).await;
+            assert!(
+                host.agents().get("o2").is_none(),
+                "the owner's end did not dispose the agent"
+            );
+            assert_eq!(disposed.load(Ordering::SeqCst), 1);
+        }
+
+        /// Ask 7: a failing setup rolls the creation back.
+        #[tokio::test]
+        async fn failing_setup_rolls_back() {
+            let host = host();
+            let disposed = host.count_disposed();
+            let setup: AgentSetup = Box::new(|_ctx: Context, _agent: AgentRef| {
+                Box::pin(async { Err("setup failed".to_owned()) })
+            });
+            let result = host
+                .agents()
+                .create_with(
+                    &host.ctx,
+                    CreateAgentOptions {
+                        session_id: "f1".into(),
+                        meta: AgentMeta {
+                            cwd: Some(host._dir.path().to_string_lossy().into_owned()),
+                            ..AgentMeta::default()
+                        },
+                        agent_options: AgentOptions {
+                            provider: Some("mock".into()),
+                            model: Some("mock".into()),
+                            ..AgentOptions::default()
+                        },
+                        setup: Some(setup),
+                        ..CreateAgentOptions::default()
+                    },
+                )
+                .await;
+            assert_eq!(result.err().as_deref(), Some("setup failed"));
+            assert!(host.agents().get("f1").is_none());
+            assert_eq!(disposed.load(Ordering::SeqCst), 1);
+        }
+
+        /// Ask 7: the model selection is the options' route until one is
+        /// recorded; recording the same selection again appends nothing.
+        #[tokio::test]
+        async fn model_selection_records_and_reads_back() {
+            let host = host();
+            let agent = host.create("s7").await.unwrap();
+            let route = ModelSelection {
+                provider: "mock".into(),
+                model: "mock".into(),
+                reasoning_effort: None,
+            };
+            assert_eq!(AgentHandle::model_current(&*agent), Some(route));
+            let chosen = ModelSelection {
+                provider: "other".into(),
+                model: "big".into(),
+                reasoning_effort: Some("high".into()),
+            };
+            AgentHandle::model_select(&*agent, &chosen).unwrap();
+            let seq = agent.seq();
+            AgentHandle::model_select(&*agent, &chosen).unwrap();
+            assert_eq!(
+                agent.seq(),
+                seq,
+                "an unchanged selection was appended again"
+            );
+            assert_eq!(AgentHandle::model_current(&*agent), Some(chosen));
+            assert!(AgentHandle::flush(&*agent).await.unwrap());
+            host.agents().dispose_agent(&agent).await.unwrap();
+        }
+
+        /// Ask 7: a seeded child starts with the seed and owns the tagged
+        /// marker at its inherited cut.
+        #[tokio::test]
+        async fn seeded_create_marks_the_inherited_cut() {
+            let host = host();
+            let seed = vec![
+                json!({"type": "session/title", "seq": 0, "time": 1, "data": {"title": "a", "messageSeqs": [], "source": {"kind": "user"}}}),
+                json!({"type": "session/title", "seq": 1, "time": 2, "data": {"title": "b", "messageSeqs": [], "source": {"kind": "user"}}}),
+            ];
+            let agent = host
+                .agents()
+                .create_with(
+                    &host.ctx,
+                    CreateAgentOptions {
+                        session_id: "k7".into(),
+                        meta: AgentMeta {
+                            cwd: Some(host._dir.path().to_string_lossy().into_owned()),
+                            parent_session: Some("parent".into()),
+                            is_seeded: true,
+                            ..AgentMeta::default()
+                        },
+                        inherited_event_count: Some(2),
+                        seed: Some(seed),
+                        parent_source: Some(("parent".into(), 0)),
+                        agent_options: AgentOptions {
+                            provider: Some("mock".into()),
+                            model: Some("mock".into()),
+                            ..AgentOptions::default()
+                        },
+                        ..CreateAgentOptions::default()
+                    },
+                )
+                .await
+                .unwrap();
+            let events = AgentHandle::snapshot_events(&*agent, 0, None);
+            assert_eq!(events.len(), 3);
+            assert_eq!(events[1]["data"]["title"], "b");
+            assert_eq!(
+                (events[2]["type"].clone(), events[2]["data"].clone()),
+                (json!("session/end-seed"), json!({"inherited": true}))
+            );
+            assert_eq!(AgentHandle::inherited_event_count(&*agent), 2);
+            host.agents().dispose_agent(&agent).await.unwrap();
+        }
+
+        /// Ask 34: a fiber's listeners stay registered until its newer
+        /// asynchronous disposer settles.
+        #[tokio::test]
+        async fn listeners_outlive_a_pending_async_disposer() {
+            let host = host();
+            let fiber = host
+                .ctx
+                .plugin(Arc::new(AgentScope), Value::Null, Scope::default())
+                .unwrap();
+            let scoped = host.ctx.for_fiber(fiber.clone());
+            scoped
+                .on::<AgentStatus>(Arc::new(|_: &AgentRef, _: &str| {}))
+                .unwrap();
+            let (release, gate) = watch::channel(false);
+            scoped
+                .effect_async(move || {
+                    let mut gate = gate;
+                    Box::pin(async move {
+                        let _ = gate.wait_for(|open| *open).await;
+                    })
+                })
+                .unwrap();
+            let before = host.ctx.listeners_for::<AgentStatus>("any").len();
+            fiber.stop(&scoped);
+            tokio::task::yield_now().await;
+            assert_eq!(
+                host.ctx.listeners_for::<AgentStatus>("any").len(),
+                before,
+                "a listener was removed before the async disposer settled"
+            );
+            release.send_replace(true);
+            host.ctx.root().settle().await;
+            assert_eq!(
+                host.ctx.listeners_for::<AgentStatus>("any").len(),
+                before - 1
+            );
+        }
+
+        /// Ask 24: a tool registered through an agent's context is visible
+        /// and callable only for that agent, shadowing a global one.
+        #[tokio::test]
+        async fn agent_scoped_tools_are_visible_to_their_agent_only() {
+            use crate::plugin_host::registries::tools::*;
+            let host = host();
+            host.ctx
+                .plugin(
+                    package("@deepseek-ai/dsh-tools"),
+                    json!({}),
+                    Scope::default(),
+                )
+                .unwrap();
+            let tools = host.ctx.get::<Tools>("tools").unwrap();
+            let definition = |description: &str| ToolDefinition {
+                name: "probe".into(),
+                description: description.into(),
+                parameters: json!({"type": "object"}),
+                defer_loading: false,
+            };
+            let a = host.create("ta").await.unwrap();
+            let b = host.create("tb").await.unwrap();
+            tools
+                .register(&host.ctx, definition("global"), None)
+                .unwrap();
+            tools
+                .register(&a.context(), definition("scoped"), None)
+                .unwrap();
+            let seen = |id: &str| -> Vec<String> {
+                tools
+                    .definitions_for(id)
+                    .into_iter()
+                    .map(|d| d.description)
+                    .collect()
+            };
+            assert_eq!(seen("ta"), ["scoped"]);
+            assert_eq!(seen("tb"), ["global"]);
+            assert_eq!(
+                tools
+                    .definitions()
+                    .into_iter()
+                    .map(|d| d.description)
+                    .collect::<Vec<_>>(),
+                ["global"]
+            );
+            host.agents().dispose_agent(&a).await.unwrap();
+            assert_eq!(seen("ta"), ["global"], "the scoped tool outlived its agent");
+            host.agents().dispose_agent(&b).await.unwrap();
+        }
+
+        /// Ask 46: the working-directory service follows a move: `set`
+        /// records `workspace-root/change`, `get` reads it, a notice is queued
+        /// for the next step; a missing directory is refused.
+        #[tokio::test]
+        async fn working_directory_follows_a_move() {
+            use crate::plugin_host::registries::working_directory::WorkingDirectoryRead;
+            let host = host();
+            let sub = host._dir.path().join("sub");
+            std::fs::create_dir(&sub).unwrap();
+            let agent = host.create("wd").await.unwrap();
+            let handle = agent.clone() as AgentRef;
+            let service = crate::plugins::interim::WorkingDirectory;
+            let moved = service.set(&handle, "sub", None).await.unwrap();
+            assert_eq!(moved, sub.to_string_lossy());
+            assert_eq!(WorkingDirectoryRead::get(&service, &*agent), moved);
+            let events = AgentHandle::snapshot_events(&*agent, 0, None);
+            assert!(events.iter().any(
+                |e| e["type"] == "workspace-root/change" && e["data"]["cwd"] == moved.as_str()
+            ));
+            assert!(
+                agent.session().inbox().unwrap().has_pending(),
+                "no change notice was queued"
+            );
+            let missing = service.set(&handle, "nowhere", None).await.unwrap_err();
+            assert_eq!(
+                missing,
+                "working-directory: directory does not exist: \"nowhere\""
+            );
+            host.agents().dispose_agent(&agent).await.unwrap();
+        }
+
+        /// Ask 50: a command registered through an agent's context is listed
+        /// and resolved for that agent only, shadowing a global one.
+        #[tokio::test]
+        async fn agent_scoped_commands_shadow_global_ones() {
+            use crate::plugin_host::registries::commands::*;
+            let host = host();
+            host.ctx
+                .plugin(
+                    package("@deepseek-ai/dsh-commands"),
+                    json!({}),
+                    Scope::default(),
+                )
+                .unwrap();
+            let commands = host.ctx.get::<Commands>("commands").unwrap();
+            let definition = |description: &str| CommandDefinition {
+                definition_id: None,
+                name: "probe".into(),
+                description: description.into(),
+                accepts_attachments: false,
+                record_input: true,
+                handler: Arc::new(|_| {
+                    Box::pin(async {
+                        Ok(CommandResult::Success {
+                            text: None,
+                            source_event_seq: None,
+                        })
+                    })
+                }),
+            };
+            let a = host.create("ca").await.unwrap();
+            let b = host.create("cb").await.unwrap();
+            commands.register(&host.ctx, definition("global")).unwrap();
+            commands
+                .register(&a.context(), definition("scoped"))
+                .unwrap();
+            let seen = |agent: &Arc<Agent>| -> Vec<Value> {
+                commands
+                    .list_for(&(agent.clone() as AgentRef))
+                    .iter()
+                    .map(|d| d["description"].clone())
+                    .collect()
+            };
+            assert_eq!(seen(&a), [json!("scoped")]);
+            assert_eq!(seen(&b), [json!("global")]);
+            assert_eq!(commands.list().len(), 1);
+            assert_eq!(
+                commands.find_for("probe", Some("ca")).unwrap().description,
+                "scoped"
+            );
+            host.agents().dispose_agent(&a).await.unwrap();
+            host.agents().dispose_agent(&b).await.unwrap();
         }
 
         /// spine3 blocker 3: a service disposes only its own agents.
@@ -3157,53 +3891,53 @@ mod tests {
         }
 
         /// Blocker 5: a notice keeps the observers selected when its row was
-        /// read; a cross-thread append during delivery is not lost when the
-        /// observer is removed meanwhile. Blocker 7 (ask 43): a same-thread
-        /// inbox mutation from an observer is refused.
+        /// read: an observer removed by an earlier observer of the same
+        /// notice still hears it, and not later ones. Blocker 7 (ask 43): a
+        /// same-thread inbox mutation from an observer is refused. (Single
+        /// runtime thread, thread policy: no cross-thread append.)
         #[tokio::test]
         async fn notices_survive_listener_removal_mid_delivery() {
             let host = host();
             let agent = host.create("t5").await.unwrap();
-            let seen = Arc::new(Mutex::new(Vec::<u64>::new()));
+            let heard = Arc::new(Mutex::new(Vec::<u64>::new()));
             let reentry = Arc::new(Mutex::new(Vec::<bool>::new()));
-            let (entered_tx, entered_rx) = std::sync::mpsc::channel::<()>();
-            let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
-            let release_rx = Mutex::new(release_rx);
-            let entered_tx = Mutex::new(entered_tx);
-            let effect = host
-                .ctx
+            let removal: Arc<Mutex<Option<crate::plugin_host::Effect>>> = Arc::default();
+            host.ctx
                 .on::<SessionEvent>(Arc::new({
-                    let (seen, reentry) = (seen.clone(), reentry.clone());
+                    let (reentry, removal) = (reentry.clone(), removal.clone());
                     move |agent: &AgentRef, event: &Value| {
                         if event["type"] != "agent/inbox/spliced" {
                             return;
                         }
-                        let first = {
-                            let mut seen = seen.lock().unwrap();
-                            seen.push(event["seq"].as_u64().unwrap());
-                            seen.len() == 1
-                        };
-                        if first {
+                        if let Some(effect) = removal.lock().unwrap().take() {
                             reentry
                                 .lock()
                                 .unwrap()
                                 .push(agent.inject(reminder("nested")).is_err());
-                            entered_tx.lock().unwrap().send(()).unwrap();
-                            release_rx.lock().unwrap().recv().unwrap();
+                            effect.dispose();
                         }
                     }
                 }))
                 .unwrap();
-            let delivering = std::thread::spawn({
-                let agent = agent.clone();
-                move || AgentHandle::inject(&*agent, reminder("first")).unwrap()
-            });
-            entered_rx.recv().unwrap();
+            let later = host
+                .ctx
+                .on::<SessionEvent>(Arc::new({
+                    let heard = heard.clone();
+                    move |_: &AgentRef, event: &Value| {
+                        if event["type"] == "agent/inbox/spliced" {
+                            heard.lock().unwrap().push(event["seq"].as_u64().unwrap());
+                        }
+                    }
+                }))
+                .unwrap();
+            *removal.lock().unwrap() = Some(later);
+            AgentHandle::inject(&*agent, reminder("first")).unwrap();
             AgentHandle::inject(&*agent, reminder("second")).unwrap();
-            effect.dispose();
-            release_tx.send(()).unwrap();
-            delivering.join().unwrap();
-            assert_eq!(seen.lock().unwrap().len(), 2, "the queued notice was lost");
+            assert_eq!(
+                heard.lock().unwrap().len(),
+                1,
+                "the removed observer lost its selected notice or heard a later one"
+            );
             assert_eq!(*reentry.lock().unwrap(), vec![true]);
             host.agents().dispose_agent(&agent).await.unwrap();
         }

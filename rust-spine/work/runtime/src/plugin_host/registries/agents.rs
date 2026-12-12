@@ -255,3 +255,78 @@ pub struct ResumeAgentOptions {
     pub signal: Option<Signal>,
     pub setup: Option<AgentSetup>,
 }
+
+/// `TurnBoundaryProjection` (core/agent projection.ts, ask 22): the turn
+/// and step positions recorded in a Session.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TurnBoundary {
+    /// Seq of the open turn's `turn/start`, or `None` between turns.
+    pub open_turn_start_seq: Option<u64>,
+    /// Seq of the latest `step/start`.
+    pub last_step_start_seq: Option<u64>,
+    /// The latest step boundary: (`"start"` or `"end"`, seq).
+    pub last_step_boundary: Option<(&'static str, u64)>,
+    /// Turn number of the latest `turn/start`; 0 before the first turn.
+    pub last_turn: u64,
+}
+
+impl TurnBoundary {
+    /// Fold one committed event (the projection's `apply`).
+    pub fn apply(&mut self, event: &serde_json::Value) {
+        let seq = event["seq"].as_u64();
+        match event["type"].as_str().unwrap_or_default() {
+            "turn/start" => {
+                self.open_turn_start_seq = seq;
+                self.last_turn = event["data"]["turn"].as_u64().unwrap_or(0);
+            }
+            "turn/end" => self.open_turn_start_seq = None,
+            "step/start" => {
+                self.last_step_start_seq = seq;
+                self.last_step_boundary = seq.map(|seq| ("start", seq));
+            }
+            "step/end" => self.last_step_boundary = seq.map(|seq| ("end", seq)),
+            _ => {}
+        }
+    }
+
+    /// The projection state as the original's JSON.
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "openTurnStartSeq": self.open_turn_start_seq,
+            "lastStepStartSeq": self.last_step_start_seq,
+            "lastStepBoundary": self.last_step_boundary.map(|(kind, seq)| serde_json::json!({"kind": kind, "seq": seq})),
+            "lastTurn": self.last_turn,
+        })
+    }
+}
+
+#[cfg(test)]
+mod turn_boundary_tests {
+    use super::TurnBoundary;
+    use serde_json::json;
+
+    /// Ask 22: the fold matches turnBoundaryProjectionDefinition.
+    #[test]
+    fn turn_boundary_folds_turn_and_step_events() {
+        let mut boundary = TurnBoundary::default();
+        assert_eq!(
+            boundary.to_json(),
+            json!({"openTurnStartSeq": null, "lastStepStartSeq": null, "lastStepBoundary": null, "lastTurn": 0})
+        );
+        for event in [
+            json!({"type": "turn/start", "seq": 3, "data": {"turn": 2}}),
+            json!({"type": "step/start", "seq": 4, "data": {}}),
+            json!({"type": "step/end", "seq": 7, "data": {}}),
+        ] {
+            boundary.apply(&event);
+        }
+        assert_eq!(
+            boundary.to_json(),
+            json!({"openTurnStartSeq": 3, "lastStepStartSeq": 4, "lastStepBoundary": {"kind": "end", "seq": 7}, "lastTurn": 2})
+        );
+        boundary.apply(&json!({"type": "turn/end", "seq": 8, "data": {}}));
+        assert_eq!(boundary.open_turn_start_seq, None);
+        assert_eq!(boundary.last_turn, 2);
+        assert_eq!(boundary.last_step_boundary, Some(("end", 7)));
+    }
+}

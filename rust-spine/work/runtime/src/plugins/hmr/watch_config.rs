@@ -16,8 +16,13 @@
 //! top exactly as its `_emit`/`_awaitWriteFinish` do (chokidar 5.0.0
 //! index.js:469-652): configuration watches enable it by default (2000 ms
 //! stability, 100 ms poll); while a write is pending every event for the path
-//! only moves its last-change time; a pending write whose file disappears is
-//! never emitted (the stat error ends its polling). Before readiness the
+//! only moves its last-change time. A removal the poll observes runs
+//! `_remove` (index.js:709-760), which cancels the pending write: a pending
+//! `add` then emits nothing, a pending `change` emits `unlink`, and a later
+//! creation starts a new wait. A stability poll that finds the file missing
+//! stops polling (index.js:621); the removal the next poll sees cancels it.
+//! A delete-and-recreate between two polls is a `change`, so a stability
+//! poll that landed in that gap stays stopped, as in Chokidar. Before readiness the
 //! initial `add` of an existing target is emitted at once (`ignoreInitial:
 //! false`; awaitWriteFinish starts only after `ready`).
 use std::collections::HashSet;
@@ -206,6 +211,8 @@ struct Shared {
     /// `true` while no refresh loop runs.
     idle: tokio::sync::watch::Sender<bool>,
     registrations: Arc<Mutex<HashSet<PathBuf>>>,
+    /// Wakes the poller when a new pending write needs its stability poll.
+    rescheduled: tokio::sync::Notify,
 }
 
 /// One exact configuration watch; [`ExactWatch::close`] disposes it.
@@ -236,6 +243,7 @@ impl Shared {
                         previous: None,
                         check_at: Some(now + awf.poll_interval),
                     });
+                    self.rescheduled.notify_one();
                     false
                 }
                 // Chokidar throttles bare `change` events to one per 50 ms;
@@ -245,6 +253,25 @@ impl Shared {
         };
         if emit {
             self.changed(event);
+        }
+    }
+
+    /// Chokidar `_remove` for the target (index.js:709-760): a write still
+    /// waiting to stabilize is cancelled; a pending `add` then emits nothing,
+    /// anything else emits `unlink`. A later creation starts a new wait.
+    fn removed(self: &Arc<Self>) {
+        let emit = {
+            let mut state = self.state.lock().unwrap();
+            if state.closed {
+                return;
+            }
+            match (self.options.await_write_finish, state.pending.take()) {
+                (Some(_), Some(pending)) => pending.event != FileEvent::Add,
+                _ => true,
+            }
+        };
+        if emit {
+            self.changed(FileEvent::Unlink);
         }
     }
 
@@ -296,8 +323,10 @@ impl Shared {
                 _ => None,
             }
         };
-        if let Some(event) = event {
-            self.observe(event);
+        match event {
+            Some(FileEvent::Unlink) => self.removed(),
+            Some(event) => self.observe(event),
+            None => {}
         }
     }
 
@@ -373,6 +402,7 @@ impl ExactWatch {
             state: Mutex::default(),
             idle: tokio::sync::watch::channel(true).0,
             registrations,
+            rescheduled: tokio::sync::Notify::new(),
         });
         // Initial scan (`ignoreInitial: false`): an existing target is added
         // before `ready`, so its refresh starts at once.
@@ -386,7 +416,10 @@ impl ExactWatch {
                 loop {
                     let due = shared.awf_due();
                     let wake = due.map_or(next_poll, |due| due.min(next_poll));
-                    tokio::time::sleep_until(wake).await;
+                    tokio::select! {
+                        _ = tokio::time::sleep_until(wake) => {}
+                        _ = shared.rescheduled.notified() => continue,
+                    }
                     let now = Instant::now();
                     if now >= next_poll {
                         shared.poll();
@@ -409,22 +442,30 @@ impl ExactWatch {
     /// Close the watcher, release the registration and, unless the caller
     /// runs inside the refresh being removed, wait for the running refresh.
     pub async fn close(&self, in_transaction: bool) {
-        self.shared.state.lock().unwrap().closed = true;
-        if let Some(poller) = self.poller.lock().unwrap().take() {
-            poller.abort();
-        }
-        self.shared.registrations.lock().unwrap().remove(&self.shared.target.filename);
+        self.close_now();
         if !in_transaction {
             let mut idle = self.shared.idle.subscribe();
             let _ = idle.wait_for(|idle| *idle).await;
         }
     }
 
+    /// Stop the watcher and release the registration without waiting.
+    pub fn close_now(&self) {
+        self.shared.state.lock().unwrap().closed = true;
+        if let Some(poller) = self.poller.lock().unwrap().take() {
+            poller.abort();
+        }
+        self.shared.registrations.lock().unwrap().remove(&self.shared.target.filename);
+    }
+
     /// Deliver an event as the watcher would (tests drive the state machine
     /// without the filesystem, as the original specs emit on the watcher).
     #[cfg(test)]
     pub(super) fn emit(&self, event: FileEvent) {
-        self.shared.observe(event);
+        match event {
+            FileEvent::Unlink => self.shared.removed(),
+            other => self.shared.observe(other),
+        }
     }
 }
 

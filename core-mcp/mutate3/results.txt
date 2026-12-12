@@ -35,3 +35,12 @@ done
 m29 CAUGHT plugins::mcp::tests::changed_servers_reconcile_only_what_changed
 m30 CAUGHT plugins::mcp::tests::changed_servers_reconcile_only_what_changed
 m31 BUILD-FAILED
+--- S6 + mcp3 (m31..m42)
+m31 CAUGHT plugins::mcp::tests::restart_and_probe_are_remote_operations
+m32 CAUGHT plugins::mcp::tests::restart_and_probe_are_remote_operations
+m33 CAUGHT plugins::mcp::tests::watch_streams_lists_until_abort_or_disposal
+m34 CAUGHT plugins::mcp::tests::watch_streams_lists_until_abort_or_disposal
+m35 CAUGHT plugins::mcp::account::tests::publishes_a_running_authorization_as_the_operation_and_a_finished_one_as_the_result
+m36 CAUGHT plugins::mcp::account::tests::reports_a_finished_sign_out_or_restart_as_its_own_result_until_the_next_authorization_starts
+m37 CAUGHT plugins::mcp::account::tests::observes_status_changes_of_its_own_server_only_until_the_disposer_runs
+m38 CAUGHT plugins::mcp::account::tests::registration_carries_key_package_copy_and_operations

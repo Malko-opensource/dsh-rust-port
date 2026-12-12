@@ -31,6 +31,7 @@ fn fixture(text: Option<&str>, rows: Value) -> Fixture {
         started_bundles: vec!["bundle".into()],
         cwd: home.path().to_string_lossy().into_owned(),
         home: home.path().into(),
+        ..Default::default()
     };
     Fixture { _home: home, profile }
 }

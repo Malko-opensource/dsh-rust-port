@@ -111,6 +111,7 @@ impl Root {
 
     /// Re-check every fiber's injections until no fiber changes state.
     pub(super) fn refresh(self: &Arc<Self>) {
+        crate::debug_assert_host_thread!();
         {
             let mut refresh = self.refresh.lock().unwrap();
             if refresh.running {
@@ -148,6 +149,7 @@ impl Root {
 
     /// Start an asynchronous disposer; [`Root::settle`] joins it.
     pub(super) fn spawn_cleanup(&self, ancestry: Vec<u64>, cleanup: BoxFuture<'static, ()>) {
+        crate::debug_assert_host_thread!();
         match tokio::runtime::Handle::try_current() {
             Ok(runtime) => {
                 let (done, completion) = tokio::sync::watch::channel(false);
@@ -343,6 +345,7 @@ impl Context {
         value: Arc<T>,
         bridge: Option<Arc<dyn ServiceBridge>>,
     ) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         self.fiber.assert_active()?;
         let label = self.label(name);
         let id = self.root.next_id();
@@ -433,6 +436,7 @@ impl Context {
 
     /// Register a disposer owned by this fiber (`ctx.effect`).
     pub fn effect(&self, dispose: impl FnOnce() + Send + 'static) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         self.push(Disposer::Sync(Box::new(dispose)))
     }
 
@@ -442,6 +446,7 @@ impl Context {
         &self,
         dispose: impl FnOnce() -> BoxFuture<'static, ()> + Send + 'static,
     ) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         self.push(Disposer::Async(Box::new(dispose)))
     }
 
@@ -463,6 +468,7 @@ impl Context {
         config: Value,
         scope: Scope,
     ) -> Result<Arc<Fiber>, String> {
+        crate::debug_assert_host_thread!();
         self.child_fiber(plugin, config, scope, false)
     }
 
@@ -522,6 +528,7 @@ impl Context {
         config: Value,
         scope: Scope,
     ) -> Result<Arc<Fiber>, String> {
+        crate::debug_assert_host_thread!();
         self.child_fiber(plugin, config, scope, true)
     }
 

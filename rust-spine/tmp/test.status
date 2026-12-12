@@ -1,0 +1,13 @@
+exit=101
+error: test failed, to rerun pass `--lib`
+test sdk_cli::server::tests::end_of_input_with_a_wait_in_flight_does_not_deadlock ... FAILED
+test sdk_cli::server::tests::query_command_recognizes_desktop_forms ... ok
+test sdk_cli::server::tests::query_content_validation ... ok
+--
+thread 'sdk_cli::server::tests::end_of_input_with_a_wait_in_flight_does_not_deadlock' (4086615) panicked at src/sdk_cli/server/tests.rs:688:5:
+assertion failed: !h.frames().iter().any(|f|
+            f["method"] == "session.status" &&
+--
+test result: FAILED. 88 passed; 1 failed; 2 ignored; 0 measured; 710 filtered out; finished in 0.79s
+
+error: test failed, to rerun pass `--lib`

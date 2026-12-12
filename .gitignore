@@ -35,3 +35,7 @@ wintarget/
 /rust-anything/mandatory-policy-replay/actual
 /rust-anything/scalar-switch-replay/compare
 /rust-spine/dsh-work
+# live queue state and mutation scratch
+integrator/cargo-queue/
+*.schemaorig
+*.mutbak

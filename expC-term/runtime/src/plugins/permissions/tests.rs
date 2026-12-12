@@ -2130,6 +2130,57 @@ async fn a_pre_execute_ask_reaches_the_approval_flow() {
 }
 
 #[tokio::test]
+async fn a_throwing_approval_request_fails_the_call() {
+    // The original awaits approval.request(); a throw (here: no open turn)
+    // fails the call with that error instead of a policy denial.
+    use crate::plugin_host::registries::tools::{PreToolDecision, ToolDefinition, Tools, ToolsPreExecute};
+    let h = host();
+    h.approval_plugin(json!({}));
+    let fiber = h.mount(package("@deepseek-ai/dsh-tools"), json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let tools = h.ctx.get::<Tools>("tools").unwrap();
+    let runs = Arc::new(AtomicUsize::new(0));
+    let definition = ToolDefinition { name: "probe".into(), description: "probe".into(), parameters: json!({"type": "object"}), defer_loading: false };
+    tools.register(&h.ctx, definition, Some(Arc::new(Probe(runs.clone())))).unwrap();
+    h.ctx
+        .on::<ToolsPreExecute>(Arc::new(|_exec, _next| {
+            Box::pin(async { Ok(PreToolDecision::Ask { reason: None, display_reason: None }) })
+        }))
+        .unwrap();
+    let agent = h.agent("sess-tools-throw", "/ws").await;
+    let _allow = h.answer(false, fixed(ApprovalOutcome::AllowedOnce));
+    tools.execute(&agent, 1, 1, &[json!({"id": "c-throw", "name": "probe", "arguments": {}})], &crate::plugin_host::registries::never()).await.unwrap();
+    assert_eq!(runs.load(Ordering::SeqCst), 0);
+    let result = of_type(&agent, "tool/result").into_iter().find(|result| result["message"]["toolCallId"] == "c-throw").expect("tool/result");
+    assert_eq!(result["message"]["isError"], json!(true));
+    assert!(result["message"]["content"].to_string().contains("outside an open turn"), "{result}");
+    assert_ne!(result["error"]["code"], "APPROVAL_UNAVAILABLE", "{result}");
+}
+
+#[tokio::test]
+async fn the_tools_adapter_answers_an_agentless_ask_unavailable() {
+    // The host denies an agentless Ask before reaching the channel (the
+    // original's text); the adapter itself never routes one.
+    use crate::plugin_host::registries::tools::{ToolApproval, ToolExecution};
+    let h = host();
+    h.approval_plugin(json!({}));
+    let adapter = super::user_approval::ToolApprovalAdapter(Arc::downgrade(&h.approval()));
+    let exec = ToolExecution {
+        agent: None,
+        parent: None,
+        root_call_id: "c-agentless".into(),
+        turn: 1,
+        step: 1,
+        call_id: "c-agentless".into(),
+        name: "probe".into(),
+        arguments: Value::Null,
+        call_seq: 0,
+        signal: crate::plugin_host::registries::never(),
+    };
+    assert_eq!(adapter.request(&exec, None, None).await, Ok("unavailable"));
+}
+
+#[tokio::test]
 async fn a_preset_call_off_the_host_thread_fails_loudly() {
     // Host-thread policy: the preset service is host state. A call from a
     // foreign thread is an invalid use and panics in debug builds.

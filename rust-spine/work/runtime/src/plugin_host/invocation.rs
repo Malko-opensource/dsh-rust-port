@@ -52,6 +52,14 @@ impl Invocation {
         F: Future + Send + 'static,
         F::Output: Send + 'static,
     {
+        // The initiator (ask 13) is async context too.
+        let initiator = super::initiator::Initiator::captured();
+        let fut = async move {
+            match initiator {
+                Some(initiator) => super::initiator::CURRENT.scope(initiator, fut).await,
+                None => fut.await,
+            }
+        };
         match Self::current() {
             Some(Self(id)) => tokio::spawn(CURRENT.scope(id, fut)),
             None => tokio::spawn(fut),

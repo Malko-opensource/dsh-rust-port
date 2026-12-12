@@ -1,5 +1,6 @@
 cargo-q: waiting for a build slot (0s)
-   Compiling ported-desktop v0.1.0 (/Volumes/Backup/dsh-rust-port-checks/core-session-host/desktop)
+cargo-q: waiting for a build slot (60s)
+cargo-q: waiting for a build slot (120s)
     Checking ported-runtime v0.1.0 (/Volumes/Backup/dsh-rust-port-checks/core-session-host/runtime)
 warning: unused import: `every`
  --> /Volumes/Backup/dsh-rust-port-checks/core-session-host/runtime/src/native_value_bodies/mod.rs:2:84
@@ -2057,6 +2058,7 @@ warning: associated items `stdout`, `write`, `notify`, `result`, and `error` are
    |            ^^^^^
 
 warning: `ported-runtime` (lib) generated 335 warnings (run `cargo fix --lib -p ported-runtime` to apply 5 suggestions)
+    Checking ported-desktop v0.1.0 (/Volumes/Backup/dsh-rust-port-checks/core-session-host/desktop)
 warning: unused import: `Manager`
  --> src/renderer_diagnostics.rs:4:13
   |
@@ -2504,4 +2506,4 @@ warning: constant `MAX_DURATION` is never used
   |                  ^^^^^^^^^^^^
 
 warning: `ported-desktop` (bin "ported-desktop") generated 59 warnings (run `cargo fix --bin "ported-desktop" -p ported-desktop` to apply 7 suggestions)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 04s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 40.70s

@@ -4,6 +4,8 @@
 //!
 //! The Cordis parts are reached through [`OwnerHooks`]: `isLiveOwner` (`ctx.get('agents').get(id) === owner`) and
 //! the owner's `ctx.effect` disposer. Owner identity is the agent object (`Arc` pointer identity of the `AgentRef`).
+pub mod bash;
+
 use crate::plugin_host::registries::{AgentRef, Signal};
 use crate::plugin_host::BoxFuture;
 use std::collections::HashSet;
@@ -45,6 +47,16 @@ impl TerminalError {
         Self {
             name: "TerminalError".into(),
             code: Some(code.into()),
+            message: message.into(),
+            errors: Vec::new(),
+        }
+    }
+
+    /// An error with its own `name` and no code (`AbortError`, `SubprocessError`, ...).
+    pub fn named_error(name: &str, message: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            code: None,
             message: message.into(),
             errors: Vec::new(),
         }

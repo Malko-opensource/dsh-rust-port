@@ -12,7 +12,7 @@
 //!   not used. `inputWaiting` is always false (the original's macOS inspector also reports false; its Linux syscall
 //!   scan is not ported).
 //! - Output is polled (1 to 16 ms back-off) rather than event driven.
-//! - Windows (ConPTY) is not implemented yet: `spawn_terminal` fails with `subprocess: terminals are unavailable`.
+//! - Windows uses ConPTY (`subprocess_terminal_windows.rs`), type-checked only; see its own differences.
 //! - There is no host-exit force kill (`terminateForHostExit`).
 use crate::plugin_host::registries::Signal;
 use crate::plugin_host::BoxFuture;
@@ -390,7 +390,16 @@ fn is_executable_file(path: &std::path::Path) -> bool {
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+#[path = "subprocess_terminal_windows.rs"]
+mod windows;
+
+#[cfg(windows)]
+fn spawn_local(spec: TerminalSpawnSpec) -> Result<Arc<dyn TerminalHandle>, TerminalError> {
+    windows::spawn(spec).map(|handle| handle as Arc<dyn TerminalHandle>)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn spawn_local(_spec: TerminalSpawnSpec) -> Result<Arc<dyn TerminalHandle>, TerminalError> {
     Err(TerminalError::named(
         "SubprocessError",
@@ -705,7 +714,8 @@ mod unix {
             .iter()
             .find(|(key, _)| key == "PATH")
             .map(|(_, value)| value.as_str())
-            .unwrap_or("/usr/bin:/bin");
+            // The libc default search path when PATH is unset (`_PATH_DEFPATH` on macOS, glibc's `/bin:/usr/bin`).
+            .unwrap_or(if cfg!(target_os = "linux") { "/bin:/usr/bin" } else { "/usr/bin:/bin" });
         path.split(':')
             .filter_map(|directory| {
                 let directory = if directory.is_empty() { "." } else { directory };
@@ -776,61 +786,115 @@ mod unix {
             ws_xpixel: 0,
             ws_ypixel: 0,
         };
+        // `/bin/sh <file> args...` for a script without a shebang; slot 1 is filled in the child.
+        let sh_path = CString::new("/bin/sh").unwrap();
+        let mut sh_argv: Vec<*const libc::c_char> = vec![sh_path.as_ptr(), std::ptr::null()];
+        sh_argv.extend(c_argv.iter().skip(1).map(|arg| arg.as_ptr()));
+        sh_argv.push(std::ptr::null());
         let chdir_failed: &[u8] = b"chdir(2) failed.: ";
         let exec_failed: &[u8] = b"execvp(3) failed.: ";
+        // Prepared before the fork: the child may only call async-signal-safe functions (no allocation, no
+        // strerror, no locks another thread could hold at the fork).
+        let errors = errno_messages();
+        let mut termios = node_pty_termios();
+        let close_limit = inherited_fd_limit();
         let mut master: libc::c_int = -1;
-        // SAFETY: the child only calls async-signal-safe functions on data prepared before the fork.
-        let pid = unsafe {
-            libc::forkpty(
-                &mut master,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                &mut size,
-            )
-        };
-        if pid < 0 {
-            let error = std::io::Error::last_os_error();
-            if let Some(shell) = &shell {
-                shell.dispose();
-            }
-            return Err(TerminalError::error(format!("forkpty(3) failed.: {error}")));
+        // node-pty blocks every signal across the fork and restores the mask in the parent (pty.cc).
+        let mut all: libc::sigset_t = unsafe { std::mem::zeroed() };
+        let mut previous: libc::sigset_t = unsafe { std::mem::zeroed() };
+        unsafe {
+            libc::sigfillset(&mut all);
+            libc::pthread_sigmask(libc::SIG_SETMASK, &all, &mut previous);
         }
+        // SAFETY: the child only calls async-signal-safe functions on data prepared before the fork.
+        let pid = unsafe { libc::forkpty(&mut master, std::ptr::null_mut(), &mut termios, &mut size) };
         if pid == 0 {
             unsafe {
-                let mut set: libc::sigset_t = std::mem::zeroed();
-                libc::sigemptyset(&mut set);
-                libc::sigprocmask(libc::SIG_SETMASK, &set, std::ptr::null_mut());
-                for signal in 1..32 {
+                // Default dispositions first, then an empty mask (node-pty: `pty_sanitize_signals`).
+                for signal in 1..65 {
                     if signal != libc::SIGKILL && signal != libc::SIGSTOP {
                         libc::signal(signal, libc::SIG_DFL);
                     }
                 }
+                let mut empty: libc::sigset_t = std::mem::zeroed();
+                libc::sigemptyset(&mut empty);
+                libc::sigprocmask(libc::SIG_SETMASK, &empty, std::ptr::null_mut());
+                // The shell keeps only the slave on 0, 1 and 2 (node-pty: POSIX_SPAWN_CLOEXEC_DEFAULT on macOS,
+                // `pty_close_inherited_fds` on Linux).
+                close_inherited_fds(close_limit);
                 let report = |prefix: &[u8]| {
                     let errno = *errno_location();
                     libc::write(2, prefix.as_ptr().cast(), prefix.len());
-                    let text = libc::strerror(errno);
-                    libc::write(2, text.cast(), libc::strlen(text));
+                    let text = errors
+                        .iter()
+                        .find(|(code, _)| *code == errno)
+                        .map_or(&b"Unknown error"[..], |(_, text)| text.as_bytes());
+                    libc::write(2, text.as_ptr().cast(), text.len());
                     libc::write(2, b"\n".as_ptr().cast(), 1);
                 };
-                if libc::chdir(cwd.as_ptr()) != 0 {
-                    report(chdir_failed);
+                // macOS: node-pty's spawn-helper exits 1 without a message when chdir or execvp fails; Linux: the
+                // forked child prints perror text first.
+                let silent = cfg!(any(target_os = "macos", target_os = "ios"));
+                if *cwd.as_ptr() != 0 && libc::chdir(cwd.as_ptr()) != 0 {
+                    if !silent {
+                        report(chdir_failed);
+                    }
                     libc::_exit(1);
                 }
+                // execvp: try each PATH candidate; EACCES is remembered and reported if nothing runs; a file the
+                // kernel cannot execute (ENOEXEC) is run by /bin/sh.
+                let mut denied = false;
                 for candidate in &candidates {
                     libc::execve(candidate.as_ptr(), argv_ptrs.as_ptr(), env_ptrs.as_ptr());
                     let errno = *errno_location();
-                    if errno != libc::ENOENT && errno != libc::ENOTDIR && errno != libc::EACCES {
+                    if errno == libc::ENOEXEC {
+                        sh_argv[1] = candidate.as_ptr();
+                        libc::execve(sh_path.as_ptr(), sh_argv.as_ptr(), env_ptrs.as_ptr());
+                        break;
+                    }
+                    if errno == libc::EACCES {
+                        denied = true;
+                    } else if errno != libc::ENOENT && errno != libc::ENOTDIR {
                         break;
                     }
                 }
-                report(exec_failed);
+                if denied && *errno_location() != libc::ENOEXEC {
+                    *errno_location() = libc::EACCES;
+                }
+                if !silent {
+                    report(exec_failed);
+                }
                 libc::_exit(1);
             }
         }
+        let fork_error = std::io::Error::last_os_error();
         unsafe {
+            libc::pthread_sigmask(libc::SIG_SETMASK, &previous, std::ptr::null_mut());
+        }
+        if pid < 0 {
+            if let Some(shell) = &shell {
+                shell.dispose();
+            }
+            return Err(TerminalError::error(format!("forkpty(3) failed.: {fork_error}")));
+        }
+        // node-pty fails the spawn when the master cannot be made non-blocking.
+        let configured = unsafe {
             let flags = libc::fcntl(master, libc::F_GETFL);
-            libc::fcntl(master, libc::F_SETFL, flags | libc::O_NONBLOCK);
-            libc::fcntl(master, libc::F_SETFD, libc::FD_CLOEXEC);
+            flags >= 0
+                && libc::fcntl(master, libc::F_SETFL, flags | libc::O_NONBLOCK) == 0
+                && libc::fcntl(master, libc::F_SETFD, libc::FD_CLOEXEC) == 0
+        };
+        if !configured {
+            let error = std::io::Error::last_os_error();
+            unsafe {
+                libc::close(master);
+                libc::kill(pid, libc::SIGKILL);
+            }
+            tokio::spawn(reap_detached(pid));
+            if let Some(shell) = &shell {
+                shell.dispose();
+            }
+            return Err(TerminalError::error(format!("Could not set the pty master non-blocking: {error}")));
         }
         let (tx, rx) = mpsc::channel(64);
         let terminal = Arc::new_cyclic(|me| UnixTerminal {
@@ -853,6 +917,102 @@ mod unix {
         tokio::spawn(reap(Arc::downgrade(&terminal), pid));
         tokio::spawn(pump(Arc::downgrade(&terminal), master, tx));
         Ok(terminal)
+    }
+
+
+    /// `strerror` texts for the errnos a failed `chdir` / `execve` reports, read before the fork.
+    fn errno_messages() -> Vec<(i32, String)> {
+        [
+            libc::ENOENT, libc::EACCES, libc::ENOTDIR, libc::ENOEXEC, libc::E2BIG, libc::ENOMEM, libc::ETXTBSY,
+            libc::ELOOP, libc::ENAMETOOLONG, libc::EPERM, libc::EIO, libc::EFAULT, libc::EISDIR, libc::EMFILE,
+            libc::ENFILE, libc::EINVAL,
+        ]
+        .into_iter()
+        .map(|code| (code, std::io::Error::from_raw_os_error(code).to_string().split(" (os error").next().unwrap_or("").to_string()))
+        .collect()
+    }
+
+    /// node-pty's slave settings (`pty.cc`, `PtyFork`): canonical input with UTF-8 erase, echo, CR→NL on input,
+    /// NL→CRNL on output, the usual control characters, 38400 baud.
+    fn node_pty_termios() -> libc::termios {
+        let mut term: libc::termios = unsafe { std::mem::zeroed() };
+        term.c_iflag = libc::ICRNL | libc::IXON | libc::IXANY | libc::IMAXBEL | libc::BRKINT | libc::IUTF8;
+        term.c_oflag = libc::OPOST | libc::ONLCR;
+        term.c_cflag = libc::CREAD | libc::CS8 | libc::HUPCL;
+        term.c_lflag = libc::ICANON
+            | libc::ISIG
+            | libc::IEXTEN
+            | libc::ECHO
+            | libc::ECHOE
+            | libc::ECHOK
+            | libc::ECHOKE
+            | libc::ECHOCTL;
+        term.c_cc[libc::VEOF] = 4;
+        term.c_cc[libc::VEOL] = 0xff;
+        term.c_cc[libc::VEOL2] = 0xff;
+        term.c_cc[libc::VERASE] = 0x7f;
+        term.c_cc[libc::VWERASE] = 23;
+        term.c_cc[libc::VKILL] = 21;
+        term.c_cc[libc::VREPRINT] = 18;
+        term.c_cc[libc::VINTR] = 3;
+        term.c_cc[libc::VQUIT] = 0x1c;
+        term.c_cc[libc::VSUSP] = 26;
+        term.c_cc[libc::VSTART] = 17;
+        term.c_cc[libc::VSTOP] = 19;
+        term.c_cc[libc::VLNEXT] = 22;
+        term.c_cc[libc::VDISCARD] = 15;
+        term.c_cc[libc::VMIN] = 1;
+        term.c_cc[libc::VTIME] = 0;
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        {
+            term.c_cc[libc::VDSUSP] = 25;
+            term.c_cc[libc::VSTATUS] = 20;
+        }
+        unsafe {
+            libc::cfsetispeed(&mut term, libc::B38400);
+            libc::cfsetospeed(&mut term, libc::B38400);
+        }
+        term
+    }
+
+    /// The highest descriptor bound the child closes up to: the soft `RLIMIT_NOFILE`, at most 2^20.
+    fn inherited_fd_limit() -> i32 {
+        let mut limit: libc::rlimit = unsafe { std::mem::zeroed() };
+        let current = if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) } == 0 {
+            limit.rlim_cur
+        } else {
+            1024
+        };
+        current.min(1 << 20) as i32
+    }
+
+    /// Close every descriptor above stderr (async-signal-safe).
+    unsafe fn close_inherited_fds(limit: i32) {
+        #[cfg(target_os = "linux")]
+        {
+            // node-pty: close_range(3, ~0U, CLOSE_RANGE_CLOEXEC) on Linux 5.9+ (4 = CLOSE_RANGE_CLOEXEC); the loop
+            // covers older kernels (node-pty's own fallback stops at the first unused descriptor above 15).
+            if libc::syscall(libc::SYS_close_range, 3u32, u32::MAX, 4u32) == 0 {
+                return;
+            }
+        }
+        let mut fd = 3;
+        while fd < limit {
+            libc::close(fd);
+            fd += 1;
+        }
+    }
+
+    /// Reap a child nobody owns without blocking a runtime worker.
+    async fn reap_detached(pid: i32) {
+        loop {
+            let mut status = 0;
+            let reaped = unsafe { libc::waitpid(pid, &mut status, libc::WNOHANG) };
+            if reaped == pid || (reaped < 0 && last_errno() != libc::EINTR) {
+                return;
+            }
+            sleep(Duration::from_millis(20)).await;
+        }
     }
 
     #[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd"))]
@@ -909,11 +1069,11 @@ mod unix {
                 return;
             }
             if terminal.strong_count() == 0 {
-                // Nobody owns the handle any more: kill and reap so no process or zombie is left.
+                // Nobody owns the handle any more: kill, then keep reaping without blocking so no zombie is left.
                 unsafe {
                     libc::kill(pid, libc::SIGKILL);
-                    libc::waitpid(pid, &mut status, 0);
                 }
+                reap_detached(pid).await;
                 return;
             }
             sleep(Duration::from_millis(20)).await;
@@ -1423,13 +1583,78 @@ mod tests {
         });
     }
 
+    /// The shell receives only the slave on 0, 1 and 2: descriptors the host holds without close-on-exec stay out.
+    #[test]
+    fn the_shell_inherits_no_descriptor_above_stderr() {
+        runtime().block_on(async {
+            let path = std::ffi::CString::new("/dev/null").unwrap();
+            let low = unsafe { libc::open(path.as_ptr(), libc::O_RDONLY) };
+            let high = unsafe { libc::dup2(low, 200) };
+            assert!(low > 2 && high == 200);
+            let script = format!(
+                "for fd in {low} 200; do if [ -e /dev/fd/$fd ]; then echo LEAK-$fd; else echo CLEAN-$fd; fi; done"
+            );
+            let handle = LocalTerminals.spawn_terminal(spec(&["/bin/sh", "-c", &script])).await.unwrap();
+            let text = read_all(&handle).await;
+            unsafe {
+                libc::close(low);
+                libc::close(high);
+            }
+            assert!(text.contains(&format!("CLEAN-{low}")) && text.contains("CLEAN-200"), "{text:?}");
+            handle.terminate().await.unwrap();
+        });
+    }
+
+    /// node-pty's slave settings: UTF-8 erase, echo, canonical input, IXANY and IMAXBEL.
+    #[test]
+    fn the_slave_starts_with_node_pty_termios() {
+        runtime().block_on(async {
+            let handle = LocalTerminals.spawn_terminal(spec(&["/bin/sh", "-c", "stty -a"])).await.unwrap();
+            let text = read_all(&handle).await;
+            for flag in [" iutf8", " ixany", " imaxbel", " icanon", " echo ", " onlcr", " icrnl"] {
+                assert!(text.contains(flag), "{flag} missing in {text:?}");
+            }
+            assert!(!text.contains("-iutf8") && !text.contains("-ixany"), "{text:?}");
+            handle.terminate().await.unwrap();
+        });
+    }
+
     #[test]
     fn a_missing_program_fails_inside_the_terminal() {
         runtime().block_on(async {
             let handle = LocalTerminals.spawn_terminal(spec(&["dsh-no-such-program-x", "-i"])).await.unwrap();
             let text = read_all(&handle).await;
-            assert!(text.starts_with("execvp(3) failed.: "), "{text:?}");
+            // node-pty: the macOS spawn-helper exits 1 silently; the Linux fork child prints perror text.
+            if cfg!(target_os = "macos") {
+                assert_eq!(text, "");
+            } else {
+                assert_eq!(text, "execvp(3) failed.: No such file or directory\r\n");
+            }
             assert_eq!(handle.done().await.unwrap().exit_code, Some(1));
+            let mut missing_dir = spec(&["/bin/sh", "-c", "echo ran"]);
+            missing_dir.cwd = "/dsh-no-such-directory-x".into();
+            let handle = LocalTerminals.spawn_terminal(missing_dir).await.unwrap();
+            let text = read_all(&handle).await;
+            if cfg!(target_os = "macos") {
+                assert_eq!(text, "");
+            } else {
+                assert_eq!(text, "chdir(2) failed.: No such file or directory\r\n");
+            }
+            assert_eq!(handle.done().await.unwrap().exit_code, Some(1));
+            // execvp runs a file without a shebang through /bin/sh (ENOEXEC).
+            let dir = std::env::temp_dir().join(format!("dsh-noexec-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let script = dir.join("plain-script");
+            std::fs::write(&script, "echo from-plain-script \"$1\"\n").unwrap();
+            std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+            let handle = LocalTerminals
+                .spawn_terminal(spec(&[script.to_str().unwrap(), "arg-one"]))
+                .await
+                .unwrap();
+            let text = read_all(&handle).await;
+            assert_eq!(text, "from-plain-script arg-one\r\n");
+            assert_eq!(handle.done().await.unwrap().exit_code, Some(0));
+            let _ = std::fs::remove_dir_all(&dir);
             let empty = LocalTerminals.spawn_terminal(spec(&[""])).await.err().unwrap();
             assert_eq!(empty.message, "subprocess-local: terminal argv must contain a program");
         });

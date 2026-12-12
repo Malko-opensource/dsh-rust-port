@@ -1,13 +1,7 @@
 import sys, os, shutil, filecmp
 B='/Volumes/Backup/dsh-rust-port-checks/core-plugin-manager/runtime/src/plugins/'
 BAK='/Volumes/Backup/dsh-rust-port-checks/core-plugin-manager/work/mut/bak/'
-M=[
- ('plugin_manager/service.rs','                Err(Failure::Cancelled) => {\n                    result.insert("application".into(), json!("cancelled"));\n                }\n','                Err(Failure::Cancelled) => {\n                    result.insert("application".into(), json!("cancelled"));\n                }\n                Err(Failure::Manager { code, message }) => return Err(Failure::Manager { code, message }),\n','service_tests::a_profile_read_failure_in_remove'),
- ('plugin_manager/process.rs','            if super::run_tree::tree_alive(tree, &mut Default::default()) {\n                kill(pid, true, true);','            if super::run_tree::tree_alive(tree, &mut Default::default()) {\n                let _ = pid;','escalation_tests::kills_a_descendant'),
- ('plugin_manager/process.rs','            if outcome.failure.is_none() {\n                outcome.failure = Some(error);\n            }','            let _ = error;','escalation_tests::a_failing_consumer'),
- ('plugin_manager/profile.rs','    layers.into_iter().map(|layer| layer.package).collect()','    let _ = layers;\n    bundle_selection(&manifest)','service_tests::started_bundles_are_the_layers'),
- ('plugin_manager/profile.rs','    patches.extend(read_patch_file(&profile.home.join("cordis.patch.yml"))?);\n','','service_tests::the_composition_reads_the_home_patch'),
-]
+M=[('plugin_inventory/mod.rs', '    ctx.get::<crate::plugin_host::loader::LiveLoader>(LIVE_LOADER)\n        .map(|loader| loader.entries().into_iter().map(from_mounted).collect())\n        .unwrap_or_default()', '    Vec::new()', 'service_tests::lists_plugins_from_the_live_loader')]
 cmd=sys.argv[1]
 if cmd=='apply':
     os.makedirs(BAK,exist_ok=True)

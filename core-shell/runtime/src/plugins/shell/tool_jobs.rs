@@ -4,7 +4,6 @@
 use super::jobs::JobsService;
 use super::tool_support::{
     parameters_schema, parse_arguments, text_outcome, validate_args, Param, ParamType, ToolError,
-    TOOL_ABORTED,
 };
 use crate::leaf_modules::output_retention::{
     encode_utf8, Chunk as RetainChunk, TextRetainer, TextRetentionStrategy,
@@ -774,14 +773,15 @@ impl JobTool {
                 released_by = Some("user steered");
             }
             if let Err(error) = waited {
-                // A caller-aborted call fails as the pipeline stamps it: an
-                // `AbortError` with code `ABORTED`, keeping the thrown message.
-                if *call.signal.borrow() {
-                    let message = if *input_signal.borrow() { "wait aborted".to_owned() } else { error.message };
-                    return Err(ToolError::harness("AbortError", TOOL_ABORTED, message));
-                }
+                // The registry reports every abort as a cancellation; a wait
+                // this tool's input released continues to the read. Only an
+                // unclassified cancellation gains `ABORTED` once the caller
+                // aborted (`JobTool::execute`); a coded failure is rethrown.
                 if !*input_signal.borrow() {
                     return Err(error);
+                }
+                if *call.signal.borrow() {
+                    return Err(ToolError::cancellation("wait aborted"));
                 }
             }
         }
@@ -940,7 +940,11 @@ impl ToolHandler for JobTool {
             shared: self.shared.clone(),
             tool: self.tool,
         };
-        Box::pin(async move { tool.run(&call).await.unwrap_or_else(|error| error.outcome()) })
+        Box::pin(async move {
+            tool.run(&call)
+                .await
+                .unwrap_or_else(|error| error.after_body(*call.signal.borrow()).outcome())
+        })
     }
 
     /// `finalizeJobContent`: every settled outcome of this tool, failures and
@@ -1122,22 +1126,11 @@ pub(super) mod read_hooks {
         }
     }
 
-    /// Publish `event` from another thread, as a producer settling during the
-    /// read would, and give it `patience` to land before the read goes on. A
-    /// delivery ordered after the read's critical section lands once it ends;
-    /// join the returned thread to wait for it.
-    pub(in crate::plugins::shell) fn publish_concurrently(
-        publish: Publish,
-        event: Value,
-        patience: std::time::Duration,
-    ) -> std::thread::JoinHandle<()> {
-        let (landed, landing) = std::sync::mpsc::channel();
-        let thread = std::thread::spawn(move || {
-            publish(&event);
-            let _ = landed.send(());
-        });
-        let _ = landing.recv_timeout(patience);
-        thread
+    /// Publish `event` as a producer settling right after the read would:
+    /// on the runtime thread (thread policy), in a task that runs once the
+    /// read yields. Await the returned handle to wait for it.
+    pub(in crate::plugins::shell) fn publish_after(publish: Publish, event: Value) -> tokio::task::JoinHandle<()> {
+        tokio::spawn(async move { publish(&event) })
     }
 
     static BEFORE_KILL: Mutex<Vec<(String, Hook)>> = Mutex::new(Vec::new());
@@ -1452,6 +1445,37 @@ mod flow_tests {
         let mut kill = h.call_with(json!({"job_id": id}), crate::plugin_host::registries::never());
         kill.name = "job_kill".into();
         tool(h.jobs.clone(), Tool::Kill).execute(kill).await;
+    }
+
+    /// Grok shell6 should-fix: only an unclassified cancellation gains the
+    /// pipeline's `ABORTED` stamp. A coded registry failure returned while
+    /// the caller's signal is already aborted stays a `JobError`, as the
+    /// original rethrows it and the pipeline keeps a harness error's identity.
+    #[tokio::test]
+    async fn a_coded_wait_failure_keeps_its_identity_after_the_caller_aborted() {
+        let h = harness(true, true);
+        let (abort, signal) = tokio::sync::watch::channel(true);
+        let mut call = h.call_with(json!({"job_id": "job-missing", "wait": true, "timeout_ms": 1_000}), signal);
+        call.name = "job_output".into();
+        let output = tool(h.jobs.clone(), Tool::Output).execute(call).await;
+        drop(abort);
+        assert!(output.is_error, "{}", text_of(&output));
+        let info = output.error.clone().and_then(|failure| failure.info).expect("an identity");
+        assert_eq!((info.name.as_str(), info.code.as_str()), ("JobError", "JOB_NOT_FOUND"));
+    }
+
+    /// The registry's `waitAborted()` after a caller abort keeps its message
+    /// under the stamp; without a caller abort it stays unclassified.
+    #[test]
+    fn a_wait_cancellation_is_stamped_only_after_the_caller_aborted() {
+        let cancelled = ToolError::cancellation("wait aborted");
+        let stamped = cancelled.clone().after_body(true);
+        assert_eq!(stamped.message, "wait aborted");
+        assert_eq!(stamped.info, Some(("AbortError".into(), "ABORTED".into())));
+        assert_eq!(cancelled.clone().after_body(false).info, None);
+        assert_eq!(ToolError::plain("boom").after_body(true).info, None);
+        let coded = ToolError::harness("JobError", "JOB_NOT_FOUND", "no job");
+        assert_eq!(coded.clone().after_body(true), coded);
     }
 
     fn quiet(tool: &JobTool, id: &str) -> bool {

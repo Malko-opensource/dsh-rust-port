@@ -987,6 +987,15 @@
     }
    ],
    "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "running"
+    },
+    "motd": "$ "
+   },
    "log": [
     {
      "op": "spawn",
@@ -1030,6 +1039,16 @@
     }
    ],
    "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "running"
+    },
+    "motd": "$ ",
+    "name": "main"
+   },
    "log": [
     {
      "op": "spawn",
@@ -1072,6 +1091,15 @@
     }
    ],
    "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "running"
+    },
+    "motd": ""
+   },
    "log": [
     {
      "op": "spawn",
@@ -1113,6 +1141,15 @@
     }
    ],
    "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "running"
+    },
+    "motd": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 "
+   },
    "log": [
     {
      "op": "spawn",
@@ -1159,6 +1196,18 @@
     }
    ],
    "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "exited",
+     "exitCode": 3,
+     "signal": null
+    },
+    "motd": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 ",
+    "name": "빌드"
+   },
    "log": [
     {
      "op": "spawn",
@@ -1202,6 +1251,15 @@
     }
    ],
    "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "running"
+    },
+    "motd": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
    "log": [
     {
      "op": "spawn",
@@ -1235,6 +1293,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1256,6 +1315,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1279,6 +1339,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1310,6 +1371,15 @@
     }
    ],
    "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "running"
+    },
+    "motd": "$ "
+   },
    "log": [
     {
      "op": "spawn",
@@ -1344,6 +1414,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1367,6 +1438,7 @@
     "name": "ToolContextUnavailableError",
     "code": "TOOL_CONTEXT_UNAVAILABLE"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1392,6 +1464,7 @@
     }
    ],
    "info": null,
+   "value": null,
    "log": [
     {
      "op": "spawn",
@@ -1429,6 +1502,7 @@
     }
    ],
    "info": null,
+   "value": null,
    "log": [
     {
      "op": "spawn",
@@ -1460,6 +1534,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1481,6 +1556,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1511,6 +1587,15 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "command output",
+    "waitReason": "stdin_read",
+    "sessionStatus": {
+     "kind": "running"
+    },
+    "truncated": false
+   },
    "log": [
     {
      "op": "startSend",
@@ -1553,6 +1638,15 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "",
+    "waitReason": "inferred_idle",
+    "sessionStatus": {
+     "kind": "running"
+    },
+    "truncated": false
+   },
    "log": [
     {
      "op": "startSend",
@@ -1596,6 +1690,17 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "command output",
+    "waitReason": "session_exit",
+    "sessionStatus": {
+     "kind": "exited",
+     "exitCode": 3,
+     "signal": null
+    },
+    "truncated": true
+   },
    "log": [
     {
      "op": "startSend",
@@ -1641,6 +1746,17 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 ",
+    "waitReason": "timeout",
+    "sessionStatus": {
+     "kind": "exited",
+     "exitCode": null,
+     "signal": "SIGKILL"
+    },
+    "truncated": false
+   },
    "log": [
     {
      "op": "startSend",
@@ -1684,6 +1800,15 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 ",
+    "waitReason": "stdin_read",
+    "sessionStatus": {
+     "kind": "running"
+    },
+    "truncated": true
+   },
    "log": [
     {
      "op": "startSend",
@@ -1719,6 +1844,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1743,6 +1869,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1767,6 +1894,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1790,6 +1918,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1815,6 +1944,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1841,6 +1971,7 @@
     }
    ],
    "info": null,
+   "value": null,
    "log": [
     {
      "op": "startSend",
@@ -1878,6 +2009,7 @@
     }
    ],
    "info": null,
+   "value": null,
    "log": [
     {
      "op": "startSend",
@@ -1923,6 +2055,7 @@
     "name": "AbortError",
     "code": "ABORTED"
    },
+   "value": null,
    "log": [
     {
      "op": "startSend",
@@ -1958,6 +2091,7 @@
     "name": "ToolContextUnavailableError",
     "code": "TOOL_CONTEXT_UNAVAILABLE"
    },
+   "value": null,
    "log": []
   },
   {
@@ -1989,6 +2123,15 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "command output",
+    "waitReason": "stdin_read",
+    "sessionStatus": {
+     "kind": "running"
+    },
+    "truncated": false
+   },
    "log": [
     {
      "op": "startSend",
@@ -2027,6 +2170,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -2060,6 +2204,15 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "command output",
+    "waitReason": "stdin_read",
+    "sessionStatus": {
+     "kind": "running"
+    },
+    "truncated": false
+   },
    "log": [
     {
      "op": "startSend",
@@ -2096,6 +2249,7 @@
     "name": "ToolContextUnavailableError",
     "code": "TOOL_CONTEXT_UNAVAILABLE"
    },
+   "value": null,
    "log": []
   },
   {
@@ -2137,6 +2291,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-1"
+   },
    "log": [
     {
      "op": "jobs.start",
@@ -2219,6 +2377,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-2"
+   },
    "log": [
     {
      "op": "jobs.start",
@@ -2291,6 +2453,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-3"
+   },
    "log": [
     {
      "op": "jobs.start",
@@ -2363,6 +2529,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-4"
+   },
    "log": [
     {
      "op": "jobs.start",
@@ -2434,6 +2604,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-5"
+   },
    "log": [
     {
      "op": "jobs.start",
@@ -2503,6 +2677,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-6"
+   },
    "log": [
     {
      "op": "jobs.start",
@@ -2569,6 +2747,7 @@
     }
    ],
    "info": null,
+   "value": null,
    "log": [
     {
      "op": "jobs.start",
@@ -2624,6 +2803,7 @@
     }
    ],
    "info": null,
+   "value": null,
    "log": [
     {
      "op": "jobs.start",
@@ -2670,6 +2850,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-9"
+   },
    "log": [
     {
      "op": "jobs.start",
@@ -2734,6 +2918,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -2759,6 +2944,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -2787,6 +2973,13 @@
     }
    ],
    "info": null,
+   "value": {
+    "text": "history",
+    "totalLines": 1,
+    "lineBegin": 0,
+    "lineEnd": 1,
+    "truncated": false
+   },
    "log": [
     {
      "op": "read",
@@ -2824,6 +3017,13 @@
     }
    ],
    "info": null,
+   "value": {
+    "text": "",
+    "totalLines": 0,
+    "lineBegin": 0,
+    "lineEnd": 0,
+    "truncated": false
+   },
    "log": [
     {
      "op": "read",
@@ -2865,6 +3065,13 @@
     }
    ],
    "info": null,
+   "value": {
+    "text": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 ",
+    "totalLines": 1,
+    "lineBegin": 0,
+    "lineEnd": 1,
+    "truncated": true
+   },
    "log": [
     {
      "op": "read",
@@ -2903,6 +3110,13 @@
     }
    ],
    "info": null,
+   "value": {
+    "text": "history",
+    "totalLines": 1,
+    "lineBegin": 0,
+    "lineEnd": 1,
+    "truncated": false
+   },
    "log": [
     {
      "op": "read",
@@ -2936,6 +3150,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -2959,6 +3174,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -2984,6 +3200,7 @@
     }
    ],
    "info": null,
+   "value": null,
    "log": [
     {
      "op": "read",
@@ -3014,6 +3231,7 @@
     "name": "ToolContextUnavailableError",
     "code": "TOOL_CONTEXT_UNAVAILABLE"
    },
+   "value": null,
    "log": []
   },
   {
@@ -3035,6 +3253,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "delivered": true,
+    "targetPgid": 4321
+   },
    "log": [
     {
      "op": "signal",
@@ -3063,6 +3285,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "delivered": true,
+    "targetPgid": 4321
+   },
    "log": [
     {
      "op": "signal",
@@ -3091,6 +3317,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "delivered": true,
+    "targetPgid": 4321
+   },
    "log": [
     {
      "op": "signal",
@@ -3119,6 +3349,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "delivered": true,
+    "targetPgid": 4321
+   },
    "log": [
     {
      "op": "signal",
@@ -3147,6 +3381,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "delivered": true,
+    "targetPgid": 4321
+   },
    "log": [
     {
      "op": "signal",
@@ -3178,6 +3416,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -3201,6 +3440,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -3225,6 +3465,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -3251,6 +3492,7 @@
     }
    ],
    "info": null,
+   "value": null,
    "log": [
     {
      "op": "signal",
@@ -3280,6 +3522,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "outcome": "closed"
+   },
    "log": [
     {
      "op": "kill",
@@ -3308,6 +3554,10 @@
     }
    ],
    "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "outcome": "already-closing"
+   },
    "log": [
     {
      "op": "kill",
@@ -3337,6 +3587,7 @@
     "name": "ToolArgsError",
     "code": "INVALID_ARGS"
    },
+   "value": null,
    "log": []
   },
   {
@@ -3362,6 +3613,7 @@
     }
    ],
    "info": null,
+   "value": null,
    "log": [
     {
      "op": "kill",
@@ -3388,6 +3640,7 @@
     }
    ],
    "info": null,
+   "value": [],
    "log": [
     {
      "op": "list",
@@ -3442,6 +3695,36 @@
     }
    ],
    "info": null,
+   "value": [
+    {
+     "sessionId": "pty-1",
+     "name": "main",
+     "type": "shell",
+     "pid": 42,
+     "status": {
+      "kind": "running"
+     }
+    },
+    {
+     "sessionId": "pty-2",
+     "type": "python",
+     "status": {
+      "kind": "exited",
+      "exitCode": 3,
+      "signal": null
+     }
+    },
+    {
+     "sessionId": "pty-3",
+     "type": "shell",
+     "pid": 7,
+     "status": {
+      "kind": "exited",
+      "exitCode": null,
+      "signal": "SIGKILL"
+     }
+    }
+   ],
    "log": [
     {
      "op": "list",
@@ -3518,6 +3801,56 @@
     }
    ],
    "info": null,
+   "value": [
+    {
+     "sessionId": "pty-0",
+     "type": "shell",
+     "pid": 0,
+     "status": {
+      "kind": "running"
+     }
+    },
+    {
+     "sessionId": "pty-1",
+     "type": "shell",
+     "pid": 1,
+     "status": {
+      "kind": "running"
+     }
+    },
+    {
+     "sessionId": "pty-2",
+     "type": "shell",
+     "pid": 2,
+     "status": {
+      "kind": "running"
+     }
+    },
+    {
+     "sessionId": "pty-3",
+     "type": "shell",
+     "pid": 3,
+     "status": {
+      "kind": "running"
+     }
+    },
+    {
+     "sessionId": "pty-4",
+     "type": "shell",
+     "pid": 4,
+     "status": {
+      "kind": "running"
+     }
+    },
+    {
+     "sessionId": "pty-5",
+     "type": "shell",
+     "pid": 5,
+     "status": {
+      "kind": "running"
+     }
+    }
+   ],
    "log": [
     {
      "op": "list",
@@ -3545,6 +3878,7 @@
     }
    ],
    "info": null,
+   "value": [],
    "log": [
     {
      "op": "list",
@@ -3571,6 +3905,7 @@
     "name": "ToolContextUnavailableError",
     "code": "TOOL_CONTEXT_UNAVAILABLE"
    },
+   "value": null,
    "log": []
   }
  ]
