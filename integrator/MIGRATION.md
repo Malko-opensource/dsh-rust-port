@@ -1,5 +1,7 @@
 # Moving the port work to another PC
 
+> **Step-by-step from an empty Mac (no git yet): see [SETUP-NEW-MAC.md](SETUP-NEW-MAC.md).** This file is the background and the checklist.
+
 Written 2026-12-12 by the integrator, when the user said the work will move to a faster PC. The four private repos hold everything except what is listed under "Not in the repos".
 
 ## Repos (all private, account Malko-opensource)
