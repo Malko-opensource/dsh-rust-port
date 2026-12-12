@@ -34,7 +34,8 @@ waited=0
 TDIR="$QDIR/tickets"; mkdir -p "$TDIR"
 ticket="$TDIR/$(perl -MTime::HiRes=time -e 'printf "%017.6f", time')-$$"
 echo "$PWD cargo $*" > "$ticket"
-trap 'rm -f "$ticket"' EXIT INT TERM
+trap 'rm -f "$ticket"' EXIT
+trap 'rm -f "$ticket"; exit 143' INT TERM  # without exit, bash keeps looping after a kill
 while [ -z "$slot" ]; do
   for t in "$TDIR"/*; do
     tp=${t##*-}
