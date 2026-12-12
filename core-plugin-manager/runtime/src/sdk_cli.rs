@@ -22,7 +22,7 @@ pub mod profile;
 pub mod server;
 
 use crate::plugin_host::fiber::{Inject, Plugin};
-use crate::plugin_host::loader::{self, Catalog, MountReport};
+use crate::plugin_host::loader::{self, Catalog};
 use crate::plugin_host::{Context, Root, ServiceBridge};
 use serde_json::{json, Value};
 use std::sync::{Arc, OnceLock};
@@ -126,6 +126,8 @@ impl ServiceBridge for ProfileContext {
     }
 }
 
+// thread-policy: the main current_thread runtime and its block_on (the single loop).
+#[allow(clippy::disallowed_methods)]
 fn run(
     name: &str,
     template: Option<&str>,
@@ -143,8 +145,15 @@ fn run(
         .map_err(|error| error.to_string())?;
     // Host state is touched only on this thread (thread policy, layer D).
     crate::host_thread::enter();
-    runtime.block_on(async move {
+    // The host mailbox loop runs as a local task beside the profile: other
+    // threads hand their results to the runtime thread through it.
+    let local = tokio::task::LocalSet::new();
+    local.block_on(&runtime, async move {
         let ctx = Root::new(profile.facts());
+        let (mailbox, lane) = crate::mailbox::mailbox("host");
+        ctx.provide("hostMailbox", Arc::new(mailbox.clone()), None)?;
+        let host =
+            tokio::task::spawn_local(lane.run(crate::mailbox::HostCx::new(Some(ctx.clone()))));
         let facts = json!({
             "name": profile.name,
             "cwd": profile.cwd,
@@ -157,17 +166,14 @@ fn run(
         )?;
         ctx.provide("cmdlineArgs", Arc::new(CmdlineArgs(args.to_vec())), None)?;
         ctx.provide("loader", Arc::new(()), Some(Arc::new(Opaque)))?;
-        let catalog = SdkCatalog {
+        let catalog = Arc::new(SdkCatalog {
             js: OnceLock::new(),
-        };
-        let mut report = MountReport::default();
-        loader::mount(
-            &ctx,
-            &profile.rows,
-            &catalog,
-            Some(&profile.base_url),
-            &mut report,
-        );
+        });
+        // The tree stays a live Loader (asks 51/53): its entries are read by
+        // the plugin inventory and recomposed in place by HMR.
+        let (live, report) =
+            loader::LiveLoader::mount(&ctx, &profile.rows, catalog, Some(&profile.base_url));
+        ctx.provide("liveLoader", live, None)?;
         for error in &report.errors {
             eprintln!("dsh: {error}");
         }
@@ -188,7 +194,10 @@ fn run(
             ));
         };
         let served = server.serve().await;
+        // Late posts are refused loudly instead of racing teardown.
+        mailbox.shutdown();
         ctx.dispose_all().await;
+        let _ = host.await;
         served
     })
 }

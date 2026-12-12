@@ -720,14 +720,13 @@ async fn racing_shutdowns_in_one_write_to_an_empty_server_both_answer() {
     // carrying both frames, through the stdin reader.
     let h = harness(vec![]);
     let (reader, mut writer) = std::io::pipe().unwrap();
-    let task = tokio::spawn(h.server.clone().serve_lines(pump_input(reader)));
     {
         use std::io::Write;
         let first = json!({"jsonrpc": "2.0", "id": "sd-1", "method": "shutdown"});
         let second = json!({"jsonrpc": "2.0", "id": "sd-2", "method": "shutdown"});
         writer.write_all(format!("{first}\n{second}\n").as_bytes()).unwrap();
     }
-    bounded("serve after shutdown", task).await.unwrap().unwrap();
+    bounded("serve after shutdown", h.server.clone().serve_reader(reader)).await.unwrap();
     // Both replies were written before serving returned, i.e. before the
     // launcher disposes the root and exits.
     let frames = h.frames();
@@ -1206,7 +1205,6 @@ async fn a_failed_creation_can_be_retried() {
 }
 
 #[tokio::test]
-#[ignore = "spine ask 30"]
 async fn input_a_command_queues_from_a_spawned_task_completes_with_the_model_response() {
     // query-activity.ts: ownership follows the invocation across async work.
     use crate::plugin_host::registries::commands::{CommandDefinition, CommandResult};
@@ -1226,7 +1224,9 @@ async fn input_a_command_queues_from_a_spawned_task_completes_with_the_model_res
                     let ctx = ctx.clone();
                     Box::pin(async move {
                         let id = invocation.agent.id();
-                        tokio::spawn(async move {
+                        // An async continuation keeps its invocation, as
+                        // Node's AsyncLocalStorage does across awaits.
+                        crate::plugin_host::Invocation::spawn(async move {
                             let live = ctx.get::<Agents>("agents").unwrap().get(&id).unwrap();
                             live.followup(json!({"role": "user", "content": [{"type": "text", "text": "do it"}], "source": {"kind": "user"}, "id": "q1"}))
                         })
@@ -1459,4 +1459,53 @@ async fn a_separate_write_after_initialize_sees_it_completed() {
     assert!(prompt["result"]["messageId"].is_string(), "{prompt}");
     drop(lines);
     bounded("serve after EOF", task).await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn input_from_another_invocation_does_not_belong_to_a_running_command() {
+    // query-activity.ts: only events appended under the command's own
+    // invocation count; a client prompt that lands while a state-only
+    // command runs is not its input.
+    use crate::plugin_host::registries::commands::{CommandDefinition, CommandResult};
+    let h = harness(vec![Reply::Text("model answer")]);
+    let commands = h.ctx.get::<Commands>("commands").unwrap();
+    let (release, released) = tokio::sync::watch::channel(false);
+    commands
+        .register(
+            &h.ctx,
+            CommandDefinition {
+                definition_id: Some("@deepseek-ai/dsh-command-goal".into()),
+                name: "goal".into(),
+                description: "g".into(),
+                accepts_attachments: false,
+                record_input: true,
+                handler: Arc::new(move |_invocation| {
+                    let mut released = released.clone();
+                    Box::pin(async move {
+                        let _ = released.wait_for(|go| *go).await;
+                        Ok(CommandResult::Success { text: Some("command text".into()), source_event_seq: None })
+                    })
+                }),
+            },
+        )
+        .unwrap();
+    h.initialize().await;
+    let server = h.server.clone();
+    let query = tokio::spawn(async move {
+        server
+            .handle("session/query", &params(json!({"sessionId": "q", "contentBlocks": [{"type": "text", "text": "/goal finish"}]})))
+            .await
+    });
+    for _ in 0..200 {
+        if h.agent("q").is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    h.prompt("q", "unrelated").await.unwrap();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    release.send_replace(true);
+    query.await.unwrap().unwrap();
+    let done = h.frame("completion", |f| f["method"] == "session.query.completed").await;
+    assert_eq!(done["params"]["finalResponse"], "command text", "{done}");
 }

@@ -29,6 +29,7 @@ pub mod invocation;
 pub mod loader;
 pub mod registries;
 pub mod remote_error;
+pub mod remote_stream;
 
 pub use context::{Context, Effect, Root, RootFacts, ServiceBridge};
 pub use events::Event;

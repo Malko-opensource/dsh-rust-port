@@ -133,7 +133,7 @@ impl ModuleFiles {
                 continue;
             };
             let changed = match self.records.get(url) {
-                Some(record) => record.as_deref() != Some(identity.key.as_str()),
+                Some(record) => record.as_deref() != Some(identity.key.as_str()) && !crate::plugins::hmr::mutant(10),
                 None => identity.modified_at >= self.observed_at - TIMESTAMP_RESOLUTION_MS,
             };
             if changed {

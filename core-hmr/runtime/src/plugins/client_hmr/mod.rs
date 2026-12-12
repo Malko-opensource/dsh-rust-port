@@ -87,7 +87,7 @@ fn bundle_stat(path: &std::path::Path) -> std::io::Result<BundleStat> {
         use std::os::unix::fs::MetadataExt;
         (
             metadata.mtime() as f64 * 1000.0 + metadata.mtime_nsec() as f64 / 1e6,
-            metadata.ctime() as f64 * 1000.0 + metadata.ctime_nsec() as f64 / 1e6,
+            if crate::plugins::hmr::mutant(14) { 0.0 } else { metadata.ctime() as f64 * 1000.0 + metadata.ctime_nsec() as f64 / 1e6 },
         )
     };
     #[cfg(not(unix))]
@@ -129,7 +129,7 @@ impl BundleWatches {
                 if let Some(watch) = self.watched.lock().unwrap().get_mut(id) {
                     watch.dirty = true;
                 }
-                return;
+                if !crate::plugins::hmr::mutant(8) { return; }
             }
             Err(error) => (self.warn)(error.message),
             Ok(_) => {}
@@ -285,7 +285,7 @@ impl PluginEvents {
 
     fn publish_graph(&self) {
         for follower in self.followers.lock().unwrap().iter() {
-            let graph = self.modules.graph_for(follower.principal.as_ref());
+            let graph = self.modules.graph_for(if crate::plugins::hmr::mutant(9) { None } else { follower.principal.as_ref() });
             follower.push(json!({ "type": "graph", "graph": graph }));
         }
     }

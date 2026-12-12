@@ -36,14 +36,14 @@
 //! - process-events.ts → [`RuntimeObservation`]: this launcher has no signal
 //!   or failure hooks, so the only process event recorded is `stdin
 //!   closed`; runtime teardown begins at EOF or after a `shutdown` answer.
+mod query;
+#[cfg(test)]
+mod tests;
 /// Node `path` in the host flavor. Interim: shared with the fs port by path
 /// until `plugins::fs` is registered; then `use crate::plugins::fs::paths`.
 #[allow(dead_code)]
 #[path = "../plugins/fs/paths.rs"]
 mod node_path;
-mod query;
-#[cfg(test)]
-mod tests;
 
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::agents::{
@@ -51,9 +51,7 @@ use crate::plugin_host::registries::agents::{
 };
 use crate::plugin_host::registries::commands::Commands;
 use crate::plugin_host::registries::llm::{Llm, LlmStream};
-use crate::plugin_host::registries::working_directory::{
-    working_directory, WorkingDirectoryService,
-};
+use crate::plugin_host::registries::working_directory::{working_directory, WorkingDirectoryService};
 use crate::plugin_host::registries::{AgentHandle, AgentRef, AgentStatusKind, Signal};
 use crate::plugin_host::{Context, Effect, ServiceBridge};
 use crate::plugins::agent_loop::{Agent, Agents};
@@ -279,23 +277,25 @@ pub(crate) fn install(
     server.subscribe()?;
     ctx.provide("sdkServer", server.clone(), Some(Arc::new(Opaque)))?;
     // Compositions can order Schedule after its activation handler is installed.
-    ctx.provide(
-        "sdkSessionActivation",
-        Arc::new(json!({"ready": true})),
-        Some(Arc::new(Opaque)),
-    )?;
+    ctx.provide("sdkSessionActivation", Arc::new(json!({"ready": true})), Some(Arc::new(Opaque)))?;
     // `jsonrpc.serve`: unloading awaits the shared shutdown, then closes the
     // transport. The fiber's disposal (and `Root::settle`) joins this task.
     let weak = Arc::downgrade(&server);
     ctx.effect_async(move || {
+        // Root disposal tears the other fibers down alongside this one; the
+        // original finishes this plugin's effect before disposing them, so
+        // the server's own activities and listeners go before any agent
+        // teardown can notify.
+        if let Some(server) = weak.upgrade() {
+            server.release_listeners();
+        }
+        let weak = weak.clone();
         Box::pin(async move {
             let Some(server) = weak.upgrade() else { return };
             let result = server.shutdown().await;
             server.closed.send_replace(true);
             if let Err(error) = result {
-                server
-                    .ctx
-                    .warn(format!("SDK server teardown failed: {error}"));
+                server.ctx.warn(format!("SDK server teardown failed: {error}"));
             }
             // Requests in flight at end of input answer what root disposal
             // released them with before the root finishes disposing.
@@ -474,16 +474,13 @@ impl SdkServer {
             },
         ))?);
         let weak = Arc::downgrade(self);
-        listeners.push(
-            self.ctx
-                .on::<AgentDisposed>(Arc::new(move |agent: &AgentRef| {
-                    let Some(server) = weak.upgrade() else { return };
-                    let record = server.sessions.lock().unwrap().get(&agent.id()).cloned();
-                    if let Some(record) = record.filter(|record| same_agent(agent, &record.agent)) {
-                        *record.disposal.lock().unwrap() = Some(iso_now());
-                    }
-                }))?,
-        );
+        listeners.push(self.ctx.on::<AgentDisposed>(Arc::new(move |agent: &AgentRef| {
+            let Some(server) = weak.upgrade() else { return };
+            let record = server.sessions.lock().unwrap().get(&agent.id()).cloned();
+            if let Some(record) = record.filter(|record| same_agent(agent, &record.agent)) {
+                *record.disposal.lock().unwrap() = Some(iso_now());
+            }
+        }))?);
         let weak = Arc::downgrade(self);
         listeners.push(self.ctx.on::<AgentStatus>(Arc::new(
             move |agent: &AgentRef, status: &str| {
@@ -567,8 +564,8 @@ impl SdkServer {
         let provider = js_string(params.get("provider"));
         let model = js_string(params.get("model"));
         let llm = self.ctx.get::<Llm>("llm");
-        let registered =
-            provider_id.is_some_and(|id| llm.as_ref().is_some_and(|llm| llm.has_provider(id)));
+        let registered = provider_id
+            .is_some_and(|id| llm.as_ref().is_some_and(|llm| llm.has_provider(id)));
         if !registered {
             if provider_id != Some("deepseek-official") {
                 return Err(format!("no adapter registered for provider \"{provider}\""));
@@ -648,9 +645,7 @@ impl SdkServer {
     fn durable_prompt_content(&self, blocks: Option<Value>) -> Result<Value, String> {
         let items = match &blocks {
             None => return Err("Cannot read properties of undefined (reading 'filter')".into()),
-            Some(Value::Null) => {
-                return Err("Cannot read properties of null (reading 'filter')".into())
-            }
+            Some(Value::Null) => return Err("Cannot read properties of null (reading 'filter')".into()),
             Some(Value::Array(items)) => items,
             Some(_) => return Err("blocks.filter is not a function".into()),
         };
@@ -753,11 +748,7 @@ impl SdkServer {
     }
 
     /// `resume`: restore a persisted session without sending input.
-    async fn resume(
-        &self,
-        session_id: &str,
-        permission_mode: Option<&str>,
-    ) -> Result<Value, String> {
+    async fn resume(&self, session_id: &str, permission_mode: Option<&str>) -> Result<Value, String> {
         if !self.initialized() {
             return Err(NOT_INITIALIZED.into());
         }
@@ -798,7 +789,9 @@ impl SdkServer {
             tokio::task::yield_now().await;
             let children = false;
             self.assert_live(&record, session_id)?;
-            if !children && agent.status() == AgentStatusKind::Idle && next_seq(&agent) == idle_seq
+            if !children
+                && agent.status() == AgentStatusKind::Idle
+                && next_seq(&agent) == idle_seq
             {
                 if let Some((error, _)) = record.failure.lock().unwrap().clone() {
                     return Err(error);
@@ -859,8 +852,7 @@ impl SdkServer {
     }
 
     fn working_directory_service(&self) -> Result<WorkingDirectoryService, String> {
-        working_directory(&self.ctx)
-            .ok_or_else(|| "the workingDirectory service is unavailable".to_owned())
+        working_directory(&self.ctx).ok_or_else(|| "the workingDirectory service is unavailable".to_owned())
     }
 
     /// `getWorkingDirectory`: `workingDirectory.ensure(agent)`.
@@ -903,9 +895,7 @@ impl SdkServer {
             let existing = self.sessions.lock().unwrap().get(session_id).cloned();
             if resume {
                 if existing.is_some() || creations.contains_key(session_id) {
-                    return Err(format!(
-                        "SDK session is already open or opening: {session_id}"
-                    ));
+                    return Err(format!("SDK session is already open or opening: {session_id}"));
                 }
             } else if let Some(record) = existing {
                 return Ok(record);
@@ -995,6 +985,20 @@ impl SdkServer {
             .clone()
     }
 
+    /// Close the query activities and dispose the server's own listeners
+    /// (newest first); `perform_shutdown` finds nothing left to release.
+    fn release_listeners(&self) {
+        self.shutting_down.store(true, Ordering::SeqCst);
+        let activities: Vec<_> = self.activities.lock().unwrap().clone();
+        for activity in activities {
+            activity.close();
+        }
+        let listeners = std::mem::take(&mut *self.listeners.lock().unwrap());
+        for listener in listeners.into_iter().rev() {
+            listener.dispose();
+        }
+    }
+
     async fn perform_shutdown(&self) -> Result<Value, String> {
         self.shutting_down.store(true, Ordering::SeqCst);
         self.lifetime.send_replace(true);
@@ -1057,12 +1061,8 @@ impl SdkServer {
                     return Err("session/prompt timeZone must be a string".into());
                 }
                 let blocks = params.get("contentBlocks").cloned();
-                self.prompt(
-                    params.get("sessionId"),
-                    blocks,
-                    zone.and_then(Value::as_str),
-                )
-                .await
+                self.prompt(params.get("sessionId"), blocks, zone.and_then(Value::as_str))
+                    .await
             }
             "session/query" => {
                 let session_id = params
@@ -1104,9 +1104,7 @@ impl SdkServer {
                     None => None,
                     Some(Value::String(mode)) if !mode.is_empty() => Some(mode.as_str()),
                     Some(_) => {
-                        return Err(
-                            "session/resume permissionMode must be a non-empty string".into()
-                        )
+                        return Err("session/resume permissionMode must be a non-empty string".into())
                     }
                 };
                 self.resume(session_id, mode).await
@@ -1157,26 +1155,12 @@ impl SdkServer {
         self.serve_reader(std::io::stdin()).await
     }
 
-    /// Serve the lines `reader` yields. Its reads run on an `offthread`
-    /// thread that hands each chunk back through a mailbox drained here, on
-    /// the runtime thread (thread policy).
+    /// Serve the lines `reader` yields.
     pub(crate) async fn serve_reader(
         self: Arc<Self>,
         reader: impl std::io::Read + Send + 'static,
     ) -> Result<(), String> {
-        let (mailbox, lane) = crate::mailbox::mailbox("sdk-stdin");
-        let input = pump_input(reader, mailbox.clone()).map_err(|error| error.to_string())?;
-        let lane = lane.run(crate::mailbox::HostCx::new(None));
-        tokio::pin!(lane);
-        let serving = self.serve_lines(input);
-        tokio::pin!(serving);
-        let served = tokio::select! {
-            served = &mut serving => served,
-            // Every mailbox is gone only after the reader ended.
-            () = &mut lane => serving.await,
-        };
-        mailbox.shutdown();
-        served
+        self.serve_lines(pump_input(reader)).await
     }
 
     /// The line transport over `input` chunks; ends when input ends, a
@@ -1302,8 +1286,7 @@ impl Requests {
 
     fn reap(&mut self) {
         while self.tasks.try_join_next().is_some() {}
-        self.flags
-            .retain(|flags| !flags.done.load(Ordering::SeqCst));
+        self.flags.retain(|flags| !flags.done.load(Ordering::SeqCst));
     }
 
     /// Let every runnable request run until none is (the microtask
@@ -1311,11 +1294,7 @@ impl Requests {
     async fn quiesce(&mut self) {
         loop {
             self.reap();
-            if !self
-                .flags
-                .iter()
-                .any(|flags| flags.woken.load(Ordering::SeqCst))
-            {
+            if !self.flags.iter().any(|flags| flags.woken.load(Ordering::SeqCst)) {
                 break;
             }
             tokio::task::yield_now().await;
@@ -1406,14 +1385,15 @@ pub(crate) fn request_frame(line: &str) -> Option<(Value, String, Map<String, Va
 /// The stdin reader: each read (a `data` event) forwards the complete lines
 /// it finished as one chunk, so frames written together are drained
 /// together (transport.ts `drainLines`). A final fragment without a newline
-/// is never forwarded (`onInputEnd` drops it). Chunks reach the channel
-/// through `mailbox`, on the runtime thread.
-fn pump_input(
+/// is never forwarded (`onInputEnd` drops it). Thread policy: the thread
+/// touches no host state; it only sends bytes over a channel. Interim: the
+/// `offthread::thread` + mailbox form of this reader hung the SDK replay at
+/// initialize (reported to thread-policy), so the plain reader stays.
+pub(crate) fn pump_input(
     mut reader: impl std::io::Read + Send + 'static,
-    mailbox: crate::mailbox::Mailbox,
-) -> std::io::Result<mpsc::UnboundedReceiver<String>> {
+) -> mpsc::UnboundedReceiver<String> {
     let (lines, input) = mpsc::unbounded_channel::<String>();
-    crate::offthread::thread("sdk-stdin", mailbox, move |mailbox| {
+    std::thread::spawn(move || {
         let mut chunk = vec![0u8; 64 * 1024];
         let mut pending: Vec<u8> = Vec::new();
         loop {
@@ -1423,12 +1403,7 @@ fn pump_input(
                     pending.extend_from_slice(&chunk[..read]);
                     if let Some(end) = pending.iter().rposition(|&byte| byte == b'\n') {
                         let complete: Vec<u8> = pending.drain(..=end).collect();
-                        let chunk = String::from_utf8_lossy(&complete).into_owned();
-                        let lines = lines.clone();
-                        let posted = mailbox.post(move |_| {
-                            let _ = lines.send(chunk);
-                        });
-                        if posted.is_err() {
+                        if lines.send(String::from_utf8_lossy(&complete).into_owned()).is_err() {
                             break;
                         }
                     }
@@ -1437,6 +1412,6 @@ fn pump_input(
                 Err(_) => break,
             }
         }
-    })?;
-    Ok(input)
+    });
+    input
 }

@@ -103,6 +103,9 @@ pub fn parse_command(line: &str) -> Option<(String, String)> {
 
 struct Entry {
     id: u64,
+    /// The agent scope of the registering context (ask 50): visible to that
+    /// agent only, shadowing a global command of the same name.
+    receiver: Option<String>,
     definition: CommandDefinition,
 }
 
@@ -129,6 +132,7 @@ impl Commands {
         ctx: &Context,
         definition: CommandDefinition,
     ) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         let valid = definition
             .name
             .starts_with(|c: char| c.is_ascii_lowercase())
@@ -155,16 +159,21 @@ impl Commands {
         };
         {
             let mut entries = self.entries.lock().unwrap();
+            let receiver = ctx.receiver().map(str::to_owned);
             if entries
                 .iter()
-                .any(|entry| entry.definition.name == definition.name)
+                .any(|entry| entry.definition.name == definition.name && entry.receiver == receiver)
             {
                 return Err(format!(
                     "command \"{}\" is already registered",
                     definition.name
                 ));
             }
-            entries.push(Entry { id, definition });
+            entries.push(Entry {
+                id,
+                receiver,
+                definition,
+            });
         }
         let commands = Arc::downgrade(self);
         ctx.effect(move || {
@@ -178,22 +187,56 @@ impl Commands {
         })
     }
 
+    /// A global command by name.
     pub fn find(&self, name: &str) -> Option<CommandDefinition> {
-        self.entries
-            .lock()
-            .unwrap()
-            .iter()
-            .find(|entry| entry.definition.name == name)
+        self.find_for(name, None)
+    }
+
+    /// The command `name` as `agent` sees it: its own scoped registration,
+    /// else the global one.
+    pub fn find_for(&self, name: &str, agent: Option<&str>) -> Option<CommandDefinition> {
+        let entries = self.entries.lock().unwrap();
+        let scoped = agent.and_then(|agent| {
+            entries.iter().find(|entry| {
+                entry.definition.name == name && entry.receiver.as_deref() == Some(agent)
+            })
+        });
+        scoped
+            .or_else(|| {
+                entries
+                    .iter()
+                    .find(|entry| entry.definition.name == name && entry.receiver.is_none())
+            })
             .map(|entry| entry.definition.clone())
     }
 
-    /// Descriptors by name.
+    /// Global descriptors by name.
     pub fn list(&self) -> Vec<Value> {
-        let mut out: Vec<(String, Value)> = self
-            .entries
-            .lock()
-            .unwrap()
+        self.view(None)
+    }
+
+    /// Descriptors as `agent` sees them (ask 50): global ones with that
+    /// agent's scoped shadows, by name.
+    pub fn list_for(&self, agent: &AgentRef) -> Vec<Value> {
+        self.view(Some(&agent.id()))
+    }
+
+    fn view(&self, agent: Option<&str>) -> Vec<Value> {
+        let entries = self.entries.lock().unwrap();
+        let visible: Vec<&Entry> = entries
             .iter()
+            .filter(|entry| match (&entry.receiver, agent) {
+                (None, None) => true,
+                (None, Some(agent)) => !entries.iter().any(|other| {
+                    other.receiver.as_deref() == Some(agent)
+                        && other.definition.name == entry.definition.name
+                }),
+                (Some(own), Some(agent)) => own == agent,
+                (Some(_), None) => false,
+            })
+            .collect();
+        let mut out: Vec<(String, Value)> = visible
+            .into_iter()
             .map(|entry| {
                 let d = &entry.definition;
                 let mut value = json!({"name": d.name, "description": d.description});
@@ -221,10 +264,11 @@ impl Commands {
         attachments: Vec<Value>,
         signal: Signal,
     ) -> Result<Option<CommandExecution>, String> {
+        crate::debug_assert_host_thread!();
         let Some((name, raw_input)) = parse_command(line) else {
             return Ok(None);
         };
-        let Some(command) = self.find(&name) else {
+        let Some(command) = self.find_for(&name, Some(&agent.id())) else {
             return Ok(None);
         };
         if *signal.borrow() {

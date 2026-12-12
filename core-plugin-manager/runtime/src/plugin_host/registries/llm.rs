@@ -104,6 +104,7 @@ impl Llm {
         providers: Vec<String>,
         adapter: Arc<dyn Adapter>,
     ) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         let id = {
             let mut next = self.next.lock().unwrap();
             *next += 1;
@@ -143,6 +144,7 @@ impl Llm {
 
     /// Stream one call through the `llm/stream` waterfall.
     pub fn stream(self: &Arc<Self>, ctx: &Context, options: GenerateOptions) -> BoxStream {
+        crate::debug_assert_host_thread!();
         let options = Arc::new(options);
         let this = self.clone();
         let inner_options = options.clone();

@@ -1,4 +1,6 @@
 use super::render::*;
+use super::{execute, render, TerminalTool};
+use crate::plugin_host::registries::tools::ToolOutcome;
 use serde_json::Value;
 
 fn status(value: &Value) -> SessionStatus {
@@ -409,6 +411,8 @@ async fn tools_match_the_recorded_original() {
     let calls = corpus["calls"].as_array().unwrap();
     assert!(calls.len() >= 70);
     let mut failures = Vec::new();
+    // The recorder numbers jobs across the whole run.
+    let mut next_job = 0u32;
     for case in calls {
         let config = Config::from_value(&case["config"]).unwrap();
         let log = Arc::new(Mutex::new(Vec::new()));
@@ -422,7 +426,7 @@ async fn tools_match_the_recorded_original() {
         let jobs = Arc::new(Jobs {
             script: script.clone(),
             log: log.clone(),
-            seq: Mutex::new(0),
+            seq: Mutex::new(next_job),
             pending: Mutex::new(Vec::new()),
         });
         let services = Services {
@@ -436,7 +440,7 @@ async fn tools_match_the_recorded_original() {
         let agent: Option<AgentRef> = (!case["noAgent"].as_bool().unwrap())
             .then(|| Arc::new(Owner("agent-1".into())) as AgentRef);
         let call_id = case["callId"].as_str().unwrap().to_string();
-        let (text, is_error) = run(
+        let executed = execute(
             &services,
             &config,
             Call {
@@ -449,6 +453,28 @@ async fn tools_match_the_recorded_original() {
             },
         )
         .await;
+        // The handler's outcome: canonical value or error identity, then finalizeContent.
+        let outcome = match executed {
+            Ok((text, value)) => ToolOutcome::success(vec![serde_json::json!({ "type": "text", "text": text })], value),
+            Err(error) => ToolOutcome::failure(
+                error.message,
+                error.info.map(|(name, code)| crate::plugin_host::registries::tools::ToolErrorInfo { name, code, ..Default::default() }),
+            ),
+        };
+        let tool = TerminalTool { services: services.clone(), config };
+        let finalized = finalize_for_test(&tool, &outcome);
+        let text = finalized[0]["text"].as_str().unwrap().to_string();
+        let is_error = outcome.is_error;
+        let got_value = outcome.value.clone().unwrap_or(Value::Null);
+        let got_info = outcome
+            .error
+            .as_ref()
+            .and_then(|failure| failure.info.as_ref())
+            .map_or(Value::Null, |info| serde_json::json!({ "name": info.name, "code": info.code }));
+        if normalized(&got_value) != normalized(&case["value"]) || got_info != case["info"] {
+            failures.push(format!("{} {}: value/info\n  want {} {}\n  got  {} {}", case["name"], case["args"], case["value"], case["info"], got_value, got_info));
+        }
+        next_job = *jobs.seq.lock().unwrap();
         let pending = std::mem::take(&mut *jobs.pending.lock().unwrap());
         for (index, done) in pending {
             let outcome = done.await;
@@ -539,4 +565,12 @@ fn configuration_is_checked_as_the_original_checks_it() {
             .unwrap()
             .enable_run_in_background
     );
+}
+
+/// `finalize_content` needs a `ToolExecution`; the terminal tools ignore it.
+#[allow(clippy::useless_vec)]
+fn finalize_for_test(tool: &TerminalTool, outcome: &ToolOutcome) -> Vec<Value> {
+    let raw = super::raw_content_text_for_test(&outcome.content).unwrap();
+    let _ = tool;
+    vec![serde_json::json!({ "type": "text", "text": render::bound_terminal_text(&raw, tool.config.max_result_bytes) })]
 }

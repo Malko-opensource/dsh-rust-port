@@ -1581,3 +1581,64 @@ fn an_account_retries_through_the_manager() {
         assert_eq!(wait(account.start(kind)).unwrap_err(), "mcp-manager: OAuth is not configured for this server");
     }
 }
+
+/// Grok mcp3 SHOULD-FIX (thread policy): with a host mailbox, the manager
+/// worker's host work (instance fibers, status listeners, warnings,
+/// disposal) runs on the host thread.
+#[test]
+fn manager_host_work_runs_on_the_host_thread() {
+    let fixture = Fixture::new();
+    let h = host(&[]);
+    let (mailbox, lane) = crate::mailbox::mailbox("test-host");
+    let host_thread = std::thread::Builder::new()
+        .name("test-host".into())
+        .spawn(move || {
+            crate::host_thread::enter();
+            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+            tokio::task::LocalSet::new().block_on(&runtime, lane.run(crate::mailbox::HostCx::new(None)));
+        })
+        .unwrap();
+    h.ctx.provide("hostMailbox", Arc::new(mailbox.clone()), None).unwrap();
+    let seen: Arc<Mutex<Vec<(String, bool)>>> = Arc::default();
+    let sink = seen.clone();
+    h.ctx
+        .on::<super::manager::StatusChanged>(Arc::new(move |name: &str, _status: &Value| {
+            sink.lock().unwrap().push((name.to_owned(), crate::host_thread::is_host_thread()));
+        }))
+        .unwrap();
+    let fiber = h.mount("@deepseek-ai/dsh-mcp-manager", json!({"servers": {"srv": entry(&fixture, &legacy_fixture())}}));
+    wait_until("srv connected", || state_of(&h, "srv").as_deref() == Some("connected"));
+    wait_until("a status event", || !seen.lock().unwrap().is_empty());
+    let m = manager(&h);
+    wait(m.restart("srv")).unwrap();
+    wait_until("srv reconnected", || state_of(&h, "srv").as_deref() == Some("connected"));
+    let ctx = h.ctx.clone();
+    bounded("manager disposal", 30, move || wait(fiber.stop_and_settle(&ctx)));
+    let seen = seen.lock().unwrap().clone();
+    assert!(seen.iter().all(|(_, on_host)| *on_host), "{seen:?}");
+    mailbox.shutdown();
+    host_thread.join().unwrap();
+}
+
+/// Grok mcp3 BLOCKER: the legacy `tools/call` seam defaults `content: []`
+/// only for a body of its own family. Recorded with Node against a raw
+/// 2025-11-25 server (trace/legacy-call.mjs).
+#[test]
+fn legacy_tool_results_default_content_only_for_their_own_family() {
+    use super::wire::client::decode_result;
+    use super::wire::js_json::stringify;
+    let ok = |raw: Value| stringify(&decode_result("tools/call", raw, false).unwrap());
+    assert_eq!(ok(json!({"toolResult": "x"})), r#"{"content":[],"toolResult":"x"}"#);
+    assert_eq!(ok(json!({"content": [], "toolResult": 1})), r#"{"content":[],"toolResult":1}"#);
+    assert_eq!(ok(json!({})), r#"{"content":[]}"#);
+    assert_eq!(ok(json!({"requestState": "s", "content": []})), r#"{"content":[],"requestState":"s"}"#);
+    assert_eq!(ok(json!({"extra": 1})), r#"{"content":[],"extra":1}"#);
+    for key in ["task", "inputRequests", "requestState"] {
+        let error = decode_result("tools/call", json!({key: {}}), false).unwrap_err();
+        assert_eq!(error.sdk_code(), Some("INVALID_RESULT"));
+        assert_eq!(
+            error.message,
+            format!("Invalid result for tools/call: [\n  {{\n    \"code\": \"custom\",\n    \"message\": \"content is required when the body carries '{key}' \u{2014} another result family cannot default into an empty tools/call success\",\n    \"path\": []\n  }}\n]")
+        );
+    }
+}

@@ -15,13 +15,10 @@
      pub has_session_service: Result<bool, String>,
      pub workspace_sessions: HostOnly<Result<std::sync::Arc<dyn SessionReader>, String>>,
      pub documents_policy: Result<ported_runtime::documents::DocumentsPolicy, String>,
-@@ -76,6 +84,82 @@
-             self.session_store.is_ok(),
-         ).with_session_writers((*self.live_sessions).clone())
-             .with_title_max_bytes(self.session_title_max_bytes)
-+    }
-+}
-+
+@@ -79,6 +87,76 @@
+     }
+ }
+ 
 +/// The Session host over this mount's stores; built only when the profile
 +/// mounts the Session controller and its store opened.
 +fn session_host(
@@ -43,25 +40,19 @@
 +    host.attachments = attachments;
 +    host.search = search;
 +    if let Some(agents) = &agents {
-+        // `follow({activate: true})` resumes a cold Session in the background;
-+        // a failed resume is `api-session/error` (the original's `promote`).
-+        let (agents, store, signals) = (agents.clone(), store, host.signals.clone());
-+        host.activator = Some(Arc::new(move |id| {
-+            let (agents, store, signals, id) = (agents.clone(), store.clone(), signals.clone(), id.clone());
++        // `follow({activate: true})` resumes the observed cold Session in the
++        // background (the original's `promote(observation)`): it uses the
++        // header the follow observed, never a second lookup, and a failed
++        // resume is `api-session/error`.
++        let (agents, signals) = (agents.clone(), host.signals.clone());
++        host.activator = Some(Arc::new(move |header: &ported_runtime::session_files::Header| {
++            let (agents, signals, header) = (agents.clone(), signals.clone(), header.clone());
 +            tauri::async_runtime::spawn(async move {
-+                let header = match store.workspace_file_session(&id, false) {
-+                    Ok(Some((header, _))) => header,
-+                    Ok(None) => return,
-+                    Err(error) => {
-+                        eprintln!("session-controller: background activation for \"{}\" failed: {error}", String::from_utf16_lossy(&id.0));
-+                        return;
-+                    }
-+                };
 +                if let Err(error) = agents.activate_owner_session(&header).await {
-+                    let failure = ported_runtime::plugins::session_host::commands::activation_failure(&id, &error);
++                    let failure = ported_runtime::plugins::session_host::commands::activation_failure(&header.id, &error);
 +                    if let Some(signals) = &signals {
 +                        signals.publish(ported_runtime::session_events::SessionSignal::Error {
-+                            id: id.clone(),
++                            id: header.id.clone(),
 +                            message: String::from_utf16_lossy(&failure.message.0),
 +                        });
 +                    }
@@ -95,10 +86,13 @@
 +            eprintln!("Session search is unavailable: {}", error.message);
 +            None
 +        }
-     }
- }
- 
-@@ -94,15 +178,53 @@
++    }
++}
++
+ fn mount(profile: DesktopProfile, paths: &Paths) -> Result<Host, BackendFailure> {
+     let home = &paths.home;
+     let module_bootstrap = profile.module_bootstrap().map_err(BackendFailure::error)?;
+@@ -94,15 +172,53 @@
      let tool_result_limit = profile.tool_result_limit().map_err(BackendFailure::error)?;
      let workspace_file = profile.workspace_file(home);
      let session_store = profile.session_store(home);
@@ -155,7 +149,7 @@
      let local_jobs = profile.local_jobs_config().map(|config| {
          config.map(|config| {
              let owners = active_agents.cloned().map(|agents| agents as Arc<dyn JobOwners>);
-@@ -110,10 +232,6 @@
+@@ -110,10 +226,6 @@
          })
      });
      let schedule_activity = profile.schedule_activity(home).map(|activity| activity.map(Arc::new));
@@ -166,7 +160,7 @@
      let mut quit_inspection = DesktopTasks::new(
          active_agents.cloned().map(|agents| agents as Arc<dyn AgentRoster>),
          local_jobs.as_ref().ok().and_then(Option::as_ref).cloned().map(|jobs| jobs as Arc<dyn JobRoster>),
-@@ -161,9 +279,9 @@
+@@ -161,9 +273,9 @@
          module_bootstrap,
          injections,
          streams: HostOnly::new("Host.streams", streams),
@@ -178,7 +172,7 @@
          file_drag_host,
          document_files,
          office_preview,
-@@ -180,12 +298,28 @@
+@@ -180,12 +292,28 @@
          schedule_activity: HostOnly::new("Host.schedule_activity", schedule_activity),
          schedule_driver: HostOnly::new("Host.schedule_driver", None),
          session_title_max_bytes,
@@ -207,7 +201,7 @@
  fn start_schedule_driver(host: &mut Host, thread: Arc<HostThread>) {
      let Ok(Some(activity)) = &*host.schedule_activity else { return };
      let streams = host.streams.clone();
-@@ -410,6 +544,7 @@
+@@ -428,6 +556,7 @@
                  let mut host = mount(profile, &paths)
                      .map_err(|cause| BackendFailure::boot_plugin_failure("dsh", cause))?;
                  start_schedule_driver(&mut host, thread);
@@ -215,7 +209,7 @@
                  Ok::<_, BackendFailure>(host)
              })
              .await
-@@ -457,6 +592,15 @@
+@@ -475,6 +604,15 @@
          if let Some(driver) = &*host.schedule_driver {
              driver.dispose().await;
          }

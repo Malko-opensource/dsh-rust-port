@@ -21,11 +21,13 @@ pub trait Event: 'static {
 impl Context {
     /// Register a listener owned by this context's fiber.
     pub fn on<E: Event>(&self, listener: Arc<E::Listener>) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         self.on_with::<E>(listener, false)
     }
 
     /// Register a listener ahead of the existing ones (`ctx.on(name, cb, true)`).
     pub fn on_prepend<E: Event>(&self, listener: Arc<E::Listener>) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         self.on_with::<E>(listener, true)
     }
 
@@ -40,12 +42,14 @@ impl Context {
     /// Current listeners of `E`, in dispatch order, for an event without a
     /// receiver.
     pub fn listeners<E: Event>(&self) -> Vec<Arc<E::Listener>> {
+        crate::debug_assert_host_thread!();
         Self::typed::<E>(self.hooks(E::NAME, None))
     }
 
     /// Listeners of `E` for an event about `receiver` (an agent id): those
     /// registered without a receiver and those scoped to it.
     pub fn listeners_for<E: Event>(&self, receiver: &str) -> Vec<Arc<E::Listener>> {
+        crate::debug_assert_host_thread!();
         Self::typed::<E>(self.hooks(E::NAME, Some(receiver)))
     }
 
@@ -77,6 +81,7 @@ pub fn waterfall<I: Send + Sync + 'static, O: 'static>(
     input: Arc<I>,
     inner: Next<O>,
 ) -> crate::plugin_host::BoxFuture<'static, Result<O, String>> {
+    crate::debug_assert_host_thread!();
     let mut next = inner;
     for listener in listeners.into_iter().rev() {
         let input = input.clone();

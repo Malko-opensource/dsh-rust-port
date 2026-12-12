@@ -59,6 +59,51 @@ pub trait AgentHandle: Send + Sync {
     fn cancel_cause(&self) -> Option<crate::agent_inbox_driver::CancelCause> {
         None
     }
+    /// `agent.followup(message)`: queue for the next turn and wake.
+    fn followup(&self, message: Value) -> Result<(), String> {
+        let _ = message;
+        Err("agent.followup is not supported by this agent".to_owned())
+    }
+    /// `agent.steer(message)`: queue for the next step and wake.
+    fn steer(&self, message: Value) -> Result<(), String> {
+        let _ = message;
+        Err("agent.steer is not supported by this agent".to_owned())
+    }
+    /// `agent.cancel(cause, { keepInbox })`.
+    fn cancel(
+        &self,
+        cause: crate::agent_inbox_driver::CancelCause,
+        keep_inbox: bool,
+    ) -> Result<(), String> {
+        let _ = (cause, keep_inbox);
+        Err("agent.cancel is not supported by this agent".to_owned())
+    }
+    /// `agent.whenIdle()`.
+    fn when_idle(&self) -> BoxFuture<'static, ()> {
+        Box::pin(async {})
+    }
+    /// `session.seq`: the next sequence number.
+    fn seq(&self) -> u64 {
+        0
+    }
+    /// `agent.options`.
+    fn options(&self) -> agents::AgentOptions {
+        agents::AgentOptions::default()
+    }
+    /// `agent.model.current()`: the recorded selection, else the options' route.
+    fn model_current(&self) -> Option<agents::ModelSelection> {
+        None
+    }
+    /// `agent.model.select(selection)`: record a selection (a no-op when it
+    /// equals the recorded one).
+    fn model_select(&self, selection: &agents::ModelSelection) -> Result<(), String> {
+        let _ = selection;
+        Err("agent.model.select is not supported by this agent".to_owned())
+    }
+    /// `ctx.sessions.flush(session)`: whether a durability listener ran.
+    fn flush(&self) -> BoxFuture<'static, Result<bool, String>> {
+        Box::pin(async { Ok(false) })
+    }
     /// `agent.runMaintenance(task)`: run one non-turn task from the true idle
     /// phase. Waking input stays queued until it settles (status stays
     /// `idle`); `cancel` aborts its signal. Fails at once when the agent

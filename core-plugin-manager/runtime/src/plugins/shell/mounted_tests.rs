@@ -247,22 +247,16 @@ async fn a_notice_newer_than_the_read_snapshot_is_kept() {
     h.call(&agent, "job_kill", json!({"job_id": id})).await;
 }
 
-/// Run `future` to completion on this thread (a listener has no executor).
+/// Run `future` to completion on this thread (a listener has no executor):
+/// poll, then sleep briefly, until it is ready.
 fn block_on<F: std::future::Future>(future: F) -> F::Output {
-    struct Unpark(std::thread::Thread);
-    impl std::task::Wake for Unpark {
-        fn wake(self: Arc<Self>) {
-            self.0.unpark();
-        }
-    }
-    let waker = std::task::Waker::from(Arc::new(Unpark(std::thread::current())));
-    let mut cx = std::task::Context::from_waker(&waker);
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
     let mut future = std::pin::pin!(future);
     loop {
         if let std::task::Poll::Ready(output) = future.as_mut().poll(&mut cx) {
             return output;
         }
-        std::thread::park_timeout(Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(5));
     }
 }
 
@@ -289,7 +283,7 @@ async fn an_inbox_listener_can_read_the_job_its_notice_announces() {
             let calls = [json!({"id": "call-listener", "name": "job_output",
                                 "arguments": json!({"job_id": id}).to_string()})];
             let (_abort, signal) = watch::channel(false);
-            let _ = read_tx.send(block_on(tools.execute(subject, 1, 2, &calls, &signal)));
+            let _ = read_tx.send(block_on(tools.execute(subject, 1, 2, &calls, &signal)).map(|_| ()));
         });
     let _subscription = h.ctx.on::<AgentInboxInserted>(listener).unwrap();
     h.call(&agent, "bash", json!({"description": "d", "command": "echo hi", "run_in_background": true}))
@@ -516,6 +510,50 @@ async fn a_failed_call_records_its_error_identity() {
         .last()
         .unwrap();
     assert_eq!(result["data"]["error"], json!({"name": "SubprocessError", "code": "SUBPROCESS_SPAWN_NOT_FOUND"}));
+}
+
+/// `finalizeJobContent` at final rendering (spine ask 5): the producer's
+/// output limit, seen at `tools/pre-execute`, bounds every settled result of
+/// the job tools, including one a policy decided before dispatch.
+#[tokio::test]
+async fn the_producer_limit_bounds_results_decided_before_dispatch() {
+    use crate::plugin_host::registries::tools::{PreToolDecision, ToolExecution, ToolsPreExecute};
+    use crate::local_jobs::{Hooks, JobRequest, Outcome, TerminalStatus};
+    let h = host(json!({}));
+    let agent = h.agent("s-mounted-limit").await;
+    let jobs = h.ctx.get::<super::jobs::JobsService>("jobs").unwrap();
+    let request = JobRequest {
+        kind: super::jobs::wire("bash"),
+        label: super::jobs::wire("limited"),
+        owner: Some(super::jobs::wire(&agent.id())),
+        tool_call: None,
+        output_limit_bytes: Some(48),
+    };
+    let id = jobs
+        .start(request, vec![], |_producer| {
+            Ok(Hooks {
+                cancel: Arc::new(|_reason| Ok(())),
+                done: async {
+                    Ok(Outcome { status: TerminalStatus::Completed, detail: None, exit_code: None, result: None })
+                },
+            })
+        })
+        .unwrap();
+    jobs.wait(&id, 5_000.0, Some(&agent.id()), None).await.unwrap();
+    let _deny = h
+        .ctx
+        .on::<ToolsPreExecute>(Arc::new(|exec: Arc<ToolExecution>, next| {
+            Box::pin(async move {
+                if exec.name == "job_kill" {
+                    return Ok(PreToolDecision::Deny { reason: "policy says no ".repeat(20), info: None });
+                }
+                next().await
+            })
+        }))
+        .unwrap();
+    let denied = h.call(&agent, "job_kill", json!({"job_id": id})).await;
+    assert!(denied.is_error, "{}", denied.text);
+    assert!(denied.text.len() <= 48 && denied.text.ends_with("\n[result truncated]"), "{:?}", denied.text);
 }
 
 /// Every line of every stored (uncompressed) Session file under `dir`.

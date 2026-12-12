@@ -282,6 +282,14 @@ pub(crate) fn install(
     // transport. The fiber's disposal (and `Root::settle`) joins this task.
     let weak = Arc::downgrade(&server);
     ctx.effect_async(move || {
+        // Root disposal tears the other fibers down alongside this one; the
+        // original finishes this plugin's effect before disposing them, so
+        // the server's own activities and listeners go before any agent
+        // teardown can notify.
+        if let Some(server) = weak.upgrade() {
+            server.release_listeners();
+        }
+        let weak = weak.clone();
         Box::pin(async move {
             let Some(server) = weak.upgrade() else { return };
             let result = server.shutdown().await;
@@ -718,11 +726,9 @@ impl SdkServer {
         let handle: AgentRef = record.agent.clone();
         self.commands.send_modify(|count| *count += 1);
         let running = CommandGuard(&self.commands);
-        let result = query::INVOCATION
-            .scope(
-                activity.token(),
-                commands.execute(&handle, line, attachments, self.signal()),
-            )
+        let result = activity
+            .invocation()
+            .scope(commands.execute(&handle, line, attachments, self.signal()))
             .await;
         drop(running);
         let outcome = result.and_then(|execution| {
@@ -979,6 +985,20 @@ impl SdkServer {
             .clone()
     }
 
+    /// Close the query activities and dispose the server's own listeners
+    /// (newest first); `perform_shutdown` finds nothing left to release.
+    fn release_listeners(&self) {
+        self.shutting_down.store(true, Ordering::SeqCst);
+        let activities: Vec<_> = self.activities.lock().unwrap().clone();
+        for activity in activities {
+            activity.close();
+        }
+        let listeners = std::mem::take(&mut *self.listeners.lock().unwrap());
+        for listener in listeners.into_iter().rev() {
+            listener.dispose();
+        }
+    }
+
     async fn perform_shutdown(&self) -> Result<Value, String> {
         self.shutting_down.store(true, Ordering::SeqCst);
         self.lifetime.send_replace(true);
@@ -1132,7 +1152,15 @@ impl SdkServer {
 
     /// Serve stdin until a successful `shutdown`, the end of input, or unload.
     pub async fn serve(self: Arc<Self>) -> Result<(), String> {
-        self.serve_lines(pump_input(std::io::stdin())).await
+        self.serve_reader(std::io::stdin()).await
+    }
+
+    /// Serve the lines `reader` yields.
+    pub(crate) async fn serve_reader(
+        self: Arc<Self>,
+        reader: impl std::io::Read + Send + 'static,
+    ) -> Result<(), String> {
+        self.serve_lines(pump_input(reader)).await
     }
 
     /// The line transport over `input` chunks; ends when input ends, a
@@ -1357,7 +1385,10 @@ pub(crate) fn request_frame(line: &str) -> Option<(Value, String, Map<String, Va
 /// The stdin reader: each read (a `data` event) forwards the complete lines
 /// it finished as one chunk, so frames written together are drained
 /// together (transport.ts `drainLines`). A final fragment without a newline
-/// is never forwarded (`onInputEnd` drops it).
+/// is never forwarded (`onInputEnd` drops it). Thread policy: the thread
+/// touches no host state; it only sends bytes over a channel. Interim: the
+/// `offthread::thread` + mailbox form of this reader hung the SDK replay at
+/// initialize (reported to thread-policy), so the plain reader stays.
 pub(crate) fn pump_input(
     mut reader: impl std::io::Read + Send + 'static,
 ) -> mpsc::UnboundedReceiver<String> {

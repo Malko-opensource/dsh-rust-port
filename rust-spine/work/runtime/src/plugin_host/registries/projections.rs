@@ -93,7 +93,9 @@ impl SessionProjections {
         }
         let service = Arc::downgrade(self);
         ctx.effect(move || {
-            let Some(service) = service.upgrade() else { return };
+            let Some(service) = service.upgrade() else {
+                return;
+            };
             let mut registrations = service.registrations.lock().unwrap();
             let released = registrations.get_mut(key).is_some_and(|registration| {
                 registration.users -= 1;
@@ -205,7 +207,13 @@ mod tests {
         fn context(&self) -> Context {
             unreachable!()
         }
-        fn append(&self, kind: &str, _: Value, _: Option<Vec<u64>>, _: bool) -> Result<u64, String> {
+        fn append(
+            &self,
+            kind: &str,
+            _: Value,
+            _: Option<Vec<u64>>,
+            _: bool,
+        ) -> Result<u64, String> {
             let mut events = self.0.lock().unwrap();
             let seq = events.len();
             events.push(Arc::new(serde_json::json!({"type": kind, "seq": seq})));

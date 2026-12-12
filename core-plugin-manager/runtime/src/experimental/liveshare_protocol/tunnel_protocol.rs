@@ -61,8 +61,9 @@ pub fn raw_text(chunks: &[&[u8]]) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
-/// Routing fields an opaque viewer request carries, for logging only: `(op, streamId)`, as
-/// well-formed text (a lone unit in `op` logs as U+FFFD).
+/// Routing fields an opaque viewer request carries, for logging only: `(op, streamId)`. `op` is
+/// held text, unchanged as the original returns it (a lone unit stays; a console writing UTF-8
+/// prints it as U+FFFD).
 pub fn viewer_request_fields(body: &JsJson) -> (String, String) {
     let (Value::Object(_) | Value::Array(_)) = body.as_held() else {
         return ("unknown".into(), "-".into());
@@ -70,9 +71,7 @@ pub fn viewer_request_fields(body: &JsJson) -> (String, String) {
     let id = body.get("id");
     let infinite = id.and_then(super::js_json::infinity);
     let op = match body.get("op") {
-        Some(op) if is_js_string(op) => {
-            super::js_string::well_formed(js_str(op).unwrap_or_default())
-        }
+        Some(op) if is_js_string(op) => js_str(op).unwrap_or_default().to_owned(),
         _ => "unknown".into(),
     };
     let stream_id = match (id, infinite) {

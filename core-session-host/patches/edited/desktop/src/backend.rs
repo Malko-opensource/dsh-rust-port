@@ -108,25 +108,19 @@ fn session_host(
     host.attachments = attachments;
     host.search = search;
     if let Some(agents) = &agents {
-        // `follow({activate: true})` resumes a cold Session in the background;
-        // a failed resume is `api-session/error` (the original's `promote`).
-        let (agents, store, signals) = (agents.clone(), store, host.signals.clone());
-        host.activator = Some(Arc::new(move |id| {
-            let (agents, store, signals, id) = (agents.clone(), store.clone(), signals.clone(), id.clone());
+        // `follow({activate: true})` resumes the observed cold Session in the
+        // background (the original's `promote(observation)`): it uses the
+        // header the follow observed, never a second lookup, and a failed
+        // resume is `api-session/error`.
+        let (agents, signals) = (agents.clone(), host.signals.clone());
+        host.activator = Some(Arc::new(move |header: &ported_runtime::session_files::Header| {
+            let (agents, signals, header) = (agents.clone(), signals.clone(), header.clone());
             tauri::async_runtime::spawn(async move {
-                let header = match store.workspace_file_session(&id, false) {
-                    Ok(Some((header, _))) => header,
-                    Ok(None) => return,
-                    Err(error) => {
-                        eprintln!("session-controller: background activation for \"{}\" failed: {error}", String::from_utf16_lossy(&id.0));
-                        return;
-                    }
-                };
                 if let Err(error) = agents.activate_owner_session(&header).await {
-                    let failure = ported_runtime::plugins::session_host::commands::activation_failure(&id, &error);
+                    let failure = ported_runtime::plugins::session_host::commands::activation_failure(&header.id, &error);
                     if let Some(signals) = &signals {
                         signals.publish(ported_runtime::session_events::SessionSignal::Error {
-                            id: id.clone(),
+                            id: header.id.clone(),
                             message: String::from_utf16_lossy(&failure.message.0),
                         });
                     }
@@ -435,6 +429,24 @@ impl HostUse {
             }
         })
     }
+}
+
+/// Run `work` on the UI thread through `post` (`run_on_main_thread`) and
+/// return its result. The caller's Host admission is released first: at
+/// `RunEvent::Exit` the UI thread waits for teardown, and teardown drains
+/// every admission, so an admission held across this round trip would never be
+/// released. `work` re-admits itself on the UI thread when it needs the Host.
+pub(crate) async fn ui_round_trip<T: Send + 'static>(
+    admission: Option<HostUse>,
+    post: impl FnOnce(Box<dyn FnOnce() + Send>) -> Result<(), String>,
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    drop(admission);
+    let (answer, reply) = tokio::sync::oneshot::channel();
+    post(Box::new(move || {
+        let _ = answer.send(work());
+    }))?;
+    reply.await.map_err(|error| error.to_string())?
 }
 
 /// A published Host generation without an admission.

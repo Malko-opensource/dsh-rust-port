@@ -1160,3 +1160,71 @@ async fn announces_a_module_replaced_with_the_same_size_and_time() {
     assert_eq!(*h.changes.lock().unwrap(), [path_to_file_url(&file)]);
     h.hmr.close().await;
 }
+
+// ---- the Recomposer over the live Loader (spine ask 51) ----
+
+struct ProbeCatalog;
+
+struct Probe;
+
+impl Plugin for Probe {
+    fn name(&self) -> &str {
+        "probe"
+    }
+    fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
+        let value = config["value"].as_str().unwrap_or_default().to_owned();
+        ctx.provide("profileProbe", Arc::new(value), None)?;
+        Ok(())
+    }
+}
+
+impl crate::plugin_host::loader::Catalog for ProbeCatalog {
+    fn resolve(&self, _ctx: &Context, name: &str) -> Result<Arc<dyn Plugin>, String> {
+        match name {
+            "probe" => Ok(Arc::new(Probe)),
+            other => Err(format!("package {other} has no runtime in this build")),
+        }
+    }
+}
+
+#[tokio::test]
+async fn applies_profile_changes_to_the_live_loader() {
+    use crate::plugin_host::loader::LiveLoader;
+    use crate::plugin_host::{Root, RootFacts};
+    let f = profile_fixture(&[], Recording::default(), |_| {}).await;
+    let ctx = Root::new(RootFacts {
+        home: f.home.clone(),
+        cwd: f.home.to_string_lossy().into_owned(),
+        env: HashMap::new(),
+        platform: "darwin",
+        resolve_package: Box::new(|_| None),
+    });
+    let rows = |value: &str| vec![json!({ "id": "probe", "name": "probe", "config": { "value": value } })];
+    let (loader, _) = LiveLoader::mount(&ctx, &rows("initial"), Arc::new(ProbeCatalog), None);
+    let probe = || ctx.get::<String>("profileProbe").map(|value| value.as_ref().clone());
+    assert_eq!(probe().as_deref(), Some("initial"));
+    let current: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(rows("initial")));
+    let compose: live::ComposeRows = {
+        let current = current.clone();
+        Arc::new(move |_profile: &ProfileFacts| Ok(current.lock().unwrap().clone()))
+    };
+    let recomposer: Arc<dyn Recomposer> = Arc::new(live::LiveRecomposer::native(loader.clone(), compose));
+    let h = harness(&f.dir, json!({ "root": [] }), Some(f.profile.clone()), Some(recomposer));
+    *current.lock().unwrap() = rows("edited");
+    let result = reconcile(&h.hmr, vec![]).await.unwrap();
+    assert_eq!(result, ProfileReconciliation::default());
+    assert_eq!(probe().as_deref(), Some("edited"));
+    // A required entry the profile no longer starts is a warning; rows without
+    // a runtime are reported too.
+    *current.lock().unwrap() = vec![json!({ "id": "other", "name": "missing-package" })];
+    let result = reconcile(&h.hmr, vec!["include:probe".into()]).await.unwrap();
+    assert_eq!(probe(), None);
+    assert_eq!(result.restart_reason, None);
+    assert_eq!(
+        result.warnings,
+        [
+            "not started: other (missing-package): package missing-package has no runtime in this build".to_owned(),
+            "include:probe is not in the profile".to_owned(),
+        ]
+    );
+}

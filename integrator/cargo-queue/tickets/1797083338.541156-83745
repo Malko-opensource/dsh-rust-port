@@ -1,0 +1,1 @@
+/Volumes/Backup/dsh-rust-port-checks/core-session-host/runtime cargo test --offline --lib -- session_events plugins::session_host sqlite_sessions projection_cache session_history

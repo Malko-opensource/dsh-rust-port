@@ -96,10 +96,10 @@ impl GatewayIo for FakeIo {
         }
     }
     fn log(&mut self, line: String) {
-        self.console.push(("log".into(), well_formed(&line)));
+        self.console.push(("log".into(), line));
     }
     fn warn(&mut self, line: String) {
-        self.console.push(("warn".into(), well_formed(&line)));
+        self.console.push(("warn".into(), line));
     }
 }
 
@@ -256,7 +256,8 @@ fn run(scenario: &Value) {
         .map(|l| {
             (
                 js_str(&l[0]).unwrap().to_owned(),
-                well_formed(js_str(&l[1]).unwrap()),
+                // Held text, lone units included, as the Node spy received it.
+                js_str(&l[1]).unwrap().to_owned(),
             )
         })
         .collect();
@@ -323,4 +324,85 @@ fn replays_every_recorded_gateway_worker_scenario() {
     for scenario in scenarios {
         run(scenario);
     }
+}
+
+const STALL: &str = include_str!("test_frames/gateway_stall.json");
+
+/// `tests/rust-port/record-gateway-stall.spec.ts` (real Node timers): after the event loop stalls
+/// for 80 s with an open socket, the heartbeat runs once at the wake-up and the next one is a full
+/// period later, so the socket survives until two later periods pass without a pong. A replay of
+/// every missed tick would ping, miss and terminate at the wake-up itself.
+#[test]
+fn a_stalled_loop_runs_the_heartbeat_once_and_restarts_its_period() {
+    let recorded = js_json::parse(STALL).expect("recorded stall");
+    let stall = num(&recorded["stallMs"]) as u64;
+    let mut io = FakeIo::default();
+    let t0: u64 = 1_700_000_000_000;
+    let mut worker = GatewayWorker::start(&mut io, t0 as f64);
+    let share = json_value(
+        r#"{"type":"add-share","registrationToken":"11111111-1111-4111-8111-111111111111","share":{"shareId":"share","sessionId":"session","sessionTitle":"Session","accessMode":"open","relay":"http://relay.invalid","gatewayToken":"gateway-token","ownerDisplayName":"Owner","allowedSubjectIds":[]}}"#,
+    );
+    worker.command(&mut io, &share).unwrap();
+    let conn = io.conn_at(0);
+    io.socket(conn).ready_state = 1;
+    worker.on_open(&mut io, conn);
+    // Snapshots: when the stall ends (before the loop wakes), then 5 s, 30 s and 55 s later.
+    let offsets = [None, Some(5_000), Some(30_000), Some(55_000)];
+    let snapshots = recorded["snapshots"].as_array().unwrap();
+    assert_eq!(snapshots.len(), offsets.len());
+    for (offset, node) in offsets.iter().zip(snapshots) {
+        if let Some(offset) = offset {
+            // The loop wakes when the stall ends; the later snapshots are later wake-ups.
+            worker.advance_to(&mut io, t0 + stall).unwrap();
+            worker.advance_to(&mut io, t0 + stall + offset).unwrap();
+        }
+        let label = js_str(&node["label"]).unwrap();
+        let socket = io.socket(conn);
+        assert_eq!(
+            i64::from(socket.pings),
+            num(&node["pings"]),
+            "{label}: pings"
+        );
+        assert_eq!(
+            Some(socket.terminated),
+            node["terminated"].as_bool(),
+            "{label}: terminated"
+        );
+        assert_eq!(
+            i64::from(socket.ready_state),
+            num(&node["readyState"]),
+            "{label}: readyState"
+        );
+        assert_eq!(
+            io.events.len() as i64,
+            num(&node["events"]),
+            "{label}: events"
+        );
+    }
+    let console: Vec<(String, String)> = recorded["console"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| {
+            (
+                js_str(&l[0]).unwrap().to_owned(),
+                js_str(&l[1]).unwrap().to_owned(),
+            )
+        })
+        // vitest's own worker IPC messages reach the worker's `message` listener as refused
+        // owner commands; the replay sends none.
+        .filter(|(_, line)| line != "[liveshare] worker refused one owner command")
+        .collect();
+    assert_eq!(io.console, console, "console");
+    let events = name_tokens(&io.events);
+    assert!(
+        js_json::deep_eq(&events, &recorded["events"]),
+        "events\n port: {}\n node: {}",
+        js_json::stringify_held(&events),
+        js_json::stringify_held(&recorded["events"])
+    );
+}
+
+fn json_value(text: &str) -> JsJson {
+    js_json::parse(text).unwrap()
 }

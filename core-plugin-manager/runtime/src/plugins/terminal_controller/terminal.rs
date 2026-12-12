@@ -429,8 +429,11 @@ impl BrowserTerminal {
         let me = self.arc();
         let pump = follower.clone();
         let input_signal = signal.clone();
-        let commands = tokio::spawn(async move {
-            if let Err(error) = me.consume_input(input, &pump, limits, input_signal).await {
+        let (detached, detach) = watch::channel(false);
+        // The pump runs to completion: detaching only interrupts a pending uplink read (`uplink.return()`), so an
+        // input command already applying finishes, as the original's attachment cleanup awaits the pump.
+        tokio::spawn(async move {
+            if let Err(error) = me.consume_input(input, &pump, limits, input_signal, detach).await {
                 pump.fail(error.message());
             }
         });
@@ -439,7 +442,7 @@ impl BrowserTerminal {
             reader: follower.read(signal),
             follower,
             baseline: Some(baseline),
-            commands: Some(commands),
+            detached,
         })
     }
 
@@ -449,10 +452,15 @@ impl BrowserTerminal {
         follower: &Arc<TerminalFollower>,
         limits: InputLimits,
         signal: Signal,
+        mut detach: watch::Receiver<bool>,
     ) -> Result<(), TerminalFailure> {
         let mut sequence = 0u64;
         loop {
-            let Some(command) = input.recv().await else {
+            let next = tokio::select! {
+                next = input.recv() => next,
+                _ = detach.wait_for(|detached| *detached) => None,
+            };
+            let Some(command) = next else {
                 return Ok(());
             };
             if *signal.borrow() || !follower.active() {
@@ -805,7 +813,7 @@ pub struct Attachment {
     follower: Arc<TerminalFollower>,
     reader: FollowerReader,
     baseline: Option<TerminalFrame>,
-    commands: Option<tokio::task::JoinHandle<()>>,
+    detached: watch::Sender<bool>,
 }
 
 impl Attachment {
@@ -842,9 +850,7 @@ impl Drop for Attachment {
         if was_controller {
             self.terminal.broadcast_state();
         }
-        // The uplink's return wakes the pending read; the input pump ends with the attachment.
-        if let Some(commands) = self.commands.take() {
-            commands.abort();
-        }
+        // The uplink's return wakes a pending read; a command being applied still completes.
+        self.detached.send_replace(true);
     }
 }

@@ -24,6 +24,9 @@ SITES = {
   ('(Some(_), Some(pending)) => pending.event != FileEvent::Add,', '(Some(_), Some(pending)) => if super::mutant(17) { state.pending = Some(pending); false } else { pending.event != FileEvent::Add },'),
   ('if !in_transaction {\n            let mut idle', 'if !in_transaction && !super::mutant(13) {\n            let mut idle'),
  ],
+ 'hmr/live.rs': [
+  ('let outcome = self.loader.recompose(&rows, &required_ids);', 'let outcome = if ' + H + '(20) { Default::default() } else { self.loader.recompose(&rows, &required_ids) };'),
+ ],
  'hmr/module_files.rs': [
   ('Some(record) => record.as_deref() != Some(identity.key.as_str()),', 'Some(record) => record.as_deref() != Some(identity.key.as_str()) && !' + H + '(10),'),
  ],

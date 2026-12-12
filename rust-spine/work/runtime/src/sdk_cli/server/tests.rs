@@ -40,12 +40,7 @@ impl Adapter for Mock {
         Ok(ModelInfo::default())
     }
     fn stream(&self, _options: GenerateOptions) -> BoxStream {
-        let reply = self
-            .replies
-            .lock()
-            .unwrap()
-            .pop_front()
-            .unwrap_or(Reply::Text("answer"));
+        let reply = self.replies.lock().unwrap().pop_front().unwrap_or(Reply::Text("answer"));
         match reply {
             Reply::Text(text) => Box::new(Chunks(VecDeque::from([
                 json!({"type": "block-start", "index": 0, "blockType": "text"}),
@@ -101,12 +96,7 @@ fn harness_in(dir: Arc<tempfile::TempDir>, replies: Vec<Reply>) -> Harness {
     let mount = |name: &str, config: Value| {
         let plugin = crate::plugins::NativeCatalog.resolve(&ctx, name).unwrap();
         let fiber = ctx.plugin(plugin, config, Default::default()).unwrap();
-        assert_eq!(
-            fiber.state(),
-            FiberState::Active,
-            "{name}: {:?}",
-            fiber.error()
-        );
+        assert_eq!(fiber.state(), FiberState::Active, "{name}: {:?}", fiber.error());
     };
     mount(
         "@deepseek-ai/dsh-session-persistence-jsonl",
@@ -196,9 +186,7 @@ impl Harness {
     }
 
     /// Serve `lines` over a fresh channel; returns the sender and the serve task.
-    fn serve(
-        &self,
-    ) -> (
+    fn serve(&self) -> (
         mpsc::UnboundedSender<String>,
         tokio::task::JoinHandle<Result<(), String>>,
     ) {
@@ -233,13 +221,10 @@ async fn bounded<T>(what: &str, future: impl std::future::Future<Output = T>) ->
 #[test]
 fn only_identified_method_frames_are_requests() {
     let (id, method, params) =
-        request_frame(r#"  {"jsonrpc":"2.0","id":7,"method":"initialize","params":[1]}  "#)
-            .unwrap();
-    assert_eq!(
-        (id, method.as_str(), params),
-        (json!(7), "initialize", Map::new())
-    );
-    let (id, _, params) = request_frame(r#"{"id":"a","method":"m","params":{"x":1}}"#).unwrap();
+        request_frame(r#"  {"jsonrpc":"2.0","id":7,"method":"initialize","params":[1]}  "#).unwrap();
+    assert_eq!((id, method.as_str(), params), (json!(7), "initialize", Map::new()));
+    let (id, _, params) =
+        request_frame(r#"{"id":"a","method":"m","params":{"x":1}}"#).unwrap();
     assert_eq!((id, params), (json!("a"), params_of(json!({"x": 1}))));
     // Notifications, responses, null or object ids, malformed and blank lines.
     for line in [
@@ -274,10 +259,7 @@ async fn rejects_unknown_runtime_methods() {
 async fn handler_failures_become_internal_error_frames() {
     let h = harness(vec![]);
     let (lines, task) = h.serve();
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 1, "method": "session/wait", "params": {"sessionId": "x"}}),
-    );
+    send(&lines, json!({"jsonrpc": "2.0", "id": 1, "method": "session/wait", "params": {"sessionId": "x"}}));
     send(&lines, json!({"jsonrpc": "2.0", "method": "shutdown"}));
     let frame = h.frame("error", |frame| frame["id"] == 1).await;
     assert_eq!(
@@ -321,75 +303,47 @@ async fn publishes_session_activation_readiness() {
 async fn initialize_rejects_malformed_values_at_the_wire_boundary() {
     let h = harness(vec![]);
     let cwd = h.cwd();
-    for max in [
-        json!(0),
-        json!(-1),
-        json!(1.5),
-        json!(9_007_199_254_740_992u64),
-        json!("1"),
-    ] {
+    for max in [json!(0), json!(-1), json!(1.5), json!(9_007_199_254_740_992u64), json!("1")] {
         assert_eq!(
-            h.call(
-                "initialize",
-                json!({"cwd": cwd, "provider": "mock", "model": "m", "maxTokens": max})
-            )
-            .await
-            .unwrap_err(),
+            h.call("initialize", json!({"cwd": cwd, "provider": "mock", "model": "m", "maxTokens": max}))
+                .await
+                .unwrap_err(),
             "initialize maxTokens must be a positive safe integer",
             "{max}"
         );
     }
     for effort in [json!(""), json!(5)] {
         assert_eq!(
-            h.call(
-                "initialize",
-                json!({"cwd": cwd, "provider": "mock", "model": "m", "reasoningEffort": effort})
-            )
-            .await
-            .unwrap_err(),
+            h.call("initialize", json!({"cwd": cwd, "provider": "mock", "model": "m", "reasoningEffort": effort}))
+                .await
+                .unwrap_err(),
             "initialize reasoningEffort must be a non-empty string"
         );
     }
     assert_eq!(
-        h.call(
-            "initialize",
-            json!({"cwd": cwd, "provider": "mock", "model": "m", "approvalRequests": "yes"})
-        )
-        .await
-        .unwrap_err(),
+        h.call("initialize", json!({"cwd": cwd, "provider": "mock", "model": "m", "approvalRequests": "yes"}))
+            .await
+            .unwrap_err(),
         "initialize approvalRequests must be a boolean"
     );
     assert_eq!(
-        h.call(
-            "initialize",
-            json!({"cwd": cwd, "provider": "missing", "model": "m"})
-        )
-        .await
-        .unwrap_err(),
+        h.call("initialize", json!({"cwd": cwd, "provider": "missing", "model": "m"}))
+            .await
+            .unwrap_err(),
         "no adapter registered for provider \"missing\""
     );
     assert_eq!(
-        h.call("initialize", json!({"cwd": cwd, "model": "m"}))
-            .await
-            .unwrap_err(),
+        h.call("initialize", json!({"cwd": cwd, "model": "m"})).await.unwrap_err(),
         "no adapter registered for provider \"undefined\""
     );
     assert_eq!(
-        h.call("initialize", json!({"provider": "mock", "model": "m"}))
-            .await
-            .unwrap_err(),
+        h.call("initialize", json!({"provider": "mock", "model": "m"})).await.unwrap_err(),
         "The \"paths[0]\" argument must be of type string. Received undefined"
     );
     // Nothing was configured by the rejected handshakes.
-    assert_eq!(
-        h.prompt("s", "hi").await.unwrap_err(),
-        "SDK server is not initialized"
-    );
+    assert_eq!(h.prompt("s", "hi").await.unwrap_err(), "SDK server is not initialized");
     let reply = h
-        .call(
-            "initialize",
-            json!({"cwd": cwd, "provider": "mock", "model": "m"}),
-        )
+        .call("initialize", json!({"cwd": cwd, "provider": "mock", "model": "m"}))
         .await
         .unwrap();
     assert_eq!(
@@ -400,10 +354,7 @@ async fn initialize_rejects_malformed_values_at_the_wire_boundary() {
 
 #[test]
 fn resolves_relative_paths_lexically() {
-    let cwd = std::env::current_dir()
-        .unwrap()
-        .to_string_lossy()
-        .into_owned();
+    let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
     assert_eq!(resolve_path("."), cwd);
     assert_eq!(resolve_path("/a/b/../c/./d/"), "/a/c/d");
     assert_eq!(resolve_path("/.."), "/");
@@ -413,23 +364,13 @@ fn resolves_relative_paths_lexically() {
 async fn requests_before_initialize_are_rejected() {
     let h = harness(vec![]);
     for (method, value) in [
-        (
-            "session/prompt",
-            json!({"sessionId": "s", "contentBlocks": []}),
-        ),
-        (
-            "session/query",
-            json!({"sessionId": "s", "contentBlocks": [{"type": "text", "text": "hi"}]}),
-        ),
+        ("session/prompt", json!({"sessionId": "s", "contentBlocks": []})),
+        ("session/query", json!({"sessionId": "s", "contentBlocks": [{"type": "text", "text": "hi"}]})),
         ("session/resume", json!({"sessionId": "s"})),
         ("session/wait", json!({"sessionId": "s"})),
         ("session/working-directory/get", json!({"sessionId": "s"})),
     ] {
-        assert_eq!(
-            h.call(method, value).await.unwrap_err(),
-            NOT_INITIALIZED,
-            "{method}"
-        );
+        assert_eq!(h.call(method, value).await.unwrap_err(), NOT_INITIALIZED, "{method}");
     }
 }
 
@@ -455,11 +396,7 @@ async fn validates_request_parameters() {
         ("session/working-directory/set", json!({"sessionId": "s"}), "working-directory set requires a path string"),
     ];
     for (method, value, expected) in cases {
-        assert_eq!(
-            h.call(method, value.clone()).await.unwrap_err(),
-            expected,
-            "{method} {value}"
-        );
+        assert_eq!(h.call(method, value.clone()).await.unwrap_err(), expected, "{method} {value}");
     }
     // A rejected permissionMode leaves no open session behind.
     assert!(h.agent("s").is_none());
@@ -483,17 +420,10 @@ fn query_content_validation() {
         (json!([{"type": "text", "text": " \n\t"}]), "session/query requires non-blank text or non-text content"),
     ];
     for (value, expected) in cases {
-        assert_eq!(
-            query::query_content(Some(&value)).unwrap_err(),
-            expected,
-            "{value}"
-        );
+        assert_eq!(query::query_content(Some(&value)).unwrap_err(), expected, "{value}");
     }
     assert_eq!(
-        query::query_content(Some(
-            &json!([{"name": "a", "mimeType": "image/png", "data": "d", "type": "image"}])
-        ))
-        .unwrap(),
+        query::query_content(Some(&json!([{"name": "a", "mimeType": "image/png", "data": "d", "type": "image"}]))).unwrap(),
         vec![json!({"type": "image", "data": "d", "mimeType": "image/png", "name": "a"})]
     );
     assert!(query::query_content(Some(&json!([{"type": "custom", "x": 1}]))).is_ok());
@@ -516,81 +446,38 @@ fn descriptors() -> Vec<Value> {
 fn query_command_recognizes_desktop_forms() {
     let commands = descriptors();
     let cases = [
-        ("/compact", "/compact"),
-        (" \n/compact \t", "/compact"),
-        ("/压缩", "/compact"),
+        ("/compact", "/compact"), (" \n/compact \t", "/compact"), ("/压缩", "/compact"),
         ("/permission workspace-write", "/permission workspace-write"),
         (" \n/权限\tread-only \t", "/permission\tread-only"),
-        (
-            "/permission\ncustom-deployment-preset",
-            "/permission\ncustom-deployment-preset",
-        ),
+        ("/permission\ncustom-deployment-preset", "/permission\ncustom-deployment-preset"),
         ("/permission\rread-only", "/permission\rread-only"),
         ("/permission  missing extra", "/permission  missing extra"),
-        ("/plan", "/plan"),
-        ("/计划", "/plan"),
-        (" \n/plan off\t ", "/plan off"),
+        ("/plan", "/plan"), ("/计划", "/plan"), (" \n/plan off\t ", "/plan off"),
         ("/计划\nDesign the change", "/plan\nDesign the change"),
         ("/plan  off extra", "/plan  off extra"),
-        ("/goal", "/goal"),
-        ("/目标", "/goal"),
-        ("/目标\nfinish the task", "/goal\nfinish the task"),
-        ("/goal edit new objective", "/goal edit new objective"),
-        ("/goal pause", "/goal pause"),
-        ("/goal resume", "/goal resume"),
-        ("/goal clear", "/goal clear"),
-        (
-            "/plan\u{3000}Inspect\u{3000}the\nchange",
-            "/plan Inspect\u{3000}the\nchange",
-        ),
+        ("/goal", "/goal"), ("/目标", "/goal"), ("/目标\nfinish the task", "/goal\nfinish the task"),
+        ("/goal edit new objective", "/goal edit new objective"), ("/goal pause", "/goal pause"),
+        ("/goal resume", "/goal resume"), ("/goal clear", "/goal clear"),
+        ("/plan\u{3000}Inspect\u{3000}the\nchange", "/plan Inspect\u{3000}the\nchange"),
         ("/计划\u{a0}\t设计\u{a0}方案", "/plan \t设计\u{a0}方案"),
-        (
-            "/goal\u{2003}Finish\u{3000}the task",
-            "/goal Finish\u{3000}the task",
-        ),
+        ("/goal\u{2003}Finish\u{3000}the task", "/goal Finish\u{3000}the task"),
         ("/目标\u{3000}\u{a0}完成任务", "/goal \u{a0}完成任务"),
         ("/permission\u{a0}read-only", "/permission read-only"),
         ("/权限\u{202f}\tread-only", "/permission \tread-only"),
     ];
     for (text, expected) in cases {
-        assert_eq!(
-            query::query_command(text, &commands).as_deref(),
-            Some(expected),
-            "{text:?}"
-        );
+        assert_eq!(query::query_command(text, &commands).as_deref(), Some(expected), "{text:?}");
     }
     for text in [
-        "ordinary text",
-        "/",
-        "/unknown",
-        "/usr/bin",
-        "/COMPACT",
-        "/模型",
-        "/文件",
-        "/compact extra",
-        "/压缩 extra",
-        "/export path",
-        "/model extra",
-        "/file path",
-        "/plans inspect",
-        "/goals finish",
-        "/反馈 problem",
-        "/permission",
-        " \n/permission \t",
-        "/权限",
-        "/权限\n\t",
-        "/permissions read-only",
-        "/导出",
-        "/export",
-        "/model",
-        "/file",
+        "ordinary text", "/", "/unknown", "/usr/bin", "/COMPACT", "/模型", "/文件",
+        "/compact extra", "/压缩 extra", "/export path", "/model extra", "/file path",
+        "/plans inspect", "/goals finish", "/反馈 problem",
+        "/permission", " \n/permission \t", "/权限", "/权限\n\t", "/permissions read-only",
+        "/导出", "/export", "/model", "/file",
     ] {
         assert_eq!(query::query_command(text, &commands), None, "{text:?}");
     }
-    let replaced = [
-        json!({"name": "compact", "description": "s"}),
-        json!({"name": "permission", "description": "s"}),
-    ];
+    let replaced = [json!({"name": "compact", "description": "s"}), json!({"name": "permission", "description": "s"})];
     assert_eq!(query::query_command("/compact", &replaced), None);
     assert_eq!(query::query_command("/压缩", &replaced), None);
     assert_eq!(query::query_command("/权限 read-only", &replaced), None);
@@ -602,14 +489,8 @@ fn command_images_require_one_text_block() {
         json!({"type": "text", "text": "/plan"}),
         json!({"type": "image", "data": "d", "mimeType": "image/png"}),
     ];
-    assert_eq!(
-        query::query_command_images(&blocks, 0).unwrap(),
-        vec![blocks[1].clone()]
-    );
-    let two = vec![
-        json!({"type": "text", "text": "/plan"}),
-        json!({"type": "text", "text": "x"}),
-    ];
+    assert_eq!(query::query_command_images(&blocks, 0).unwrap(), vec![blocks[1].clone()]);
+    let two = vec![json!({"type": "text", "text": "/plan"}), json!({"type": "text", "text": "x"})];
     assert_eq!(
         query::query_command_images(&two, 0).unwrap_err(),
         "Native SDK commands require one text block and optional encoded image blocks"
@@ -629,10 +510,7 @@ async fn prompt_time_zones() {
             .unwrap_err();
         assert_eq!(
             error,
-            format!(
-                "timeZone must be UTC or a valid IANA Area/Location name: {}",
-                Value::String(zone.into())
-            )
+            format!("timeZone must be UTC or a valid IANA Area/Location name: {}", Value::String(zone.into()))
         );
     }
     // Rejected before Session creation.
@@ -647,10 +525,7 @@ async fn prompt_time_zones() {
         .into_iter()
         .find(|event| event["type"] == "user/message")
         .unwrap();
-    assert_eq!(
-        user["data"]["source"],
-        json!({"kind": "user", "clientTimeZone": "Asia/Seoul"})
-    );
+    assert_eq!(user["data"]["source"], json!({"kind": "user", "clientTimeZone": "Asia/Seoul"}));
     assert_eq!(
         user["data"].as_object().unwrap().keys().collect::<Vec<_>>(),
         ["content", "source", "role", "id"]
@@ -659,10 +534,7 @@ async fn prompt_time_zones() {
 
 #[test]
 fn sampled_zone_is_canonicalized_or_dropped() {
-    assert_eq!(
-        prompt_time_zone(Some("UTC")).unwrap().as_deref(),
-        Some("UTC")
-    );
+    assert_eq!(prompt_time_zone(Some("UTC")).unwrap().as_deref(), Some("UTC"));
     assert!(prompt_time_zone(Some("Etc/Unknown")).is_err());
 }
 
@@ -672,20 +544,11 @@ fn sampled_zone_is_canonicalized_or_dropped() {
 async fn wait_answers_after_the_idle_notification() {
     let h = harness(vec![]);
     let (lines, task) = h.serve();
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"cwd": h.cwd(), "provider": "mock", "model": "mock"}}),
-    );
+    send(&lines, json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"cwd": h.cwd(), "provider": "mock", "model": "mock"}}));
     h.frame("initialize", |f| f["id"] == 1).await;
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "main", "contentBlocks": [{"type": "text", "text": "hi"}]}}),
-    );
+    send(&lines, json!({"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "main", "contentBlocks": [{"type": "text", "text": "hi"}]}}));
     h.frame("prompt", |f| f["id"] == 2).await;
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 3, "method": "session/wait", "params": {"sessionId": "main"}}),
-    );
+    send(&lines, json!({"jsonrpc": "2.0", "id": 3, "method": "session/wait", "params": {"sessionId": "main"}}));
     let reply = h.frame("wait", |f| f["id"] == 3).await;
     assert_eq!(reply["result"], json!({}));
     let frames = h.frames();
@@ -716,18 +579,11 @@ async fn wait_rejects_a_live_failure_without_a_later_terminal_and_recovers() {
         listener(&handle, 1, 0, "terminal publication failed");
     }
     assert_eq!(
-        h.call("session/wait", json!({"sessionId": "main"}))
-            .await
-            .unwrap_err(),
+        h.call("session/wait", json!({"sessionId": "main"})).await.unwrap_err(),
         "terminal publication failed"
     );
     h.prompt("main", "recover").await.unwrap();
-    assert_eq!(
-        h.call("session/wait", json!({"sessionId": "main"}))
-            .await
-            .unwrap(),
-        json!({})
-    );
+    assert_eq!(h.call("session/wait", json!({"sessionId": "main"})).await.unwrap(), json!({}));
 }
 
 #[tokio::test]
@@ -736,12 +592,7 @@ async fn wait_leaves_a_represented_turn_error_in_the_durable_outcome() {
     let h = harness(vec![Reply::Fail("represented failure")]);
     h.initialize().await;
     h.prompt("main", "fail normally").await.unwrap();
-    assert_eq!(
-        h.call("session/wait", json!({"sessionId": "main"}))
-            .await
-            .unwrap(),
-        json!({})
-    );
+    assert_eq!(h.call("session/wait", json!({"sessionId": "main"})).await.unwrap(), json!({}));
     let end = h
         .events("main")
         .into_iter()
@@ -759,26 +610,15 @@ async fn rejects_a_prompt_for_an_agent_disposed_outside_the_server() {
     h.initialize().await;
     h.prompt("dropped", "while live").await.unwrap();
     h.agent("dropped").unwrap().when_idle().await;
-    h.ctx
-        .get::<Agents>("agents")
-        .unwrap()
-        .dispose_all()
-        .await
-        .unwrap();
+    h.ctx.get::<Agents>("agents").unwrap().dispose_all().await.unwrap();
     let error = h.prompt("dropped", "after detach").await.unwrap_err();
     assert!(
         error.starts_with("session agent was disposed outside the server: dropped; the agent loop was unloaded at ")
             && error.ends_with("Z while the runtime keeps running"),
         "{error}"
     );
-    let wait = h
-        .call("session/wait", json!({"sessionId": "dropped"}))
-        .await
-        .unwrap_err();
-    assert!(
-        wait.starts_with("session agent was disposed outside the server: dropped;"),
-        "{wait}"
-    );
+    let wait = h.call("session/wait", json!({"sessionId": "dropped"})).await.unwrap_err();
+    assert!(wait.starts_with("session agent was disposed outside the server: dropped;"), "{wait}");
 }
 
 #[tokio::test]
@@ -790,23 +630,15 @@ async fn reports_its_own_shutdown_to_a_wait_that_outlives_the_agent() {
     h.prompt("closing", "hi").await.unwrap();
     let server = h.server.clone();
     let waiting = tokio::spawn(async move {
-        server
-            .handle("session/wait", &params(json!({"sessionId": "closing"})))
-            .await
+        server.handle("session/wait", &params(json!({"sessionId": "closing"}))).await
     });
     tokio::task::yield_now().await;
-    assert_eq!(
-        bounded("shutdown", h.server.shutdown()).await.unwrap(),
-        json!({})
-    );
+    assert_eq!(bounded("shutdown", h.server.shutdown()).await.unwrap(), json!({}));
     assert_eq!(
         bounded("wait", waiting).await.unwrap().unwrap_err(),
         "session agent was disposed outside the server: closing; the SDK server is shutting down"
     );
-    assert_eq!(
-        h.prompt("closing", "late").await.unwrap_err(),
-        "SDK server is shutting down"
-    );
+    assert_eq!(h.prompt("closing", "late").await.unwrap_err(), "SDK server is shutting down");
 }
 
 // ---- lifetime (plugin-apply.spec.ts, shutdown.spec.ts; spine1 review blocker) ----
@@ -829,20 +661,11 @@ async fn end_of_input_with_a_wait_in_flight_does_not_deadlock() {
     // agent, so the wait's second `assertLiveAgent` fails.
     let h = harness(vec![Reply::Hang]);
     let (lines, task) = h.serve();
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"cwd": h.cwd(), "provider": "mock", "model": "mock"}}),
-    );
+    send(&lines, json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"cwd": h.cwd(), "provider": "mock", "model": "mock"}}));
     h.frame("initialize", |f| f["id"] == 1).await;
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "main", "contentBlocks": [{"type": "text", "text": "hang"}]}}),
-    );
+    send(&lines, json!({"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "main", "contentBlocks": [{"type": "text", "text": "hang"}]}}));
     h.frame("prompt", |f| f["id"] == 2).await;
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 3, "method": "session/wait", "params": {"sessionId": "main"}}),
-    );
+    send(&lines, json!({"jsonrpc": "2.0", "id": 3, "method": "session/wait", "params": {"sessionId": "main"}}));
     tokio::time::sleep(Duration::from_millis(20)).await;
     drop(lines);
     bounded("serve after EOF", task).await.unwrap().unwrap();
@@ -875,43 +698,18 @@ async fn an_sdk_shutdown_answers_a_pending_wait_and_itself_with_empty_results() 
     // idle before `detachAgent()`, and both answer `{}`.
     let h = harness(vec![Reply::Hang]);
     let (lines, task) = h.serve();
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"cwd": h.cwd(), "provider": "mock", "model": "mock"}}),
-    );
+    send(&lines, json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"cwd": h.cwd(), "provider": "mock", "model": "mock"}}));
     h.frame("initialize", |f| f["id"] == 1).await;
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "main", "contentBlocks": [{"type": "text", "text": "hang"}]}}),
-    );
+    send(&lines, json!({"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "main", "contentBlocks": [{"type": "text", "text": "hang"}]}}));
     h.frame("prompt", |f| f["id"] == 2).await;
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 3, "method": "session/wait", "params": {"sessionId": "main"}}),
-    );
+    send(&lines, json!({"jsonrpc": "2.0", "id": 3, "method": "session/wait", "params": {"sessionId": "main"}}));
     tokio::time::sleep(Duration::from_millis(20)).await;
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 4, "method": "shutdown"}),
-    );
-    bounded("serve after shutdown", task)
-        .await
-        .unwrap()
-        .unwrap();
+    send(&lines, json!({"jsonrpc": "2.0", "id": 4, "method": "shutdown"}));
+    bounded("serve after shutdown", task).await.unwrap().unwrap();
     let frames = h.frames();
-    let wait = frames
-        .iter()
-        .find(|f| f["id"] == 3)
-        .unwrap_or_else(|| panic!("{frames:#?}"));
-    let shutdown = frames
-        .iter()
-        .find(|f| f["id"] == 4)
-        .unwrap_or_else(|| panic!("{frames:#?}"));
-    assert_eq!(
-        (&wait["result"], &shutdown["result"]),
-        (&json!({}), &json!({})),
-        "{frames:#?}"
-    );
+    let wait = frames.iter().find(|f| f["id"] == 3).unwrap_or_else(|| panic!("{frames:#?}"));
+    let shutdown = frames.iter().find(|f| f["id"] == 4).unwrap_or_else(|| panic!("{frames:#?}"));
+    assert_eq!((&wait["result"], &shutdown["result"]), (&json!({}), &json!({})), "{frames:#?}");
     assert!(h.agent("main").is_none());
 }
 
@@ -926,31 +724,20 @@ async fn racing_shutdowns_in_one_write_to_an_empty_server_both_answer() {
         use std::io::Write;
         let first = json!({"jsonrpc": "2.0", "id": "sd-1", "method": "shutdown"});
         let second = json!({"jsonrpc": "2.0", "id": "sd-2", "method": "shutdown"});
-        writer
-            .write_all(format!("{first}\n{second}\n").as_bytes())
-            .unwrap();
+        writer.write_all(format!("{first}\n{second}\n").as_bytes()).unwrap();
     }
-    bounded(
-        "serve after shutdown",
-        h.server.clone().serve_reader(reader),
-    )
-    .await
-    .unwrap();
+    bounded("serve after shutdown", h.server.clone().serve_reader(reader)).await.unwrap();
     // Both replies were written before serving returned, i.e. before the
     // launcher disposes the root and exits.
     let frames = h.frames();
     let ids: Vec<&Value> = frames.iter().map(|f| &f["id"]).collect();
     assert_eq!(ids, [&json!("sd-1"), &json!("sd-2")], "{frames:#?}");
-    assert!(
-        frames.iter().all(|f| f["result"] == json!({})),
-        "{frames:#?}"
-    );
+    assert!(frames.iter().all(|f| f["result"] == json!({})), "{frames:#?}");
     bounded("root disposal", h.ctx.dispose_all()).await;
     // Input after exit is not served.
     {
         use std::io::Write;
-        let after =
-            json!({"jsonrpc": "2.0", "id": "after-exit", "method": "initialize", "params": {}});
+        let after = json!({"jsonrpc": "2.0", "id": "after-exit", "method": "initialize", "params": {}});
         let _ = writer.write_all(format!("{after}\n").as_bytes());
     }
     tokio::time::sleep(Duration::from_millis(20)).await;
@@ -962,14 +749,8 @@ async fn racing_shutdowns_share_one_teardown_and_end_serving() {
     // plugin-apply.spec.ts "answers shutdown before exiting 0 exactly once, even against a racing second shutdown"
     let h = harness(vec![Reply::Hang]);
     let (lines, task) = h.serve();
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"cwd": h.cwd(), "provider": "mock", "model": "mock"}}),
-    );
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "main", "contentBlocks": [{"type": "text", "text": "hang"}]}}),
-    );
+    send(&lines, json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"cwd": h.cwd(), "provider": "mock", "model": "mock"}}));
+    send(&lines, json!({"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "main", "contentBlocks": [{"type": "text", "text": "hang"}]}}));
     h.frame("prompt", |f| f["id"] == 2).await;
     lines
         .send(format!(
@@ -979,10 +760,7 @@ async fn racing_shutdowns_share_one_teardown_and_end_serving() {
         ))
         .unwrap();
     // One chunk with two frames: the line reader splits it.
-    bounded("serve after shutdown", task)
-        .await
-        .unwrap()
-        .unwrap();
+    bounded("serve after shutdown", task).await.unwrap().unwrap();
     // Both admitted replies were written before serving returned (the
     // launcher disposes the root only after that).
     let frames = h.frames();
@@ -991,25 +769,17 @@ async fn racing_shutdowns_share_one_teardown_and_end_serving() {
     assert!(first.is_some() && second.is_some(), "{frames:#?}");
     let answered = first.into_iter().chain(second).min().unwrap();
     for frame in &frames[answered..] {
-        assert!(
-            frame.get("id").is_some(),
-            "notification after the shutdown answer: {frame}"
-        );
+        assert!(frame.get("id").is_some(), "notification after the shutdown answer: {frame}");
         assert_eq!(frame["result"], json!({}), "{frame}");
     }
     // Teardown removed the listeners before disposing the hanging agent:
     // its disposal-caused idle status is never notified.
     assert!(
-        !frames
-            .iter()
-            .any(|f| f["method"] == "session.status" && f["params"]["status"] == "idle"),
+        !frames.iter().any(|f| f["method"] == "session.status" && f["params"]["status"] == "idle"),
         "{frames:#?}"
     );
     // Input after the answer is not served.
-    let _ = lines.send(format!(
-        "{}\n",
-        json!({"jsonrpc": "2.0", "id": "after-exit", "method": "initialize", "params": {}})
-    ));
+    let _ = lines.send(format!("{}\n", json!({"jsonrpc": "2.0", "id": "after-exit", "method": "initialize", "params": {}})));
     tokio::time::sleep(Duration::from_millis(20)).await;
     assert!(h.frames().iter().all(|f| f["id"] != "after-exit"));
     assert!(h.agent("main").is_none());
@@ -1023,20 +793,12 @@ async fn concurrent_shutdown_callers_get_the_same_result() {
     let (a, b) = tokio::join!(h.server.shutdown(), h.server.shutdown());
     assert_eq!((a.unwrap(), b.unwrap()), (json!({}), json!({})));
     assert_eq!(
-        h.call(
-            "session/query",
-            json!({"sessionId": "x", "contentBlocks": [{"type": "text", "text": "hi"}]})
-        )
-        .await
-        .unwrap_err(),
-        "SDK server is shutting down"
-    );
-    assert_eq!(
-        h.call("session/resume", json!({"sessionId": "x"}))
+        h.call("session/query", json!({"sessionId": "x", "contentBlocks": [{"type": "text", "text": "hi"}]}))
             .await
             .unwrap_err(),
         "SDK server is shutting down"
     );
+    assert_eq!(h.call("session/resume", json!({"sessionId": "x"})).await.unwrap_err(), "SDK server is shutting down");
 }
 
 #[tokio::test]
@@ -1051,16 +813,14 @@ async fn coalesces_concurrent_session_creation() {
     let count = created.clone();
     let _listener = h
         .ctx
-        .on::<crate::plugin_host::registries::agents::AgentCreated>(Arc::new(
-            move |_agent: AgentRef| {
-                count.fetch_add(1, Ordering::SeqCst);
-                let mut gate = gate.clone();
-                Box::pin(async move {
-                    let _ = gate.wait_for(|open| *open).await;
-                    Ok(())
-                }) as BoxFuture<'static, Result<(), String>>
-            },
-        ))
+        .on::<crate::plugin_host::registries::agents::AgentCreated>(Arc::new(move |_agent: AgentRef| {
+            count.fetch_add(1, Ordering::SeqCst);
+            let mut gate = gate.clone();
+            Box::pin(async move {
+                let _ = gate.wait_for(|open| *open).await;
+                Ok(())
+            }) as BoxFuture<'static, Result<(), String>>
+        }))
         .unwrap();
     let release = async {
         while created.load(Ordering::SeqCst) == 0 {
@@ -1071,20 +831,12 @@ async fn coalesces_concurrent_session_creation() {
         }
         open.send_replace(true);
     };
-    let (a, b, ()) = tokio::join!(
-        h.server.get_or_create("shared"),
-        h.server.get_or_create("shared"),
-        release
-    );
+    let (a, b, ()) = tokio::join!(h.server.get_or_create("shared"), h.server.get_or_create("shared"), release);
     assert!(Arc::ptr_eq(&a.unwrap(), &b.unwrap()));
     assert_eq!(created.load(Ordering::SeqCst), 1);
     h.server.shutdown().await.unwrap();
     assert_eq!(
-        h.server
-            .get_or_create("after-shutdown")
-            .await
-            .err()
-            .unwrap(),
+        h.server.get_or_create("after-shutdown").await.err().unwrap(),
         "SDK server is shutting down"
     );
 }
@@ -1095,9 +847,7 @@ async fn resume_rejects_an_open_session() {
     h.initialize().await;
     h.prompt("open", "hi").await.unwrap();
     assert_eq!(
-        h.call("session/resume", json!({"sessionId": "open"}))
-            .await
-            .unwrap_err(),
+        h.call("session/resume", json!({"sessionId": "open"})).await.unwrap_err(),
         "SDK session is already open or opening: open"
     );
 }
@@ -1129,9 +879,7 @@ async fn working_directory_get_creates_the_session() {
     h.initialize().await;
     // The test harness composes no workingDirectory service.
     assert_eq!(
-        h.call("session/working-directory/get", json!({"sessionId": "wd"}))
-            .await
-            .unwrap_err(),
+        h.call("session/working-directory/get", json!({"sessionId": "wd"})).await.unwrap_err(),
         "the workingDirectory service is unavailable"
     );
     // No fs service: the header keeps the lexically resolved directory.
@@ -1149,27 +897,12 @@ impl crate::plugin_host::registries::working_directory::WorkingDirectoryRead for
         self.calls.lock().unwrap().push("get".into());
         "/get".into()
     }
-    fn ensure<'a>(
-        &'a self,
-        agent: &'a AgentRef,
-        _signal: Option<Signal>,
-    ) -> BoxFuture<'a, Result<String, String>> {
-        self.calls
-            .lock()
-            .unwrap()
-            .push(format!("ensure {}", agent.id()));
+    fn ensure<'a>(&'a self, agent: &'a AgentRef, _signal: Option<Signal>) -> BoxFuture<'a, Result<String, String>> {
+        self.calls.lock().unwrap().push(format!("ensure {}", agent.id()));
         Box::pin(async { Ok("/ensured".into()) })
     }
-    fn set<'a>(
-        &'a self,
-        agent: &'a AgentRef,
-        path: &'a str,
-        _signal: Option<Signal>,
-    ) -> BoxFuture<'a, Result<String, String>> {
-        self.calls
-            .lock()
-            .unwrap()
-            .push(format!("set {} {path}", agent.id()));
+    fn set<'a>(&'a self, agent: &'a AgentRef, path: &'a str, _signal: Option<Signal>) -> BoxFuture<'a, Result<String, String>> {
+        self.calls.lock().unwrap().push(format!("set {} {path}", agent.id()));
         Box::pin(async move {
             if path == "missing" {
                 Err("ENOENT: missing".to_owned())
@@ -1184,38 +917,19 @@ impl crate::plugin_host::registries::working_directory::WorkingDirectoryRead for
 async fn working_directory_requests_delegate_to_the_composed_provider() {
     // server.ts getWorkingDirectory / setWorkingDirectory.
     let h = harness(vec![]);
-    let provider = Arc::new(FakeDirectories {
-        calls: Mutex::default(),
-    });
-    crate::plugin_host::registries::working_directory::provide(
-        &h.ctx,
-        provider.clone() as WorkingDirectoryService,
-        None,
-    )
-    .unwrap();
+    let provider = Arc::new(FakeDirectories { calls: Mutex::default() });
+    crate::plugin_host::registries::working_directory::provide(&h.ctx, provider.clone() as WorkingDirectoryService, None).unwrap();
     h.initialize().await;
     assert_eq!(
-        h.call("session/working-directory/get", json!({"sessionId": "wd"}))
-            .await
-            .unwrap(),
+        h.call("session/working-directory/get", json!({"sessionId": "wd"})).await.unwrap(),
         json!({"cwd": "/ensured"})
     );
     assert_eq!(
-        h.call(
-            "session/working-directory/set",
-            json!({"sessionId": "wd", "path": "sub"})
-        )
-        .await
-        .unwrap(),
+        h.call("session/working-directory/set", json!({"sessionId": "wd", "path": "sub"})).await.unwrap(),
         json!({"cwd": "/set/sub"})
     );
     assert_eq!(
-        h.call(
-            "session/working-directory/set",
-            json!({"sessionId": "wd", "path": "missing"})
-        )
-        .await
-        .unwrap_err(),
+        h.call("session/working-directory/set", json!({"sessionId": "wd", "path": "missing"})).await.unwrap_err(),
         "ENOENT: missing"
     );
     assert_eq!(
@@ -1246,19 +960,9 @@ async fn requests_buffered_before_end_of_input_are_dispatched_before_teardown() 
     let agents = h.ctx.get::<Agents>("agents").unwrap();
     bounded("root disposal", h.ctx.dispose_all()).await;
     let frames = h.frames();
-    assert_eq!(
-        frames.iter().find(|f| f["id"] == 1).unwrap()["result"]["serverInfo"]["name"],
-        "deepseek-harness-sdk-runtime"
-    );
-    let prompt = frames
-        .iter()
-        .find(|f| f["id"] == 2)
-        .unwrap_or_else(|| panic!("{frames:#?}"));
-    assert_eq!(
-        prompt["error"],
-        json!({"code": -32603, "message": "SDK server is not initialized"}),
-        "{prompt}"
-    );
+    assert_eq!(frames.iter().find(|f| f["id"] == 1).unwrap()["result"]["serverInfo"]["name"], "deepseek-harness-sdk-runtime");
+    let prompt = frames.iter().find(|f| f["id"] == 2).unwrap_or_else(|| panic!("{frames:#?}"));
+    assert_eq!(prompt["error"], json!({"code": -32603, "message": "SDK server is not initialized"}), "{prompt}");
     assert!(agents.list().is_empty());
 }
 
@@ -1267,15 +971,8 @@ async fn an_unterminated_final_frame_is_not_dispatched() {
     // transport.ts onInputEnd drains complete lines only.
     let h = harness(vec![]);
     let (lines, task) = h.serve();
-    lines
-        .send(format!(
-            "{}\n",
-            json!({"jsonrpc": "2.0", "id": "a", "method": "nope"})
-        ))
-        .unwrap();
-    lines
-        .send(json!({"jsonrpc": "2.0", "id": "b", "method": "nope"}).to_string())
-        .unwrap();
+    lines.send(format!("{}\n", json!({"jsonrpc": "2.0", "id": "a", "method": "nope"}))).unwrap();
+    lines.send(json!({"jsonrpc": "2.0", "id": "b", "method": "nope"}).to_string()).unwrap();
     drop(lines);
     bounded("serve after EOF", task).await.unwrap().unwrap();
     let ids: Vec<Value> = h.frames().iter().map(|f| f["id"].clone()).collect();
@@ -1337,23 +1034,12 @@ async fn unload_awaits_teardown_and_closes_admission() {
             },
         )
         .unwrap();
-    let server = slot
-        .lock()
-        .unwrap()
-        .clone()
-        .unwrap_or_else(|| panic!("not applied: {:?}", fiber.state()));
+    let server = slot.lock().unwrap().clone().unwrap_or_else(|| panic!("not applied: {:?}", fiber.state()));
     let (lines, input) = mpsc::unbounded_channel();
     let task = tokio::spawn(server.clone().serve_lines(input));
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"cwd": h.cwd(), "provider": "mock", "model": "mock"}}),
-    );
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "hmr", "contentBlocks": [{"type": "text", "text": "hang"}]}}),
-    );
-    h.frame("prompt", |f| f["id"] == 2 && f["via"] == "fiber")
-        .await;
+    send(&lines, json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"cwd": h.cwd(), "provider": "mock", "model": "mock"}}));
+    send(&lines, json!({"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "hmr", "contentBlocks": [{"type": "text", "text": "hang"}]}}));
+    h.frame("prompt", |f| f["id"] == 2 && f["via"] == "fiber").await;
     fiber.stop(&h.ctx);
     bounded("unload", h.ctx.root().settle()).await;
     // The unload owned the teardown: the server's agent is gone once the
@@ -1362,10 +1048,7 @@ async fn unload_awaits_teardown_and_closes_admission() {
     assert_eq!(server.shutdown().await.unwrap(), json!({}));
     bounded("serve after unload", task).await.unwrap().unwrap();
     let before = h.frames().len();
-    let _ = lines.send(format!(
-        "{}\n",
-        json!({"jsonrpc": "2.0", "id": 3, "method": "nope"})
-    ));
+    let _ = lines.send(format!("{}\n", json!({"jsonrpc": "2.0", "id": 3, "method": "nope"})));
     tokio::time::sleep(Duration::from_millis(20)).await;
     assert_eq!(h.frames().len(), before);
 }
@@ -1377,39 +1060,17 @@ async fn malformed_prompt_content_fails_where_upstream_does() {
     let h = harness(vec![]);
     h.initialize().await;
     let cases = [
-        (
-            json!({"sessionId": "bad"}),
-            "Cannot read properties of undefined (reading 'filter')",
-        ),
-        (
-            json!({"sessionId": "bad", "contentBlocks": null}),
-            "Cannot read properties of null (reading 'filter')",
-        ),
-        (
-            json!({"sessionId": "bad", "contentBlocks": "text"}),
-            "blocks.filter is not a function",
-        ),
-        (
-            json!({"sessionId": "bad", "contentBlocks": {}}),
-            "blocks.filter is not a function",
-        ),
-        (
-            json!({"sessionId": "bad", "contentBlocks": [null]}),
-            "Cannot read properties of null (reading 'type')",
-        ),
+        (json!({"sessionId": "bad"}), "Cannot read properties of undefined (reading 'filter')"),
+        (json!({"sessionId": "bad", "contentBlocks": null}), "Cannot read properties of null (reading 'filter')"),
+        (json!({"sessionId": "bad", "contentBlocks": "text"}), "blocks.filter is not a function"),
+        (json!({"sessionId": "bad", "contentBlocks": {}}), "blocks.filter is not a function"),
+        (json!({"sessionId": "bad", "contentBlocks": [null]}), "Cannot read properties of null (reading 'type')"),
     ];
     for (value, expected) in cases {
-        assert_eq!(
-            h.call("session/prompt", value.clone()).await.unwrap_err(),
-            expected,
-            "{value}"
-        );
+        assert_eq!(h.call("session/prompt", value.clone()).await.unwrap_err(), expected, "{value}");
     }
     let agent = h.agent("bad").unwrap();
-    assert!(!h
-        .events("bad")
-        .iter()
-        .any(|e| e["type"] == "user/message" || e["type"] == "agent/inbox/spliced"));
+    assert!(!h.events("bad").iter().any(|e| e["type"] == "user/message" || e["type"] == "agent/inbox/spliced"));
     assert_eq!(agent.status(), AgentStatusKind::Idle);
 }
 
@@ -1418,12 +1079,7 @@ async fn only_a_string_provider_names_an_adapter() {
     // hasAdapterFor compares `entry.id === provider`.
     let h = harness(vec![]);
     assert_eq!(
-        h.call(
-            "initialize",
-            json!({"cwd": h.cwd(), "provider": ["mock"], "model": "m"})
-        )
-        .await
-        .unwrap_err(),
+        h.call("initialize", json!({"cwd": h.cwd(), "provider": ["mock"], "model": "m"})).await.unwrap_err(),
         "no adapter registered for provider \"mock\""
     );
 }
@@ -1432,10 +1088,7 @@ async fn only_a_string_provider_names_an_adapter() {
 #[test]
 fn initialize_resolves_windows_paths() {
     assert_eq!(resolve_path("C:\\work\\..\\repo"), "C:\\repo");
-    assert_eq!(
-        resolve_path("\\\\server\\share\\dir"),
-        "\\\\server\\share\\dir"
-    );
+    assert_eq!(resolve_path("\\\\server\\share\\dir"), "\\\\server\\share\\dir");
 }
 
 // ---- spine-dependent (each flips when its ask lands) ----
@@ -1457,10 +1110,7 @@ impl crate::plugin_host::registries::tools::ToolHandler for BlockingTool {
 #[tokio::test]
 async fn shutdown_cancels_a_tool_that_watches_its_call_signal() {
     let h = harness(vec![Reply::Call("block")]);
-    let tools = h
-        .ctx
-        .get::<crate::plugin_host::registries::tools::Tools>("tools")
-        .unwrap();
+    let tools = h.ctx.get::<crate::plugin_host::registries::tools::Tools>("tools").unwrap();
     tools
         .register(
             &h.ctx,
@@ -1482,10 +1132,7 @@ async fn shutdown_cancels_a_tool_that_watches_its_call_signal() {
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
     let shutdown = tokio::time::timeout(Duration::from_secs(2), h.server.shutdown()).await;
-    assert!(
-        shutdown.is_ok(),
-        "disposal never signalled the tool's caller signal"
-    );
+    assert!(shutdown.is_ok(), "disposal never signalled the tool's caller signal");
 }
 
 #[tokio::test]
@@ -1516,11 +1163,7 @@ async fn idle_follows_replacement_work_started_by_an_idle_listener() {
     tokio::time::sleep(Duration::from_millis(20)).await;
     // The replacement driver is running: whenIdle must not resolve.
     let idle = tokio::time::timeout(Duration::from_millis(200), agent.when_idle()).await;
-    assert!(
-        idle.is_err(),
-        "when_idle resolved while replacement work runs (status {:?})",
-        agent.status()
-    );
+    assert!(idle.is_err(), "when_idle resolved while replacement work runs (status {:?})", agent.status());
 }
 
 #[tokio::test]
@@ -1530,16 +1173,10 @@ async fn shutdown_disposes_only_the_servers_agents() {
     h.prompt("sdk", "hi").await.unwrap();
     h.agent("sdk").unwrap().when_idle().await;
     let agents = h.ctx.get::<Agents>("agents").unwrap();
-    agents
-        .create("other", &h.cwd(), "mock", "mock")
-        .await
-        .unwrap();
+    agents.create("other", &h.cwd(), "mock", "mock").await.unwrap();
     h.server.shutdown().await.unwrap();
     assert!(h.agent("sdk").is_none());
-    assert!(
-        h.agent("other").is_some(),
-        "the SDK shutdown disposed an agent it does not own"
-    );
+    assert!(h.agent("other").is_some(), "the SDK shutdown disposed an agent it does not own");
 }
 
 #[tokio::test]
@@ -1550,31 +1187,21 @@ async fn a_failed_creation_can_be_retried() {
     let flag = failed.clone();
     let _listener = h
         .ctx
-        .on::<crate::plugin_host::registries::agents::AgentCreated>(Arc::new(
-            move |_agent: AgentRef| {
-                let first = !flag.swap(true, Ordering::SeqCst);
-                Box::pin(async move {
-                    if first {
-                        Err("setup failed".to_owned())
-                    } else {
-                        Ok(())
-                    }
-                }) as BoxFuture<'static, Result<(), String>>
-            },
-        ))
+        .on::<crate::plugin_host::registries::agents::AgentCreated>(Arc::new(move |_agent: AgentRef| {
+            let first = !flag.swap(true, Ordering::SeqCst);
+            Box::pin(async move {
+                if first {
+                    Err("setup failed".to_owned())
+                } else {
+                    Ok(())
+                }
+            }) as BoxFuture<'static, Result<(), String>>
+        }))
         .unwrap();
     h.initialize().await;
-    assert_eq!(
-        h.prompt("retry", "first").await.unwrap_err(),
-        "setup failed"
-    );
+    assert_eq!(h.prompt("retry", "first").await.unwrap_err(), "setup failed");
     h.prompt("retry", "second").await.unwrap();
-    assert_eq!(
-        h.call("session/wait", json!({"sessionId": "retry"}))
-            .await
-            .unwrap(),
-        json!({})
-    );
+    assert_eq!(h.call("session/wait", json!({"sessionId": "retry"})).await.unwrap(), json!({}));
 }
 
 #[tokio::test]
@@ -1612,15 +1239,10 @@ async fn input_a_command_queues_from_a_spawned_task_completes_with_the_model_res
         )
         .unwrap();
     h.initialize().await;
-    h.call(
-        "session/query",
-        json!({"sessionId": "q", "contentBlocks": [{"type": "text", "text": "/goal finish"}]}),
-    )
-    .await
-    .unwrap();
-    let done = h
-        .frame("completion", |f| f["method"] == "session.query.completed")
-        .await;
+    h.call("session/query", json!({"sessionId": "q", "contentBlocks": [{"type": "text", "text": "/goal finish"}]}))
+        .await
+        .unwrap();
+    let done = h.frame("completion", |f| f["method"] == "session.query.completed").await;
     assert_eq!(done["params"]["finalResponse"], "model answer", "{done}");
 }
 
@@ -1631,16 +1253,10 @@ async fn resume_repairs_an_interrupted_turn_before_answering() {
     let first = harness(vec![Reply::Text("first reply")]);
     first.initialize().await;
     first.prompt("interrupted", "first turn").await.unwrap();
-    first
-        .call("session/wait", json!({"sessionId": "interrupted"}))
-        .await
-        .unwrap();
+    first.call("session/wait", json!({"sessionId": "interrupted"})).await.unwrap();
     first.server.shutdown().await.unwrap();
     // Leave a turn open in the durable log, as after a crash mid-turn.
-    let persistence = first
-        .ctx
-        .get::<SessionPersistence>("sessionPersistence")
-        .unwrap();
+    let persistence = first.ctx.get::<SessionPersistence>("sessionPersistence").unwrap();
     let handle = persistence.open("interrupted").unwrap();
     let input = |kind: &str, data: Value| SessionEventInput {
         event_type: kind.into(),
@@ -1660,29 +1276,14 @@ async fn resume_repairs_an_interrupted_turn_before_answering() {
 
     let second = harness_in(first.dir.clone(), vec![Reply::Text("continued")]);
     second.initialize().await;
-    second
-        .call("session/resume", json!({"sessionId": "interrupted"}))
-        .await
-        .unwrap();
+    second.call("session/resume", json!({"sessionId": "interrupted"})).await.unwrap();
     // Before any new input or drive, the restored log already ends the turn.
-    let last_end = |events: &[Value]| {
-        events
-            .iter()
-            .rev()
-            .find(|e| e["type"] == "turn/end")
-            .cloned()
-    };
+    let last_end = |events: &[Value]| events.iter().rev().find(|e| e["type"] == "turn/end").cloned();
     let repaired = last_end(&second.events("interrupted")).unwrap();
     assert_eq!(repaired["data"]["turn"], 2, "{repaired}");
-    assert_eq!(
-        repaired["data"]["reason"]["kind"], "interrupted",
-        "{repaired}"
-    );
+    assert_eq!(repaired["data"]["reason"]["kind"], "interrupted", "{repaired}");
     second.prompt("interrupted", "continue").await.unwrap();
-    second
-        .call("session/wait", json!({"sessionId": "interrupted"}))
-        .await
-        .unwrap();
+    second.call("session/wait", json!({"sessionId": "interrupted"})).await.unwrap();
     let last = second.events("interrupted").last().cloned().unwrap();
     assert_eq!(last["type"], "turn/end", "{last}");
     assert_eq!(last["data"]["turn"], 3, "{last}");
@@ -1727,32 +1328,19 @@ async fn a_state_only_command_completes_without_a_turn() {
         let h = harness(vec![]);
         register_plan(&h, move |_| {
             Ok(match kind {
-                "success" => CommandResult::Success {
-                    text: Some("native result".into()),
-                    source_event_seq: None,
-                },
-                _ => CommandResult::Error {
-                    text: "native result".into(),
-                },
+                "success" => CommandResult::Success { text: Some("native result".into()), source_event_seq: None },
+                _ => CommandResult::Error { text: "native result".into() },
             })
         });
         h.initialize().await;
         let response = h
-            .call(
-                "session/query",
-                json!({"sessionId": "q", "contentBlocks": [{"type": "text", "text": "/plan"}]}),
-            )
+            .call("session/query", json!({"sessionId": "q", "contentBlocks": [{"type": "text", "text": "/plan"}]}))
             .await
             .unwrap();
         assert_eq!(response["kind"], "command", "{response}");
         assert_eq!(response["execution"]["result"]["kind"], kind, "{response}");
-        assert_eq!(
-            response["execution"]["result"]["text"], "native result",
-            "{response}"
-        );
-        let done = h
-            .frame("completion", |f| f["method"] == "session.query.completed")
-            .await;
+        assert_eq!(response["execution"]["result"]["text"], "native result", "{response}");
+        let done = h.frame("completion", |f| f["method"] == "session.query.completed").await;
         assert_eq!(done["params"]["finalResponse"], "native result", "{done}");
         assert_eq!(done["params"]["finishReason"], reason, "{done}");
         assert_eq!(done["params"]["sessionId"], "q", "{done}");
@@ -1768,38 +1356,21 @@ async fn a_command_that_queues_input_completes_with_the_model_reply() {
     let h = harness(vec![Reply::Text("the plan")]);
     let ctx = h.ctx.clone();
     register_plan(&h, move |agent| {
-        let live = ctx
-            .get::<Agents>("agents")
-            .unwrap()
-            .get(&agent.id())
-            .unwrap();
+        let live = ctx.get::<Agents>("agents").unwrap().get(&agent.id()).unwrap();
         live.followup(json!({"role": "user", "content": [{"type": "text", "text": "plan the task"}], "source": {"kind": "user"}, "id": "p1"}))?;
-        Ok(CommandResult::Success {
-            text: Some("mode enabled".into()),
-            source_event_seq: None,
-        })
+        Ok(CommandResult::Success { text: Some("mode enabled".into()), source_event_seq: None })
     });
     h.initialize().await;
-    h.call(
-        "session/query",
-        json!({"sessionId": "q", "contentBlocks": [{"type": "text", "text": "/plan task"}]}),
-    )
-    .await
-    .unwrap();
-    let done = h
-        .frame("completion", |f| f["method"] == "session.query.completed")
-        .await;
+    h.call("session/query", json!({"sessionId": "q", "contentBlocks": [{"type": "text", "text": "/plan task"}]}))
+        .await
+        .unwrap();
+    let done = h.frame("completion", |f| f["method"] == "session.query.completed").await;
     assert_eq!(done["params"]["finalResponse"], "the plan", "{done}");
     assert_eq!(done["params"]["finishReason"], "completed", "{done}");
     let frames = h.frames();
     let last = frames.len() - 1;
     assert_eq!(frames[last]["method"], "session.query.completed");
-    assert_eq!(
-        frames[last - 1]["method"],
-        "session.status",
-        "{:?}",
-        &frames[last - 1]
-    );
+    assert_eq!(frames[last - 1]["method"], "session.status", "{:?}", &frames[last - 1]);
     assert_eq!(frames[last - 1]["params"]["status"], "idle");
 }
 
@@ -1836,10 +1407,7 @@ async fn settle_answers_released_requests_and_abandons_blocked_ones() {
     }
     release.send(()).unwrap();
     bounded("settle", requests.settle()).await;
-    assert!(
-        answered.load(Ordering::SeqCst),
-        "a released request was abandoned"
-    );
+    assert!(answered.load(Ordering::SeqCst), "a released request was abandoned");
     assert!(!blocked_ran.load(Ordering::SeqCst));
 }
 
@@ -1863,15 +1431,9 @@ async fn names_the_last_process_event_when_the_runtime_unloads() {
         let agents = h.ctx.get::<Agents>("agents").unwrap();
         let main = agents.get("main").unwrap();
         agents.dispose_agent(&main).await.unwrap();
-        let error = h
-            .call("session/wait", json!({"sessionId": "main"}))
-            .await
-            .unwrap_err();
-        let prefix =
-            "session agent was disposed outside the server: main; the runtime is shutting down; ";
-        let context = error
-            .strip_prefix(prefix)
-            .unwrap_or_else(|| panic!("{error}"));
+        let error = h.call("session/wait", json!({"sessionId": "main"})).await.unwrap_err();
+        let prefix = "session agent was disposed outside the server: main; the runtime is shutting down; ";
+        let context = error.strip_prefix(prefix).unwrap_or_else(|| panic!("{error}"));
         if observed {
             let at = context
                 .strip_prefix("last process event before teardown: stdin closed at ")
@@ -1891,14 +1453,8 @@ async fn a_separate_write_after_initialize_sees_it_completed() {
     // prompt is dispatched (contrast the one-chunk case above).
     let h = harness(vec![Reply::Text("ok")]);
     let (lines, task) = h.serve();
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"cwd": h.cwd(), "provider": "mock", "model": "mock"}}),
-    );
-    send(
-        &lines,
-        json!({"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "main", "contentBlocks": [{"type": "text", "text": "hi"}]}}),
-    );
+    send(&lines, json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"cwd": h.cwd(), "provider": "mock", "model": "mock"}}));
+    send(&lines, json!({"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "main", "contentBlocks": [{"type": "text", "text": "hi"}]}}));
     let prompt = h.frame("prompt", |f| f["id"] == 2).await;
     assert!(prompt["result"]["messageId"].is_string(), "{prompt}");
     drop(lines);
@@ -1927,10 +1483,7 @@ async fn input_from_another_invocation_does_not_belong_to_a_running_command() {
                     let mut released = released.clone();
                     Box::pin(async move {
                         let _ = released.wait_for(|go| *go).await;
-                        Ok(CommandResult::Success {
-                            text: Some("command text".into()),
-                            source_event_seq: None,
-                        })
+                        Ok(CommandResult::Success { text: Some("command text".into()), source_event_seq: None })
                     })
                 }),
             },
@@ -1953,8 +1506,6 @@ async fn input_from_another_invocation_does_not_belong_to_a_running_command() {
     tokio::time::sleep(Duration::from_millis(20)).await;
     release.send_replace(true);
     query.await.unwrap().unwrap();
-    let done = h
-        .frame("completion", |f| f["method"] == "session.query.completed")
-        .await;
+    let done = h.frame("completion", |f| f["method"] == "session.query.completed").await;
     assert_eq!(done["params"]["finalResponse"], "command text", "{done}");
 }

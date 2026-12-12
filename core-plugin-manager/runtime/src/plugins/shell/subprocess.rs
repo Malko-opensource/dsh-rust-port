@@ -62,7 +62,9 @@ pub struct SpawnSpec {
 /// Exit facts of one closed process (`SubprocessOutcome`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Outcome {
-    pub exit_code: Option<i32>,
+    /// Node's `exitCode`; a Windows Job target's code is the unsigned
+    /// `GetExitCodeProcess` value (`decodeUint32`), so it can exceed `i32`.
+    pub exit_code: Option<i64>,
     pub signal: Option<String>,
 }
 
@@ -1213,9 +1215,13 @@ impl LocalSubprocess {
             .map(|ladder| {
                 let mut done = ladder.done.clone();
                 let exit = ladder.wait_exit();
+                let ladder = ladder.clone();
                 async move {
                     let _ = done.wait_for(Option::is_some).await;
                     exit.await;
+                    // Disposal itself drops the joined range (`.then(() => live.delete(handle))`),
+                    // not only the observer that may still be on its way there.
+                    ladder.try_release();
                 }
             })
             .collect();
@@ -1609,10 +1615,7 @@ impl Spawned {
             Spawned::Std(child) => child.wait().map(exit_outcome).map_err(|error| spawn_error(program, &error)),
             #[cfg(windows)]
             Spawned::Job(launched) => win_job::wait(&launched.process)
-                .map(|code| Outcome {
-                    exit_code: Some(code as i32),
-                    signal: None,
-                })
+                .map(job_exit_outcome)
                 .map_err(|(api, error)| win32_error(api, &error, None)),
         }
     }
@@ -1697,7 +1700,17 @@ fn exit_outcome(status: std::process::ExitStatus) -> Outcome {
         }
     }
     Outcome {
-        exit_code: status.code(),
+        exit_code: status.code().map(i64::from),
+        signal: None,
+    }
+}
+
+/// A Job target's direct exit (`decodeUint32`): the unsigned code as is, so
+/// `0xC0000005` stays `3221225477`.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn job_exit_outcome(code: u32) -> Outcome {
+    Outcome {
+        exit_code: Some(i64::from(code)),
         signal: None,
     }
 }
@@ -2199,6 +2212,13 @@ mod tests {
             );
             assert_eq!(found.as_deref(), case[5].as_str(), "{line}");
         }
+    }
+
+    #[test]
+    fn job_exit_codes_keep_their_unsigned_value() {
+        assert_eq!(job_exit_outcome(0xC000_0005).exit_code, Some(3_221_225_477));
+        assert_eq!(job_exit_outcome(u32::MAX).exit_code, Some(4_294_967_295));
+        assert_eq!(job_exit_outcome(1).exit_code, Some(1));
     }
 
     #[test]

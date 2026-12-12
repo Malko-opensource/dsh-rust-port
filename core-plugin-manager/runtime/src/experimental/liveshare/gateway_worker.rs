@@ -4,9 +4,15 @@
 //! The original is a Node child process driven by `process.on('message')`, `ws` socket events and
 //! `setTimeout`/`setInterval`. This port is the same state machine without I/O: the driver feeds it
 //! IPC commands ([`GatewayWorker::command`]), socket events (`on_open`, `on_message`, ...) and time
-//! ([`GatewayWorker::advance_to`]), and the worker acts through [`GatewayIo`]. Timers fire in the
-//! order Node's timers (and vitest's fake timers) fire them: by due time, then creation order, an
-//! interval keeping its place.
+//! ([`GatewayWorker::advance_to`]), and the worker acts through [`GatewayIo`].
+//!
+//! Timers follow Node's timer lists (`lib/internal/timers.js`), not a fake clock: timers of one
+//! duration share a list in insertion order; at a wake-up every due timer runs once, with the
+//! clock at the wake-up time; an interval is re-inserted from the time its callback started. So a
+//! loop that stalls past several heartbeat periods runs the heartbeat once and schedules the next
+//! one a full period after the wake-up, as Node does (vitest's `advanceTimersByTime` instead runs
+//! every missed tick). A driver calls `advance_to(now)` before delivering each event, so
+//! `Date.now()` reads are current.
 //!
 //! Strings from IPC and Relay frames are held JSON text (lone UTF-16 units kept, see
 //! `liveshare_protocol::js_string`). Log lines carry held text; a driver writes them with
@@ -80,10 +86,23 @@ pub enum Flow {
 /// registration URL, or a frame too deep to stringify. `String(error)`.
 pub type Uncaught = String;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct TimerKey {
-    due: u64,
+/// A timer handle (`Timeout` object identity).
+type TimerKey = u64;
+
+struct TimerEntry {
+    /// `_idleStart`: the loop time the timer was (re)inserted at.
+    start: u64,
+    /// `_idleTimeout`: the list it lives in.
+    duration: u64,
+    timer: Timer,
+}
+
+/// One `TimerList`: the timers of one duration, in insertion order.
+struct TimerList {
+    expiry: u64,
+    /// Tie-break of equal expiries (`timerListId`).
     id: u64,
+    queue: std::collections::VecDeque<TimerKey>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -138,7 +157,11 @@ pub struct GatewayWorker {
     states: HashMap<u64, ShareState>,
     connections: HashMap<ConnId, Connection>,
     pending: PendingRpc<ConnId>,
-    timers: BTreeMap<TimerKey, Timer>,
+    timers: HashMap<TimerKey, TimerEntry>,
+    lists: BTreeMap<u64, TimerList>,
+    next_list_id: u64,
+    /// The interval whose callback is running, and whether that callback cleared it.
+    running_interval: Option<(TimerKey, bool)>,
     next_id: u64,
     now: f64,
 }
@@ -177,15 +200,18 @@ impl GatewayWorker {
             states: HashMap::new(),
             connections: HashMap::new(),
             pending: PendingRpc::new(),
-            timers: BTreeMap::new(),
+            timers: HashMap::new(),
+            lists: BTreeMap::new(),
+            next_list_id: 1,
+            running_interval: None,
             next_id: 1,
             now,
         }
     }
 
-    /// The time the next timer is due, if any.
+    /// The loop time of the next wake-up a timer needs, if any (the earliest list expiry).
     pub fn next_due(&self) -> Option<u64> {
-        self.timers.keys().next().map(|k| k.due)
+        self.lists.values().map(|l| l.expiry).min()
     }
 
     /// Number of live shares.
@@ -206,69 +232,132 @@ impl GatewayWorker {
     }
 
     fn set_timer(&mut self, delay_ms: f64, timer: Timer) -> TimerKey {
-        // `setTimeout` coerces the delay to an integer of at least 1 ms.
-        let delay = if delay_ms.is_finite() && delay_ms >= 1.0 {
+        // `setTimeout` coerces a delay outside 1..=TIMEOUT_MAX to 1 ms.
+        let duration = if delay_ms.is_finite() && delay_ms >= 1.0 {
             delay_ms.trunc() as u64
         } else {
             1
         };
-        let key = TimerKey {
-            due: self.now as u64 + delay,
-            id: self.fresh_id(),
-        };
-        self.timers.insert(key, timer);
+        let key = self.fresh_id();
+        self.insert_timer(key, self.now as u64, duration, timer);
         key
     }
 
+    /// `insert(item, msecs, start)`: append to the duration's list, creating it if needed.
+    fn insert_timer(&mut self, key: TimerKey, start: u64, duration: u64, timer: Timer) {
+        self.timers.insert(
+            key,
+            TimerEntry {
+                start,
+                duration,
+                timer,
+            },
+        );
+        if !self.lists.contains_key(&duration) {
+            let id = self.next_list_id;
+            self.next_list_id += 1;
+            self.lists.insert(
+                duration,
+                TimerList {
+                    expiry: start + duration,
+                    id,
+                    queue: Default::default(),
+                },
+            );
+        }
+        self.lists
+            .get_mut(&duration)
+            .expect("inserted above")
+            .queue
+            .push_back(key);
+    }
+
+    /// `clearTimeout`/`clearInterval` (`unenroll`): an emptied list is deleted.
     fn clear_timer(&mut self, key: Option<TimerKey>) {
-        if let Some(key) = key {
-            self.timers.remove(&key);
+        let Some(key) = key else {
+            return;
+        };
+        if let Some((running, cleared)) = &mut self.running_interval {
+            if *running == key {
+                *cleared = true;
+            }
+        }
+        let Some(entry) = self.timers.remove(&key) else {
+            return;
+        };
+        if let Some(list) = self.lists.get_mut(&entry.duration) {
+            list.queue.retain(|k| *k != key);
+            if list.queue.is_empty() {
+                self.lists.remove(&entry.duration);
+            }
         }
     }
 
-    /// Run every timer due at or before `now`, in Node's order, then set the clock to `now`
-    /// (`vi.advanceTimersByTime`, or a driver's timer wake-up).
+    /// The event loop woke at `now` (ms): run every due timer once, as `processTimers(now)` does,
+    /// with `Date.now()` reading `now`. In tests this stands for `vi.advanceTimersByTime` steps
+    /// that land on or past each timer.
     pub fn advance_to(&mut self, io: &mut dyn GatewayIo, now: u64) -> Result<Flow, Uncaught> {
+        self.now = self.now.max(now as f64);
+        let now = self.now as u64;
         loop {
-            let Some((&key, &timer)) = self.timers.iter().next() else {
+            // `timerListQueue.peek()`: the list with the earliest expiry, then the oldest list id.
+            let Some(duration) = self
+                .lists
+                .iter()
+                .min_by_key(|(_, l)| (l.expiry, l.id))
+                .filter(|(_, l)| l.expiry <= now)
+                .map(|(d, _)| *d)
+            else {
                 break;
             };
-            if key.due > now {
-                break;
-            }
-            self.timers.remove(&key);
-            self.now = key.due as f64;
-            match timer {
-                Timer::Deadline(state) => {
-                    if let Some(s) = self.states.get_mut(&state) {
-                        s.deadline = None;
-                    }
-                    self.stop_reconnect(io, state, "automatic reconnect deadline reached")?;
+            // `listOnTimeout(list, now)`.
+            loop {
+                let Some(&key) = self.lists.get(&duration).and_then(|l| l.queue.front()) else {
+                    self.lists.remove(&duration);
+                    break;
+                };
+                let start = self.timers[&key].start;
+                if now - start < duration {
+                    let id = self.next_list_id;
+                    self.next_list_id += 1;
+                    let list = self.lists.get_mut(&duration).expect("peeked");
+                    list.expiry = (start + duration).max(now + 1);
+                    list.id = id;
+                    break;
                 }
-                Timer::Retry(state) => {
-                    if let Some(s) = self.states.get_mut(&state) {
-                        s.retry_timer = None;
-                    }
-                    self.connect_share(io, state)?;
+                let list = self.lists.get_mut(&duration).expect("peeked");
+                list.queue.pop_front();
+                if list.queue.is_empty() {
+                    self.lists.remove(&duration);
                 }
-                Timer::Heartbeat(conn) => {
-                    // An interval keeps its id and moves on before its callback runs.
-                    let next = TimerKey {
-                        due: key.due + HEARTBEAT_INTERVAL_MS,
-                        id: key.id,
-                    };
-                    self.timers.insert(next, timer);
-                    let state = self.connections.get(&conn).map(|c| c.state);
-                    if let Some(s) = state.and_then(|s| self.states.get_mut(&s)) {
-                        if s.heartbeat == Some(key) {
-                            s.heartbeat = Some(next);
+                let entry = self.timers.remove(&key).expect("listed");
+                match entry.timer {
+                    Timer::Deadline(state) => {
+                        if let Some(s) = self.states.get_mut(&state) {
+                            s.deadline = None;
+                        }
+                        self.stop_reconnect(io, state, "automatic reconnect deadline reached")?;
+                    }
+                    Timer::Retry(state) => {
+                        if let Some(s) = self.states.get_mut(&state) {
+                            s.retry_timer = None;
+                        }
+                        self.connect_share(io, state)?;
+                    }
+                    Timer::Heartbeat(conn) => {
+                        // The interval is re-inserted after its callback, from the time the
+                        // callback started, unless the callback cleared it.
+                        self.running_interval = Some((key, false));
+                        let outcome = self.heartbeat(io, conn);
+                        let cleared = matches!(self.running_interval.take(), Some((_, true)));
+                        outcome?;
+                        if !cleared {
+                            self.insert_timer(key, now, duration, entry.timer);
                         }
                     }
-                    self.heartbeat(io, conn)?;
                 }
             }
         }
-        self.now = self.now.max(now as f64);
         Ok(Flow::Continue)
     }
 
@@ -619,7 +708,7 @@ impl GatewayWorker {
         let text = raw_text(&[data]);
         if let Some(frame) = parse_relay_frame(&text) {
             if let Some(state) = self.is_current(conn) {
-                self.handle_gateway_frame(io, state, conn, frame);
+                self.handle_gateway_frame(io, state, conn, frame)?;
             }
             return Ok(());
         }
@@ -650,7 +739,7 @@ impl GatewayWorker {
         state: u64,
         conn: ConnId,
         frame: JsJson,
-    ) {
+    ) -> Result<(), Uncaught> {
         let (share_id, token) = {
             let s = &self.states[&state];
             (s.share_id(), s.registration_token.clone())
@@ -661,7 +750,7 @@ impl GatewayWorker {
                 let version = frame.get("version").and_then(js_number).unwrap_or(0.0);
                 let s = self.states.get_mut(&state).expect("current");
                 if s.access_version.is_some_and(|v| v >= version) {
-                    return;
+                    return Ok(());
                 }
                 let mut spec = s.spec.clone().into_held();
                 if let Some(record) = spec.as_object_mut() {
@@ -694,10 +783,8 @@ impl GatewayWorker {
                 if let Some(previous) = self.pending.cancel(&conn, id) {
                     self.notify_cancellation(io, &previous);
                 }
-                let request = self
-                    .pending
-                    .add(&share_id, id, conn, self.now)
-                    .expect("the id was cancelled above");
+                // The id was cancelled above; the original's throw would leave the listener.
+                let request = self.pending.add(&share_id, id, conn, self.now)?;
                 let body = frame.get("body").map(deep_clone).unwrap_or(Value::Null);
                 let body = JsJson::from_held(body);
                 let (op, stream_id) = viewer_request_fields(&body);
@@ -725,6 +812,7 @@ impl GatewayWorker {
             }
             _ => {}
         }
+        Ok(())
     }
 
     /// The socket closed (`close`), with the reason bytes the peer sent.

@@ -30,6 +30,7 @@ impl Skills {
     /// Serve `skill` while `ctx`'s fiber is active; the latest registration
     /// of a name wins.
     pub fn register(self: &Arc<Self>, ctx: &Context, skill: Skill) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         let id = {
             let mut next = self.next.lock().unwrap();
             *next += 1;

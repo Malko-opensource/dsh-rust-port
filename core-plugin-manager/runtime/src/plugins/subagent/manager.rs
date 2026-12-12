@@ -1436,11 +1436,9 @@ impl SubagentManager {
             let release: SlotRelease =
                 if maintenance { Arc::new(|| {}) } else { manager.root_pool(&inputs.root).reserve((manager.max_active)())? };
             // Until an activation owns the slot, any exit returns it,
-            // including a dropped startup future.
-            let mut held = SlotHold(Some(release.clone()));
-            let activation = manager.materialize_tracked(inputs, release).await?;
-            held.0 = None;
-            Ok(activation)
+            // including a dropped startup future; the activation takes it
+            // over when it is built (materialize_tracked).
+            manager.materialize_tracked(inputs, SlotHold(Some(release))).await
         })
     }
 
@@ -1570,7 +1568,7 @@ impl SubagentManager {
         pool
     }
 
-    async fn materialize_tracked(&self, inputs: MaterializeInputs, release: SlotRelease) -> Result<Arc<Activation>, Failure> {
+    async fn materialize_tracked(&self, inputs: MaterializeInputs, mut held: SlotHold) -> Result<Arc<Activation>, Failure> {
         throw_if_aborted(&inputs.signal)?;
         let maintenance;
         let kind = match inputs.kind {
@@ -1690,6 +1688,9 @@ impl SubagentManager {
             ActivationKind::Local { handle, .. } => handle.agent.id(),
             ActivationKind::External { run, .. } => run.id.clone(),
         };
+        // Ownership of the slot moves to the activation here: from now on only
+        // its disposal (duplicate, rollback or close) returns the slot.
+        let release = held.0.take().expect("the slot is held until the activation exists");
         let activation = Arc::new(Activation {
             release_slot: release,
             child_id: child_id.clone(),
@@ -1715,14 +1716,20 @@ impl SubagentManager {
         };
         if duplicate {
             // Another startup published this id first: dispose this one only.
-            let _ = match &activation.kind {
-                ActivationKind::Local { handle, .. } => (handle.dispose)().await,
-                ActivationKind::External { run, .. } => (run.dispose)().await,
-            };
-            (activation.release_slot)();
+            // The disposal runs to completion even if this startup is dropped,
+            // and the slot is returned only after it.
             let error: Failure =
                 SubagentError::new(format!("subagent \"{child_id}\" already exists"), SubagentErrorCode::DuplicateChild).into();
-            activation.result.settle(Err(error.clone()));
+            let (target, failure) = (activation.clone(), error.clone());
+            let disposal = tokio::spawn(async move {
+                let _ = match &target.kind {
+                    ActivationKind::Local { handle, .. } => (handle.dispose)().await,
+                    ActivationKind::External { run, .. } => (run.dispose)().await,
+                };
+                (target.release_slot)();
+                target.result.settle(Err(failure));
+            });
+            let _ = disposal.await;
             return Err(error);
         }
         let published: Result<(), Failure> = (|| {

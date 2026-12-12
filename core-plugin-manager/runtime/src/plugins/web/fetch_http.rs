@@ -7,14 +7,12 @@
 //!   [`Cause`] chain, which is how a `reqwest` error (and its `source()`
 //!   chain) is described; `provider.ts` → [`HttpFetchProvider`]; `index.ts`
 //!   → [`HttpFetchPlugin`].
+//! - `TextDecoder` → `encoding_rs` (the WHATWG Encoding Standard decoders,
+//!   every label the original accepts).
 //! - undici `fetch` → `reqwest` with automatic redirects off. The request
 //!   future runs on the runtime thread (tokio I/O); only name resolution uses
 //!   the resolver's own blocking pool, as libuv does (thread policy).
 //! - Known differences:
-//!   - Charsets: UTF-8, UTF-16LE/BE and windows-1252 (with every WHATWG
-//!     label of those, `latin1`/`ascii`/`iso-8859-1` included) decode; any
-//!     other declared charset is rejected as unsupported, where the original
-//!     decodes it (no `encoding_rs` in this build).
 //!   - Transport-failure details name the Rust error text, not undici's;
 //!     the codes and the classification rules are the original's.
 //!   - Proxies: `reqwest`'s environment/system proxy stands in for the
@@ -113,40 +111,17 @@ pub fn parse_charset(content_type: Option<&str>) -> Option<String> {
     Some(js_trim(captures.get(1)?.as_str()).to_lowercase())
 }
 
-/// The decoders this build has (`TextDecoder` encodings).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Encoding {
-    Utf8,
-    Utf16Le,
-    Utf16Be,
-    Windows1252,
-}
-
-/// WHATWG Encoding label lookup, restricted to the encodings above.
-fn encoding_for_label(label: &str) -> Option<Encoding> {
-    // TextDecoder strips ASCII whitespace and compares case-insensitively.
-    let label = label
-        .trim_matches(|c: char| matches!(c, '\t' | '\n' | '\x0c' | '\r' | ' '))
-        .to_ascii_lowercase();
-    Some(match label.as_str() {
-        "unicode-1-1-utf-8" | "unicode11utf8" | "unicode20utf8" | "utf-8" | "utf8" | "x-unicode20utf8" => {
-            Encoding::Utf8
-        }
-        "csunicode" | "iso-10646-ucs-2" | "ucs-2" | "unicode" | "unicodefeff" | "utf-16" | "utf-16le" => {
-            Encoding::Utf16Le
-        }
-        "unicodefffe" | "utf-16be" => Encoding::Utf16Be,
-        "ansi_x3.4-1968" | "ascii" | "cp1252" | "cp819" | "csisolatin1" | "ibm819" | "iso-8859-1"
-        | "iso-ir-100" | "iso8859-1" | "iso88591" | "iso_8859-1" | "iso_8859-1:1987" | "l1"
-        | "latin1" | "us-ascii" | "windows-1252" | "x-cp1252" => Encoding::Windows1252,
-        _ => return None,
-    })
+/// `new TextDecoder(label)`: the WHATWG encoding of a label (ASCII
+/// whitespace trimmed, case-insensitive); the replacement encoding is
+/// refused as `TextDecoder` refuses it.
+fn encoding_for_label(label: &str) -> Option<&'static encoding_rs::Encoding> {
+    encoding_rs::Encoding::for_label_no_replacement(label.as_bytes())
 }
 
 /// A `TextDecoder`: the encoding and whether it is `fatal`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Decoder {
-    pub encoding: Encoding,
+    pub encoding: &'static encoding_rs::Encoding,
     pub fatal: bool,
 }
 
@@ -161,12 +136,13 @@ pub fn decoder_for_charset(charset: Option<&str>) -> Result<Decoder, WebError> {
             fatal: false,
         });
     }
+    // `declared.split(/[\s,]+/).some(isUtf8Label)`.
     let names_utf8 = declared
         .split(|c: char| c == ',' || (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
-        .any(|label| encoding_for_label(label) == Some(Encoding::Utf8));
+        .any(|label| encoding_for_label(label) == Some(encoding_rs::UTF_8));
     if names_utf8 {
         return Ok(Decoder {
-            encoding: Encoding::Utf8,
+            encoding: encoding_rs::UTF_8,
             fatal: true,
         });
     }
@@ -177,62 +153,27 @@ pub fn decoder_for_charset(charset: Option<&str>) -> Result<Decoder, WebError> {
 }
 
 impl Decoder {
-    /// `decoder.decode(bytes, { stream })`: replacement decoding, or an
-    /// error for a fatal decoder; `stream` holds back an incomplete
-    /// trailing sequence instead of failing on it. A leading BOM of the
-    /// encoding is dropped (`ignoreBOM: false`).
+    /// `decoder.decode(bytes, { stream })` of a fresh decoder (`ignoreBOM:
+    /// false`): replacement decoding, or an error for a fatal decoder;
+    /// `stream` holds back an incomplete trailing sequence.
     pub fn decode(&self, bytes: &[u8], stream: bool) -> Result<String, ()> {
-        match self.encoding {
-            Encoding::Utf8 => {
-                let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
-                if !self.fatal {
-                    return Ok(String::from_utf8_lossy(bytes).into_owned());
-                }
-                match std::str::from_utf8(bytes) {
-                    Ok(text) => Ok(text.to_owned()),
-                    Err(error) if stream && error.error_len().is_none() => {
-                        Ok(std::str::from_utf8(&bytes[..error.valid_up_to()]).unwrap().to_owned())
-                    }
-                    Err(_) => Err(()),
-                }
+        let mut decoder = self.encoding.new_decoder_with_bom_removal();
+        if self.fatal {
+            let capacity = decoder
+                .max_utf8_buffer_length_without_replacement(bytes.len())
+                .ok_or(())?;
+            let mut out = String::with_capacity(capacity);
+            let (result, _) = decoder.decode_to_string_without_replacement(bytes, &mut out, !stream);
+            match result {
+                encoding_rs::DecoderResult::InputEmpty => Ok(out),
+                _ => Err(()),
             }
-            Encoding::Utf16Le | Encoding::Utf16Be => {
-                let little = self.encoding == Encoding::Utf16Le;
-                let mut units: Vec<u16> = bytes
-                    .chunks(2)
-                    .filter(|pair| pair.len() == 2)
-                    .map(|pair| {
-                        if little {
-                            u16::from_le_bytes([pair[0], pair[1]])
-                        } else {
-                            u16::from_be_bytes([pair[0], pair[1]])
-                        }
-                    })
-                    .collect();
-                if units.first() == Some(&0xFEFF) {
-                    units.remove(0);
-                }
-                let mut text = String::from_utf16_lossy(&units);
-                if bytes.len() % 2 == 1 {
-                    text.push('\u{FFFD}');
-                }
-                Ok(text)
-            }
-            Encoding::Windows1252 => Ok(bytes.iter().map(|&byte| windows_1252(byte)).collect()),
+        } else {
+            let capacity = decoder.max_utf8_buffer_length(bytes.len()).ok_or(())?;
+            let mut out = String::with_capacity(capacity);
+            let _ = decoder.decode_to_string(bytes, &mut out, !stream);
+            Ok(out)
         }
-    }
-}
-
-/// The WHATWG windows-1252 index.
-fn windows_1252(byte: u8) -> char {
-    const HIGH: [u16; 32] = [
-        0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
-        0x2039, 0x0152, 0x008D, 0x017D, 0x008F, 0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
-        0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
-    ];
-    match byte {
-        0x80..=0x9F => char::from_u32(HIGH[(byte - 0x80) as usize] as u32).unwrap(),
-        _ => byte as char,
     }
 }
 

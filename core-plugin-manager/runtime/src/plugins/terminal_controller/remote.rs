@@ -108,6 +108,10 @@ fn number(value: Option<&Value>) -> Option<f64> {
 /// `TerminalCreateRequest` (`{id, shellPath?, cols, rows}`).
 pub fn create_request(value: &Value) -> Option<TerminalCreateRequest> {
     let object = value.as_object()?;
+    // `z.strictObject`: unknown keys fail boundary validation.
+    if object.keys().any(|key| !matches!(key.as_str(), "id" | "shellPath" | "cols" | "rows")) {
+        return None;
+    }
     let shell_path = match object.get("shellPath") {
         None => None,
         Some(Value::String(path)) => Some(path.clone()),

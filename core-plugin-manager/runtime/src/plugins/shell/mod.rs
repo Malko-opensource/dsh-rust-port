@@ -8,7 +8,7 @@ pub mod jobs;
 #[cfg(all(test, unix))]
 mod mounted_tests;
 pub mod pwsh_local;
-// pub mod sandbox_exec; (paused: shell2 blockers first)
+pub mod sandbox_exec;
 pub mod shell;
 pub mod shell_env;
 pub mod signal;
@@ -25,6 +25,7 @@ pub fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
     subprocess::plugin(name)
         .or_else(|| bash_local::plugin(name))
         .or_else(|| pwsh_local::plugin(name))
+        .or_else(|| sandbox_exec::plugin(name))
         .or_else(|| shell_env::plugin(name))
         .or_else(|| jobs::plugin(name))
         .or_else(|| tool_bash::plugin(name))

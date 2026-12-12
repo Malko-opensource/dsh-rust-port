@@ -10,6 +10,7 @@ use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::system_prompt::{
     AssembleContext, PromptContext, SystemPrompt, Text,
 };
+use crate::plugin_host::registries::tools::{ToolApproval, ToolExecution, Tools};
 use crate::plugin_host::registries::{aborted, AgentRef, Signal};
 use crate::plugin_host::{BoxFuture, Context, Event, ServiceBridge};
 use crate::plugins::core::context_order;
@@ -437,6 +438,65 @@ impl Plugin for PolicyContext {
     }
 }
 
+/// `tools/pre-execute` Ask routed through this service (`serviceAsk` of
+/// dsh-tools, which reads `ctx.get('approval')`): the host's tools registry
+/// holds this adapter while both services are live.
+pub(super) struct ToolApprovalAdapter(pub(super) Weak<ApprovalService>);
+
+impl ToolApproval for ToolApprovalAdapter {
+    fn request(
+        &self,
+        exec: &ToolExecution,
+        reason: Option<String>,
+        display_reason: Option<Vec<(String, String)>>,
+    ) -> BoxFuture<'static, Result<&'static str, String>> {
+        let service = self.0.upgrade();
+        let request = exec.agent.clone().map(|agent| ApprovalRequest {
+            agent,
+            tool_name: exec.name.clone(),
+            call_id: Some(exec.call_id.clone()),
+            reason,
+            display_reason,
+            signal: Some(exec.signal.clone()),
+        });
+        Box::pin(async move {
+            // The host denies an agentless Ask before asking (the original's
+            // text); answering one here would have nothing to audit to. A
+            // service that went away answers unavailable. A throwing
+            // `approval.request` (outside a turn) rejects, failing the call
+            // as the original's awaited throw does.
+            let (Some(service), Some(request)) = (service, request) else {
+                return Ok(ApprovalOutcome::Unavailable.as_str());
+            };
+            service.request(request).await.map(ApprovalOutcome::as_str)
+        })
+    }
+}
+
+/// Installs [`ToolApprovalAdapter`] on the `tools` registry while `tools` is
+/// present; unloading clears it, so Ask denies as unavailable again.
+struct ToolsApproval(Weak<ApprovalService>);
+
+impl Plugin for ToolsApproval {
+    fn name(&self) -> &str {
+        "@deepseek-ai/dsh-user-approval#tools"
+    }
+    fn inject(&self) -> Inject {
+        Inject::required(&["tools"])
+    }
+    fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
+        let tools = ctx.get::<Tools>("tools").ok_or("the tools service is unavailable")?;
+        tools.set_approval(Some(Arc::new(ToolApprovalAdapter(self.0.clone()))));
+        let held = Arc::downgrade(&tools);
+        ctx.effect(move || {
+            if let Some(tools) = held.upgrade() {
+                tools.set_approval(None);
+            }
+        })?;
+        Ok(())
+    }
+}
+
 struct ApprovalPlugin;
 
 impl Plugin for ApprovalPlugin {
@@ -462,6 +522,11 @@ impl Plugin for ApprovalPlugin {
         )?;
         ctx.plugin(
             Arc::new(PolicyContext(Arc::downgrade(&service))),
+            Value::Null,
+            Default::default(),
+        )?;
+        ctx.plugin(
+            Arc::new(ToolsApproval(Arc::downgrade(&service))),
             Value::Null,
             Default::default(),
         )?;

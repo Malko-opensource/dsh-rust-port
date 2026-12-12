@@ -274,6 +274,38 @@ impl Fiber {
         loop {
             let next = self.effects.lock().unwrap().pop();
             let Some((_, dispose)) = next else { break };
+            if let Disposer::Async(first) = dispose {
+                // Ask 34: older effects (listeners, hooks) stay in place
+                // until this asynchronous disposer settles, as cordis
+                // awaits each disposer before the next.
+                let rest: Vec<Disposer> = {
+                    let mut effects = self.effects.lock().unwrap();
+                    effects
+                        .drain(..)
+                        .rev()
+                        .map(|(_, dispose)| dispose)
+                        .collect()
+                };
+                let label = self.label();
+                let chain = async move {
+                    settle_async(&label, first).await;
+                    for dispose in rest {
+                        match dispose {
+                            Disposer::Sync(dispose) => {
+                                if let Err(panic) = catch_unwind(AssertUnwindSafe(dispose)) {
+                                    eprintln!(
+                                        "dsh: [{label}] effect disposer panicked: {}",
+                                        panic_text(&*panic)
+                                    );
+                                }
+                            }
+                            Disposer::Async(dispose) => settle_async(&label, dispose).await,
+                        }
+                    }
+                };
+                root.spawn_cleanup(self.ancestry(), Box::pin(chain));
+                break;
+            }
             run_disposer(root, self, dispose);
         }
         self.bound.lock().unwrap().clear();
@@ -282,18 +314,20 @@ impl Fiber {
     /// Unload this fiber now and remove it (ending a scope early, such as
     /// one agent's); its asynchronous disposers join at [`Root::settle`].
     pub fn stop(self: &Arc<Self>, ctx: &Context) {
+        crate::debug_assert_host_thread!();
         self.dispose(&ctx.root);
     }
 
     /// [`Fiber::stop`], then wait for the asynchronous disposers of this
     /// fiber and its descendants (awaited scope cleanup).
     pub async fn stop_and_settle(self: &Arc<Self>, ctx: &Context) {
+        crate::debug_assert_host_thread!();
         self.dispose(&ctx.root);
         ctx.root.settle_scope(self.id).await;
     }
 
     /// Ids of this fiber and its ancestors, nearest first.
-    pub(super) fn ancestry(&self) -> Vec<u64> {
+    pub fn ancestry(&self) -> Vec<u64> {
         let mut ids = vec![self.id];
         let mut parent = self.parent.as_ref().and_then(Weak::upgrade);
         while let Some(fiber) = parent {
@@ -319,7 +353,24 @@ impl Fiber {
 }
 
 /// Run one disposer of `owner` with panics contained.
+/// Run one asynchronous disposer to its end, a panic reported, not raised.
+async fn settle_async(label: &str, dispose: Box<dyn FnOnce() -> BoxFuture<'static, ()> + Send>) {
+    let started = catch_unwind(AssertUnwindSafe(dispose));
+    match started {
+        Ok(future) => {
+            if let Err(error) = crate::plugin_host::Invocation::spawn(future).await {
+                eprintln!("dsh: [{label}] asynchronous disposer failed: {error}");
+            }
+        }
+        Err(panic) => eprintln!(
+            "dsh: [{label}] effect disposer panicked: {}",
+            panic_text(&*panic)
+        ),
+    }
+}
+
 pub(super) fn run_disposer(root: &Arc<Root>, owner: &Fiber, dispose: Disposer) {
+    crate::debug_assert_host_thread!();
     let outcome = catch_unwind(AssertUnwindSafe(|| match dispose {
         Disposer::Sync(dispose) => dispose(),
         Disposer::Async(dispose) => root.spawn_cleanup(owner.ancestry(), dispose()),

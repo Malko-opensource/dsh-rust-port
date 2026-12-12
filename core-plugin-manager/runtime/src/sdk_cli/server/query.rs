@@ -3,12 +3,10 @@
 //! query-activity.ts).
 //!
 //! Design note (original 841f76d → Rust):
-//! - `AsyncLocalStorage` ownership of one native invocation → the
-//!   [`INVOCATION`] task-local around `commands.execute`: events delivered
-//!   inside the command's own task belong to it. Interim (spine ask 30):
-//!   events are delivered by whichever task pumps the session, and work the
-//!   command spawns loses the task-local, so ownership is approximate until
-//!   the host carries the invocation through spawns and event delivery.
+//! - `AsyncLocalStorage` ownership of one native invocation → the host's
+//!   [`Invocation`]: `commands.execute` runs under the activity's fresh
+//!   invocation, spawned work keeps it, and Session observers run under the
+//!   appender's, so an event belongs to the command that produced it.
 //! - The goal service's `goal/activation-changed` listener and
 //!   `goalUnavailable` need the goal service, which this build does not
 //!   compose; goal outcomes still come from durable `goal/change` events.
@@ -16,16 +14,10 @@ use super::{SdkServer, Transport};
 use crate::plugin_host::registries::agents::{AgentDisposed, AgentError, AgentStatus, SessionEvent};
 use crate::plugin_host::registries::commands::{CommandExecution, CommandResult};
 use crate::plugin_host::registries::{AgentHandle, AgentRef, AgentStatusKind};
-use crate::plugin_host::Effect;
+use crate::plugin_host::{Effect, Invocation};
 use crate::plugins::agent_loop::Agent;
 use serde_json::{json, Map, Value};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
-
-tokio::task_local! {
-    /// The query activity whose native invocation the current task runs.
-    pub(crate) static INVOCATION: u64;
-}
 
 /// JavaScript `String.prototype.trim`.
 pub(crate) fn js_trim(text: &str) -> &str {
@@ -192,14 +184,12 @@ struct State {
 /// One command's SDK completion observer (`QueryActivity`).
 pub(crate) struct QueryActivity {
     me: Weak<QueryActivity>,
-    token: u64,
+    invocation: Invocation,
     agent: Arc<Agent>,
     transport: Transport,
     registry: Weak<Mutex<Vec<Arc<QueryActivity>>>>,
     state: Mutex<State>,
 }
-
-static TOKENS: AtomicU64 = AtomicU64::new(1);
 
 fn same(handle: &AgentRef, agent: &Arc<Agent>) -> bool {
     Arc::as_ptr(handle) as *const u8 == Arc::as_ptr(agent) as *const u8
@@ -221,7 +211,7 @@ impl QueryActivity {
     pub(crate) fn observe(server: &SdkServer, agent: &Arc<Agent>) -> Result<Arc<Self>, String> {
         let activity = Arc::new_cyclic(|me| QueryActivity {
             me: me.clone(),
-            token: TOKENS.fetch_add(1, Ordering::Relaxed),
+            invocation: Invocation::fresh(),
             agent: agent.clone(),
             transport: server.transport.clone(),
             registry: Arc::downgrade(&server.activities),
@@ -265,16 +255,15 @@ impl QueryActivity {
         Ok(activity)
     }
 
-    pub(crate) fn token(&self) -> u64 {
-        self.token
+    /// The invocation the activity's command runs under.
+    pub(crate) fn invocation(&self) -> Invocation {
+        self.invocation
     }
 
     fn session_event(&self, event: &Value) {
         {
             let mut state = self.state.lock().unwrap();
-            // Interim (spine ask 30): task-local ownership; see the module note.
-            let own = state.result.is_none()
-                && INVOCATION.try_with(|token| *token == self.token).unwrap_or(false);
+            let own = state.result.is_none() && Invocation::current() == Some(self.invocation);
             let data = &event["data"];
             match event["type"].as_str().unwrap_or_default() {
                 "command/run" if own => {

@@ -34,3 +34,4 @@ done
 --- S6 slice (m29..m39)
 m29 CAUGHT plugins::mcp::tests::changed_servers_reconcile_only_what_changed
 m30 CAUGHT plugins::mcp::tests::changed_servers_reconcile_only_what_changed
+m31 BUILD-FAILED

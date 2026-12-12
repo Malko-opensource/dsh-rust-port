@@ -258,6 +258,7 @@ impl PermissionPresetService {
 
     /// The preset matching the effective knobs, or `custom` (`current`).
     pub fn current(&self, session: &AgentRef) -> Result<String, String> {
+        crate::debug_assert_host_thread!();
         Ok(self.derive(&self.state(session)?))
     }
 
@@ -290,6 +291,7 @@ impl PermissionPresetService {
     /// Record a changed preset, then update each changed knob through its
     /// own setter (`set`); the approval knob is written directly.
     pub fn set(&self, session: &AgentRef, name: &str) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         let target = session.clone();
         self.apply(session, name, &move |policy| {
             set_approval_policy(&target, policy).map(drop)
@@ -300,6 +302,7 @@ impl PermissionPresetService {
     /// through `approval.setPolicy`, which queues the model-visible notice
     /// (the `/permission` command's path).
     pub fn set_with_notice(&self, agent: &AgentRef, name: &str) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         let approval = self
             .ctx
             .get::<ApprovalService>("approval")
@@ -347,6 +350,7 @@ impl PermissionPresetService {
     /// Switch one live Session by id (the `set` Remote). Unknown presets and
     /// Sessions this process does not hold live are refused without writing.
     pub fn set_preset(&self, session_id: &str, preset: &str) -> Result<Value, RemoteError> {
+        crate::debug_assert_host_thread!();
         let session = session_log::live_session(&self.ctx, session_id)
             .ok_or_else(|| bad_request(format!("permission: no live session \"{session_id}\"")))?;
         // `switchPreset`: the write, then the reported value, synchronously
@@ -359,6 +363,7 @@ impl PermissionPresetService {
     /// Publish the fixed current-session Auto preset for the caller's effect
     /// lifetime (`registerAuto`).
     pub fn register_auto(self: &Arc<Self>, caller: &Context, admit: AutoAdmit) -> Result<Effect, String> {
+        crate::debug_assert_host_thread!();
         let key = {
             let mut slot = self.auto_admit.lock().unwrap();
             if slot.is_some() {
@@ -371,6 +376,7 @@ impl PermissionPresetService {
         };
         let this = Arc::downgrade(self);
         let effect = caller.effect(move || {
+            crate::debug_assert_host_thread!();
             if let Some(this) = this.upgrade() {
                 let removed = {
                     let mut slot = this.auto_admit.lock().unwrap();
@@ -440,6 +446,7 @@ impl PermissionPresetService {
     /// Fill every missing permission fact during agent creation
     /// (`pinInitialPermission`).
     pub fn pin_initial_permission(&self, session: &AgentRef) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         let state = self.state(session)?;
         if state.preset.as_deref() == Some(AUTO_PRESET) {
             let admit = self.auto().ok_or(

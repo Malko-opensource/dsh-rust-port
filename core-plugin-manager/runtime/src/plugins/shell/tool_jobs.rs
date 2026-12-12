@@ -4,6 +4,7 @@
 use super::jobs::JobsService;
 use super::tool_support::{
     parameters_schema, parse_arguments, text_outcome, validate_args, Param, ParamType, ToolError,
+    TOOL_ABORTED,
 };
 use crate::leaf_modules::output_retention::{
     encode_utf8, Chunk as RetainChunk, TextRetainer, TextRetentionStrategy,
@@ -13,7 +14,7 @@ use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::agents::{AgentInboxClaimed, AgentInboxInserted, SessionEvent};
 use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
 use crate::plugin_host::registries::tools::{
-    ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, Tools,
+    ToolDefinition, ToolExecution, ToolHandler, ToolInvocation, ToolOutcome, Tools, ToolsPreExecute,
 };
 use crate::plugin_host::registries::AgentRef;
 use crate::plugin_host::{BoxFuture, Context};
@@ -364,6 +365,9 @@ struct State {
     /// settlement reached delivery: that read was their delivery (in the
     /// original the settlement is delivered in the same turn as it lands).
     read_settled: HashSet<String>,
+    /// The producer limit seen at `tools/pre-execute`, per execution (agent
+    /// id, call id): `outputLimits`, read again by `finalizeContent`.
+    output_limits: HashMap<(String, String), u64>,
     /// Turns opened by completion wakes, per exact agent instance (`WeakMap<Agent, number>`).
     spent_wakes: Vec<(Weak<Agent>, f64)>,
 }
@@ -770,11 +774,14 @@ impl JobTool {
                 released_by = Some("user steered");
             }
             if let Err(error) = waited {
+                // A caller-aborted call fails as the pipeline stamps it: an
+                // `AbortError` with code `ABORTED`, keeping the thrown message.
+                if *call.signal.borrow() {
+                    let message = if *input_signal.borrow() { "wait aborted".to_owned() } else { error.message };
+                    return Err(ToolError::harness("AbortError", TOOL_ABORTED, message));
+                }
                 if !*input_signal.borrow() {
                     return Err(error);
-                }
-                if *call.signal.borrow() {
-                    return Err(ToolError::plain("wait aborted"));
                 }
             }
         }
@@ -933,36 +940,40 @@ impl ToolHandler for JobTool {
             shared: self.shared.clone(),
             tool: self.tool,
         };
-        Box::pin(async move {
-            let args = parse_arguments(&call.arguments);
-            let owner = call.agent.id();
-            let limit = tool.shared.visible_output_limit(&call.name, &args, &owner);
-            let outcome = tool.run(&call).await.unwrap_or_else(|error| error.outcome());
-            let limit = limit.or_else(|| tool.shared.visible_output_limit(&call.name, &args, &owner));
-            finalize_content(outcome, limit, matches!(tool.tool, Tool::Output))
-        })
+        Box::pin(async move { tool.run(&call).await.unwrap_or_else(|error| error.outcome()) })
     }
-}
 
-/// `finalizeJobContent`: bound a single text block by the job's output limit.
-fn finalize_content(mut outcome: ToolOutcome, limit: Option<u64>, job_output: bool) -> ToolOutcome {
-    let Some(max_bytes) = limit else {
-        return outcome;
-    };
-    let Some(text) = single_text(&outcome) else {
-        return outcome;
-    };
-    let bounded = if job_output && !outcome.is_error {
-        // The rendered `<body>\n[status: …]` keeps its status line.
-        match text.rfind("\n[status: ") {
-            Some(split) => fit_with_suffix(&text[..split], &text[split..], Some(max_bytes), "\n[output truncated]"),
-            None => fit_with_suffix(&text, "", Some(max_bytes), "\n[result truncated]"),
+    /// `finalizeJobContent`: every settled outcome of this tool, failures and
+    /// pre-dispatch results included, is bounded by the producer's limit.
+    fn finalize_content(&self, exec: &ToolExecution, outcome: &ToolOutcome) -> Option<Vec<Value>> {
+        let owner = exec.agent.as_ref().map(|agent| agent.id()).unwrap_or_default();
+        let stored = self
+            .shared
+            .state
+            .lock()
+            .unwrap()
+            .output_limits
+            .remove(&(owner.clone(), exec.call_id.clone()));
+        let args = parse_arguments(&exec.arguments);
+        let max_bytes = stored.or_else(|| self.shared.visible_output_limit(&exec.name, &args, &owner))?;
+        if exec.name == "job_output" && !outcome.is_error {
+            // This definition owns the canonical value: keep its output/status
+            // split only while policy left the default rendering intact.
+            if let Some(value) = &outcome.value {
+                let text = value["text"].as_str().unwrap_or_default();
+                let body = if text.is_empty() { "(no new output)" } else { text };
+                let content = body.strip_suffix('\n').unwrap_or(body);
+                let suffix = format!("\n{}", status_line(&value["job"]));
+                if single_text(outcome).as_deref() == Some(format!("{content}{suffix}").as_str()) {
+                    let bounded = fit_with_suffix(content, &suffix, Some(max_bytes), "\n[output truncated]");
+                    return Some(vec![json!({"type": "text", "text": bounded})]);
+                }
+            }
         }
-    } else {
-        fit_with_suffix(&text, "", Some(max_bytes), "\n[result truncated]")
-    };
-    outcome.content = vec![json!({"type": "text", "text": bounded})];
-    outcome
+        // `boundSingleText`.
+        let text = single_text(outcome)?;
+        Some(vec![json!({"type": "text", "text": fit_with_suffix(&text, "", Some(max_bytes), "\n[result truncated]")})])
+    }
 }
 
 struct ToolJobs;
@@ -1051,6 +1062,21 @@ impl Plugin for ToolJobs {
             drop(subscription);
             drop(keep);
         })?;
+        // `outputLimits`: the limit visible before the body runs (a kill may
+        // remove the job before the result is finalized).
+        {
+            let shared = Arc::downgrade(&shared);
+            ctx.on_prepend::<ToolsPreExecute>(Arc::new(move |exec: Arc<ToolExecution>, next| {
+                if let Some(shared) = shared.upgrade() {
+                    let owner = exec.agent.as_ref().map(|agent| agent.id()).unwrap_or_default();
+                    let args = parse_arguments(&exec.arguments);
+                    if let Some(limit) = shared.visible_output_limit(&exec.name, &args, &owner) {
+                        shared.state.lock().unwrap().output_limits.insert((owner, exec.call_id.clone()), limit);
+                    }
+                }
+                next()
+            }))?;
+        }
         for tool in [Tool::Output, Tool::List, Tool::Kill] {
             let tool = Arc::new(JobTool {
                 shared: shared.clone(),
@@ -1402,6 +1428,30 @@ mod flow_tests {
         assert_eq!(text_of(&output), "done-early\n[status: completed, exit code: 0]");
         reader.shared.on_job_event(&settled_event(&id));
         assert!(delivered(&reader).is_empty(), "the read already delivered the completion");
+    }
+
+    /// shell5: a `job_output` wait the caller aborts fails as an `AbortError`
+    /// with code `ABORTED` (the pipeline's stamp), keeping the thrown message.
+    #[tokio::test]
+    async fn a_caller_aborted_wait_is_an_abort_error() {
+        let h = harness(true, true);
+        h.call(json!({"command": "sleep 30", "description": "d", "run_in_background": true})).await;
+        let id = h.jobs.list(Some("s-1"))[0]["id"].as_str().unwrap().to_owned();
+        let (abort, signal) = tokio::sync::watch::channel(false);
+        let mut call = h.call_with(json!({"job_id": id, "wait": true, "timeout_ms": 10_000}), signal);
+        call.name = "job_output".into();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            abort.send_replace(true);
+            std::mem::forget(abort);
+        });
+        let output = tool(h.jobs.clone(), Tool::Output).execute(call).await;
+        assert!(output.is_error, "{}", text_of(&output));
+        let info = output.error.clone().and_then(|failure| failure.info).expect("an identity");
+        assert_eq!((info.name.as_str(), info.code.as_str()), ("AbortError", "ABORTED"));
+        let mut kill = h.call_with(json!({"job_id": id}), crate::plugin_host::registries::never());
+        kill.name = "job_kill".into();
+        tool(h.jobs.clone(), Tool::Kill).execute(kill).await;
     }
 
     fn quiet(tool: &JobTool, id: &str) -> bool {

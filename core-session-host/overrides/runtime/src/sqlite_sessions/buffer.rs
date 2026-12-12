@@ -316,12 +316,14 @@ impl BufferedSessionEvents {
 
     /// Admit already materialized events, such as a seed suffix.
     pub fn publish(&self, events: Vec<String>) -> WriteResult {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         self.accept(log.as_mut().ok_or(HANDLE_CLOSED)?, events)
     }
 
     /// Snapshot payloads and surface intent, assigning sequences at publication.
     pub fn append(&self, inputs: Vec<SessionEventInput>) -> Result<Vec<Box<RawValue>>, String> {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         self.append_locked(log.as_mut().ok_or(HANDLE_CLOSED)?, inputs)
     }
@@ -385,6 +387,7 @@ impl BufferedSessionEvents {
     }
 
     pub fn append_inbox(&self, target: InboxTarget, message: InboxMessage) -> WriteResult {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
         let tail = log.inbox()?.queue(target).len() as f64;
@@ -468,11 +471,13 @@ impl BufferedSessionEvents {
         delete_count: f64,
         inserted: Vec<InboxMessage>,
     ) -> Result<Vec<InboxMessage>, String> {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         self.mutate_inbox(log.as_mut().ok_or(HANDLE_CLOSED)?, target, start, delete_count, inserted, true)
     }
 
     pub fn replace_inbox(&self, id: &WireText, replacement: Option<InboxMessage>) -> Result<bool, String> {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
         let Some((target, index)) = log.inbox()?.locate(id) else { return Ok(false) };
@@ -520,6 +525,7 @@ impl BufferedSessionEvents {
     }
 
     pub fn claim_inbox(&self, target: InboxTarget) -> Result<Vec<InboxMessage>, String> {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
         let inbox = log.inbox()?;
@@ -622,6 +628,7 @@ impl BufferedSessionEvents {
     }
 
     pub fn clear_inbox(&self) -> WriteResult {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
         log.claim_discarded = true;
@@ -633,6 +640,7 @@ impl BufferedSessionEvents {
     }
 
     pub fn return_inbox_claims(&self, interrupted: bool) -> WriteResult {
+        crate::debug_assert_host_thread!();
         let mut log = self.live_log.lock().unwrap();
         let log = log.as_mut().ok_or(HANDLE_CLOSED)?;
         if interrupted || !log.claim_discarded {
@@ -707,10 +715,12 @@ impl BufferedSessionEvents {
     }
 
     pub async fn flush(&self, cancellation: Option<WriteCancellation>) -> WriteResult {
+        crate::debug_assert_host_thread!();
         self.writer.flush(cancellation).await
     }
 
     pub async fn close(&self) -> WriteResult {
+        crate::debug_assert_host_thread!();
         self.begin_close();
         self.writer.close().await
     }

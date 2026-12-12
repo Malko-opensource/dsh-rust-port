@@ -74,6 +74,8 @@ pub enum Role {
 
 thread_local! {
     static ROLE: Cell<Role> = const { Cell::new(Role::Unclaimed) };
+    /// Inside an `offthread::blocking` job: no way back to host state at all.
+    static BLOCKING_JOB: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The first thread that called [`enter`] (the process's host thread).
@@ -85,7 +87,10 @@ static STRICT: AtomicBool = AtomicBool::new(false);
 /// thread that drives the main current_thread runtime, before host state is
 /// built: `sdk_cli::run` does, the desktop calls it on its host thread.
 /// Outside the crate's own tests it also makes every unclaimed thread of the
-/// process foreign. Calling it again on the same thread is harmless.
+/// process foreign. Calling it again on the same thread is harmless. A call
+/// on a second thread makes that thread a host thread too (tests run one
+/// host per test thread); a process should have one, and
+/// [`host_thread_id`] reports only the first.
 pub fn enter() {
     ROLE.with(|role| role.set(Role::Host));
     let _ = FIRST_HOST.set(std::thread::current().id());
@@ -105,17 +110,37 @@ pub fn mark_foreign() {
 /// reused, so a blocking job restores the thread's previous role).
 pub(crate) fn foreign_scope() -> RoleScope {
     let previous = ROLE.with(|role| role.replace(Role::Foreign));
-    RoleScope { previous }
+    RoleScope {
+        previous,
+        blocking: None,
+    }
+}
+
+/// [`foreign_scope`] for an `offthread::blocking` job: also refuses
+/// `Reply::wait` (the job's awaiting task may be what the mailbox waits on).
+pub(crate) fn blocking_job_scope() -> RoleScope {
+    let mut scope = foreign_scope();
+    scope.blocking = Some(BLOCKING_JOB.with(|flag| flag.replace(true)));
+    scope
+}
+
+/// Whether the current thread runs an `offthread::blocking` job.
+pub fn in_blocking_job() -> bool {
+    BLOCKING_JOB.with(Cell::get)
 }
 
 /// Restores the thread's previous role on drop.
 pub(crate) struct RoleScope {
     previous: Role,
+    blocking: Option<bool>,
 }
 
 impl Drop for RoleScope {
     fn drop(&mut self) {
         ROLE.with(|role| role.set(self.previous));
+        if let Some(previous) = self.blocking {
+            BLOCKING_JOB.with(|flag| flag.set(previous));
+        }
     }
 }
 
@@ -136,18 +161,25 @@ pub fn host_thread_id() -> Option<ThreadId> {
 
 /// Why the current thread may not touch host state, or `None` when it may.
 pub fn violation() -> Option<String> {
-    let thread = std::thread::current();
-    match role() {
+    classify(
+        role(),
+        std::thread::current().name(),
+        STRICT.load(Ordering::Relaxed),
+    )
+}
+
+/// The rule behind [`violation`]: `strict` is set once [`enter`] ran in a
+/// non-test build (one host thread per process; every other thread foreign).
+fn classify(role: Role, name: Option<&str>, strict: bool) -> Option<String> {
+    match role {
         Role::Host => None,
         Role::Foreign => Some("thread started through offthread (foreign)".into()),
-        Role::Unclaimed => match thread.name() {
-            None => Some("unnamed thread (bare std::thread::spawn)".into()),
+        Role::Unclaimed => match name {
+            None => Some("unnamed thread (bare std::thread::spawn, or a main thread that never entered)".into()),
             Some("tokio-rt-worker" | "tokio-runtime-worker") => {
-                Some("tokio blocking-pool or worker thread (spawn_blocking)".into())
+                Some("tokio blocking-pool or worker thread (spawn_blocking, a multi-thread runtime)".into())
             }
-            Some(_) if STRICT.load(Ordering::Relaxed) => {
-                Some("not the runtime thread entered by host_thread::enter".into())
-            }
+            Some(_) if strict => Some("not the runtime thread entered by host_thread::enter".into()),
             Some(_) => None,
         },
     }
@@ -414,6 +446,34 @@ mod tests {
             .block_on(async { tokio::task::spawn_blocking(violation).await })
             .unwrap();
         assert!(pool.unwrap().contains("spawn_blocking"));
+    }
+
+    #[test]
+    fn the_strict_rule_makes_every_other_thread_foreign() {
+        assert_eq!(classify(Role::Host, None, true), None);
+        assert!(classify(Role::Unclaimed, Some("tauri-ui"), true).is_some());
+        assert_eq!(classify(Role::Unclaimed, Some("tauri-ui"), false), None);
+        assert!(classify(Role::Unclaimed, Some("tokio-rt-worker"), false).is_some());
+        assert!(classify(Role::Unclaimed, None, false).is_some());
+        assert!(classify(Role::Foreign, Some("x::y"), false).is_some());
+    }
+
+    #[test]
+    fn a_blocking_job_scope_is_foreign_and_restores_both_flags() {
+        std::thread::Builder::new()
+            .name("host_thread::tests::blocking".into())
+            .spawn(|| {
+                {
+                    let _job = blocking_job_scope();
+                    assert!(in_blocking_job());
+                    assert_eq!(role(), Role::Foreign);
+                }
+                assert!(!in_blocking_job());
+                assert_eq!(role(), Role::Unclaimed);
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 
     #[test]

@@ -7,8 +7,11 @@
 //! it answers `None` for any other path. Host state the routes read (the tunnel supervisor's passes,
 //! the stored credential, the Relay transport) comes through [`OwnerRouteHost`].
 //!
-//! Collections of an issued code run as tokio tasks, so a collection finishes (and records what
-//! it learned) even when the ask that started it goes away, as the original's promise does.
+//! Collections of an issued code run as local tasks (`tokio::task::spawn_local`, on the runtime
+//! thread, per the thread policy; callers run inside a `LocalSet`), so a collection finishes (and
+//! records what it learned) even when the ask that started it goes away, as the original's
+//! promise does. Every Relay request is abandoned after [`RELAY_FETCH_TIMEOUT_MS`]
+//! (`AbortSignal.timeout(10_000)`), whatever the host transport does.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -32,7 +35,7 @@ use crate::experimental::liveshare_protocol::js_string::units;
 use crate::experimental::timeline::checkpoint::iso_string;
 
 /// A boxed future, as the host's asynchronous passes return them.
-pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+pub type HostFuture<T> = Pin<Box<dyn Future<Output = T>>>;
 
 /// A rejection the original does not catch (the route's promise rejects): `String(error)`.
 pub type Uncaught = String;
@@ -66,8 +69,12 @@ pub struct OwnerOperation {
 pub struct RelayPost {
     /// `new URL(...).href`.
     pub url: String,
+    /// Always `application/json`.
+    pub content_type: &'static str,
     /// `JSON.stringify(...)` of the request.
     pub body: String,
+    /// The abort deadline in ms; the routes also stop waiting for the answer then.
+    pub timeout_ms: u64,
 }
 
 /// The Relay's answer: status and body bytes. `Err` stands for a rejected fetch (unreachable,
@@ -80,7 +87,7 @@ pub struct RelayAnswer {
 
 /// Host state the owner sign-in routes read (`OwnerHttpRouteDeps`, with the tunnel supervisor's
 /// passes flattened in).
-pub trait OwnerRouteHost: Send + Sync {
+pub trait OwnerRouteHost {
     /// Capture the Relay, revision, and instance an operation began under.
     fn capture_owner_operation(&self) -> OwnerOperation;
     /// Whether one captured operation still describes this host's Relay and instance.
@@ -130,6 +137,7 @@ struct Inner {
     authorizations: Mutex<OwnerAuthorizations>,
     /// Collections from the Relay in flight, one per transaction.
     collections: Mutex<HashMap<String, Collection>>,
+    relay_timeout_ms: u64,
 }
 
 /// The owner sign-in routes of one host (`registerOwnerHttpRoutes`).
@@ -215,6 +223,20 @@ impl OwnerHttpRoutes {
                 host,
                 authorizations: Mutex::new(authorizations),
                 collections: Mutex::new(HashMap::new()),
+                relay_timeout_ms: RELAY_FETCH_TIMEOUT_MS,
+            }),
+        }
+    }
+
+    /// Use another Relay request deadline (tests).
+    pub fn with_relay_timeout_ms(self, timeout_ms: u64) -> Self {
+        let inner = Arc::try_unwrap(self.inner)
+            .ok()
+            .expect("set before the routes are shared");
+        Self {
+            inner: Arc::new(Inner {
+                relay_timeout_ms: timeout_ms,
+                ..inner
             }),
         }
     }
@@ -359,7 +381,7 @@ impl OwnerHttpRoutes {
                     let (sender, receiver) = watch::channel(None);
                     collections.insert(transaction.state.clone(), receiver.clone());
                     let inner = Arc::clone(&self.inner);
-                    tokio::spawn(async move {
+                    tokio::task::spawn_local(async move {
                         let state = transaction.state.clone();
                         let outcome = collect(&inner, transaction).await;
                         inner.collections.lock().unwrap().remove(&state);
@@ -375,6 +397,24 @@ impl OwnerHttpRoutes {
             Err(_) => Ok(()),
         };
         outcome
+    }
+}
+
+/// `fetchRelay(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body,
+/// signal: AbortSignal.timeout(10_000) })`: a host transport that never answers is abandoned at
+/// the deadline, as the aborted fetch rejects.
+async fn relay_post(inner: &Inner, url: url::Url, body: String) -> Result<RelayAnswer, String> {
+    let timeout_ms = inner.relay_timeout_ms;
+    let request = RelayPost {
+        url: url.into(),
+        content_type: "application/json",
+        body,
+        timeout_ms,
+    };
+    let fetch = inner.host.relay_fetch(request);
+    match tokio::time::timeout(std::time::Duration::from_millis(timeout_ms), fetch).await {
+        Ok(answer) => answer,
+        Err(_) => Err("TimeoutError: The operation was aborted due to timeout".into()),
     }
 }
 
@@ -404,13 +444,7 @@ async fn collect(
         // `new URL` throws inside the `try`: the transaction keeps awaiting its code.
         return Ok(());
     };
-    let response = match host
-        .relay_fetch(RelayPost {
-            url: url.into(),
-            body,
-        })
-        .await
-    {
+    let response = match relay_post(inner, url, body).await {
         Ok(response) => response,
         Err(_) => return Ok(()),
     };
@@ -482,13 +516,7 @@ async fn exchange_code(
         ("code_verifier", completed.verifier.into()),
         ("instanceKey", completed.instance_key.into()),
     ]));
-    let answer = match host
-        .relay_fetch(RelayPost {
-            url: url.into(),
-            body,
-        })
-        .await
-    {
+    let answer = match relay_post(inner, url, body).await {
         // `response.json()` whatever the status.
         Ok(response) => read_json_body(Some(&response.body)),
         Err(_) => None,

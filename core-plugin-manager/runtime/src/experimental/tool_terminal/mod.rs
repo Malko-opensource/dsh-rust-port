@@ -11,7 +11,7 @@ pub mod service;
 use crate::job_output_pump::{OutputSource, SourceRead};
 use crate::local_jobs::{Hooks, JobRequest, LocalJobs, Outcome, TerminalStatus, ToolCall};
 use crate::plugin_host::registries::tools::{
-    ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome,
+    ToolDefinition, ToolErrorInfo, ToolExecution, ToolHandler, ToolInvocation, ToolOutcome,
 };
 use crate::plugin_host::registries::{AgentRef, Signal};
 use crate::plugin_host::BoxFuture;
@@ -111,6 +111,8 @@ fn truthy(value: &Value) -> bool {
 pub struct Failure {
     pub name: String,
     pub message: String,
+    /// The `HarnessError` code (`TerminalError.code`), which `toolErrorResult` reports with the name.
+    pub code: Option<String>,
 }
 
 impl Failure {
@@ -118,6 +120,7 @@ impl Failure {
         Self {
             name: name.into(),
             message: message.into(),
+            code: None,
         }
     }
 
@@ -444,26 +447,26 @@ pub struct Call {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ToolError {
     pub message: String,
-    pub info: Option<(&'static str, &'static str)>,
+    pub info: Option<(String, String)>,
 }
 
 impl ToolError {
     fn args(violations: Vec<String>) -> Self {
         Self {
             message: format!("invalid arguments: {}", violations.join("; ")),
-            info: Some(("ToolArgsError", "INVALID_ARGS")),
+            info: Some(("ToolArgsError".into(), "INVALID_ARGS".into())),
         }
     }
     fn unavailable(message: &str) -> Self {
         Self {
             message: message.into(),
-            info: Some(("ToolContextUnavailableError", "TOOL_CONTEXT_UNAVAILABLE")),
+            info: Some(("ToolContextUnavailableError".into(), "TOOL_CONTEXT_UNAVAILABLE".into())),
         }
     }
     fn aborted() -> Self {
         Self {
             message: "terminal send aborted".into(),
-            info: Some(("AbortError", "ABORTED")),
+            info: Some(("AbortError".into(), "ABORTED".into())),
         }
     }
 }
@@ -471,8 +474,8 @@ impl ToolError {
 impl From<Failure> for ToolError {
     fn from(failure: Failure) -> Self {
         Self {
+            info: failure.code.map(|code| (failure.name, code)),
             message: failure.message,
-            info: None,
         }
     }
 }
@@ -512,7 +515,7 @@ pub async fn execute(
     services: &Services,
     config: &Config,
     call: Call,
-) -> Result<String, ToolError> {
+) -> Result<(String, Value), ToolError> {
     let definition = definitions(config)
         .into_iter()
         .find(|definition| definition.name == call.name)
@@ -520,11 +523,18 @@ pub async fn execute(
             message: format!("Unknown tool: {}", call.name),
             info: None,
         })?;
+    // JSON `null` is a non-object argument value (the fs helper reads `null` as omitted arguments).
+    if call.arguments.is_null() {
+        return Err(ToolError {
+            message: "invalid arguments: \"arguments\" must be an object".into(),
+            info: Some(("ToolArgsError".into(), "INVALID_ARGS".into())),
+        });
+    }
     let args =
         crate::plugins::fs::schema::checked_arguments(&definition.parameters, &call.arguments)
             .map_err(|failure| ToolError {
                 message: failure.message,
-                info: Some(("ToolArgsError", "INVALID_ARGS")),
+                info: Some(("ToolArgsError".into(), "INVALID_ARGS".into())),
             })?;
     let max = config.max_result_bytes;
     match call.name.as_str() {
@@ -553,7 +563,10 @@ pub async fn execute(
                 .terminals
                 .spawn(&owner, request, call.signal.clone())
                 .await?;
-            Ok(render::render_spawn(&result.snapshot, &result.motd, max))
+            Ok((
+                render::render_spawn(&result.snapshot, &result.motd, max),
+                snapshot_value(&result.snapshot, Some(&result.motd)),
+            ))
         }
         "terminal_send" => {
             let owner = require_agent(&call.agent)?;
@@ -633,7 +646,8 @@ pub async fn execute(
                         message,
                         info: None,
                     })?;
-                return Ok(format!("started background job {job_id}"));
+                let text = format!("started background job {job_id}");
+                return Ok((text, json!({ "kind": "background", "jobId": job_id })));
             }
             let operation = services.terminals.start_send(
                 &owner,
@@ -648,7 +662,7 @@ pub async fn execute(
             if *call.signal.borrow() {
                 return Err(ToolError::aborted());
             }
-            Ok(render::render_send(&result, max))
+            Ok((render::render_send(&result, max), send_value(&result)))
         }
         "terminal_read" => {
             let owner = require_agent(&call.agent)?;
@@ -658,30 +672,35 @@ pub async fn execute(
                 count: args.get("count").and_then(Value::as_f64),
             };
             let result = services.terminals.read(&owner, &id, request)?;
-            Ok(render::render_read(&result, max))
+            Ok((render::render_read(&result, max), read_value(&result)))
         }
         "terminal_signal" => {
             let owner = require_agent(&call.agent)?;
             let id = session_id(&args)?;
             let signal = args["signal"].as_str().unwrap_or_default().to_owned();
             let target = services.terminals.signal(&owner, &id, &signal).await?;
-            Ok(format!(
-                "delivered {signal} to foreground process group {target}"
+            Ok((
+                format!("delivered {signal} to foreground process group {target}"),
+                json!({ "delivered": true, "targetPgid": target }),
             ))
         }
         "terminal_close" => {
             let id = session_id(&args)?;
             let owner = require_agent(&call.agent)?;
             let closed = services.terminals.kill(&owner, &id).await?;
-            Ok(if closed {
+            let text = if closed {
                 format!("closed terminal session {id}")
             } else {
                 format!("terminal session {id} was already closing")
-            })
+            };
+            let outcome = if closed { "closed" } else { "already-closing" };
+            Ok((text, json!({ "sessionId": id, "outcome": outcome })))
         }
         "terminal_list" => {
             let owner = require_agent(&call.agent)?;
-            Ok(render::render_list(&services.terminals.list(&owner), max))
+            let sessions = services.terminals.list(&owner);
+            let value = Value::Array(sessions.iter().map(|session| snapshot_value(session, None)).collect());
+            Ok((render::render_list(&sessions, max), value))
         }
         other => Err(ToolError {
             message: format!("Unknown tool: {other}"),
@@ -693,7 +712,7 @@ pub async fn execute(
 /// `execute` plus `toolErrorResult` and `finalizeContent`: the settled single text block and its error flag.
 pub async fn run(services: &Services, config: &Config, call: Call) -> (String, bool) {
     let (text, is_error) = match execute(services, config, call).await {
-        Ok(text) => (text, false),
+        Ok((text, _)) => (text, false),
         Err(error) => (format!("Error: {}", error.message), true),
     };
     (
@@ -714,6 +733,7 @@ impl ToolHandler for TerminalTool {
         let config = self.config;
         Box::pin(async move {
             let call = Call {
+                // ToolInvocation carries no rootCallId; a top-level call is its own root.
                 root_call_id: call.call_id.clone(),
                 call_id: call.call_id,
                 name: call.name,
@@ -721,14 +741,89 @@ impl ToolHandler for TerminalTool {
                 agent: Some(call.agent),
                 signal: call.signal,
             };
-            let (text, is_error) = run(&services, &config, call).await;
-            ToolOutcome {
-                content: vec![json!({ "type": "text", "text": text })],
-                is_error,
-                meta: None,
+            match execute(&services, &config, call).await {
+                Ok((text, value)) => ToolOutcome::success(vec![json!({ "type": "text", "text": text })], value),
+                Err(error) => ToolOutcome::failure(
+                    error.message,
+                    error.info.map(|(name, code)| ToolErrorInfo {
+                        name,
+                        code,
+                        ..ToolErrorInfo::default()
+                    }),
+                ),
             }
         })
     }
+
+    /// `finalizeContent`: the raw text of the content, bounded to `maxResultBytes` (`textResult`).
+    fn finalize_content(&self, _exec: &ToolExecution, outcome: &ToolOutcome) -> Option<Vec<Value>> {
+        let raw = raw_content_text(&outcome.content)?;
+        Some(vec![json!({ "type": "text", "text": render::bound_terminal_text(&raw, self.config.max_result_bytes) })])
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn raw_content_text_for_test(content: &[Value]) -> Option<String> {
+    raw_content_text(content)
+}
+
+/// `rawContentText`: the concatenated text when every block is text.
+fn raw_content_text(content: &[Value]) -> Option<String> {
+    let mut text = String::new();
+    for block in content {
+        if block.get("type").and_then(Value::as_str) != Some("text") {
+            return None;
+        }
+        text.push_str(block.get("text").and_then(Value::as_str)?);
+    }
+    Some(text)
+}
+
+fn status_value(status: &SessionStatus) -> Value {
+    match status {
+        SessionStatus::Running => json!({ "kind": "running" }),
+        SessionStatus::Exited { exit_code, signal } => {
+            json!({ "kind": "exited", "exitCode": exit_code, "signal": signal })
+        }
+    }
+}
+
+/// `TerminalSessionSnapshot` / `TerminalSpawnResult` as the tool returns it.
+fn snapshot_value(snapshot: &SessionSnapshot, motd: Option<&str>) -> Value {
+    let mut value = Map::new();
+    value.insert("sessionId".into(), json!(snapshot.session_id));
+    if let Some(name) = &snapshot.name {
+        value.insert("name".into(), json!(name));
+    }
+    value.insert("type".into(), json!(snapshot.r#type));
+    if let Some(pid) = snapshot.pid {
+        value.insert("pid".into(), json!(pid));
+    }
+    value.insert("status".into(), status_value(&snapshot.status));
+    if let Some(motd) = motd {
+        value.insert("motd".into(), json!(motd));
+    }
+    Value::Object(value)
+}
+
+fn send_value(result: &SendResult) -> Value {
+    json!({
+        "kind": "foreground",
+        "viewport": result.viewport,
+        "waitReason": result.wait_reason.as_str(),
+        "sessionStatus": status_value(&result.session_status),
+        "truncated": result.truncated,
+    })
+}
+
+fn read_value(result: &ReadResult) -> Value {
+    json!({
+        "text": result.text,
+        "totalLines": result.total_lines,
+        "lineBegin": result.line_begin,
+        "lineEnd": result.line_end,
+        "truncated": result.truncated,
+    })
 }
 
 #[cfg(test)]

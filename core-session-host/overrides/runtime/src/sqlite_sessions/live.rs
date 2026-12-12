@@ -89,6 +89,7 @@ impl LiveSqliteSessions {
     }
 
     pub fn open(&self, header: &Header) -> Result<Option<Binding>, String> {
+        crate::debug_assert_host_thread!();
         self.bind(header, |store| {
             if let Some(writer) = store.open_sqlite_session(header)? {
                 return writer.buffered_events(store.read_history(header)?).map(Some);
@@ -104,6 +105,7 @@ impl LiveSqliteSessions {
         header: &Header,
         inherited_count: Option<u64>,
     ) -> Result<Option<Binding>, String> {
+        crate::debug_assert_host_thread!();
         self.bind(header, |store| {
             if let Some(writer) = store.create_sqlite_session(header, inherited_count)? {
                 return writer.buffered_events().map(Some);
@@ -120,6 +122,7 @@ impl LiveSqliteSessions {
         inherited_count: Option<u64>,
         source: ForkSource<'_>,
     ) -> Result<Option<Binding>, String> {
+        crate::debug_assert_host_thread!();
         self.bind(header, |store| {
             if let Some(writer) = store.fork_sqlite_session(header, inherited_count, source)? {
                 return writer.buffered_events(store.read_history(header)?).map(Some);
@@ -254,6 +257,7 @@ impl LiveSqliteSessions {
 
     /// Close the exact session's handle, even if its id is reused later.
     pub async fn dispose(&self, writer: &Binding) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         let result = self.close_writer(writer).await;
         self.release(writer);
         result
@@ -264,6 +268,7 @@ impl LiveSqliteSessions {
     /// original closes the stored handle, then detaches the Agent
     /// (`agent/disposed` still sees the registered Session), then the Session.
     pub async fn close_writer(&self, writer: &Binding) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         if let Ok((events, inherited)) = writer.observe(|snapshot| {
             let events: crate::session_events::EventWires = snapshot.event_wires().map(ToOwned::to_owned).collect();
             (events, snapshot.inherited_count() as u64)
@@ -280,6 +285,7 @@ impl LiveSqliteSessions {
     /// Unbind the exact writer (after [`Self::close_writer`]) and publish
     /// `session/disposed`; a writer no longer bound is left alone.
     pub fn release(&self, writer: &Binding) {
+        crate::debug_assert_host_thread!();
         let mut state = self.state.lock().unwrap();
         let id = &writer.owner;
         if state.closed_logs.get(id).is_some_and(|(closed, ..)| Arc::ptr_eq(closed, writer)) {
@@ -299,6 +305,7 @@ impl LiveSqliteSessions {
     }
 
     pub async fn flush(&self) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         let writers = {
             let state = self.state.lock().unwrap();
             if state.closing {
@@ -322,6 +329,7 @@ impl LiveSqliteSessions {
     }
 
     pub async fn close(&self) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
         self.opening.stop();
         self.state.lock().unwrap().closing = true;
         self.opening.drain().await;

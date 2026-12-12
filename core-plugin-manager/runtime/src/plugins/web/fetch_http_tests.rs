@@ -1,8 +1,7 @@
 //! Ports of packages/web/web-fetch-http/tests (fetch-http.spec.ts,
 //! network-error.spec.ts). The server is a local loopback listener; no test
-//! reaches an external host. Known differences: GBK cases (no GBK decoder;
-//! a single `gbk` label is rejected as unsupported), the cyclic-cause case
-//! (a Rust cause chain cannot cycle), proxy.spec (no installed dispatcher).
+//! reaches an external host. Not ported: the cyclic-cause case (a Rust cause
+//! chain cannot cycle) and proxy.spec (no installed dispatcher).
 use super::*;
 use crate::plugin_host::fiber::FiberState;
 use crate::plugin_host::{Root, RootFacts};
@@ -181,15 +180,16 @@ fn parses_the_charset_parameter() {
 
 #[test]
 fn builds_a_decoder_for_a_charset() {
-    assert_eq!(decoder_for_charset(None).unwrap().encoding, Encoding::Utf8);
-    assert_eq!(decoder_for_charset(Some("iso-8859-1")).unwrap().encoding, Encoding::Windows1252);
+    assert_eq!(decoder_for_charset(None).unwrap().encoding, encoding_rs::UTF_8);
+    assert_eq!(decoder_for_charset(Some("iso-8859-1")).unwrap().encoding, encoding_rs::WINDOWS_1252);
+    assert_eq!(decoder_for_charset(Some("gb2312")).unwrap().encoding, encoding_rs::GBK);
     assert!(!decoder_for_charset(Some("utf-8")).unwrap().fatal);
     let error = decoder_for_charset(Some("not-a-charset")).unwrap_err();
     assert_eq!(error.code.as_deref(), Some("WEB_UNSUPPORTED_CONTENT_TYPE"));
     assert_eq!(error.message, "unsupported charset \"not-a-charset\"");
     for charset in ["utf-8,gbk", "gbk,utf8", "not-a-charset, utf-8", "utf-8 utf8"] {
         let decoder = decoder_for_charset(Some(charset)).unwrap();
-        assert_eq!((decoder.encoding, decoder.fatal), (Encoding::Utf8, true), "{charset}");
+        assert_eq!((decoder.encoding, decoder.fatal), (encoding_rs::UTF_8, true), "{charset}");
     }
     for charset in ["gb2312,gbk", "windows-1252,gbk", ","] {
         assert!(decoder_for_charset(Some(charset)).is_err(), "{charset}");
@@ -309,6 +309,9 @@ async fn charset_recovery() {
         let error = fetch(&plain(), &server.base).await.unwrap_err();
         assert_eq!(error.message, format!("unsupported charset \"{charset}\""));
     }
+    // Single-label GBK decoding.
+    let server = charset_server("gbk", vec![0xD6, 0xD0, 0xCE, 0xC4]);
+    assert_eq!(fetch(&plain(), &server.base).await.unwrap().body.content(), "中文");
     let server = charset_server("utf-8", vec![0xE4, 0xB8]);
     assert_eq!(fetch(&plain(), &server.base).await.unwrap().body.content(), "\u{FFFD}");
     for (body, cap, truncated) in [("中文", 5.0, true), ("中文", 3.0, true), ("中", 3.0, false)] {

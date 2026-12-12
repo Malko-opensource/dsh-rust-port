@@ -507,6 +507,79 @@ mod tests {
         })
     }
 
+    struct Deferred(tokio::sync::watch::Receiver<Option<bool>>);
+    impl Plugin for Deferred {
+        fn name(&self) -> &str {
+            "deferred"
+        }
+        fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
+            ctx.provide("svc", Arc::new(()), None)?;
+            let mut gate = self.0.clone();
+            ctx.defer_activation(Box::pin(async move {
+                let _ = gate.wait_for(|outcome| outcome.is_some()).await;
+                let ok = gate.borrow().unwrap();
+                if ok {
+                    Ok(())
+                } else {
+                    Err("connect failed".to_owned())
+                }
+            }))
+        }
+    }
+    struct Dependent;
+    impl Plugin for Dependent {
+        fn name(&self) -> &str {
+            "dependent"
+        }
+        fn inject(&self) -> crate::plugin_host::fiber::Inject {
+            crate::plugin_host::fiber::Inject::required(&["svc"])
+        }
+        fn apply(&self, _ctx: &Context, _config: Value) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    /// Ask 23: a deferred activation keeps the fiber `Loading` and its
+    /// service unserved (dependents pending) until the work resolves; a
+    /// failure fails and unloads it.
+    #[tokio::test]
+    async fn deferred_activation_holds_the_fiber_loading() {
+        for ok in [true, false] {
+            let ctx = root();
+            let (release, gate) = tokio::sync::watch::channel(None);
+            let provider = ctx
+                .plugin(Arc::new(Deferred(gate)), Value::Null, Scope::default())
+                .unwrap();
+            let dependent = ctx
+                .plugin(Arc::new(Dependent), Value::Null, Scope::default())
+                .unwrap();
+            assert_eq!(provider.state(), FiberState::Loading);
+            assert_eq!(dependent.state(), FiberState::Pending);
+            assert!(ctx.get::<()>("svc").is_none(), "served while activating");
+            release.send_replace(Some(ok));
+            ctx.root().settle().await;
+            if ok {
+                assert_eq!(provider.state(), FiberState::Active);
+                assert_eq!(dependent.state(), FiberState::Active);
+                assert!(ctx.get::<()>("svc").is_some());
+            } else {
+                assert_eq!(provider.state(), FiberState::Failed);
+                assert_eq!(provider.error().as_deref(), Some("connect failed"));
+                assert_eq!(dependent.state(), FiberState::Pending);
+            }
+        }
+        // Disposing a fiber mid-activation abandons the work: settle()
+        // returns although the gate never opens.
+        let ctx = root();
+        let (_hold, gate) = tokio::sync::watch::channel(None);
+        let provider = ctx
+            .plugin(Arc::new(Deferred(gate)), Value::Null, Scope::default())
+            .unwrap();
+        provider.stop(&ctx);
+        ctx.root().settle().await;
+        assert_ne!(provider.state(), FiberState::Active);
+    }
+
     /// Asks 51/53: entries record every row (disabled ones with their
     /// subtree, `include` vs group trees); recomposition keeps unchanged
     /// fibers, restarts changed ones, starts new ones, stops removed and
