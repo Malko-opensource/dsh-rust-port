@@ -7,7 +7,11 @@
 //!   JSON the original compiles, arguments are parsed and validated by
 //!   [`super::schema`], and `render` / `presentationMeta` produce the
 //!   outcome's content and meta.
-//! - Provider calls block; each handler runs them on the blocking pool.
+//! - Provider calls block. The handlers run on the runtime (host) thread, as
+//!   the original's tool bodies run on its event loop: every provider call
+//!   goes to the blocking pool through [`OffFs`] with owned arguments, and
+//!   the host calls (`workingDirectory.ensure`, the `fs/*` events) stay on
+//!   the awaiting task, in the original's order (thread policy).
 //! - `workingDirectory.ensure(agent)` is the agent's current directory: the
 //!   interim working-directory service has no recovery step yet.
 use super::diff::{compute_hunk_diffs, diffs_json};
@@ -16,6 +20,7 @@ use super::read_render::{build_window, format_read_output, ReadWindow, READ_MAX_
 use super::sandbox::{remediate_fs_error, EscalationArgs, FsSandboxController};
 use super::schema::{checked_arguments, js_trim, ToolFailure};
 use super::service::*;
+use crate::plugin_host::registries::Signal;
 use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
 use crate::plugin_host::registries::tools::{ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, Tools};
 use crate::plugin_host::{BoxFuture, Context};
@@ -107,11 +112,6 @@ pub(super) async fn ensure_cwd(ctx: &Context, call: &ToolInvocation) -> Result<S
         .map_err(|message| FsError::foreign(message, "Error", ""))
 }
 
-/// [`ensure_cwd`] from provider work running on a blocking thread.
-pub(super) fn session_cwd(ctx: &Context, call: &ToolInvocation) -> Result<String, FsError> {
-    tokio::runtime::Handle::current().block_on(ensure_cwd(ctx, call))
-}
-
 pub(super) fn actor(call: &ToolInvocation) -> FsActor {
     FsActor {
         agent: Some(call.agent.clone()),
@@ -120,11 +120,78 @@ pub(super) fn actor(call: &ToolInvocation) -> FsActor {
     }
 }
 
-/// Run blocking provider work off the async executor.
+/// Run blocking provider work on the blocking pool ([`crate::offthread::blocking`]).
+/// The job captures plain data and the provider, never host handles.
 pub(super) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
-    match tokio::task::spawn_blocking(work).await {
-        Ok(value) => value,
-        Err(error) => std::panic::resume_unwind(error.into_panic()),
+    crate::offthread::blocking(work).await
+}
+
+/// The fs provider as host-side tool code calls it: each call clones its
+/// arguments into one [`blocking`] job and awaits it, so the caller stays on
+/// the runtime thread between provider calls and may reach host state there.
+#[derive(Clone)]
+pub(super) struct OffFs(pub Arc<FsService>);
+
+impl std::ops::Deref for OffFs {
+    type Target = FsService;
+    fn deref(&self) -> &FsService {
+        &self.0
+    }
+}
+
+impl OffFs {
+    /// Run `work` against the provider on the blocking pool.
+    pub async fn run<T: Send + 'static>(&self, work: impl FnOnce(&FsService) -> T + Send + 'static) -> T {
+        let fs = self.0.clone();
+        blocking(move || work(&fs)).await
+    }
+
+    pub async fn resolve(&self, path: &str, cwd: Option<&str>, signal: Option<&Signal>) -> Result<FsTarget, FsError> {
+        let (path, cwd, signal) = (path.to_owned(), cwd.map(str::to_owned), signal.cloned());
+        self.run(move |fs| fs.resolve(&path, cwd.as_deref(), signal.as_ref())).await
+    }
+
+    pub async fn stat(&self, target: &FsTarget, signal: Option<&Signal>) -> Result<Option<FsInfo>, FsError> {
+        let (target, signal) = (target.clone(), signal.cloned());
+        self.run(move |fs| fs.stat(&target, signal.as_ref())).await
+    }
+
+    pub async fn lstat(&self, path: &str, cwd: Option<&str>, signal: Option<&Signal>) -> Result<Option<FsPathInfo>, FsError> {
+        let (path, cwd, signal) = (path.to_owned(), cwd.map(str::to_owned), signal.cloned());
+        self.run(move |fs| fs.lstat(&path, cwd.as_deref(), signal.as_ref())).await
+    }
+
+    pub async fn read_text(&self, target: &FsTarget, signal: Option<&Signal>) -> Result<String, FsError> {
+        let (target, signal) = (target.clone(), signal.cloned());
+        self.run(move |fs| fs.read_text(&target, signal.as_ref())).await
+    }
+
+    pub async fn write_text(
+        &self,
+        target: &FsTarget,
+        content: &str,
+        expected: Option<&FsWriteIntent>,
+        signal: Option<&Signal>,
+        policy: Option<&SandboxExecutionPolicy>,
+    ) -> Result<FsWriteOutcome, FsError> {
+        let (target, content, expected, signal, policy) =
+            (target.clone(), content.to_owned(), expected.cloned(), signal.cloned(), policy.cloned());
+        self.run(move |fs| fs.write_text(&target, &content, expected.as_ref(), signal.as_ref(), policy.as_ref()))
+            .await
+    }
+
+    pub async fn edit_text(
+        &self,
+        target: &FsTarget,
+        edit: &FsEditRequest,
+        expected: Option<&FsVersion>,
+        signal: Option<&Signal>,
+        policy: Option<&SandboxExecutionPolicy>,
+    ) -> Result<FsEditOutcome, FsError> {
+        let (target, edit, expected, signal, policy) =
+            (target.clone(), edit.clone(), expected.cloned(), signal.cloned(), policy.cloned());
+        self.run(move |fs| fs.edit_text(&target, &edit, expected.as_ref(), signal.as_ref(), policy.as_ref()))
+            .await
     }
 }
 
@@ -205,15 +272,15 @@ fn parse_read_args(args: &Value, max_limit: f64) -> Result<ReadInput, ToolFailur
 }
 
 /// `resolveRegularReadTarget(ctx, exec, requestedPath)`.
-pub(super) fn resolve_regular_read_target(
+pub(super) async fn resolve_regular_read_target(
     env: &Env,
-    fs: &FsService,
+    fs: &OffFs,
     call: &ToolInvocation,
     requested: &str,
 ) -> Result<(FsTarget, FsInfo), FsError> {
-    let cwd = session_cwd(&env.ctx, call)?;
-    let target = fs.resolve(requested, Some(&cwd), Some(&call.signal))?;
-    let Some(info) = fs.stat(&target, Some(&call.signal))? else {
+    let cwd = ensure_cwd(&env.ctx, call).await?;
+    let target = fs.resolve(requested, Some(&cwd), Some(&call.signal)).await?;
+    let Some(info) = fs.stat(&target, Some(&call.signal)).await? else {
         observed(&env.ctx, &target, &FsObservation::Absent, &actor(call))?;
         return Err(FsError::new(
             format!("cannot read \"{}\": not found", target.display_path),
@@ -229,6 +296,7 @@ pub(super) fn resolve_regular_read_target(
     Ok((target, info))
 }
 
+#[derive(Clone)]
 struct ReadTool {
     env: Env,
     config: ToolFsConfig,
@@ -236,27 +304,29 @@ struct ReadTool {
 }
 
 impl ReadTool {
-    fn run(&self, call: &ToolInvocation) -> Result<ToolOutcome, ToolFailure> {
+    async fn run(&self, call: &ToolInvocation) -> Result<ToolOutcome, ToolFailure> {
         let args = checked_arguments(&self.parameters, &call.arguments)?;
         let input = parse_read_args(&args, self.config.read_limit)?;
-        let fs = self.env.fs()?;
-        let (target, info) = resolve_regular_read_target(&self.env, &fs, call, &input.file_path)?;
-        let chunks: Box<dyn Iterator<Item = Result<String, FsError>>> =
-            if info.size.is_none_or(|size| size as f64 >= self.config.read_stream_min_size) {
-                fs.stream_text(&target, Some(&call.signal))?
-            } else {
-                Box::new(std::iter::once(fs.read_text(&target, Some(&call.signal))))
-            };
-        let window = build_window(
-            chunks,
-            &ReadWindow {
-                offset: input.offset,
-                limit: input.limit,
-                max_line_length: self.config.read_max_line_length,
-                max_bytes: self.config.read_max_bytes,
-            },
-            &target.display_path,
-        )?;
+        let fs = OffFs(self.env.fs()?);
+        let (target, info) = resolve_regular_read_target(&self.env, &fs, call, &input.file_path).await?;
+        let request = ReadWindow {
+            offset: input.offset,
+            limit: input.limit,
+            max_line_length: self.config.read_max_line_length,
+            max_bytes: self.config.read_max_bytes,
+        };
+        let stream = info.size.is_none_or(|size| size as f64 >= self.config.read_stream_min_size);
+        let (job_target, signal) = (target.clone(), call.signal.clone());
+        let window = fs
+            .run(move |fs| {
+                let chunks: Box<dyn Iterator<Item = Result<String, FsError>>> = if stream {
+                    fs.stream_text(&job_target, Some(&signal))?
+                } else {
+                    Box::new(std::iter::once(fs.read_text(&job_target, Some(&signal))))
+                };
+                build_window(chunks, &request, &job_target.display_path)
+            })
+            .await?;
         let path = fs.process_path(&target);
         observed(&self.env.ctx, &target, &FsObservation::Present(info.version), &actor(call))?;
         // output.render: recompute the byte cap from the value, as the original does.
@@ -278,29 +348,12 @@ impl ReadTool {
     }
 }
 
-macro_rules! blocking_handler {
-    ($tool:ty) => {
-        impl ToolHandler for $tool {
-            fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
-                let tool = self.clone_for_call();
-                Box::pin(async move {
-                    blocking(move || tool.run(&call).unwrap_or_else(|failure| failure.outcome())).await
-                })
-            }
-        }
-    };
-}
-
-impl ReadTool {
-    fn clone_for_call(&self) -> Self {
-        Self {
-            env: self.env.clone(),
-            config: self.config.clone(),
-            parameters: self.parameters.clone(),
-        }
+impl ToolHandler for ReadTool {
+    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+        let tool = self.clone();
+        Box::pin(async move { tool.run(&call).await.unwrap_or_else(|failure| failure.outcome()) })
     }
 }
-blocking_handler!(ReadTool);
 
 fn apply_read_tool(ctx: &Context, config: &ToolFsConfig) -> Result<(), String> {
     let mut properties = Map::new();
@@ -384,11 +437,10 @@ impl MutationTool {
             .sandbox
             .resolve_policy(name, &EscalationArgs::from_args(&args), &call.agent, &call.call_id, &call.signal)
             .await?;
-        let tool = self.clone();
-        blocking(move || tool.mutate(&call, &args, &file_path, edit, policy)).await
+        self.mutate(&call, &args, &file_path, edit, policy).await
     }
 
-    fn mutate(
+    async fn mutate(
         &self,
         call: &ToolInvocation,
         args: &Value,
@@ -396,9 +448,9 @@ impl MutationTool {
         edit: Option<FsEditRequest>,
         policy: Option<SandboxExecutionPolicy>,
     ) -> Result<ToolOutcome, ToolFailure> {
-        let fs = self.env.fs()?;
-        let cwd = session_cwd(&self.env.ctx, call)?;
-        let target = fs.resolve(file_path, Some(&cwd), Some(&call.signal))?;
+        let fs = OffFs(self.env.fs()?);
+        let cwd = ensure_cwd(&self.env.ctx, call).await?;
+        let target = fs.resolve(file_path, Some(&cwd), Some(&call.signal)).await?;
         let exec = actor(call);
         let failed = |error: FsError| -> ToolFailure {
             remediate_fs_error(self.sandbox.map_error(error, policy.as_ref()), &target.display_path).into()
@@ -409,6 +461,7 @@ impl MutationTool {
                 let intent = write_intent(&self.env.ctx, &target, &exec, &|| Ok(None))?;
                 let outcome = fs
                     .write_text(&target, content, intent.as_ref(), Some(&call.signal), policy.as_ref())
+                    .await
                     .map_err(failed)?;
                 let path = mutation_path(&self.env, &fs, &target, &outcome.version, call)?;
                 let text = format!(
@@ -425,9 +478,10 @@ impl MutationTool {
                 ))
             }
             Some(edit) => {
-                let outcome = edit_intent(&self.env.ctx, &target, &exec).and_then(|intent| {
-                    fs.edit_text(&target, &edit, intent.as_ref(), Some(&call.signal), policy.as_ref())
-                });
+                let outcome = match edit_intent(&self.env.ctx, &target, &exec) {
+                    Ok(intent) => fs.edit_text(&target, &edit, intent.as_ref(), Some(&call.signal), policy.as_ref()).await,
+                    Err(error) => Err(error),
+                };
                 let outcome = outcome.map_err(failed)?;
                 let path = mutation_path(&self.env, &fs, &target, &outcome.version, call)?;
                 let text = if edit.replace_all {
@@ -545,15 +599,11 @@ impl PatchTool {
             .sandbox
             .resolve_policy("apply_patch", &EscalationArgs::from_args(&args), &call.agent, &call.call_id, &call.signal)
             .await?;
-        let tool = self.clone();
-        blocking(move || {
-            let input = args["input"].as_str().unwrap_or_default();
-            let fs = tool.env.fs()?;
-            let report = patch::execute_patch(&tool.env, &fs, &tool.sandbox, &call, input, policy.as_ref())?;
-            let value = patch::patch_tool_value(report)?;
-            Ok(text_outcome(patch::render_patch(&value), patch::presentation_meta(&value)))
-        })
-        .await
+        let input = args["input"].as_str().unwrap_or_default();
+        let fs = OffFs(self.env.fs()?);
+        let report = patch::execute_patch(&self.env, &fs, &self.sandbox, &call, input, policy.as_ref()).await?;
+        let value = patch::patch_tool_value(report)?;
+        Ok(text_outcome(patch::render_patch(&value), patch::presentation_meta(&value)))
     }
 }
 

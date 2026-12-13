@@ -3,7 +3,6 @@
 pub mod fetch_http;
 pub mod interim_host;
 pub mod runtime;
-pub mod tool_args;
 pub mod tool_web;
 
 use crate::plugin_host::fiber::Plugin;

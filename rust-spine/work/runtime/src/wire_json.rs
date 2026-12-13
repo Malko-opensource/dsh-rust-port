@@ -252,7 +252,8 @@ impl WireJson {
                     Node::Text(text) => out.push_str(js_text::to_json(&text.0)?.get()),
                     Node::Number(n) if !n.is_finite() => out.push_str("null"),
                     Node::Number(n) if *n == 0.0 => out.push('0'),
-                    Node::Number(n) => out.push_str(&serde_json::to_string(n)?),
+                    // `JSON.stringify` number text (ask 45): `9`, not `9.0`.
+                    Node::Number(n) => out.push_str(&crate::scalar_ops::number_text(*n)),
                     Node::Array(items) => {
                         out.push('[');
                         stack.push(Emit::Byte(']'));
@@ -368,3 +369,23 @@ pub(crate) fn pretty_object(object: &crate::wire::WireMap<Box<RawValue>>) -> Str
     out
 }
 
+
+#[cfg(test)]
+mod number_tests {
+    use super::WireJson;
+    use serde_json::value::RawValue;
+
+    /// Ask 45: numbers are written as `JSON.stringify` writes them.
+    #[test]
+    fn numbers_round_trip_in_json_stringify_form() {
+        let raw = RawValue::from_string(
+            r#"{"a":9,"b":1.5,"c":-0,"d":1e21,"e":0.000001,"f":1e-7,"g":-12,"h":1e20}"#.into(),
+        )
+        .unwrap();
+        let json = WireJson::from_raw(&raw).unwrap();
+        assert_eq!(
+            serde_json::to_string(&json).unwrap(),
+            r#"{"a":9,"b":1.5,"c":0,"d":1e+21,"e":0.000001,"f":1e-7,"g":-12,"h":100000000000000000000}"#
+        );
+    }
+}

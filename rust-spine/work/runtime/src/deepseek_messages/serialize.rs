@@ -56,6 +56,12 @@ impl PreparedMessages {
     pub fn body(&self) -> &RawValue {
         &self.body
     }
+
+    /// Replace the body with the same request plus merged extension fields
+    /// (llm-deepseek request-extensions.ts); the model and beta flags stay.
+    pub(crate) fn replace_body(&mut self, body: Box<RawValue>) {
+        self.body = body;
+    }
 }
 
 #[derive(Serialize)]
@@ -667,7 +673,7 @@ pub fn prepare_messages(
         output_config: Option<OutputConfig<'a>>,
         #[serde(skip_serializing_if = "Option::is_none")]
         system: Option<WireText>,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(skip_serializing_if = "Option::is_none", serialize_with = "crate::wire::js_number_opt")]
         temperature: Option<f64>,
         #[serde(skip_serializing_if = "Option::is_none")]
         stop_sequences: Option<&'a [WireText]>,

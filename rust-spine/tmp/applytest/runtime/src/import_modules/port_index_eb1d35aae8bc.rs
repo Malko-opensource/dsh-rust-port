@@ -1,0 +1,91 @@
+//! Source bindings mapped to their existing native definitions.
+#![allow(non_snake_case, unused_imports)]
+pub use crate::scalar_declarations::port_snapshot_3e4cb1cb3135::C_CORDIS_TREE_SCHEMA_VERSION as C_CORDIS_TREE_SCHEMA_VERSION;
+pub use crate::scalar_declarations::port_snapshot_3e4cb1cb3135::C_CORDIS_TREE_MAX_DEPTH as C_CORDIS_TREE_MAX_DEPTH;
+pub use crate::translated::port_cordis_c5633c48bd4d::C_CORDIS_TREE_TOPIC as C_CORDIS_TREE_TOPIC;
+pub fn C_FETCH_TOPICS(realm:&mut crate::data_values::Modules) -> crate::data_values::Value {
+    realm.load("packages/experimental/inspector/src/shared/bridge/messages/network.ts").expect("generated module")["FETCH_TOPICS"].clone()
+}
+pub use crate::error_classes::port_rpc_281661bc77ae::C_InspectorQueryRemoteError as C_InspectorQueryRemoteError;
+pub use crate::error_classes::port_rpc_281661bc77ae::InspectorQueryRemoteError as f_InspectorQueryRemoteError;
+pub fn C_INSPECTOR_PROTOCOL_VERSION(realm:&mut crate::data_values::Modules) -> crate::data_values::Value {
+    realm.load("packages/experimental/inspector/src/shared/bridge/version.ts").expect("generated module")["INSPECTOR_PROTOCOL_VERSION"].clone()
+}
+pub use crate::wire_records::port_control_f66609f46662::T_InspectorWorkerConfig as T_InspectorWorkerConfig;
+pub use crate::wire_records::port_control_f66609f46662::T_InspectorWorkerShutdown as T_InspectorWorkerShutdown;
+pub use crate::wire_records::port_control_f66609f46662::T_InspectorHostControl as T_InspectorHostControl;
+pub use crate::wire_records::port_control_f66609f46662::T_InspectorWorkerReady as T_InspectorWorkerReady;
+pub use crate::wire_records::port_control_f66609f46662::T_InspectorWorkerFailure as T_InspectorWorkerFailure;
+pub use crate::wire_records::port_control_f66609f46662::T_InspectorWorkerStopped as T_InspectorWorkerStopped;
+pub use crate::wire_records::port_control_f66609f46662::T_InspectorWorkerControl as T_InspectorWorkerControl;
+pub use crate::wire_records::port_control_f66609f46662::T_InspectorClientBootstrap as T_InspectorClientBootstrap;
+pub use crate::public_types::port_commands_7a1c002ba341::T_ClientRuntimeRemoteObject as T_ClientRuntimeRemoteObject;
+pub use crate::public_types::port_commands_7a1c002ba341::T_ClientRuntimePropertyDescriptor as T_ClientRuntimePropertyDescriptor;
+pub use crate::public_types::port_commands_7a1c002ba341::T_ClientRuntimeInternalPropertyDescriptor as T_ClientRuntimeInternalPropertyDescriptor;
+pub use crate::public_types::port_commands_7a1c002ba341::T_ClientRuntimeExceptionDetails as T_ClientRuntimeExceptionDetails;
+pub use crate::public_types::port_commands_7a1c002ba341::T_ClientCallArgument as T_ClientCallArgument;
+pub use crate::wire_records::port_commands_7a1c002ba341::T_ClientRuntimeEvaluateCommand as T_ClientRuntimeEvaluateCommand;
+pub use crate::wire_records::port_commands_7a1c002ba341::T_ClientRuntimeReleaseObjectGroupCommand as T_ClientRuntimeReleaseObjectGroupCommand;
+pub use crate::wire_records::port_commands_7a1c002ba341::T_ClientRuntimeGlobalLexicalScopeNamesCommand as T_ClientRuntimeGlobalLexicalScopeNamesCommand;
+pub use crate::public_types::port_commands_7a1c002ba341::T_ClientRuntimeCommand as T_ClientRuntimeCommand;
+pub use crate::public_types::port_commands_7a1c002ba341::T_ClientRuntimeCompletion as T_ClientRuntimeCompletion;
+pub use crate::public_types::port_commands_7a1c002ba341::T_ClientRuntimeResult as T_ClientRuntimeResult;
+pub use crate::wire_records::port_commands_7a1c002ba341::T_ClientRuntimeError as T_ClientRuntimeError;
+pub use crate::wire_records::port_console_frames_666382710a96::T_ClientConsoleCapability as T_ClientConsoleCapability;
+pub use crate::wire_records::port_frames_564a31419d79::T_ClientRuntimeCapability as T_ClientRuntimeCapability;
+pub use crate::public_types::port_commands_0a48e62c8f3e::T_ClientScriptDescriptor as T_ClientScriptDescriptor;
+pub use crate::contracts::port_commands_0a48e62c8f3e::T_ClientSourceContentKind as T_ClientSourceContentKind;
+pub use crate::public_types::port_commands_0a48e62c8f3e::T_ClientSourceCommand as T_ClientSourceCommand;
+pub use crate::public_types::port_commands_0a48e62c8f3e::T_ClientSourceResult as T_ClientSourceResult;
+pub use crate::wire_records::port_commands_0a48e62c8f3e::T_ClientSourceError as T_ClientSourceError;
+pub use crate::wire_records::port_frames_9f895eeb7b91::T_ClientSourcesCapability as T_ClientSourcesCapability;
+pub use crate::wire_records::port_observation_c90cc8ed9e2c::T_InspectorHeader as T_InspectorHeader;
+pub use crate::wire_records::port_observation_c90cc8ed9e2c::T_FetchIdentity as T_FetchIdentity;
+pub use crate::wire_records::port_observation_c90cc8ed9e2c::T_FetchStartPayload as T_FetchStartPayload;
+pub use crate::wire_records::port_observation_c90cc8ed9e2c::T_FetchBodyChunkPayload as T_FetchBodyChunkPayload;
+pub use crate::wire_records::port_observation_c90cc8ed9e2c::T_FetchRequestBodyEndPayload as T_FetchRequestBodyEndPayload;
+pub use crate::wire_records::port_observation_c90cc8ed9e2c::T_FetchResponsePayload as T_FetchResponsePayload;
+pub use crate::wire_records::port_observation_c90cc8ed9e2c::T_FetchEndPayload as T_FetchEndPayload;
+pub use crate::wire_records::port_observation_c90cc8ed9e2c::T_InspectorEventSourceMessage as T_InspectorEventSourceMessage;
+pub use crate::wire_records::port_observation_c90cc8ed9e2c::T_FetchErrorPayload as T_FetchErrorPayload;
+pub use crate::public_types::port_ids_ad921bc4de48::T_InspectorSourceId as T_InspectorSourceId;
+pub use crate::public_types::port_ids_ad921bc4de48::T_InspectorSourceGeneration as T_InspectorSourceGeneration;
+pub use crate::public_types::port_ids_ad921bc4de48::T_ClientRuntimeSessionId as T_ClientRuntimeSessionId;
+pub use crate::public_types::port_ids_ad921bc4de48::T_ClientRuntimeRequestId as T_ClientRuntimeRequestId;
+pub use crate::public_types::port_ids_ad921bc4de48::T_ClientSourceSessionId as T_ClientSourceSessionId;
+pub use crate::public_types::port_ids_ad921bc4de48::T_ClientSourceRequestId as T_ClientSourceRequestId;
+pub use crate::public_types::port_ids_ad921bc4de48::T_ClientRemoteObjectHandle as T_ClientRemoteObjectHandle;
+pub use crate::wire_records::port_json_09a4a81a199a::T_InspectorJsonPrimitive as T_InspectorJsonPrimitive;
+pub use crate::wire_records::port_json_09a4a81a199a::T_InspectorJsonValue as T_InspectorJsonValue;
+pub use crate::wire_records::port_json_09a4a81a199a::T_InspectorJsonObject as T_InspectorJsonObject;
+pub use crate::wire_records::port_commands_a7f34f1bc025::T_CordisTreeGetQuery as T_CordisTreeGetQuery;
+pub use crate::wire_records::port_commands_a7f34f1bc025::T_InspectorQuery as T_InspectorQuery;
+pub use crate::wire_records::port_commands_a7f34f1bc025::T_InspectorQueryError as T_InspectorQueryError;
+pub use crate::public_types::port_frames_fbfcc3880b88::T_InspectorQueryRequestId as T_InspectorQueryRequestId;
+pub use crate::wire_records::port_rpc_281661bc77ae::T_InspectorQueryConnectionOptions as T_InspectorQueryConnectionOptions;
+pub use crate::error_classes::port_rpc_281661bc77ae::T_InspectorQueryRemoteError as T_InspectorQueryRemoteError;
+pub use crate::contracts::port_capabilities_b7da0e02cbdd::T_RuntimeOperation as T_RuntimeOperation;
+pub use crate::contracts::port_capabilities_b7da0e02cbdd::T_ConsoleOperation as T_ConsoleOperation;
+pub use crate::contracts::port_capabilities_b7da0e02cbdd::T_SourceOperation as T_SourceOperation;
+pub use crate::contracts::port_capabilities_b7da0e02cbdd::T_DebuggerOperation as T_DebuggerOperation;
+pub use crate::wire_records::port_capabilities_b7da0e02cbdd::T_InspectorRealmCapabilities as T_InspectorRealmCapabilities;
+pub use crate::contracts::port_console_93342c619b8c::T_RuntimeConsoleType as T_RuntimeConsoleType;
+pub use crate::public_types::port_console_93342c619b8c::T_RuntimeConsoleBackendEvent as T_RuntimeConsoleBackendEvent;
+pub use crate::wire_records::port_debugger_e8d9cd2f5cf0::T_RuntimeCallFrameEvaluationRequest as T_RuntimeCallFrameEvaluationRequest;
+pub use crate::wire_records::port_debugger_e8d9cd2f5cf0::T_RuntimeDebuggerEnableRequest as T_RuntimeDebuggerEnableRequest;
+pub use crate::wire_records::port_debugger_e8d9cd2f5cf0::T_RuntimeDebuggerResumeRequest as T_RuntimeDebuggerResumeRequest;
+pub use crate::public_types::port_debugger_e8d9cd2f5cf0::T_RuntimeDebuggerEvent as T_RuntimeDebuggerEvent;
+pub use crate::public_types::port_debugger_e8d9cd2f5cf0::T_RuntimeCallFrameEvaluation as T_RuntimeCallFrameEvaluation;
+pub use crate::public_types::port_ids_3b62ccdb4536::T_InspectorRealmId as T_InspectorRealmId;
+pub use crate::public_types::port_ids_3b62ccdb4536::T_RuntimeBackendObjectHandle as T_RuntimeBackendObjectHandle;
+pub use crate::public_types::port_ids_3b62ccdb4536::T_RuntimeScriptKey as T_RuntimeScriptKey;
+pub use crate::public_types::port_operations_e171ed3884d6::T_RuntimeCallArgument as T_RuntimeCallArgument;
+pub use crate::wire_records::port_operations_e171ed3884d6::T_RuntimeExecutionContext as T_RuntimeExecutionContext;
+pub use crate::wire_records::port_operations_e171ed3884d6::T_RuntimeEvaluateRequest as T_RuntimeEvaluateRequest;
+pub use crate::contracts::port_remote_object_5310cce89f91::T_RuntimeRemoteObjectType as T_RuntimeRemoteObjectType;
+pub use crate::contracts::port_remote_object_5310cce89f91::T_RuntimeRemoteObjectSubtype as T_RuntimeRemoteObjectSubtype;
+pub use crate::contracts::port_observation_a03fa3b7de88::T_InspectorSourceKind as T_InspectorSourceKind;
+pub use crate::wire_records::port_observation_a03fa3b7de88::T_InspectorSourceCapability as T_InspectorSourceCapability;
+pub use crate::wire_records::port_observation_a03fa3b7de88::T_InspectorRecordInput as T_InspectorRecordInput;
+pub use crate::public_types::port_observation_a03fa3b7de88::T_SourceToWorkerFrame as T_SourceToWorkerFrame;
+pub use crate::public_types::port_observation_a03fa3b7de88::T_WorkerToSourceFrame as T_WorkerToSourceFrame;

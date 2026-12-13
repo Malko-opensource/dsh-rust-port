@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shell-windows-appearance"
+description = "Enables the shell_windows_appearance command without any pre-configured scope."
+commands.allow = ["shell_windows_appearance"]
+
+[[permission]]
+identifier = "deny-shell-windows-appearance"
+description = "Denies the shell_windows_appearance command without any pre-configured scope."
+commands.deny = ["shell_windows_appearance"]

@@ -211,3 +211,44 @@ fn spine_frame_values_fold_and_deliver_like_native_frames() {
     assert!(spine.publish_assistant_value(&id, 9, &serde_json::json!({"type": "delta"})).is_err());
     assert!(spine_sub.try_next().is_none());
 }
+
+/// Grok sesshost4 should-fix 2: a fold after subscribing stops at the first
+/// queued `session/event` of the id, and folds nothing when a creation of the
+/// id is queued (a rebind after the subscription), wherever it is queued.
+#[test]
+fn queued_fold_stops_at_the_first_event_and_skips_a_rebound_id() {
+    let signals = SessionSignals::default();
+    let queue = signals.subscribe();
+    let (id, other) = (text("s"), text("o"));
+    let blank = |id: &WireText| {
+        Arc::new(Header {
+            version: crate::session_files::CURRENT,
+            stored_version: crate::session_files::CURRENT,
+            id: id.clone(),
+            created_at: 1,
+            cwd: None,
+            parent: None,
+            seeded: false,
+            origin: None,
+            delegation_depth: 0,
+            agent_preset: None,
+        })
+    };
+    let published = |id: &WireText, count: usize| SessionSignal::Published {
+        id: id.clone(),
+        count,
+        activity: Vec::new(),
+        events: Arc::from(vec![RawValue::from_string("{}".into()).unwrap()]),
+    };
+    assert_eq!(queue.queued_fold(&id), QueuedFold::Whole);
+    signals.publish(published(&other, 9));
+    signals.publish(SessionSignal::Created { id: other.clone(), count: 0, header: blank(&other), inherited: 0, seed: Arc::from(Vec::new()) });
+    assert_eq!(queue.queued_fold(&id), QueuedFold::Whole);
+    signals.publish(published(&id, 4));
+    signals.publish(published(&id, 5));
+    assert_eq!(queue.queued_fold(&id), QueuedFold::Before(3));
+    signals.publish(SessionSignal::Disposed { id: id.clone() });
+    assert_eq!(queue.queued_fold(&id), QueuedFold::Before(3));
+    signals.publish(SessionSignal::Created { id: id.clone(), count: 0, header: blank(&id), inherited: 0, seed: Arc::from(Vec::new()) });
+    assert_eq!(queue.queued_fold(&id), QueuedFold::Skip);
+}

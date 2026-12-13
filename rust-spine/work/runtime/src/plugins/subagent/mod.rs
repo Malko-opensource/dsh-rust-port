@@ -19,10 +19,8 @@ pub mod control;
 pub mod depth;
 pub mod descriptor;
 pub mod error;
-/// Node `path` in the host flavor, shared with the fs packages.
-#[allow(dead_code)]
-#[path = "../fs/paths.rs"]
-mod host_paths;
+/// Node `path` in the host flavor: the fs packages' module.
+use crate::plugins::fs::paths as host_paths;
 pub mod interim_host;
 pub mod json_schema;
 pub mod lifecycle;
@@ -34,6 +32,7 @@ pub mod out_of_process;
 pub mod projection;
 pub mod providers;
 pub mod service;
+pub mod session_host_binding;
 pub mod structured;
 pub mod tool_control;
 pub mod tool_list_models;

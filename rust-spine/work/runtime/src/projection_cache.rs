@@ -16,7 +16,20 @@ mod definitions;
 pub use contract::DOMAIN;
 #[path = "projection_fold.rs"]
 mod fold;
-pub use fold::{ProjectionBaseline, ProjectionRegistry};
+#[path = "projection_native.rs"]
+pub mod native;
+
+// The spine's subagent identity projection, for tests only: `plugins/subagent`
+// is not in the shared plugin tree yet, so no Host mounts its unit.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "plugins/subagent/descriptor.rs"]
+mod descriptor;
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "plugins/subagent/projection.rs"]
+pub(crate) mod spine_subagent_projection;
+pub use fold::{ProjectionBaseline, ProjectionCursor, ProjectionRegistry};
 pub(crate) use fold::advance_model_selection;
 
 type Raw = Box<RawValue>;
@@ -83,7 +96,24 @@ pub enum DomainStorage {
 #[derive(Clone)]
 pub struct ProjectionCache {
     backend: DomainStorage,
-    units: Vec<&'static Projection>,
+    units: Vec<CacheUnit>,
+}
+
+/// One summary unit as the checkpoint reader sees it: its key, its state
+/// version (a persisted row of another version is skipped), and its reader.
+#[derive(Clone)]
+pub(crate) struct CacheUnit {
+    pub(crate) key: &'static str,
+    pub(crate) version: u64,
+    unit: fold::Unit,
+}
+impl CacheUnit {
+    pub(crate) fn read(&self, raw: &RawValue) -> Option<Raw> {
+        match &self.unit {
+            fold::Unit::Generated(unit) => unit.read(raw),
+            fold::Unit::Native(unit) => unit.read(raw),
+        }
+    }
 }
 impl ProjectionCache {
     pub fn configured(backend: DomainStorage, enabled: impl FnMut(&str) -> bool) -> Self {
@@ -93,7 +123,8 @@ impl ProjectionCache {
         let units = registry
             .units
             .into_iter()
-            .filter(|unit| unit.summary)
+            .filter(|unit| unit.summary())
+            .map(|unit| CacheUnit { key: unit.key(), version: unit.version(), unit })
             .collect();
         Self { backend, units }
     }
@@ -155,7 +186,7 @@ enum Medium<'a> {
 }
 pub(crate) struct Reader<'a> {
     backend: Medium<'a>,
-    pub(crate) units: &'a [&'static Projection],
+    pub(crate) units: &'a [CacheUnit],
 }
 impl Reader<'_> {
     pub(crate) fn record(&self, id: &WireText) -> Option<HashMap<String, Raw>> {

@@ -1,0 +1,6 @@
+**BLOCKER** — [projections.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugin_host/registries/projections.rs:323): Final release removes the registration but retains its cells. Re-registering the same key with the same state type reuses those cells, even if the new definition has different configuration or fold behavior. `advance` resets a cell only when its state type differs. The pinned TypeScript creates a new registration with new cells, so the Rust path can serve and continue folding stale state. Clear that key’s cells on final release or give registrations an identity that invalidates old cells.
+
+**SHOULD-FIX** — [projections.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugin_host/registries/projections.rs:443): Catch-up clears the cached comparison view for every event accepted by `reads`, including events where `apply` leaves state unchanged. If a read advances such an event before `drive`, a later internal state change whose wire view is unchanged is published as a false `onChanged` change. The original clears its view slot only when the state changes.
+
+The configured-unit precedence and the inspected session-host call sites did not reveal another blocker. This was a read-only review; I did not run tests or alter either tree.
+EXIT 0

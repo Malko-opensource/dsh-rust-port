@@ -6,7 +6,8 @@
 use super::schema::{checked_arguments, js_number, js_trim, ToolFailure};
 use super::search::{config_number, js_string};
 use super::service::*;
-use super::tool_fs::{actor, blocking, object_schema, register};
+use super::tool_fs::{actor, object_schema, register, OffFs};
+use crate::plugin_host::registries::Signal;
 use crate::plugin_host::registries::tools::{ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome};
 use crate::plugin_host::{BoxFuture, Context};
 use crate::plugins::permissions::sandbox::sandbox_denial_marker;
@@ -80,7 +81,7 @@ impl MutationPolicy {
     }
 }
 
-fn resolve_target(fs: &FsService, path: &str, call: &ToolInvocation) -> Result<FsTarget, ToolFailure> {
+async fn resolve_target(fs: &OffFs, path: &str, call: &ToolInvocation) -> Result<FsTarget, ToolFailure> {
     if js_trim(path).is_empty() {
         return Err(ToolFailure::arg("path must be a non-empty string"));
     }
@@ -89,17 +90,17 @@ fn resolve_target(fs: &FsService, path: &str, call: &ToolInvocation) -> Result<F
             "The path {path} is not an absolute path, it should start with `/`. Maybe you meant /{path}?"
         )));
     }
-    Ok(fs.resolve(path, None, Some(&call.signal))?)
+    Ok(fs.resolve(path, None, Some(&call.signal)).await?)
 }
 
-fn stat_existing(
+async fn stat_existing(
     ctx: &Context,
-    fs: &FsService,
+    fs: &OffFs,
     target: &FsTarget,
     command: &str,
     call: &ToolInvocation,
 ) -> Result<FsInfo, ToolFailure> {
-    let Some(info) = fs.stat(target, Some(&call.signal))? else {
+    let Some(info) = fs.stat(target, Some(&call.signal)).await? else {
         observed(ctx, target, &FsObservation::Absent, &actor(call))?;
         return Err(FsError::new(
             format!("The path {} does not exist. Please provide a valid path.", target.display_path),
@@ -198,9 +199,10 @@ fn utf16_cmp(left: &str, right: &str) -> std::cmp::Ordering {
     left.encode_utf16().cmp(right.encode_utf16())
 }
 
-fn list_directory(fs: &FsService, target: &FsTarget, max: usize, call: &ToolInvocation) -> Result<String, ToolFailure> {
-    fn visit(fs: &FsService, dir: &FsTarget, depth: u32, call: &ToolInvocation, rows: &mut Vec<String>) -> Result<(), FsError> {
-        for entry in fs.list_dir(dir, Some(&call.signal))? {
+/// The listing walks the provider only, so it runs as one blocking job.
+async fn list_directory(fs: &OffFs, target: &FsTarget, max: usize, call: &ToolInvocation) -> Result<String, ToolFailure> {
+    fn visit(fs: &FsService, dir: &FsTarget, depth: u32, signal: &Signal, rows: &mut Vec<String>) -> Result<(), FsError> {
+        for entry in fs.list_dir(dir, Some(signal))? {
             if entry.name.starts_with('.') || entry.name == "node_modules" || entry.name == "__pycache__" {
                 continue;
             }
@@ -211,13 +213,18 @@ fn list_directory(fs: &FsService, target: &FsTarget, max: usize, call: &ToolInvo
             };
             rows.push(format!("{kind}\t{}", entry.target.display_path));
             if entry.file_type == FileType::Directory && depth < 2 {
-                visit(fs, &entry.target, depth + 1, call, rows)?;
+                visit(fs, &entry.target, depth + 1, signal, rows)?;
             }
         }
         Ok(())
     }
-    let mut rows = vec![format!("d\t{}", target.display_path)];
-    visit(fs, target, 1, call, &mut rows)?;
+    let (root, signal) = (target.clone(), call.signal.clone());
+    let mut rows = fs
+        .run(move |fs| {
+            let mut rows = vec![format!("d\t{}", root.display_path)];
+            visit(fs, &root, 1, &signal, &mut rows).map(|()| rows)
+        })
+        .await?;
     rows.sort_by(|left, right| {
         let l = &left[left.find('\t').map_or(0, |i| i + 1)..];
         let r = &right[right.find('\t').map_or(0, |i| i + 1)..];
@@ -243,13 +250,14 @@ fn opt_str<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
 }
 
 impl Editor {
-    fn fs(&self) -> Result<Arc<FsService>, ToolFailure> {
+    fn fs(&self) -> Result<OffFs, ToolFailure> {
         self.ctx
             .get::<FsService>("fs")
+            .map(OffFs)
             .ok_or_else(|| ToolFailure::plain("the fs service is unavailable"))
     }
 
-    fn run(&self, call: &ToolInvocation) -> Result<ToolOutcome, ToolFailure> {
+    async fn run(&self, call: &ToolInvocation) -> Result<ToolOutcome, ToolFailure> {
         let args = checked_arguments(&self.parameters, &call.arguments)?;
         let path = args["path"].as_str().unwrap_or_default();
         let text = match args["command"].as_str().unwrap_or_default() {
@@ -258,9 +266,9 @@ impl Editor {
                     .get("view_range")
                     .and_then(Value::as_array)
                     .map(|items| items.iter().map(|n| n.as_f64().unwrap_or(f64::NAN)).collect());
-                self.view(path, range.as_deref(), call)?
+                self.view(path, range.as_deref(), call).await?
             }
-            "create" => self.create(path, opt_str(&args, "file_text"), call)?,
+            "create" => self.create(path, opt_str(&args, "file_text"), call).await?,
             "str_replace" => {
                 let new_str = match args.get("new_str") {
                     Some(Value::Null) => {
@@ -270,11 +278,11 @@ impl Editor {
                     }
                     other => other.and_then(Value::as_str),
                 };
-                self.replace(path, opt_str(&args, "old_str"), new_str, call)?
+                self.replace(path, opt_str(&args, "old_str"), new_str, call).await?
             }
             _ => {
                 let line = args.get("insert_line").and_then(Value::as_f64);
-                self.insert(path, line, opt_str(&args, "new_str"), call)?
+                self.insert(path, line, opt_str(&args, "new_str"), call).await?
             }
         };
         Ok(ToolOutcome {
@@ -285,17 +293,17 @@ impl Editor {
         })
     }
 
-    fn view(&self, path: &str, range: Option<&[f64]>, call: &ToolInvocation) -> Result<String, ToolFailure> {
+    async fn view(&self, path: &str, range: Option<&[f64]>, call: &ToolInvocation) -> Result<String, ToolFailure> {
         let fs = self.fs()?;
-        let target = resolve_target(&fs, path, call)?;
-        let info = stat_existing(&self.ctx, &fs, &target, "view", call)?;
+        let target = resolve_target(&fs, path, call).await?;
+        let info = stat_existing(&self.ctx, &fs, &target, "view", call).await?;
         if info.file_type == FileType::Directory {
             if range.is_some() {
                 return Err(ToolFailure::arg(
                     "The `view_range` parameter is not allowed when `path` points to a directory.",
                 ));
             }
-            return list_directory(&fs, &target, self.max_output_chars, call);
+            return list_directory(&fs, &target, self.max_output_chars, call).await;
         }
         if info.file_type != FileType::File {
             return Err(FsError::new(
@@ -304,16 +312,16 @@ impl Editor {
             )
             .into());
         }
-        let content = fs.read_text(&target, Some(&call.signal))?;
+        let content = fs.read_text(&target, Some(&call.signal)).await?;
         observed(&self.ctx, &target, &FsObservation::Present(info.version), &actor(call))?;
         format_file_view(&target.display_path, &content, self.max_output_chars, range)
     }
 
-    fn create(&self, path: &str, file_text: Option<&str>, call: &ToolInvocation) -> Result<String, ToolFailure> {
+    async fn create(&self, path: &str, file_text: Option<&str>, call: &ToolInvocation) -> Result<String, ToolFailure> {
         let content = required_for_command(file_text, "file_text", "create", true)?;
         let policy = self.policy.resolve(call)?;
         let fs = self.fs()?;
-        let target = resolve_target(&fs, path, call)?;
+        let target = resolve_target(&fs, path, call).await?;
         let already_exists = || {
             FsError::new(
                 format!(
@@ -323,12 +331,13 @@ impl Editor {
                 FsErrorCode::AlreadyExists,
             )
         };
-        if fs.stat(&target, Some(&call.signal))?.is_some() {
+        if fs.stat(&target, Some(&call.signal)).await?.is_some() {
             return Err(already_exists().into());
         }
         let intent = write_intent(&self.ctx, &target, &actor(call), &|| Ok(Some(FsWriteIntent::CreateIfAbsent)))?;
         let outcome = fs
             .write_text(&target, content, intent.as_ref(), Some(&call.signal), policy.as_ref())
+            .await
             .map_err(|error| {
                 if error.code == FsErrorCode::NotObserved {
                     already_exists()
@@ -340,14 +349,14 @@ impl Editor {
         Ok(format!("New file created successfully at: {}", target.display_path))
     }
 
-    fn replace(&self, path: &str, old_str: Option<&str>, new_str: Option<&str>, call: &ToolInvocation) -> Result<String, ToolFailure> {
+    async fn replace(&self, path: &str, old_str: Option<&str>, new_str: Option<&str>, call: &ToolInvocation) -> Result<String, ToolFailure> {
         let policy = self.policy.resolve(call)?;
         let fs = self.fs()?;
-        let target = resolve_target(&fs, path, call)?;
+        let target = resolve_target(&fs, path, call).await?;
         let intent = edit_intent(&self.ctx, &target, &actor(call))?;
         let old = required_for_command(old_str, "old_str", "str_replace", false)?;
         let new = new_str.unwrap_or("");
-        let info = stat_existing(&self.ctx, &fs, &target, "str_replace", call)?;
+        let info = stat_existing(&self.ctx, &fs, &target, "str_replace", call).await?;
         if info.file_type != FileType::File {
             return Err(FsError::new(
                 format!("cannot edit \"{}\": not a regular file", target.display_path),
@@ -355,7 +364,7 @@ impl Editor {
             )
             .into());
         }
-        let before = fs.read_text(&target, Some(&call.signal))?;
+        let before = fs.read_text(&target, Some(&call.signal)).await?;
         let offsets: Vec<usize> = before.match_indices(old).map(|(offset, _)| offset).collect();
         let Some(&offset) = offsets.first() else {
             return Err(FsError::new(
@@ -391,21 +400,22 @@ impl Editor {
         let expected = FsWriteIntent::ReplaceIfVersion(intent.unwrap_or(info.version));
         let outcome = fs
             .write_text(&target, &after, Some(&expected), Some(&call.signal), policy.as_ref())
+            .await
             .map_err(|error| self.policy.map_error(error, policy.as_ref()))?;
         observed(&self.ctx, &target, &FsObservation::Present(outcome.version), &actor(call))?;
         Ok(format!("The file {} has been edited successfully.", target.display_path))
     }
 
-    fn insert(&self, path: &str, insert_line: Option<f64>, new_str: Option<&str>, call: &ToolInvocation) -> Result<String, ToolFailure> {
+    async fn insert(&self, path: &str, insert_line: Option<f64>, new_str: Option<&str>, call: &ToolInvocation) -> Result<String, ToolFailure> {
         let Some(insert_line) = insert_line else {
             return Err(ToolFailure::arg("Parameter `insert_line` is required for command: insert"));
         };
         let value = required_for_command(new_str, "new_str", "insert", true)?;
         let policy = self.policy.resolve(call)?;
         let fs = self.fs()?;
-        let target = resolve_target(&fs, path, call)?;
+        let target = resolve_target(&fs, path, call).await?;
         let intent = edit_intent(&self.ctx, &target, &actor(call))?;
-        let info = stat_existing(&self.ctx, &fs, &target, "insert", call)?;
+        let info = stat_existing(&self.ctx, &fs, &target, "insert", call).await?;
         if info.file_type != FileType::File {
             return Err(FsError::new(
                 format!("cannot insert into \"{}\": not a regular file", target.display_path),
@@ -413,7 +423,7 @@ impl Editor {
             )
             .into());
         }
-        let before = fs.read_text(&target, Some(&call.signal))?;
+        let before = fs.read_text(&target, Some(&call.signal)).await?;
         let lines = split_lines(&before);
         if !insert_line.is_finite() || insert_line.fract() != 0.0 || insert_line < 0.0 || insert_line > lines.len() as f64 {
             return Err(ToolFailure::arg(format!(
@@ -430,6 +440,7 @@ impl Editor {
         let expected = FsWriteIntent::ReplaceIfVersion(intent.unwrap_or(info.version));
         let outcome = fs
             .write_text(&target, &after, Some(&expected), Some(&call.signal), policy.as_ref())
+            .await
             .map_err(|error| self.policy.map_error(error, policy.as_ref()))?;
         observed(&self.ctx, &target, &FsObservation::Present(outcome.version), &actor(call))?;
         Ok(format!("The file {} has been edited successfully.", target.display_path))
@@ -441,7 +452,7 @@ struct Handler(Arc<Editor>);
 impl ToolHandler for Handler {
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let editor = self.0.clone();
-        Box::pin(async move { blocking(move || editor.run(&call).unwrap_or_else(|f| f.outcome())).await })
+        Box::pin(async move { editor.run(&call).await.unwrap_or_else(|f| f.outcome()) })
     }
 }
 

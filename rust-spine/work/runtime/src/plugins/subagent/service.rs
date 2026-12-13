@@ -15,7 +15,7 @@ use super::manager::{
 use super::names::{json_string, ROOT_AGENT_NAME};
 use super::projection::{SubagentIdentityProjection, SubagentTimingProjection};
 use super::types::{ModelSelection, RemoteError, SubagentCapabilities};
-use crate::plugin_host::registries::projections::SessionProjections;
+use crate::plugin_host::registries::projections::{SessionProjections, WireView};
 use crate::plugin_host::registries::Signal;
 use crate::plugin_host::Context;
 use indexmap::IndexMap;
@@ -501,8 +501,20 @@ pub fn register_projections(ctx: &Context) -> Result<(), String> {
     let projections = ctx
         .get::<SessionProjections>("sessionProjections")
         .ok_or("the sessionProjections service is unavailable")?;
-    projections.register(ctx, SubagentCatalogProjection)?;
-    projections.register(ctx, SubagentTimingProjection)?;
-    projections.register(ctx, SubagentIdentityProjection)?;
+    // Each unit's `wire.view` (catalog.ts, projection.ts); summaries carry all three.
+    projections.register_wire(
+        ctx,
+        SubagentCatalogProjection,
+        WireView {
+            reads: Some(|name| name == "subagent/catalog"),
+            ..WireView::fallible(|state: &super::catalog::SubagentCatalogState| state.entries().map(Value::Array))
+        },
+    )?;
+    projections.register_wire(ctx, SubagentTimingProjection, WireView::new(super::projection::TimingState::view))?;
+    projections.register_wire(
+        ctx,
+        SubagentIdentityProjection,
+        WireView { reads: Some(|name| name == "subagent/descriptor"), ..WireView::new(super::projection::IdentityState::view) },
+    )?;
     Ok(())
 }

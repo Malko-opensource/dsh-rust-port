@@ -1,0 +1,8 @@
+**No BLOCKER found.** The round 1 registration and read-ahead findings are fixed in the checked copy. I reviewed the patch read-only; I did not run tests or change either tree.
+
+- **SHOULD-FIX** — [projections.rs:544](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugin_host/registries/projections.rs:544): `drive` copies listeners before folding, then invokes that copy. If a per-key listener removes an event listener, the removed listener still receives this event. The pinned TypeScript iterates the live listener sets, so removal during dispatch takes effect immediately. Registration during dispatch has the corresponding difference.
+
+- **SHOULD-FIX** — [projections.rs:500](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugin_host/registries/projections.rs:500): `advance` calls `agent.snapshot_events` while holding `cells`; `snapshot` also computes a view under that lock at [line 468](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugin_host/registries/projections.rs:468). These are calls into agent or domain code and can re-enter projection reads, deadlocking the runtime thread. Move those calls outside the lock or document and enforce a non-reentrant contract.
+
+- **NIT** — [session_stats.rs:1](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugins/leaves2/session_stats.rs:1): The module comment still says client delivery is unported, although this patch registers and serves its wire view.
+EXIT 0

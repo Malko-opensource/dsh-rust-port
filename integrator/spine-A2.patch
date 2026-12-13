@@ -1,0 +1,1644 @@
+--- a/runtime/src/plugin_host/registries/projections.rs
++++ b/runtime/src/plugin_host/registries/projections.rs
+@@ -4,15 +4,26 @@
+ //! A domain registers one [`ProjectionDefinition`] per key and reads it with
+ //! [`ProjectionHandle::state_of`]. Every read first folds the events committed
+ //! since that Session's previous read, so a state always covers the whole
+-//! committed log, whichever path appended to it. For a pure fold this equals
+-//! the original's eager drive on every `session/event`. Not ported yet: the
+-//! client views (`wire`), change feeds, summaries and persisted checkpoints
+-//! (dsh-session-projection-cache).
+-use super::AgentHandle;
++//! committed log, whichever path appended to it.
++//!
++//! A unit registered with a [`WireView`] ([`SessionProjections::register_wire`])
++//! is client-visible: [`SessionProjections::snapshot`] serves its view,
++//! [`SessionProjections::summary_keys`] lists it unless it declares
++//! `summary: false`, and the change feed ([`SessionProjections::on_changed`],
++//! [`SessionProjections::on_event_changed`]) publishes its changed views while
++//! [`SessionProjections::drive`] passes each committed event (`session/event`)
++//! through every unit. The session host delivers the views to clients through
++//! [`SessionProjections::wire_units`] (`ProjectionRegistry::with_live`).
++//! Not ported: persisted checkpoints of these units (dsh-session-projection-cache).
++use super::{AgentHandle, AgentRef};
+ use crate::plugin_host::Context;
++use indexmap::IndexMap;
+ use serde_json::Value;
+ use std::any::{Any, TypeId};
++use std::cell::RefCell;
+ use std::collections::HashMap;
++use std::rc::Rc;
++use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::{Arc, Mutex};
+ 
+ /// One domain's fold (`ProjectionDefinition`). `apply` must be pure and
+@@ -36,68 +47,346 @@
+     }
+ }
+ 
+-struct Registration {
++/// State → wire value (`wire.view`).
++pub enum ViewFn<S> {
++    View(fn(&S) -> Value),
++    /// A view that can throw (`Err`).
++    Fallible(fn(&S) -> Result<Value, String>),
++}
++
++impl<S> Clone for ViewFn<S> {
++    fn clone(&self) -> Self {
++        match self {
++            Self::View(view) => Self::View(*view),
++            Self::Fallible(view) => Self::Fallible(*view),
++        }
++    }
++}
++
++/// A unit's client view (`ProjectionDefinition.wire`).
++pub struct WireView<S> {
++    /// State → wire value (`wire.view`).
++    pub view: ViewFn<S>,
++    /// `wire.viewSchema`: checks a view before it leaves the host; its error
++    /// fails the read (snapshot) or stops the drive of that event.
++    pub schema: Option<fn(&Value) -> Result<(), String>>,
++    /// Whether a Session summary carries the unit (`wire.summary`, default `true`).
++    pub summary: bool,
++    /// The event types the fold reads (`None`: every event). The session
++    /// host decodes only these for the unit; [`SessionProjections::drive`]
++    /// recomputes the view only after them.
++    pub reads: Option<fn(&str) -> bool>,
++}
++
++impl<S> WireView<S> {
++    /// A view carried by summaries, reading every event, without a schema.
++    pub fn new(view: fn(&S) -> Value) -> Self {
++        Self { view: ViewFn::View(view), schema: None, summary: true, reads: None }
++    }
++
++    /// [`Self::new`] for a view that can fail.
++    pub fn fallible(view: fn(&S) -> Result<Value, String>) -> Self {
++        Self { view: ViewFn::Fallible(view), ..Self::new(|_| Value::Null) }
++    }
++}
++
++impl<S> Clone for WireView<S> {
++    fn clone(&self) -> Self {
++        Self { view: self.view.clone(), schema: self.schema, summary: self.summary, reads: self.reads }
++    }
++}
++
++type AnyState = Box<dyn Any + Send + Sync>;
++
++/// A registered unit with its state type erased: the definition and its wire
++/// view behind `Any`, and the monomorphized functions that read them.
++struct ErasedUnit {
++    key: &'static str,
+     version: u32,
+-    state: TypeId,
++    state_type: TypeId,
++    summary: Option<bool>,
++    reads: Option<fn(&str) -> bool>,
++    /// Distinguishes this registration's cells from those of an earlier,
++    /// released registration of the same key (the original's new cells).
++    generation: u64,
++    /// `Arc<P>`.
++    definition: AnyState,
++    /// `Option<WireView<P::State>>`.
++    wire: AnyState,
++    init_fn: fn(&ErasedUnit, &Value, u64) -> AnyState,
++    apply_fn: fn(&ErasedUnit, &mut AnyState, &Value) -> Result<(), String>,
++    view_fn: fn(&ErasedUnit, &AnyState) -> Option<Result<Value, String>>,
++}
++
++fn erased_init<P: ProjectionDefinition>(unit: &ErasedUnit, header: &Value, inherited: u64) -> AnyState {
++    let definition = unit.definition.downcast_ref::<Arc<P>>().expect("session projection definition type");
++    Box::new(definition.init(header, inherited))
++}
++
++fn erased_apply<P: ProjectionDefinition>(unit: &ErasedUnit, state: &mut AnyState, event: &Value) -> Result<(), String> {
++    let definition = unit.definition.downcast_ref::<Arc<P>>().expect("session projection definition type");
++    let state = state.downcast_mut::<P::State>().ok_or("session projection state type")?;
++    definition.try_apply(state, event)
++}
++
++fn erased_view<P: ProjectionDefinition>(unit: &ErasedUnit, state: &AnyState) -> Option<Result<Value, String>> {
++    let wire = unit.wire.downcast_ref::<Option<WireView<P::State>>>()?.as_ref()?;
++    let Some(state) = state.downcast_ref::<P::State>() else {
++        return Some(Err("session projection state type".into()));
++    };
++    let value = match wire.view {
++        ViewFn::View(view) => Ok(view(state)),
++        ViewFn::Fallible(view) => view(state),
++    };
++    Some(value.and_then(|value| match wire.schema {
++        Some(schema) => schema(&value).map(|()| value),
++        None => Ok(value),
++    }))
++}
++
++impl ErasedUnit {
++    fn new<P: ProjectionDefinition>(definition: Arc<P>, wire: Option<WireView<P::State>>, generation: u64) -> Self {
++        Self {
++            key: definition.key(),
++            version: definition.state_version(),
++            state_type: TypeId::of::<P::State>(),
++            summary: wire.as_ref().map(|wire| wire.summary),
++            reads: wire.as_ref().and_then(|wire| wire.reads),
++            generation,
++            definition: Box::new(definition),
++            wire: Box::new(wire),
++            init_fn: erased_init::<P>,
++            apply_fn: erased_apply::<P>,
++            view_fn: erased_view::<P>,
++        }
++    }
++    fn key(&self) -> &'static str {
++        self.key
++    }
++    fn version(&self) -> u32 {
++        self.version
++    }
++    fn init(&self, header: &Value, inherited_event_count: u64) -> AnyState {
++        (self.init_fn)(self, header, inherited_event_count)
++    }
++    fn try_apply(&self, state: &mut AnyState, event: &Value) -> Result<(), String> {
++        (self.apply_fn)(self, state, event)
++    }
++    /// `None` for a host-only unit.
++    fn summary(&self) -> Option<bool> {
++        self.summary
++    }
++    fn reads(&self, event: &Value) -> bool {
++        match self.reads {
++            Some(reads) => event["type"].as_str().is_some_and(reads),
++            None => true,
++        }
++    }
++    /// The schema-checked view; `None` for a host-only unit.
++    fn view(&self, state: &AnyState) -> Option<Result<Value, String>> {
++        (self.view_fn)(self, state)
++    }
++}
++
++/// The session host's face of one client-visible unit
++/// (`projection_cache::native::Unit`).
++struct ClientUnit(Arc<ErasedUnit>);
++
++/// The owner the session host reports for a unit registered here.
++pub const CLIENT_UNIT_OWNER: &str = "@deepseek-ai/dsh-session-projection";
++
++impl crate::projection_cache::native::Unit for ClientUnit {
++    fn key(&self) -> &'static str {
++        self.0.key()
++    }
++    fn owner(&self) -> &'static str {
++        CLIENT_UNIT_OWNER
++    }
++    fn version(&self) -> u64 {
++        self.0.version() as u64
++    }
++    fn summary(&self) -> bool {
++        self.0.summary().unwrap_or(false)
++    }
++    fn init(&self, header: &Value, inherited_event_count: u64) -> AnyState {
++        let state = self.0.init(header, inherited_event_count);
++        Box::new(Folded { view: self.0.view(&state), state })
++    }
++    fn apply(&self, state: &mut AnyState, event: &Value) -> Result<bool, String> {
++        let folded = state.downcast_mut::<Folded>().ok_or("session projection state type")?;
++        self.0.try_apply(&mut folded.state, event)?;
++        let view = self.0.view(&folded.state);
++        let changed = match (&folded.view, &view) {
++            (Some(Ok(before)), Some(Ok(after))) => before != after,
++            _ => true,
++        };
++        folded.view = view;
++        Ok(changed)
++    }
++    fn reads(&self, event_type: &str) -> bool {
++        self.0.reads(&serde_json::json!({ "type": event_type }))
++    }
++    fn view(&self, state: &AnyState) -> Result<Box<serde_json::value::RawValue>, String> {
++        let folded = state.downcast_ref::<Folded>().ok_or("session projection state type")?;
++        let view = match &folded.view {
++            Some(Ok(view)) => view.clone(),
++            Some(Err(error)) => return Err(error.clone()),
++            None => return Err(format!("session projection {:?} has no wire view", self.0.key())),
++        };
++        serde_json::value::to_raw_value(&view).map_err(|e| e.to_string())
++    }
++    /// Units registered here keep no persisted checkpoint.
++    fn read(&self, _cached: &serde_json::value::RawValue) -> Option<Box<serde_json::value::RawValue>> {
++        None
++    }
++}
++
++/// A [`ClientUnit`] state with its last view, so a change is detected by value.
++struct Folded {
++    state: AnyState,
++    view: Option<Result<Value, String>>,
++}
++
++struct Registration {
++    unit: Arc<ErasedUnit>,
+     users: usize,
+ }
+ 
+ struct Cell {
+-    state: Box<dyn Any + Send + Sync>,
++    state: AnyState,
+     /// Number of events folded into `state`.
+     cursor: u64,
++    /// The last view the change feed saw (`views[1]`); `None` when no
++    /// listener observed the latest change.
++    view: Option<Value>,
+ }
+ 
++/// `onChanged` listener: the Session, the key, the view and the seq of the
++/// event that changed it. Host state (thread policy): it lives on the runtime
++/// thread and is neither `Send` nor `Sync`.
++pub type ChangeListener = dyn Fn(&AgentRef, &'static str, &Value, u64);
++/// `onEventChanged` listener: every changed `(key, view)` of one event, in
++/// registration order, and that event's seq.
++pub type EventChangeListener = dyn Fn(&AgentRef, &[(&'static str, Value)], u64);
++
++#[derive(Default)]
++struct Listeners {
++    changed: Vec<(u64, Rc<ChangeListener>)>,
++    event: Vec<(u64, Rc<EventChangeListener>)>,
++}
++
++thread_local! {
++    /// The change-feed listeners of each service on the runtime thread, by
++    /// service address. Only the runtime thread registers, drives and
++    /// unsubscribes (thread policy layer C: listeners are `Rc`, not `Send`).
++    static FEEDS: RefCell<HashMap<usize, Listeners>> = RefCell::default();
++}
++
++/// One consistent read of the client-visible units (`ProjectionSnapshot`).
++#[derive(Clone, Debug, PartialEq)]
++pub struct ProjectionSnapshot {
++    /// The seq of the last event every value reflects; -1 for an empty log.
++    pub as_of_seq: i64,
++    /// The view per key, in registration order.
++    pub values: IndexMap<&'static str, Value>,
++}
++
+ /// The `sessionProjections` service.
+ #[derive(Default)]
+ pub struct SessionProjections {
+-    registrations: Mutex<HashMap<&'static str, Registration>>,
+-    /// Folded states by Session id and key.
+-    cells: Mutex<HashMap<(String, &'static str), Cell>>,
++    /// Live registrations in registration order.
++    registrations: Mutex<IndexMap<&'static str, Registration>>,
++    /// Folded states by Session id, key and registration generation.
++    cells: Mutex<HashMap<(String, &'static str, u64), Cell>>,
++    /// The last registration generation and listener id handed out.
++    next: AtomicU64,
+ }
+ 
++impl Drop for SessionProjections {
++    fn drop(&mut self) {
++        let address = self as *const Self as usize;
++        let _ = FEEDS.try_with(|feeds| feeds.borrow_mut().remove(&address));
++    }
++}
++
++/// The `session projection key ... is already registered with summary=...` text.
++fn summary_text(summary: Option<bool>) -> &'static str {
++    match summary {
++        Some(true) => "true",
++        Some(false) => "false",
++        None => "undefined",
++    }
++}
++
+ impl SessionProjections {
+     pub fn new() -> Arc<Self> {
+         Arc::new(Self::default())
+     }
+ 
+-    /// Register a unit for the life of `ctx`'s fiber. A key may be shared by
+-    /// units with the same state version and state type.
++    /// Register a host-only unit for the life of `ctx`'s fiber. A key may be
++    /// shared by units with the same state version, state type and summary
++    /// membership.
+     pub fn register<P: ProjectionDefinition>(
+         self: &Arc<Self>,
+         ctx: &Context,
+         definition: P,
+     ) -> Result<ProjectionHandle<P>, String> {
++        self.acquire(ctx, definition, None)
++    }
++
++    /// Register a client-visible unit (`register` of a definition with `wire`).
++    pub fn register_wire<P: ProjectionDefinition>(
++        self: &Arc<Self>,
++        ctx: &Context,
++        definition: P,
++        wire: WireView<P::State>,
++    ) -> Result<ProjectionHandle<P>, String> {
++        self.acquire(ctx, definition, Some(wire))
++    }
++
++    fn acquire<P: ProjectionDefinition>(
++        self: &Arc<Self>,
++        ctx: &Context,
++        definition: P,
++        wire: Option<WireView<P::State>>,
++    ) -> Result<ProjectionHandle<P>, String> {
+         crate::debug_assert_host_thread!();
+-        let key = definition.key();
+-        {
++        let definition = Arc::new(definition);
++        let generation = self.next.fetch_add(1, Ordering::Relaxed) + 1;
++        let unit = Arc::new(ErasedUnit::new(definition.clone(), wire, generation));
++        let key = unit.key();
++        let unit = {
+             let mut registrations = self.registrations.lock().unwrap();
+             match registrations.get_mut(key) {
+-                Some(existing) if existing.version != definition.state_version() => {
++                Some(existing) if existing.unit.version() != unit.version() => {
+                     return Err(format!(
+                         "session projection key {key:?} is already registered at stateVersion {}; refusing to share it with stateVersion {}",
+-                        existing.version,
+-                        definition.state_version()
++                        existing.unit.version(),
++                        unit.version()
+                     ));
+                 }
+-                Some(existing) if existing.state != TypeId::of::<P::State>() => {
++                Some(existing) if existing.unit.summary() != unit.summary() => {
+                     return Err(format!(
++                        "session projection key {key:?} is already registered with summary={}; refusing to share it with summary={}",
++                        summary_text(existing.unit.summary()),
++                        summary_text(unit.summary())
++                    ));
++                }
++                Some(existing) if existing.unit.state_type != TypeId::of::<P::State>() => {
++                    return Err(format!(
+                         "session projection key {key:?} is already registered with another state type"
+                     ));
+                 }
+-                Some(existing) => existing.users += 1,
++                Some(existing) => {
++                    existing.users += 1;
++                    existing.unit.clone()
++                }
+                 None => {
+-                    registrations.insert(
+-                        key,
+-                        Registration {
+-                            version: definition.state_version(),
+-                            state: TypeId::of::<P::State>(),
+-                            users: 1,
+-                        },
+-                    );
++                    registrations.insert(key, Registration { unit: unit.clone(), users: 1 });
++                    unit
+                 }
+             }
+-        }
++        };
+         let service = Arc::downgrade(self);
+         ctx.effect(move || {
+             let Some(service) = service.upgrade() else {
+@@ -109,13 +398,10 @@
+                 registration.users == 0
+             });
+             if released {
+-                registrations.remove(key);
++                registrations.shift_remove(key);
+             }
+         })?;
+-        Ok(ProjectionHandle {
+-            service: self.clone(),
+-            definition: Arc::new(definition),
+-        })
++        Ok(ProjectionHandle { service: self.clone(), unit, definition: std::marker::PhantomData })
+     }
+ 
+     /// Drop every folded state of a Session that left its registry.
+@@ -124,27 +410,243 @@
+         self.cells
+             .lock()
+             .unwrap()
+-            .retain(|(session, _), _| session != session_id);
++            .retain(|(session, _, _), _| session != session_id);
+     }
++
++    /// The keys a Session summary carries (`summaryKeys()`): every
++    /// client-visible key whose unit does not declare `summary: false`, in
++    /// registration order.
++    pub fn summary_keys(&self) -> Vec<&'static str> {
++        self.registrations
++            .lock()
++            .unwrap()
++            .values()
++            .filter(|registration| registration.unit.summary() == Some(true))
++            .map(|registration| registration.unit.key())
++            .collect()
++    }
++
++    /// The registered client-visible units, in registration order, as the
++    /// session host folds them (`ProjectionRegistry::with_live`). Each unit
++    /// keeps its own state there; host reads here are unaffected.
++    pub fn wire_units(&self) -> Vec<Arc<dyn crate::projection_cache::native::Unit>> {
++        self.registrations
++            .lock()
++            .unwrap()
++            .values()
++            .filter(|registration| registration.unit.summary().is_some())
++            .map(|registration| {
++                Arc::new(ClientUnit(registration.unit.clone())) as Arc<dyn crate::projection_cache::native::Unit>
++            })
++            .collect()
++    }
++
++    /// One consistent cut over the client-visible units of one Session
++    /// (`snapshot(session, keys)`): only the selected units (every one when
++    /// `keys` is `None`) are folded; host-only units are not. A fold or view
++    /// failure fails the read.
++    pub fn snapshot(
++        &self,
++        agent: &dyn AgentHandle,
++        keys: Option<&[&str]>,
++    ) -> Result<ProjectionSnapshot, String> {
++        crate::debug_assert_host_thread!();
++        let units: Vec<Arc<ErasedUnit>> = self
++            .registrations
++            .lock()
++            .unwrap()
++            .values()
++            .filter(|registration| registration.unit.summary().is_some())
++            .filter(|registration| keys.is_none_or(|keys| keys.contains(&registration.unit.key())))
++            .map(|registration| registration.unit.clone())
++            .collect();
++        let mut values = IndexMap::new();
++        let mut cells = self.cells.lock().unwrap();
++        let mut end = None;
++        for unit in units {
++            let (cell, failure) = Self::advance(&mut cells, &*unit, agent, end);
++            if let Some(error) = failure {
++                return Err(error);
++            }
++            // Every later unit folds to the same cut.
++            end = Some(cell.cursor);
++            let view = unit.view(&cell.state).expect("a client-visible unit has a view")?;
++            values.insert(unit.key(), view);
++        }
++        drop(cells);
++        let end = end.unwrap_or_else(|| agent.snapshot_events(0, None).len() as u64);
++        Ok(ProjectionSnapshot { as_of_seq: end as i64 - 1, values })
++    }
++
++    /// Fold one unit's cell of `agent` up to (not including) event `end`
++    /// (the committed end when `None`). A failing fold stops at the failing
++    /// event, leaves the cell before it, and is returned beside the cell.
++    fn advance<'a>(
++        cells: &'a mut HashMap<(String, &'static str, u64), Cell>,
++        unit: &ErasedUnit,
++        agent: &dyn AgentHandle,
++        end: Option<u64>,
++    ) -> (&'a mut Cell, Option<String>) {
++        // A registration's cells are its own: a key released and registered
++        // again folds the Session afresh (the original's new cell map).
++        let cell = cells.entry((agent.id(), unit.key(), unit.generation)).or_insert_with(|| Cell {
++            state: unit.init(&agent.header(), agent.inherited_event_count()),
++            cursor: 0,
++            view: None,
++        });
++        if end.is_some_and(|end| cell.cursor >= end) {
++            return (cell, None);
++        }
++        for event in agent.snapshot_events(cell.cursor, end) {
++            if let Err(error) = unit.try_apply(&mut cell.state, &event) {
++                return (cell, Some(error));
++            }
++            // The compared view is kept: a change folded here is published by
++            // the next drive whose view differs from the last published one.
++            cell.cursor += 1;
++        }
++        (cell, None)
++    }
++
++    /// Subscribe to the change feed (`onChanged`) for the life of `ctx`'s
++    /// fiber: called once per client-visible unit whose view changed, per
++    /// committed event.
++    pub fn on_changed(self: &Arc<Self>, ctx: &Context, listener: Rc<ChangeListener>) -> Result<crate::plugin_host::Effect, String> {
++        self.subscribe(ctx, |listeners, id| listeners.changed.push((id, listener)))
++    }
++
++    /// Subscribe to the event-level change feed (`onEventChanged`) for the
++    /// life of `ctx`'s fiber: called once per committed event that changed at
++    /// least one client-visible unit's view, after the [`Self::on_changed`]
++    /// listeners.
++    pub fn on_event_changed(
++        self: &Arc<Self>,
++        ctx: &Context,
++        listener: Rc<EventChangeListener>,
++    ) -> Result<crate::plugin_host::Effect, String> {
++        self.subscribe(ctx, |listeners, id| listeners.event.push((id, listener)))
++    }
++
++    fn subscribe(self: &Arc<Self>, ctx: &Context, add: impl FnOnce(&mut Listeners, u64)) -> Result<crate::plugin_host::Effect, String> {
++        crate::debug_assert_host_thread!();
++        let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
++        let address = Arc::as_ptr(self) as usize;
++        FEEDS.with(|feeds| add(feeds.borrow_mut().entry(address).or_default(), id));
++        ctx.effect(move || {
++            let _ = FEEDS.try_with(|feeds| {
++                if let Some(listeners) = feeds.borrow_mut().get_mut(&address) {
++                    listeners.changed.retain(|(known, _)| *known != id);
++                    listeners.event.retain(|(known, _)| *known != id);
++                }
++            });
++        })
++    }
++
++    /// Listeners are those subscribed when the event's drive starts (the
++    /// original iterates its live sets, so a listener removed or added by
++    /// another listener of the same event differs). Unit functions and the
++    /// agent's `snapshot_events` run under the cells lock and must not read
++    /// `sessionProjections` again.
++    ///
++    /// The eager drive of one committed event (`session/event`): every
++    /// registered unit folds it in registration order; a client-visible unit
++    /// whose view changed is published to the change feed. Views are only
++    /// computed while a listener exists. A fold or view failure stops the
++    /// event there (the original throws): the changes collected before it are
++    /// still published, and the failure is returned.
++    pub fn drive(&self, agent: &AgentRef, event: &Value) -> Result<(), String> {
++        crate::debug_assert_host_thread!();
++        let Some(seq) = event["seq"].as_u64() else {
++            return Ok(());
++        };
++        let address = self as *const Self as usize;
++        let (changed, event_listeners) = FEEDS.with(|feeds| {
++            feeds.borrow().get(&address).map_or((Vec::new(), Vec::new()), |listeners| {
++                (
++                    listeners.changed.iter().map(|(_, listener)| listener.clone()).collect::<Vec<_>>(),
++                    listeners.event.iter().map(|(_, listener)| listener.clone()).collect::<Vec<_>>(),
++                )
++            })
++        });
++        let observed = !changed.is_empty() || !event_listeners.is_empty();
++        let units: Vec<Arc<ErasedUnit>> =
++            self.registrations.lock().unwrap().values().map(|registration| registration.unit.clone()).collect();
++        let mut changes: Vec<(&'static str, Value)> = Vec::new();
++        let mut failure = None;
++        {
++            let mut cells = self.cells.lock().unwrap();
++            for unit in units {
++                let folded = (|| -> Result<Option<Value>, String> {
++                    let (cell, failure) = Self::advance(&mut cells, &*unit, &**agent, Some(seq));
++                    if let Some(error) = failure {
++                        return Err(error);
++                    }
++                    if cell.cursor > seq {
++                        // An earlier reader already folded this event.
++                        return Ok(None);
++                    }
++                    unit.try_apply(&mut cell.state, event)?;
++                    cell.cursor = seq + 1;
++                    if unit.summary().is_none() || !unit.reads(event) {
++                        return Ok(None);
++                    }
++                    if !observed {
++                        cell.view = None;
++                        return Ok(None);
++                    }
++                    let view = unit.view(&cell.state).expect("a client-visible unit has a view")?;
++                    if cell.view.as_ref() == Some(&view) {
++                        return Ok(None);
++                    }
++                    cell.view = Some(view.clone());
++                    Ok(Some(view))
++                })();
++                match folded {
++                    Ok(Some(view)) => changes.push((unit.key(), view)),
++                    Ok(None) => {}
++                    Err(error) => {
++                        failure = Some(error);
++                        break;
++                    }
++                }
++            }
++        }
++        for (key, view) in &changes {
++            for listener in &changed {
++                listener(agent, key, view, seq);
++            }
++        }
++        if !changes.is_empty() {
++            for listener in &event_listeners {
++                listener(agent, &changes, seq);
++            }
++        }
++        failure.map_or(Ok(()), Err)
++    }
+ }
+ 
+ /// A registered unit (`ProjectionHandle`); it stays readable after its
+ /// registration is released.
+ pub struct ProjectionHandle<P: ProjectionDefinition> {
+     service: Arc<SessionProjections>,
+-    definition: Arc<P>,
++    unit: Arc<ErasedUnit>,
++    definition: std::marker::PhantomData<fn() -> P>,
+ }
+ 
+ impl<P: ProjectionDefinition> Clone for ProjectionHandle<P> {
+     fn clone(&self) -> Self {
+-        Self {
+-            service: self.service.clone(),
+-            definition: self.definition.clone(),
+-        }
++        Self { service: self.service.clone(), unit: self.unit.clone(), definition: std::marker::PhantomData }
+     }
+ }
+ 
+ impl<P: ProjectionDefinition> ProjectionHandle<P> {
++    /// A reader of `definition` that no registration serves (tests).
++    #[cfg(test)]
++    fn unregistered(service: Arc<SessionProjections>, definition: P) -> Self {
++        let unit = Arc::new(ErasedUnit::new(Arc::new(definition), None, 0));
++        Self { service, unit, definition: std::marker::PhantomData }
++    }
++
+     /// The state at the agent's current committed end (`handle.stateOf`).
+     /// A failing fold (see [`ProjectionDefinition::try_apply`]) yields the
+     /// state before the failing event; [`Self::try_state_of`] reports it.
+@@ -163,35 +665,9 @@
+ 
+     fn fold(&self, agent: &dyn AgentHandle) -> (P::State, Option<String>) {
+         crate::debug_assert_host_thread!();
+-        let definition = &*self.definition;
+-        let key = (agent.id(), definition.key());
+         let mut cells = self.service.cells.lock().unwrap();
+-        let inherited = agent.inherited_event_count();
+-        let cell = cells.entry(key).or_insert_with(|| Cell {
+-            state: Box::new(definition.init(&agent.header(), inherited)),
+-            cursor: 0,
+-        });
+-        if !cell.state.is::<P::State>() {
+-            // Registration rejects a second state type for a key; a cell of
+-            // another type can only remain from a released registration.
+-            *cell = Cell {
+-                state: Box::new(definition.init(&agent.header(), inherited)),
+-                cursor: 0,
+-            };
+-        }
+-        let events = agent.snapshot_events(cell.cursor, None);
+-        let state = cell
+-            .state
+-            .downcast_mut::<P::State>()
+-            .expect("projection cell state type");
+-        let mut failure = None;
+-        for event in &events {
+-            if let Err(error) = definition.try_apply(state, event) {
+-                failure = Some(error);
+-                break;
+-            }
+-            cell.cursor += 1;
+-        }
++        let (cell, failure) = SessionProjections::advance(&mut cells, &self.unit, agent, None);
++        let state = cell.state.downcast_ref::<P::State>().expect("projection cell state type");
+         (state.clone(), failure)
+     }
+ }
+@@ -265,10 +741,7 @@
+     #[test]
+     fn reads_fold_only_new_events() {
+         let service = SessionProjections::new();
+-        let handle = ProjectionHandle {
+-            service: service.clone(),
+-            definition: Arc::new(Count),
+-        };
++        let handle = ProjectionHandle::unregistered(service.clone(), Count);
+         let log = Log(Mutex::default());
+         log.append("turn/start", Value::Null, None, false).unwrap();
+         assert_eq!(handle.state_of(&log), 1);
+@@ -306,10 +779,7 @@
+     /// consumed.
+     #[test]
+     fn a_failing_fold_reports_and_stops_at_the_event() {
+-        let handle = ProjectionHandle {
+-            service: SessionProjections::new(),
+-            definition: Arc::new(Strict),
+-        };
++        let handle = ProjectionHandle::unregistered(SessionProjections::new(), Strict);
+         let log = Log(Mutex::default());
+         log.append("ok", Value::Null, None, false).unwrap();
+         log.append("bad", Value::Null, None, false).unwrap();
+@@ -321,4 +791,495 @@
+             "the failing event was consumed"
+         );
+     }
++
++    // ---- client views and the change feed (session-projection registry.spec.ts, summary.spec.ts)
++
++    use crate::plugins::context::testkit;
++    use crate::plugins::FnPlugin;
++    use serde_json::json;
++    use std::sync::atomic::{AtomicUsize, Ordering};
++
++    fn harness() -> (tempfile::TempDir, Context, Arc<SessionProjections>) {
++        let dir = testkit::scratch("projections");
++        let ctx = testkit::root_at(dir.path(), HashMap::new());
++        let projections = SessionProjections::new();
++        (dir, ctx, projections)
++    }
++
++    /// A child fiber of `ctx` and a context on it.
++    fn child(ctx: &Context) -> (Arc<crate::plugin_host::Fiber>, Context) {
++        fn apply(_: &Context, _: Value) -> Result<(), String> {
++            Ok(())
++        }
++        let fiber = testkit::mount(ctx, Arc::new(FnPlugin { name: "child", inject: &[], apply }), Value::Null);
++        let inner = ctx.for_fiber(fiber.clone());
++        (fiber, inner)
++    }
++
++    /// A Session log that drives `projections` on each append, as the
++    /// `session/event` listener does.
++    struct Session {
++        log: Arc<Log>,
++        agent: AgentRef,
++    }
++    fn session(id: &str) -> Session {
++        let log = Arc::new(Log(Mutex::default()));
++        let agent: AgentRef = Arc::new(Named(id.into(), log.clone()));
++        Session { log, agent }
++    }
++    impl Session {
++        fn push(&self, projections: Option<&SessionProjections>, kind: &str, data: Value) -> u64 {
++            let seq = {
++                let mut events = self.log.0.lock().unwrap();
++                let seq = events.len() as u64;
++                events.push(Arc::new(json!({"type": kind, "seq": seq, "data": data})));
++                seq
++            };
++            if let Some(projections) = projections {
++                let event = self.log.event_at(seq).unwrap();
++                let _ = projections.drive(&self.agent, &event);
++            }
++            seq
++        }
++        fn mark(&self, projections: &SessionProjections, marks: &[&str]) -> u64 {
++            self.push(Some(projections), "test/mark", json!({ "marks": marks }))
++        }
++    }
++    struct Named(String, Arc<Log>);
++    impl AgentHandle for Named {
++        fn id(&self) -> String {
++            self.0.clone()
++        }
++        fn header(&self) -> Value {
++            Value::Null
++        }
++        fn cwd(&self) -> String {
++            String::new()
++        }
++        fn context(&self) -> Context {
++            unreachable!()
++        }
++        fn append(&self, kind: &str, data: Value, seqs: Option<Vec<u64>>, surface: bool) -> Result<u64, String> {
++            self.1.append(kind, data, seqs, surface)
++        }
++        fn messages(&self) -> Result<Vec<Value>, String> {
++            Ok(Vec::new())
++        }
++        fn inject(&self, _: Value) -> Result<(), String> {
++            Ok(())
++        }
++        fn event_at(&self, seq: u64) -> Option<Arc<Value>> {
++            self.1.event_at(seq)
++        }
++        fn snapshot_events(&self, from: u64, to: Option<u64>) -> Vec<Arc<Value>> {
++            let events = self.1 .0.lock().unwrap();
++            let to = to.map_or(events.len(), |to| to as usize);
++            events[from as usize..to].to_vec()
++        }
++        fn status(&self) -> super::super::AgentStatusKind {
++            super::super::AgentStatusKind::Idle
++        }
++    }
++
++    /// `marksUnit`: the latest test/mark wins.
++    #[derive(Clone)]
++    struct Marks(&'static str);
++    impl ProjectionDefinition for Marks {
++        type State = Option<Value>;
++        fn key(&self) -> &'static str {
++            self.0
++        }
++        fn state_version(&self) -> u32 {
++            1
++        }
++        fn init(&self, _: &Value, _: u64) -> Option<Value> {
++            None
++        }
++        fn apply(&self, state: &mut Option<Value>, event: &Value) {
++            if event["type"] == "test/mark" {
++                *state = Some(event["data"].clone());
++            }
++        }
++    }
++    fn marks_view(state: &Option<Value>) -> Value {
++        state.clone().unwrap_or_else(|| json!({"marks": []}))
++    }
++    fn marks_wire() -> WireView<Option<Value>> {
++        WireView::new(marks_view)
++    }
++
++    /// `countUnit`: host-only, counts every event.
++    struct Counting;
++    impl ProjectionDefinition for Counting {
++        type State = u64;
++        fn key(&self) -> &'static str {
++            "test/count"
++        }
++        fn state_version(&self) -> u32 {
++            1
++        }
++        fn init(&self, _: &Value, _: u64) -> u64 {
++            0
++        }
++        fn apply(&self, state: &mut u64, _: &Value) {
++            *state += 1;
++        }
++    }
++
++    #[test]
++    fn drives_a_registered_unit_and_snapshots_the_current_value() {
++        let (_dir, ctx, projections) = harness();
++        projections.register_wire(&ctx, Marks("test/marks"), marks_wire()).unwrap();
++        let s = session("s");
++        s.mark(&projections, &["a"]);
++        s.mark(&projections, &["a", "b"]);
++        let snapshot = projections.snapshot(&*s.agent, None).unwrap();
++        assert_eq!(snapshot.values["test/marks"], json!({"marks": ["a", "b"]}));
++        assert_eq!(snapshot.as_of_seq, 1);
++    }
++
++    #[test]
++    fn builds_the_cell_lazily_for_a_unit_registered_after_events() {
++        let (_dir, ctx, projections) = harness();
++        let s = session("s");
++        s.mark(&projections, &["pre-registration"]);
++        projections.register_wire(&ctx, Marks("test/marks"), marks_wire()).unwrap();
++        assert_eq!(projections.snapshot(&*s.agent, None).unwrap().values["test/marks"], json!({"marks": ["pre-registration"]}));
++        s.mark(&projections, &["after"]);
++        assert_eq!(projections.snapshot(&*s.agent, None).unwrap().values["test/marks"], json!({"marks": ["after"]}));
++    }
++
++    #[test]
++    fn serves_the_init_view_and_as_of_seq_minus_one_for_an_empty_log() {
++        let (_dir, ctx, projections) = harness();
++        projections.register_wire(&ctx, Marks("test/marks"), marks_wire()).unwrap();
++        let snapshot = projections.snapshot(&*session("s").agent, None).unwrap();
++        assert_eq!(snapshot.as_of_seq, -1);
++        assert_eq!(snapshot.values["test/marks"], json!({"marks": []}));
++    }
++
++    type Seen = Arc<Mutex<Vec<String>>>;
++
++    #[test]
++    fn notifies_on_changed_with_the_view_and_the_causing_seq_and_skips_unchanged_views() {
++        let (_dir, ctx, projections) = harness();
++        projections.register_wire(&ctx, Marks("test/marks"), marks_wire()).unwrap();
++        let seen: Seen = Seen::default();
++        let sink = seen.clone();
++        projections
++            .on_changed(&ctx, Rc::new(move |agent: &AgentRef, key: &'static str, value: &Value, seq: u64| {
++                sink.lock().unwrap().push(format!("{}:{key}:{value}:{seq}", agent.id()));
++            }))
++            .unwrap();
++        let s = session("s");
++        let seq = s.mark(&projections, &["a"]);
++        s.push(Some(&projections), "turn/start", json!({"turn": 1}));
++        assert_eq!(*seen.lock().unwrap(), [format!("s:test/marks:{}:{seq}", json!({"marks": ["a"]}))]);
++    }
++
++    #[test]
++    fn notifies_on_event_changed_once_per_event_in_registration_order() {
++        let (_dir, ctx, projections) = harness();
++        projections.register_wire(&ctx, Marks("test/marks"), marks_wire()).unwrap();
++        projections.register(&ctx, Counting).unwrap();
++        fn upper(state: &Option<Value>) -> Value {
++            let marks: Vec<String> = state.as_ref().map_or(Vec::new(), |state| {
++                state["marks"].as_array().unwrap().iter().map(|m| m.as_str().unwrap().to_uppercase()).collect()
++            });
++            json!({ "marks": marks })
++        }
++        projections.register_wire(&ctx, Marks("test/stable-view"), WireView::new(upper)).unwrap();
++        let order: Seen = Seen::default();
++        let (keys, events) = (order.clone(), order.clone());
++        projections
++            .on_changed(&ctx, Rc::new(move |_: &AgentRef, key: &'static str, _: &Value, _: u64| {
++                keys.lock().unwrap().push(format!("key:{key}"));
++            }))
++            .unwrap();
++        projections
++            .on_event_changed(&ctx, Rc::new(move |_: &AgentRef, changes: &[(&'static str, Value)], seq: u64| {
++                events.lock().unwrap().push(format!("event:{}:{seq}", serde_json::to_string(changes).unwrap()));
++            }))
++            .unwrap();
++        let s = session("s");
++        let seq = s.mark(&projections, &["a"]);
++        // Host-only and unchanged views publish nothing.
++        s.push(Some(&projections), "turn/start", json!({"turn": 1}));
++        assert_eq!(
++            *order.lock().unwrap(),
++            [
++                "key:test/marks".to_owned(),
++                "key:test/stable-view".to_owned(),
++                format!(
++                    "event:{}:{seq}",
++                    json!([["test/marks", {"marks": ["a"]}], ["test/stable-view", {"marks": ["A"]}]])
++                ),
++            ]
++        );
++    }
++
++    #[test]
++    fn still_delivers_the_changes_made_before_a_later_unit_fails() {
++        let (_dir, ctx, projections) = harness();
++        projections.register_wire(&ctx, Marks("test/marks"), marks_wire()).unwrap();
++        fn invalid(_: &Value) -> Result<(), String> {
++            Err("Expected array, received number".into())
++        }
++        projections
++            .register_wire(&ctx, Marks("test/stable-view"), WireView { schema: Some(invalid), ..marks_wire() })
++            .unwrap();
++        let seen: Seen = Seen::default();
++        let sink = seen.clone();
++        projections
++            .on_event_changed(&ctx, Rc::new(move |_: &AgentRef, changes: &[(&'static str, Value)], seq: u64| {
++                sink.lock().unwrap().push(format!("{}:{seq}", serde_json::to_string(changes).unwrap()));
++            }))
++            .unwrap();
++        let s = session("s");
++        s.push(None, "test/mark", json!({"marks": ["a"]}));
++        let event = s.log.event_at(0).unwrap();
++        assert_eq!(projections.drive(&s.agent, &event).unwrap_err(), "Expected array, received number");
++        assert_eq!(*seen.lock().unwrap(), [format!("{}:0", json!([["test/marks", {"marks": ["a"]}]]))]);
++    }
++
++    static VIEWS: AtomicUsize = AtomicUsize::new(0);
++    fn counted_view(state: &Option<Value>) -> Value {
++        VIEWS.fetch_add(1, Ordering::SeqCst);
++        marks_view(state)
++    }
++
++    #[test]
++    fn computes_no_view_without_a_listener_and_stops_after_the_listener_unloads() {
++        let (_dir, ctx, projections) = harness();
++        let handle = projections.register_wire(&ctx, Marks("test/counted"), WireView::new(counted_view)).unwrap();
++        let s = session("s");
++        s.mark(&projections, &["a"]);
++        s.mark(&projections, &["b"]);
++        assert_eq!(handle.state_of(&*s.agent), Some(json!({"marks": ["b"]})));
++        assert_eq!(VIEWS.load(Ordering::SeqCst), 0, "a view was computed without a listener");
++        let (fiber, inner) = child(&ctx);
++        let seen: Seen = Seen::default();
++        let sink = seen.clone();
++        projections
++            .on_event_changed(&inner, Rc::new(move |_: &AgentRef, changes: &[(&'static str, Value)], _: u64| {
++                sink.lock().unwrap().push(serde_json::to_string(changes).unwrap());
++            }))
++            .unwrap();
++        s.mark(&projections, &["live"]);
++        assert_eq!(VIEWS.load(Ordering::SeqCst), 1);
++        fiber.stop(&ctx);
++        s.mark(&projections, &["after-stop"]);
++        assert_eq!(seen.lock().unwrap().len(), 1);
++        assert_eq!(VIEWS.load(Ordering::SeqCst), 1);
++    }
++
++    #[test]
++    fn publishes_the_first_view_after_an_unobserved_change() {
++        let (_dir, ctx, projections) = harness();
++        projections.register_wire(&ctx, Marks("test/marks"), marks_wire()).unwrap();
++        let s = session("s");
++        s.mark(&projections, &["same"]);
++        let seen: Seen = Seen::default();
++        let sink = seen.clone();
++        projections
++            .on_changed(&ctx, Rc::new(move |_: &AgentRef, _: &'static str, value: &Value, _: u64| {
++                sink.lock().unwrap().push(value.to_string());
++            }))
++            .unwrap();
++        // The view equals the one before the listener existed, but no
++        // listener saw it: it is published.
++        s.mark(&projections, &["same"]);
++        // Now an equal view is suppressed.
++        s.mark(&projections, &["same"]);
++        assert_eq!(*seen.lock().unwrap(), [json!({"marks": ["same"]}).to_string()]);
++    }
++
++    #[test]
++    fn drives_each_session_independently() {
++        let (_dir, ctx, projections) = harness();
++        projections.register_wire(&ctx, Marks("test/marks"), marks_wire()).unwrap();
++        let (one, two) = (session("one"), session("two"));
++        one.mark(&projections, &["one"]);
++        two.mark(&projections, &["two"]);
++        assert_eq!(projections.snapshot(&*one.agent, None).unwrap().values["test/marks"], json!({"marks": ["one"]}));
++        assert_eq!(projections.snapshot(&*two.agent, None).unwrap().values["test/marks"], json!({"marks": ["two"]}));
++    }
++
++    #[test]
++    fn snapshots_exclude_host_only_units_and_fold_only_selected_keys() {
++        let (_dir, ctx, projections) = harness();
++        projections.register_wire(&ctx, Marks("test/marks"), marks_wire()).unwrap();
++        let count = projections.register(&ctx, Counting).unwrap();
++        let s = session("s");
++        s.push(None, "test/mark", json!({"marks": ["a", "b"]}));
++        let values = projections.snapshot(&*s.agent, None).unwrap().values;
++        assert_eq!(values.keys().copied().collect::<Vec<_>>(), ["test/marks"]);
++        assert_eq!(count.state_of(&*s.agent), 1);
++        fn failing(_: &Value) -> Result<(), String> {
++            Err("unselected unit failed".into())
++        }
++        projections
++            .register_wire(&ctx, Marks("test/stable-view"), WireView { schema: Some(failing), ..marks_wire() })
++            .unwrap();
++        assert_eq!(
++            projections.snapshot(&*s.agent, Some(&["test/marks"])).unwrap().values.keys().copied().collect::<Vec<_>>(),
++            ["test/marks"]
++        );
++        assert_eq!(projections.snapshot(&*s.agent, None).unwrap_err(), "unselected unit failed");
++    }
++
++    #[test]
++    fn releases_units_and_listeners_with_their_owning_fiber() {
++        let (_dir, ctx, projections) = harness();
++        let (fiber, inner) = child(&ctx);
++        let first = projections.register_wire(&inner, Marks("test/marks"), marks_wire()).unwrap();
++        let _second = projections.register_wire(&ctx, Marks("test/kept"), marks_wire()).unwrap();
++        let seen: Seen = Seen::default();
++        let sink = seen.clone();
++        projections
++            .on_changed(&inner, Rc::new(move |_: &AgentRef, key: &'static str, _: &Value, _: u64| {
++                sink.lock().unwrap().push(key.to_owned());
++            }))
++            .unwrap();
++        let s = session("s");
++        s.mark(&projections, &["live"]);
++        assert_eq!(*seen.lock().unwrap(), ["test/marks", "test/kept"]);
++        fiber.stop(&ctx);
++        s.mark(&projections, &["after-dispose"]);
++        assert_eq!(seen.lock().unwrap().len(), 2);
++        let values = projections.snapshot(&*s.agent, None).unwrap().values;
++        assert_eq!(values.keys().copied().collect::<Vec<_>>(), ["test/kept"]);
++        // A retained handle stays readable.
++        assert_eq!(first.state_of(&*s.agent), Some(json!({"marks": ["after-dispose"]})));
++        assert_eq!(projections.wire_units().len(), 1);
++    }
++
++    #[test]
++    fn summary_keys_follow_the_registrations_and_refuse_a_membership_change() {
++        let (_dir, ctx, projections) = harness();
++        assert!(projections.summary_keys().is_empty());
++        let (fiber, inner) = child(&ctx);
++        projections.register_wire(&inner, Marks("test/summary-kept"), marks_wire()).unwrap();
++        projections
++            .register_wire(&ctx, Marks("test/summary-excluded"), WireView { summary: false, ..marks_wire() })
++            .unwrap();
++        projections.register(&ctx, Counting).unwrap();
++        assert_eq!(projections.summary_keys(), ["test/summary-kept"]);
++        let error = projections
++            .register_wire(&ctx, Marks("test/summary-kept"), WireView { summary: false, ..marks_wire() })
++            .err()
++            .unwrap();
++        assert_eq!(
++            error,
++            "session projection key \"test/summary-kept\" is already registered with summary=true; refusing to share it with summary=false"
++        );
++        let error = projections.register(&ctx, Marks("test/summary-kept")).err().unwrap();
++        assert!(error.ends_with("summary=true; refusing to share it with summary=undefined"), "{error}");
++        fiber.stop(&ctx);
++        assert!(projections.summary_keys().is_empty());
++    }
++
++    /// The session host's face: a client unit folds and reports changed views.
++    #[test]
++    fn wire_units_fold_for_the_session_host() {
++        let (_dir, ctx, projections) = harness();
++        projections.register(&ctx, Counting).unwrap();
++        projections
++            .register_wire(&ctx, Marks("test/marks"), WireView { summary: false, reads: Some(|name| name == "test/mark"), ..marks_wire() })
++            .unwrap();
++        let units = projections.wire_units();
++        assert_eq!(units.len(), 1);
++        let unit = &units[0];
++        assert_eq!((unit.key(), unit.version(), unit.summary(), unit.owner()), ("test/marks", 1, false, CLIENT_UNIT_OWNER));
++        assert!(unit.reads("test/mark") && !unit.reads("turn/start"));
++        let mut state = unit.init(&Value::Null, 0);
++        assert_eq!(unit.view(&state).unwrap().get(), r#"{"marks":[]}"#);
++        let mark = json!({"type": "test/mark", "seq": 0, "data": {"marks": ["a"]}});
++        assert!(unit.apply(&mut state, &mark).unwrap());
++        assert!(!unit.apply(&mut state, &mark).unwrap(), "an equal view is not a change");
++        assert_eq!(unit.view(&state).unwrap().get(), r#"{"marks":["a"]}"#);
++        assert!(unit.read(&serde_json::value::RawValue::from_string("{}".into()).unwrap()).is_none());
++    }
++
++    /// The latest test/mark, upper-cased: another fold of the same key and type.
++    struct Upper;
++    impl ProjectionDefinition for Upper {
++        type State = Option<Value>;
++        fn key(&self) -> &'static str {
++            "test/marks"
++        }
++        fn state_version(&self) -> u32 {
++            1
++        }
++        fn init(&self, _: &Value, _: u64) -> Option<Value> {
++            None
++        }
++        fn apply(&self, state: &mut Option<Value>, event: &Value) {
++            if event["type"] == "test/mark" {
++                let marks: Vec<String> =
++                    event["data"]["marks"].as_array().unwrap().iter().map(|m| m.as_str().unwrap().to_uppercase()).collect();
++                *state = Some(json!({ "marks": marks }));
++            }
++        }
++    }
++
++    /// `re-registering a released key refolds the Session instead of
++    /// continuing the frozen cell`; the released handle keeps its own state.
++    #[test]
++    fn a_key_registered_again_after_release_refolds_the_session() {
++        let (_dir, ctx, projections) = harness();
++        let (fiber, inner) = child(&ctx);
++        let first = projections.register_wire(&inner, Marks("test/marks"), marks_wire()).unwrap();
++        let s = session("s");
++        s.mark(&projections, &["a"]);
++        assert_eq!(projections.snapshot(&*s.agent, None).unwrap().values["test/marks"], json!({"marks": ["a"]}));
++        fiber.stop(&ctx);
++        let second = projections.register_wire(&ctx, Upper, marks_wire()).unwrap();
++        assert_eq!(projections.snapshot(&*s.agent, None).unwrap().values["test/marks"], json!({"marks": ["A"]}));
++        assert_eq!(second.state_of(&*s.agent), Some(json!({"marks": ["A"]})));
++        assert_eq!(first.state_of(&*s.agent), Some(json!({"marks": ["a"]})));
++    }
++
++    /// `stableViewUnit`: every turn/start changes the state, not the view.
++    struct Stable;
++    impl ProjectionDefinition for Stable {
++        type State = (u64, Value);
++        fn key(&self) -> &'static str {
++            "test/stable-view"
++        }
++        fn state_version(&self) -> u32 {
++            1
++        }
++        fn init(&self, _: &Value, _: u64) -> (u64, Value) {
++            (0, json!({"marks": []}))
++        }
++        fn apply(&self, state: &mut (u64, Value), event: &Value) {
++            match event["type"].as_str() {
++                Some("turn/start") => state.0 += 1,
++                Some("test/mark") => *state = (state.0 + 1, event["data"].clone()),
++                _ => {}
++            }
++        }
++    }
++
++    /// A read that folds an event before the drive keeps the compared view:
++    /// a later event that leaves the view as published publishes nothing.
++    #[test]
++    fn a_read_ahead_of_the_drive_does_not_republish_an_unchanged_view() {
++        let (_dir, ctx, projections) = harness();
++        let handle = projections.register_wire(&ctx, Stable, WireView::new(|state: &(u64, Value)| state.1.clone())).unwrap();
++        let seen: Seen = Seen::default();
++        let sink = seen.clone();
++        projections
++            .on_changed(&ctx, Rc::new(move |_: &AgentRef, _: &'static str, value: &Value, seq: u64| {
++                sink.lock().unwrap().push(format!("{value}:{seq}"));
++            }))
++            .unwrap();
++        let s = session("s");
++        s.mark(&projections, &["x"]);
++        s.push(None, "turn/start", json!({"turn": 1}));
++        assert_eq!(handle.state_of(&*s.agent).0, 2);
++        s.push(Some(&projections), "turn/start", json!({"turn": 2}));
++        assert_eq!(*seen.lock().unwrap(), [format!("{}:0", json!({"marks": ["x"]}))]);
++    }
+ }
+--- a/runtime/src/plugins/core.rs
++++ b/runtime/src/plugins/core.rs
+@@ -61,12 +61,23 @@
+ /// `@deepseek-ai/dsh-session-projection` (ask 47): the `sessionProjections`
+ /// registry of pure Session folds.
+ fn session_projection(ctx: &Context, _config: Value) -> Result<(), String> {
+-    provide(
+-        ctx,
+-        "sessionProjections",
+-        crate::plugin_host::registries::projections::SessionProjections::new(),
+-    )
+-    .map(drop)
++    let projections = crate::plugin_host::registries::projections::SessionProjections::new();
++    provide(ctx, "sessionProjections", projections.clone())?;
++    // The eager drive (`ctx.on('session/event', drive)`), registered with the
++    // service so it runs before the listeners of later plugins. A failure
++    // thrown by a unit or its view is reported, not propagated: the emit has
++    // no error channel.
++    let drive = Arc::downgrade(&projections);
++    let report = ctx.clone();
++    ctx.on::<crate::plugin_host::registries::agents::SessionEvent>(Arc::new(
++        move |agent: &crate::plugin_host::registries::AgentRef, event: &Value| {
++            let Some(projections) = drive.upgrade() else { return };
++            if let Err(error) = projections.drive(agent, event) {
++                report.warn(format!("session projection drive failed at seq {}: {error}", event["seq"]));
++            }
++        },
++    ))?;
++    Ok(())
+ }
+ 
+ fn commands(ctx: &Context, _config: Value) -> Result<(), String> {
+--- a/runtime/src/plugins/leaves2/mod.rs
++++ b/runtime/src/plugins/leaves2/mod.rs
+@@ -18,10 +18,7 @@
+ /// The native plugins of this area by package name.
+ pub(crate) fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
+     match name {
+-        // Held: `session_stats::PACKAGE`. The unit folds, but the host has no
+-        // projection wire (snapshot, change feed, carriers) to serve
+-        // `sessionStats` to a client yet, so mounting it would look active while
+-        // serving nothing; clients keep their window fold meanwhile.
++        session_stats::PACKAGE => Some(session_stats::plugin()),
+         checkpoint_policy::PACKAGE => Some(checkpoint_policy::plugin()),
+         deliverable_file_references::PACKAGE => Some(deliverable_file_references::plugin()),
+         tool_present::PACKAGE => Some(tool_present::plugin()),
+--- a/runtime/src/plugins/leaves2/session_stats.rs
++++ b/runtime/src/plugins/leaves2/session_stats.rs
+@@ -9,13 +9,12 @@
+ //! first token → assembled message on steps that report output tokens; tool
+ //! time pairs `tool/call` → `tool/result` by callId.
+ //!
+-//! Not ported (host): the registry's client delivery (`wire.view` through
+-//! the projection snapshot, change feed and carriers) does not exist in
+-//! `plugin_host::registries::projections` yet; [`view`] is the wire view a
+-//! carrier would serve, and [`SessionStatsUnit::STATE_VERSION`] the cache
+-//! version.
++//! The unit is registered with its wire view ([`view`], `summary: false`):
++//! `sessionProjections` serves it in snapshots and the change feed, and the
++//! session host delivers it to clients. Not ported: its persisted checkpoint
++//! ([`SessionStatsUnit::STATE_VERSION`] is the cache version).
+ use crate::plugin_host::fiber::{Inject, Plugin};
+-use crate::plugin_host::registries::projections::{ProjectionDefinition, ProjectionHandle, SessionProjections};
++use crate::plugin_host::registries::projections::{ProjectionDefinition, ProjectionHandle, SessionProjections, WireView};
+ use crate::plugin_host::Context;
+ use serde_json::{json, Map, Value};
+ use std::collections::HashMap;
+@@ -255,9 +254,18 @@
+     let projections = ctx
+         .get::<SessionProjections>("sessionProjections")
+         .ok_or("the sessionProjections service is unavailable")?;
+-    projections.register(ctx, SessionStatsUnit)
++    // `wire: { viewSchema: sessionStatsSchema, view, summary: false }`.
++    projections.register_wire(ctx, SessionStatsUnit, WireView { summary: false, reads: Some(reads), ..WireView::new(view) })
+ }
+ 
++/// The event types the fold reads.
++fn reads(event_type: &str) -> bool {
++    matches!(
++        event_type,
++        "step/start" | "assistant/attempt" | "assistant/message" | "tool/call" | "tool/result" | "step/end" | "turn/end"
++    )
++}
++
+ struct SessionStatsPlugin;
+ 
+ impl Plugin for SessionStatsPlugin {
+--- a/runtime/src/plugins/session_host/agent_events.rs
++++ b/runtime/src/plugins/session_host/agent_events.rs
+@@ -105,6 +105,14 @@
+         persistence.live.set_signals(signals.clone())?;
+         self.store = persistence.store.clone();
+         self.live = Some(persistence.live.clone());
++        // Client-visible units registered on the plugin host's
++        // `sessionProjections` reach clients through this host's projection
++        // registry (snapshots, history pages, observeProjections, control).
++        if let Some(projections) =
++            ctx.get::<crate::plugin_host::registries::projections::SessionProjections>("sessionProjections")
++        {
++            self.projections = self.projections.take().map(|registry| registry.with_live(projections));
++        }
+         listen(ctx, signals, persistence.live.clone())
+     }
+ }
+--- a/runtime/src/plugins/session_host/live_tests.rs
++++ b/runtime/src/plugins/session_host/live_tests.rs
+@@ -1599,4 +1599,104 @@
+         *emitted.lock().unwrap(),
+         ["api-session/added", "api-session/activity", "api-session/error", "api-session/removed"]
+     );
++}
++
++/// Spine ask (round A item 2): a client-visible unit registered on the plugin
++/// host's `sessionProjections` reaches clients through the session host once
++/// it is composed with the root: `session/projections` serves its view (and
++/// `summary_keys` its membership), it follows the Session's appends, and a
++/// released unit leaves the next read.
++#[tokio::test]
++async fn plugin_host_projection_views_reach_session_host_clients() {
++    use crate::plugin_host::registries::projections::{ProjectionDefinition, SessionProjections, WireView};
++    use crate::plugin_host::registries::AgentHandle;
++    use crate::plugin_host::{context::Scope, FiberState, Root, RootFacts};
++    use crate::plugins::agent_loop::Agents;
++    let work = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../work");
++    std::fs::create_dir_all(&work).unwrap();
++    let dir = tempfile::Builder::new().prefix("spine-").tempdir_in(&work).unwrap();
++    let cwd = dunce::canonicalize(dir.path()).unwrap().to_string_lossy().into_owned();
++    let ctx = Root::new(RootFacts {
++        home: dir.path().to_path_buf(),
++        cwd: cwd.clone(),
++        env: Default::default(),
++        platform: "darwin",
++        resolve_package: Box::new(|_| None),
++    });
++    let root = dir.path().join("sessions").to_string_lossy().into_owned();
++    for (name, config) in [
++        ("@deepseek-ai/dsh-session-persistence-jsonl", json!({"root": root, "compression": "none"})),
++        ("@deepseek-ai/dsh-session-projection", json!({})),
++        ("@deepseek-ai/dsh-llm", json!({})),
++        ("@deepseek-ai/dsh-agent", json!({})),
++        ("@deepseek-ai/dsh-agent-loop", json!({})),
++    ] {
++        let package = crate::plugins::core::plugin(name)
++            .or_else(|| crate::plugins::agent_loop::plugin(name))
++            .or_else(|| crate::plugins::session_persistence_jsonl::plugin(name))
++            .unwrap();
++        let fiber = ctx.plugin(package, config, Scope::default()).unwrap();
++        assert_eq!(fiber.state(), FiberState::Active, "{name}: {:?}", fiber.error());
++    }
++    /// Counts `session/title` events.
++    struct Marks;
++    impl ProjectionDefinition for Marks {
++        type State = u64;
++        fn key(&self) -> &'static str {
++            "test/marks"
++        }
++        fn state_version(&self) -> u32 {
++            1
++        }
++        fn init(&self, _: &Value, _: u64) -> u64 {
++            0
++        }
++        fn apply(&self, state: &mut u64, event: &Value) {
++            if event["type"] == "session/title" {
++                *state += 1;
++            }
++        }
++    }
++    fn unit(_: &Context, _: Value) -> Result<(), String> {
++        Ok(())
++    }
++    use crate::plugin_host::Context;
++    let owner = ctx
++        .plugin(Arc::new(crate::plugins::FnPlugin { name: "marks", inject: &[], apply: unit }), Value::Null, Scope::default())
++        .unwrap();
++    let owner_ctx = ctx.for_fiber(owner.clone());
++    let projections = ctx.get::<SessionProjections>("sessionProjections").unwrap();
++    let handle = projections
++        .register_wire(&owner_ctx, Marks, WireView { reads: Some(|name| name == "session/title"), ..WireView::new(|count: &u64| json!({ "count": count })) })
++        .unwrap();
++    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
++    let sink = seen.clone();
++    projections
++        .on_changed(&ctx, std::rc::Rc::new(move |_: &crate::plugin_host::registries::AgentRef, key: &'static str, value: &Value, seq: u64| {
++            sink.lock().unwrap().push((key, value.clone(), seq));
++        }))
++        .unwrap();
++    let mut host = SessionHost::new(Arc::new(SessionStore { root: dir.path().join("elsewhere"), encoding: Encoding::Plain, cache: None }));
++    host.signals = Some(Arc::new(SessionSignals::default()));
++    host.projections = Some(ProjectionRegistry::configured(|_| true));
++    let _listeners = host.attach_spine(&ctx).unwrap();
++    let agents = ctx.get::<Agents>("agents").unwrap();
++    let agent = agents.create("s1", &cwd, "scripted", "m").await.unwrap();
++    let seq = agent.append("session/title", json!({"title": "t", "messageSeqs": [], "source": {"kind": "user"}}), None, false).unwrap();
++    // The eager drive published the change.
++    assert_eq!(*seen.lock().unwrap(), [("test/marks", json!({"count": 1}), seq)]);
++    assert_eq!(handle.state_of(&*agent), 1);
++    let read = || -> Value {
++        let request = serde_json::from_value(json!({"sessionId": "s1"})).unwrap();
++        serde_json::from_str(&host.projections(&request).unwrap()).unwrap()
++    };
++    let values = read();
++    assert_eq!(values["values"]["test/marks"], json!({"count": 1}), "{values}");
++    assert!(host.projections.as_ref().unwrap().summary_keys().contains(&"test/marks"));
++    agent.append("session/title", json!({"title": "t", "messageSeqs": [], "source": {"kind": "user"}}), None, false).unwrap();
++    assert_eq!(read()["values"]["test/marks"], json!({"count": 2}));
++    owner.stop(&ctx);
++    assert!(read()["values"].get("test/marks").is_none());
++    assert!(!host.projections.as_ref().unwrap().has("test/marks"));
++    agents.dispose("s1").await.unwrap();
+ }
+--- a/runtime/src/plugins/subagent/service.rs
++++ b/runtime/src/plugins/subagent/service.rs
+@@ -15,7 +15,7 @@
+ use super::names::{json_string, ROOT_AGENT_NAME};
+ use super::projection::{SubagentIdentityProjection, SubagentTimingProjection};
+ use super::types::{ModelSelection, RemoteError, SubagentCapabilities};
+-use crate::plugin_host::registries::projections::SessionProjections;
++use crate::plugin_host::registries::projections::{SessionProjections, WireView};
+ use crate::plugin_host::registries::Signal;
+ use crate::plugin_host::Context;
+ use indexmap::IndexMap;
+@@ -501,8 +501,20 @@
+     let projections = ctx
+         .get::<SessionProjections>("sessionProjections")
+         .ok_or("the sessionProjections service is unavailable")?;
+-    projections.register(ctx, SubagentCatalogProjection)?;
+-    projections.register(ctx, SubagentTimingProjection)?;
+-    projections.register(ctx, SubagentIdentityProjection)?;
++    // Each unit's `wire.view` (catalog.ts, projection.ts); summaries carry all three.
++    projections.register_wire(
++        ctx,
++        SubagentCatalogProjection,
++        WireView {
++            reads: Some(|name| name == "subagent/catalog"),
++            ..WireView::fallible(|state: &super::catalog::SubagentCatalogState| state.entries().map(Value::Array))
++        },
++    )?;
++    projections.register_wire(ctx, SubagentTimingProjection, WireView::new(super::projection::TimingState::view))?;
++    projections.register_wire(
++        ctx,
++        SubagentIdentityProjection,
++        WireView { reads: Some(|name| name == "subagent/descriptor"), ..WireView::new(super::projection::IdentityState::view) },
++    )?;
+     Ok(())
+ }
+--- a/runtime/src/plugins/team/service.rs
++++ b/runtime/src/plugins/team/service.rs
+@@ -9,7 +9,7 @@
+ use super::types::{CreateTaskRequest, TaskAction, TaskView, UpdateTaskRequest};
+ use crate::plugin_host::fiber::{Inject, Plugin};
+ use crate::plugin_host::registries::agents::{AgentCreated, SessionStartSource};
+-use crate::plugin_host::registries::projections::{ProjectionHandle, SessionProjections};
++use crate::plugin_host::registries::projections::{ProjectionHandle, SessionProjections, WireView};
+ use crate::plugin_host::registries::{AgentRef, Signal};
+ use crate::plugin_host::{BoxFuture, Context, ServiceBridge};
+ use crate::plugins::subagent::error::Failure;
+@@ -301,7 +301,12 @@
+         let projections = ctx
+             .get::<SessionProjections>("sessionProjections")
+             .ok_or("the sessionProjections service is unavailable")?;
+-        let projection = projections.register(ctx, TeamProjectionDefinition)?;
++        // `wire: { viewSchema: teamProjectionSchema, view: teamProjectionView }`.
++        let projection = projections.register_wire(
++            ctx,
++            TeamProjectionDefinition,
++            WireView::new(super::projection::team_projection_view),
++        )?;
+         let service = TeamService::new(Arc::new(RuntimeTree(runtime)), config.max_tasks, Some(projection));
+         if config.default_enabled {
+             let initializer = Arc::downgrade(&service);
+--- a/runtime/src/projection_fold.rs
++++ b/runtime/src/projection_fold.rs
+@@ -250,6 +250,9 @@
+ #[derive(Clone)]
+ pub struct ProjectionRegistry {
+     pub(super) units: Vec<Unit>,
++    /// The plugin host's `sessionProjections`: its client-visible units join
++    /// the configured ones while they are registered ([`Self::with_live`]).
++    live: Option<std::sync::Arc<crate::plugin_host::registries::projections::SessionProjections>>,
+ }
+ #[derive(Serialize)]
+ #[serde(rename_all = "camelCase")]
+@@ -280,9 +283,37 @@
+                 .filter(|unit| enabled(unit.owner()))
+                 .map(Unit::Native),
+         );
+-        Self { units }
++        Self { units, live: None }
+     }
+ 
++    /// Serve the client-visible units registered on the plugin host's
++    /// `sessionProjections` too (`register(definition)` with `wire`), read at
++    /// each fold: a unit registered later joins the next cursor or replay; a
++    /// released one leaves it. A configured unit of the same key wins (it
++    /// also reads persisted checkpoints). A cursor keeps the units it started
++    /// with.
++    pub fn with_live(
++        mut self,
++        projections: std::sync::Arc<crate::plugin_host::registries::projections::SessionProjections>,
++    ) -> Self {
++        self.live = Some(projections);
++        self
++    }
++
++    /// The configured units, then the live ones of other keys.
++    fn current(&self) -> Vec<Unit> {
++        let Some(live) = &self.live else {
++            return self.units.clone();
++        };
++        let mut units = self.units.clone();
++        for unit in live.wire_units() {
++            if !units.iter().any(|known| known.key() == unit.key()) {
++                units.push(Unit::Native(unit));
++            }
++        }
++        units
++    }
++
+     /// Register one more native unit after the current ones (`register(definition)`).
+     pub fn with_native(mut self, unit: std::sync::Arc<dyn super::native::Unit>) -> Self {
+         self.units.retain(|existing| existing.key() != unit.key());
+@@ -291,12 +322,12 @@
+     }
+     /// Whether a unit with `key` is registered.
+     pub fn has(&self, key: &str) -> bool {
+-        self.units.iter().any(|unit| unit.key() == key)
++        self.current().iter().any(|unit| unit.key() == key)
+     }
+ 
+     /// Keys of the units whose views a Session list row carries (`summaryKeys()`).
+     pub fn summary_keys(&self) -> Vec<&'static str> {
+-        self.units.iter().filter(|unit| unit.summary()).map(Unit::key).collect()
++        self.current().iter().filter(|unit| unit.summary()).map(Unit::key).collect()
+     }
+ 
+     pub fn replay<'a>(
+@@ -362,7 +393,8 @@
+         inherited_event_count: u64,
+         events: impl IntoIterator<Item = &'a RawValue>,
+     ) -> Result<(ProjectionCursor, ProjectionBaseline), String> {
+-        let native = self.units.iter().any(|unit| matches!(unit, Unit::Native(_)));
++        let units = self.current();
++        let native = units.iter().any(|unit| matches!(unit, Unit::Native(_)));
+         // The original passes `SessionHeader` to `init`; only native units read it.
+         let header_value =
+             if native { serde_json::to_value(header).map_err(error)? } else { serde_json::Value::Null };
+@@ -377,8 +409,7 @@
+             Generated(Js),
+             Native(super::native::State),
+         }
+-        let mut states = self
+-            .units
++        let mut states = units
+             .iter()
+             .map(|unit| match unit {
+                 Unit::Generated(unit) => (unit.init)(&header).map(Folding::Generated),
+@@ -398,11 +429,11 @@
+             }
+             // Only an event some native unit folds is decoded as a JSON value:
+             // wire text such as an unpaired surrogate escape elsewhere stays valid.
+-            let value: Option<serde_json::Value> = match native_reader(&self.units, &input) {
++            let value: Option<serde_json::Value> = match native_reader(&units, &input) {
+                 true => Some(serde_json::from_str(event.get()).map_err(error)?),
+                 false => None,
+             };
+-            for (unit, state) in self.units.iter().zip(&mut states) {
++            for (unit, state) in units.iter().zip(&mut states) {
+                 match (unit, state) {
+                     (Unit::Generated(unit), Folding::Generated(state)) => {
+                         *state = (unit.apply)(state, &input)
+@@ -420,7 +451,7 @@
+         }
+         let mut values = IndexMap::new();
+         let mut kept = Vec::with_capacity(states.len());
+-        for (unit, state) in self.units.iter().zip(states) {
++        for (unit, state) in units.iter().zip(states) {
+             match (unit, state) {
+                 (Unit::Generated(unit), Folding::Generated(state)) => {
+                     let raw = state.raw()?;
+@@ -438,7 +469,7 @@
+             }
+         }
+         Ok((
+-            ProjectionCursor { states: kept, seq, frozen_from: None, failure: None },
++            ProjectionCursor { units, states: kept, seq, frozen_from: None, failure: None },
+             ProjectionBaseline { as_of_seq: seq, values },
+         ))
+     }
+@@ -468,13 +499,13 @@
+         {
+             return Err(format!("Projection drive expected event sequence {seq}"));
+         }
+-        if self.units.len() != cursor.states.len() {
++        if cursor.units.len() != cursor.states.len() {
+             return Err("Projection cursor does not match its registry".into());
+         }
+         let mut changes = Vec::new();
+         let mut value: Option<serde_json::Value> = None;
+-        let live = cursor.frozen_from.unwrap_or(self.units.len());
+-        for (index, (unit, slot)) in self.units.iter().zip(&mut cursor.states).enumerate().take(live) {
++        let live = cursor.frozen_from.unwrap_or(cursor.units.len());
++        for (index, (unit, slot)) in cursor.units.iter().zip(&mut cursor.states).enumerate().take(live) {
+             let folded: Result<Option<(&'static str, Raw)>, String> = (|| match (unit, slot) {
+                 (Unit::Generated(unit), UnitState::Generated(raw)) => {
+                     let state = Js::from_raw(raw)?;
+@@ -523,6 +554,8 @@
+ 
+ /// Unit states between committed events, kept as wire text so the cursor is `Send`.
+ pub struct ProjectionCursor {
++    /// The units the cursor started with ([`ProjectionRegistry::with_live`]).
++    units: Vec<Unit>,
+     states: Vec<UnitState>,
+     seq: i64,
+     /// The first unit whose fold failed; it and every later unit no longer fold.

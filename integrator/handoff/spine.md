@@ -355,3 +355,30 @@ Work copy `rust-spine/work` was refreshed from shared (rsync, shared wins); its 
   - `PromptSection` touches 18. Its retirement/replacement also needs per-session retained registrations and `crate::system_prompt` admission work.
   - Suggested non-breaking route: `SystemPrompt::section_with(ctx, section, SectionLifecycle{replacement, retirement, complete})`, plus `Commands::register_with_input(..)`.
 - 36/48/49/57: unchanged.
+
+## 2026-12-14 (new Mac) — round A items 1–2 (spine-asks-newmac.md)
+
+Work copy `rust-spine/work` was refreshed from shared before starting (runtime, tools, desktop without target; `desktop/target` → `~/dsh-build/rust-spine-desktop`; `work/app` → shared `app` so tauri's `generate_context!` finds `app/dist`; `work/inventory/thread-policy-baseline.json` copied so `node tools/thread-policy.mjs` runs there). Snapshots: `rust-spine/base-A/` (shared at start), `rust-spine/after-A1/` (shared + A1). Logs: `rust-spine/tmp/` (lib-before-A1.log, lib-after-A1b.log, lib-after-A2.log, a1b-run.log, a2b-run.log, replay-A1/A2 logs). Full lib suites skip `plugins::agentflow::tests::host::external_change_is_never_stranded_on_release`, which hangs in the baseline too.
+
+### A1 — ask 45, JS number form (`integrator/spine-A1.patch`, 6 files)
+- `wire::js_number(&f64, S)` (+ `js_number_opt`): a safe integer is an i64 (`9`, `-0` → `0`); any other finite value is a `RawValue` of `scalar_ops::number_text` (JS Number::toString: `9223372036854776000`, `100000000000000000000`, `1e+21`, `0.000001`, `1e-7`); non-finite as serde_json. `WireNumber` serializes through it.
+- `wire_json` encoder writes numbers with `number_text` (a parsed `9` came back as `9.0`).
+- deepseek_messages: `TokenUsage.total_tokens`, `ProviderFailure.provider_retry_after_ms`, request `temperature` use it.
+- `workspace_files/list_tests.rs`: expected sizes are integers now.
+- Lib suite before/after: only the two ask-45 failures (deepseek_messages::sse, assistant_attempt) now pass, plus 2 new tests. Mutations (safe-integer bound, i64 arm, wire_json formatter) all caught. Replay `spine-A1`: 5/48, all 48 statuses identical to spine-newmac-teardown.
+- Review: round 1 BLOCKER (u64 casts beyond 2^53, 1e20) fixed; round 2 no BLOCKER. Remaining plain-f64 wire sites (same bug, other owners, not in the patch): `session_inbox.rs` Splice start/removedCount, `llm_retry.rs` delay/jitter Values, `experimental/frame_forwarding/types.rs` device_scale_factor.
+
+### A2 — projection wire views, change feed, client delivery (`integrator/spine-A2.patch`, applies after A1)
+- `plugin_host::registries::projections`: `WireView<S> { view: ViewFn::View(fn)|Fallible(fn), schema: Option<fn>, summary, reads: Option<fn(&str)->bool> }` (`WireView::new`, `::fallible`); `SessionProjections::register_wire`; `summary_keys()`; `snapshot(agent, Option<&[&str]>) -> ProjectionSnapshot { as_of_seq, values: IndexMap }`; `on_changed(ctx, Rc<ChangeListener>)`, `on_event_changed(ctx, Rc<EventChangeListener>)` (fiber-scoped; listeners are `Rc`, kept in a runtime-thread thread_local per service — layer C direction, keeps send_sync at 38); `drive(agent, event)`; `wire_units()` for the session host; `CLIENT_UNIT_OWNER`.
+- Registrations keep order (IndexMap); shared keys must agree on stateVersion, summary (original text, `undefined` for host-only) and state type; each fresh registration has a generation and its own cells (a key registered again after release refolds; a released handle keeps its cells). The erased unit is a struct of monomorphized fn pointers over `Any` (no trait object).
+- `plugins/core.rs`: `dsh-session-projection` registers the drive on `session/event` right after providing the service; drive failures are warned.
+- `projection_fold.rs`: `ProjectionRegistry::with_live(Arc<SessionProjections>)`; units = configured + live units of other keys (configured wins: it reads checkpoints), read per cursor/replay/`has`/`summary_keys`; `ProjectionCursor` keeps its unit list.
+- `session_host/agent_events.rs::attach_spine` wraps the host registry with `with_live` when the root provides `sessionProjections` (desktop gets it through `DesktopRoot::attach_session_host`; no desktop change).
+- Consumers updated in the patch: team (`agentTeam`, team_projection_view), leaves2 session-stats (registered with view, `summary: false`, reads filter; **served again by `leaves2::plugin`**), subagent (subagentCatalog fallible view, subagentTiming, `subagent` identity).
+- Tests: 15 in projections.rs (ported registry.spec/summary.spec cases + the two review cases), `session_host::live_tests::plugin_host_projection_views_reach_session_host_clients` (real core plugins, `session/projections`, summary keys, release). Lib suite: +16 tests, no other change. 13 mutants caught; one survivor was an unreachable guard, removed.
+- Replay `spine-A2`: 5/48, all 48 statuses identical to spine-newmac-teardown.
+- Review: round 1 BLOCKER (stale cells after re-registration) and SHOULD-FIX (catch-up cleared the compared view) fixed; round 2 no BLOCKER; its SHOULD-FIXes are documented on `drive` as known differences (below); NIT fixed.
+- Known differences: change detection compares view values (original: Object.is on raw view refs); per-key listeners run after the event's units are driven; listeners are those subscribed when the drive starts; unit functions and `snapshot_events` run under the cells lock (no re-entry into sessionProjections); these units have no persisted checkpoint and are not in the projection cache; a unit registered after a session-host cursor/stream started joins the next one; the session host folds these units itself.
+
+### Not done (round A 3–5)
+Stopped after two whole items. Item 3 (section retirement/replacement/complete) needs the registry side (per-session captured registrations, disposal order) and the admission side (`system_prompt.rs` Committed::updates: retired kind, replacement notice, the complete supersession texts of admission.ts) — a full port, not started. Items 4 and 5 not started.

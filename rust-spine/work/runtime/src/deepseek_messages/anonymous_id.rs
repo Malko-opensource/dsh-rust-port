@@ -10,7 +10,7 @@ use std::{
 
 static IDENTITIES: LazyLock<Mutex<HashMap<PathBuf, Arc<str>>>> = LazyLock::new(Mutex::default);
 
-pub(super) fn for_home(home: &Path) -> Arc<str> {
+pub(crate) fn for_home(home: &Path) -> Arc<str> {
     let file = home.join(String::from_utf16_lossy(C_ANONYMOUS_USER_ID_FILE_NAME));
     let mut identities = IDENTITIES.lock().unwrap();
     identities

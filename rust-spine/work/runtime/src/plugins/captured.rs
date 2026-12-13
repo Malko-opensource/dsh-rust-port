@@ -7,11 +7,10 @@
 //! while its package is mounted. A captured tool has no handler unless an
 //! interim runtime exists ([`super::interim`]); calls to it answer with an
 //! error naming the missing runtime.
-use super::core::context_order;
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::skills::{Skill, Skills};
 use crate::plugin_host::registries::system_prompt::{
-    PromptContext, PromptSection, SystemPrompt, Text,
+    PromptSection, SystemPrompt, Text,
 };
 use crate::plugin_host::registries::tools::{ToolDefinition, ToolHandler, Tools};
 use crate::plugin_host::Context;
@@ -58,40 +57,10 @@ pub(crate) fn guidance(
 /// Which tools and guidance sections a package contributes under `config`.
 fn contributions(
     name: &str,
-    config: &Value,
+    _config: &Value,
 ) -> Option<(&'static [&'static str], &'static [&'static str])> {
-    Some(match name {
-        "@deepseek-ai/dsh-tool-bash" => (&["bash"], &["tool:bash"]),
-        "@deepseek-ai/dsh-tool-fs" => (
-            &["read", "write", "edit", "apply_patch", "read_image"],
-            &["tool:read", "tool:write", "tool:edit", "tool:apply_patch"],
-        ),
-        "@deepseek-ai/dsh-tool-fs-search" => (&["glob", "grep"], &["tool:glob", "tool:grep"]),
-        "@deepseek-ai/dsh-tool-jobs" => (&["job_kill", "job_list", "job_output"], &["tool:jobs"]),
-        "@deepseek-ai/dsh-tool-web" => {
-            if config.get("fetch") == Some(&Value::Bool(true)) {
-                (
-                    &["web_search", "web_fetch"],
-                    &["tool:web_search", "tool:web_fetch"],
-                )
-            } else {
-                (&["web_search"], &["tool:web_search"])
-            }
-        }
-        "@deepseek-ai/dsh-tool-goal" => {
-            (&["create_goal", "get_goal", "update_goal"], &["tool:goal"])
-        }
-        "@deepseek-ai/dsh-tool-workflow" => (&["workflow"], &["tool:workflow"]),
-        "@deepseek-ai/dsh-tool-subagent-control" => {
-            (&["list_agents", "send_message", "wait_agent"], &[])
-        }
-        "@deepseek-ai/dsh-tool-todo" => (&["todo_write"], &[]),
-        "@deepseek-ai/dsh-tool-subagent" => match config.get("toolName").and_then(Value::as_str) {
-            Some("subagent_fork") => (&["subagent_fork"], &["tool:subagent"]),
-            _ => (&["subagent"], &["tool:subagent"]),
-        },
-        _ => return None,
-    })
+    let _ = name;
+    None
 }
 
 struct CapturedTools {
@@ -122,20 +91,6 @@ impl Plugin for CapturedTools {
         }
         for section in sections {
             guidance(ctx, &prompt, section)?;
-        }
-        if self.name == "@deepseek-ai/dsh-tool-subagent-control" {
-            prompt.context(
-                ctx,
-                PromptContext {
-                    name: "subagent:identity".into(),
-                    order: context_order("SUBAGENT_DELEGATION")?,
-                    text: Text::Static(
-                        "You are the root agent. Your name is \"lead\".\n\nTo message other agents, use send_message({ agent: \"<agent-name>\", message: \"...\" }).\nUse list_agents({}) to find your collaborator agents and their names."
-                            .into(),
-                    ),
-                    interpolate: false,
-                },
-            )?;
         }
         Ok(())
     }
@@ -186,23 +141,6 @@ impl Plugin for CapturedSkills {
 }
 
 pub(super) fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
-    if let Some(static_name) = [
-        "@deepseek-ai/dsh-tool-bash",
-        "@deepseek-ai/dsh-tool-fs",
-        "@deepseek-ai/dsh-tool-fs-search",
-        "@deepseek-ai/dsh-tool-jobs",
-        "@deepseek-ai/dsh-tool-web",
-        "@deepseek-ai/dsh-tool-goal",
-        "@deepseek-ai/dsh-tool-workflow",
-        "@deepseek-ai/dsh-tool-subagent-control",
-        "@deepseek-ai/dsh-tool-todo",
-        "@deepseek-ai/dsh-tool-subagent",
-    ]
-    .into_iter()
-    .find(|known| *known == name)
-    {
-        return Some(Arc::new(CapturedTools { name: static_name }));
-    }
     CATALOG["pluginSkills"].get(name).map(|_| {
         Arc::new(CapturedSkills {
             name: name.to_owned(),

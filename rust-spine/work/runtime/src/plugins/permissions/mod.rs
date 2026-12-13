@@ -98,11 +98,14 @@ use std::sync::Arc;
 
 pub mod permission_presets;
 pub mod sandbox;
+pub mod sandbox_local;
 pub mod sandbox_policy;
 mod session_log;
 #[cfg(test)]
 mod tests;
 pub mod user_approval;
+pub mod user_questions;
+pub mod windows_acl;
 
 pub use permission_presets::PermissionPresetService;
 pub use sandbox::{SandboxExecutionPolicy, SandboxMode};
@@ -119,6 +122,8 @@ pub fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
         sandbox_policy::PACKAGE => Some(sandbox_policy::plugin()),
         user_approval::PACKAGE => Some(user_approval::plugin()),
         permission_presets::PACKAGE => Some(permission_presets::plugin()),
+        sandbox_local::PACKAGE => Some(sandbox_local::plugin()),
+        user_questions::PACKAGE => Some(user_questions::plugin()),
         _ => None,
     }
 }

@@ -1,0 +1,29 @@
+Review (read-only) of the "jsbridge" change for the Rust port, BEFORE it lands in the shared tree.
+- The shared (pre-change) tree is the current directory (~/factory/dsh-rust-port, runtime/).
+- The change is the patch ~/factory/dsh-rust-port-checks/integrator/jsbridge.patch (3 files); the patched check copy is ~/factory/dsh-rust-port-checks/core-jsbridge/runtime.
+- The pinned original (TypeScript) is ~/factory/dsh-rust-port-checks/original-841f76d. Goal: match its observable behaviour, not more; anything unbridged must fail loudly.
+
+Context: local JavaScript plugins (patch rows naming a .mjs path) run in one Node child (runtime/resources/sdk-cli-js-host.mjs) driven by runtime/src/sdk_cli/js_host.rs over line-delimited JSON. Before the change only `agent/turn-stopping` was bridged and any other listener refused the plugin.
+
+What changed:
+1. `agent/created` is bridged (hook frame, no signal). The JS agent handle gains `agent.ctx` whose only bridged member is `plugin(def)`: Rust mounts `def` as a new JsPlugin in the agent's scope (`agent.context().plugin(..)`, receiver = agent id), applying it synchronously (request_blocking, as at load) and rejecting the JS promise if the fiber failed. Other `agent.ctx.*` members throw.
+2. `commands.find(agent, name)` is synchronous in JS (as in the original, packages/interaction/commands/src/index.ts `find`): answered from the agent's command view that Rust attaches to hook frames and refreshes on every call reply under that invocation. A found definition's handler carries a token (address of the native Arc handler, kept as a Weak in `natives`); `commands.register({...found, name})` reuses that native handler.
+3. `commands.register(def)` is bridged only while a JS plugin applies: registrations go back with the apply result and Rust registers them into the native Commands registry under the plugin's fiber. A JS handler runs in Node through a `command` frame; its value is normalized like the original's `normalizeResult`. The JS disposer, if called before unload, sends `unregister` and Rust disposes the Effect.
+4. `llm/stream` is bridged: a JsStream per call; each Rust pull sends a `pull` frame; while it waits, Node's `$stream.next` calls (downstream pulls) are routed to that JsStream through a per-stream channel and served in the consumer's task. A listener error becomes one terminal failure chunk. Dropping the stream early sends `close` (generator.return()).
+5. Tests: runtime/src/sdk_cli/js_host_tests.rs (8 tests against a real Node child), incl. the verbatim command-identity and manual-compact capture fixtures (snapshots/sdk).
+
+Thread policy (integrator/briefs/thread-policy.md in ~/factory/dsh-rust-port-checks): host state only on the runtime thread. The existing stdout reader OS thread is unchanged except it forwards `unregister` frames to the runtime-thread dispatcher; no new threads/blocking jobs.
+
+Please check, citing file:line, and classify each finding BLOCKER / SHOULD-FIX / NIT:
+- correctness of the Node<->Rust protocol (ids, ordering, waiter leaks, invocation map cleanup, stream map cleanup, deadlocks: especially request_blocking on the runtime thread inside serve_call for agent.ctx.plugin while Node has a pending call);
+- whether the commands view / token scheme can register the wrong handler, leak, or diverge from the original's find/register semantics in ways the original's command-identity snapshot would notice;
+- llm/stream: chunk order, termination, error, early drop, a listener that never calls next(), a listener that calls next() twice;
+- any host state touched off the runtime thread;
+- anything that silently drops behaviour instead of failing loudly.
+Keep the answer under 900 words.
+
+ROUND 2. The first review (reviews/jsbridge.out) raised:
+- BLOCKER "agent.ctx.plugin() deadlocks": disputed. request_blocking waits on a std mpsc receiver that the separate stdout reader OS thread settles directly when Node sends `done` (it does not need the runtime). Node is single-threaded but async: while its hook awaits the `$agent.plugin` reply, it processes the `apply` frame and answers it; request_blocking returns, serve_call continues and replies. The test agent_created_renames_and_shadows_a_command_for_that_agent runs this exact path against a real Node child and passes, and the SDK replay of command-identity now runs both turns and all three /access commands. The residual case (inner apply awaiting a promise that needs the runtime thread) is recorded as a known limitation; Plugin::apply is synchronous in plugin_host, so removing the wait needs a host API (async apply / awaitable deferred activation). Please re-check this argument; keep it a BLOCKER only if you can name a concrete interleaving that hangs.
+- SHOULD-FIX disposal during apply: fixed (the JS disposer removes the unsent registration; new test a_command_disposed_while_applying_is_never_registered).
+- SHOULD-FIX waiter leak on drop during a pull: fixed (JsStream records the outstanding request id and Drop removes its waiter; new test dropping_a_stream_during_a_pull_drops_its_waiter).
+The patch file has been regenerated with these fixes. Review the current patch; report only remaining BLOCKER/SHOULD-FIX items. Under 500 words.

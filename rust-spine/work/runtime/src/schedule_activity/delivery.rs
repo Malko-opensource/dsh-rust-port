@@ -250,6 +250,7 @@ impl ScheduleActivity {
         }
         let acknowledged = queued.flush().await.map_err(RunError::Storage)?;
         target.join_workspace().await;
+        target.delivered();
         self.commit_delivery(candidate, &acknowledged, DeliveryKind::Manual(occurrence))
             .await
             .map_err(RunError::Storage)

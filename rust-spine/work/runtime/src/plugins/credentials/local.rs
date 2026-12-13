@@ -48,22 +48,30 @@ pub struct Spec {
     pub debounce_ms: f64,
 }
 
-fn absolute(path: &Path) -> PathBuf {
-    crate::profile_preflight::absolute(&std::env::current_dir().unwrap_or_default(), &path.to_string_lossy())
+fn absolute(cwd: &Path, path: &Path) -> PathBuf {
+    crate::profile_preflight::absolute(cwd, &path.to_string_lossy())
         .unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// `resolveSpec(config)`: an explicit `path` wins, otherwise the document
-/// lives at `<harness home>/.credentials.yaml`.
+/// `resolveSpec(config)` in this process: relative paths against the
+/// process's working directory, `DSH_HOME` from its environment.
 pub fn resolve_spec(config: &Value) -> Result<Spec, String> {
+    let env_home = std::env::var_os("DSH_HOME").map(PathBuf::from);
+    resolve_spec_in(config, &std::env::current_dir().unwrap_or_default(), env_home.as_deref())
+}
+
+/// `resolveSpec(config)` for the Host whose working directory is `cwd` and
+/// whose `DSH_HOME` is `env_home` (the root's facts; the desktop's Host runs
+/// in its profile directory): an explicit `path` wins, otherwise the
+/// document lives at `<harness home>/.credentials.yaml`.
+pub fn resolve_spec_in(config: &Value, cwd: &Path, env_home: Option<&Path>) -> Result<Spec, String> {
     let filename = match config.get("path").and_then(Value::as_str) {
-        Some(path) => absolute(Path::new(path)),
+        Some(path) => absolute(cwd, Path::new(path)),
         None => {
             let os_home = std::env::home_dir().unwrap_or_default();
-            let env_home = std::env::var_os("DSH_HOME").map(PathBuf::from);
             let configured = config.get("dshHome").and_then(Value::as_str).map(PathBuf::from);
-            let home = crate::home_paths::resolve_home(&os_home, configured.as_deref(), env_home.as_deref())?;
-            absolute(&home.join(CREDENTIALS_FILENAME))
+            let home = crate::home_paths::resolve_home(&os_home, configured.as_deref(), env_home)?;
+            absolute(cwd, &home.join(CREDENTIALS_FILENAME))
         }
     };
     Ok(Spec {
@@ -1242,7 +1250,10 @@ impl Plugin for LocalCredentialsPlugin {
             Some(&config),
         )?
         .unwrap_or(Value::Object(Map::new()));
-        let spec = resolve_spec(&config)?;
+        // The Host's process facts: the root's working directory and environment.
+        let facts = ctx.facts();
+        let env_home = facts.env.get("DSH_HOME").map(PathBuf::from);
+        let spec = resolve_spec_in(&config, Path::new(&facts.cwd), env_home.as_deref())?;
         let provider = LocalCredentialProvider::new(ctx, spec);
         {
             let provider = provider.clone();

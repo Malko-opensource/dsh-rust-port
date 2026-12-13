@@ -54,6 +54,7 @@ pub struct TokenUsage {
     pub cache_read_tokens: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cache_write_tokens: Option<u64>,
+    #[serde(serialize_with = "crate::wire::js_number")]
     pub total_tokens: f64,
 }
 

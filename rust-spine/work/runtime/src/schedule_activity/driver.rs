@@ -318,6 +318,7 @@ impl Driver {
         }
         let ack = queued.flush().await.map_err(RunError::Storage)?;
         target.join_workspace().await;
+        target.delivered();
         for entry in deliveries {
             let id = entry.candidate.timing().id.clone();
             self.activity

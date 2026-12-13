@@ -19,6 +19,8 @@ pub use serialize::{
     RequestImages, ToolDefinition,
 };
 pub use provider_route::{DeepSeekApiKeyProvider, ResolvedApiKeyCall};
+/// The Harness-home anonymous id the Messages client sends (`getOrCreateAnonymousUserId`).
+pub(crate) use anonymous_id::for_home as anonymous_user_id;
 pub use sse::MessagesDecoder;
 pub use translate::{
     BlockType, ContentBlock, FailureFinish, FinishReason, ReplayEnvelope, StreamChunk, TokenUsage,

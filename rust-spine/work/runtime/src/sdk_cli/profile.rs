@@ -35,7 +35,7 @@ impl Profile {
     }
 }
 
-fn platform() -> &'static str {
+pub(crate) fn platform() -> &'static str {
     match std::env::consts::OS {
         "windows" => "win32",
         "macos" => "darwin",
@@ -44,7 +44,7 @@ fn platform() -> &'static str {
 }
 
 /// Resolve `@scope/name/<file>` through the packaged manifest index.
-fn resolve_packaged(spec: &str) -> Option<String> {
+pub(crate) fn resolve_packaged(spec: &str) -> Option<String> {
     let (package, file) = match spec.strip_prefix('@') {
         Some(rest) => {
             let mut parts = rest.splitn(3, '/');
@@ -68,7 +68,7 @@ fn resolve_packaged(spec: &str) -> Option<String> {
     Some(format!("{PACKAGED_ROOT}/{dir}/{file}"))
 }
 
-fn file_url(path: &Path) -> String {
+pub(crate) fn file_url(path: &Path) -> String {
     let text = path.to_string_lossy().replace('\\', "/");
     let mut out = String::from("file://");
     if !text.starts_with('/') {

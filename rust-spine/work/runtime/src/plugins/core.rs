@@ -61,12 +61,23 @@ fn tools(ctx: &Context, _config: Value) -> Result<(), String> {
 /// `@deepseek-ai/dsh-session-projection` (ask 47): the `sessionProjections`
 /// registry of pure Session folds.
 fn session_projection(ctx: &Context, _config: Value) -> Result<(), String> {
-    provide(
-        ctx,
-        "sessionProjections",
-        crate::plugin_host::registries::projections::SessionProjections::new(),
-    )
-    .map(drop)
+    let projections = crate::plugin_host::registries::projections::SessionProjections::new();
+    provide(ctx, "sessionProjections", projections.clone())?;
+    // The eager drive (`ctx.on('session/event', drive)`), registered with the
+    // service so it runs before the listeners of later plugins. A failure
+    // thrown by a unit or its view is reported, not propagated: the emit has
+    // no error channel.
+    let drive = Arc::downgrade(&projections);
+    let report = ctx.clone();
+    ctx.on::<crate::plugin_host::registries::agents::SessionEvent>(Arc::new(
+        move |agent: &crate::plugin_host::registries::AgentRef, event: &Value| {
+            let Some(projections) = drive.upgrade() else { return };
+            if let Err(error) = projections.drive(agent, event) {
+                report.warn(format!("session projection drive failed at seq {}: {error}", event["seq"]));
+            }
+        },
+    ))?;
+    Ok(())
 }
 
 fn commands(ctx: &Context, _config: Value) -> Result<(), String> {

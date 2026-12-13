@@ -1,0 +1,1698 @@
+diff --git a/runtime/src/sdk_cli/js_host.rs b/runtime/src/sdk_cli/js_host.rs
+--- a/runtime/src/sdk_cli/js_host.rs
++++ b/runtime/src/sdk_cli/js_host.rs
+@@ -9,16 +9,33 @@
+ //! `ServiceBridge` in the plugin's own context. Frames are tagged with the
+ //! plugin and the invocation they belong to; the plugin's own stdout and
+ //! console output go to stderr. The executable is `$DSH_NODE` or `node`.
++//!
++//! Bridged events: `agent/created`, `agent/turn-stopping` and `llm/stream`.
++//! A plugin that listens to any other event is refused when it applies.
++//! Besides the service bridges, three host surfaces are served here:
++//! - `agent.ctx.plugin(def)` mounts `def` as a [`JsPlugin`] in the hook
++//!   agent's scope (its registrations are that agent's);
++//! - `commands.find(agent, name)` answers synchronously from the agent's
++//!   command view sent with each hook and refreshed with each reply; a found
++//!   definition registered again (`{ ...found, name }`) reuses its handler;
++//! - `commands.register(def)` during apply registers into the native
++//!   registry under the plugin's fiber; a JavaScript handler runs in Node.
+ use crate::plugin_host::fiber::{Inject, Plugin};
+-use crate::plugin_host::registries::agents::AgentTurnStopping;
++use crate::plugin_host::registries::agents::{AgentCreated, AgentTurnStopping};
++use crate::plugin_host::registries::commands::{
++    CommandDefinition, CommandHandler, CommandInvocation, CommandResult, Commands,
++};
++use crate::plugin_host::registries::llm::{
++    failure_chunk, BoxStream, ChunkStream, GenerateOptions, LlmStream, StreamNext,
++};
+ use crate::plugin_host::registries::AgentRef;
+-use crate::plugin_host::Context;
++use crate::plugin_host::{BoxFuture, Context, Effect, FiberState};
+ use serde_json::{json, Value};
+ use std::collections::HashMap;
+ use std::io::{BufRead, BufReader, Read, Write};
+ use std::process::{Child, ChildStdin, Command, Stdio};
+ use std::sync::atomic::{AtomicU64, Ordering};
+-use std::sync::{Arc, Mutex};
++use std::sync::{Arc, Mutex, Weak};
+ use tokio::sync::{mpsc, oneshot, watch};
+ 
+ const HOST: &str = include_str!("../../resources/sdk-cli-js-host.mjs");
+@@ -41,13 +58,33 @@
+     }
+ }
+ 
++/// An applied plugin: its context, and whether it injects `commands` (its
++/// hooks then carry the agent's command view).
++struct Mounted {
++    ctx: Context,
++    commands: bool,
++}
++
++/// A hook or command invocation running in Node.
++#[derive(Clone)]
++struct Invoked {
++    plugin: u64,
++    agent: AgentRef,
++}
++
+ pub(crate) struct JsHost {
+     stdin: Mutex<ChildStdin>,
+     child: Mutex<Child>,
+     pending: Mutex<HashMap<u64, Waiter>>,
+     next: AtomicU64,
+-    plugins: Mutex<HashMap<u64, Context>>,
+-    invocations: Mutex<HashMap<u64, AgentRef>>,
++    plugins: Mutex<HashMap<u64, Mounted>>,
++    invocations: Mutex<HashMap<u64, Invoked>>,
++    /// Handlers of definitions `commands.find` showed, by token.
++    natives: Mutex<HashMap<String, Weak<CommandHandler>>>,
++    /// Commands registered by plugin and key.
++    registrations: Mutex<HashMap<(u64, u64), Effect>>,
++    /// Open `llm/stream` bridges: downstream pulls by call id.
++    streams: Mutex<HashMap<u64, mpsc::UnboundedSender<u64>>>,
+ }
+ 
+ /// Whether a plugin row names a local module instead of a package.
+@@ -90,6 +127,64 @@
+     }
+ }
+ 
++fn strings(value: &Value) -> Vec<String> {
++    value
++        .as_array()
++        .into_iter()
++        .flatten()
++        .filter_map(Value::as_str)
++        .map(str::to_owned)
++        .collect()
++}
++
++/// `normalizeResult` of packages/interaction/commands: a handler's value
++/// as a [`CommandResult`].
++fn command_result(command: &str, value: &Value) -> Result<CommandResult, String> {
++    if !value.is_object() || value.get("kind").is_none() {
++        return Err(format!(
++            "command \"{command}\" handler must return a CommandResult"
++        ));
++    }
++    match value["kind"].as_str() {
++        Some("success") => {
++            let text = match value.get("text") {
++                None | Some(Value::Null) => None,
++                Some(Value::String(text)) => Some(text.clone()),
++                Some(_) => {
++                    return Err(format!(
++                        "command \"{command}\" success text must be a string when supplied"
++                    ))
++                }
++            };
++            let source_event_seq = match value.get("sourceEventSeq") {
++                None | Some(Value::Null) => None,
++                Some(seq) => Some(seq.as_u64().filter(|seq| *seq < 1 << 53).ok_or_else(|| {
++                    format!("command \"{command}\" success sourceEventSeq must be a non-negative safe integer when supplied")
++                })?),
++            };
++            Ok(CommandResult::Success {
++                text,
++                source_event_seq,
++            })
++        }
++        Some("error") => match value["text"].as_str() {
++            Some(text) if !text.trim().is_empty() => Ok(CommandResult::Error {
++                text: text.to_owned(),
++            }),
++            _ => Err(format!(
++                "command \"{command}\" error text must be a non-empty string"
++            )),
++        },
++        _ => Err(format!(
++            "command \"{command}\" returned unknown result kind \"{}\"",
++            match &value["kind"] {
++                Value::String(kind) => kind.clone(),
++                other => other.to_string(),
++            }
++        )),
++    }
++}
++
+ impl JsHost {
+     /// Start the Node.js child; must run inside the Tokio runtime.
+     pub fn start() -> Result<Arc<Self>, String> {
+@@ -110,6 +205,9 @@
+             next: AtomicU64::new(0),
+             plugins: Mutex::default(),
+             invocations: Mutex::default(),
++            natives: Mutex::default(),
++            registrations: Mutex::default(),
++            streams: Mutex::default(),
+         });
+         let (calls, mut receive) = mpsc::unbounded_channel::<Value>();
+         let reader = Arc::downgrade(&host);
+@@ -145,7 +243,8 @@
+                             "error": "services are unavailable while a plugin loads",
+                         }));
+                     }
+-                    Some("call") => drop(calls.send(message)),
++                    // Host state: handled on the runtime thread.
++                    Some("call" | "unregister") => drop(calls.send(message)),
+                     _ => {}
+                 }
+             }
+@@ -168,6 +267,10 @@
+                 let Some(host) = dispatcher.upgrade() else {
+                     break;
+                 };
++                if frame["type"] == "unregister" {
++                    host.unregister(&frame);
++                    continue;
++                }
+                 tokio::spawn(async move { host.serve_call(frame).await });
+             }
+         });
+@@ -184,9 +287,13 @@
+             .map_err(|e| e.to_string())
+     }
+ 
++    fn mint(&self) -> u64 {
++        self.next.fetch_add(1, Ordering::Relaxed) + 1
++    }
++
+     /// One request answered while the caller blocks (import and apply).
+     fn request_blocking(&self, mut frame: Value) -> Reply {
+-        let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
++        let id = self.mint();
+         frame["id"] = id.into();
+         let (sender, receiver) = std::sync::mpsc::channel();
+         self.pending
+@@ -221,53 +328,205 @@
+         Ok(receiver)
+     }
+ 
+-    async fn serve_call(&self, frame: Value) {
++    async fn serve_call(self: Arc<Self>, frame: Value) {
+         let plugin = frame["plugin"].as_u64().unwrap_or_default();
+         let invocation = frame["invocation"].as_u64().unwrap_or_default();
+         let service = frame["service"].as_str().unwrap_or_default().to_owned();
+         let method = frame["method"].as_str().unwrap_or_default().to_owned();
+         let args = frame["args"].as_array().cloned().unwrap_or_default();
+-        let ctx = self.plugins.lock().unwrap().get(&plugin).cloned();
+-        let target = ctx.and_then(|ctx| ctx.bridge(&service).map(|bridge| (ctx, bridge)));
+-        let result = match target {
+-            Some((ctx, bridge)) => bridge.call(ctx, method.clone(), args).await,
+-            None => Err(format!(
+-                "service {service}.{method} is not available in the Rust runtime"
+-            )),
++        let result = match service.as_str() {
++            "$agent" => self.agent_context_call(invocation, &method, &args),
++            // The stream's consumer answers a downstream pull.
++            "$stream" => {
++                let stream = args.first().and_then(Value::as_u64).unwrap_or_default();
++                let sender = self.streams.lock().unwrap().get(&stream).cloned();
++                match (sender, frame["id"].as_u64()) {
++                    (Some(sender), Some(id)) if method == "next" && sender.send(id).is_ok() => {
++                        return
++                    }
++                    _ => Err("llm/stream: the downstream has ended".to_owned()),
++                }
++            }
++            _ => {
++                let ctx = self
++                    .plugins
++                    .lock()
++                    .unwrap()
++                    .get(&plugin)
++                    .map(|mounted| mounted.ctx.clone());
++                let target = ctx.and_then(|ctx| ctx.bridge(&service).map(|bridge| (ctx, bridge)));
++                match target {
++                    Some((ctx, bridge)) => bridge.call(ctx, method.clone(), args).await,
++                    None => Err(format!(
++                        "service {service}.{method} is not available in the Rust runtime"
++                    )),
++                }
++            }
+         };
+-        let agent = self.invocations.lock().unwrap().get(&invocation).cloned();
++        let invoked = self.invocations.lock().unwrap().get(&invocation).cloned();
+         let mut reply = match result {
+             Ok(result) => json!({"type": "reply", "id": frame["id"], "result": result}),
+             Err(error) => json!({"type": "reply", "id": frame["id"], "error": error}),
+         };
+-        if let Some(messages) = agent.and_then(|agent| agent.messages().ok()) {
+-            reply["messages"] = Value::Array(messages);
++        if let Some(invoked) = invoked {
++            if let Ok(messages) = invoked.agent.messages() {
++                reply["messages"] = Value::Array(messages);
++            }
++            if let Some(view) = self.command_view(invoked.plugin, &invoked.agent) {
++                reply["commands"] = view;
++            }
+         }
+         if let Err(error) = self.send(&reply) {
+             eprintln!("dsh: local plugin host: {error}");
+         }
+     }
+ 
+-    async fn hook(
++    /// `agent.ctx.<method>(...)` on the running hook's agent.
++    fn agent_context_call(
++        self: &Arc<Self>,
++        invocation: u64,
++        method: &str,
++        args: &[Value],
++    ) -> Result<Value, String> {
++        if method != "plugin" {
++            return Err(format!(
++                "agent.ctx.{method}() is not bridged to JavaScript plugins yet"
++            ));
++        }
++        let invoked = self
++            .invocations
++            .lock()
++            .unwrap()
++            .get(&invocation)
++            .cloned()
++            .ok_or("agent.ctx.plugin() is bridged only inside an agent hook")?;
++        let agent = invoked.agent;
++        if args.first().and_then(Value::as_str) != Some(agent.id().as_str()) {
++            return Err(
++                "agent.ctx.plugin() is bridged only for the agent of the running hook".into(),
++            );
++        }
++        let described = args.get(1).cloned().unwrap_or(Value::Null);
++        let token = args
++            .get(2)
++            .and_then(Value::as_u64)
++            .ok_or("agent.ctx.plugin() needs a plugin definition")?;
++        let name = described["name"]
++            .as_str()
++            .unwrap_or("anonymous")
++            .to_owned();
++        let plugin = Arc::new(JsPlugin {
++            host: self.clone(),
++            index: self.mint(),
++            name: name.clone(),
++            inject: Inject {
++                required: strings(&described["inject"]),
++                optional: Vec::new(),
++            },
++            define: Some(token),
++        });
++        // The plugin applies now (its apply runs in Node while this thread
++        // waits, as at load), unless an injection is still missing.
++        let fiber = agent
++            .context()
++            .plugin(plugin, json!({}), Default::default())?;
++        match fiber.state() {
++            FiberState::Failed => Err(fiber
++                .error()
++                .unwrap_or_else(|| format!("plugin {name} failed to apply"))),
++            _ => Ok(Value::Null),
++        }
++    }
++
++    /// The commands `agent` sees, as `commands.find` returns them (the
++    /// handler is a token). `None` when the plugin does not inject
++    /// `commands`.
++    fn command_view(&self, plugin: u64, agent: &AgentRef) -> Option<Value> {
++        let ctx = {
++            let plugins = self.plugins.lock().unwrap();
++            let mounted = plugins.get(&plugin)?;
++            if !mounted.commands {
++                return None;
++            }
++            mounted.ctx.clone()
++        };
++        let commands = ctx.get::<Commands>("commands")?;
++        let id = agent.id();
++        let mut natives = self.natives.lock().unwrap();
++        natives.retain(|_, handler| handler.strong_count() > 0);
++        let view = commands
++            .list_for(agent)
++            .iter()
++            .filter_map(|descriptor| descriptor["name"].as_str())
++            .filter_map(|name| commands.find_for(name, Some(&id)))
++            .map(|definition| {
++                let token = format!("{:p}", Arc::as_ptr(&definition.handler) as *const ());
++                natives
++                    .entry(token.clone())
++                    .or_insert_with(|| Arc::downgrade(&definition.handler));
++                let mut value = json!({
++                    "name": definition.name,
++                    "description": definition.description,
++                    "handler": token,
++                });
++                if let Some(id) = &definition.definition_id {
++                    value["definitionId"] = id.clone().into();
++                }
++                if !definition.record_input {
++                    value["recordInput"] = false.into();
++                }
++                if definition.accepts_attachments {
++                    value["input"] = json!({"attachments": true});
++                }
++                value
++            })
++            .collect();
++        Some(Value::Array(view))
++    }
++
++    /// A command's disposer ran in Node before its plugin unloaded.
++    fn unregister(&self, frame: &Value) {
++        let key = (
++            frame["plugin"].as_u64().unwrap_or_default(),
++            frame["key"].as_u64().unwrap_or_default(),
++        );
++        let effect = self.registrations.lock().unwrap().remove(&key);
++        if let Some(effect) = effect {
++            effect.dispose();
++        }
++    }
++
++    /// Run one hook or command invocation in Node for `agent`; `signal`
++    /// aborts the handler's `signal`. The handler is awaited to its end.
++    async fn invoke(
+         &self,
+         plugin: u64,
+-        event: &str,
++        mut frame: Value,
+         agent: AgentRef,
+         payload: Value,
+         signal: Option<watch::Receiver<bool>>,
+-    ) -> Result<(), String> {
+-        let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
+-        self.invocations.lock().unwrap().insert(id, agent.clone());
+-        let snapshot = json!({
++    ) -> Reply {
++        let id = self.mint();
++        self.invocations.lock().unwrap().insert(
++            id,
++            Invoked {
++                plugin,
++                agent: agent.clone(),
++            },
++        );
++        frame["id"] = id.into();
++        frame["plugin"] = plugin.into();
++        frame["agent"] = json!({
+             "id": agent.id(),
+             "header": agent.header(),
+             "messages": agent.messages().unwrap_or_default(),
+         });
+-        let frame = json!({"type": "hook", "id": id, "plugin": plugin, "event": event, "agent": snapshot, "payload": payload});
+-        // The handler's `signal` aborts when the Rust signal fires; the
+-        // dispatched handler is still awaited to its end. The hook frame is
+-        // written before any abort frame, so an already-fired signal still
+-        // reaches the handler.
++        frame["payload"] = payload;
++        if let Some(view) = self.command_view(plugin, &agent) {
++            frame["commands"] = view;
++        }
++        // The frame is written before any abort frame, so an already-fired
++        // signal still reaches the handler.
+         let started = self.start_request(id, frame);
+         let request = async move {
+             started?
+@@ -290,30 +549,113 @@
+             None => request.await,
+         };
+         self.invocations.lock().unwrap().remove(&id);
+-        result.map(drop)
++        result
+     }
+ 
++    async fn hook(
++        &self,
++        plugin: u64,
++        event: &str,
++        agent: AgentRef,
++        payload: Value,
++        signal: Option<watch::Receiver<bool>>,
++    ) -> Result<(), String> {
++        let frame = json!({"type": "hook", "event": event});
++        self.invoke(plugin, frame, agent, payload, signal)
++            .await
++            .map(drop)
++    }
++
++    /// The registry handler that runs a JavaScript command handler.
++    fn js_command(self: &Arc<Self>, plugin: u64, key: u64, name: String) -> Arc<CommandHandler> {
++        let host = self.clone();
++        Arc::new(move |invocation: CommandInvocation| {
++            let host = host.clone();
++            let name = name.clone();
++            Box::pin(async move {
++                let frame = json!({"type": "command", "key": key, "name": name});
++                let payload = json!({
++                    "commandId": invocation.command_id,
++                    "rawInput": invocation.raw_input,
++                    "attachments": invocation.attachments,
++                });
++                let value = host
++                    .invoke(
++                        plugin,
++                        frame,
++                        invocation.agent,
++                        payload,
++                        Some(invocation.signal),
++                    )
++                    .await?;
++                command_result(&name, &value)
++            }) as BoxFuture<'static, Result<CommandResult, String>>
++        })
++    }
++
++    /// Register the commands a plugin's apply registered.
++    fn register_commands(
++        self: &Arc<Self>,
++        ctx: &Context,
++        plugin: u64,
++        registered: &[Value],
++    ) -> Result<(), String> {
++        if registered.is_empty() {
++            return Ok(());
++        }
++        let commands = ctx
++            .get::<Commands>("commands")
++            .ok_or("commands.register() needs the commands service")?;
++        for entry in registered {
++            let key = entry["key"].as_u64().unwrap_or_default();
++            let name = entry["name"].as_str().unwrap_or_default().to_owned();
++            let handler = match entry["native"].as_str() {
++                Some(token) => self
++                    .natives
++                    .lock()
++                    .unwrap()
++                    .get(token)
++                    .and_then(Weak::upgrade)
++                    .ok_or_else(|| {
++                        format!("command \"{name}\": its native handler is no longer registered")
++                    })?,
++                None => self.js_command(plugin, key, name.clone()),
++            };
++            let definition = CommandDefinition {
++                definition_id: entry["definitionId"].as_str().map(str::to_owned),
++                name,
++                description: entry["description"]
++                    .as_str()
++                    .unwrap_or_default()
++                    .to_owned(),
++                accepts_attachments: entry["attachments"] == true,
++                record_input: entry["recordInput"].as_bool().unwrap_or(true),
++                handler,
++            };
++            let effect = commands.register(ctx, definition)?;
++            self.registrations
++                .lock()
++                .unwrap()
++                .insert((plugin, key), effect);
++        }
++        Ok(())
++    }
++
+     /// Import a module and describe it as a plugin.
+     pub fn import(self: &Arc<Self>, name: &str) -> Result<Arc<dyn Plugin>, String> {
+-        let index = self.next.fetch_add(1, Ordering::Relaxed) + 1;
++        let index = self.mint();
+         let described = self.request_blocking(
+             json!({"type": "import", "plugin": index, "path": module_path(name)}),
+         )?;
+-        let inject = described["inject"]
+-            .as_array()
+-            .into_iter()
+-            .flatten()
+-            .filter_map(Value::as_str)
+-            .map(str::to_owned)
+-            .collect();
+         Ok(Arc::new(JsPlugin {
+             host: self.clone(),
+             index,
+             name: name.to_owned(),
+             inject: Inject {
+-                required: inject,
++                required: strings(&described["inject"]),
+                 optional: Vec::new(),
+             },
++            define: None,
+         }))
+     }
+ }
+@@ -323,14 +665,153 @@
+         let mut child = self.child.lock().unwrap();
+         let _ = child.kill();
+         let _ = child.wait();
++    }
++}
++
++/// The downstream of one bridged `llm/stream` call.
++enum Downstream {
++    Pending(StreamNext),
++    Open(BoxStream),
++    Done,
++}
++
++/// One `llm/stream` call through a JavaScript plugin's handlers. Each pull
++/// asks Node for the next chunk; while it waits, Node's pulls of the
++/// downstream are answered here, so the downstream runs in the consumer's
++/// task (and async context).
++struct JsStream {
++    host: Arc<JsHost>,
++    plugin: u64,
++    id: u64,
++    options: Option<Value>,
++    downstream: Downstream,
++    pulls: mpsc::UnboundedReceiver<u64>,
++    /// The pull request awaiting Node, if any (its waiter is dropped with
++    /// the stream).
++    outstanding: Option<u64>,
++    finished: bool,
++}
++
++impl JsStream {
++    fn open(host: &Arc<JsHost>, plugin: u64, options: &GenerateOptions, next: StreamNext) -> Self {
++        let id = host.mint();
++        let (sender, pulls) = mpsc::unbounded_channel();
++        host.streams.lock().unwrap().insert(id, sender);
++        let mut body = options.body.clone();
++        if let Some(object) = body.as_object_mut() {
++            object
++                .entry("provider")
++                .or_insert_with(|| options.provider.clone().into());
++            object
++                .entry("model")
++                .or_insert_with(|| options.model.clone().into());
++        }
++        Self {
++            host: host.clone(),
++            plugin,
++            id,
++            options: Some(body),
++            downstream: Downstream::Pending(next),
++            pulls,
++            outstanding: None,
++            finished: false,
++        }
+     }
++
++    fn finish(&mut self) {
++        self.finished = true;
++        self.host.streams.lock().unwrap().remove(&self.id);
++    }
++
++    /// Answer one downstream pull from Node.
++    async fn serve_downstream(&mut self, call: u64) {
++        let stream = match std::mem::replace(&mut self.downstream, Downstream::Done) {
++            Downstream::Pending(next) => Some(next()),
++            Downstream::Open(stream) => Some(stream),
++            Downstream::Done => None,
++        };
++        let chunk = match stream {
++            Some(mut stream) => {
++                let chunk = stream.next().await;
++                if chunk.is_some() {
++                    self.downstream = Downstream::Open(stream);
++                }
++                chunk
++            }
++            None => None,
++        };
++        let reply = json!({"type": "reply", "id": call, "result": chunk.unwrap_or(Value::Null)});
++        if let Err(error) = self.host.send(&reply) {
++            eprintln!("dsh: local plugin host: {error}");
++        }
++    }
+ }
+ 
++impl ChunkStream for JsStream {
++    fn next(&mut self) -> BoxFuture<'_, Option<Value>> {
++        Box::pin(async move {
++            if self.finished {
++                return None;
++            }
++            let id = self.host.mint();
++            let mut frame =
++                json!({"type": "pull", "id": id, "plugin": self.plugin, "stream": self.id});
++            if let Some(options) = self.options.take() {
++                frame["options"] = options;
++            }
++            self.outstanding = Some(id);
++            let reply = match self.host.start_request(id, frame) {
++                Err(error) => Err(error),
++                Ok(mut receiver) => loop {
++                    tokio::select! {
++                        reply = &mut receiver => {
++                            break reply.unwrap_or_else(|_| Err("local plugin host exited".to_owned()));
++                        }
++                        Some(call) = self.pulls.recv() => self.serve_downstream(call).await,
++                    }
++                },
++            };
++            self.outstanding = None;
++            match reply {
++                Ok(Value::Null) => {
++                    self.finish();
++                    None
++                }
++                Ok(chunk) => Some(chunk),
++                Err(error) => {
++                    self.finish();
++                    Some(failure_chunk(
++                        &format!("llm/stream listener failed: {error}"),
++                        "UNKNOWN",
++                        false,
++                    ))
++                }
++            }
++        })
++    }
++}
++
++impl Drop for JsStream {
++    fn drop(&mut self) {
++        if let Some(id) = self.outstanding.take() {
++            self.host.pending.lock().unwrap().remove(&id);
++        }
++        if !self.finished {
++            self.host.streams.lock().unwrap().remove(&self.id);
++            let _ = self
++                .host
++                .send(&json!({"type": "close", "stream": self.id}));
++        }
++    }
++}
++
+ pub(crate) struct JsPlugin {
+     host: Arc<JsHost>,
+     index: u64,
+     name: String,
+     inject: Inject,
++    /// Token of a scoped plugin's apply (`agent.ctx.plugin(...)`).
++    define: Option<u64>,
+ }
+ 
+ impl Plugin for JsPlugin {
+@@ -341,29 +822,38 @@
+         self.inject.clone()
+     }
+     fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
+-        self.host
+-            .plugins
+-            .lock()
+-            .unwrap()
+-            .insert(self.index, ctx.clone());
+-        let host = Arc::downgrade(&self.host);
+         let index = self.index;
++        self.host.plugins.lock().unwrap().insert(
++            index,
++            Mounted {
++                ctx: ctx.clone(),
++                commands: self.inject.required.iter().any(|name| name == "commands"),
++            },
++        );
++        let host = Arc::downgrade(&self.host);
+         ctx.effect_async(move || {
+             Box::pin(async move {
+                 let Some(host) = host.upgrade() else { return };
+                 host.plugins.lock().unwrap().remove(&index);
++                // Its commands left the registry with the fiber's effects.
++                host.registrations
++                    .lock()
++                    .unwrap()
++                    .retain(|(plugin, _), _| *plugin != index);
+                 // The JavaScript side runs this activation's effects; the
+                 // unload settles when it acknowledges them.
+-                let id = host.next.fetch_add(1, Ordering::Relaxed) + 1;
++                let id = host.mint();
+                 let frame = json!({"type": "unload", "plugin": index, "id": id});
+                 if let Err(error) = host.request(id, frame).await {
+                     eprintln!("dsh: local plugin host: unload: {error}");
+                 }
+             })
+         })?;
+-        let applied = self
+-            .host
+-            .request_blocking(json!({"type": "apply", "plugin": self.index, "config": config}))?;
++        let mut frame = json!({"type": "apply", "plugin": index, "config": config});
++        if let Some(token) = self.define {
++            frame["define"] = token.into();
++        }
++        let applied = self.host.request_blocking(frame)?;
+         for event in applied["events"]
+             .as_array()
+             .into_iter()
+@@ -371,6 +861,16 @@
+             .filter_map(Value::as_str)
+         {
+             match event {
++                "agent/created" => {
++                    let host = self.host.clone();
++                    ctx.on::<AgentCreated>(Arc::new(move |agent: AgentRef| {
++                        let host = host.clone();
++                        Box::pin(async move {
++                            host.hook(index, "agent/created", agent, json!({}), None)
++                                .await
++                        })
++                    }))?;
++                }
+                 "agent/turn-stopping" => {
+                     let host = self.host.clone();
+                     ctx.on::<AgentTurnStopping>(Arc::new(
+@@ -389,6 +889,14 @@
+                         },
+                     ))?;
+                 }
++                "llm/stream" => {
++                    let host = self.host.clone();
++                    ctx.on::<LlmStream>(Arc::new(
++                        move |options: Arc<GenerateOptions>, next: StreamNext| -> BoxStream {
++                            Box::new(JsStream::open(&host, index, &options, next))
++                        },
++                    ))?;
++                }
+                 // Refuse the plugin instead of applying it without the listener:
+                 // a dropped listener changes behaviour silently (a known
+                 // difference must fail loudly).
+@@ -399,6 +907,11 @@
+                 }
+             }
+         }
+-        Ok(())
++        let registered = applied["commands"].as_array().cloned().unwrap_or_default();
++        self.host.register_commands(ctx, index, &registered)
+     }
+ }
++
++#[cfg(test)]
++#[path = "js_host_tests.rs"]
++mod tests;
+diff --git a/runtime/src/sdk_cli/js_host_tests.rs b/runtime/src/sdk_cli/js_host_tests.rs
+new file mode 100644
+--- /dev/null
++++ b/runtime/src/sdk_cli/js_host_tests.rs
+@@ -0,0 +1,498 @@
++//! The JavaScript plugin bridge against a real Node child: `agent/created`
++//! with `agent.ctx.plugin`, `commands.find` / `commands.register` (the
++//! snapshots/sdk/command-identity fixture), `llm/stream` (the
++//! snapshots/sdk/manual-compact capture fixture), and the loud refusal of
++//! an unbridged listener.
++use super::*;
++use crate::plugin_host::loader::Catalog;
++use crate::plugin_host::registries::llm::{Adapter, Chunks, Llm, ModelInfo};
++use crate::plugin_host::{Root, RootFacts};
++use crate::plugins::agent_loop::Agents;
++use std::collections::VecDeque;
++use std::sync::atomic::AtomicUsize;
++
++// The worker check area next to this repository, else the system temp dir.
++const CHECKS: &str = concat!(
++    env!("CARGO_MANIFEST_DIR"),
++    "/../../dsh-rust-port-checks/core-jsbridge"
++);
++
++fn temp_dir() -> tempfile::TempDir {
++    let base = std::fs::canonicalize(CHECKS)
++        .ok()
++        .filter(|dir| dir.is_dir())
++        .unwrap_or_else(std::env::temp_dir);
++    tempfile::Builder::new()
++        .prefix("js-host-test-")
++        .tempdir_in(base)
++        .unwrap()
++}
++
++struct Mock;
++impl Adapter for Mock {
++    fn model_info(&self, _provider: &str, _model: &str) -> Result<ModelInfo, String> {
++        Ok(ModelInfo::default())
++    }
++    fn stream(&self, _options: GenerateOptions) -> BoxStream {
++        Box::new(Chunks(VecDeque::from([
++            json!({"type": "text-delta", "index": 0, "text": "one"}),
++            json!({"type": "finish", "reason": {"kind": "stop"}}),
++        ])))
++    }
++}
++
++struct Harness {
++    ctx: Context,
++    dir: tempfile::TempDir,
++    host: Arc<JsHost>,
++}
++
++fn harness() -> Harness {
++    let dir = temp_dir();
++    let ctx = Root::new(RootFacts {
++        home: dir.path().to_path_buf(),
++        cwd: dir.path().to_string_lossy().into_owned(),
++        env: HashMap::new(),
++        platform: "darwin",
++        resolve_package: Box::new(|_| None),
++    });
++    let root = dir.path().join("sessions").to_string_lossy().into_owned();
++    let mount = |name: &str, config: Value| {
++        let plugin = crate::plugins::NativeCatalog.resolve(&ctx, name).unwrap();
++        let fiber = ctx.plugin(plugin, config, Default::default()).unwrap();
++        assert_eq!(fiber.state(), FiberState::Active, "{name}: {:?}", fiber.error());
++    };
++    mount(
++        "@deepseek-ai/dsh-session-persistence-jsonl",
++        json!({"root": root, "compression": "none"}),
++    );
++    for name in [
++        "@deepseek-ai/dsh-llm",
++        "@deepseek-ai/dsh-agent",
++        "@deepseek-ai/dsh-agent-loop",
++        "@deepseek-ai/dsh-tools",
++        "@deepseek-ai/dsh-commands",
++    ] {
++        mount(name, json!({}));
++    }
++    let llm = ctx.get::<Llm>("llm").unwrap();
++    llm.register_adapter(&ctx, vec!["mock".into()], Arc::new(Mock))
++        .unwrap();
++    let host = JsHost::start().unwrap();
++    Harness { ctx, dir, host }
++}
++
++impl Harness {
++    /// Write `source` as a module and mount it like a patch row.
++    fn mount_js(&self, file: &str, source: &str, config: Value) -> Arc<crate::plugin_host::Fiber> {
++        let path = self.dir.path().join(file);
++        std::fs::write(&path, source).unwrap();
++        let plugin = self.host.import(&path.to_string_lossy()).unwrap();
++        self.ctx.plugin(plugin, config, Default::default()).unwrap()
++    }
++    fn commands(&self) -> Arc<Commands> {
++        self.ctx.get::<Commands>("commands").unwrap()
++    }
++    async fn create(&self, id: &str) -> Result<AgentRef, String> {
++        let cwd = self.dir.path().to_string_lossy().into_owned();
++        let agents = self.ctx.get::<Agents>("agents").unwrap();
++        let agent: AgentRef = agents.create(id, &cwd, "mock", "mock").await?;
++        Ok(agent)
++    }
++}
++
++/// snapshots/sdk/command-identity/runtime.mjs, verbatim.
++const COMMAND_IDENTITY: &str = r#"
++export const name = 'snapshot-command-identity'
++export const inject = ['commands']
++
++export function apply(ctx) {
++  ctx.on('agent/created', async ({ agent }) => {
++    const permission = ctx.commands.find(agent, 'permission')
++    if (permission === undefined) throw new Error('Snapshot requires the native permission definition')
++    await agent.ctx.plugin({
++      name: 'snapshot-scoped-command-identity',
++      inject: ['commands'],
++      apply(inner) {
++        inner.effect(() => inner.commands.register({ ...permission, name: 'access' }))
++        inner.effect(() => inner.commands.register({
++          name: 'permission',
++          definitionId: 'snapshot/unrelated-permission',
++          description: 'Unrelated same-name command',
++          handler: () => { throw new Error('SDK must not execute the unrelated command') },
++        }))
++      },
++    })
++    if (ctx.commands.find(agent, 'permission')?.definitionId !== 'snapshot/unrelated-permission') {
++      throw new Error('Snapshot command shadow did not become active')
++    }
++  })
++}
++"#;
++
++fn native_permission(h: &Harness) -> Arc<AtomicUsize> {
++    let runs = Arc::new(AtomicUsize::new(0));
++    let seen = runs.clone();
++    let handler: Arc<CommandHandler> = Arc::new(move |invocation: CommandInvocation| {
++        seen.fetch_add(1, Ordering::SeqCst);
++        Box::pin(async move {
++            Ok(CommandResult::Success {
++                text: Some(format!("native{}", invocation.raw_input)),
++                source_event_seq: None,
++            })
++        }) as BoxFuture<'static, Result<CommandResult, String>>
++    });
++    h.commands()
++        .register(
++            &h.ctx,
++            CommandDefinition {
++                definition_id: Some("@deepseek-ai/dsh-permission-presets".into()),
++                name: "permission".into(),
++                description: "Switch permissions".into(),
++                accepts_attachments: false,
++                record_input: true,
++                handler,
++            },
++        )
++        .unwrap();
++    runs
++}
++
++#[tokio::test]
++async fn agent_created_renames_and_shadows_a_command_for_that_agent() {
++    let h = harness();
++    let runs = native_permission(&h);
++    let fiber = h.mount_js("command-identity.mjs", COMMAND_IDENTITY, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let agent = h.create("s1").await.unwrap();
++    let commands = h.commands();
++    // The agent sees the shadow under the old name and the native
++    // definition under the new one; other agents keep the global one.
++    let shadow = commands.find_for("permission", Some("s1")).unwrap();
++    assert_eq!(shadow.definition_id.as_deref(), Some("snapshot/unrelated-permission"));
++    let access = commands.find_for("access", Some("s1")).unwrap();
++    assert_eq!(access.definition_id.as_deref(), Some("@deepseek-ai/dsh-permission-presets"));
++    assert_eq!(access.description, "Switch permissions");
++    assert!(commands.find_for("access", Some("s2")).is_none());
++    let global = commands.find_for("permission", Some("s2")).unwrap();
++    assert_eq!(global.definition_id.as_deref(), Some("@deepseek-ai/dsh-permission-presets"));
++    let names: Vec<Value> = commands.list_for(&agent).iter().map(|d| d["name"].clone()).collect();
++    assert_eq!(names, [json!("access"), json!("permission")]);
++    // `/access` runs the native handler.
++    let ran = commands
++        .execute(&agent, "/access read-only", Vec::new(), crate::plugin_host::registries::never())
++        .await
++        .unwrap()
++        .unwrap();
++    assert_eq!(
++        ran.result,
++        CommandResult::Success {
++            text: Some("native read-only".into()),
++            source_event_seq: None
++        }
++    );
++    assert_eq!(runs.load(Ordering::SeqCst), 1);
++    // `/permission` reaches the JavaScript handler, which throws.
++    let error = commands
++        .execute(&agent, "/permission read-only", Vec::new(), crate::plugin_host::registries::never())
++        .await
++        .unwrap_err();
++    assert!(error.contains("SDK must not execute the unrelated command"), "{error}");
++    assert_eq!(runs.load(Ordering::SeqCst), 1);
++}
++
++#[tokio::test]
++async fn agent_created_listener_failure_fails_the_creation() {
++    let h = harness();
++    // No native `permission`: the fixture's own guard throws.
++    let fiber = h.mount_js("command-identity.mjs", COMMAND_IDENTITY, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let error = h.create("s1").await.err().unwrap();
++    assert!(error.contains("Snapshot requires the native permission definition"), "{error}");
++}
++
++#[tokio::test]
++async fn js_command_handler_results_are_normalized() {
++    let h = harness();
++    let source = r#"
++export const inject = ['commands']
++export function apply(ctx) {
++  ctx.on('agent/created', async ({ agent }) => {
++    await agent.ctx.plugin({
++      name: 'scoped',
++      inject: ['commands'],
++      apply(inner) {
++        inner.commands.register({ name: 'echo', description: 'Echo', handler: ({ rawInput, agent: a }) => ({ kind: 'success', text: `${a.id}:${rawInput}` }) })
++        inner.commands.register({ name: 'bad', description: 'Bad', handler: () => ({ kind: 'nope' }) })
++      },
++    })
++  })
++}
++"#;
++    let fiber = h.mount_js("echo.mjs", source, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let agent = h.create("s1").await.unwrap();
++    let commands = h.commands();
++    let ran = commands
++        .execute(&agent, "/echo hi", Vec::new(), crate::plugin_host::registries::never())
++        .await
++        .unwrap()
++        .unwrap();
++    assert_eq!(
++        ran.result,
++        CommandResult::Success {
++            text: Some("s1: hi".into()),
++            source_event_seq: None
++        }
++    );
++    let error = commands
++        .execute(&agent, "/bad", Vec::new(), crate::plugin_host::registries::never())
++        .await
++        .unwrap_err();
++    assert_eq!(error, "command \"bad\" returned unknown result kind \"nope\"");
++    assert!(commands.find_for("echo", None).is_none());
++}
++
++#[tokio::test]
++async fn register_outside_apply_and_unbridged_agent_ctx_fail_loudly() {
++    let h = harness();
++    let source = r#"
++export const inject = ['commands']
++export function apply(ctx) {
++  ctx.on('agent/created', async ({ agent }) => {
++    try {
++      ctx.commands.register({ name: 'late', description: 'Late', handler: () => ({ kind: 'success' }) })
++    } catch (error) {
++      try { agent.ctx.tools } catch (inner) { throw new Error(`${error.message} | ${inner.message}`) }
++    }
++  })
++}
++"#;
++    let fiber = h.mount_js("late.mjs", source, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let error = h.create("s1").await.err().unwrap();
++    assert!(
++        error.contains("commands.register() is bridged to JavaScript plugins only while they apply")
++            && error.contains("agent.ctx.tools is not bridged to JavaScript plugins yet"),
++        "{error}"
++    );
++}
++
++/// snapshots/sdk/manual-compact/capture-requests.mjs, verbatim.
++const CAPTURE: &str = r#"
++import { appendFileSync } from 'node:fs'
++
++export function apply(ctx, config) {
++  ctx.on('llm/stream', async function* (options, next) {
++    appendFileSync(config.path, JSON.stringify({
++      provider: options.provider,
++      model: options.model,
++      purpose: options.purpose,
++      maxTokens: options.maxTokens,
++      reasoningEffort: options.reasoningEffort,
++      messages: options.messages,
++      tools: options.tools,
++    }) + '\n')
++    yield* next()
++  })
++}
++"#;
++
++async fn drain(mut stream: BoxStream) -> Vec<Value> {
++    let mut chunks = Vec::new();
++    while let Some(chunk) = stream.next().await {
++        chunks.push(chunk);
++    }
++    chunks
++}
++
++fn options(session: &str) -> GenerateOptions {
++    GenerateOptions {
++        provider: "mock".into(),
++        model: "m1".into(),
++        body: json!({"provider": "mock", "model": "m1", "messages": [{"role": "user", "content": "hi"}], "tools": [], "sessionId": session}),
++        session_id: session.into(),
++        signal: crate::plugin_host::registries::never(),
++    }
++}
++
++#[tokio::test]
++async fn llm_stream_listener_observes_and_passes_every_chunk() {
++    let h = harness();
++    let path = h.dir.path().join("requests.jsonl");
++    let fiber = h.mount_js(
++        "capture.mjs",
++        CAPTURE,
++        json!({"path": path.to_string_lossy()}),
++    );
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let llm = h.ctx.get::<Llm>("llm").unwrap();
++    for _ in 0..2 {
++        let chunks = drain(llm.stream(&h.ctx, options("s1"))).await;
++        assert_eq!(
++            chunks,
++            [
++                json!({"type": "text-delta", "index": 0, "text": "one"}),
++                json!({"type": "finish", "reason": {"kind": "stop"}}),
++            ]
++        );
++    }
++    let written = std::fs::read_to_string(&path).unwrap();
++    let lines: Vec<Value> = written.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
++    assert_eq!(lines.len(), 2);
++    assert_eq!(
++        lines[0],
++        json!({"provider": "mock", "model": "m1", "messages": [{"role": "user", "content": "hi"}], "tools": []})
++    );
++    assert!(h.host.streams.lock().unwrap().is_empty());
++}
++
++#[tokio::test]
++async fn llm_stream_listener_can_rewrite_and_failures_end_the_stream() {
++    let h = harness();
++    let source = r#"
++export function apply(ctx) {
++  ctx.on('llm/stream', async function* (options, next) {
++    if (options.model === 'boom') throw new Error('listener broke')
++    for await (const chunk of next()) {
++      yield chunk.type === 'text-delta' ? { ...chunk, text: chunk.text.toUpperCase() } : chunk
++    }
++  })
++}
++"#;
++    let fiber = h.mount_js("rewrite.mjs", source, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let llm = h.ctx.get::<Llm>("llm").unwrap();
++    let chunks = drain(llm.stream(&h.ctx, options("s1"))).await;
++    assert_eq!(chunks[0]["text"], "ONE");
++    assert_eq!(chunks.len(), 2);
++    let mut broken = options("s1");
++    broken.model = "boom".into();
++    broken.body["model"] = "boom".into();
++    let chunks = drain(llm.stream(&h.ctx, broken)).await;
++    assert_eq!(
++        chunks,
++        [failure_chunk(
++            "llm/stream listener failed: listener broke",
++            "UNKNOWN",
++            false
++        )]
++    );
++    // A consumer that stops early closes the Node side.
++    let mut stream = llm.stream(&h.ctx, options("s1"));
++    assert!(stream.next().await.is_some());
++    drop(stream);
++    assert!(h.host.streams.lock().unwrap().is_empty());
++}
++
++#[tokio::test]
++async fn an_unbridged_listener_refuses_the_plugin() {
++    let h = harness();
++    let source = "export function apply(ctx) { ctx.on('session/event', () => {}) }\n";
++    let fiber = h.mount_js("observer.mjs", source, json!({}));
++    assert_eq!(fiber.state(), FiberState::Failed);
++    assert_eq!(
++        fiber.error().as_deref(),
++        Some("listener for \"session/event\" is not bridged to JavaScript plugins yet")
++    );
++}
++
++#[test]
++fn command_results_follow_normalize_result() {
++    assert_eq!(
++        command_result("c", &json!({"kind": "success"})),
++        Ok(CommandResult::Success {
++            text: None,
++            source_event_seq: None
++        })
++    );
++    assert_eq!(
++        command_result("c", &json!({"kind": "success", "text": "t", "sourceEventSeq": 4})),
++        Ok(CommandResult::Success {
++            text: Some("t".into()),
++            source_event_seq: Some(4)
++        })
++    );
++    assert_eq!(
++        command_result("c", &json!({"kind": "error", "text": "bad"})),
++        Ok(CommandResult::Error { text: "bad".into() })
++    );
++    assert_eq!(
++        command_result("c", &json!({"kind": "error", "text": " "})),
++        Err("command \"c\" error text must be a non-empty string".into())
++    );
++    assert_eq!(
++        command_result("c", &json!({"kind": "success", "text": 1})),
++        Err("command \"c\" success text must be a string when supplied".into())
++    );
++    assert_eq!(
++        command_result("c", &json!({"kind": "success", "sourceEventSeq": -1})),
++        Err("command \"c\" success sourceEventSeq must be a non-negative safe integer when supplied".into())
++    );
++    assert_eq!(
++        command_result("c", &json!(null)),
++        Err("command \"c\" handler must return a CommandResult".into())
++    );
++}
++
++#[tokio::test]
++async fn a_command_disposed_while_applying_is_never_registered() {
++    let h = harness();
++    let source = r#"
++export const inject = ['commands']
++export function apply(ctx) {
++  const dispose = ctx.commands.register({ name: 'gone', description: 'Gone', handler: () => ({ kind: 'success' }) })
++  ctx.commands.register({ name: 'kept', description: 'Kept', handler: () => ({ kind: 'success' }) })
++  dispose()
++}
++"#;
++    let fiber = h.mount_js("dispose.mjs", source, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let commands = h.commands();
++    assert!(commands.find("gone").is_none());
++    assert!(commands.find("kept").is_some());
++}
++
++#[tokio::test]
++async fn dropping_a_stream_during_a_pull_drops_its_waiter() {
++    let h = harness();
++    let source = r#"
++export function apply(ctx) {
++  ctx.on('llm/stream', async function* () { await new Promise(() => {}) })
++}
++"#;
++    let fiber = h.mount_js("stuck.mjs", source, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let llm = h.ctx.get::<Llm>("llm").unwrap();
++    let mut stream = llm.stream(&h.ctx, options("s1"));
++    let pulled = tokio::time::timeout(std::time::Duration::from_millis(300), stream.next()).await;
++    assert!(pulled.is_err());
++    assert_eq!(h.host.pending.lock().unwrap().len(), 1);
++    drop(stream);
++    assert!(h.host.pending.lock().unwrap().is_empty());
++    assert!(h.host.streams.lock().unwrap().is_empty());
++}
++
++#[tokio::test]
++async fn found_definitions_are_stable_and_their_native_handler_is_not_callable() {
++    let h = harness();
++    native_permission(&h);
++    let source = r#"
++export const inject = ['commands']
++export function apply(ctx) {
++  ctx.on('agent/created', ({ agent }) => {
++    const found = ctx.commands.find(agent, 'permission')
++    if (found !== ctx.commands.find(agent, 'permission')) throw new Error('unstable find')
++    if (ctx.commands.find(agent, 'missing') !== undefined) throw new Error('found a missing command')
++    found.handler({})
++  })
++}
++"#;
++    let fiber = h.mount_js("find.mjs", source, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let error = h.create("s1").await.err().unwrap();
++    assert!(
++        error.contains("calling the native handler of command \"permission\" directly is not bridged to JavaScript plugins yet"),
++        "{error}"
++    );
++}
+diff --git a/runtime/resources/sdk-cli-js-host.mjs b/runtime/resources/sdk-cli-js-host.mjs
+--- a/runtime/resources/sdk-cli-js-host.mjs
++++ b/runtime/resources/sdk-cli-js-host.mjs
+@@ -17,7 +17,17 @@
+ const plugins = new Map()
+ const pending = new Map()
+ const invocation = new AsyncLocalStorage()
++// Scoped plugins (`agent.ctx.plugin(...)`): their apply until Rust applies them.
++const definitions = new Map()
++// Open `llm/stream` interceptors by stream id.
++const streams = new Map()
++const aborts = new Map()
++// Marks the handler of a definition `commands.find` returned: the token of
++// its native handler.
++const NATIVE = Symbol('dsh.nativeCommand')
+ let nextCall = 0
++let nextDefinition = 0
++let nextCommand = 0
+ 
+ function send(frame) {
+   channel(`${JSON.stringify(frame)}\n`)
+@@ -30,11 +40,43 @@
+   return new Promise((resolve, reject) => pending.set(id, { resolve, reject, current }))
+ }
+ 
+-function agentOf(snapshot, current) {
++function injectOf(inject) {
++  if (inject === undefined || inject === null) return []
++  return Array.isArray(inject) ? inject : Object.keys(inject)
++}
++
++// `agent.ctx`: only `plugin()` is bridged; any other member fails loudly
++// instead of reading as undefined.
++function agentContext(owner, agentId) {
++  const bridged = {
++    plugin(definition) {
++      const apply = typeof definition === 'function' ? definition : definition?.apply
++      if (typeof apply !== 'function') throw new TypeError('agent.ctx.plugin() needs a plugin with apply()')
++      const token = ++nextDefinition
++      definitions.set(token, apply)
++      const described = {
++        name: typeof definition.name === 'string' ? definition.name : 'anonymous',
++        inject: injectOf(definition.inject),
++      }
++      return call(owner, '$agent', 'plugin', [agentId, described, token])
++        .finally(() => definitions.delete(token))
++    },
++  }
++  return new Proxy(bridged, {
++    get: (target, key) => {
++      if (key in target) return target[key]
++      if (typeof key !== 'string' || key === 'then' || key === 'toJSON') return undefined
++      throw new Error(`agent.ctx.${key} is not bridged to JavaScript plugins yet`)
++    },
++  })
++}
++
++function agentOf(snapshot, current, owner) {
+   current.messages = snapshot.messages
+   return {
+     id: snapshot.id,
+     toJSON: () => ({ id: snapshot.id }),
++    ctx: agentContext(owner, snapshot.id),
+     session: {
+       id: snapshot.id,
+       header: snapshot.header,
+@@ -43,21 +85,105 @@
+   }
+ }
+ 
++// The definition `commands.find` returns: the command's own fields and a
++// handler that only the Rust registry runs (registering it again reuses it).
++// One object per native definition, so repeated finds compare equal.
++const nativeDefinitions = new Map()
++
++function nativeDefinition(view) {
++  const key = JSON.stringify(view)
++  const known = nativeDefinitions.get(key)
++  if (known !== undefined) return known
++  const handler = () => {
++    throw new Error(`calling the native handler of command "${view.name}" directly is not bridged to JavaScript plugins yet; run it through commands.execute()`)
++  }
++  Object.defineProperty(handler, NATIVE, { value: view.handler })
++  const definition = Object.freeze({
++    ...view.definitionId === undefined ? {} : { definitionId: view.definitionId },
++    name: view.name,
++    description: view.description,
++    ...view.input === undefined ? {} : { input: view.input },
++    ...view.recordInput === undefined ? {} : { recordInput: view.recordInput },
++    handler,
++  })
++  nativeDefinitions.set(key, definition)
++  return definition
++}
++
++function commandsFor(index, plugin) {
++  const forward = method => (...args) =>
++    call(index, 'commands', method, args.filter(arg => !(arg instanceof AbortSignal)))
++  return new Proxy({
++    // Synchronous as in the original: answered from the agent's command
++    // view that Rust sends with each hook and refreshes with each reply.
++    find(agent, name) {
++      const current = invocation.getStore()
++      if (current?.commands === undefined || current.agentId !== agent?.id) {
++        throw new Error('commands.find() is bridged to JavaScript plugins only for the agent of the running hook')
++      }
++      const view = current.commands.find(command => command.name === name)
++      return view === undefined ? undefined : nativeDefinition(view)
++    },
++    register(definition) {
++      if (!plugin.applying) {
++        throw new Error('commands.register() is bridged to JavaScript plugins only while they apply')
++      }
++      const handler = definition?.handler
++      if (typeof handler !== 'function') {
++        throw new TypeError(`command "${definition?.name}" handler must be a function`)
++      }
++      const key = ++nextCommand
++      const native = handler[NATIVE]
++      if (native === undefined) plugin.commandHandlers.set(key, handler)
++      plugin.registrations.push({
++        key,
++        name: definition.name,
++        description: definition.description,
++        ...definition.definitionId === undefined ? {} : { definitionId: definition.definitionId },
++        ...definition.recordInput === undefined ? {} : { recordInput: definition.recordInput },
++        attachments: definition.input?.attachments === true,
++        ...native === undefined ? {} : { native },
++      })
++      let released = false
++      return () => {
++        if (released) return
++        released = true
++        plugin.commandHandlers.delete(key)
++        // Disposed while still applying: never sent to Rust.
++        const unsent = plugin.registrations.findIndex(entry => entry.key === key)
++        if (unsent !== -1) plugin.registrations.splice(unsent, 1)
++        // An unloading plugin's registrations end with its Rust fiber.
++        else if (plugin.releasing === undefined) send({ type: 'unregister', plugin: index, key })
++      }
++    },
++  }, {
++    get: (target, key) => key in target ? target[key] : typeof key === 'string' ? forward(key) : undefined,
++  })
++}
++
+ function contextFor(index) {
+-  const handlers = new Map()
+-  const disposers = []
+-  // Manual releases still settling: an unload waits for them too.
+-  const settling = new Set()
++  const plugin = {
++    handlers: new Map(),
++    disposers: [],
++    // Manual releases still settling: an unload waits for them too.
++    settling: new Set(),
++    // Commands registered during apply, sent with the apply result.
++    registrations: [],
++    commandHandlers: new Map(),
++    applying: false,
++    releasing: undefined,
++  }
+   const serviceProxy = service => new Proxy({}, {
+     get: (_target, method) => typeof method === 'string'
+       ? (...args) => call(index, service, method, args.filter(arg => !(arg instanceof AbortSignal)))
+       : undefined,
+   })
+-  const ctx = new Proxy({
++  const commands = commandsFor(index, plugin)
++  plugin.ctx = new Proxy({
+     on(event, handler) {
+-      const list = handlers.get(event) ?? []
++      const list = plugin.handlers.get(event) ?? []
+       list.push(handler)
+-      handlers.set(event, list)
++      plugin.handlers.set(event, list)
+       return () => list.splice(list.indexOf(handler), 1)
+     },
+     effect(factory) {
+@@ -67,16 +193,16 @@
+       const release = () => {
+         if (released) return undefined
+         released = true
+-        const index = disposers.indexOf(release)
+-        if (index !== -1) disposers.splice(index, 1)
++        const index = plugin.disposers.indexOf(release)
++        if (index !== -1) plugin.disposers.splice(index, 1)
+         const result = typeof dispose === 'function' ? dispose() : undefined
+         if (result !== null && typeof result?.then === 'function') {
+-          const settled = Promise.resolve(result).catch(() => {}).finally(() => settling.delete(settled))
+-          settling.add(settled)
++          const settled = Promise.resolve(result).catch(() => {}).finally(() => plugin.settling.delete(settled))
++          plugin.settling.add(settled)
+         }
+         return result
+       }
+-      disposers.push(release)
++      plugin.disposers.push(release)
+       return release
+     },
+     logger: {
+@@ -86,9 +212,11 @@
+       error: (...args) => process.stderr.write(`${args.join(' ')}\n`),
+     },
+   }, {
+-    get: (target, key) => key in target ? target[key] : typeof key === 'string' ? serviceProxy(key) : undefined,
++    get: (target, key) => key in target ? target[key]
++      : key === 'commands' ? commands
++        : typeof key === 'string' ? serviceProxy(key) : undefined,
+   })
+-  return { ctx, handlers, disposers, settling }
++  return plugin
+ }
+ 
+ async function importPlugin(frame) {
+@@ -96,14 +224,15 @@
+   const apply = module.apply ?? module.default?.apply ?? module.default
+   if (typeof apply !== 'function') throw new Error(`${frame.path}: no apply() export`)
+   const inject = module.inject ?? module.default?.inject ?? []
+-  plugins.set(frame.plugin, { apply, ...contextFor(frame.plugin) })
++  plugins.set(frame.plugin, Object.assign(contextFor(frame.plugin), { apply }))
+   return {
+     name: module.name ?? frame.path,
+-    inject: Array.isArray(inject) ? inject : Object.keys(inject),
++    inject: injectOf(inject),
+   }
+ }
+ 
+ async function releasePlugin(plugin) {
++  if (plugin === undefined) return
+   // One release per activation: an unload and a reactivation share it.
+   plugin.releasing ??= (async () => {
+     for (const release of plugin.disposers.slice().reverse()) {
+@@ -111,57 +240,139 @@
+     }
+     await Promise.all([...plugin.settling])
+     plugin.handlers.clear()
++    plugin.commandHandlers.clear()
+   })()
+   await plugin.releasing
+ }
+ 
+ async function applyPlugin(frame) {
+   // Each activation starts from a fresh context: handlers and effects of an
+-  // earlier activation of the same plugin are released first.
++  // earlier activation of the same plugin are released first. A scoped
++  // plugin's first activation takes its apply from `agent.ctx.plugin()`.
+   const previous = plugins.get(frame.plugin)
++  const apply = previous?.apply ?? definitions.get(frame.define)
++  if (typeof apply !== 'function') throw new Error(`plugin ${frame.plugin} is not loaded`)
+   await releasePlugin(previous)
+-  const plugin = { apply: previous.apply, ...contextFor(frame.plugin) }
++  const plugin = Object.assign(contextFor(frame.plugin), { apply })
+   plugins.set(frame.plugin, plugin)
+-  await plugin.apply(plugin.ctx, frame.config ?? {})
+-  return { events: [...plugin.handlers.keys()] }
++  plugin.applying = true
++  try {
++    await plugin.apply(plugin.ctx, frame.config ?? {})
++  } finally {
++    plugin.applying = false
++  }
++  return { events: [...plugin.handlers.keys()], commands: plugin.registrations.splice(0) }
+ }
+ 
+-async function hook(frame) {
++// Run `body` as invocation `frame.id` for the frame's agent; the Rust side
++// sends an abort frame when the signal fires.
++async function invoke(frame, body) {
+   const plugin = plugins.get(frame.plugin)
+-  const current = { id: frame.id, messages: [] }
+-  const agent = agentOf(frame.agent, current)
+-  // The Rust side sends an abort frame when the turn's signal fires.
++  if (plugin === undefined) throw new Error(`plugin ${frame.plugin} is not loaded`)
++  const current = { id: frame.id, messages: [], agentId: frame.agent.id, commands: frame.commands }
++  const agent = agentOf(frame.agent, current, frame.plugin)
+   const controller = new AbortController()
+   aborts.set(frame.id, controller)
+-  const signal = controller.signal
+   try {
+-    await invocation.run(current, async () => {
+-      for (const handler of plugin.handlers.get(frame.event) ?? []) {
+-        await handler({ ...frame.payload, agent, signal })
+-      }
+-    })
++    return await invocation.run(current, () => body(plugin, agent, controller.signal))
+   } finally {
+     aborts.delete(frame.id)
+   }
+ }
+ 
+-const aborts = new Map()
++function hook(frame) {
++  return invoke(frame, async (plugin, agent, signal) => {
++    for (const handler of plugin.handlers.get(frame.event) ?? []) {
++      await handler({ ...frame.payload, agent, signal })
++    }
++  })
++}
+ 
++function command(frame) {
++  return invoke(frame, (plugin, agent, signal) => {
++    const handler = plugin.commandHandlers.get(frame.key)
++    if (handler === undefined) throw new Error(`command "${frame.name}" is no longer registered`)
++    return handler({
++      commandId: frame.payload.commandId,
++      agent,
++      rawInput: frame.payload.rawInput,
++      attachments: frame.payload.attachments ?? [],
++      signal,
++    })
++  })
++}
++
++// `llm/stream` (waterfall): the plugin's handlers wrap each other in
++// registration order around the Rust downstream, which is pulled one chunk
++// at a time through `$stream.next` while a pull is outstanding.
++function openStream(frame) {
++  const plugin = plugins.get(frame.plugin)
++  if (plugin === undefined) throw new Error(`plugin ${frame.plugin} is not loaded`)
++  const current = { id: frame.stream, messages: [] }
++  let opened = false
++  const downstream = () => {
++    if (opened) throw new Error('llm/stream: next() opens the downstream once')
++    opened = true
++    return {
++      [Symbol.asyncIterator]() {
++        return {
++          next: async () => {
++            const chunk = await call(frame.plugin, '$stream', 'next', [frame.stream])
++            return chunk === null ? { done: true, value: undefined } : { done: false, value: chunk }
++          },
++        }
++      },
++    }
++  }
++  const handlers = plugin.handlers.get('llm/stream') ?? []
++  const options = frame.options
++  const chain = index => index === handlers.length
++    ? downstream()
++    : handlers[index].call(plugin.ctx, options, () => chain(index + 1))
++  const iterable = invocation.run(current, () => chain(0))
++  const stream = { iterator: iterable[Symbol.asyncIterator](), current }
++  streams.set(frame.stream, stream)
++  return stream
++}
++
++async function pull(frame) {
++  try {
++    const stream = streams.get(frame.stream) ?? openStream(frame)
++    const step = await invocation.run(stream.current, () => stream.iterator.next())
++    if (!step.done) return step.value ?? null
++    streams.delete(frame.stream)
++    return null
++  } catch (error) {
++    streams.delete(frame.stream)
++    throw error
++  }
++}
++
++function closeStream(frame) {
++  const stream = streams.get(frame.stream)
++  streams.delete(frame.stream)
++  if (stream === undefined || typeof stream.iterator.return !== 'function') return
++  Promise.resolve(invocation.run(stream.current, () => stream.iterator.return()))
++    .catch(error => process.stderr.write(`${error}\n`))
++}
++
+ const lines = createInterface({ input: process.stdin })
+ lines.on('line', (line) => {
+   const frame = JSON.parse(line)
+   if (frame.type === 'reply') {
+     const waiter = pending.get(frame.id)
+     pending.delete(frame.id)
+-    if (frame.messages !== undefined && waiter?.current !== undefined) waiter.current.messages = frame.messages
++    if (waiter?.current !== undefined) {
++      if (frame.messages !== undefined) waiter.current.messages = frame.messages
++      if (frame.commands !== undefined) waiter.current.commands = frame.commands
++    }
+     if (frame.error !== undefined) waiter?.reject(new Error(frame.error))
+     else waiter?.resolve(frame.result)
+     return
+   }
+   if (frame.type === 'unload') {
+     // Acknowledged once the activation's effects have settled.
+-    const plugin = plugins.get(frame.plugin)
+-    const released = plugin === undefined ? Promise.resolve() : releasePlugin(plugin)
++    const released = releasePlugin(plugins.get(frame.plugin))
+     released.then(() => send({ type: 'done', id: frame.id, result: null }))
+     return
+   }
+@@ -169,7 +380,15 @@
+     aborts.get(frame.id)?.abort(frame.reason ?? new Error('turn aborted'))
+     return
+   }
+-  const run = frame.type === 'import' ? importPlugin(frame) : frame.type === 'apply' ? applyPlugin(frame) : hook(frame)
++  if (frame.type === 'close') {
++    closeStream(frame)
++    return
++  }
++  const run = frame.type === 'import' ? importPlugin(frame)
++    : frame.type === 'apply' ? applyPlugin(frame)
++      : frame.type === 'command' ? command(frame)
++        : frame.type === 'pull' ? pull(frame)
++          : hook(frame)
+   run.then(
+     result => send({ type: 'done', id: frame.id, result: result ?? null }),
+     error => send({ type: 'done', id: frame.id, error: error instanceof Error ? error.message : String(error) }),

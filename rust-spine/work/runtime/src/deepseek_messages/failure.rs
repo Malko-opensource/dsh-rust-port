@@ -12,7 +12,7 @@ pub struct ProviderFailure {
     pub status: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub request_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "crate::wire::js_number_opt")]
     pub provider_retry_after_ms: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub offload_images: Option<u64>,

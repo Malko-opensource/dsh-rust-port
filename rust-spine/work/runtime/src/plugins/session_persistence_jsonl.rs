@@ -216,7 +216,14 @@ fn apply(ctx: &Context, config: Value) -> Result<(), String> {
         cache: None,
     });
     let live = Arc::new(LiveSqliteSessions::new(store.clone()));
-    let persistence = Arc::new(SessionPersistence::new(store, live));
+    provide(ctx, Arc::new(SessionPersistence::new(store, live)))
+}
+
+/// Provide `persistence` as this package's `sessionPersistence` service:
+/// its writers close with the providing plugin. The desktop's plugin-host
+/// root provides the store its Host already reads (`desktop_root`), so the
+/// process keeps one live writer registry (ask 26).
+pub fn provide(ctx: &Context, persistence: Arc<SessionPersistence>) -> Result<(), String> {
     ctx.provide(
         "sessionPersistence",
         persistence.clone(),

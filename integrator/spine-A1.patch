@@ -1,0 +1,170 @@
+--- a/runtime/src/wire.rs
++++ b/runtime/src/wire.rs
+@@ -66,10 +66,40 @@
+         if !self.0.is_finite() {
+             return Err(serde::ser::Error::custom("nonfinite wire number"));
+         }
+-        serializer.serialize_f64(self.0)
++        js_number(&self.0, serializer)
++    }
++}
++
++/// Serialize a finite f64 the way `JSON.stringify` writes it (ask 45):
++/// serde_json writes an integral f64 with a fraction (`9.0`) and switches to
++/// exponent form at other thresholds (`1e-6`, `1e20`) than JavaScript does
++/// (`0.000001`, `100000000000000000000`, `1e+21`). A safe integer, the
++/// common case, is serialized as an i64 (`-0` as `0`); any other value as
++/// JSON number text from [`crate::scalar_ops::number_text`], which only a
++/// serde_json serializer accepts. A non-finite value is serialized as
++/// serde_json does (`null`). Usable as
++/// `#[serde(serialize_with = "crate::wire::js_number")]`.
++pub fn js_number<S: Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
++    let value = *value;
++    if !value.is_finite() {
++        return serializer.serialize_f64(value);
++    }
++    if value.fract() == 0.0 && value.abs() <= 9_007_199_254_740_991.0 {
++        return serializer.serialize_i64(value as i64);
+     }
++    RawValue::from_string(crate::scalar_ops::number_text(value))
++        .map_err(serde::ser::Error::custom)?
++        .serialize(serializer)
+ }
+ 
++/// [`js_number`] for an optional field; `None` is serialized as `null`.
++pub fn js_number_opt<S: Serializer>(value: &Option<f64>, serializer: S) -> Result<S::Ok, S::Error> {
++    match value {
++        Some(value) => js_number(value, serializer),
++        None => serializer.serialize_none(),
++    }
++}
++
+ #[derive(Debug, Clone, Copy)]
+ pub struct LiteralBool<const B: bool>;
+ pub type True = LiteralBool<true>;
+@@ -470,5 +500,45 @@
+     fn deserialize<D:Deserializer<'de>>(deserializer:D)->Result<Self,D::Error> {
+         if WireNumber::deserialize(deserializer)?.get()==VALUE as f64 { Ok(Self) }
+         else { Err(D::Error::custom(format!("expected {VALUE}"))) }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::WireNumber;
++
++    fn text(value: f64) -> String {
++        serde_json::to_string(&WireNumber::from_finite(value).unwrap()).unwrap()
+     }
++
++    /// Ask 45: `JSON.stringify` forms of finite numbers.
++    #[test]
++    fn integral_numbers_have_no_fraction_like_json_stringify() {
++        assert_eq!(text(9.0), "9");
++        assert_eq!(text(-3.0), "-3");
++        assert_eq!(text(-0.0), "0");
++        assert_eq!(text(0.0), "0");
++        assert_eq!(text(1.5), "1.5");
++        assert_eq!(text(-0.25), "-0.25");
++        assert_eq!(text(9007199254740991.0), "9007199254740991");
++        assert_eq!(text(9007199254740993.0), "9007199254740992");
++        // Beyond the safe integers JavaScript writes the shortest round-trip
++        // digits, padded with zeros, up to 1e21.
++        assert_eq!(text(9223372036854775808.0), "9223372036854776000");
++        assert_eq!(text(-9223372036854775808.0), "-9223372036854776000");
++        assert_eq!(text(18446744073709551616.0), "18446744073709552000");
++        assert_eq!(text(1e20), "100000000000000000000");
++        assert_eq!(text(1e21), "1e+21");
++        assert_eq!(text(-1.5e300), "-1.5e+300");
++        // Fractions: decimal down to 1e-7, where JavaScript switches.
++        assert_eq!(text(0.000001), "0.000001");
++        assert_eq!(text(1e-7), "1e-7");
++        assert_eq!(text(0.1 + 0.2), "0.30000000000000004");
++        assert_eq!(text(123456789.125), "123456789.125");
++        let big = serde_json::to_value(WireNumber::from_finite(1e20).unwrap()).unwrap();
++        assert_eq!(big.as_f64(), Some(1e20));
++        let value = serde_json::to_value(WireNumber::from_finite(3.0).unwrap()).unwrap();
++        assert_eq!(value, serde_json::json!(3));
++        assert!(value.is_i64());
++    }
+ }
+--- a/runtime/src/wire_json.rs
++++ b/runtime/src/wire_json.rs
+@@ -252,7 +252,8 @@
+                     Node::Text(text) => out.push_str(js_text::to_json(&text.0)?.get()),
+                     Node::Number(n) if !n.is_finite() => out.push_str("null"),
+                     Node::Number(n) if *n == 0.0 => out.push('0'),
+-                    Node::Number(n) => out.push_str(&serde_json::to_string(n)?),
++                    // `JSON.stringify` number text (ask 45): `9`, not `9.0`.
++                    Node::Number(n) => out.push_str(&crate::scalar_ops::number_text(*n)),
+                     Node::Array(items) => {
+                         out.push('[');
+                         stack.push(Emit::Byte(']'));
+@@ -368,3 +369,23 @@
+     out
+ }
+ 
++
++#[cfg(test)]
++mod number_tests {
++    use super::WireJson;
++    use serde_json::value::RawValue;
++
++    /// Ask 45: numbers are written as `JSON.stringify` writes them.
++    #[test]
++    fn numbers_round_trip_in_json_stringify_form() {
++        let raw = RawValue::from_string(
++            r#"{"a":9,"b":1.5,"c":-0,"d":1e21,"e":0.000001,"f":1e-7,"g":-12,"h":1e20}"#.into(),
++        )
++        .unwrap();
++        let json = WireJson::from_raw(&raw).unwrap();
++        assert_eq!(
++            serde_json::to_string(&json).unwrap(),
++            r#"{"a":9,"b":1.5,"c":0,"d":1e+21,"e":0.000001,"f":1e-7,"g":-12,"h":100000000000000000000}"#
++        );
++    }
++}
+--- a/runtime/src/deepseek_messages/translate.rs
++++ b/runtime/src/deepseek_messages/translate.rs
+@@ -54,6 +54,7 @@
+     pub cache_read_tokens: Option<u64>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub cache_write_tokens: Option<u64>,
++    #[serde(serialize_with = "crate::wire::js_number")]
+     pub total_tokens: f64,
+ }
+ 
+--- a/runtime/src/deepseek_messages/failure.rs
++++ b/runtime/src/deepseek_messages/failure.rs
+@@ -12,7 +12,7 @@
+     pub status: Option<u16>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub request_id: Option<String>,
+-    #[serde(skip_serializing_if = "Option::is_none")]
++    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "crate::wire::js_number_opt")]
+     pub provider_retry_after_ms: Option<f64>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub offload_images: Option<u64>,
+--- a/runtime/src/deepseek_messages/serialize.rs
++++ b/runtime/src/deepseek_messages/serialize.rs
+@@ -673,7 +673,7 @@
+         output_config: Option<OutputConfig<'a>>,
+         #[serde(skip_serializing_if = "Option::is_none")]
+         system: Option<WireText>,
+-        #[serde(skip_serializing_if = "Option::is_none")]
++        #[serde(skip_serializing_if = "Option::is_none", serialize_with = "crate::wire::js_number_opt")]
+         temperature: Option<f64>,
+         #[serde(skip_serializing_if = "Option::is_none")]
+         stop_sequences: Option<&'a [WireText]>,
+--- a/runtime/src/workspace_files/list_tests.rs
++++ b/runtime/src/workspace_files/list_tests.rs
+@@ -17,7 +17,8 @@
+         .map(|(name, kind, size)| {
+             let mut result = serde_json::json!({"name":name,"type":kind});
+             if let Some(size) = size {
+-                result["size"] = (*size as f64).into();
++                // `JSON.stringify` writes a whole size without a fraction (ask 45).
++                result["size"] = serde_json::json!(*size);
+             }
+             result
+         })

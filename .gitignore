@@ -49,3 +49,6 @@ desktop-spine/*
 !desktop-spine/work/
 # worker crates in progress: no binaries
 core-*/dsh-*
+# dsh binaries copied next to worker crates
+/*/dsh
+/*/dsh-*
