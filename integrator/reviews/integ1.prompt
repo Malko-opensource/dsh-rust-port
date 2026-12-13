@@ -1,0 +1,11 @@
+Review (read-only) of core integration batch 1 for the Rust port, BEFORE it lands in the shared tree.
+- The shared (pre-batch) tree is the current directory (~/factory/dsh-rust-port, runtime/).
+- The batch is the patch ~/factory/dsh-rust-port-checks/integrator/integ-batch-1.patch (39 files); the patched tree is ~/factory/dsh-rust-port-checks/integ/runtime.
+- The integrator's report with what was applied, held and tested is ~/factory/dsh-rust-port-checks/integrator/integ-batch-1.md (including its "Fix round" section).
+- The pinned original (TypeScript) is ~/factory/dsh-rust-port-checks/original-841f76d.
+Focus, in order:
+1. Plugin registration glue: runtime/src/plugins/mod.rs native() chain order versus the original's plugin load order and the interim/captured/core arms removed (no package served twice, none dropped that the SDK profile still needs), and the held packages (dsh-plan-mode, recommendations, skill, file-reference-local, spill-policy) really stay on their previous path.
+2. The only new code: runtime/src/plugins/terminal_sessions.rs (terminals provider for @deepseek-ai/dsh-terminal) versus packages/terminal/terminal/src/index.ts (service lifetime, owner liveness, disposal order).
+3. The fs fix round: plugins/fs/{tool_fs,patch,str_replace}.rs — every host call (workingDirectory.ensure, fs/observed and fs/*-intent listeners) stays on the host task, provider calls go through offthread::blocking with owned data, and the order of awaited cwd versus validation/policy errors matches the original's sessionResolveOptions points (read, write/edit, apply_patch plan.ts:28 and preflight.ts:94).
+4. Cargo.toml / bin/dsh.rs changes (notify under cfg(unix), html5ever, encoding_rs, tokio net/signal, windows-sys Win32_System_Console, the windows_acl runner dispatch as the first statement of main).
+Policy: match the original's observable behaviour, not more; recorded known differences are acceptable only if they fail loudly or are clearly harmless. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review. Read only; do not run cargo.

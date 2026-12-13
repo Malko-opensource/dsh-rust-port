@@ -1,0 +1,10 @@
+**BLOCKER — terminal teardown hides cleanup failures.** [terminal_sessions.rs:37](/Users/potato-m6/factory/dsh-rust-port-checks/integ/runtime/src/plugins/terminal_sessions.rs:37) discards the result of `dispose_all()`. The pinned original awaits `disposeAll()` and propagates an aggregated close failure. A failed PTY cleanup is neither loud nor harmless under the review policy.
+
+**BLOCKER — the batch introduces a silent SDK timeout.** With the new native `/permission` registration at [mod.rs:128](/Users/potato-m6/factory/dsh-rust-port-checks/integ/runtime/src/plugins/mod.rs:128), `command-identity` now waits 120 seconds. The integrator’s fix-round trace shows that the command completes, but the JavaScript `agent/created` listener is not bridged, so the fixture never creates its expected model turn. The pre-batch path failed fast. Resolve the listener gap or make this case fail promptly before landing.
+
+**SHOULD-FIX — owner cleanup registration errors are discarded.** [terminal_sessions.rs:32](/Users/potato-m6/factory/dsh-rust-port-checks/integ/runtime/src/plugins/terminal_sessions.rs:32) ignores `effect_async` failure. If the owner context is inactive at registration, the service can retain a session without its owner disposer.
+
+I found no additional blocker in the requested registration, held-package, fs fix-round, or Cargo/runner checks. This was a read-only review; I did not run Cargo.
+
+integrate after blockers
+EXIT 0

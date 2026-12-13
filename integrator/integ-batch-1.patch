@@ -1,5 +1,5 @@
---- a/runtime/Cargo.lock	2026-12-13 10:41:30
-+++ b/runtime/Cargo.lock	2026-12-13 13:34:34
+--- a/runtime/Cargo.lock
++++ b/runtime/Cargo.lock
 @@ -243,6 +243,12 @@
  checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
  
@@ -465,8 +465,8 @@
  name = "webpki-root-certs"
  version = "1.0.12"
  source = "registry+https://github.com/rust-lang/crates.io-index"
---- a/runtime/Cargo.toml	2026-12-13 10:41:30
-+++ b/runtime/Cargo.toml	2026-12-13 13:34:13
+--- a/runtime/Cargo.toml
++++ b/runtime/Cargo.toml
 @@ -32,7 +32,7 @@
  sys-locale = "0.3"
  indexmap = { version = "2", features = ["serde"] }
@@ -494,8 +494,8 @@
  
  [dev-dependencies]
  tokio = { version = "1.54.1", features = ["test-util"] }
---- a/runtime/src/bin/dsh.rs	2026-12-13 10:41:30
-+++ b/runtime/src/bin/dsh.rs	2026-12-13 13:20:15
+--- a/runtime/src/bin/dsh.rs
++++ b/runtime/src/bin/dsh.rs
 @@ -2,5 +2,9 @@
  mod installed_bin;
  
@@ -506,8 +506,8 @@
 +    }
      installed_bin::run()
  }
---- a/runtime/src/experimental/mod.rs	2026-12-13 10:41:30
-+++ b/runtime/src/experimental/mod.rs	2026-12-13 13:29:31
+--- a/runtime/src/experimental/mod.rs
++++ b/runtime/src/experimental/mod.rs
 @@ -20,7 +20,9 @@
  pub mod liveshare_protocol;
  pub mod llm_mock;
@@ -518,8 +518,8 @@
  pub mod webhook;
  pub mod webhook_github;
  pub mod webworker_packer;
---- a/runtime/src/plugins/captured.rs	2026-12-13 10:41:30
-+++ b/runtime/src/plugins/captured.rs	2026-12-13 13:29:22
+--- a/runtime/src/plugins/captured.rs
++++ b/runtime/src/plugins/captured.rs
 @@ -7,11 +7,10 @@
  //! while its package is mounted. A captured tool has no handler unless an
  //! interim runtime exists ([`super::interim`]); calls to it answer with an
@@ -611,8 +611,932 @@
      ]
      .into_iter()
      .find(|known| *known == name)
---- a/runtime/src/plugins/interim/mod.rs	2026-12-13 10:41:30
-+++ b/runtime/src/plugins/interim/mod.rs	2026-12-13 13:22:22
+--- a/runtime/src/plugins/fs/patch.rs
++++ b/runtime/src/plugins/fs/patch.rs
+@@ -7,11 +7,12 @@
+ use super::sandbox::{remediate_fs_error, FsSandboxController};
+ use super::schema::ToolFailure;
+ use super::service::*;
+-use super::tool_fs::{actor, session_cwd, Env};
++use super::tool_fs::{actor, ensure_cwd, Env, OffFs};
+ use crate::fs_patch::{self, PatchHunk, PatchOperation};
+ use crate::plugin_host::registries::tools::ToolInvocation;
+ use serde_json::{json, Value};
+ use std::collections::HashMap;
++use std::sync::Arc;
+ 
+ /// `PatchOperationRecord`.
+ #[derive(Clone, Debug, PartialEq, Eq)]
+@@ -69,9 +70,10 @@
+ 
+ enum Effect {
+     Add(String),
+-    Update(Vec<PatchHunk>),
++    // Shared, so a provider job can own them (`PatchHunk` is not `Clone`).
++    Update(Arc<Vec<PatchHunk>>),
+     Delete,
+-    Move(FsTarget, Vec<PatchHunk>),
++    Move(FsTarget, Arc<Vec<PatchHunk>>),
+ }
+ 
+ struct Planned {
+@@ -97,7 +99,7 @@
+ 
+ struct Run<'a> {
+     env: &'a Env,
+-    fs: &'a FsService,
++    fs: &'a OffFs,
+     sandbox: &'a FsSandboxController,
+     call: &'a ToolInvocation,
+     policy: Option<&'a SandboxExecutionPolicy>,
+@@ -120,18 +122,22 @@
+         write_intent(&self.env.ctx, target, &actor(self.call), &|| Ok(None))
+     }
+ 
++    /// `resolve(path)` in `planPatch`: the session directory is awaited on
++    /// the host before each provider call, as the original awaits
++    /// `sessionResolveOptions` per path.
++    async fn resolve(&self, targets: &mut HashMap<String, FsTarget>, path: &str) -> Result<FsTarget, FsError> {
++        let cwd = ensure_cwd(&self.env.ctx, self.call).await?;
++        let target = self.fs.resolve(path, Some(&cwd), self.signal()).await?;
++        if let Some(prior) = targets.get(&target.target_key) {
++            return Ok(prior.clone());
++        }
++        targets.insert(target.target_key.clone(), target.clone());
++        Ok(target)
++    }
++
+     /// `planPatch`.
+-    fn plan(&self, parsed: Vec<PatchOperation>) -> Result<(Vec<Planned>, Vec<Refusal>), ToolFailure> {
++    async fn plan(&self, parsed: Vec<PatchOperation>) -> Result<(Vec<Planned>, Vec<Refusal>), ToolFailure> {
+         let mut targets: HashMap<String, FsTarget> = HashMap::new();
+-        let mut resolve = |path: &str| -> Result<FsTarget, FsError> {
+-            let cwd = session_cwd(&self.env.ctx, self.call)?;
+-            let target = self.fs.resolve(path, Some(&cwd), self.signal())?;
+-            if let Some(prior) = targets.get(&target.target_key) {
+-                return Ok(prior.clone());
+-            }
+-            targets.insert(target.target_key.clone(), target.clone());
+-            Ok(target)
+-        };
+         let mut operations = Vec::new();
+         let mut refusals = Vec::new();
+         for (index, operation) in parsed.into_iter().enumerate() {
+@@ -148,7 +154,7 @@
+                         text(&update.f_path),
+                         update.f_lineNumber.get(),
+                         move_to,
+-                        Some(Ok(update.f_hunks)),
++                        Some(Ok(Arc::new(update.f_hunks))),
+                     )
+                 }
+             };
+@@ -160,8 +166,8 @@
+                 patch_line: line as u64,
+             };
+             let mut failure_path = path.clone();
+-            let result = (|| -> Result<Planned, FsError> {
+-                let target = resolve(&path)?;
++            let result: Result<Planned, FsError> = async {
++                let target = self.resolve(&mut targets, &path).await?;
+                 record.path = target.display_path.clone();
+                 let effect = match (kind, effect_src) {
+                     ("add", Some(Err(content))) => Effect::Add(content),
+@@ -170,19 +176,20 @@
+                     (_, Some(Ok(hunks))) => {
+                         let to = move_to.clone().unwrap_or_default();
+                         failure_path = to.clone();
+-                        let destination = resolve(&to)?;
++                        let destination = self.resolve(&mut targets, &to).await?;
+                         record.destination = Some(destination.display_path.clone());
+                         Effect::Move(destination, hunks)
+                     }
+                     _ => unreachable!("closed parsed-operation union"),
+                 };
+-                Ok(Planned {
++                Ok::<Planned, FsError>(Planned {
+                     record: record.clone(),
+                     target,
+                     raw_path: path.clone(),
+                     effect,
+                 })
+-            })();
++            }
++            .await;
+             match result {
+                 Ok(planned) => operations.push(planned),
+                 // `if (!(error instanceof FsError)) throw error`
+@@ -213,11 +220,11 @@
+ }
+ 
+ impl Preflight<'_, '_> {
+-    fn state(&mut self, target: &FsTarget) -> Result<Simulated, FsError> {
++    async fn state(&mut self, target: &FsTarget) -> Result<Simulated, FsError> {
+         if let Some(known) = self.states.get(&target.target_key) {
+             return Ok(known.clone());
+         }
+-        let info = self.run.fs.stat(target, self.run.signal())?;
++        let info = self.run.fs.stat(target, self.run.signal()).await?;
+         let state = Simulated {
+             exists: info.is_some(),
+             info,
+@@ -286,12 +293,12 @@
+         }
+     }
+ 
+-    fn content(&mut self, target: &FsTarget) -> Result<String, FsError> {
++    async fn content(&mut self, target: &FsTarget) -> Result<String, FsError> {
+         let state = self.states.get(&target.target_key).cloned();
+         if let Some(content) = state.as_ref().and_then(|s| s.content.clone()) {
+             return Ok(content);
+         }
+-        let text = self.run.fs.read_text(target, self.run.signal())?;
++        let text = self.run.fs.read_text(target, self.run.signal()).await?;
+         if text.contains('\0') {
+             return Err(FsError::new(
+                 format!("cannot patch \"{}\": binary file", target.display_path),
+@@ -317,16 +324,16 @@
+         );
+     }
+ 
+-    fn check(&mut self, operation: &Planned) -> Result<Option<Failure>, ToolFailure> {
++    async fn check(&mut self, operation: &Planned) -> Result<Option<Failure>, ToolFailure> {
+         self.failure_path = operation.target.display_path.clone();
+-        match self.simulate(operation) {
++        match self.simulate(operation).await {
+             Ok(failure) => Ok(failure),
+             Err(error) if error.foreign.is_some() => Err(error.into()),
+             Err(error) => Ok(Some(patch_failure(self.run.sandbox, self.run.policy, error, &self.failure_path.clone()))),
+         }
+     }
+ 
+-    fn simulate(&mut self, operation: &Planned) -> Result<Option<Failure>, FsError> {
++    async fn simulate(&mut self, operation: &Planned) -> Result<Option<Failure>, FsError> {
+         let target = &operation.target;
+         if let Effect::Move(destination, _) = &operation.effect {
+             if destination.target_key == target.target_key {
+@@ -337,8 +344,8 @@
+             }
+         }
+         if matches!(operation.effect, Effect::Delete | Effect::Move(..)) {
+-            let cwd = session_cwd(&self.run.env.ctx, self.run.call)?;
+-            let info = self.run.fs.lstat(&operation.raw_path, Some(&cwd), None)?;
++            let cwd = ensure_cwd(&self.run.env.ctx, self.run.call).await?;
++            let info = self.run.fs.lstat(&operation.raw_path, Some(&cwd), None).await?;
+             if info.is_some_and(|info| info.path_type == PathType::Symlink) {
+                 return Ok(Some(Failure {
+                     code: "PATCH_SYMLINK_SOURCE".into(),
+@@ -350,7 +357,7 @@
+                 }));
+             }
+         }
+-        let state = self.state(target)?;
++        let state = self.state(target).await?;
+         match &operation.effect {
+             Effect::Add(content) => {
+                 self.destination(&state, target)?;
+@@ -367,11 +374,11 @@
+                 self.source(&state, target, if moving { "move" } else { "edit" })?;
+                 if let Effect::Move(destination, _) = &operation.effect {
+                     self.failure_path = destination.display_path.clone();
+-                    let destination_state = self.state(destination)?;
++                    let destination_state = self.state(destination).await?;
+                     self.destination(&destination_state, destination)?;
+                     self.failure_path = target.display_path.clone();
+                 }
+-                let before = self.content(target)?;
++                let before = self.content(target).await?;
+                 let units: Vec<u16> = before.encode_utf16().collect();
+                 match fs_patch::apply_hunks(&units, hunks) {
+                     fs_patch::ApplyHunksResult::V1(failed) => {
+@@ -414,9 +421,9 @@
+ }
+ 
+ /// `unchanged(ctx, before)`.
+-fn unchanged(fs: &FsService, before: &[(FsTarget, Option<FsInfo>)]) -> bool {
++async fn unchanged(fs: &OffFs, before: &[(FsTarget, Option<FsInfo>)]) -> bool {
+     for (target, info) in before {
+-        match fs.stat(target, None) {
++        match fs.stat(target, None).await {
+             Ok(after) => {
+                 if after.map(|a| a.version) != info.as_ref().map(|i| i.version.clone()) {
+                     return false;
+@@ -430,7 +437,7 @@
+ 
+ impl Run<'_> {
+     /// `commitPatch`.
+-    fn commit(&self, operations: Vec<Planned>) -> Result<Report, ToolFailure> {
++    async fn commit(&self, operations: Vec<Planned>) -> Result<Report, ToolFailure> {
+         let mut outcomes: Vec<Outcome> = operations.iter().map(|op| Outcome::Skipped(op.record.clone())).collect();
+         let mut cancelled = false;
+         let exec = actor(self.call);
+@@ -444,19 +451,19 @@
+             let mut failure_path = operation.target.display_path.clone();
+             let target = &operation.target;
+             let record = operation.record.clone();
+-            let attempt = (|| -> Result<Outcome, FsError> {
++            let attempt: Result<Outcome, FsError> = async {
+                 let mutation_targets: Vec<&FsTarget> = match &operation.effect {
+                     Effect::Move(destination, _) => vec![destination, target],
+                     _ => vec![target],
+                 };
+                 for t in mutation_targets {
+-                    before.push((t.clone(), self.fs.stat(t, self.signal())?));
++                    before.push((t.clone(), self.fs.stat(t, self.signal()).await?));
+                 }
+-                Ok(match &operation.effect {
++                Ok::<Outcome, FsError>(match &operation.effect {
+                     Effect::Add(content) => {
+                         let intent = self.destination_intent(target)?;
+                         started = true;
+-                        let result = self.fs.write_text(target, content, intent.as_ref(), self.signal(), self.policy)?;
++                        let result = self.fs.write_text(target, content, intent.as_ref(), self.signal(), self.policy).await?;
+                         observed(&self.env.ctx, target, &FsObservation::Present(result.version), &exec)?;
+                         Outcome::Completed(
+                             record.clone(),
+@@ -470,7 +477,12 @@
+                     Effect::Update(hunks) => {
+                         let intent = self.source_intent(target, false)?;
+                         started = true;
+-                        let result = self.fs.patch_text(target, hunks, intent.as_ref(), self.signal(), self.policy)?;
++                        let (job_target, hunks, intent, signal, policy) =
++                            (target.clone(), hunks.clone(), intent, self.signal().cloned(), self.policy.cloned());
++                        let result = self
++                            .fs
++                            .run(move |fs| fs.patch_text(&job_target, &hunks, intent.as_ref(), signal.as_ref(), policy.as_ref()))
++                            .await?;
+                         observed(&self.env.ctx, target, &FsObservation::Present(result.version), &exec)?;
+                         Outcome::Completed(
+                             record.clone(),
+@@ -484,7 +496,11 @@
+                     Effect::Delete => {
+                         let intent = self.source_intent(target, true)?;
+                         started = true;
+-                        let result = self.fs.delete_file(target, intent.as_ref(), self.signal(), self.policy)?;
++                        let (job_target, signal, policy) = (target.clone(), self.signal().cloned(), self.policy.cloned());
++                        let result = self
++                            .fs
++                            .run(move |fs| fs.delete_file(&job_target, intent.as_ref(), signal.as_ref(), policy.as_ref()))
++                            .await?;
+                         observed(&self.env.ctx, target, &FsObservation::Absent, &exec)?;
+                         Outcome::Completed(
+                             record.clone(),
+@@ -500,17 +516,24 @@
+                         failure_path = destination.display_path.clone();
+                         let expected_destination = self.destination_intent(destination)?;
+                         started = true;
+-                        let result = self.fs.move_file(
+-                            target,
+-                            destination,
+-                            &FsMoveOptions {
+-                                hunks: Some(hunks),
+-                                expected_source,
+-                                expected_destination,
+-                            },
+-                            self.signal(),
+-                            self.policy,
+-                        )?;
++                        let (source, job_destination, hunks, signal, policy) =
++                            (target.clone(), destination.clone(), hunks.clone(), self.signal().cloned(), self.policy.cloned());
++                        let result = self
++                            .fs
++                            .run(move |fs| {
++                                fs.move_file(
++                                    &source,
++                                    &job_destination,
++                                    &FsMoveOptions {
++                                        hunks: Some(&hunks),
++                                        expected_source,
++                                        expected_destination,
++                                    },
++                                    signal.as_ref(),
++                                    policy.as_ref(),
++                                )
++                            })
++                            .await?;
+                         let mut changes = vec![Change {
+                             path: self.fs.process_path(destination),
+                             before: result.destination.before.clone(),
+@@ -543,7 +566,8 @@
+                         }
+                     }
+                 })
+-            })();
++            }
++            .await;
+             let outcome = match attempt {
+                 Ok(outcome) => outcome,
+                 Err(error) if error.foreign.is_some() => return Err(error.into()),
+@@ -551,7 +575,7 @@
+                     let code = error.code;
+                     let failure = patch_failure(self.sandbox, self.policy, error, &failure_path);
+                     let uncertain = started
+-                        && (code == FsErrorCode::Aborted || (code == FsErrorCode::IoError && !unchanged(self.fs, &before)));
++                        && (code == FsErrorCode::Aborted || (code == FsErrorCode::IoError && !unchanged(self.fs, &before).await));
+                     if uncertain {
+                         Outcome::Unknown(
+                             record.clone(),
+@@ -591,9 +615,9 @@
+ }
+ 
+ /// `executePatch(ctx, sandbox, exec, { patch, sandboxPolicy })`.
+-pub(super) fn execute_patch(
++pub(super) async fn execute_patch(
+     env: &Env,
+-    fs: &FsService,
++    fs: &OffFs,
+     sandbox: &FsSandboxController,
+     call: &ToolInvocation,
+     patch: &str,
+@@ -617,14 +641,14 @@
+         call,
+         policy,
+     };
+-    let (operations, mut refusals) = run.plan(parsed)?;
++    let (operations, mut refusals) = run.plan(parsed).await?;
+     let mut preflight = Preflight {
+         run: &run,
+         failure_path: String::new(),
+         states: HashMap::new(),
+     };
+     for operation in &operations {
+-        if let Some(failure) = preflight.check(operation)? {
++        if let Some(failure) = preflight.check(operation).await? {
+             refusals.push(Refusal {
+                 operation: operation.record.clone(),
+                 failure,
+@@ -635,7 +659,7 @@
+         refusals.sort_by_key(|refusal| refusal.operation.index);
+         return Ok(Report::Preflight(refusals));
+     }
+-    run.commit(operations)
++    run.commit(operations).await
+ }
+ 
+ /// `rejection(code, message)`.
+--- a/runtime/src/plugins/fs/str_replace.rs
++++ b/runtime/src/plugins/fs/str_replace.rs
+@@ -6,7 +6,8 @@
+ use super::schema::{checked_arguments, js_number, js_trim, ToolFailure};
+ use super::search::{config_number, js_string};
+ use super::service::*;
+-use super::tool_fs::{actor, blocking, object_schema, register};
++use super::tool_fs::{actor, object_schema, register, OffFs};
++use crate::plugin_host::registries::Signal;
+ use crate::plugin_host::registries::tools::{ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome};
+ use crate::plugin_host::{BoxFuture, Context};
+ use crate::plugins::permissions::sandbox::sandbox_denial_marker;
+@@ -80,7 +81,7 @@
+     }
+ }
+ 
+-fn resolve_target(fs: &FsService, path: &str, call: &ToolInvocation) -> Result<FsTarget, ToolFailure> {
++async fn resolve_target(fs: &OffFs, path: &str, call: &ToolInvocation) -> Result<FsTarget, ToolFailure> {
+     if js_trim(path).is_empty() {
+         return Err(ToolFailure::arg("path must be a non-empty string"));
+     }
+@@ -89,17 +90,17 @@
+             "The path {path} is not an absolute path, it should start with `/`. Maybe you meant /{path}?"
+         )));
+     }
+-    Ok(fs.resolve(path, None, Some(&call.signal))?)
++    Ok(fs.resolve(path, None, Some(&call.signal)).await?)
+ }
+ 
+-fn stat_existing(
++async fn stat_existing(
+     ctx: &Context,
+-    fs: &FsService,
++    fs: &OffFs,
+     target: &FsTarget,
+     command: &str,
+     call: &ToolInvocation,
+ ) -> Result<FsInfo, ToolFailure> {
+-    let Some(info) = fs.stat(target, Some(&call.signal))? else {
++    let Some(info) = fs.stat(target, Some(&call.signal)).await? else {
+         observed(ctx, target, &FsObservation::Absent, &actor(call))?;
+         return Err(FsError::new(
+             format!("The path {} does not exist. Please provide a valid path.", target.display_path),
+@@ -198,9 +199,10 @@
+     left.encode_utf16().cmp(right.encode_utf16())
+ }
+ 
+-fn list_directory(fs: &FsService, target: &FsTarget, max: usize, call: &ToolInvocation) -> Result<String, ToolFailure> {
+-    fn visit(fs: &FsService, dir: &FsTarget, depth: u32, call: &ToolInvocation, rows: &mut Vec<String>) -> Result<(), FsError> {
+-        for entry in fs.list_dir(dir, Some(&call.signal))? {
++/// The listing walks the provider only, so it runs as one blocking job.
++async fn list_directory(fs: &OffFs, target: &FsTarget, max: usize, call: &ToolInvocation) -> Result<String, ToolFailure> {
++    fn visit(fs: &FsService, dir: &FsTarget, depth: u32, signal: &Signal, rows: &mut Vec<String>) -> Result<(), FsError> {
++        for entry in fs.list_dir(dir, Some(signal))? {
+             if entry.name.starts_with('.') || entry.name == "node_modules" || entry.name == "__pycache__" {
+                 continue;
+             }
+@@ -211,13 +213,18 @@
+             };
+             rows.push(format!("{kind}\t{}", entry.target.display_path));
+             if entry.file_type == FileType::Directory && depth < 2 {
+-                visit(fs, &entry.target, depth + 1, call, rows)?;
++                visit(fs, &entry.target, depth + 1, signal, rows)?;
+             }
+         }
+         Ok(())
+     }
+-    let mut rows = vec![format!("d\t{}", target.display_path)];
+-    visit(fs, target, 1, call, &mut rows)?;
++    let (root, signal) = (target.clone(), call.signal.clone());
++    let mut rows = fs
++        .run(move |fs| {
++            let mut rows = vec![format!("d\t{}", root.display_path)];
++            visit(fs, &root, 1, &signal, &mut rows).map(|()| rows)
++        })
++        .await?;
+     rows.sort_by(|left, right| {
+         let l = &left[left.find('\t').map_or(0, |i| i + 1)..];
+         let r = &right[right.find('\t').map_or(0, |i| i + 1)..];
+@@ -243,13 +250,14 @@
+ }
+ 
+ impl Editor {
+-    fn fs(&self) -> Result<Arc<FsService>, ToolFailure> {
++    fn fs(&self) -> Result<OffFs, ToolFailure> {
+         self.ctx
+             .get::<FsService>("fs")
++            .map(OffFs)
+             .ok_or_else(|| ToolFailure::plain("the fs service is unavailable"))
+     }
+ 
+-    fn run(&self, call: &ToolInvocation) -> Result<ToolOutcome, ToolFailure> {
++    async fn run(&self, call: &ToolInvocation) -> Result<ToolOutcome, ToolFailure> {
+         let args = checked_arguments(&self.parameters, &call.arguments)?;
+         let path = args["path"].as_str().unwrap_or_default();
+         let text = match args["command"].as_str().unwrap_or_default() {
+@@ -258,9 +266,9 @@
+                     .get("view_range")
+                     .and_then(Value::as_array)
+                     .map(|items| items.iter().map(|n| n.as_f64().unwrap_or(f64::NAN)).collect());
+-                self.view(path, range.as_deref(), call)?
++                self.view(path, range.as_deref(), call).await?
+             }
+-            "create" => self.create(path, opt_str(&args, "file_text"), call)?,
++            "create" => self.create(path, opt_str(&args, "file_text"), call).await?,
+             "str_replace" => {
+                 let new_str = match args.get("new_str") {
+                     Some(Value::Null) => {
+@@ -270,11 +278,11 @@
+                     }
+                     other => other.and_then(Value::as_str),
+                 };
+-                self.replace(path, opt_str(&args, "old_str"), new_str, call)?
++                self.replace(path, opt_str(&args, "old_str"), new_str, call).await?
+             }
+             _ => {
+                 let line = args.get("insert_line").and_then(Value::as_f64);
+-                self.insert(path, line, opt_str(&args, "new_str"), call)?
++                self.insert(path, line, opt_str(&args, "new_str"), call).await?
+             }
+         };
+         Ok(ToolOutcome {
+@@ -285,17 +293,17 @@
+         })
+     }
+ 
+-    fn view(&self, path: &str, range: Option<&[f64]>, call: &ToolInvocation) -> Result<String, ToolFailure> {
++    async fn view(&self, path: &str, range: Option<&[f64]>, call: &ToolInvocation) -> Result<String, ToolFailure> {
+         let fs = self.fs()?;
+-        let target = resolve_target(&fs, path, call)?;
+-        let info = stat_existing(&self.ctx, &fs, &target, "view", call)?;
++        let target = resolve_target(&fs, path, call).await?;
++        let info = stat_existing(&self.ctx, &fs, &target, "view", call).await?;
+         if info.file_type == FileType::Directory {
+             if range.is_some() {
+                 return Err(ToolFailure::arg(
+                     "The `view_range` parameter is not allowed when `path` points to a directory.",
+                 ));
+             }
+-            return list_directory(&fs, &target, self.max_output_chars, call);
++            return list_directory(&fs, &target, self.max_output_chars, call).await;
+         }
+         if info.file_type != FileType::File {
+             return Err(FsError::new(
+@@ -304,16 +312,16 @@
+             )
+             .into());
+         }
+-        let content = fs.read_text(&target, Some(&call.signal))?;
++        let content = fs.read_text(&target, Some(&call.signal)).await?;
+         observed(&self.ctx, &target, &FsObservation::Present(info.version), &actor(call))?;
+         format_file_view(&target.display_path, &content, self.max_output_chars, range)
+     }
+ 
+-    fn create(&self, path: &str, file_text: Option<&str>, call: &ToolInvocation) -> Result<String, ToolFailure> {
++    async fn create(&self, path: &str, file_text: Option<&str>, call: &ToolInvocation) -> Result<String, ToolFailure> {
+         let content = required_for_command(file_text, "file_text", "create", true)?;
+         let policy = self.policy.resolve(call)?;
+         let fs = self.fs()?;
+-        let target = resolve_target(&fs, path, call)?;
++        let target = resolve_target(&fs, path, call).await?;
+         let already_exists = || {
+             FsError::new(
+                 format!(
+@@ -323,12 +331,13 @@
+                 FsErrorCode::AlreadyExists,
+             )
+         };
+-        if fs.stat(&target, Some(&call.signal))?.is_some() {
++        if fs.stat(&target, Some(&call.signal)).await?.is_some() {
+             return Err(already_exists().into());
+         }
+         let intent = write_intent(&self.ctx, &target, &actor(call), &|| Ok(Some(FsWriteIntent::CreateIfAbsent)))?;
+         let outcome = fs
+             .write_text(&target, content, intent.as_ref(), Some(&call.signal), policy.as_ref())
++            .await
+             .map_err(|error| {
+                 if error.code == FsErrorCode::NotObserved {
+                     already_exists()
+@@ -340,14 +349,14 @@
+         Ok(format!("New file created successfully at: {}", target.display_path))
+     }
+ 
+-    fn replace(&self, path: &str, old_str: Option<&str>, new_str: Option<&str>, call: &ToolInvocation) -> Result<String, ToolFailure> {
++    async fn replace(&self, path: &str, old_str: Option<&str>, new_str: Option<&str>, call: &ToolInvocation) -> Result<String, ToolFailure> {
+         let policy = self.policy.resolve(call)?;
+         let fs = self.fs()?;
+-        let target = resolve_target(&fs, path, call)?;
++        let target = resolve_target(&fs, path, call).await?;
+         let intent = edit_intent(&self.ctx, &target, &actor(call))?;
+         let old = required_for_command(old_str, "old_str", "str_replace", false)?;
+         let new = new_str.unwrap_or("");
+-        let info = stat_existing(&self.ctx, &fs, &target, "str_replace", call)?;
++        let info = stat_existing(&self.ctx, &fs, &target, "str_replace", call).await?;
+         if info.file_type != FileType::File {
+             return Err(FsError::new(
+                 format!("cannot edit \"{}\": not a regular file", target.display_path),
+@@ -355,7 +364,7 @@
+             )
+             .into());
+         }
+-        let before = fs.read_text(&target, Some(&call.signal))?;
++        let before = fs.read_text(&target, Some(&call.signal)).await?;
+         let offsets: Vec<usize> = before.match_indices(old).map(|(offset, _)| offset).collect();
+         let Some(&offset) = offsets.first() else {
+             return Err(FsError::new(
+@@ -391,21 +400,22 @@
+         let expected = FsWriteIntent::ReplaceIfVersion(intent.unwrap_or(info.version));
+         let outcome = fs
+             .write_text(&target, &after, Some(&expected), Some(&call.signal), policy.as_ref())
++            .await
+             .map_err(|error| self.policy.map_error(error, policy.as_ref()))?;
+         observed(&self.ctx, &target, &FsObservation::Present(outcome.version), &actor(call))?;
+         Ok(format!("The file {} has been edited successfully.", target.display_path))
+     }
+ 
+-    fn insert(&self, path: &str, insert_line: Option<f64>, new_str: Option<&str>, call: &ToolInvocation) -> Result<String, ToolFailure> {
++    async fn insert(&self, path: &str, insert_line: Option<f64>, new_str: Option<&str>, call: &ToolInvocation) -> Result<String, ToolFailure> {
+         let Some(insert_line) = insert_line else {
+             return Err(ToolFailure::arg("Parameter `insert_line` is required for command: insert"));
+         };
+         let value = required_for_command(new_str, "new_str", "insert", true)?;
+         let policy = self.policy.resolve(call)?;
+         let fs = self.fs()?;
+-        let target = resolve_target(&fs, path, call)?;
++        let target = resolve_target(&fs, path, call).await?;
+         let intent = edit_intent(&self.ctx, &target, &actor(call))?;
+-        let info = stat_existing(&self.ctx, &fs, &target, "insert", call)?;
++        let info = stat_existing(&self.ctx, &fs, &target, "insert", call).await?;
+         if info.file_type != FileType::File {
+             return Err(FsError::new(
+                 format!("cannot insert into \"{}\": not a regular file", target.display_path),
+@@ -413,7 +423,7 @@
+             )
+             .into());
+         }
+-        let before = fs.read_text(&target, Some(&call.signal))?;
++        let before = fs.read_text(&target, Some(&call.signal)).await?;
+         let lines = split_lines(&before);
+         if !insert_line.is_finite() || insert_line.fract() != 0.0 || insert_line < 0.0 || insert_line > lines.len() as f64 {
+             return Err(ToolFailure::arg(format!(
+@@ -430,6 +440,7 @@
+         let expected = FsWriteIntent::ReplaceIfVersion(intent.unwrap_or(info.version));
+         let outcome = fs
+             .write_text(&target, &after, Some(&expected), Some(&call.signal), policy.as_ref())
++            .await
+             .map_err(|error| self.policy.map_error(error, policy.as_ref()))?;
+         observed(&self.ctx, &target, &FsObservation::Present(outcome.version), &actor(call))?;
+         Ok(format!("The file {} has been edited successfully.", target.display_path))
+@@ -441,7 +452,7 @@
+ impl ToolHandler for Handler {
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let editor = self.0.clone();
+-        Box::pin(async move { blocking(move || editor.run(&call).unwrap_or_else(|f| f.outcome())).await })
++        Box::pin(async move { editor.run(&call).await.unwrap_or_else(|f| f.outcome()) })
+     }
+ }
+ 
+--- a/runtime/src/plugins/fs/tool_fs.rs
++++ b/runtime/src/plugins/fs/tool_fs.rs
+@@ -7,7 +7,11 @@
+ //!   JSON the original compiles, arguments are parsed and validated by
+ //!   [`super::schema`], and `render` / `presentationMeta` produce the
+ //!   outcome's content and meta.
+-//! - Provider calls block; each handler runs them on the blocking pool.
++//! - Provider calls block. The handlers run on the runtime (host) thread, as
++//!   the original's tool bodies run on its event loop: every provider call
++//!   goes to the blocking pool through [`OffFs`] with owned arguments, and
++//!   the host calls (`workingDirectory.ensure`, the `fs/*` events) stay on
++//!   the awaiting task, in the original's order (thread policy).
+ //! - `workingDirectory.ensure(agent)` is the agent's current directory: the
+ //!   interim working-directory service has no recovery step yet.
+ use super::diff::{compute_hunk_diffs, diffs_json};
+@@ -16,6 +20,7 @@
+ use super::sandbox::{remediate_fs_error, EscalationArgs, FsSandboxController};
+ use super::schema::{checked_arguments, js_trim, ToolFailure};
+ use super::service::*;
++use crate::plugin_host::registries::Signal;
+ use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
+ use crate::plugin_host::registries::tools::{ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, Tools};
+ use crate::plugin_host::{BoxFuture, Context};
+@@ -107,11 +112,6 @@
+         .map_err(|message| FsError::foreign(message, "Error", ""))
+ }
+ 
+-/// [`ensure_cwd`] from provider work running on a blocking thread.
+-pub(super) fn session_cwd(ctx: &Context, call: &ToolInvocation) -> Result<String, FsError> {
+-    tokio::runtime::Handle::current().block_on(ensure_cwd(ctx, call))
+-}
+-
+ pub(super) fn actor(call: &ToolInvocation) -> FsActor {
+     FsActor {
+         agent: Some(call.agent.clone()),
+@@ -120,12 +120,79 @@
+     }
+ }
+ 
+-/// Run blocking provider work off the async executor.
++/// Run blocking provider work on the blocking pool ([`crate::offthread::blocking`]).
++/// The job captures plain data and the provider, never host handles.
+ pub(super) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+-    match tokio::task::spawn_blocking(work).await {
+-        Ok(value) => value,
+-        Err(error) => std::panic::resume_unwind(error.into_panic()),
++    crate::offthread::blocking(work).await
++}
++
++/// The fs provider as host-side tool code calls it: each call clones its
++/// arguments into one [`blocking`] job and awaits it, so the caller stays on
++/// the runtime thread between provider calls and may reach host state there.
++#[derive(Clone)]
++pub(super) struct OffFs(pub Arc<FsService>);
++
++impl std::ops::Deref for OffFs {
++    type Target = FsService;
++    fn deref(&self) -> &FsService {
++        &self.0
++    }
++}
++
++impl OffFs {
++    /// Run `work` against the provider on the blocking pool.
++    pub async fn run<T: Send + 'static>(&self, work: impl FnOnce(&FsService) -> T + Send + 'static) -> T {
++        let fs = self.0.clone();
++        blocking(move || work(&fs)).await
++    }
++
++    pub async fn resolve(&self, path: &str, cwd: Option<&str>, signal: Option<&Signal>) -> Result<FsTarget, FsError> {
++        let (path, cwd, signal) = (path.to_owned(), cwd.map(str::to_owned), signal.cloned());
++        self.run(move |fs| fs.resolve(&path, cwd.as_deref(), signal.as_ref())).await
++    }
++
++    pub async fn stat(&self, target: &FsTarget, signal: Option<&Signal>) -> Result<Option<FsInfo>, FsError> {
++        let (target, signal) = (target.clone(), signal.cloned());
++        self.run(move |fs| fs.stat(&target, signal.as_ref())).await
++    }
++
++    pub async fn lstat(&self, path: &str, cwd: Option<&str>, signal: Option<&Signal>) -> Result<Option<FsPathInfo>, FsError> {
++        let (path, cwd, signal) = (path.to_owned(), cwd.map(str::to_owned), signal.cloned());
++        self.run(move |fs| fs.lstat(&path, cwd.as_deref(), signal.as_ref())).await
+     }
++
++    pub async fn read_text(&self, target: &FsTarget, signal: Option<&Signal>) -> Result<String, FsError> {
++        let (target, signal) = (target.clone(), signal.cloned());
++        self.run(move |fs| fs.read_text(&target, signal.as_ref())).await
++    }
++
++    pub async fn write_text(
++        &self,
++        target: &FsTarget,
++        content: &str,
++        expected: Option<&FsWriteIntent>,
++        signal: Option<&Signal>,
++        policy: Option<&SandboxExecutionPolicy>,
++    ) -> Result<FsWriteOutcome, FsError> {
++        let (target, content, expected, signal, policy) =
++            (target.clone(), content.to_owned(), expected.cloned(), signal.cloned(), policy.cloned());
++        self.run(move |fs| fs.write_text(&target, &content, expected.as_ref(), signal.as_ref(), policy.as_ref()))
++            .await
++    }
++
++    pub async fn edit_text(
++        &self,
++        target: &FsTarget,
++        edit: &FsEditRequest,
++        expected: Option<&FsVersion>,
++        signal: Option<&Signal>,
++        policy: Option<&SandboxExecutionPolicy>,
++    ) -> Result<FsEditOutcome, FsError> {
++        let (target, edit, expected, signal, policy) =
++            (target.clone(), edit.clone(), expected.cloned(), signal.cloned(), policy.cloned());
++        self.run(move |fs| fs.edit_text(&target, &edit, expected.as_ref(), signal.as_ref(), policy.as_ref()))
++            .await
++    }
+ }
+ 
+ fn text_outcome(text: String, meta: Value) -> ToolOutcome {
+@@ -205,15 +272,15 @@
+ }
+ 
+ /// `resolveRegularReadTarget(ctx, exec, requestedPath)`.
+-pub(super) fn resolve_regular_read_target(
++pub(super) async fn resolve_regular_read_target(
+     env: &Env,
+-    fs: &FsService,
++    fs: &OffFs,
+     call: &ToolInvocation,
+     requested: &str,
+ ) -> Result<(FsTarget, FsInfo), FsError> {
+-    let cwd = session_cwd(&env.ctx, call)?;
+-    let target = fs.resolve(requested, Some(&cwd), Some(&call.signal))?;
+-    let Some(info) = fs.stat(&target, Some(&call.signal))? else {
++    let cwd = ensure_cwd(&env.ctx, call).await?;
++    let target = fs.resolve(requested, Some(&cwd), Some(&call.signal)).await?;
++    let Some(info) = fs.stat(&target, Some(&call.signal)).await? else {
+         observed(&env.ctx, &target, &FsObservation::Absent, &actor(call))?;
+         return Err(FsError::new(
+             format!("cannot read \"{}\": not found", target.display_path),
+@@ -229,6 +296,7 @@
+     Ok((target, info))
+ }
+ 
++#[derive(Clone)]
+ struct ReadTool {
+     env: Env,
+     config: ToolFsConfig,
+@@ -236,27 +304,29 @@
+ }
+ 
+ impl ReadTool {
+-    fn run(&self, call: &ToolInvocation) -> Result<ToolOutcome, ToolFailure> {
++    async fn run(&self, call: &ToolInvocation) -> Result<ToolOutcome, ToolFailure> {
+         let args = checked_arguments(&self.parameters, &call.arguments)?;
+         let input = parse_read_args(&args, self.config.read_limit)?;
+-        let fs = self.env.fs()?;
+-        let (target, info) = resolve_regular_read_target(&self.env, &fs, call, &input.file_path)?;
+-        let chunks: Box<dyn Iterator<Item = Result<String, FsError>>> =
+-            if info.size.is_none_or(|size| size as f64 >= self.config.read_stream_min_size) {
+-                fs.stream_text(&target, Some(&call.signal))?
+-            } else {
+-                Box::new(std::iter::once(fs.read_text(&target, Some(&call.signal))))
+-            };
+-        let window = build_window(
+-            chunks,
+-            &ReadWindow {
+-                offset: input.offset,
+-                limit: input.limit,
+-                max_line_length: self.config.read_max_line_length,
+-                max_bytes: self.config.read_max_bytes,
+-            },
+-            &target.display_path,
+-        )?;
++        let fs = OffFs(self.env.fs()?);
++        let (target, info) = resolve_regular_read_target(&self.env, &fs, call, &input.file_path).await?;
++        let request = ReadWindow {
++            offset: input.offset,
++            limit: input.limit,
++            max_line_length: self.config.read_max_line_length,
++            max_bytes: self.config.read_max_bytes,
++        };
++        let stream = info.size.is_none_or(|size| size as f64 >= self.config.read_stream_min_size);
++        let (job_target, signal) = (target.clone(), call.signal.clone());
++        let window = fs
++            .run(move |fs| {
++                let chunks: Box<dyn Iterator<Item = Result<String, FsError>>> = if stream {
++                    fs.stream_text(&job_target, Some(&signal))?
++                } else {
++                    Box::new(std::iter::once(fs.read_text(&job_target, Some(&signal))))
++                };
++                build_window(chunks, &request, &job_target.display_path)
++            })
++            .await?;
+         let path = fs.process_path(&target);
+         observed(&self.env.ctx, &target, &FsObservation::Present(info.version), &actor(call))?;
+         // output.render: recompute the byte cap from the value, as the original does.
+@@ -276,31 +346,14 @@
+         }
+         Ok(text_outcome(text, meta))
+     }
+-}
+-
+-macro_rules! blocking_handler {
+-    ($tool:ty) => {
+-        impl ToolHandler for $tool {
+-            fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+-                let tool = self.clone_for_call();
+-                Box::pin(async move {
+-                    blocking(move || tool.run(&call).unwrap_or_else(|failure| failure.outcome())).await
+-                })
+-            }
+-        }
+-    };
+ }
+ 
+-impl ReadTool {
+-    fn clone_for_call(&self) -> Self {
+-        Self {
+-            env: self.env.clone(),
+-            config: self.config.clone(),
+-            parameters: self.parameters.clone(),
+-        }
++impl ToolHandler for ReadTool {
++    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
++        let tool = self.clone();
++        Box::pin(async move { tool.run(&call).await.unwrap_or_else(|failure| failure.outcome()) })
+     }
+ }
+-blocking_handler!(ReadTool);
+ 
+ fn apply_read_tool(ctx: &Context, config: &ToolFsConfig) -> Result<(), String> {
+     let mut properties = Map::new();
+@@ -384,11 +437,10 @@
+             .sandbox
+             .resolve_policy(name, &EscalationArgs::from_args(&args), &call.agent, &call.call_id, &call.signal)
+             .await?;
+-        let tool = self.clone();
+-        blocking(move || tool.mutate(&call, &args, &file_path, edit, policy)).await
++        self.mutate(&call, &args, &file_path, edit, policy).await
+     }
+ 
+-    fn mutate(
++    async fn mutate(
+         &self,
+         call: &ToolInvocation,
+         args: &Value,
+@@ -396,9 +448,9 @@
+         edit: Option<FsEditRequest>,
+         policy: Option<SandboxExecutionPolicy>,
+     ) -> Result<ToolOutcome, ToolFailure> {
+-        let fs = self.env.fs()?;
+-        let cwd = session_cwd(&self.env.ctx, call)?;
+-        let target = fs.resolve(file_path, Some(&cwd), Some(&call.signal))?;
++        let fs = OffFs(self.env.fs()?);
++        let cwd = ensure_cwd(&self.env.ctx, call).await?;
++        let target = fs.resolve(file_path, Some(&cwd), Some(&call.signal)).await?;
+         let exec = actor(call);
+         let failed = |error: FsError| -> ToolFailure {
+             remediate_fs_error(self.sandbox.map_error(error, policy.as_ref()), &target.display_path).into()
+@@ -409,6 +461,7 @@
+                 let intent = write_intent(&self.env.ctx, &target, &exec, &|| Ok(None))?;
+                 let outcome = fs
+                     .write_text(&target, content, intent.as_ref(), Some(&call.signal), policy.as_ref())
++                    .await
+                     .map_err(failed)?;
+                 let path = mutation_path(&self.env, &fs, &target, &outcome.version, call)?;
+                 let text = format!(
+@@ -425,9 +478,10 @@
+                 ))
+             }
+             Some(edit) => {
+-                let outcome = edit_intent(&self.env.ctx, &target, &exec).and_then(|intent| {
+-                    fs.edit_text(&target, &edit, intent.as_ref(), Some(&call.signal), policy.as_ref())
+-                });
++                let outcome = match edit_intent(&self.env.ctx, &target, &exec) {
++                    Ok(intent) => fs.edit_text(&target, &edit, intent.as_ref(), Some(&call.signal), policy.as_ref()).await,
++                    Err(error) => Err(error),
++                };
+                 let outcome = outcome.map_err(failed)?;
+                 let path = mutation_path(&self.env, &fs, &target, &outcome.version, call)?;
+                 let text = if edit.replace_all {
+@@ -545,15 +599,11 @@
+             .sandbox
+             .resolve_policy("apply_patch", &EscalationArgs::from_args(&args), &call.agent, &call.call_id, &call.signal)
+             .await?;
+-        let tool = self.clone();
+-        blocking(move || {
+-            let input = args["input"].as_str().unwrap_or_default();
+-            let fs = tool.env.fs()?;
+-            let report = patch::execute_patch(&tool.env, &fs, &tool.sandbox, &call, input, policy.as_ref())?;
+-            let value = patch::patch_tool_value(report)?;
+-            Ok(text_outcome(patch::render_patch(&value), patch::presentation_meta(&value)))
+-        })
+-        .await
++        let input = args["input"].as_str().unwrap_or_default();
++        let fs = OffFs(self.env.fs()?);
++        let report = patch::execute_patch(&self.env, &fs, &self.sandbox, &call, input, policy.as_ref()).await?;
++        let value = patch::patch_tool_value(report)?;
++        Ok(text_outcome(patch::render_patch(&value), patch::presentation_meta(&value)))
+     }
+ }
+ 
+--- a/runtime/src/plugins/interim/mod.rs
++++ b/runtime/src/plugins/interim/mod.rs
 @@ -9,16 +9,12 @@
  //!   `dsh-session-title` (deterministic fallback only),
  //!   `dsh-session-log-deepseek` (`delivery-accepted` records only, no upload).
@@ -650,8 +1574,8 @@
 +    let _ = (package, tool, ctx, config);
 +    None
  }
---- a/runtime/src/plugins/interim/tool_bash.rs	2026-12-13 10:41:30
-+++ b/runtime/src/plugins/interim/tool_bash.rs	1970-01-01 09:00:00
+--- a/runtime/src/plugins/interim/tool_bash.rs
++++ b/runtime/src/plugins/interim/tool_bash.rs
 @@ -1,166 +0,0 @@
 -//! Interim `bash` handler of `dsh-tool-bash` and the job records of
 -//! `dsh-jobs-local`. The command runs in the foreground through `bash -c`;
@@ -819,8 +1743,8 @@
 -        }) as Arc<dyn Plugin>
 -    })
 -}
---- a/runtime/src/plugins/mod.rs	2026-12-13 10:41:30
-+++ b/runtime/src/plugins/mod.rs	2026-12-13 15:13:15
+--- a/runtime/src/plugins/mod.rs
++++ b/runtime/src/plugins/mod.rs
 @@ -16,12 +16,34 @@
  //!   `SessionStore` and `LiveSqliteSessions`), `dsh-llm-replay`.
  //! - Interim ports ([`interim`]) keep captured data or a narrowed behavior
@@ -934,8 +1858,8 @@
      captured::plugin(name)
  }
  
---- a/runtime/src/plugins/permissions/mod.rs	2026-12-13 10:41:30
-+++ b/runtime/src/plugins/permissions/mod.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/mod.rs
++++ b/runtime/src/plugins/permissions/mod.rs
 @@ -98,11 +98,14 @@
  
  pub mod permission_presets;
@@ -960,8 +1884,8 @@
          _ => None,
      }
  }
---- a/runtime/src/plugins/permissions/sandbox_local/mod.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/sandbox_local/mod.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/sandbox_local/mod.rs
++++ b/runtime/src/plugins/permissions/sandbox_local/mod.rs
 @@ -0,0 +1,995 @@
 +//! `@deepseek-ai/dsh-sandbox-local` (packages/sandbox/sandbox-local, original
 +//! 841f76d): the local process-sandbox provider. It selects the platform
@@ -1958,8 +2882,8 @@
 +pub fn plugin() -> Arc<dyn Plugin> {
 +    Arc::new(SandboxLocalPlugin)
 +}
---- a/runtime/src/plugins/permissions/sandbox_local/profiles.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/sandbox_local/profiles.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/sandbox_local/profiles.rs
++++ b/runtime/src/plugins/permissions/sandbox_local/profiles.rs
 @@ -0,0 +1,70 @@
 +//! Platform-profile builders for the local sandbox provider
 +//! (packages/sandbox/sandbox-local/src/profiles.ts) and the Landlock
@@ -2031,8 +2955,8 @@
 +    }
 +    Ok(vec!["-p".to_owned(), forms.join(" ")])
 +}
---- a/runtime/src/plugins/permissions/sandbox_local/tests.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/sandbox_local/tests.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/sandbox_local/tests.rs
++++ b/runtime/src/plugins/permissions/sandbox_local/tests.rs
 @@ -0,0 +1,1055 @@
 +//! Ports of packages/sandbox/sandbox-local/tests/local.spec.ts and
 +//! acl-grants.spec.ts, and of
@@ -3089,8 +4013,8 @@
 +    let expected = std::fs::canonicalize(&resource).unwrap().to_str().unwrap().to_owned();
 +    assert_eq!(packaged_landlock_launcher_for(&exe, package), Some(expected));
 +}
---- a/runtime/src/plugins/permissions/user_questions/mod.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/user_questions/mod.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/user_questions/mod.rs
++++ b/runtime/src/plugins/permissions/user_questions/mod.rs
 @@ -0,0 +1,830 @@
 +//! `@deepseek-ai/dsh-user-questions` (packages/interaction/user-questions,
 +//! original 841f76d): the `userQuestions` service. It validates a question
@@ -3922,8 +4846,8 @@
 +pub fn plugin() -> Arc<dyn Plugin> {
 +    Arc::new(UserQuestionsPlugin)
 +}
---- a/runtime/src/plugins/permissions/user_questions/projection.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/user_questions/projection.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/user_questions/projection.rs
++++ b/runtime/src/plugins/permissions/user_questions/projection.rs
 @@ -0,0 +1,375 @@
 +//! Fold of `ask_user_question` tool events into the answerable question
 +//! set, and its Session projection
@@ -4300,8 +5224,8 @@
 +            .map(|number| number as u64)
 +    })
 +}
---- a/runtime/src/plugins/permissions/user_questions/tests.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/user_questions/tests.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/user_questions/tests.rs
++++ b/runtime/src/plugins/permissions/user_questions/tests.rs
 @@ -0,0 +1,1707 @@
 +//! Ports of packages/interaction/user-questions/tests (projection,
 +//! timed-wait, user-questions). The service cases run on a real plugin host
@@ -6010,8 +6934,8 @@
 +    assert!(refused.is_user("ASK_ABORTED"), "{refused:?}");
 +    assert!(!service.has_wait(&agent, TIMED_CALL));
 +}
---- a/runtime/src/plugins/permissions/user_questions/timed_wait.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/user_questions/timed_wait.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/user_questions/timed_wait.rs
++++ b/runtime/src/plugins/permissions/user_questions/timed_wait.rs
 @@ -0,0 +1,321 @@
 +//! Foreground question lifetime and Client claims
 +//! (packages/interaction/user-questions/src/timed-wait.ts). Durable question
@@ -6334,8 +7258,8 @@
 +        }
 +    }
 +}
---- a/runtime/src/plugins/permissions/user_questions/types.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/user_questions/types.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/user_questions/types.rs
++++ b/runtime/src/plugins/permissions/user_questions/types.rs
 @@ -0,0 +1,143 @@
 +//! Client-safe question, answer, and view types
 +//! (packages/interaction/user-questions/src/types.ts). Optional fields are
@@ -6480,8 +7404,8 @@
 +    pub active: Vec<PendingUserQuestion>,
 +    pub settled: Vec<SettledUserQuestion>,
 +}
---- a/runtime/src/plugins/permissions/windows_acl/abi.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/abi.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/abi.rs
++++ b/runtime/src/plugins/permissions/windows_acl/abi.rs
 @@ -0,0 +1,71 @@
 +//! ACL, token and process constants (packages/sandbox/sandbox-windows-acl/src/win32-abi.ts
 +//! and packages/subprocess/win32-process/src/abi.ts). Plain numbers, so the
@@ -6554,8 +7478,8 @@
 +pub const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS: i32 = 9;
 +pub const FILE_TYPE_CHAR: u32 = 2;
 +pub const FILE_TYPE_PIPE: u32 = 3;
---- a/runtime/src/plugins/permissions/windows_acl/acl_bytes.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/acl_bytes.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/acl_bytes.rs
++++ b/runtime/src/plugins/permissions/windows_acl/acl_bytes.rs
 @@ -0,0 +1,123 @@
 +//! Byte-level reads of ACLs and SIDs (the `hasExactEntry` / `hasForeignGrant`
 +//! / `sameSidAt` reads of packages/sandbox/sandbox-windows-acl/src/acl.ts and
@@ -6680,8 +7604,8 @@
 +    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
 +    format!("{}.lock", &hex[..16])
 +}
---- a/runtime/src/plugins/permissions/windows_acl/assets/diagnose-windows-sandbox-acl/SKILL.md	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/assets/diagnose-windows-sandbox-acl/SKILL.md	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/assets/diagnose-windows-sandbox-acl/SKILL.md
++++ b/runtime/src/plugins/permissions/windows_acl/assets/diagnose-windows-sandbox-acl/SKILL.md
 @@ -0,0 +1,63 @@
 +---
 +name: diagnose-windows-sandbox-acl
@@ -6746,8 +7670,8 @@
 +- widen `-AllowRoot` to reach an ancestor, or repeat a denied or failed call.
 +
 +Report in the user's language: analyzed paths, changes, verification, recovery commands, next step. Label an authorized unconfined run as such, not as a sandbox repair.
---- a/runtime/src/plugins/permissions/windows_acl/assets/diagnose-windows-sandbox-acl/scripts/diagnose-windows-sandbox-acl.ps1	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/assets/diagnose-windows-sandbox-acl/scripts/diagnose-windows-sandbox-acl.ps1	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/assets/diagnose-windows-sandbox-acl/scripts/diagnose-windows-sandbox-acl.ps1
++++ b/runtime/src/plugins/permissions/windows_acl/assets/diagnose-windows-sandbox-acl/scripts/diagnose-windows-sandbox-acl.ps1
 @@ -0,0 +1,798 @@
 +<#
 +.SYNOPSIS
@@ -7547,8 +8471,8 @@
 +  if ($reportWriter) { $reportWriter.Dispose() }
 +}
 +exit $exitCode
---- a/runtime/src/plugins/permissions/windows_acl/command_line.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/command_line.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/command_line.rs
++++ b/runtime/src/plugins/permissions/windows_acl/command_line.rs
 @@ -0,0 +1,53 @@
 +//! The Win32 command line (packages/subprocess/win32-process/src/process.ts
 +//! `quoteArg` / `buildCommandLine`): argv quoted for CommandLineToArgvW.
@@ -7603,8 +8527,8 @@
 +        .collect::<Vec<_>>()
 +        .join(" ")
 +}
---- a/runtime/src/plugins/permissions/windows_acl/error.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/error.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/error.rs
++++ b/runtime/src/plugins/permissions/windows_acl/error.rs
 @@ -0,0 +1,64 @@
 +//! Failures of the Windows ACL backend: the `Win32Error` of
 +//! packages/subprocess/win32-process (exact API name and code), plain
@@ -7670,8 +8594,8 @@
 +impl std::error::Error for AclError {}
 +
 +pub type AclResult<T> = Result<T, AclError>;
---- a/runtime/src/plugins/permissions/windows_acl/mod.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/mod.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/mod.rs
++++ b/runtime/src/plugins/permissions/windows_acl/mod.rs
 @@ -0,0 +1,569 @@
 +//! `@deepseek-ai/dsh-sandbox-windows-acl` (packages/sandbox/sandbox-windows-acl,
 +//! original 841f76d): the Windows restricted-token sandbox — `AclSandbox`
@@ -8242,8 +9166,8 @@
 +
 +#[cfg(windows)]
 +pub use windows_impl::{AclSandboxChild, AclWriteGrant};
---- a/runtime/src/plugins/permissions/windows_acl/path_boundary.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/path_boundary.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/path_boundary.rs
++++ b/runtime/src/plugins/permissions/windows_acl/path_boundary.rs
 @@ -0,0 +1,63 @@
 +//! Canonical directory-boundary checks for the workspace and private-temp
 +//! capabilities (packages/sandbox/sandbox-windows-acl/src/path-boundary.ts).
@@ -8308,8 +9232,8 @@
 +    }
 +    Ok(())
 +}
---- a/runtime/src/plugins/permissions/windows_acl/runner.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/runner.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/runner.rs
++++ b/runtime/src/plugins/permissions/windows_acl/runner.rs
 @@ -0,0 +1,338 @@
 +//! The windows-acl confinement runner (packages/sandbox/sandbox-windows-acl/src/runner.ts):
 +//! the argv-prefix wrapper the sandbox seam spawns in place of the caller's
@@ -8649,8 +9573,8 @@
 +    let code = run(args, &mut stderr);
 +    (code, String::from_utf8(stderr).unwrap())
 +}
---- a/runtime/src/plugins/permissions/windows_acl/skill.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/skill.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/skill.rs
++++ b/runtime/src/plugins/permissions/windows_acl/skill.rs
 @@ -0,0 +1,130 @@
 +//! The bundled Windows sandbox ACL diagnosis skill
 +//! (packages/sandbox/sandbox-windows-acl/src/acl-skill.ts).
@@ -8782,8 +9706,8 @@
 +    )?;
 +    Ok(())
 +}
---- a/runtime/src/plugins/permissions/windows_acl/tests.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/tests.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/tests.rs
++++ b/runtime/src/plugins/permissions/windows_acl/tests.rs
 @@ -0,0 +1,462 @@
 +//! Ports of packages/sandbox/sandbox-windows-acl/tests that run without
 +//! Windows: workspace-sid, path-boundary, the constructor half of acl and
@@ -9247,8 +10171,8 @@
 +    assert!(skills.get(ACL_DIAGNOSIS_SKILL).is_none());
 +    assert!(!directory.exists());
 +}
---- a/runtime/src/plugins/permissions/windows_acl/win32.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/win32.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/win32.rs
++++ b/runtime/src/plugins/permissions/windows_acl/win32.rs
 @@ -0,0 +1,1077 @@
 +//! The Windows layer of the ACL backend: restricted tokens
 +//! (packages/sandbox/sandbox-windows-acl/src/token.ts), DACL grant and revoke
@@ -10327,8 +11251,8 @@
 +        job,
 +    })
 +}
---- a/runtime/src/plugins/permissions/windows_acl/workspace_sid.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/permissions/windows_acl/workspace_sid.rs	2026-12-13 10:41:34
+--- a/runtime/src/plugins/permissions/windows_acl/workspace_sid.rs
++++ b/runtime/src/plugins/permissions/windows_acl/workspace_sid.rs
 @@ -0,0 +1,29 @@
 +//! The per-workspace and per-temp-directory write identities
 +//! (packages/sandbox/sandbox-windows-acl/src/workspace-sid.ts): deterministic
@@ -10359,8 +11283,8 @@
 +    let (first, second) = subauthorities(&hasher.finalize());
 +    format!("S-1-4-{first}-{second}-1")
 +}
---- a/runtime/src/plugins/subagent/mod.rs	2026-12-13 10:41:30
-+++ b/runtime/src/plugins/subagent/mod.rs	2026-12-13 13:27:02
+--- a/runtime/src/plugins/subagent/mod.rs
++++ b/runtime/src/plugins/subagent/mod.rs
 @@ -19,10 +19,8 @@
  pub mod depth;
  pub mod descriptor;
@@ -10374,9 +11298,9 @@
  pub mod interim_host;
  pub mod json_schema;
  pub mod lifecycle;
---- a/runtime/src/plugins/terminal_sessions.rs	1970-01-01 09:00:00
-+++ b/runtime/src/plugins/terminal_sessions.rs	2026-12-13 13:30:51
-@@ -0,0 +1,54 @@
+--- a/runtime/src/plugins/terminal_sessions.rs
++++ b/runtime/src/plugins/terminal_sessions.rs
+@@ -0,0 +1,64 @@
 +//! `@deepseek-ai/dsh-terminal`: provides the owner-scoped PTY sessions
 +//! service ([`TerminalSessionService`]) as `terminals`.
 +//!
@@ -10408,14 +11332,24 @@
 +                    Arc::as_ptr(&agent) as *const () == Arc::as_ptr(owner) as *const ()
 +                })
 +        }),
++        // A failed registration leaves the session without its owner disposer:
++        // say so (the original's `owner.ctx.effect` throws into the spawn).
 +        on_dispose: Arc::new(|owner: &AgentRef, dispose| {
-+            let _ = owner.context().effect_async(dispose);
++            let owner_ctx = owner.context();
++            if let Err(error) = owner_ctx.effect_async(dispose) {
++                owner_ctx.warn(format!("pty owner cleanup was not registered: {error}"));
++            }
 +        }),
 +    });
 +    let teardown = service.clone();
++    let log = ctx.clone();
++    // The host's async disposers cannot fail, so an aggregated close failure
++    // is logged, as Cordis logs a rejected `pty teardown` effect.
 +    ctx.effect_async(move || {
 +        Box::pin(async move {
-+            let _ = teardown.dispose_all().await;
++            if let Err(error) = teardown.dispose_all().await {
++                log.warn(format!("pty teardown failed: {}", error.message));
++            }
 +        })
 +    })?;
 +    ctx.provide("terminals", service, None)?;
@@ -10431,8 +11365,8 @@
 +        }) as Arc<dyn Plugin>
 +    })
 +}
---- a/runtime/src/plugins/web/mod.rs	2026-12-13 10:41:30
-+++ b/runtime/src/plugins/web/mod.rs	2026-12-13 13:28:12
+--- a/runtime/src/plugins/web/mod.rs
++++ b/runtime/src/plugins/web/mod.rs
 @@ -3,7 +3,6 @@
  pub mod fetch_http;
  pub mod interim_host;
@@ -10441,8 +11375,8 @@
  pub mod tool_web;
  
  use crate::plugin_host::fiber::Plugin;
---- a/runtime/src/plugins/web/tool_args.rs	2026-12-13 10:41:30
-+++ b/runtime/src/plugins/web/tool_args.rs	1970-01-01 09:00:00
+--- a/runtime/src/plugins/web/tool_args.rs
++++ b/runtime/src/plugins/web/tool_args.rs
 @@ -1,33 +0,0 @@
 -//! Interim: `plugins::fs::schema` (argument parsing and validation shared
 -//! with the fs tools) by path until `plugins::fs` is registered; then use
@@ -10477,8 +11411,8 @@
 -
 -#[path = "../fs/schema.rs"]
 -pub mod schema;
---- a/runtime/src/plugins/web/tool_web/mod.rs	2026-12-13 10:41:30
-+++ b/runtime/src/plugins/web/tool_web/mod.rs	2026-12-13 13:28:12
+--- a/runtime/src/plugins/web/tool_web/mod.rs
++++ b/runtime/src/plugins/web/tool_web/mod.rs
 @@ -26,7 +26,7 @@
  use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
  use crate::plugin_host::registries::tools::{ToolErrorInfo, ToolOutcome, Tools};
@@ -10488,8 +11422,8 @@
  use crate::plugins::web::runtime::{WebError, WebRuntime};
  use readiness::Readiness;
  use serde_json::Value;
---- a/runtime/src/read_tool/native.rs	2026-12-13 10:41:30
-+++ b/runtime/src/read_tool/native.rs	2026-12-13 10:41:34
+--- a/runtime/src/read_tool/native.rs
++++ b/runtime/src/read_tool/native.rs
 @@ -3,8 +3,7 @@
      ExecutionDirectory, ReadTargetHost, ReadTool, ResolveOptions, TextChunks, TextReadHost,
  };
@@ -10900,3 +11834,23 @@
 +        );
 +    }
 +}
+--- a/runtime/src/sdk_cli/js_host.rs
++++ b/runtime/src/sdk_cli/js_host.rs
+@@ -389,9 +389,14 @@
+                         },
+                     ))?;
+                 }
+-                other => ctx.warn(format!(
+-                    "listener for \"{other}\" is not bridged to JavaScript plugins yet"
+-                )),
++                // Refuse the plugin instead of applying it without the listener:
++                // a dropped listener changes behaviour silently (a known
++                // difference must fail loudly).
++                other => {
++                    return Err(format!(
++                        "listener for \"{other}\" is not bridged to JavaScript plugins yet"
++                    ))
++                }
+             }
+         }
+         Ok(())

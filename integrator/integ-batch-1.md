@@ -205,3 +205,80 @@ REMOVED  runtime/src/plugins/web/tool_args.rs
 CHANGED  runtime/src/plugins/web/tool_web/mod.rs
 CHANGED  runtime/src/read_tool/native.rs
 ```
+
+## Fix round (2026-12-13, fs thread-policy blocker)
+Work only in the farm. The shared tree is untouched.
+
+### 1. fs: tool bodies back on the host thread (fixed)
+- **Cause, wider than `session_cwd`.** The read, write, edit, apply_patch and str_replace_editor handlers ran their whole body in raw `spawn_blocking`. Inside it they made several host calls: `block_on(ensure_cwd)`, and the `fs/observed` / `fs/write-intent` / `fs/edit-intent` / `fs/delete-intent` listeners (`ctx.listeners`, which asserts the host thread). Moving only the cwd out would have panicked on the next listener.
+- **Fix: the original's shape.** Tool bodies are async again and run on the awaiting (host) task. Only the provider calls go off-thread.
+  - New `tool_fs::OffFs` (Arc<FsService>) with async `resolve/stat/lstat/read_text/write_text/edit_text` and a generic `run(|fs| ..)`. Each call clones its arguments into one `offthread::blocking` job.
+  - `tool_fs::blocking` now delegates to `crate::offthread::blocking`, so read_image's jobs are marked foreign too.
+  - `session_cwd` (the `Handle::block_on`) is removed.
+- **Error order is kept.** `ensure_cwd(..).await` sits exactly where the original awaits `sessionResolveOptions`:
+  - read: in `resolveRegularReadTarget`, after argument validation;
+  - write/edit: after argument checks and `resolve_policy`, right before `resolve`;
+  - apply_patch: per path in `plan` (plan.ts:28) and before the delete/move `lstat` in preflight (preflight.ts:94).
+  - Listener calls keep their positions between provider calls, for example read's `observed(Absent)` between stat and the not-found error.
+- **Other code changes:**
+  - Read: the stream/read + `build_window` runs as one job.
+  - str_replace: the directory listing walk runs as one job.
+  - patch.rs: `Run::plan/commit`, `Preflight::state/content/check/simulate` and `unchanged` are async. The closures `(|| ..)()` became `async { .. }.await`. Effect hunks are `Arc<Vec<PatchHunk>>`, because `PatchHunk` is not `Clone` and a job must own them.
+- **Tests:** `cargo-q.sh test --lib plugins::fs::` (with DSH_FS_TEST_TMP and DSH_TEST_RG as above) gives **66 passed, 0 failed, 1 ignored**. Before: 53 / 13 / 1. Log: `logs/fixround-fs-tests.log`.
+- **Mutation check:** I moved read's `observed(Absent)` back into an `OffFs::run` job. `fs_delete_recreate_matches_the_recorded_scenario` then panicked with "host state reached off the runtime thread … thread started through offthread (foreign)" (65/1). I restored the file byte for byte (cmp) and touched it. Log: `logs/fixround-fs-mutant.log`.
+- **Check:** `check --lib --tests` rc=0, 344 warnings, the same as the batch's final count. No new warnings in fs.
+- **Thread policy:** the farm is at 213. It was 215, and shared's current baseline is 216. Changes: blocking 71→69 (tool_fs spawn_blocking, plus interim tool_bash from the batch) and block_on 5→4. No file rises against shared's current baseline. I synced the farm's copy of that baseline from shared; the old copy is in `fixround/thread-policy-baseline.farm-before.json`.
+
+### 2. Replay hangs
+Full replay from the farm, `node integ/replay.mjs runtime/target/debug/dsh integ-batch-1-fixround snapshots/sdk`:
+- **Result: 5/48, the same five as the baseline** (retained V3 max-tokens, bash-tool, max-tokens-continue, multi-turn, text-turn). Report: `integ/inventory/replay/integ-batch-1-fixround.json`. No dsh process was left behind.
+
+| scenario | batch-1b | fix round | newmac-first (baseline) |
+|---|---|---|---|
+| dynamic-tool-updates | 120 s hang | fails fast: header length 1 vs 3 | same message |
+| persistent-tools | 120 s hang | fails fast: sessions differ ("no PTY backend registered for \"shell\"") | same message |
+| system-prompt-in-history | 120 s hang | fails fast: sessions differ | same message |
+| command-identity | 120 s hang | **still 120 s** (see below) | "Command RunResult has no command/run event" |
+
+- **command-identity is not a thread hang.** I captured the stdio and stderr with `fixround/dsh-wrap.sh` (`logs/fixround-dsh-*.log`):
+  - dsh answers `session/query "/permission read-only"` completely: command/run, preset events, command/done, session.query.completed and the RPC result.
+  - In the original, the scenario's fixture (`command-identity/runtime.mjs`, an `agent/created` listener) renames the native command to `access` and shadows `/permission`, so that input becomes a model turn. The harness then waits for that turn.
+  - In the port, dsh stderr says `listener for "agent/created" is not bridged to JavaScript plugins yet`. The shadow never exists, `/permission` runs natively, and the harness waits for a turn that never comes.
+  - Before the batch it failed fast only because interim `/permission` emitted no command/run event.
+  - **Owner: plugin_host JS bridge** (agent/created for JS plugins). Nothing in fs, shell or permissions.
+- **No off-host sites found in shell or permissions on these paths.**
+  - With `DSH_HOST_THREAD_LOG` set through the wrapper, runs of command-identity, dynamic-tool-updates, persistent-tools, system-prompt-in-history, bash-tool and text-turn recorded no violation, and dsh stderr has no panic.
+  - Non-test sources in shell and permissions have no `block_on` or `spawn_blocking`.
+  - shell/subprocess.rs keeps 6 raw `std::thread::spawn` sites (pumps, reaper, kill ladder). They are already counted by the ratchet and touch only module-private state as far as I read. They are not changed here, and are still the shell owner's offthread::thread migration.
+- The other 120 s timeouts are unchanged from newmac-first: background-wait-steer, serial-created, session-title-after-turn, session-title-stability, subagent-activation-limit, subagent-list-agents, subagent-send-message.
+
+### 3. agentflow 6 + the stranded hang + permissions user_questions 1: skipped, larger than a test move
+- These tests do not merely happen to use threads. They test cross-thread races:
+  - two contenders meet at a Condvar rendezvous (user_questions);
+  - two agents block on each other's publication through mpsc channels (cycle_mutation);
+  - another thread appends while the host thread busy-loops (external_change_is_never_stranded_on_release; on one thread this can never finish);
+  - observers join worker threads that call back into the agent.
+- On one host thread, these schedules either deadlock or become trivially sequential. Each test has to be redesigned around tasks interleaving at `.await` points, together with agentflow's ThreadId-based dispatcher (dispatcher.rs, 11 thread_id sites), which should move to `host_thread::Holder` / `ReentrantGate`.
+- **Owners: agentflow and permissions.**
+
+### Full lib run after the fix (`--skip external_change_is_never_stranded_on_release`)
+- **Result: 1932 passed, 12 failed, 78 ignored.** Before: 1919 / 25 / 78. Log: `logs/fixround-test-lib.log`.
+- The 12 failures:
+  - agentflow (6) and permissions user_questions (1), item 3;
+  - context baseline_discovery (1), the scratch-inside-a-repo issue;
+  - the 4 pre-existing shared failures.
+
+### Patch
+- **Regenerated** `integrator/integ-batch-1.patch` with `integ/fixround/make-patch.sh`. It diffs every file `integ/mychanges.py` lists, farm vs the current shared tree.
+- **It now covers 39 files:** the 36 above plus the 3 fs files.
+- **Shared tree since the last sync:** no runtime file changed (hash check against `integ-baseline`). Only `inventory/thread-policy-baseline.json` changed, and it is not part of the patch.
+- **Check:** `git apply --check -p1` in `dsh-rust-port` passes.
+- **Previous patch:** `integ/fixround/integ-batch-1.patch.before-fixround`. Except for the header timestamps, its 36 file diffs are unchanged.
+- **Pre-fix copies** of the touched fs files are in `integ/fixround/pre/`.
+
+Files changed in this round (farm):
+```
+CHANGED  runtime/src/plugins/fs/tool_fs.rs
+CHANGED  runtime/src/plugins/fs/patch.rs
+CHANGED  runtime/src/plugins/fs/str_replace.rs
+```
