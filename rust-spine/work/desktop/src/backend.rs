@@ -55,6 +55,8 @@ pub(crate) struct Host {
     pub plugin_root: HostOnly<Result<Arc<ported_runtime::desktop_root::DesktopRoot>, String>>,
     /// Wakes the spine Agent of a Session a schedule reminder was written to.
     pub schedule_wake: Option<Arc<dyn Fn(&ported_runtime::wire::WireText) + Send + Sync>>,
+    /// Whether the spine Agent of a Session is running (schedule busy check).
+    pub schedule_running: Option<Arc<dyn Fn(&ported_runtime::wire::WireText) -> bool + Send + Sync>>,
     /// Owner Session commands over the root's Agents.
     pub spine_sessions: HostOnly<Option<Arc<ported_runtime::desktop_sessions::DesktopSessions>>>,
     pub deepseek_api_key: HostOnly<Result<Option<Arc<ported_runtime::deepseek_messages::DeepSeekApiKeyProvider>>, String>>,
@@ -92,6 +94,7 @@ impl Host {
         ).with_session_writers((*self.live_sessions).clone())
             .with_title_max_bytes(self.session_title_max_bytes)
             .with_wake(self.schedule_wake.clone())
+            .with_running(self.schedule_running.clone())
     }
 }
 
@@ -421,6 +424,7 @@ fn mount(profile: DesktopProfile, paths: &Paths, thread: Arc<HostThread>) -> Res
                 }
             }) as Arc<dyn Fn(&ported_runtime::wire::WireText) + Send + Sync>
         }),
+        schedule_running: spine_sessions.as_ref().map(|spine| spine.running_view()),
         spine_sessions: HostOnly::new("Host.spine_sessions", spine_sessions),
         deepseek_api_key: HostOnly::new("Host.deepseek_api_key", deepseek_api_key),
         local_jobs: HostOnly::new("Host.local_jobs", local_jobs),

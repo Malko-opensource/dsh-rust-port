@@ -541,7 +541,7 @@ impl Plugin for PermissionCommand {
             .get::<Commands>("commands")
             .ok_or("the commands service is unavailable")?;
         let service = self.0.clone();
-        commands.register(
+        commands.register_with_input(
             ctx,
             CommandDefinition {
                 definition_id: Some(PACKAGE.into()),
@@ -576,6 +576,7 @@ impl Plugin for PermissionCommand {
                     }) as BoxFuture<'static, Result<CommandResult, String>>
                 }),
             },
+            "<preset>",
         )?;
         Ok(())
     }

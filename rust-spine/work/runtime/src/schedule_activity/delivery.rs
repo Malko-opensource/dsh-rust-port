@@ -36,8 +36,18 @@ pub enum RunError {
     TargetUnavailable(&'static str),
 }
 
+/// What keeps a held delivery busy.
+pub(super) enum Holder {
+    /// A `LiveAgent`: busy while it is not idle or still holds the reminder.
+    Live(Weak<LiveAgent>),
+    /// The writer of a Session whose spine Agent the schedule wakes: busy
+    /// while that Agent runs, a turn is open on the writer (an Agent reports
+    /// idle before its turn has settled), or the reminder is still queued.
+    Spine(Weak<crate::sqlite_sessions::BufferedSessionEvents>),
+}
+
 struct Held {
-    agent: Weak<LiveAgent>,
+    holder: Holder,
     session: WireText,
     message: WireText,
 }
@@ -68,18 +78,40 @@ impl Executions {
         targets: &ScheduleTargets,
     ) -> Result<bool, RunError> {
         if let Some(held) = self.0.get(id) {
-            let current = targets
-                .agents
-                .as_ref()
-                .and_then(|agents| agents.schedule_agent(&held.session));
-            if let (Some(agent), Some(current)) = (held.agent.upgrade(), current) {
-                if Arc::ptr_eq(&agent, &current)
-                    && (!agent.is_idle()
-                        || agent
-                            .has_reminder(&held.message)
-                            .map_err(RunError::Storage)?)
-                {
-                    return Ok(true);
+            match &held.holder {
+                Holder::Live(agent) => {
+                    let current = targets
+                        .agents
+                        .as_ref()
+                        .and_then(|agents| agents.schedule_agent(&held.session));
+                    if let (Some(agent), Some(current)) = (agent.upgrade(), current) {
+                        if Arc::ptr_eq(&agent, &current)
+                            && (!agent.is_idle()
+                                || agent
+                                    .has_reminder(&held.message)
+                                    .map_err(RunError::Storage)?)
+                        {
+                            return Ok(true);
+                        }
+                    }
+                }
+                Holder::Spine(writer) => {
+                    let current = targets
+                        .writers
+                        .as_ref()
+                        .and_then(|writers| writers.bound(&held.session));
+                    if let (Some(writer), Some(current)) = (writer.upgrade(), current) {
+                        if Arc::ptr_eq(&writer, &current)
+                            && (targets.running.as_ref().is_some_and(|running| running(&held.session))
+                                || writer.has_open_turn().map_err(RunError::Storage)?
+                                || super::destination::has_message(
+                                    &writer.inbox().map_err(RunError::Storage)?,
+                                    &held.message,
+                                ))
+                        {
+                            return Ok(true);
+                        }
+                    }
                 }
             }
         }
@@ -92,12 +124,12 @@ impl Executions {
         id: WireText,
         session: WireText,
         message: WireText,
-        agent: &Arc<LiveAgent>,
+        holder: Holder,
     ) {
         self.0.insert(
             id,
             Held {
-                agent: Arc::downgrade(agent),
+                holder,
                 session,
                 message,
             },
@@ -170,19 +202,19 @@ impl ScheduleActivity {
         let Some(previous) = receipt.target_session_id else {
             return Ok(false);
         };
-        let (waiting, agent) = outstanding(
+        let (waiting, holder) = outstanding(
             targets.clone(),
             previous.clone(),
             receipt.message_id.clone(),
         )
         .await?;
         if waiting {
-            if let Some(agent) = agent {
+            if let Some(holder) = holder {
                 self.deliveries.lock().await.hold(
                     timing.id.clone(),
                     previous,
                     receipt.message_id,
-                    &agent,
+                    holder,
                 );
             }
         }
@@ -239,12 +271,12 @@ impl ScheduleActivity {
         let text = render_reminder(&timing.id, &reminder_prompt(&candidate)?, occurrence)?;
         let queued = target.queue(&text)?;
         if timing.destination != Destination::New {
-            if let Some(agent) = target.agent() {
+            if let Some(holder) = target.holder() {
                 self.deliveries.lock().await.hold(
                     timing.id.clone(),
                     target.session.clone(),
                     queued.message_id().clone(),
-                    agent,
+                    holder,
                 );
             }
         }
@@ -270,6 +302,62 @@ mod tests {
         sqlite_sessions::{LiveSqliteSessions, SqliteSessions},
     };
     use serde_json::json;
+
+    /// A delivery written through a spine Session's writer stays busy while
+    /// the reminder is in the inbox or the Agent runs (`with_running`).
+    #[tokio::test]
+    async fn a_spine_delivery_is_busy_while_queued_or_running() {
+        let root = tempfile::tempdir().unwrap();
+        let store: Arc<dyn SessionReader> = Arc::new(
+            SqliteSessions::new(
+                SessionStore { root: root.path().into(), encoding: Encoding::Zstd, cache: None },
+                &json!({"coldAfterDays":0}),
+            )
+            .unwrap(),
+        );
+        let header = Header {
+            version: SQLITE_SESSION_FORMAT_VERSION,
+            stored_version: SQLITE_SESSION_FORMAT_VERSION,
+            id: WireText::from("spine-busy"),
+            created_at: 1,
+            cwd: None,
+            parent: None,
+            seeded: false,
+            origin: None,
+            delegation_depth: 0,
+            agent_preset: None,
+        };
+        let writing = Arc::new(LiveSqliteSessions::new(store.clone()));
+        let binding = writing.create(&header, None).unwrap().unwrap();
+        let queued = crate::live_agents::QueuedReminder::enqueue(binding.clone(), &WireText::from("ping")).unwrap();
+        let running = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = running.clone();
+        let targets = ScheduleTargets::new(None, Ok(store), None, true)
+            .with_session_writers(Some(writing.clone()))
+            .with_running(Some(Arc::new(move |_: &WireText| flag.load(std::sync::atomic::Ordering::SeqCst))));
+        let task = WireText::from("task");
+        let mut executions = Executions::default();
+        let hold = |executions: &mut Executions| {
+            executions.hold(task.clone(), header.id.clone(), queued.message_id().clone(), Holder::Spine(Arc::downgrade(&binding)))
+        };
+        hold(&mut executions);
+        assert!(executions.busy(&task, &targets).unwrap(), "the reminder is still queued");
+        binding.claim_inbox(InboxTarget::NextTurn).unwrap();
+        running.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(executions.busy(&task, &targets).unwrap(), "its turn runs");
+        running.store(false, std::sync::atomic::Ordering::SeqCst);
+        let turn = binding.open_turn().unwrap();
+        assert!(executions.busy(&task, &targets).unwrap(), "idle, but its turn has not ended");
+        binding
+            .close_turn(turn, crate::sqlite_sessions::SessionEventInput::from_payload("turn/end".into(), &json!({"turn": turn, "reason": {"kind": "completed"}})).unwrap())
+            .unwrap();
+        assert!(!executions.busy(&task, &targets).unwrap());
+        assert!(!executions.busy(&task, &targets).unwrap(), "released");
+        hold(&mut executions);
+        running.store(true, std::sync::atomic::Ordering::SeqCst);
+        let unwatched = ScheduleTargets::new(None, Err("no store".into()), None, true);
+        assert!(!executions.busy(&task, &unwatched).unwrap(), "another writer set does not hold it");
+    }
 
     #[test]
     #[cfg_attr(not(windows), ignore = "Schedule delivery is verified on Windows")]

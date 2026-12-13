@@ -14,16 +14,13 @@
 //! The live Session of a request is looked up by id in the `agents` service
 //! (the port's `ctx.sessions.get`).
 //!
-//! Known difference: the original's request checkpoint rejection is thrown
-//! out of the stream (a middleware failure stays thrown); the port's
-//! `ChunkStream` has no error channel, so the rejection ends the stream with
-//! one terminal `finish` chunk of kind `error` (code `UNKNOWN`, the code
-//! `normalizeLlmFailure` gives a plain error) and the adapter still is not
+//! A request checkpoint rejection is thrown out of the stream
+//! (`thrown_chunk`, the `llm/stream` error channel); the adapter is not
 //! dispatched.
 use crate::plugin_host::events::Next;
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::agents::{AgentPreStep, PreStep, PreStepNext};
-use crate::plugin_host::registries::llm::{failure_chunk, BoxStream, ChunkStream, GenerateOptions, LlmStream, StreamNext};
+use crate::plugin_host::registries::llm::{thrown_chunk, BoxStream, ChunkStream, GenerateOptions, LlmStream, StreamNext};
 use crate::plugin_host::registries::tools::{
     ToolErrorInfo, ToolExecution, ToolOutcome, ToolsExecute, TOOL_ABORTED_BEFORE_DISPATCH,
 };
@@ -72,7 +69,7 @@ impl ChunkStream for AfterCheckpoint {
                 };
                 match flush.await {
                     Ok(_) => self.phase = Phase::Streaming(next()),
-                    Err(error) => return Some(failure_chunk(&error, "UNKNOWN", false)),
+                    Err(error) => return Some(thrown_chunk(&error)),
                 }
             }
             match &mut self.phase {
@@ -349,8 +346,7 @@ mod tests {
         assert_eq!(h.order(), ["adapter"]);
     }
 
-    /// Known difference: the rejection ends the stream with an error finish
-    /// chunk instead of throwing; the adapter is not dispatched either way.
+    /// The rejection is thrown out of the stream; the adapter is not dispatched.
     #[tokio::test]
     async fn does_not_dispatch_the_adapter_when_the_checkpoint_rejects() {
         let h = setup();
@@ -358,7 +354,7 @@ mod tests {
         let chunks = drain(h.stream("request-failure")).await;
         assert_eq!(
             chunks,
-            [json!({"type": "finish", "reason": {"kind": "error", "failure": {"message": "disk unavailable", "code": "UNKNOWN"}}})]
+            [crate::plugin_host::registries::llm::thrown_chunk("disk unavailable")]
         );
         assert!(h.order().is_empty());
     }

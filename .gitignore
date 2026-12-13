@@ -52,3 +52,6 @@ core-*/dsh-*
 # dsh binaries copied next to worker crates
 /*/dsh
 /*/dsh-*
+!/*/dsh-*.json
+!/*/dsh-*.stderr
+!/*/dsh-*.md

@@ -1,0 +1,504 @@
+--- a/runtime/src/plugin_host/registries/llm.rs
++++ b/runtime/src/plugin_host/registries/llm.rs
+@@ -157,6 +157,24 @@
+         let item = self.0.pop_front();
+         Box::pin(async move { item })
+     }
++}
++
++/// The `type` of the chunk that throws out of an `llm/stream` waterfall.
++const THROWN: &str = "llm/stream-thrown";
++
++/// The error channel of `llm/stream` middleware: a stream that ends with
++/// this chunk throws `message` out of the stream (the original's rejected
++/// iteration), instead of finishing the attempt with a provider failure.
++/// The agent loop settles the started attempt and fails the turn with it,
++/// without `agent/request-error`. Wrapping middleware passes it on as any
++/// other chunk.
++pub fn thrown_chunk(message: &str) -> Value {
++    json!({"type": THROWN, "message": message})
++}
++
++/// The message of a [`thrown_chunk`].
++pub fn thrown_error(chunk: &Value) -> Option<String> {
++    (chunk["type"] == THROWN).then(|| chunk["message"].as_str().unwrap_or_default().to_owned())
+ }
+ 
+ /// The terminal chunk for an adapter failure.
+--- a/runtime/src/plugin_host/registries/mod.rs
++++ b/runtime/src/plugin_host/registries/mod.rs
+@@ -59,6 +59,12 @@
+     fn cancel_cause(&self) -> Option<crate::agent_inbox_driver::CancelCause> {
+         None
+     }
++    /// `agent.session.requestContext()` (ask A5): the latest bound request
++    /// route (`request/context`: provider, model, contextWindow?,
++    /// systemPromptUpdate?), `None` before the first request.
++    fn request_context(&self) -> Option<Value> {
++        None
++    }
+     /// `agent.followup(message)`: queue for the next turn and wake.
+     fn followup(&self, message: Value) -> Result<(), String> {
+         let _ = message;
+--- a/runtime/src/plugins/agent_loop.rs
++++ b/runtime/src/plugins/agent_loop.rs
+@@ -149,6 +149,9 @@
+     /// Registered and visible through `agents.get/list` (after setup).
+     listed: std::sync::atomic::AtomicBool,
+     request: Mutex<crate::step_request::RequestState>,
++    /// This instance logged its own `request/header` (`requestHeaderLogged`):
++    /// later steps seed their controls from it, not from the options.
++    header_logged: std::sync::atomic::AtomicBool,
+     projection: Mutex<crate::runtime_context::Projection>,
+     /// The current activity (`phase`): wake, cancel and disposal change it
+     /// under this lock.
+@@ -995,6 +998,23 @@
+         }
+         let data = serde_json::to_value(selection).map_err(|error| error.to_string())?;
+         self.append("model/selection", data, None, false).map(drop)
++    }
++
++    /// `prepareRequest`'s seed: the options' maxTokens until this instance
++    /// logged a header, then the persisted header's, unless the model filled
++    /// it (`requestProposal`).
++    fn proposed_max_tokens(&self) -> Result<Option<u64>, String> {
++        if !self.header_logged.load(std::sync::atomic::Ordering::SeqCst) {
++            return Ok(self.options.lock().unwrap().max_tokens);
++        }
++        let Some(raw) = self.session.request_header()? else {
++            return Ok(self.options.lock().unwrap().max_tokens);
++        };
++        let header: Value = serde_json::from_str(raw.get()).map_err(|error| error.to_string())?;
++        if header["adapterDefaults"]["maxTokens"] == true {
++            return Ok(None);
++        }
++        Ok(header["config"]["maxTokens"].as_u64())
+     }
+ 
+     fn assemble_context(&self) -> AssembleContext {
+@@ -1148,16 +1168,50 @@
+                     defer_loading: tool.defer_loading,
+                 })
+                 .collect();
+-            let config: T_LlmCallConfig =
+-                serde_json::from_value(json!({"provider": provider, "model": model}))
+-                    .map_err(settlement)?;
++            // `prepareRequest`: the selection's effort and the options'
++            // maxTokens, resolved against the model (`prepareCall`), which
++            // fills the adapter defaults and marks them (`adapterDefaults`).
++            let proposed = crate::plugin_host::registries::llm::CallConfig {
++                provider: provider.clone(),
++                model: model.clone(),
++                reasoning_effort: self
++                    .current_selection()
++                    .filter(|selection| selection.provider == provider && selection.model == model)
++                    .and_then(|selection| selection.reasoning_effort),
++                max_tokens: self.proposed_max_tokens().map_err(settlement)?,
++            };
++            let (call, adapter_defaults) = match llm.resolve_call_config(&proposed, &self.caller.subscribe()) {
++                Ok(resolved) => {
++                    let mut marked = Map::new();
++                    if proposed.reasoning_effort.is_none() && resolved.reasoning_effort.is_some() {
++                        marked.insert("reasoningEffort".into(), true.into());
++                    }
++                    if proposed.max_tokens.is_none() && resolved.max_tokens.is_some() {
++                        marked.insert("maxTokens".into(), true.into());
++                    }
++                    (resolved, Value::Object(marked))
++                }
++                // Middleware may serve an unregistered route.
++                Err(failure) if failure.code == "NO_ADAPTER" => (
++                    proposed,
++                    if info.defaults.is_object() { info.defaults.clone() } else { json!({}) },
++                ),
++                Err(failure) if failure.code == "ABORTED" => return Err(canceled()),
++                Err(failure) => return Err(settlement(failure)),
++            };
++            let mut call_json = Map::new();
++            call_json.insert("provider".into(), provider.clone().into());
++            call_json.insert("model".into(), model.clone().into());
++            if let Some(effort) = &call.reasoning_effort {
++                call_json.insert("reasoningEffort".into(), effort.clone().into());
++            }
++            if let Some(max_tokens) = call.max_tokens {
++                call_json.insert("maxTokens".into(), max_tokens.into());
++            }
++            let config: T_LlmCallConfig =
++                serde_json::from_value(Value::Object(call_json.clone())).map_err(settlement)?;
+             let defaults: T_LlmCallConfigAdapterDefaults =
+-                serde_json::from_value(if info.defaults.is_object() {
+-                    info.defaults.clone()
+-                } else {
+-                    json!({})
+-                })
+-                .map_err(settlement)?;
++                serde_json::from_value(adapter_defaults).map_err(settlement)?;
+             let resolved = crate::step_request::ResolvedStepRequest {
+                 config: &config,
+                 defaults: &defaults,
+@@ -1186,6 +1240,7 @@
+                     )
+                     .map_err(settlement)?;
+                 *self.request.lock().unwrap() = state;
++                self.header_logged.store(true, std::sync::atomic::Ordering::SeqCst);
+                 history
+             };
+             self.pump();
+@@ -1200,13 +1255,14 @@
+             let options = GenerateOptions {
+                 provider: provider.clone(),
+                 model: model.clone(),
+-                body: json!({
+-                    "provider": provider,
+-                    "model": model,
+-                    "messages": messages,
+-                    "tools": tools,
+-                    "sessionId": self.id,
+-                }),
++                body: {
++                    // `{...header.config, messages, tools, sessionId}`.
++                    let mut body = call_json;
++                    body.insert("messages".into(), messages.into());
++                    body.insert("tools".into(), tools.into());
++                    body.insert("sessionId".into(), self.id.clone().into());
++                    Value::Object(body)
++                },
+                 session_id: self.id.clone(),
+                 signal: self.caller.subscribe(),
+             };
+@@ -1230,7 +1286,11 @@
+                 self.pump();
+                 let Some(chunk) = next else { break };
+                 let time = super::now_ms();
+-                let pushed = attempt.push(time, &chunk);
++                let pushed = match crate::plugin_host::registries::llm::thrown_error(&chunk) {
++                    // Thrown out of the stream: no finish, no request-error.
++                    Some(error) => Err(error),
++                    None => attempt.push(time, &chunk),
++                };
+                 if pushed.is_ok() {
+                     self.chunk_frame(&mut live, time, &chunk);
+                 }
+@@ -1767,6 +1827,10 @@
+     }
+     fn cancel_cause(&self) -> Option<CancelCause> {
+         Agent::cancel_cause(self)
++    }
++    fn request_context(&self) -> Option<Value> {
++        let raw = self.session.request_context().ok().flatten()?;
++        serde_json::from_str(raw.get()).ok()
+     }
+ }
+ 
+@@ -2086,6 +2150,7 @@
+             options: Mutex::new(options),
+             listed: Default::default(),
+             request: Mutex::new(request),
++            header_logged: std::sync::atomic::AtomicBool::new(false),
+             projection: Mutex::default(),
+             running: Mutex::new(Activity::default()),
+             idle: watch::channel(true).0,
+@@ -2818,8 +2883,147 @@
+         fn reminder(text: &str) -> Value {
+             let message = InboxMessage::schedule_reminder(&WireText::from(text)).unwrap();
+             serde_json::from_str(message.json().get()).unwrap()
++        }
++
++        /// The `llm/stream` error channel: a middleware's thrown chunk
++        /// settles the started attempt and fails the turn with its message,
++        /// without a provider finish.
++        #[tokio::test]
++        async fn a_thrown_stream_fails_the_turn_after_settling_the_attempt() {
++            use crate::plugin_host::registries::llm::{thrown_chunk, Chunks, LlmStream, StreamNext};
++            let host = host();
++            host.ctx
++                .on::<LlmStream>(Arc::new(|_options: Arc<GenerateOptions>, _next: StreamNext| {
++                    Box::new(Chunks(vec![thrown_chunk("disk unavailable")].into()))
++                        as crate::plugin_host::registries::llm::BoxStream
++                }))
++                .unwrap();
++            let errors = Arc::new(Mutex::new(Vec::<String>::new()));
++            let seen = errors.clone();
++            host.ctx
++                .on::<AgentError>(Arc::new(move |_: &AgentRef, _: u64, _: u64, error: &str| {
++                    seen.lock().unwrap().push(error.to_owned());
++                }))
++                .unwrap();
++            let cwd = host._dir.path().to_string_lossy().into_owned();
++            let agent = host.agents().create("x1", &cwd, "unregistered", "m").await.unwrap();
++            agent.followup(reminder("go")).unwrap();
++            agent.when_idle().await;
++            let errors = errors.lock().unwrap().clone();
++            assert_eq!(errors.len(), 1, "{errors:?}");
++            assert!(errors[0].contains("disk unavailable"), "{errors:?}");
++            let types: Vec<String> = agent
++                .session()
++                .logical_events()
++                .unwrap()
++                .iter()
++                .map(|text| serde_json::from_str::<Value>(text).unwrap()["type"].as_str().unwrap().to_owned())
++                .collect();
++            assert!(types.iter().any(|kind| kind == "assistant/attempt"), "{types:?}");
++            assert!(!types.iter().any(|kind| kind == "assistant/message"), "{types:?}");
+         }
+ 
++        /// Ask A6: the step resolves its call config (`prepareCall`): the
++        /// selected effort, else the model's default effort and maxTokens,
++        /// reach `GenerateOptions.body` and the request header marks the
++        /// adapter-filled ones; an unsupported effort fails the step unsent.
++        #[tokio::test]
++        async fn resolved_call_config_reaches_the_request_body() {
++            use crate::plugin_host::registries::agents::{AgentMeta, AgentOptions, CreateAgentOptions, ModelSelection};
++            use crate::plugin_host::registries::llm::{ModelInfo, ReasoningInfo};
++            struct Capture(Arc<Mutex<Vec<Value>>>);
++            impl crate::plugin_host::registries::llm::Adapter for Capture {
++                fn model_info(&self, _: &str, _: &str) -> Result<ModelInfo, String> {
++                    Ok(ModelInfo {
++                        default_max_tokens: Some(512),
++                        reasoning: Some(ReasoningInfo {
++                            efforts: vec!["low".into(), "high".into()],
++                            default_effort: Some("low".into()),
++                        }),
++                        ..ModelInfo::default()
++                    })
++                }
++                fn stream(&self, options: GenerateOptions) -> crate::plugin_host::registries::llm::BoxStream {
++                    self.0.lock().unwrap().push(options.body.clone());
++                    Box::new(crate::plugin_host::registries::llm::Chunks(
++                        vec![json!({"type": "finish", "reason": {"kind": "stop"}})].into(),
++                    ))
++                }
++            }
++            let host = host();
++            let bodies = Arc::new(Mutex::new(Vec::new()));
++            let llm = host.ctx.get::<Llm>("llm").unwrap();
++            let _adapter = llm
++                .register_adapter(&host.ctx, vec!["cap".into()], Arc::new(Capture(bodies.clone())))
++                .unwrap();
++            let cwd = host._dir.path().to_string_lossy().into_owned();
++            let agent = host.agents().create("c1", &cwd, "cap", "m").await.unwrap();
++            let controls = |body: &Value| (body["reasoningEffort"].clone(), body["maxTokens"].clone());
++            let headers = || -> Vec<Value> {
++                agent
++                    .session()
++                    .logical_events()
++                    .unwrap()
++                    .iter()
++                    .map(|text| serde_json::from_str::<Value>(text).unwrap())
++                    .filter(|event| event["type"] == "request/header")
++                    .map(|event| event["data"]["header"].clone())
++                    .collect()
++            };
++            agent.followup(reminder("one")).unwrap();
++            agent.when_idle().await;
++            assert_eq!(controls(&bodies.lock().unwrap()[0]), (json!("low"), json!(512)));
++            let header = headers().last().cloned().unwrap();
++            assert_eq!(header["adapterDefaults"], json!({"reasoningEffort": true, "maxTokens": true}));
++            assert_eq!(header["config"]["reasoningEffort"], "low");
++            // Ask A5: the latest bound request route.
++            assert_eq!(
++                AgentHandle::request_context(&*agent).map(|context| context["provider"].clone()),
++                Some(json!("cap"))
++            );
++            let select = |effort: &str| ModelSelection {
++                provider: "cap".into(),
++                model: "m".into(),
++                reasoning_effort: Some(effort.into()),
++            };
++            agent.select_model(&select("high")).unwrap();
++            agent.followup(reminder("two")).unwrap();
++            agent.when_idle().await;
++            assert_eq!(controls(&bodies.lock().unwrap()[1]), (json!("high"), json!(512)));
++            assert_eq!(headers().last().unwrap()["adapterDefaults"], json!({"maxTokens": true}));
++            agent.select_model(&select("max")).unwrap();
++            agent.followup(reminder("three")).unwrap();
++            agent.when_idle().await;
++            assert_eq!(bodies.lock().unwrap().len(), 2, "an unsupported effort is not sent");
++            // An explicit maxTokens seeds the first request, then persists
++            // through the logged header (not re-filled by the model).
++            let explicit = host
++                .agents()
++                .create_with(
++                    &host.ctx,
++                    CreateAgentOptions {
++                        session_id: "c2".into(),
++                        meta: AgentMeta { cwd: Some(cwd.clone()), ..AgentMeta::default() },
++                        agent_options: AgentOptions {
++                            provider: Some("cap".into()),
++                            model: Some("m".into()),
++                            max_tokens: Some(64),
++                            ..AgentOptions::default()
++                        },
++                        ..CreateAgentOptions::default()
++                    },
++                )
++                .await
++                .unwrap();
++            for text in ["four", "five"] {
++                explicit.followup(reminder(text)).unwrap();
++                explicit.when_idle().await;
++            }
++            let bodies = bodies.lock().unwrap();
++            assert_eq!(bodies.len(), 4);
++            assert_eq!((controls(&bodies[2]), controls(&bodies[3])), ((json!("low"), json!(64)), (json!("low"), json!(64))));
++        }
++
+         /// Ask 10: a disposed section's retirement reaches the Session that
+         /// admitted it, once, through the agent loop's admission.
+         #[tokio::test]
+--- a/runtime/src/plugins/leaves2/checkpoint_policy.rs
++++ b/runtime/src/plugins/leaves2/checkpoint_policy.rs
+@@ -14,16 +14,13 @@
+ //! The live Session of a request is looked up by id in the `agents` service
+ //! (the port's `ctx.sessions.get`).
+ //!
+-//! Known difference: the original's request checkpoint rejection is thrown
+-//! out of the stream (a middleware failure stays thrown); the port's
+-//! `ChunkStream` has no error channel, so the rejection ends the stream with
+-//! one terminal `finish` chunk of kind `error` (code `UNKNOWN`, the code
+-//! `normalizeLlmFailure` gives a plain error) and the adapter still is not
++//! A request checkpoint rejection is thrown out of the stream
++//! (`thrown_chunk`, the `llm/stream` error channel); the adapter is not
+ //! dispatched.
+ use crate::plugin_host::events::Next;
+ use crate::plugin_host::fiber::{Inject, Plugin};
+ use crate::plugin_host::registries::agents::{AgentPreStep, PreStep, PreStepNext};
+-use crate::plugin_host::registries::llm::{failure_chunk, BoxStream, ChunkStream, GenerateOptions, LlmStream, StreamNext};
++use crate::plugin_host::registries::llm::{thrown_chunk, BoxStream, ChunkStream, GenerateOptions, LlmStream, StreamNext};
+ use crate::plugin_host::registries::tools::{
+     ToolErrorInfo, ToolExecution, ToolOutcome, ToolsExecute, TOOL_ABORTED_BEFORE_DISPATCH,
+ };
+@@ -72,7 +69,7 @@
+                 };
+                 match flush.await {
+                     Ok(_) => self.phase = Phase::Streaming(next()),
+-                    Err(error) => return Some(failure_chunk(&error, "UNKNOWN", false)),
++                    Err(error) => return Some(thrown_chunk(&error)),
+                 }
+             }
+             match &mut self.phase {
+@@ -349,8 +346,7 @@
+         assert_eq!(h.order(), ["adapter"]);
+     }
+ 
+-    /// Known difference: the rejection ends the stream with an error finish
+-    /// chunk instead of throwing; the adapter is not dispatched either way.
++    /// The rejection is thrown out of the stream; the adapter is not dispatched.
+     #[tokio::test]
+     async fn does_not_dispatch_the_adapter_when_the_checkpoint_rejects() {
+         let h = setup();
+@@ -358,7 +354,7 @@
+         let chunks = drain(h.stream("request-failure")).await;
+         assert_eq!(
+             chunks,
+-            [json!({"type": "finish", "reason": {"kind": "error", "failure": {"message": "disk unavailable", "code": "UNKNOWN"}}})]
++            [crate::plugin_host::registries::llm::thrown_chunk("disk unavailable")]
+         );
+         assert!(h.order().is_empty());
+     }
+--- a/runtime/src/plugins/llm_deepseek/account.rs
++++ b/runtime/src/plugins/llm_deepseek/account.rs
+@@ -87,12 +87,11 @@
+     Ok(AccountOptions { protocol, catalog, overrides })
+ }
+ 
+-/// Whether a running agent's latest request used the account route. The port reads the
+-/// agent's current model selection (`agent.model.current()`), not the latest bound request
+-/// context, which the agent handle does not expose (spine ask).
++/// Whether a running agent's latest request used the account route
++/// (`agent.session.requestContext()?.provider`).
+ fn is_running_account_task(agent: &AgentRef, provider: &str) -> bool {
+     agent.status() == AgentStatusKind::Running
+-        && agent.model_current().is_some_and(|selection| selection.provider == provider)
++        && agent.request_context().is_some_and(|context| context["provider"] == provider)
+ }
+ 
+ /// The agents of the optional `agents` registry (`ctx.get('agents')?.list()`).
+--- a/runtime/src/plugins/llm_deepseek/account_tests.rs
++++ b/runtime/src/plugins/llm_deepseek/account_tests.rs
+@@ -51,7 +51,11 @@
+         AgentStatusKind::Running
+     }
+     fn model_current(&self) -> Option<ModelSelection> {
+-        Some(ModelSelection { provider: self.provider.into(), model: "deepseek-flash".into(), reasoning_effort: None })
++        // The selection moved on after the request; the bound request context decides.
++        Some(ModelSelection { provider: "another-route".into(), model: "deepseek-flash".into(), reasoning_effort: None })
++    }
++    fn request_context(&self) -> Option<Value> {
++        Some(serde_json::json!({"provider": self.provider, "model": "deepseek-flash"}))
+     }
+     fn cancel(&self, cause: CancelCause, keep_inbox: bool) -> Result<(), String> {
+         let reason = match cause {
+--- a/runtime/src/sdk_cli/js_host.rs
++++ b/runtime/src/sdk_cli/js_host.rs
+@@ -780,11 +780,10 @@
+                 Ok(chunk) => Some(chunk),
+                 Err(error) => {
+                     self.finish();
+-                    Some(failure_chunk(
+-                        &format!("llm/stream listener failed: {error}"),
+-                        "UNKNOWN",
+-                        false,
+-                    ))
++                    // A throwing listener throws out of the stream.
++                    Some(crate::plugin_host::registries::llm::thrown_chunk(&format!(
++                        "llm/stream listener failed: {error}"
++                    )))
+                 }
+             }
+         })
+--- a/runtime/src/sdk_cli/js_host_tests.rs
++++ b/runtime/src/sdk_cli/js_host_tests.rs
+@@ -372,11 +372,7 @@
+     let chunks = drain(llm.stream(&h.ctx, broken)).await;
+     assert_eq!(
+         chunks,
+-        [failure_chunk(
+-            "llm/stream listener failed: listener broke",
+-            "UNKNOWN",
+-            false
+-        )]
++        [crate::plugin_host::registries::llm::thrown_chunk("llm/stream listener failed: listener broke")]
+     );
+     // A consumer that stops early closes the Node side.
+     let mut stream = llm.stream(&h.ctx, options("s1"));
+--- a/runtime/src/session_history.rs
++++ b/runtime/src/session_history.rs
+@@ -525,6 +525,16 @@
+     }
+ 
+     /// The names of the system-prompt sections the log has admitted.
++    /// The latest `request/header` header.
++    pub(crate) fn request_header(&self) -> Option<&RawValue> {
++        self.snapshot.request_header.as_deref()
++    }
++
++    /// The latest `request/context` data.
++    pub(crate) fn request_context(&self) -> Option<&RawValue> {
++        self.snapshot.request_context.as_deref()
++    }
++
+     pub(crate) fn admitted_system_sections(&self) -> std::collections::HashSet<String> {
+         self.snapshot.system_prompt.section_names()
+     }
+--- a/runtime/src/sqlite_sessions/buffer.rs
++++ b/runtime/src/sqlite_sessions/buffer.rs
+@@ -379,6 +379,18 @@
+         }
+         self.accept(log, events.iter().map(|event| event.get().to_owned()).collect())?;
+         Ok(events)
++    }
++
++    /// The latest `request/header` header of the log.
++    pub(crate) fn request_header(&self) -> Result<Option<Box<RawValue>>, String> {
++        let log = self.live_log.lock().unwrap();
++        Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.request_header().map(ToOwned::to_owned))
++    }
++
++    /// The latest `request/context` data of the log.
++    pub(crate) fn request_context(&self) -> Result<Option<Box<RawValue>>, String> {
++        let log = self.live_log.lock().unwrap();
++        Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.request_context().map(ToOwned::to_owned))
+     }
+ 
+     /// Whether a turn is open on the log (started, not yet ended).

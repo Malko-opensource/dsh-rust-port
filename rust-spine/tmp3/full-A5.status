@@ -1,0 +1,33 @@
+test result: FAILED. 2351 passed; 11 failed; 78 ignored; 0 measured; 1 filtered out; finished in 93.59s
+diff vs base (failures/new/removed):
+> test desktop_sessions::tests::queued_prompts_are_edited_steered_and_removed_on_the_spine ... ok
+> test plugin_host::registries::commands::input_tests::descriptors_advertise_input_hints_in_the_original_key_order ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::a_later_agent_of_the_same_session_receives_the_retirement ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::admits_blank_text_updates_and_retires_once_when_disposed ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::allows_a_text_update_without_a_replacement_notice ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::coalesces_retirement_and_reentry_before_admission ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::does_not_retire_rejected_candidates_or_sources_never_captured ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::exits_complete_text_into_no_active_sections ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::forgets_a_name_once_its_retirement_is_committed_or_it_was_never_admitted ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::includes_a_producer_retirement_notice_when_leaving_a_complete_override ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::introduces_sections_in_order_and_sends_only_changed_rendered_text ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::keeps_a_captured_name_active_while_any_owner_lives ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::keeps_an_accepted_assembly_stable_when_its_registration_is_disposed_before_admission ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::preserves_history_through_complete_prompt_entry_changes_empty_text_and_exit ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::records_retirements_with_the_original_section_state ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::rejects_blank_retirements_and_non_finite_orders ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::restores_one_complete_section_and_rejects_two ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::restores_unchanged_ordinary_text_after_a_complete_override_with_the_same_name ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::retires_through_producer_disposal_without_calling_its_text_callback_again ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::shares_one_source_definition_across_sessions_without_sharing_retirement_progress ... ok
+> test plugin_host::registries::system_prompt::lifecycle_tests::uses_the_final_disposed_definition_when_all_owners_leave_between_assemblies ... ok
+> test plugins::agent_loop::tests::lifecycle::a_thrown_stream_fails_the_turn_after_settling_the_attempt ... ok
+> test plugins::agent_loop::tests::lifecycle::disposed_prompt_sections_retire_in_the_session_log ... ok
+> test plugins::agent_loop::tests::lifecycle::resolved_call_config_reaches_the_request_body ... ok
+< test result: FAILED. 2326 passed; 11 failed; 78 ignored; 0 measured; 1 filtered out; finished in 88.51s
+> test result: FAILED. 2351 passed; 11 failed; 78 ignored; 0 measured; 1 filtered out; finished in 93.59s
+> test schedule_activity::delivery::tests::a_spine_delivery_is_busy_while_queued_or_running ... ok
+runtime check EXIT 0
+desktop check EXIT 0
+build EXIT 0
+copied

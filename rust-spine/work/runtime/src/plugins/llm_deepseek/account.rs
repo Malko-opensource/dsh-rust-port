@@ -87,12 +87,11 @@ pub fn resolve_options(config: &Value, base_url_env: Option<&str>) -> Result<Acc
     Ok(AccountOptions { protocol, catalog, overrides })
 }
 
-/// Whether a running agent's latest request used the account route. The port reads the
-/// agent's current model selection (`agent.model.current()`), not the latest bound request
-/// context, which the agent handle does not expose (spine ask).
+/// Whether a running agent's latest request used the account route
+/// (`agent.session.requestContext()?.provider`).
 fn is_running_account_task(agent: &AgentRef, provider: &str) -> bool {
     agent.status() == AgentStatusKind::Running
-        && agent.model_current().is_some_and(|selection| selection.provider == provider)
+        && agent.request_context().is_some_and(|context| context["provider"] == provider)
 }
 
 /// The agents of the optional `agents` registry (`ctx.get('agents')?.list()`).

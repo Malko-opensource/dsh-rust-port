@@ -1,0 +1,6 @@
+**No BLOCKER** found in the refreshed A5 patch. The later-step `maxTokens` proposal now follows the persisted header and drops model-filled defaults before resolving again. The resolved controls reach both the header and request body, and the agent loop settles a started attempt when it receives a thrown chunk.
+
+- **SHOULD-FIX** — [account.rs:95](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-A5/runtime/src/plugins/llm_deepseek/account.rs:95): the account task still checks `model_current()` instead of the new `request_context()`. A selection changed after the last request can therefore identify the wrong provider. The A5 API is present, but this consumer has not adopted it.
+- **SHOULD-FIX** — [llm.rs:171](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-A5/runtime/src/plugin_host/registries/llm.rs:171): the thrown error remains an ordinary `Value` chunk. Middleware can swallow or transform it, and it crosses the JavaScript bridge as data. This is the documented known difference; the updated JavaScript listener path does produce a thrown chunk.
+- **NIT** — [agent_loop.rs:1272](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-A5/runtime/src/plugins/agent_loop.rs:1272): the body still omits the original request’s `toolHistory`. This predates A5 and is already recorded as a known difference.
+EXIT 0

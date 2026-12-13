@@ -1,0 +1,730 @@
+--- a/runtime/src/desktop_sessions.rs
++++ b/runtime/src/desktop_sessions.rs
+@@ -21,10 +21,13 @@
+ //!   checks of the desktop's API-key route (`DeepSeekApiKeyProvider`: the
+ //!   default selection, catalog validation and default persistence, the
+ //!   port of `agentDefaultModel`) and the error codes.
+-//! - Not here (still `LiveAgents`, listed in the stage report): queue edit/
+-//!   remove/steer (no inbox edit API on the spine Agent), schedule reminders
+-//!   (no `SpineAgent::flush`), local job owners, the quit roster and the
+-//!   history output lease.
++//! - `session/updateQueue` (commands.ts `updateQueue`): edit / remove / steer
++//!   of a queued item through `Agent::update_queue`.
++//! - Schedule reminders written through the Session writer: [`Self::wake`]
++//!   starts the Agent, and [`Self::running_view`] lets the schedule hold a
++//!   delivery while its Agent runs.
++//! - Not here (still `LiveAgents`, listed in the stage report): local job
++//!   owners, the quit roster and the history output lease.
+ use crate::{
+     attachment_store::LocalAttachments,
+     deepseek_messages::DeepSeekApiKeyProvider,
+@@ -58,6 +61,9 @@
+     admissions: Mutex<HashMap<WireText, Arc<tokio::sync::Mutex<()>>>>,
+     /// Staged upload receipts per Session.
+     uploads: Mutex<HashMap<WireText, StagedFiles>>,
++    /// The Sessions whose Agent is running, kept by `agent/status` on the
++    /// runtime thread; read from the schedule driver's thread.
++    running: Arc<Mutex<std::collections::HashSet<WireText>>>,
+ }
+ 
+ fn busy(reason: impl Into<String>) -> PromptFailure {
+@@ -72,6 +78,27 @@
+         let persistence = ctx
+             .get::<crate::plugins::session_persistence_jsonl::SessionPersistence>("sessionPersistence")
+             .ok_or("the sessionPersistence service is unavailable")?;
++        let running = Arc::new(Mutex::new(std::collections::HashSet::new()));
++        {
++            let status_running = running.clone();
++            ctx.on::<crate::plugin_host::registries::agents::AgentStatus>(Arc::new(
++                move |agent: &crate::plugin_host::registries::AgentRef, status: &str| {
++                    let id = WireText::from(agent.id().as_str());
++                    let mut running = status_running.lock().unwrap();
++                    if status == AgentStatusKind::Running.as_str() {
++                        running.insert(id);
++                    } else {
++                        running.remove(&id);
++                    }
++                },
++            ))?;
++            let disposed_running = running.clone();
++            ctx.on::<crate::plugin_host::registries::agents::AgentDisposed>(Arc::new(
++                move |agent: &crate::plugin_host::registries::AgentRef| {
++                    disposed_running.lock().unwrap().remove(&WireText::from(agent.id().as_str()));
++                },
++            ))?;
++        }
+         Ok(Arc::new(Self {
+             ctx: ctx.clone(),
+             agents,
+@@ -80,9 +107,46 @@
+             activation: tokio::sync::Mutex::default(),
+             admissions: Mutex::default(),
+             uploads: Mutex::default(),
++            running,
+         }))
+     }
+ 
++    /// Whether the Agent of a Session is running, readable off the runtime
++    /// thread (a snapshot kept by `agent/status`, not the Agent itself).
++    pub fn running_view(&self) -> Arc<dyn Fn(&WireText) -> bool + Send + Sync> {
++        let running = self.running.clone();
++        Arc::new(move |id: &WireText| running.lock().unwrap().contains(id))
++    }
++
++    /// `session/updateQueue` on a resolved Agent (commands.ts `updateQueue`
++    /// after resolution): edit, remove or steer the queued item `item`.
++    pub async fn update_queue(
++        &self,
++        agent: &Arc<Agent>,
++        item: &WireText,
++        action: crate::live_agents::QueueAction,
++    ) -> Result<(), PromptFailure> {
++        use crate::session_inbox::QueueError;
++        action.validate()?;
++        let id = agent.session().id().clone();
++        let lock = self.admission(&id);
++        let _admission = lock.lock().await;
++        let removed = agent.update_queue(item, &action).map_err(|error| match error {
++            QueueError::NotFound => {
++                PromptFailure::new("session/queue-item-not-found", "queued item is no longer pending", None)
++            }
++            QueueError::SteerUnavailable => {
++                PromptFailure::new("session/steer-unavailable", "current turn no longer accepts steering", None)
++            }
++            QueueError::Storage(message) => busy(message),
++        })?;
++        if let Some(request) = removed {
++            // `fileUploads.retirePrompt` for a removed owner prompt.
++            self.uploads.lock().unwrap().entry(id).or_default().retire_request(&request);
++        }
++        Ok(())
++    }
++
+     fn admission(&self, id: &WireText) -> Arc<tokio::sync::Mutex<()>> {
+         self.admissions.lock().unwrap().entry(id.clone()).or_default().clone()
+     }
+@@ -313,11 +377,30 @@
+             && !inbox.queue(InboxTarget::NextStep).iter().any(InboxMessage::is_user_prompt))
+     }
+ 
+-    /// Wake the live Agent of `id` (a reminder was written to its inbox
+-    /// through the shared writer); `false` when none is registered.
+-    pub fn wake(&self, id: &WireText) -> bool {
+-        let Some(agent) = self.get(id) else { return false };
+-        agent.wake();
++    /// Wake the Agent of `id` (a reminder was written to its inbox through
++    /// the shared writer). A stored Session no Agent holds is resumed first
++    /// (`resolveAgent`), so its queued reminder is consumed; `false` when no
++    /// such Session exists.
++    pub fn wake(self: &Arc<Self>, id: &WireText) -> bool {
++        if let Some(agent) = self.get(id) {
++            agent.wake();
++            return true;
++        }
++        let header = match self.store.workspace_file_session(id, false) {
++            Ok(Some((header, _))) => header,
++            Ok(None) => return false,
++            Err(error) => {
++                self.ctx.warn(format!("Schedule reminder could not read its Session: {error}"));
++                return false;
++            }
++        };
++        let this = self.clone();
++        crate::plugin_host::Invocation::spawn(async move {
++            match this.resolve(&header, None).await {
++                Ok(agent) => agent.wake(),
++                Err(error) => this.ctx.warn(format!("Schedule reminder could not resume its Session: {error}")),
++            }
++        });
+         true
+     }
+ 
+--- a/runtime/src/desktop_sessions_tests.rs
++++ b/runtime/src/desktop_sessions_tests.rs
+@@ -467,6 +467,15 @@
+         tokio::time::timeout(Duration::from_secs(30), agent.when_idle()).await.unwrap();
+         assert_eq!(requests.lock().unwrap().len(), 1, "the reminder's turn ran");
+         assert!(!sessions.wake(&WireText::from("missing")));
++        // A stored Session no Agent holds is resumed by the wake.
++        root.context().get::<crate::plugins::agent_loop::Agents>("agents").unwrap().dispose(&String::from_utf16_lossy(&id.0)).await.unwrap();
++        assert!(sessions.get(&id).is_none());
++        assert!(sessions.wake(&id));
++        let deadline = std::time::Instant::now() + Duration::from_secs(30);
++        while sessions.get(&id).is_none() {
++            assert!(std::time::Instant::now() < deadline, "the wake resumes the Session");
++            tokio::time::sleep(Duration::from_millis(5)).await;
++        }
+         root.dispose().await;
+     });
+ }
+@@ -513,6 +522,93 @@
+         assert_eq!(requests.len(), 1);
+         assert_eq!((requests[0].provider.as_str(), requests[0].model.as_str()), ("loopback-account", "listed"));
+         drop(requests);
++        root.dispose().await;
++    });
++}
++
++/// `session/updateQueue` on a spine Agent (commands.ts `updateQueue`): a
++/// queued next-turn prompt is edited in place, steered into the running
++/// turn, and a removed one is gone; a missing item and an item that cannot
++/// be steered are refused with the original codes. `running_view` follows
++/// the Agent's status.
++#[test]
++fn queued_prompts_are_edited_steered_and_removed_on_the_spine() {
++    let fixture = fixture();
++    on_host(move |mailbox| async move {
++        let root = mount(&fixture, mailbox);
++        let provider = fixture.provider();
++        let (release, hold) = tokio::sync::watch::channel(false);
++        let (requests, _model) = loopback(&root, Some(hold));
++        let sessions = DesktopSessions::new(root.context()).unwrap();
++        let running = sessions.running_view();
++        let created = sessions
++            .create(Some(&fixture.workspace), create_request(json!({"cwd": fixture.home.join("q")})), default(&provider))
++            .await
++            .unwrap_or_else(|e| panic!("{}", failed(e)));
++        let id = created.f_sessionId.value().clone();
++        let agent = sessions.get(&id).unwrap();
++        let prompt = |request: &'static str, content| OwnerPrompt {
++            request_id: Box::leak(Box::new(WireText::from(request))),
++            target: InboxTarget::NextTurn,
++            content,
++            client_time_zone: None,
++        };
++        sessions
++            .prompt(&agent, Some(&provider), &fixture.workspace, None, prompt("request-1", text("wait")))
++            .await
++            .unwrap_or_else(|e| panic!("{}", failed(e)));
++        let deadline = std::time::Instant::now() + Duration::from_secs(30);
++        while requests.lock().unwrap().is_empty() {
++            assert!(std::time::Instant::now() < deadline, "the turn starts");
++            tokio::time::sleep(Duration::from_millis(5)).await;
++        }
++        assert!(running(&id));
++        let queued = |target| -> Vec<(WireText, String)> {
++            let inbox = agent.session().inbox().unwrap();
++            inbox.queue(target).iter().map(|message| (message.id().clone(), message.json().get().to_owned())).collect()
++        };
++        sessions
++            .prompt(&agent, Some(&provider), &fixture.workspace, None, prompt("request-2", text("second")))
++            .await
++            .unwrap_or_else(|e| panic!("{}", failed(e)));
++        let [(item, _)] = queued(InboxTarget::NextTurn).try_into().unwrap();
++        let edit: crate::live_agents::QueueAction = wire(json!({"kind": "edit", "content": [{"type": "text", "text": "edited"}]}));
++        sessions.update_queue(&agent, &item, edit).await.unwrap_or_else(|e| panic!("{}", failed(e)));
++        let [(edited, json)] = queued(InboxTarget::NextTurn).try_into().unwrap();
++        assert_eq!(edited, item);
++        assert!(json.contains("edited") && !json.contains("second"), "{json}");
++        let steer: crate::live_agents::QueueAction = wire(json!({"kind": "steer"}));
++        sessions.update_queue(&agent, &item, steer).await.unwrap_or_else(|e| panic!("{}", failed(e)));
++        assert!(queued(InboxTarget::NextTurn).is_empty());
++        assert_eq!(queued(InboxTarget::NextStep).len(), 1);
++        let again: crate::live_agents::QueueAction = wire(json!({"kind": "steer"}));
++        let refused = sessions.update_queue(&agent, &item, again).await.err().unwrap();
++        assert_eq!(refused.code, "session/steer-unavailable");
++        sessions
++            .prompt(&agent, Some(&provider), &fixture.workspace, None, prompt("request-3", text("third")))
++            .await
++            .unwrap_or_else(|e| panic!("{}", failed(e)));
++        let [(third, _)] = queued(InboxTarget::NextTurn).try_into().unwrap();
++        let remove: crate::live_agents::QueueAction = wire(json!({"kind": "remove"}));
++        sessions.update_queue(&agent, &third, remove).await.unwrap_or_else(|e| panic!("{}", failed(e)));
++        assert!(queued(InboxTarget::NextTurn).is_empty());
++        let remove: crate::live_agents::QueueAction = wire(json!({"kind": "remove"}));
++        let missing = sessions.update_queue(&agent, &third, remove).await.err().unwrap();
++        assert_eq!(missing.code, "session/queue-item-not-found");
++        release.send_replace(true);
++        tokio::time::timeout(Duration::from_secs(30), agent.when_idle()).await.unwrap();
++        assert!(!running(&id));
++        agent.session().flush(None).await.unwrap();
++        let log = events(&fixture, &id);
++        let turns = log.iter().filter(|event| event["type"] == "turn/start").count();
++        let steered = log
++            .iter()
++            .any(|event| event["type"] == "user/message" && event["data"].to_string().contains("edited"));
++        assert_eq!((turns, steered), (1, true), "the steered prompt joined the running turn: {log:?}");
++        assert!(
++            !log.iter().any(|event| event["type"] == "user/message" && event["data"].to_string().contains("third")),
++            "the removed prompt never reached the model"
++        );
+         root.dispose().await;
+     });
+ }
+--- a/runtime/src/live_agents/uploaded_files.rs
++++ b/runtime/src/live_agents/uploaded_files.rs
+@@ -104,7 +104,7 @@
+         }
+     }
+ 
+-    pub(super) fn retire_request(&mut self, request: &WireText) {
++    pub(crate) fn retire_request(&mut self, request: &WireText) {
+         self.0
+             .retain(|_, entry| entry.owner.as_ref() != Some(request));
+     }
+--- a/runtime/src/plugins/agent_loop.rs
++++ b/runtime/src/plugins/agent_loop.rs
+@@ -586,6 +586,53 @@
+         self.send(message, InboxTarget::NextStep, true)
+     }
+ 
++    /// Edit, remove or steer one queued inbox item (session-controller
++    /// `updateQueue`: `inbox.replace`, `inbox.remove`, and `inbox.remove` +
++    /// `steer` as one durable change). Steering needs a next-turn item and a
++    /// running Agent; it lands where `steer` would deliver now and wakes the
++    /// loop. Returns the owner request (`rpcId`) of a removed owner prompt.
++    pub(crate) fn update_queue(
++        &self,
++        id: &WireText,
++        action: &crate::live_agents::QueueAction,
++    ) -> Result<Option<WireText>, crate::session_inbox::QueueError> {
++        use crate::live_agents::QueueAction;
++        use crate::session_inbox::{QueueChange, QueueError};
++        crate::debug_assert_host_thread!();
++        self.refuse_reentry().map_err(QueueError::Storage)?;
++        let parts;
++        let change = match action {
++            QueueAction::Edit { content } => {
++                parts = content.iter().map(Box::as_ref).collect::<Vec<_>>();
++                QueueChange::Edit(&parts)
++            }
++            QueueAction::Remove => QueueChange::Remove,
++            QueueAction::Steer => {
++                let running = AgentHandle::status(self) == AgentStatusKind::Running;
++                // As `send`: waking input cannot join an aborted activity.
++                let aborted = self.running.lock().unwrap().running && *self.caller.borrow();
++                QueueChange::Steer {
++                    running,
++                    destination: if aborted { InboxTarget::NextTurn } else { InboxTarget::NextStep },
++                }
++            }
++        };
++        let removed = self.session.update_queue(id, change)?;
++        self.pump();
++        if matches!(action, QueueAction::Steer) {
++            self.wake();
++        }
++        Ok(removed)
++    }
++
++    /// Whether a queued inbox item `id` is still pending.
++    pub fn has_queued(&self, id: &WireText) -> Result<bool, String> {
++        let inbox = self.session.inbox()?;
++        Ok([InboxTarget::NextTurn, InboxTarget::NextStep]
++            .into_iter()
++            .any(|target| inbox.queue(target).iter().any(|message| message.id() == id)))
++    }
++
+     /// Start the loop unless it is running; a running activity latches the
+     /// wake, so its driver restarts once it ends with input pending. The
+     /// shutdown check and arming happen under the activity lock.
+--- a/runtime/src/schedule_activity/delivery.rs
++++ b/runtime/src/schedule_activity/delivery.rs
+@@ -36,8 +36,18 @@
+     TargetUnavailable(&'static str),
+ }
+ 
++/// What keeps a held delivery busy.
++pub(super) enum Holder {
++    /// A `LiveAgent`: busy while it is not idle or still holds the reminder.
++    Live(Weak<LiveAgent>),
++    /// The writer of a Session whose spine Agent the schedule wakes: busy
++    /// while that Agent runs, a turn is open on the writer (an Agent reports
++    /// idle before its turn has settled), or the reminder is still queued.
++    Spine(Weak<crate::sqlite_sessions::BufferedSessionEvents>),
++}
++
+ struct Held {
+-    agent: Weak<LiveAgent>,
++    holder: Holder,
+     session: WireText,
+     message: WireText,
+ }
+@@ -68,19 +78,41 @@
+         targets: &ScheduleTargets,
+     ) -> Result<bool, RunError> {
+         if let Some(held) = self.0.get(id) {
+-            let current = targets
+-                .agents
+-                .as_ref()
+-                .and_then(|agents| agents.schedule_agent(&held.session));
+-            if let (Some(agent), Some(current)) = (held.agent.upgrade(), current) {
+-                if Arc::ptr_eq(&agent, &current)
+-                    && (!agent.is_idle()
+-                        || agent
+-                            .has_reminder(&held.message)
+-                            .map_err(RunError::Storage)?)
+-                {
+-                    return Ok(true);
++            match &held.holder {
++                Holder::Live(agent) => {
++                    let current = targets
++                        .agents
++                        .as_ref()
++                        .and_then(|agents| agents.schedule_agent(&held.session));
++                    if let (Some(agent), Some(current)) = (agent.upgrade(), current) {
++                        if Arc::ptr_eq(&agent, &current)
++                            && (!agent.is_idle()
++                                || agent
++                                    .has_reminder(&held.message)
++                                    .map_err(RunError::Storage)?)
++                        {
++                            return Ok(true);
++                        }
++                    }
+                 }
++                Holder::Spine(writer) => {
++                    let current = targets
++                        .writers
++                        .as_ref()
++                        .and_then(|writers| writers.bound(&held.session));
++                    if let (Some(writer), Some(current)) = (writer.upgrade(), current) {
++                        if Arc::ptr_eq(&writer, &current)
++                            && (targets.running.as_ref().is_some_and(|running| running(&held.session))
++                                || writer.has_open_turn().map_err(RunError::Storage)?
++                                || super::destination::has_message(
++                                    &writer.inbox().map_err(RunError::Storage)?,
++                                    &held.message,
++                                ))
++                        {
++                            return Ok(true);
++                        }
++                    }
++                }
+             }
+         }
+         self.0.remove(id);
+@@ -92,12 +124,12 @@
+         id: WireText,
+         session: WireText,
+         message: WireText,
+-        agent: &Arc<LiveAgent>,
++        holder: Holder,
+     ) {
+         self.0.insert(
+             id,
+             Held {
+-                agent: Arc::downgrade(agent),
++                holder,
+                 session,
+                 message,
+             },
+@@ -170,19 +202,19 @@
+         let Some(previous) = receipt.target_session_id else {
+             return Ok(false);
+         };
+-        let (waiting, agent) = outstanding(
++        let (waiting, holder) = outstanding(
+             targets.clone(),
+             previous.clone(),
+             receipt.message_id.clone(),
+         )
+         .await?;
+         if waiting {
+-            if let Some(agent) = agent {
++            if let Some(holder) = holder {
+                 self.deliveries.lock().await.hold(
+                     timing.id.clone(),
+                     previous,
+                     receipt.message_id,
+-                    &agent,
++                    holder,
+                 );
+             }
+         }
+@@ -239,12 +271,12 @@
+         let text = render_reminder(&timing.id, &reminder_prompt(&candidate)?, occurrence)?;
+         let queued = target.queue(&text)?;
+         if timing.destination != Destination::New {
+-            if let Some(agent) = target.agent() {
++            if let Some(holder) = target.holder() {
+                 self.deliveries.lock().await.hold(
+                     timing.id.clone(),
+                     target.session.clone(),
+                     queued.message_id().clone(),
+-                    agent,
++                    holder,
+                 );
+             }
+         }
+@@ -270,6 +302,62 @@
+         sqlite_sessions::{LiveSqliteSessions, SqliteSessions},
+     };
+     use serde_json::json;
++
++    /// A delivery written through a spine Session's writer stays busy while
++    /// the reminder is in the inbox or the Agent runs (`with_running`).
++    #[tokio::test]
++    async fn a_spine_delivery_is_busy_while_queued_or_running() {
++        let root = tempfile::tempdir().unwrap();
++        let store: Arc<dyn SessionReader> = Arc::new(
++            SqliteSessions::new(
++                SessionStore { root: root.path().into(), encoding: Encoding::Zstd, cache: None },
++                &json!({"coldAfterDays":0}),
++            )
++            .unwrap(),
++        );
++        let header = Header {
++            version: SQLITE_SESSION_FORMAT_VERSION,
++            stored_version: SQLITE_SESSION_FORMAT_VERSION,
++            id: WireText::from("spine-busy"),
++            created_at: 1,
++            cwd: None,
++            parent: None,
++            seeded: false,
++            origin: None,
++            delegation_depth: 0,
++            agent_preset: None,
++        };
++        let writing = Arc::new(LiveSqliteSessions::new(store.clone()));
++        let binding = writing.create(&header, None).unwrap().unwrap();
++        let queued = crate::live_agents::QueuedReminder::enqueue(binding.clone(), &WireText::from("ping")).unwrap();
++        let running = Arc::new(std::sync::atomic::AtomicBool::new(false));
++        let flag = running.clone();
++        let targets = ScheduleTargets::new(None, Ok(store), None, true)
++            .with_session_writers(Some(writing.clone()))
++            .with_running(Some(Arc::new(move |_: &WireText| flag.load(std::sync::atomic::Ordering::SeqCst))));
++        let task = WireText::from("task");
++        let mut executions = Executions::default();
++        let hold = |executions: &mut Executions| {
++            executions.hold(task.clone(), header.id.clone(), queued.message_id().clone(), Holder::Spine(Arc::downgrade(&binding)))
++        };
++        hold(&mut executions);
++        assert!(executions.busy(&task, &targets).unwrap(), "the reminder is still queued");
++        binding.claim_inbox(InboxTarget::NextTurn).unwrap();
++        running.store(true, std::sync::atomic::Ordering::SeqCst);
++        assert!(executions.busy(&task, &targets).unwrap(), "its turn runs");
++        running.store(false, std::sync::atomic::Ordering::SeqCst);
++        let turn = binding.open_turn().unwrap();
++        assert!(executions.busy(&task, &targets).unwrap(), "idle, but its turn has not ended");
++        binding
++            .close_turn(turn, crate::sqlite_sessions::SessionEventInput::from_payload("turn/end".into(), &json!({"turn": turn, "reason": {"kind": "completed"}})).unwrap())
++            .unwrap();
++        assert!(!executions.busy(&task, &targets).unwrap());
++        assert!(!executions.busy(&task, &targets).unwrap(), "released");
++        hold(&mut executions);
++        running.store(true, std::sync::atomic::Ordering::SeqCst);
++        let unwatched = ScheduleTargets::new(None, Err("no store".into()), None, true);
++        assert!(!executions.busy(&task, &unwatched).unwrap(), "another writer set does not hold it");
++    }
+ 
+     #[test]
+     #[cfg_attr(not(windows), ignore = "Schedule delivery is verified on Windows")]
+--- a/runtime/src/schedule_activity/destination.rs
++++ b/runtime/src/schedule_activity/destination.rs
+@@ -3,6 +3,7 @@
+     field, insert, management::effective_target, DeliveryCandidate, Fields, PendingDelivery,
+     RunError, ScheduleActivity, ScheduleTargets, Target,
+ };
++use super::delivery::Holder;
+ use crate::{
+     live_agents::{LiveAgent, QueuedReminder},
+     schedule_calendar::{canonical_zone, load_zone, project_local},
+@@ -46,6 +47,18 @@
+         match &self.sink {
+             Agent(agent) => Some(agent),
+             Binding { .. } => None,
++        }
++    }
++
++    /// Who keeps a delivery to this destination busy: its `LiveAgent`, or
++    /// the writer of a Session whose (spine) Agent the schedule wakes.
++    pub(super) fn holder(&self) -> Option<Holder> {
++        match &self.sink {
++            Agent(agent) => Some(Holder::Live(Arc::downgrade(agent))),
++            // A writer the schedule opened itself is released after the
++            // delivery; only a Session's own (bound) writer is held.
++            Binding { writer, owned: None } => self.wake.is_some().then(|| Holder::Spine(Arc::downgrade(writer))),
++            Binding { owned: Some(_), .. } => None,
+         }
+     }
+ 
+@@ -292,7 +305,7 @@
+     })
+ }
+ 
+-fn has_message(inbox: &Inbox, id: &WireText) -> bool {
++pub(super) fn has_message(inbox: &Inbox, id: &WireText) -> bool {
+     [InboxTarget::NextTurn, InboxTarget::NextStep]
+         .into_iter()
+         .any(|target| inbox.queue(target).iter().any(|message| message.id() == id))
+@@ -304,7 +317,7 @@
+     targets: ScheduleTargets,
+     session: WireText,
+     message: WireText,
+-) -> Result<(bool, Option<Arc<LiveAgent>>), RunError> {
++) -> Result<(bool, Option<Holder>), RunError> {
+     tokio::task::spawn_blocking(move || {
+         if archived(&targets, &session)? {
+             return Ok((false, None));
+@@ -315,7 +328,7 @@
+             .and_then(|agents| agents.schedule_agent(&session))
+         {
+             let waiting = agent.has_reminder(&message).map_err(RunError::Storage)?;
+-            return Ok((waiting, Some(agent)));
++            return Ok((waiting, Some(Holder::Live(Arc::downgrade(&agent)))));
+         }
+         if let Some(writer) = targets
+             .writers
+@@ -323,7 +336,8 @@
+             .and_then(|writers| writers.bound(&session))
+         {
+             let inbox = writer.inbox().map_err(RunError::Storage)?;
+-            return Ok((has_message(&inbox, &message), None));
++            let holder = targets.wake.is_some().then(|| Holder::Spine(Arc::downgrade(&writer)));
++            return Ok((has_message(&inbox, &message), holder));
+         }
+         let check = || -> Result<bool, String> {
+             let store = targets.sessions.as_ref().map_err(Clone::clone)?;
+--- a/runtime/src/schedule_activity/driver.rs
++++ b/runtime/src/schedule_activity/driver.rs
+@@ -303,15 +303,17 @@
+             )?
+         };
+         let queued = target.queue(&text)?;
+-        if let Some(agent) = target.agent() {
++        if target.holder().is_some() {
+             let mut executions = self.activity.deliveries.lock().await;
+             for entry in &deliveries {
+-                if entry.candidate.timing().destination != Destination::New {
++                if let (true, Some(holder)) =
++                    (entry.candidate.timing().destination != Destination::New, target.holder())
++                {
+                     executions.hold(
+                         entry.candidate.timing().id.clone(),
+                         target.session.clone(),
+                         queued.message_id().clone(),
+-                        agent,
++                        holder,
+                     );
+                 }
+             }
+--- a/runtime/src/schedule_activity/management.rs
++++ b/runtime/src/schedule_activity/management.rs
+@@ -33,6 +33,9 @@
+     /// Wakes the live Agent of a Session a reminder was written to through
+     /// its writer (the desktop's spine Agents, which are not `LiveAgents`).
+     pub(super) wake: Option<Arc<dyn Fn(&crate::wire::WireText) + Send + Sync>>,
++    /// Whether the live Agent of a Session written through its writer is
++    /// running (the busy check `LiveAgent::is_idle` gives `LiveAgents`).
++    pub(super) running: Option<Arc<dyn Fn(&crate::wire::WireText) -> bool + Send + Sync>>,
+ }
+ 
+ impl ScheduleTargets {
+@@ -50,12 +53,21 @@
+             writers: None,
+             title_max_bytes: None,
+             wake: None,
++            running: None,
+         }
+     }
+ 
+     /// Wake the Agent of a Session whose reminder went through its writer.
+     pub fn with_wake(mut self, wake: Option<Arc<dyn Fn(&crate::wire::WireText) + Send + Sync>>) -> Self {
+         self.wake = wake;
++        self
++    }
++
++    /// Report whether the Agent of a Session whose reminder went through its
++    /// writer is running; a delivery to it is held until it is idle and the
++    /// reminder has left its inbox.
++    pub fn with_running(mut self, running: Option<Arc<dyn Fn(&crate::wire::WireText) -> bool + Send + Sync>>) -> Self {
++        self.running = running;
+         self
+     }
+ 
+--- a/runtime/src/sqlite_sessions/buffer.rs
++++ b/runtime/src/sqlite_sessions/buffer.rs
+@@ -379,6 +379,12 @@
+         }
+         self.accept(log, events.iter().map(|event| event.get().to_owned()).collect())?;
+         Ok(events)
++    }
++
++    /// Whether a turn is open on the log (started, not yet ended).
++    pub(crate) fn has_open_turn(&self) -> Result<bool, String> {
++        let log = self.live_log.lock().unwrap();
++        Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.turn_cursor().1.is_some())
+     }
+ 
+     pub fn inbox(&self) -> Result<Inbox, String> {
+--- a/desktop/src/backend.rs
++++ b/desktop/src/backend.rs
+@@ -55,6 +55,8 @@
+     pub plugin_root: HostOnly<Result<Arc<ported_runtime::desktop_root::DesktopRoot>, String>>,
+     /// Wakes the spine Agent of a Session a schedule reminder was written to.
+     pub schedule_wake: Option<Arc<dyn Fn(&ported_runtime::wire::WireText) + Send + Sync>>,
++    /// Whether the spine Agent of a Session is running (schedule busy check).
++    pub schedule_running: Option<Arc<dyn Fn(&ported_runtime::wire::WireText) -> bool + Send + Sync>>,
+     /// Owner Session commands over the root's Agents.
+     pub spine_sessions: HostOnly<Option<Arc<ported_runtime::desktop_sessions::DesktopSessions>>>,
+     pub deepseek_api_key: HostOnly<Result<Option<Arc<ported_runtime::deepseek_messages::DeepSeekApiKeyProvider>>, String>>,
+@@ -92,6 +94,7 @@
+         ).with_session_writers((*self.live_sessions).clone())
+             .with_title_max_bytes(self.session_title_max_bytes)
+             .with_wake(self.schedule_wake.clone())
++            .with_running(self.schedule_running.clone())
+     }
+ }
+ 
+@@ -421,6 +424,7 @@
+                 }
+             }) as Arc<dyn Fn(&ported_runtime::wire::WireText) + Send + Sync>
+         }),
++        schedule_running: spine_sessions.as_ref().map(|spine| spine.running_view()),
+         spine_sessions: HostOnly::new("Host.spine_sessions", spine_sessions),
+         deepseek_api_key: HostOnly::new("Host.deepseek_api_key", deepseek_api_key),
+         local_jobs: HostOnly::new("Host.local_jobs", local_jobs),
+--- a/desktop/src/native_session.rs
++++ b/desktop/src/native_session.rs
+@@ -446,29 +446,27 @@
+                 json!({"reason":"use subagent delivery for this child session"}),
+             ));
+         }
+-        if host.spine_sessions.is_some() {
+-            // The spine Agent has no inbox edit API yet (spine ask): queue
+-            // edit/remove/steer are refused while the plugin root runs owner
+-            // Sessions, never applied by a second runner.
+-            return Err(failure(
+-                "session/agent-busy",
+-                "Queued messages cannot be changed while the agent loop owns this Session",
+-                json!({"reason":"QUEUE_UPDATE_UNSUPPORTED"}),
+-            ));
+-        }
+-        let agents = host
+-            .live_agents
+-            .as_ref()
+-            .map_err(|error| unavailable(error))?
+-            .as_ref()
+-            .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
+-        let agent = agents
+-            .activate_owner_session(&header)
+-            .await
+-            .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
+-        agent
+-            .update_queue(&request.item_id, request.action)
+-            .await
++        let updated = if let Some(spine) = host.spine_sessions.as_ref() {
++            // The plugin root's agent loop owns the Session's inbox.
++            let agent = spine
++                .resolve(&header, None)
++                .await
++                .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
++            spine.update_queue(&agent, &request.item_id, request.action).await
++        } else {
++            let agents = host
++                .live_agents
++                .as_ref()
++                .map_err(|error| unavailable(error))?
++                .as_ref()
++                .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
++            let agent = agents
++                .activate_owner_session(&header)
++                .await
++                .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
++            agent.update_queue(&request.item_id, request.action).await
++        };
++        updated
+             .map_err(|error| {
+                 let details = match error.code {
+                     "session/queue-item-not-found" | "session/steer-unavailable" => {

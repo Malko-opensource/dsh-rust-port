@@ -446,29 +446,27 @@ pub(crate) async fn session_update_queue(
                 json!({"reason":"use subagent delivery for this child session"}),
             ));
         }
-        if host.spine_sessions.is_some() {
-            // The spine Agent has no inbox edit API yet (spine ask): queue
-            // edit/remove/steer are refused while the plugin root runs owner
-            // Sessions, never applied by a second runner.
-            return Err(failure(
-                "session/agent-busy",
-                "Queued messages cannot be changed while the agent loop owns this Session",
-                json!({"reason":"QUEUE_UPDATE_UNSUPPORTED"}),
-            ));
-        }
-        let agents = host
-            .live_agents
-            .as_ref()
-            .map_err(|error| unavailable(error))?
-            .as_ref()
-            .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
-        let agent = agents
-            .activate_owner_session(&header)
-            .await
-            .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
-        agent
-            .update_queue(&request.item_id, request.action)
-            .await
+        let updated = if let Some(spine) = host.spine_sessions.as_ref() {
+            // The plugin root's agent loop owns the Session's inbox.
+            let agent = spine
+                .resolve(&header, None)
+                .await
+                .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
+            spine.update_queue(&agent, &request.item_id, request.action).await
+        } else {
+            let agents = host
+                .live_agents
+                .as_ref()
+                .map_err(|error| unavailable(error))?
+                .as_ref()
+                .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
+            let agent = agents
+                .activate_owner_session(&header)
+                .await
+                .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
+            agent.update_queue(&request.item_id, request.action).await
+        };
+        updated
             .map_err(|error| {
                 let details = match error.code {
                     "session/queue-item-not-found" | "session/steer-unavailable" => {

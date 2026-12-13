@@ -21,10 +21,13 @@
 //!   checks of the desktop's API-key route (`DeepSeekApiKeyProvider`: the
 //!   default selection, catalog validation and default persistence, the
 //!   port of `agentDefaultModel`) and the error codes.
-//! - Not here (still `LiveAgents`, listed in the stage report): queue edit/
-//!   remove/steer (no inbox edit API on the spine Agent), schedule reminders
-//!   (no `SpineAgent::flush`), local job owners, the quit roster and the
-//!   history output lease.
+//! - `session/updateQueue` (commands.ts `updateQueue`): edit / remove / steer
+//!   of a queued item through `Agent::update_queue`.
+//! - Schedule reminders written through the Session writer: [`Self::wake`]
+//!   starts the Agent, and [`Self::running_view`] lets the schedule hold a
+//!   delivery while its Agent runs.
+//! - Not here (still `LiveAgents`, listed in the stage report): local job
+//!   owners, the quit roster and the history output lease.
 use crate::{
     attachment_store::LocalAttachments,
     deepseek_messages::DeepSeekApiKeyProvider,
@@ -58,6 +61,9 @@ pub struct DesktopSessions {
     admissions: Mutex<HashMap<WireText, Arc<tokio::sync::Mutex<()>>>>,
     /// Staged upload receipts per Session.
     uploads: Mutex<HashMap<WireText, StagedFiles>>,
+    /// The Sessions whose Agent is running, kept by `agent/status` on the
+    /// runtime thread; read from the schedule driver's thread.
+    running: Arc<Mutex<std::collections::HashSet<WireText>>>,
 }
 
 fn busy(reason: impl Into<String>) -> PromptFailure {
@@ -72,6 +78,27 @@ impl DesktopSessions {
         let persistence = ctx
             .get::<crate::plugins::session_persistence_jsonl::SessionPersistence>("sessionPersistence")
             .ok_or("the sessionPersistence service is unavailable")?;
+        let running = Arc::new(Mutex::new(std::collections::HashSet::new()));
+        {
+            let status_running = running.clone();
+            ctx.on::<crate::plugin_host::registries::agents::AgentStatus>(Arc::new(
+                move |agent: &crate::plugin_host::registries::AgentRef, status: &str| {
+                    let id = WireText::from(agent.id().as_str());
+                    let mut running = status_running.lock().unwrap();
+                    if status == AgentStatusKind::Running.as_str() {
+                        running.insert(id);
+                    } else {
+                        running.remove(&id);
+                    }
+                },
+            ))?;
+            let disposed_running = running.clone();
+            ctx.on::<crate::plugin_host::registries::agents::AgentDisposed>(Arc::new(
+                move |agent: &crate::plugin_host::registries::AgentRef| {
+                    disposed_running.lock().unwrap().remove(&WireText::from(agent.id().as_str()));
+                },
+            ))?;
+        }
         Ok(Arc::new(Self {
             ctx: ctx.clone(),
             agents,
@@ -80,7 +107,44 @@ impl DesktopSessions {
             activation: tokio::sync::Mutex::default(),
             admissions: Mutex::default(),
             uploads: Mutex::default(),
+            running,
         }))
+    }
+
+    /// Whether the Agent of a Session is running, readable off the runtime
+    /// thread (a snapshot kept by `agent/status`, not the Agent itself).
+    pub fn running_view(&self) -> Arc<dyn Fn(&WireText) -> bool + Send + Sync> {
+        let running = self.running.clone();
+        Arc::new(move |id: &WireText| running.lock().unwrap().contains(id))
+    }
+
+    /// `session/updateQueue` on a resolved Agent (commands.ts `updateQueue`
+    /// after resolution): edit, remove or steer the queued item `item`.
+    pub async fn update_queue(
+        &self,
+        agent: &Arc<Agent>,
+        item: &WireText,
+        action: crate::live_agents::QueueAction,
+    ) -> Result<(), PromptFailure> {
+        use crate::session_inbox::QueueError;
+        action.validate()?;
+        let id = agent.session().id().clone();
+        let lock = self.admission(&id);
+        let _admission = lock.lock().await;
+        let removed = agent.update_queue(item, &action).map_err(|error| match error {
+            QueueError::NotFound => {
+                PromptFailure::new("session/queue-item-not-found", "queued item is no longer pending", None)
+            }
+            QueueError::SteerUnavailable => {
+                PromptFailure::new("session/steer-unavailable", "current turn no longer accepts steering", None)
+            }
+            QueueError::Storage(message) => busy(message),
+        })?;
+        if let Some(request) = removed {
+            // `fileUploads.retirePrompt` for a removed owner prompt.
+            self.uploads.lock().unwrap().entry(id).or_default().retire_request(&request);
+        }
+        Ok(())
     }
 
     fn admission(&self, id: &WireText) -> Arc<tokio::sync::Mutex<()>> {
@@ -313,11 +377,30 @@ impl DesktopSessions {
             && !inbox.queue(InboxTarget::NextStep).iter().any(InboxMessage::is_user_prompt))
     }
 
-    /// Wake the live Agent of `id` (a reminder was written to its inbox
-    /// through the shared writer); `false` when none is registered.
-    pub fn wake(&self, id: &WireText) -> bool {
-        let Some(agent) = self.get(id) else { return false };
-        agent.wake();
+    /// Wake the Agent of `id` (a reminder was written to its inbox through
+    /// the shared writer). A stored Session no Agent holds is resumed first
+    /// (`resolveAgent`), so its queued reminder is consumed; `false` when no
+    /// such Session exists.
+    pub fn wake(self: &Arc<Self>, id: &WireText) -> bool {
+        if let Some(agent) = self.get(id) {
+            agent.wake();
+            return true;
+        }
+        let header = match self.store.workspace_file_session(id, false) {
+            Ok(Some((header, _))) => header,
+            Ok(None) => return false,
+            Err(error) => {
+                self.ctx.warn(format!("Schedule reminder could not read its Session: {error}"));
+                return false;
+            }
+        };
+        let this = self.clone();
+        crate::plugin_host::Invocation::spawn(async move {
+            match this.resolve(&header, None).await {
+                Ok(agent) => agent.wake(),
+                Err(error) => this.ctx.warn(format!("Schedule reminder could not resume its Session: {error}")),
+            }
+        });
         true
     }
 

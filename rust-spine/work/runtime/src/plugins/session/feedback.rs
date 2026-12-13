@@ -167,7 +167,7 @@ fn command_feedback(ctx: &Context, _config: Value) -> Result<(), String> {
         .get::<Commands>("commands")
         .ok_or("the commands service is unavailable")?;
     let home = ctx.clone();
-    commands.register(
+    commands.register_with_input(
         ctx,
         CommandDefinition {
             definition_id: Some(COMMAND_PACKAGE.into()),
@@ -195,6 +195,7 @@ fn command_feedback(ctx: &Context, _config: Value) -> Result<(), String> {
                 })
             }),
         },
+        "<text>",
     )?;
     Ok(())
 }

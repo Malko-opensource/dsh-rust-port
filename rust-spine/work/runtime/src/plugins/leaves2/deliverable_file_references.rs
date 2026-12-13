@@ -1,11 +1,8 @@
 //! `@deepseek-ai/dsh-deliverable-file-references`
 //! (packages/deliverables/deliverable-file-references/src/index.ts): the
 //! desktop file-reference guidance section, registered without a GUI.
-//!
-//! Known difference: the original section also declares a `retirement`
-//! text; the port's `systemPrompt` has no retirement slot yet (spine ask 10).
 use crate::plugin_host::fiber::{Inject, Plugin};
-use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
+use crate::plugin_host::registries::system_prompt::{PromptSection, SectionLifecycle, SystemPrompt, Text};
 use crate::plugin_host::Context;
 use serde_json::Value;
 use std::sync::Arc;
@@ -15,7 +12,7 @@ pub const PACKAGE: &str = "@deepseek-ai/dsh-deliverable-file-references";
 pub const NAME: &str = "deliverable-file-references";
 /// The section name.
 pub const SECTION: &str = "ui:deliverable-file-references";
-/// The original's `retirement` text (not delivered yet; see the module docs).
+/// The section's `retirement` text.
 pub const RETIREMENT: &str = "The instructions for ui:deliverable-file-references no longer apply.";
 
 /// Static guidance for primary outputs and existing-file references.
@@ -42,7 +39,7 @@ impl Plugin for DeliverableFileReferences {
         let prompt = ctx
             .get::<SystemPrompt>("systemPrompt")
             .ok_or("the systemPrompt service is unavailable")?;
-        prompt.section(
+        prompt.section_with(
             ctx,
             PromptSection {
                 name: SECTION.into(),
@@ -50,6 +47,7 @@ impl Plugin for DeliverableFileReferences {
                 text: Text::Static(FILE_REFERENCE_PROMPT.into()),
                 interpolate: true,
             },
+            SectionLifecycle { retirement: Some(RETIREMENT.into()), ..SectionLifecycle::default() },
         )?;
         Ok(())
     }

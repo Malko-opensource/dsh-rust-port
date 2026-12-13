@@ -524,6 +524,21 @@ impl Replay {
         self.snapshot.runtime_context.project(sections)
     }
 
+    /// The names of the system-prompt sections the log has admitted.
+    /// The latest `request/header` header.
+    pub(crate) fn request_header(&self) -> Option<&RawValue> {
+        self.snapshot.request_header.as_deref()
+    }
+
+    /// The latest `request/context` data.
+    pub(crate) fn request_context(&self) -> Option<&RawValue> {
+        self.snapshot.request_context.as_deref()
+    }
+
+    pub(crate) fn admitted_system_sections(&self) -> std::collections::HashSet<String> {
+        self.snapshot.system_prompt.section_names()
+    }
+
     pub(crate) fn system_prompt_updates(
         &self,
         presentation: &crate::system_prompt::Presentation,

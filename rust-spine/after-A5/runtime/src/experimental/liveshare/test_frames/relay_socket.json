@@ -1,0 +1,1096 @@
+[
+ {
+  "name": "open, text, server close",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "text",
+    "hello"
+   ],
+   [
+    "close",
+    1000,
+    "bye"
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "message",
+    "68656c6c6f",
+    false
+   ],
+   [
+    "close",
+    1000,
+    "bye"
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03e8627965"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "headers and path",
+  "headers": {
+   "authorization": "Bearer t",
+   "x-liveshare-owner-credential": "cred"
+  },
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "close",
+    1001,
+    ""
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "close",
+    1001,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03e9"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": "Bearer t",
+   "credential": "cred",
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "refused 401",
+  "server": [
+   [
+    "respond",
+    401
+   ]
+  ],
+  "onUnexpected": [
+   [
+    "terminate"
+   ]
+  ],
+  "events": [
+   [
+    "unexpected-response",
+    401
+   ],
+   [
+    "error",
+    "WebSocket was closed before the connection was established"
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "refused 503",
+  "server": [
+   [
+    "respond",
+    503
+   ]
+  ],
+  "onUnexpected": [
+   [
+    "terminate"
+   ]
+  ],
+  "events": [
+   [
+    "unexpected-response",
+    503
+   ],
+   [
+    "error",
+    "WebSocket was closed before the connection was established"
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "bad accept",
+  "server": [
+   [
+    "badAccept"
+   ]
+  ],
+  "events": [
+   [
+    "error",
+    "Invalid Sec-WebSocket-Accept header"
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "terminate while connecting",
+  "server": [
+   [
+    "delay",
+    300
+   ],
+   [
+    "respond",
+    101
+   ]
+  ],
+  "atStart": [
+   200,
+   [
+    "terminate"
+   ]
+  ],
+  "events": [
+   [
+    "error",
+    "WebSocket was closed before the connection was established"
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "close while connecting",
+  "server": [
+   [
+    "delay",
+    300
+   ],
+   [
+    "respond",
+    101
+   ]
+  ],
+  "atStart": [
+   200,
+   [
+    "close",
+    1000,
+    "share removed"
+   ]
+  ],
+  "events": [
+   [
+    "error",
+    "WebSocket was closed before the connection was established"
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "client close handshake",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "close",
+    1000,
+    "ok"
+   ],
+   [
+    "end"
+   ]
+  ],
+  "onOpen": [
+   [
+    "close",
+    1000,
+    "share removed"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "close",
+    1000,
+    "ok"
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03e873686172652072656d6f766564"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "client send and ping",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "expect",
+    2
+   ],
+   [
+    "pong",
+    "p"
+   ],
+   [
+    "text",
+    "after"
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ],
+   [
+    "expect",
+    3
+   ],
+   [
+    "end"
+   ]
+  ],
+  "onOpen": [
+   [
+    "send",
+    "{\"a\":1}"
+   ],
+   [
+    "ping",
+    ""
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "pong",
+    "70"
+   ],
+   [
+    "message",
+    "6166746572",
+    false
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    1,
+    true,
+    true,
+    "7b2261223a317d"
+   ],
+   [
+    9,
+    true,
+    true,
+    ""
+   ],
+   [
+    8,
+    true,
+    true,
+    "03e8"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "server ping gets a pong",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "ping",
+    "xy"
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ],
+   [
+    "expect",
+    2
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    10,
+    true,
+    true,
+    "7879"
+   ],
+   [
+    8,
+    true,
+    true,
+    "03e8"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "fragmented text and binary",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "fragments",
+    [
+     "ab",
+     "cd"
+    ]
+   ],
+   [
+    "binary",
+    "ff00"
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "message",
+    "61626364",
+    false
+   ],
+   [
+    "message",
+    "ff00",
+    true
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03e8"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "close without code",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "frame",
+    "8800"
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "close",
+    1005,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    ""
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "tcp drop",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "text",
+    "x"
+   ],
+   [
+    "destroy"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "message",
+    "78",
+    false
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "terminate when open",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "text",
+    "x"
+   ]
+  ],
+  "onMessage": [
+   [
+    "terminate"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "message",
+    "78",
+    false
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "masked server frame",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "frame",
+    "818400000000616263"
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "error",
+    "Invalid WebSocket frame: MASK must be clear"
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03ea"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "invalid utf-8",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "frame",
+    "8102c328"
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "error",
+    "Invalid WebSocket frame: invalid UTF-8 sequence"
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03ef"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "reserved opcode",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "frame",
+    "8300"
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "error",
+    "Invalid WebSocket frame: invalid opcode 3"
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03ea"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "close then data ignored",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "close",
+    4000,
+    "custom"
+   ],
+   [
+    "text",
+    "late"
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "close",
+    4000,
+    "custom"
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "0fa0637573746f6d"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "too many fragments",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "manyFragments",
+    16385
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "error",
+    "Too many message fragments"
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03f0"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "many fragments under the cap",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "manyFragments",
+    16384
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03e8"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "protocol error half-closes",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "frame",
+    "8300"
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "expectEnd",
+    2000
+   ],
+   [
+    "end"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "error",
+    "Invalid WebSocket frame: invalid opcode 3"
+   ],
+   [
+    "close",
+    1006,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03ea"
+   ],
+   [
+    -1,
+    true,
+    false,
+    "ended"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ },
+ {
+  "name": "ping while closing is not answered",
+  "server": [
+   [
+    "respond",
+    101
+   ],
+   [
+    "expect",
+    1
+   ],
+   [
+    "ping",
+    "z"
+   ],
+   [
+    "delay",
+    200
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ],
+   [
+    "end"
+   ]
+  ],
+  "onOpen": [
+   [
+    "close",
+    1000,
+    "bye"
+   ]
+  ],
+  "events": [
+   [
+    "open"
+   ],
+   [
+    "close",
+    1000,
+    ""
+   ]
+  ],
+  "received": [
+   [
+    8,
+    true,
+    true,
+    "03e8627965"
+   ]
+  ],
+  "request": {
+   "line": "GET /__tunnel_gateway__?shareId=s&x=%E2%9C%93 HTTP/1.1",
+   "authorization": null,
+   "credential": null,
+   "upgrade": "websocket",
+   "version": "13"
+  }
+ }
+]

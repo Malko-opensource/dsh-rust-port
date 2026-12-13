@@ -1,0 +1,6 @@
+**No BLOCKER.** The round-2 changes close the two delivery gaps: a held spine reminder stays busy through an open turn, and `wake` resumes a stored Session when no Agent is registered. Queue edits and claims use the same writer log lock, so an item is either changed while queued or is no longer found after the driver claims it. The running view is a snapshot updated by runtime-thread listeners.
+
+- **SHOULD-FIX — [desktop_sessions.rs:401](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-A4/runtime/src/desktop_sessions.rs:401):** `wake` returns success as soon as it spawns the resume task. If `resolve` later fails, the reminder remains queued and its held delivery stays busy indefinitely. The failure is only logged. Arrange a retry or release path for that failure.
+
+The off-thread `writer.inbox()` read in `outstanding` remains the schedule module’s existing read-under-lock contract; this patch does not increase that thread-policy exposure.
+EXIT 0

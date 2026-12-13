@@ -59,6 +59,12 @@ pub trait AgentHandle: Send + Sync {
     fn cancel_cause(&self) -> Option<crate::agent_inbox_driver::CancelCause> {
         None
     }
+    /// `agent.session.requestContext()` (ask A5): the latest bound request
+    /// route (`request/context`: provider, model, contextWindow?,
+    /// systemPromptUpdate?), `None` before the first request.
+    fn request_context(&self) -> Option<Value> {
+        None
+    }
     /// `agent.followup(message)`: queue for the next turn and wake.
     fn followup(&self, message: Value) -> Result<(), String> {
         let _ = message;
