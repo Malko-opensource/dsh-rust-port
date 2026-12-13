@@ -59,10 +59,8 @@ fn contributions(
     name: &str,
     _config: &Value,
 ) -> Option<(&'static [&'static str], &'static [&'static str])> {
-    Some(match name {
-        "@deepseek-ai/dsh-tool-workflow" => (&["workflow"], &["tool:workflow"]),
-        _ => return None,
-    })
+    let _ = name;
+    None
 }
 
 struct CapturedTools {
@@ -143,14 +141,6 @@ impl Plugin for CapturedSkills {
 }
 
 pub(super) fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
-    if let Some(static_name) = [
-        "@deepseek-ai/dsh-tool-workflow",
-    ]
-    .into_iter()
-    .find(|known| *known == name)
-    {
-        return Some(Arc::new(CapturedTools { name: static_name }));
-    }
     CATALOG["pluginSkills"].get(name).map(|_| {
         Arc::new(CapturedSkills {
             name: name.to_owned(),

@@ -30,6 +30,9 @@ pub struct ScheduleTargets {
     pub(super) can_create: bool,
     pub(super) writers: Option<Arc<LiveSqliteSessions>>,
     pub(super) title_max_bytes: Option<usize>,
+    /// Wakes the live Agent of a Session a reminder was written to through
+    /// its writer (the desktop's spine Agents, which are not `LiveAgents`).
+    pub(super) wake: Option<Arc<dyn Fn(&crate::wire::WireText) + Send + Sync>>,
 }
 
 impl ScheduleTargets {
@@ -46,7 +49,14 @@ impl ScheduleTargets {
             can_create,
             writers: None,
             title_max_bytes: None,
+            wake: None,
         }
+    }
+
+    /// Wake the Agent of a Session whose reminder went through its writer.
+    pub fn with_wake(mut self, wake: Option<Arc<dyn Fn(&crate::wire::WireText) + Send + Sync>>) -> Self {
+        self.wake = wake;
+        self
     }
 
     pub fn with_session_writers(mut self, writers: Option<Arc<LiveSqliteSessions>>) -> Self {

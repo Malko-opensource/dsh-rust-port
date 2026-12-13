@@ -48,6 +48,7 @@ pub mod subprocess_terminal;
 pub mod terminal;
 pub mod terminal_controller;
 pub mod terminal_sessions;
+pub mod ptc;
 pub mod web;
 
 use crate::plugin_host::fiber::{Inject, Plugin};
@@ -79,6 +80,24 @@ impl Plugin for FnPlugin {
 pub struct NativeCatalog;
 
 fn native(name: &str) -> Option<Arc<dyn Plugin>> {
+    served(name, true)
+}
+
+/// [`NativeCatalog`] without the captured contributions (recorded tool
+/// schemas without handlers and their guidance), so a root that talks to a
+/// real model (the desktop) never offers them. Interim ports stay: each
+/// serves its narrowed runtime through real handlers.
+pub fn ported(name: &str) -> Option<Arc<dyn Plugin>> {
+    served(name, false)
+}
+
+/// Whether [`NativeCatalog`] serves `name` only through a captured
+/// contribution (recorded shapes).
+pub fn recorded_only(name: &str) -> bool {
+    ported(name).is_none() && native(name).is_some()
+}
+
+fn served(name: &str, recorded: bool) -> Option<Arc<dyn Plugin>> {
     if let Some(plugin) = core::plugin(name) {
         return Some(plugin);
     }
@@ -162,6 +181,12 @@ fn native(name: &str) -> Option<Arc<dyn Plugin>> {
     if let Some(plugin) = leaves2::plugin(name) {
         return Some(plugin);
     }
+    // PTC and workflows (core-ptc): dsh-ptc-runtime-node, dsh-workflow-ptc,
+    // dsh-tool-workflow (replaces its captured entry) and the loud
+    // dsh-tool-registry-ptc refusal.
+    if let Some(plugin) = ptc::plugin(name) {
+        return Some(plugin);
+    }
     if let Some(plugin) = interim::plugin(name) {
         return Some(plugin);
     }
@@ -171,7 +196,11 @@ fn native(name: &str) -> Option<Arc<dyn Plugin>> {
     if let Some(plugin) = mcp::plugin(name) {
         return Some(plugin);
     }
-    captured::plugin(name)
+    if recorded {
+        captured::plugin(name)
+    } else {
+        None
+    }
 }
 
 impl Catalog for NativeCatalog {

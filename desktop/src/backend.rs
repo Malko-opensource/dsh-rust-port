@@ -50,6 +50,13 @@ pub(crate) struct Host {
     pub session_store: HostOnly<Result<std::sync::Arc<dyn SessionReader>, String>>,
     pub live_sessions: HostOnly<Option<Arc<LiveSqliteSessions>>>,
     pub live_agents: HostOnly<Result<Option<Arc<LiveAgents>>, String>>,
+    /// The plugin-host root (desktop profile on the spine); `Err` names why
+    /// it did not mount (owner Sessions then stay on `LiveAgents`).
+    pub plugin_root: HostOnly<Result<Arc<ported_runtime::desktop_root::DesktopRoot>, String>>,
+    /// Wakes the spine Agent of a Session a schedule reminder was written to.
+    pub schedule_wake: Option<Arc<dyn Fn(&ported_runtime::wire::WireText) + Send + Sync>>,
+    /// Owner Session commands over the root's Agents.
+    pub spine_sessions: HostOnly<Option<Arc<ported_runtime::desktop_sessions::DesktopSessions>>>,
     pub deepseek_api_key: HostOnly<Result<Option<Arc<ported_runtime::deepseek_messages::DeepSeekApiKeyProvider>>, String>>,
     pub local_jobs: HostOnly<Result<Option<Arc<LocalJobs>>, String>>,
     pub schedule_activity: HostOnly<Result<Option<Arc<ScheduleActivity>>, String>>,
@@ -84,6 +91,7 @@ impl Host {
             self.session_store.is_ok(),
         ).with_session_writers((*self.live_sessions).clone())
             .with_title_max_bytes(self.session_title_max_bytes)
+            .with_wake(self.schedule_wake.clone())
     }
 }
 
@@ -92,7 +100,7 @@ impl Host {
 fn session_host(
     store: Arc<dyn SessionReader>,
     live: Option<Arc<LiveSqliteSessions>>,
-    agents: Option<Arc<LiveAgents>>,
+    agents: Option<Arc<dyn ported_runtime::plugins::session_host::SessionAgents>>,
     projections: Option<ported_runtime::projection_cache::ProjectionRegistry>,
     signals: Arc<ported_runtime::session_events::SessionSignals>,
     title_max_bytes: Option<usize>,
@@ -120,7 +128,7 @@ fn session_host(
             let (agents, signals, header) = (agents.clone(), signals.clone(), header.clone());
             let posted = thread.post(move || {
                 tokio::task::spawn_local(async move {
-                    if let Err(error) = agents.activate_owner_session(&header).await {
+                    if let Err(error) = agents.resume(&header).await {
                         let failure = ported_runtime::plugins::session_host::commands::activation_failure(&header.id, &error);
                         if let Some(signals) = &signals {
                             signals.publish(ported_runtime::session_events::SessionSignal::Error {
@@ -165,6 +173,53 @@ fn session_search(
     }
 }
 
+/// Why owner Sessions do not run on the plugin root.
+enum RootFailure {
+    /// The root did not mount (e.g. a segmented SQLite Session store).
+    Refused(String),
+    /// It mounted, but a row failed: kept only for teardown to unload.
+    Partial(Arc<ported_runtime::desktop_root::DesktopRoot>, String),
+}
+
+/// Mount the desktop profile on the plugin-host root (host thread): the
+/// Host's JSONL store and its live writers are the root's
+/// `sessionPersistence`. A profile that stores Sessions in the segmented
+/// SQLite store is refused by the root (no plugin-host port).
+fn mount_root(
+    profile: &DesktopProfile,
+    home: &std::path::Path,
+    thread: &Arc<HostThread>,
+    jsonl_store: &Result<Option<Arc<ported_runtime::session_files::SessionStore>>, String>,
+    live: Option<&Arc<LiveSqliteSessions>>,
+) -> Result<Arc<ported_runtime::desktop_root::DesktopRoot>, RootFailure> {
+    use ported_runtime::desktop_root::{compose_rows, DesktopRoot, DesktopRootParts, RootProfile};
+    use ported_runtime::plugins::session_persistence_jsonl::SessionPersistence;
+    let persistence = match (jsonl_store.as_ref().map_err(|error| RootFailure::Refused(error.clone()))?, live) {
+        (Some(store), Some(live)) => Some(Arc::new(SessionPersistence::new(store.clone(), live.clone()))),
+        _ => None,
+    };
+    let snapshot = &profile.launch_environment.snapshot;
+    let parts = DesktopRootParts {
+        home: home.to_path_buf(),
+        profile: RootProfile::of(profile, home).map_err(RootFailure::Refused)?,
+        env: profile.launch_environment.process_env(),
+        launch_environment: snapshot.clone(),
+        telemetry_disabled_env: snapshot.get("DSH_TELEMETRY_DISABLED").map(|entry| entry.value.to_owned()),
+        mailbox: thread.mailbox(),
+        persistence,
+        compose: Some(compose_rows()),
+    };
+    let root = Arc::new(DesktopRoot::mount(parts).map_err(RootFailure::Refused)?);
+    let errors = &root.report().errors;
+    if !errors.is_empty() {
+        // A row failed to start: owner Sessions must not run on a partial
+        // composition. The root stays for teardown to unload.
+        let message = format!("{} row(s) failed to start: {}", errors.len(), errors.join("; "));
+        return Err(RootFailure::Partial(root.clone(), message));
+    }
+    Ok(root)
+}
+
 fn mount(profile: DesktopProfile, paths: &Paths, thread: Arc<HostThread>) -> Result<Host, BackendFailure> {
     let home = &paths.home;
     let module_bootstrap = profile.module_bootstrap().map_err(BackendFailure::error)?;
@@ -179,7 +234,13 @@ fn mount(profile: DesktopProfile, paths: &Paths, thread: Arc<HostThread>) -> Res
     );
     let tool_result_limit = profile.tool_result_limit().map_err(BackendFailure::error)?;
     let workspace_file = profile.workspace_file(home);
-    let session_store = profile.session_store(home);
+    // One concrete JSONL store when the profile stores JSONL: the plugin
+    // root's `sessionPersistence` shares it (and its live writers).
+    let jsonl_store = profile.jsonl_session_store(home);
+    let session_store = match &jsonl_store {
+        Ok(Some(store)) => Ok(store.clone() as Arc<dyn SessionReader>),
+        _ => profile.session_store(home),
+    };
     let session_signals = Arc::new(ported_runtime::session_events::SessionSignals::default());
     let live_sessions = session_store
         .as_ref()
@@ -190,6 +251,38 @@ fn mount(profile: DesktopProfile, paths: &Paths, thread: Arc<HostThread>) -> Res
     let live_agents = profile.has_agent_service()
         .map(|enabled| enabled.then(|| Arc::new(LiveAgents::new(live_sessions.clone()))));
     let active_agents = live_agents.as_ref().ok().and_then(Option::as_ref);
+    let welcome = profile.mount_welcome(home).map(Arc::new);
+    let deepseek_api_key = profile.deepseek_api_key_provider(home, &paths.user_home, welcome.as_ref().ok().map(Arc::as_ref))
+        .map(|provider| provider.map(Arc::new));
+    // The root mounts in full or owner Sessions stay on the desktop's own
+    // agents (loudly); a partial root is kept only so teardown unloads it.
+    let (plugin_root, usable_root) = match mount_root(&profile, home, &thread, &jsonl_store, live_sessions.as_ref()) {
+        Ok(root) => (Ok(root.clone()), Some(root)),
+        Err(RootFailure::Refused(error)) => {
+            eprintln!("Desktop plugin root is not mounted; owner Sessions run on the desktop's own agents: {error}");
+            (Err(error), None)
+        }
+        Err(RootFailure::Partial(root, error)) => {
+            eprintln!("Desktop plugin root is incomplete; owner Sessions run on the desktop's own agents: {error}");
+            (Ok(root), None)
+        }
+    };
+    let mut spine_sessions = usable_root.as_ref().and_then(|root| {
+        ported_runtime::desktop_sessions::DesktopSessions::new(root.context())
+            .inspect_err(|error| eprintln!("Desktop plugin root serves no Agents; owner Sessions run on the desktop's own agents: {error}"))
+            .ok()
+    });
+    let live_session_agents = active_agents.cloned().map(|agents| agents as Arc<dyn ported_runtime::plugins::session_host::SessionAgents>);
+    let session_agents: Option<Arc<dyn ported_runtime::plugins::session_host::SessionAgents>> = match &spine_sessions {
+        Some(sessions) => Some(Arc::new(ported_runtime::desktop_sessions::SpineSessionAgents {
+            sessions: sessions.clone(),
+            default: {
+                let provider = deepseek_api_key.as_ref().ok().cloned().flatten();
+                Arc::new(move || provider.as_deref().and_then(ported_runtime::desktop_sessions::default_selection))
+            },
+        })),
+        None => live_session_agents.clone(),
+    };
     let projection_registry = profile.projection_registry();
     let session_title_max_bytes = profile.session_title_max_bytes().unwrap_or_else(|error| {
         eprintln!("Session title configuration unavailable: {error}");
@@ -198,22 +291,36 @@ fn mount(profile: DesktopProfile, paths: &Paths, thread: Arc<HostThread>) -> Res
     let attachments = profile.attachment_store(home, &paths.user_home);
     // The whole Session controller capability is exported only when the
     // profile mounts it: no routes, unary methods or remote events otherwise.
-    let session_host = match profile.session_controller().and(session_store.clone()) {
+    let build_session_host = |agents: Option<Arc<dyn ported_runtime::plugins::session_host::SessionAgents>>| match profile.session_controller().and(session_store.clone()) {
         Ok(store) => Some(session_host(
             store.clone(),
             live_sessions.clone(),
-            active_agents.cloned(),
+            agents,
             projection_registry.as_ref().ok().cloned().flatten(),
             session_signals.clone(),
             session_title_max_bytes,
             attachments.as_ref().ok().cloned(),
             session_search(&profile, home, store, live_sessions.clone()),
-            thread,
+            thread.clone(),
         )),
         Err(error) => {
             eprintln!("Session controller is unavailable: {error}");
             None
         }
+    };
+    // The Session host listens to the root's Agents (`attach_spine`): it
+    // reads the same store and writers, and its signals see spine turns.
+    // Without that, owner Sessions do not move to the root.
+    let session_host = match (build_session_host(session_agents), spine_sessions.is_some(), &usable_root) {
+        (Some(mut host), true, Some(root)) => match root.attach_session_host(&mut host) {
+            Ok(()) => Some(host),
+            Err(error) => {
+                eprintln!("Session controller cannot observe the plugin root's Agents; owner Sessions run on the desktop's own agents: {error}");
+                spine_sessions = None;
+                build_session_host(live_session_agents.clone())
+            }
+        },
+        (host, _, _) => host,
     };
     let streams = {
         use ported_runtime::plugins::session_host::routes;
@@ -235,8 +342,16 @@ fn mount(profile: DesktopProfile, paths: &Paths, thread: Arc<HostThread>) -> Res
         })
     });
     let schedule_activity = profile.schedule_activity(home).map(|activity| activity.map(Arc::new));
+    let roster: Option<Arc<dyn AgentRoster>> = match (&spine_sessions, active_agents) {
+        (Some(spine), Some(live)) => Some(Arc::new(ported_runtime::desktop_sessions::Rosters(vec![
+            spine.clone() as Arc<dyn AgentRoster>,
+            live.clone() as Arc<dyn AgentRoster>,
+        ]))),
+        (Some(spine), None) => Some(spine.clone() as Arc<dyn AgentRoster>),
+        (None, live) => live.cloned().map(|agents| agents as Arc<dyn AgentRoster>),
+    };
     let mut quit_inspection = DesktopTasks::new(
-        active_agents.cloned().map(|agents| agents as Arc<dyn AgentRoster>),
+        roster,
         local_jobs.as_ref().ok().and_then(Option::as_ref).cloned().map(|jobs| jobs as Arc<dyn JobRoster>),
         !matches!(&schedule_activity, Ok(None)),
     );
@@ -264,9 +379,6 @@ fn mount(profile: DesktopProfile, paths: &Paths, thread: Arc<HostThread>) -> Res
         eprintln!("desktop appearance: {error}");
         None
     });
-    let welcome = profile.mount_welcome(home).map(Arc::new);
-    let deepseek_api_key = profile.deepseek_api_key_provider(home, &paths.user_home, welcome.as_ref().ok().map(Arc::as_ref))
-        .map(|provider| provider.map(Arc::new));
     Ok(Host {
         // The packaged desktop transport serves only its local Tauri WebView.
         directory_picker: directory_picker::sample(
@@ -296,6 +408,20 @@ fn mount(profile: DesktopProfile, paths: &Paths, thread: Arc<HostThread>) -> Res
         session_store: HostOnly::new("Host.session_store", profile.session_controller().and(session_store)),
         live_sessions: HostOnly::new("Host.live_sessions", live_sessions),
         live_agents: HostOnly::new("Host.live_agents", live_agents),
+        plugin_root: HostOnly::new("Host.plugin_root", plugin_root),
+        schedule_wake: spine_sessions.clone().map(|spine| {
+            // Reminders are delivered from the schedule driver: wake on the host thread.
+            let thread = thread.clone();
+            Arc::new(move |id: &ported_runtime::wire::WireText| {
+                let (spine, id) = (spine.clone(), id.clone());
+                if let Err(error) = thread.post(move || {
+                    spine.wake(&id);
+                }) {
+                    eprintln!("Schedule reminder could not wake its Session: {error}");
+                }
+            }) as Arc<dyn Fn(&ported_runtime::wire::WireText) + Send + Sync>
+        }),
+        spine_sessions: HostOnly::new("Host.spine_sessions", spine_sessions),
         deepseek_api_key: HostOnly::new("Host.deepseek_api_key", deepseek_api_key),
         local_jobs: HostOnly::new("Host.local_jobs", local_jobs),
         schedule_activity: HostOnly::new("Host.schedule_activity", schedule_activity),
@@ -612,6 +738,15 @@ impl NativeHost {
         self.step("schedule_driver.dispose");
         if let Some(driver) = &*host.schedule_driver {
             driver.dispose().await;
+        }
+        // The plugin root unloads while the streams still serve: its Agents
+        // close their turns and writers, and the Session host forwards the
+        // resulting signals before the hub closes. `appReady` fires first on
+        // an early quit (hmr's unload waits for readiness).
+        self.step("plugin_root.dispose");
+        if let Ok(root) = &*host.plugin_root {
+            root.ready();
+            root.dispose().await;
         }
         // Ends follow, control and remote-access streams and the event forwarder.
         self.step("session_signals.close");

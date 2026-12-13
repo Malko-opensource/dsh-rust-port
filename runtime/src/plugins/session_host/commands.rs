@@ -5,7 +5,6 @@ use super::{
     SessionHost,
 };
 use crate::{
-    live_agents::LiveAgent,
     wire::WireText,
     wire_records::{
         port_index_2e0651680c30::{event_SessionEvent_5bcd9e91c867, T_SessionTitleEventData},
@@ -30,7 +29,7 @@ struct RenameValue {
 
 impl SessionHost {
     /// Resolve or resume one ordinary Session's live Agent.
-    pub async fn resolve_agent(&self, id: &WireText) -> Result<Arc<LiveAgent>, HostError> {
+    pub async fn resolve_agent(&self, id: &WireText) -> Result<(), HostError> {
         let header = self
             .header(id)
             .map_err(HostError::internal)?
@@ -46,7 +45,7 @@ impl SessionHost {
             .agents
             .as_ref()
             .ok_or_else(|| HostError::internal("Agent registry is unavailable"))?;
-        agents.activate_owner_session(&header).await.map_err(|error| activation_failure(id, &error))
+        agents.resume(&header).await.map_err(|error| activation_failure(id, &error))
     }
 
     /// `session/rename`: append a user-sourced `session/title` after resuming the Session.

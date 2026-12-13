@@ -70,23 +70,51 @@ impl LiveAgents {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
 pub enum OwnerPromptPart {
     Text {
         text: WireText,
     },
     Image {
-        #[serde(rename = "mediaType")]
         media_type: MediaType,
         data: WireText,
-        #[serde(default)]
         name: MaybeMissing<WireText>,
     },
     File {
-        #[serde(rename = "receiptId")]
         receipt_id: WireText,
     },
+}
+
+/// `{type: 'text' | 'image' | 'file', ...}`. Read through a flat record:
+/// serde's internally tagged enums buffer their fields, and `WireText`
+/// (a captured `RawValue`) cannot be read back from that buffer.
+impl<'de> Deserialize<'de> for OwnerPromptPart {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        #[derive(Deserialize)]
+        struct Part {
+            #[serde(rename = "type")]
+            kind: String,
+            text: Option<WireText>,
+            #[serde(rename = "mediaType")]
+            media_type: Option<MediaType>,
+            data: Option<WireText>,
+            #[serde(default)]
+            name: MaybeMissing<WireText>,
+            #[serde(rename = "receiptId")]
+            receipt_id: Option<WireText>,
+        }
+        let part = Part::deserialize(deserializer)?;
+        Ok(match part.kind.as_str() {
+            "text" => Self::Text { text: part.text.ok_or_else(|| D::Error::missing_field("text"))? },
+            "image" => Self::Image {
+                media_type: part.media_type.ok_or_else(|| D::Error::missing_field("mediaType"))?,
+                data: part.data.ok_or_else(|| D::Error::missing_field("data"))?,
+                name: part.name,
+            },
+            "file" => Self::File { receipt_id: part.receipt_id.ok_or_else(|| D::Error::missing_field("receiptId"))? },
+            other => return Err(D::Error::unknown_variant(other, &["text", "image", "file"])),
+        })
+    }
 }
 
 pub struct OwnerPrompt<'a> {
@@ -103,7 +131,7 @@ pub struct PromptFailure {
 }
 
 impl PromptFailure {
-    pub(crate) fn new(
+    pub fn new(
         code: &'static str,
         message: impl Into<String>,
         reason: Option<String>,
@@ -115,12 +143,12 @@ impl PromptFailure {
         }
     }
 
-    pub(super) fn busy(reason: impl Into<String>) -> Self {
+    pub(crate) fn busy(reason: impl Into<String>) -> Self {
         let reason = reason.into();
         Self::new("session/agent-busy", &reason, Some(reason.clone()))
     }
 
-    fn attachment(reason: &str, message: impl Into<String>) -> Self {
+    pub(crate) fn attachment(reason: &str, message: impl Into<String>) -> Self {
         Self::new("session/attachment-invalid", message, Some(reason.into()))
     }
     pub(super) fn from_store(error: StoreFailure) -> Self {
@@ -138,7 +166,7 @@ impl PromptFailure {
         }
     }
 
-    fn file_not_staged() -> Self {
+    pub(crate) fn file_not_staged() -> Self {
         Self::attachment("FILE_NOT_STAGED", "File was not uploaded for this session.")
     }
 }
@@ -158,16 +186,18 @@ enum Slot {
     Staged(StagedAttachment),
 }
 
-struct Admission {
+/// One prompt's content resolved against the staged uploads; the desktop's
+/// spine Sessions (`desktop_sessions`) admit through it too.
+pub(crate) struct Admission {
     slots: Vec<Slot>,
     encoded: Vec<EncodedImage>,
-    receipt_ids: Vec<WireText>,
-    previous_owners: Vec<WireText>,
+    pub(crate) receipt_ids: Vec<WireText>,
+    pub(crate) previous_owners: Vec<WireText>,
     stored_image_bytes: Vec<usize>,
 }
 
 impl Admission {
-    fn resolve(content: Vec<OwnerPromptPart>, staged: &StagedFiles) -> Result<Self, PromptFailure> {
+    pub(crate) fn resolve(content: Vec<OwnerPromptPart>, staged: &StagedFiles) -> Result<Self, PromptFailure> {
         let mut admission = Self {
             slots: Vec::with_capacity(content.len()),
             encoded: Vec::new(),
@@ -207,7 +237,12 @@ impl Admission {
         Ok(admission)
     }
 
-    async fn store_images(
+    /// Whether the prompt carries an image (inline or a staged image upload).
+    pub(crate) fn has_image(&self) -> bool {
+        !self.encoded.is_empty() || !self.stored_image_bytes.is_empty()
+    }
+
+    pub(crate) async fn store_images(
         &mut self,
         attachments: Option<&LocalAttachments>,
         accepts_images: bool,
@@ -269,12 +304,30 @@ impl Admission {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
 pub enum QueueAction {
     Edit { content: Vec<Box<RawValue>> },
     Remove,
     Steer,
+}
+
+/// `{kind: 'edit', content} | {kind: 'remove'} | {kind: 'steer'}`, read
+/// through a flat record (see [`OwnerPromptPart`]'s reader).
+impl<'de> Deserialize<'de> for QueueAction {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        #[derive(Deserialize)]
+        struct Action {
+            kind: String,
+            content: Option<Vec<Box<RawValue>>>,
+        }
+        let action = Action::deserialize(deserializer)?;
+        Ok(match action.kind.as_str() {
+            "edit" => Self::Edit { content: action.content.ok_or_else(|| D::Error::missing_field("content"))? },
+            "remove" => Self::Remove,
+            "steer" => Self::Steer,
+            other => return Err(D::Error::unknown_variant(other, &["edit", "remove", "steer"])),
+        })
+    }
 }
 
 impl QueueAction {

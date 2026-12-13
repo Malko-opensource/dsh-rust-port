@@ -155,6 +155,14 @@ pub(crate) fn selected(app: &AppHandle, instance: Arc<()>) {
     app.state::<Startup>()
         .readiness
         .publish(Delivery::Ready(instance));
+    // The window is published: the plugin root's `appReady`.
+    if let Ok(host) = crate::backend::access(app) {
+        host.post(|host| {
+            if let Ok(root) = &*host.plugin_root {
+                root.ready();
+            }
+        });
+    }
 }
 
 pub(crate) fn selection_failed(app: &AppHandle, error: String) {

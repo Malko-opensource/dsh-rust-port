@@ -54,13 +54,7 @@ impl SessionHost {
     fn agent_facts(&self) -> AgentFacts {
         // Thread policy layer A: the live registry is host state.
         crate::debug_assert_host_thread!();
-        self.agents
-            .as_ref()
-            .and_then(|agents| agents.list().ok())
-            .unwrap_or_default()
-            .into_iter()
-            .map(|view| (view.id, view.status == "running"))
-            .collect()
+        self.agents.as_ref().map(|agents| agents.facts()).unwrap_or_default().into_iter().collect()
     }
 
     /// `summaryFor(session)`: one attached Session row.

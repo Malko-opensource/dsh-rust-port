@@ -32,6 +32,7 @@ pub(super) struct ResolvedDelivery {
     pub session: WireText,
     sink: Sink,
     workspace: Option<WorkspaceJoin>,
+    wake: Option<Arc<dyn Fn(&WireText) + Send + Sync>>,
 }
 
 struct WorkspaceJoin {
@@ -54,6 +55,15 @@ impl ResolvedDelivery {
             Binding { writer, .. } => QueuedReminder::enqueue(writer.clone(), text),
         }
         .map_err(RunError::Storage)
+    }
+
+    /// After the reminder is durable: a Session written through its
+    /// writer wakes its live (spine) Agent, as `flushInbox` runs a
+    /// `LiveAgents` one.
+    pub fn delivered(&self) {
+        if let (Binding { .. }, Some(wake)) = (&self.sink, &self.wake) {
+            wake(&self.session);
+        }
     }
 
     fn name(&self, title: WireText) -> Result<(), String> {
@@ -152,6 +162,7 @@ fn binding(
             session: id,
             sink: Agent(agent),
             workspace: None,
+            wake: None,
         });
     }
     let writers = targets.writers.as_ref().ok_or(RunError::TargetUnavailable(
@@ -165,6 +176,7 @@ fn binding(
                 owned: None,
             },
             workspace: None,
+            wake: targets.wake.clone(),
         });
     }
     let header = targets
@@ -217,6 +229,7 @@ fn binding(
         session: id,
         sink,
         workspace: None,
+        wake: targets.wake.clone(),
     })
 }
 

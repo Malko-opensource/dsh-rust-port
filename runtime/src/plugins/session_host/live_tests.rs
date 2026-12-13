@@ -217,7 +217,8 @@ fn rename_appends_a_normalized_user_title_and_maps_failures() {
     let _context = rt.enter();
     let session = f.live.create(&header(&f, "session-rename", None), None).unwrap().unwrap();
     session.append(vec![input(&json!({"type": "turn/start", "data": {"turn": 1}}))]).unwrap();
-    f.host.agents = Some(Arc::new(crate::live_agents::LiveAgents::new(Some(f.live.clone()))));
+    let agents = Arc::new(crate::live_agents::LiveAgents::new(Some(f.live.clone())));
+    f.host.agents = Some(agents.clone());
     let call = |host: &SessionHost, request: Value| {
         rt.block_on(host.call("session/rename", &request.to_string()))
             .map(|text| serde_json::from_str::<Value>(&text).unwrap())
@@ -244,7 +245,7 @@ fn rename_appends_a_normalized_user_title_and_maps_failures() {
     assert_eq!(failure, json!({"code": "session/not-found", "message": "session \"missing\" not found", "details": {"sessionId": "missing"}}));
     let failure = call(&f.host, json!({"sessionId": "session-rename"})).unwrap_err();
     assert_eq!(failure["code"], "gateway/input-invalid");
-    rt.block_on(f.host.agents.as_ref().unwrap().close()).unwrap();
+    rt.block_on(agents.close()).unwrap();
 }
 
 /// `sessionQuery.observeSession`: live-preferred cut, cold read after disposal, typed absence.

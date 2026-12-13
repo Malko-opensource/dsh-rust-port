@@ -121,28 +121,13 @@ pub(crate) async fn session_prompt(webview: Webview, request: String) -> Result<
             .workspace_file
             .as_ref()
             .map_err(|value| error("gateway/service-unavailable", value))?;
-        let agents = host
-            .live_agents
-            .as_ref()
-            .map_err(|value| error("gateway/service-unavailable", value))?
-            .as_ref()
-            .ok_or_else(|| {
-                error(
-                    "gateway/service-unavailable",
-                    "Agent registry is unavailable",
-                )
-            })?;
-        let provider = host
+        // The desktop's API-key route; on the plugin root other routes
+        // (the account route) answer without it.
+        let provider_lookup = host
             .deepseek_api_key
             .as_ref()
-            .map_err(|value| error("gateway/service-unavailable", value))?
-            .as_ref()
-            .ok_or_else(|| {
-                error(
-                    "session/model-unavailable",
-                    "DeepSeek API-key provider is unavailable",
-                )
-            })?;
+            .map(|provider| provider.as_ref())
+            .map_err(|value| error("gateway/service-unavailable", value));
         let (header, _) = store
             .workspace_file_session(&request.session_id, false)
             .map_err(|value| error("gateway/internal", &value))?
@@ -160,27 +145,56 @@ pub(crate) async fn session_prompt(webview: Webview, request: String) -> Result<
                 json!({"reason":"use subagent delivery for this child session"}),
             ));
         }
-        let agent = agents
-            .activate_owner_session(&header)
-            .await
-            .map_err(|value| error("session/agent-busy", &value))?;
         let target = match request.mode {
             Mode::Queue => InboxTarget::NextTurn,
             Mode::Steer => InboxTarget::NextStep,
         };
-        agent
-            .accept_owner_prompt(
-                provider.clone(),
-                workspace.clone(),
-                host.attachments.as_ref().ok().cloned(),
-                OwnerPrompt {
-                    request_id: &request.request_id,
-                    target,
-                    content: request.content,
-                    client_time_zone: time_zone.as_ref(),
-                },
-            )
-            .await
+        let prompt = OwnerPrompt {
+            request_id: &request.request_id,
+            target,
+            content: request.content,
+            client_time_zone: time_zone.as_ref(),
+        };
+        let accepted = if let Some(spine) = host.spine_sessions.as_ref() {
+            // The plugin root's agent loop runs the turn.
+            let provider = provider_lookup.ok().flatten().map(|provider| provider.as_ref());
+            let agent = spine
+                .resolve(&header, provider.and_then(ported_runtime::desktop_sessions::default_selection))
+                .await
+                .map_err(|value| error("session/agent-busy", &value))?;
+            spine.prompt(&agent, provider, workspace, host.attachments.as_ref().ok(), prompt).await
+        } else {
+            let provider = provider_lookup?.ok_or_else(|| {
+                error(
+                    "session/model-unavailable",
+                    "DeepSeek API-key provider is unavailable",
+                )
+            })?;
+            let agents = host
+                .live_agents
+                .as_ref()
+                .map_err(|value| error("gateway/service-unavailable", value))?
+                .as_ref()
+                .ok_or_else(|| {
+                    error(
+                        "gateway/service-unavailable",
+                        "Agent registry is unavailable",
+                    )
+                })?;
+            let agent = agents
+                .activate_owner_session(&header)
+                .await
+                .map_err(|value| error("session/agent-busy", &value))?;
+            agent
+                .accept_owner_prompt(
+                    provider.clone(),
+                    workspace.clone(),
+                    host.attachments.as_ref().ok().cloned(),
+                    prompt,
+                )
+                .await
+        };
+        accepted
             .map_err(|error| {
                 let details = error
                     .reason
@@ -220,41 +234,51 @@ pub(crate) async fn session_file_upload(
                 json!({"field":"request"}),
             )
         })?;
-        let agent = upload_agent(&host, &session_id).await?;
+        let owner = upload_agent(&host, &session_id).await?;
         let attachments = host
             .attachments
             .as_ref()
             .map_err(|error| unavailable(error))?;
-        let value = agent
-            .upload_owner_file(attachments, upload)
-            .await
-            .map_err(|error| {
-                let details = error
-                    .reason
-                    .map_or_else(|| json!({}), |reason| json!({"reason":reason}));
-                failure(error.code, &error.message, details)
-            })?;
+        let value = match owner {
+            UploadOwner::Live(agent) => agent.upload_owner_file(attachments, upload).await,
+            UploadOwner::Spine(sessions, agent) => {
+                match ported_runtime::desktop_sessions::DesktopSessions::admit_file(attachments, upload).await {
+                    Ok(staged) => sessions.stage_upload(&agent, staged).await,
+                    Err(error) => Err(error),
+                }
+            }
+        }
+        .map_err(|error| {
+            let details = error
+                .reason
+                .map_or_else(|| json!({}), |reason| json!({"reason":reason}));
+            failure(error.code, &error.message, details)
+        })?;
         Ok(json!({"ok":true,"value":value}).to_string())
     })
     .await
     .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
 }
 
+/// The Agent an upload is staged for: the plugin root's (spine) or a
+/// `LiveAgents` one when the root is not mounted.
+pub(crate) enum UploadOwner {
+    Live(std::sync::Arc<ported_runtime::live_agents::LiveAgent>),
+    Spine(
+        std::sync::Arc<ported_runtime::desktop_sessions::DesktopSessions>,
+        std::sync::Arc<ported_runtime::plugins::agent_loop::Agent>,
+    ),
+}
+
 pub(crate) async fn upload_agent(
     host: &backend::Host,
     session_id: &ported_runtime::wire::WireText,
-) -> Result<std::sync::Arc<ported_runtime::live_agents::LiveAgent>, String> {
+) -> Result<UploadOwner, String> {
     let unavailable = |message: &str| failure("gateway/service-unavailable", message, json!({}));
     let store = host
         .session_store
         .as_ref()
         .map_err(|error| unavailable(error))?;
-    let agents = host
-        .live_agents
-        .as_ref()
-        .map_err(|error| unavailable(error))?
-        .as_ref()
-        .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
     let (header, _) = store
         .workspace_file_session(session_id, false)
         .map_err(|error| failure("gateway/internal", &error, json!({})))?
@@ -272,9 +296,29 @@ pub(crate) async fn upload_agent(
             json!({"reason":"SUBAGENT_FILE_UNSUPPORTED"}),
         ));
     }
+    if let Some(spine) = host.spine_sessions.as_ref() {
+        let default = host
+            .deepseek_api_key
+            .as_ref()
+            .ok()
+            .and_then(Option::as_deref)
+            .and_then(ported_runtime::desktop_sessions::default_selection);
+        let agent = spine
+            .resolve(&header, default)
+            .await
+            .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
+        return Ok(UploadOwner::Spine(spine.clone(), agent));
+    }
+    let agents = host
+        .live_agents
+        .as_ref()
+        .map_err(|error| unavailable(error))?
+        .as_ref()
+        .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
     agents
         .activate_owner_session(&header)
         .await
+        .map(UploadOwner::Live)
         .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))
 }
 
@@ -319,6 +363,15 @@ pub(crate) async fn session_cancel(webview: Webview, request: String) -> Result<
                 "Session is owned by subagent routing",
                 json!({"reason":"use subagent delivery for this child session"}),
             ));
+        }
+        if let Some(spine) = host.spine_sessions.as_ref() {
+            let cancelled = spine
+                .cancel(&request.session_id)
+                .map_err(|error| failure("gateway/internal", &error, json!({})))?;
+            if !cancelled {
+                return Err(not_found());
+            }
+            return Ok(json!({"ok":true,"value":{"accepted":true}}).to_string());
         }
         let agents = host
             .live_agents
@@ -393,6 +446,16 @@ pub(crate) async fn session_update_queue(
                 json!({"reason":"use subagent delivery for this child session"}),
             ));
         }
+        if host.spine_sessions.is_some() {
+            // The spine Agent has no inbox edit API yet (spine ask): queue
+            // edit/remove/steer are refused while the plugin root runs owner
+            // Sessions, never applied by a second runner.
+            return Err(failure(
+                "session/agent-busy",
+                "Queued messages cannot be changed while the agent loop owns this Session",
+                json!({"reason":"QUEUE_UPDATE_UNSUPPORTED"}),
+            ));
+        }
         let agents = host
             .live_agents
             .as_ref()
@@ -460,15 +523,27 @@ pub(crate) async fn session_create(webview: Webview, request: String) -> Result<
             .session_store
             .as_ref()
             .map_err(|error| unavailable(error))?;
-        let agents = host
-            .live_agents
-            .as_ref()
-            .map_err(|error| unavailable(error))?
-            .as_ref()
-            .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
-        let value = agents
-            .create_owner_session(store.as_ref(), host.workspace_file.as_ref().ok(), request)
-            .await
+        let created = if let Some(spine) = host.spine_sessions.as_ref() {
+            let default = host
+                .deepseek_api_key
+                .as_ref()
+                .ok()
+                .and_then(Option::as_deref)
+                .and_then(ported_runtime::desktop_sessions::default_selection);
+            let _ = &store;
+            spine.create(host.workspace_file.as_ref().ok(), request, default).await
+        } else {
+            let agents = host
+                .live_agents
+                .as_ref()
+                .map_err(|error| unavailable(error))?
+                .as_ref()
+                .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
+            agents
+                .create_owner_session(store.as_ref(), host.workspace_file.as_ref().ok(), request)
+                .await
+        };
+        let value = created
             .map_err(|error| {
                 let details = match error.code {
                     "workspace/not-found" => json!({"workspaceId":workspace_id}),
@@ -536,7 +611,6 @@ pub(crate) async fn session_select_model(
     host.spawn(move |host| async move {
         let unavailable =
             |message: &str| failure("gateway/service-unavailable", message, json!({}));
-        let provider = owner_provider(&host)?;
         let store = host
             .session_store
             .as_ref()
@@ -559,24 +633,33 @@ pub(crate) async fn session_select_model(
                 json!({"reason":"use subagent delivery for this child session"}),
             ));
         }
-        let agents = host
-            .live_agents
-            .as_ref()
-            .map_err(|error| unavailable(error))?
-            .as_ref()
-            .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
-        let agent = agents
-            .activate_owner_session(&header)
-            .await
-            .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
         let selected = T_ModelSelection {
             f_provider: request.f_provider,
             f_model: request.f_model,
             f_reasoningEffort: request.f_reasoningEffort,
         };
-        agent
-            .select_owner_model(provider, &selected)
-            .await
+        let recorded = if let Some(spine) = host.spine_sessions.as_ref() {
+            let provider = host.deepseek_api_key.as_ref().ok().and_then(Option::as_deref);
+            let agent = spine
+                .resolve(&header, provider.and_then(ported_runtime::desktop_sessions::default_selection))
+                .await
+                .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
+            spine.select_model(&agent, provider, &selected).await
+        } else {
+            let provider = owner_provider(&host)?;
+            let agents = host
+                .live_agents
+                .as_ref()
+                .map_err(|error| unavailable(error))?
+                .as_ref()
+                .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
+            let agent = agents
+                .activate_owner_session(&header)
+                .await
+                .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
+            agent.select_owner_model(provider, &selected).await
+        };
+        recorded
             .map_err(|error| {
                 let details = if error.code == "session/model-unavailable" {
                     json!({"provider":selected.f_provider,"model":selected.f_model})

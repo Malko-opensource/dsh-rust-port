@@ -132,7 +132,13 @@ pub(crate) async fn file_upload_begin(webview: Webview, request: String) -> Resu
         .as_ref()
         .map_err(|error| failure("gateway/service-unavailable", error, json!({})))?
         .clone();
-    let agent = upload_agent(&host, &request.session_id).await?;
+    // Resolving the Agent touches the Agent registries and Session store:
+    // on the host thread.
+    let session_id = request.session_id.clone();
+    let agent = host
+        .spawn(move |host| async move { upload_agent(&host, &session_id).await })
+        .await
+        .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))??;
     let (sender, receiver) = mpsc::channel(1);
     let (finished, result) = oneshot::channel();
     let signal = AbortSignal::default();
@@ -145,15 +151,33 @@ pub(crate) async fn file_upload_begin(webview: Webview, request: String) -> Resu
     host.uploads.insert(id, transfer)?;
     tauri::async_runtime::spawn(async move {
         let _admission = host;
-        let result = agent
-            .upload_owner_stream(
-                &attachments,
-                &mut Receiver(receiver),
-                request.name,
-                media_type,
-                &signal,
-            )
-            .await
+        let result = match agent {
+            crate::native_session::UploadOwner::Live(agent) => {
+                agent
+                    .upload_owner_stream(&attachments, &mut Receiver(receiver), request.name, media_type, &signal)
+                    .await
+            }
+            crate::native_session::UploadOwner::Spine(sessions, agent) => {
+                use ported_runtime::desktop_sessions::DesktopSessions;
+                match DesktopSessions::admit_stream(&attachments, &mut Receiver(receiver), request.name, media_type, &signal).await {
+                    Ok(_) if signal.reason().is_some() => Err(ported_runtime::live_agents::PromptFailure::new(
+                        "session/agent-busy",
+                        "File upload cancelled",
+                        Some("File upload cancelled".into()),
+                    )),
+                    // Staging touches the Agent registry: on the host thread.
+                    Ok(staged) => match _admission.spawn(move |_| async move { sessions.stage_upload(&agent, staged).await }).await {
+                        Ok(staged) => staged,
+                        Err(error) => Err(ported_runtime::live_agents::PromptFailure::new(
+                            "gateway/internal",
+                            error.to_string(),
+                            None,
+                        )),
+                    },
+                    Err(error) => Err(error),
+                }
+            }
+        }
             .map(|value| json!({"ok":true,"value":value}).to_string())
             .map_err(|error| {
                 failure(

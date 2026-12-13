@@ -32,59 +32,7 @@ impl LiveAgents {
             MaybeMissing::Present(value) => Some(value),
             MaybeMissing::Missing => None,
         };
-        let workspace = match request.f_workspaceId {
-            MaybeMissing::Missing => None,
-            MaybeMissing::Present(value) => {
-                if explicit.is_some() {
-                    return Err(PromptFailure::new(
-                        "gateway/bad-request",
-                        "session.create accepts workspaceId or cwd, not both",
-                        None,
-                    ));
-                }
-                let id = String::from_utf16_lossy(&value.value().0);
-                let file = workspace_file.ok_or_else(|| {
-                    PromptFailure::new(
-                        "workspace/not-found",
-                        "Workspace registry is unavailable",
-                        None,
-                    )
-                })?;
-                let view = workspaces::list(file)
-                    .map_err(failure)?
-                    .into_iter()
-                    .find(|workspace| workspace.workspace_id == id)
-                    .ok_or_else(|| {
-                        PromptFailure::new(
-                            "workspace/not-found",
-                            format!("workspace \"{id}\" not found"),
-                            None,
-                        )
-                    })?;
-                Some((file, view))
-            }
-        };
-        let directory = workspace
-            .as_ref()
-            .map(|(_, view)| workspaces::input_path(&view.path))
-            .or_else(|| {
-                explicit
-                    .as_ref()
-                    .map(|path| workspaces::input_path(&path.0))
-            })
-            .unwrap_or_else(|| std::env::current_dir().map_err(|error| error.to_string()))
-            .map_err(failure)?;
-        let directory = if directory.is_absolute() {
-            directory
-        } else {
-            std::env::current_dir()
-                .map_err(|error| failure(error.to_string()))?
-                .join(directory)
-        };
-        std::fs::create_dir_all(&directory).map_err(|error| failure(error.to_string()))?;
-        let canonical =
-            dunce::canonicalize(directory).map_err(|error| failure(error.to_string()))?;
-        let cwd = WireText(workspaces::path_units(&canonical).map_err(failure)?);
+        let (workspace, canonical, cwd) = owner_location(workspace_file, request.f_workspaceId, explicit)?;
         let _activation = self.activation.lock().await;
         let existing = wanted
             .as_ref()
@@ -209,6 +157,71 @@ impl LiveAgents {
             f_agentPreset: MaybeMissing::Missing,
         })
     }
+}
+
+/// Where `session.create` places a Session: the named Workspace's path,
+/// else the explicit `cwd`, else the Host's working directory, created and
+/// canonicalized (shared by `LiveAgents` and the spine's desktop Sessions).
+pub(crate) fn owner_location<'a>(
+    workspace_file: Option<&'a WorkspaceFile>,
+    workspace_id: MaybeMissing<crate::brands::port_types_381bc5a81bb4::T_WorkspaceId>,
+    explicit: Option<WireText>,
+) -> Result<(Option<(&'a WorkspaceFile, workspaces::View)>, std::path::PathBuf, WireText), PromptFailure> {
+    let failure = |message: String| PromptFailure::new("gateway/internal", message, None);
+        let workspace = match workspace_id {
+            MaybeMissing::Missing => None,
+            MaybeMissing::Present(value) => {
+                if explicit.is_some() {
+                    return Err(PromptFailure::new(
+                        "gateway/bad-request",
+                        "session.create accepts workspaceId or cwd, not both",
+                        None,
+                    ));
+                }
+                let id = String::from_utf16_lossy(&value.value().0);
+                let file = workspace_file.ok_or_else(|| {
+                    PromptFailure::new(
+                        "workspace/not-found",
+                        "Workspace registry is unavailable",
+                        None,
+                    )
+                })?;
+                let view = workspaces::list(file)
+                    .map_err(failure)?
+                    .into_iter()
+                    .find(|workspace| workspace.workspace_id == id)
+                    .ok_or_else(|| {
+                        PromptFailure::new(
+                            "workspace/not-found",
+                            format!("workspace \"{id}\" not found"),
+                            None,
+                        )
+                    })?;
+                Some((file, view))
+            }
+        };
+        let directory = workspace
+            .as_ref()
+            .map(|(_, view)| workspaces::input_path(&view.path))
+            .or_else(|| {
+                explicit
+                    .as_ref()
+                    .map(|path| workspaces::input_path(&path.0))
+            })
+            .unwrap_or_else(|| std::env::current_dir().map_err(|error| error.to_string()))
+            .map_err(failure)?;
+        let directory = if directory.is_absolute() {
+            directory
+        } else {
+            std::env::current_dir()
+                .map_err(|error| failure(error.to_string()))?
+                .join(directory)
+        };
+        std::fs::create_dir_all(&directory).map_err(|error| failure(error.to_string()))?;
+        let canonical =
+            dunce::canonicalize(directory).map_err(|error| failure(error.to_string()))?;
+        let cwd = WireText(workspaces::path_units(&canonical).map_err(failure)?);
+    Ok((workspace, canonical, cwd))
 }
 
 impl LiveAgent {

@@ -68,7 +68,12 @@ fn parts(fixture: &Fixture, mailbox: Mailbox) -> DesktopRootParts {
     DesktopRootParts {
         home: fixture.home.clone(),
         profile: RootProfile::of(&fixture.profile, &fixture.home).unwrap(),
-        env: fixture.profile.launch_environment.process_env(),
+        // The desktop's home is `DSH_HOME` resolved (main.rs); the Host inherits it.
+        env: {
+            let mut env = fixture.profile.launch_environment.process_env();
+            env.insert("DSH_HOME".into(), fixture.home.to_string_lossy().into_owned());
+            env
+        },
         launch_environment: fixture.profile.launch_environment.snapshot.clone(),
         telemetry_disabled_env: None,
         mailbox,
@@ -200,5 +205,92 @@ fn a_desktop_turn_runs_through_the_agent_loop() {
         let after: Vec<SessionSignal> = std::iter::from_fn(|| events.try_next()).collect();
         assert!(after.iter().any(|signal| matches!(signal, SessionSignal::Disposed { id } if id == &WireText::from("s1"))));
         assert!(!after.iter().any(|signal| matches!(signal, SessionSignal::AgentDisposed { .. })));
+    });
+}
+
+/// Prerequisite 1: the welcome flow's key is the one the root's
+/// `credentials` (dsh-credentials-local) resolves for the
+/// `deepseek-official` route: the same `.credentials.yaml` under the
+/// desktop home, read relative to the Host's facts, and a later save is
+/// picked up by the provider's watcher.
+#[test]
+fn a_key_the_welcome_flow_saved_reaches_the_root_credentials() {
+    use crate::plugins::credentials::Credentials;
+    let fixture = fixture();
+    let welcome = fixture.profile.mount_welcome(&fixture.home).unwrap();
+    assert!(welcome.save("sk-welcome-1"), "the welcome flow stores the key");
+    on_host(move |mailbox| async move {
+        let root = DesktopRoot::mount(parts(&fixture, mailbox)).unwrap();
+        root.ready();
+        let credentials = root.context().get::<Credentials>("credentials").expect("credentials-local starts");
+        let resolved = credentials.resolve("DEEPSEEK_API_KEY").await.unwrap().expect("the saved key resolves");
+        assert_eq!((resolved.value.as_str(), resolved.source.as_str()), ("sk-welcome-1", "file"));
+        assert!(welcome.save("sk-welcome-2"));
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            let value = credentials.resolve("DEEPSEEK_API_KEY").await.unwrap().map(|resolved| resolved.value);
+            if value.as_deref() == Some("sk-welcome-2") {
+                break;
+            }
+            assert!(std::time::Instant::now() < deadline, "a later save reaches the root: {value:?}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        root.dispose().await;
+    });
+}
+
+/// Prerequisite 2 and Q4: the account route's `deepseekAccount` is the
+/// desktop adapter, and interim/captured packages (recorded shapes) do not
+/// start in the desktop root.
+#[test]
+fn the_root_provides_the_account_and_hides_recorded_shapes() {
+    let fixture = fixture();
+    on_host(move |mailbox| async move {
+        let root = DesktopRoot::mount(parts(&fixture, mailbox)).unwrap();
+        root.ready();
+        let ctx = root.context();
+        assert!(ctx.has("deepseekAccount"), "{:?}", ctx.root().diagnostics());
+        assert!(
+            !ctx.root().diagnostics().iter().any(|line| line.contains("deepseekAccount")),
+            "the account route's running-task report is active: {:?}",
+            ctx.root().diagnostics()
+        );
+        let names: Vec<String> = fixture.profile.tree().unwrap().rows().iter().flat_map(row_names).collect();
+        let recorded: Vec<&String> = names.iter().filter(|name| crate::plugins::recorded_only(name)).collect();
+        assert!(!recorded.is_empty(), "the desktop profile names recorded-only packages: {recorded:?}");
+        let catalog = DesktopCatalog { persistence: None };
+        for name in &recorded {
+            let refused = catalog.resolve(ctx, name).err().unwrap_or_else(|| panic!("{name} must not resolve"));
+            assert!(refused.contains("has only a recorded shape"), "{refused}");
+        }
+        // Rows the profile mounts are reported.
+        for name in &recorded {
+            assert!(
+                root.report().unsupported.iter().any(|row| row.contains(&format!("package {name} has only a recorded shape"))),
+                "{name} must not start: {:?}",
+                root.report().unsupported
+            );
+        }
+        // Interim ports keep serving (the subagent package injects the working directory).
+        assert!(ctx.has("workingDirectory"));
+        // PTC and workflows are served (a run without Node fails loudly).
+        for name in ["@deepseek-ai/dsh-ptc-runtime-node", "@deepseek-ai/dsh-workflow-ptc", "@deepseek-ai/dsh-tool-workflow"] {
+            assert!(catalog.resolve(ctx, name).is_ok(), "{name} resolves");
+        }
+        // A real port wins over a recorded shape of the same package.
+        assert!(catalog.resolve(ctx, "@deepseek-ai/dsh-credentials-local").is_ok());
+        root.dispose().await;
+    });
+}
+
+/// Q3: a profile that enables the segmented SQLite Session store is refused.
+#[test]
+fn a_segmented_session_store_profile_is_refused() {
+    let fixture = fixture();
+    on_host(move |mailbox| async move {
+        let mut parts = parts(&fixture, mailbox);
+        parts.profile.segmented_sessions = true;
+        let error = DesktopRoot::mount(parts).err().expect("refused");
+        assert!(error.contains(SEGMENTED_SESSIONS), "{error}");
     });
 }

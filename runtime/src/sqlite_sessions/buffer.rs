@@ -429,6 +429,13 @@ impl BufferedSessionEvents {
         Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.accepted_prompt(request_id))
     }
 
+    /// Whether an empty prompt may continue a failed generation (the
+    /// continuation projection's `ending`).
+    pub(crate) fn can_continue_prompt(&self) -> Result<bool, String> {
+        let log = self.live_log.lock().unwrap();
+        Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.can_continue_prompt())
+    }
+
     pub(crate) fn observed_prompts(&self, mut observe: impl FnMut(&dyn Fn(&WireText) -> bool)) {
         let log = self.live_log.lock().unwrap();
         observe(&|id| log.as_ref().is_none_or(|log| log.prompt_was_observed(id)));

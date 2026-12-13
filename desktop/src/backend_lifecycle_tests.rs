@@ -284,6 +284,7 @@ async fn host_requests_and_teardown_run_on_the_host_thread_in_shutdown_order() {
         [
             "quit_inspection.dispose",
             "schedule_driver.dispose",
+            "plugin_root.dispose",
             "session_signals.close",
             "streams.retire",
             "uploads.close",
@@ -333,4 +334,104 @@ async fn exit_teardown_does_not_wait_for_an_admission_parked_on_the_ui_thread() 
     // The UI thread runs again only after Exit's wait returns.
     parked.recv().unwrap()();
     assert_eq!(round_trip.await.unwrap(), Ok(7));
+}
+
+/// A headless desktop owner turn: the real backend mounts the desktop
+/// profile on the plugin root, owner Session commands run on its agent
+/// loop with a loopback model under the desktop route's id (no network,
+/// no key), the Session host observes the root, and teardown unloads the
+/// root before the streams retire.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn owner_sessions_run_on_the_plugin_root_agent_loop() {
+    use ported_runtime::{
+        live_agents::{OwnerPrompt, OwnerPromptPart},
+        plugin_host::registries::llm::{Adapter, BoxStream, Chunks, GenerateOptions, Llm, ModelInfo},
+        session_inbox::InboxTarget,
+        wire::WireText,
+    };
+    use serde_json::{json, Value};
+    struct Loopback(Arc<Mutex<Vec<String>>>);
+    impl Adapter for Loopback {
+        fn model_info(&self, _: &str, _: &str) -> Result<ModelInfo, String> {
+            Ok(ModelInfo::default())
+        }
+        fn stream(&self, options: GenerateOptions) -> BoxStream {
+            self.0.lock().unwrap().push(format!("{}/{}", options.provider, options.model));
+            Box::new(Chunks(vec![
+                json!({"type": "block-start", "index": 0, "blockType": "text"}),
+                json!({"type": "text-delta", "index": 0, "text": "hi"}),
+                json!({"type": "block-end", "index": 0, "block": {"type": "text", "text": "hi"}}),
+                json!({"type": "finish", "reason": {"kind": "stop"}}),
+            ].into()))
+        }
+    }
+    let f = Fixture::new();
+    f.owner.start().await.unwrap();
+    let host = f.access().unwrap();
+    let cwd = f.owner.paths.user_home.join("project");
+    let outcome = host
+        .spawn(move |host| async move {
+            let root = host.plugin_root.as_ref().map_err(Clone::clone)?.clone();
+            let sessions = host.spine_sessions.as_ref().cloned().ok_or("the root serves no Agents")?;
+            let provider = host.deepseek_api_key.as_ref().map_err(Clone::clone)?.clone().ok_or("no desktop route")?;
+            let default = ported_runtime::desktop_sessions::default_selection(&provider);
+            let requests = Arc::new(Mutex::new(Vec::new()));
+            let llm = root.context().get::<Llm>("llm").ok_or("no llm")?;
+            let _model = llm.register_adapter(root.context(), vec!["deepseek-official".into()], Arc::new(Loopback(requests.clone())))?;
+            let request = serde_json::from_str(&json!({"cwd": cwd}).to_string()).map_err(|e| e.to_string())?;
+            let created = sessions
+                .create(host.workspace_file.as_ref().ok(), request, default.clone())
+                .await
+                .map_err(|e| e.message)?;
+            let id = created.f_sessionId.value().clone();
+            let store = host.session_store.as_ref().map_err(Clone::clone)?.clone();
+            let (header, _) = store.workspace_file_session(&id, false)?.ok_or("not stored")?;
+            let agent = sessions.resolve(&header, default).await?;
+            let content: Vec<OwnerPromptPart> = serde_json::from_str(r#"[{"type":"text","text":"hello"}]"#).map_err(|e| e.to_string())?;
+            let request_id = WireText::from("request-1");
+            let workspace = host.workspace_file.as_ref().map_err(Clone::clone)?;
+            sessions
+                .prompt(&agent, Some(&provider), workspace, host.attachments.as_ref().ok(), OwnerPrompt {
+                    request_id: &request_id,
+                    target: InboxTarget::NextTurn,
+                    content,
+                    client_time_zone: None,
+                })
+                .await
+                .map_err(|e| e.message)?;
+            agent.when_idle().await;
+            agent.session().flush(None).await?;
+            // The Host's own Session host lists the Session with its live Agent.
+            let session_host = host.session_host.as_ref().ok_or("no Session host")?;
+            let listed = session_host.summary_for(&id).ok_or("not attached")?;
+            use ported_runtime::plugin_host::registries::AgentHandle;
+            let kinds: Vec<String> = agent
+                .snapshot_events(0, None)
+                .iter()
+                .map(|event: &Arc<Value>| event["type"].as_str().unwrap_or("").to_owned())
+                .collect();
+            let requests = requests.lock().unwrap().clone();
+            Ok::<_, String>((listed.agent_available, kinds, requests))
+        })
+        .await
+        .unwrap();
+    let (available, kinds, requests) = outcome.unwrap_or_else(|error| panic!("{error}"));
+    assert!(available, "the Session host sees the spine Agent");
+    assert!(kinds.iter().any(|kind| kind == "assistant/message") && kinds.iter().any(|kind| kind == "turn/end"), "{kinds:?}");
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].starts_with("deepseek-official/"), "{requests:?}");
+    let signals = host.session_signals.subscribe();
+    let native = f.owner.controller.host().unwrap();
+    drop(host);
+    f.owner.close().await.unwrap();
+    // The root unloaded while the signal hub still delivered: the Session's
+    // writer release reached the Session host's subscribers.
+    let seen: Vec<_> = std::iter::from_fn(|| signals.try_next()).collect();
+    assert!(
+        seen.iter().any(|signal| matches!(signal, ported_runtime::session_events::SessionSignal::Disposed { .. })),
+        "the root's Sessions are released before the hub closes"
+    );
+    let steps: Vec<_> = native.trace.lock().unwrap().iter().map(|(step, _)| *step).collect();
+    let at = |name| steps.iter().position(|step| *step == name).unwrap();
+    assert!(at("plugin_root.dispose") < at("session_signals.close") && at("session_signals.close") < at("streams.retire"), "{steps:?}");
 }

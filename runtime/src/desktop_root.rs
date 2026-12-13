@@ -86,9 +86,21 @@ impl Catalog for DesktopCatalog {
                 return Ok(Arc::new(SharedPersistence(persistence.clone())));
             }
         }
-        crate::plugins::NativeCatalog.resolve(ctx, name)
+        if name == crate::desktop_account::PACKAGE {
+            return Ok(Arc::new(crate::desktop_account::DesktopAccountPlugin));
+        }
+        // Captured contributions register recorded shapes (tool schemas
+        // without handlers, guidance for them): a real model must not be
+        // offered them (integrator decision Q4). Interim ports keep running:
+        // their narrowed runtimes have real handlers (dsh-working-directory
+        // is the `workingDirectory` the subagent package injects).
+        if crate::plugins::recorded_only(name) {
+            return Err(format!("package {name} has only a recorded shape in this build"));
+        }
+        crate::plugins::ported(name).ok_or_else(|| format!("package {name} has no runtime in this build"))
     }
 }
+
 
 /// `@deepseek-ai/dsh-session-persistence-jsonl` over the Host's store.
 struct SharedPersistence(Arc<SessionPersistence>);
@@ -184,13 +196,25 @@ pub struct RootProfile {
     pub patch_path: PathBuf,
     /// The bundles the profile started (`profileContext.startedBundles`).
     pub started_bundles: Vec<String>,
+    /// The profile enables the segmented SQLite Session store
+    /// ([`SEGMENTED_SESSIONS`]) instead of the JSONL one.
+    pub segmented_sessions: bool,
 }
+
+/// The segmented SQLite Session store. The original desktop's default
+/// profile (dsh-base + dsh-web-app) stores JSONL; this package has no
+/// plugin-host port, so a profile that enables it is refused by the root
+/// (integrator decision Q3): its writers would be a second registry over
+/// the Host's Session files.
+pub const SEGMENTED_SESSIONS: &str = "@deepseek-ai/dsh-session-persistence-sqlite";
 
 impl RootProfile {
     pub fn of(profile: &DesktopProfile, home: &Path) -> Result<Self, String> {
         let dir = crate::desktop_ownership::DesktopPaths::from_home(home).profile;
+        let tree = profile.tree()?;
         Ok(Self {
-            rows: profile.tree()?.rows().to_vec(),
+            segmented_sessions: tree.has_service(SEGMENTED_SESSIONS)?,
+            rows: tree.rows().to_vec(),
             base_url: crate::sdk_cli::profile::file_url(
                 &dir.join(crate::dump_contracts::PROFILE_ROOT_FILENAME),
             ),
@@ -215,7 +239,7 @@ pub struct DesktopRootParts {
     /// The `dsh-host` thread's mailbox (`hostMailbox`).
     pub mailbox: Mailbox,
     /// The Host's Session store and live writers; `None` lets the package
-    /// open its own (no Host store, or the SQLite store).
+    /// open its own (no Host store). A SQLite-store profile is refused.
     pub persistence: Option<Arc<SessionPersistence>>,
     /// Compose the profile's rows again for hmr; `None` leaves hmr pending.
     pub compose: Option<ComposeRows>,
@@ -236,6 +260,11 @@ impl DesktopRoot {
     pub fn mount(parts: DesktopRootParts) -> Result<Self, String> {
         crate::debug_assert_host_thread!();
         let DesktopRootParts { home, profile, env, launch_environment, telemetry_disabled_env, mailbox, persistence, compose } = parts;
+        if profile.segmented_sessions {
+            return Err(format!(
+                "the desktop's plugin root is refused: the profile enables {SEGMENTED_SESSIONS}, which has no plugin-host port; enable @deepseek-ai/dsh-session-persistence-jsonl instead"
+            ));
+        }
         let ctx = Root::new(RootFacts {
             home: home.clone(),
             cwd: profile.dir.to_string_lossy().into_owned(),

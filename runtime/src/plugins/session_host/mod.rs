@@ -47,12 +47,36 @@ use std::sync::Arc;
 /// from the observation it already holds, never by a second lookup).
 pub type Activator = Arc<dyn Fn(&Header) + Send + Sync>;
 
+/// The live Agent registry the Session host lists and resumes through: the
+/// desktop's `LiveAgents`, or the plugin root's spine Agents
+/// (`desktop_sessions`). Host thread only.
+pub trait SessionAgents: Send + Sync {
+    /// Every live Agent: its Session id and whether a turn is running.
+    fn facts(&self) -> Vec<(WireText, bool)>;
+    /// Find or resume the live Agent of an ordinary Session (`resolveAgent`).
+    fn resume<'a>(&'a self, header: &'a Header) -> crate::plugin_host::BoxFuture<'a, Result<(), String>>;
+}
+
+impl SessionAgents for LiveAgents {
+    fn facts(&self) -> Vec<(WireText, bool)> {
+        use crate::desktop_tasks::AgentRoster;
+        self.list()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|view| (view.id, view.status == "running"))
+            .collect()
+    }
+    fn resume<'a>(&'a self, header: &'a Header) -> crate::plugin_host::BoxFuture<'a, Result<(), String>> {
+        Box::pin(async move { self.activate_owner_session(header).await.map(drop) })
+    }
+}
+
 /// The Session capability assembly the controller reads.
 #[derive(Clone)]
 pub struct SessionHost {
     pub store: Arc<dyn SessionReader>,
     pub live: Option<Arc<LiveSqliteSessions>>,
-    pub agents: Option<Arc<LiveAgents>>,
+    pub agents: Option<Arc<dyn SessionAgents>>,
     pub projections: Option<ProjectionRegistry>,
     pub signals: Option<Arc<SessionSignals>>,
     pub activator: Option<Activator>,

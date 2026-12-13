@@ -23,6 +23,12 @@ mod session_create;
 pub(crate) mod tools;
 pub use session_output::SessionOutput;
 pub use uploaded_files::EncodedUpload;
+pub use uploaded_files::UploadValue;
+pub use owner_prompt::PromptFailure;
+pub(crate) use owner_prompt::Admission;
+pub use uploaded_files::StagedAttachment;
+pub(crate) use uploaded_files::{admit_file, admit_stream, StagedFiles};
+pub(crate) use session_create::owner_location;
 use std::{collections::HashMap, sync::{Arc, Mutex, Weak}};
 use tokio::sync::watch;
 
