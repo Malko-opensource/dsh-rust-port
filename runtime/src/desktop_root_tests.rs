@@ -123,6 +123,14 @@ fn the_desktop_profile_mounts_on_the_plugin_root() {
         for service in ["agents", "llm", "tools", "commands", "systemPrompt", "profileContext", "liveLoader", "profileRecomposer"] {
             assert!(ctx.has(service), "{service} is provided; diagnostics: {:?}", ctx.root().diagnostics());
         }
+        // The base bundle composes `@deepseek-ai/dsh-agent-team`: the plugin
+        // gateway's `agentTeams/setEnabled` reaches its service (an unknown
+        // agent fails the lookup, not the invocation).
+        assert!(ctx.has("agentTeams"), "agent-team is composed");
+        let refused = crate::plugin_host::gateway::call(ctx, "agentTeams/setEnabled", &json!({"agentId": "missing", "enabled": true}))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code, "gateway/lookup-not-found");
         let persistence = ctx.get::<SessionPersistence>("sessionPersistence").unwrap();
         assert!(Arc::ptr_eq(&persistence, &fixture.persistence), "the Host's Session store is shared");
         let profile = ctx.bridge("profileContext").and_then(|bridge| bridge.project()).unwrap();
