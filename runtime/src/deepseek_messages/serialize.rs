@@ -56,6 +56,12 @@ impl PreparedMessages {
     pub fn body(&self) -> &RawValue {
         &self.body
     }
+
+    /// Replace the body with the same request plus merged extension fields
+    /// (llm-deepseek request-extensions.ts); the model and beta flags stay.
+    pub(crate) fn replace_body(&mut self, body: Box<RawValue>) {
+        self.body = body;
+    }
 }
 
 #[derive(Serialize)]

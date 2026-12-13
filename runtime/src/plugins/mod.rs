@@ -30,6 +30,7 @@ pub mod hmr;
 pub mod interim;
 pub mod leaves2;
 pub mod llm_replay;
+pub mod llm_deepseek;
 pub mod mcp;
 pub mod credentials;
 pub mod permissions;
@@ -88,6 +89,9 @@ fn native(name: &str) -> Option<Arc<dyn Plugin>> {
         return Some(plugin);
     }
     if let Some(plugin) = llm_replay::plugin(name) {
+        return Some(plugin);
+    }
+    if let Some(plugin) = llm_deepseek::plugin(name) {
         return Some(plugin);
     }
     if let Some(plugin) = attachments::plugin(name) {
