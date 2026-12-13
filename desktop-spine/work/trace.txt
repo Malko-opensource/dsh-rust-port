@@ -1,0 +1,70 @@
+TRACE mounted
+TRACE disposing
+TRACE fiber 307 plugin-recommendations (@deepseek-ai/dsh-plugin-recommendations)
+TRACE fiber 304 creation-recommendations (@deepseek-ai/dsh-creation-recommendations)
+TRACE fiber 296 action-cards (@deepseek-ai/dsh-action-cards)
+TRACE fiber 293 deliverable-file-references (deliverable-file-references)
+TRACE fiber 290 skill-office (@deepseek-ai/dsh-skill-office)
+TRACE fiber 283 mcp-manager (mcp-manager)
+TRACE fiber 279 plugin-inventory (@deepseek-ai/dsh-host-plugin-inventory)
+TRACE fiber 275 message-feedback (@deepseek-ai/dsh-message-feedback)
+TRACE fiber 271 fs-sandbox (@deepseek-ai/dsh-fs-sandbox)
+TRACE fiber 268 agent-loop (@deepseek-ai/dsh-agent-loop)
+TRACE fiber 254 activationOwner
+TRACE fiber 237 subagents.managerBinding()
+TRACE fiber 218 system-prompt (@deepseek-ai/dsh-system-prompt)
+TRACE fiber 205 tools (@deepseek-ai/dsh-tools)
+TRACE fiber 203 mcp-resources (mcp-resources)
+TRACE fiber 200 web-fetch-http (web-fetch-http)
+TRACE fiber 196 web (@deepseek-ai/dsh-web)
+TRACE fiber 188 repeat-tool-reminder (@deepseek-ai/dsh-repeat-tool-reminder)
+TRACE fiber 182 image-offload (@deepseek-ai/dsh-compaction-image-offload)
+TRACE fiber 180 session-checkpoint-policy (session-checkpoint-policy)
+TRACE fiber 175 spill-local (@deepseek-ai/dsh-spill-local)
+TRACE fiber 173 subagent-fork-in-process (@deepseek-ai/dsh-subagent-fork-in-process)
+TRACE fiber 171 subagent-spawn-in-process (@deepseek-ai/dsh-subagent-spawn-in-process)
+TRACE fiber 169 tool-agent-team (@deepseek-ai/dsh-tool-agent-team)
+TRACE fiber 167 agent-team (@deepseek-ai/dsh-agent-team)
+TRACE fiber 165 subagent (@deepseek-ai/dsh-subagent)
+TRACE fiber 161 token-meter (@deepseek-ai/dsh-token-meter)
+TRACE fiber 138 goal-round-driver (@deepseek-ai/dsh-goal-round-driver)
+TRACE fiber 130 goal (@deepseek-ai/dsh-goal)
+TRACE fiber 125 command-feedback (@deepseek-ai/dsh-command-feedback)
+TRACE fiber 120 commands (@deepseek-ai/dsh-commands)
+TRACE fiber 116 skill (@deepseek-ai/dsh-skill)
+TRACE fiber 112 shell-env (@deepseek-ai/dsh-shell-env)
+TRACE fiber 110 @deepseek-ai/dsh-permission-presets#commands
+TRACE fiber 104 permission (@deepseek-ai/dsh-permission-presets)
+TRACE fiber 102 @deepseek-ai/dsh-user-approval#tools
+TRACE fiber 100 @deepseek-ai/dsh-user-approval#systemPrompt
+TRACE fiber 96 approval (@deepseek-ai/dsh-user-approval)
+TRACE fiber 92 bash-sandbox (@deepseek-ai/dsh-bash-sandbox)
+TRACE fiber 90 @deepseek-ai/dsh-sandbox-policy#systemPrompt
+TRACE fiber 86 sandbox-policy (@deepseek-ai/dsh-sandbox-policy)
+TRACE fiber 79 sandbox (@deepseek-ai/dsh-sandbox-local)
+TRACE fiber 74 subprocess (@deepseek-ai/dsh-subprocess-local)
+TRACE fiber 68 session-projection (@deepseek-ai/dsh-session-projection)
+TRACE fiber 66 working-directory (@deepseek-ai/dsh-working-directory)
+TRACE fiber 62 attachment-local (@deepseek-ai/dsh-attachment-local)
+TRACE fiber 52 session-persistence-jsonl (@deepseek-ai/dsh-session-persistence-jsonl)
+TRACE fiber 47 credentials (credentials-local)
+TRACE fiber 45 agent (@deepseek-ai/dsh-agent)
+TRACE fiber 41 @deepseek-ai/dsh-user-questions#projection
+TRACE fiber 32 user-questions (@deepseek-ai/dsh-user-questions)
+TRACE fiber 30 session-title-llm (session-title-first-prompt-llm)
+TRACE fiber 28 session-title (@deepseek-ai/dsh-session-title)
+TRACE fiber 26 session-log-deepseek (@deepseek-ai/dsh-session-log-deepseek)
+TRACE fiber 22 deepseek-llm-api-extensions (@deepseek-ai/dsh-deepseek-llm-api-extensions)
+TRACE fiber 18 llm (@deepseek-ai/dsh-llm)
+TRACE fiber 16 hmr (@deepseek-ai/dsh-hmr)
+TRACE fiber 9 plugin-manager (@deepseek-ai/dsh-plugin-manager)
+TRACE pending cleanup [296, 0] []
+TRACE pending cleanup [283, 0] []
+TRACE pending cleanup [268, 0] []
+TRACE pending cleanup [237, 165, 0] []
+TRACE pending cleanup [175, 0] []
+TRACE pending cleanup [138, 0] []
+TRACE pending cleanup [74, 0] []
+TRACE pending cleanup [52, 0] []
+TRACE pending cleanup [16, 0] []
+TRACE pending cleanup [9, 0] []

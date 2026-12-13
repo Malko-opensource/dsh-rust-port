@@ -1,0 +1,63 @@
+     × binds comment VML independently of relationship order and ZIP entry order
+     × falls back to microtask batching in raf mode without requestAnimationFrame
+     × opens case-parts with cells, styles, comments, Tables and hyperlinks
+     × opens case-root with cells, styles, comments, Tables and hyperlinks
+     × opens combined without changing source bytes
+     × opens comments without changing source bytes
+     × opens orphan-drawing with cells, styles, comments, Tables and hyperlinks
+     × opens part-name without changing source bytes
+     × opens prefix without changing source bytes
+     × opens relative without changing source bytes
+     × opens strict with cells, styles, comments, Tables and hyperlinks
+     × opens table without changing source bytes
+     × preserves comments and Tables in cdata
+     × preserves comments and Tables in parts-path
+     × preserves comments and Tables in rich
+     × preserves comments and Tables in strings-path
+     × preserves comments and Tables in styles-path
+     × preserves comments and Tables in utf16-metadata
+     × preserves comments and Tables in utf16-sheet
+     × preserves comments and Tables in workbook-path
+     × rejects ambiguous ASCII case-equivalent entries for _rels/.rels
+     × rejects ambiguous ASCII case-equivalent entries for xl/workbook.xml
+     × requires an explicit Host base outside a document before opening a socket
+   × decodes utf-16be parts and relationships with and without a BOM
+   × decodes utf-16le parts and relationships with and without a BOM
+   × does not fold non-ASCII characters when resolving part names
+   × ignores unrelated binary parts without trying to decode them as XML
+   × installs settings labels for every shipped language and retains the shared lookup and owner lifetime
+   × matches physical press, chord, release and composition decisions in the pinned desktop window
+   × omits orphan DrawingML and its relationships while retaining comment VML
+   × persists a browser drag against the complete account, keeps hidden slots and restores the v5 view
+   × preserves text split across escaped text and CDATA segments
+   × preserves the complete preview and referenced-content notices for case-parts
+   × preserves the complete preview and referenced-content notices for case-root
+   × preserves the complete preview and referenced-content notices for orphan-drawing
+   × preserves the complete preview and referenced-content notices for strict
+   × preserves the complete preview for cdata
+   × preserves the complete preview for parts-path
+   × preserves the complete preview for rich
+   × preserves the complete preview for strings-path
+   × preserves the complete preview for styles-path
+   × preserves the complete preview for utf16-metadata
+   × preserves the complete preview for utf16-sheet
+   × preserves the complete preview for workbook-path
+   × reads an independently generated Office XLS fixture
+   × registers the workspace command with the real service and releases it with its owner
+   × rejects a duplicate officeDocument relationship
+   × rejects a external officeDocument relationship
+   × rejects a missing officeDocument relationship
+   × rejects a worksheet relationship with no target
+   × rejects ambiguous part names before filtering can hide either entry
+   × rejects malformed UTF-16 without replacing invalid code units
+   × rejects missing core part _rels/.rels
+   × rejects missing core part xl/_rels/workbook.xml.rels
+   × rejects missing core part xl/sharedStrings.xml
+   × rejects missing core part xl/styles.xml
+   × rejects missing core part xl/workbook.xml
+   × rejects missing referenced metadata xl/comments/comment1.xml
+   × rejects missing referenced metadata xl/drawings/commentsDrawing1.vml
+   × rejects missing referenced metadata xl/tables/table1.xml
+   × retains a desktop checkpoint without opening the native page on mount
+   × retains styles, formulas, hidden sheets and notices in the combined workbook
+   × shows cold sessions for the selected workspace and pins the exact UTF-16 session id

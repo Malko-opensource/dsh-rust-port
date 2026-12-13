@@ -1,0 +1,10 @@
+**BLOCKER** — [native_session.rs:623](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine/desktop/src/native_session.rs:623): Entering `SessionHost::call_with` on `dsh-host` does not keep its reads there. [routes.rs:105](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine/runtime/src/plugins/session_host/routes.rs:105) moves list, page, events, projections, and search to `offthread::blocking`; attachment does the same at line 147. Those calls read the store and live writer registry, violating the stated host-thread policy. The [event forwarder](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine/runtime/src/plugins/session_host/events.rs:87) also moves summary reads off-thread.
+
+**BLOCKER** — [native_session.rs:638](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine/desktop/src/native_session.rs:638): `session_host_cancel` takes the cancellation registry out of the Host, then calls `cancel` on the Tauri thread and schedules `end` on a Tauri worker. Both mutate SessionHost state outside `HostUse::run/spawn` or `HostThread::post`. The delayed `end` also removes by ID without checking which request owns the entry, so it can remove a later entry with that ID.
+
+**SHOULD-FIX** — [desktop_root.rs:245](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine/runtime/src/desktop_root.rs:245): The inert root’s `profileContext` omits the original’s `installAnchor`, sets `cwd` to the profile directory, and does not provide the original launch-environment or `cmdline` services before mounting rows. A package that consumes those launcher facts will see different behavior when this root is mounted. This is safe to leave inert, but the root is not yet a correct `runProfile` composition.
+
+The controller gate, follow activator dispatch, signal-close → forwarder-drain → stream-retire order, and Windows runner placement look consistent with the requested stage. This was a read-only review; cargo was not run.
+
+integrate after blockers
+EXIT 0

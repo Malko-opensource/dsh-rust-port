@@ -1,0 +1,1549 @@
+--- a/runtime/src/plugins/session_host/commands.rs
++++ b/runtime/src/plugins/session_host/commands.rs
+@@ -141,32 +141,40 @@
+ impl SessionHost {
+     /// `session/attachment`: one verified stored image as base64. `Err` is IPC failure text.
+     pub fn attachment(&self, request: &AttachmentRequest) -> Result<String, String> {
+-        use base64::Engine;
+-        let unreadable = || HostError::internal("Unable to read image attachment.").into_ipc();
+-        let store = self.attachments.as_ref().ok_or_else(unreadable)?;
+-        let text = serde_json::to_string(&request.attachment).map_err(|_| unreadable())?;
+-        let reference: crate::image_store::ImageReference = match serde_json::from_str(&text) {
+-            Ok(reference) => reference,
+-            // A non-integral size (or a non-UTF-16 id) cannot match any stored image.
+-            Err(_) => {
+-                return Err(crate::remote_failure::RemoteFailure::attachment(crate::image_store::AttachmentError {
+-                    code: crate::contracts::port_error_713e480fd4f9::T_AttachmentErrorCode::V_ATTACHMENT_CORRUPT,
+-                    message: "Stored attachment metadata does not match its reference.",
+-                })
+-                .into_ipc())
+-            }
+-        };
+-        let data = store
+-            .read_history_image(&reference)
+-            .map_err(|error| crate::remote_failure::RemoteFailure::attachment(error).into_ipc())?;
+-        serde_json::to_string(&AttachmentValue {
+-            attachment: &request.attachment,
+-            data: base64::engine::general_purpose::STANDARD.encode(data),
+-        })
+-        .map_err(|_| unreadable())
++        read_attachment(self.attachments.as_ref(), request)
+     }
+ }
+ 
++/// `session/attachment` against the attachment store alone (cold I/O).
++pub(crate) fn read_attachment(
++    store: Option<&crate::attachment_store::LocalAttachments>,
++    request: &AttachmentRequest,
++) -> Result<String, String> {
++    use base64::Engine;
++    let unreadable = || HostError::internal("Unable to read image attachment.").into_ipc();
++    let store = store.ok_or_else(unreadable)?;
++    let text = serde_json::to_string(&request.attachment).map_err(|_| unreadable())?;
++    let reference: crate::image_store::ImageReference = match serde_json::from_str(&text) {
++        Ok(reference) => reference,
++        // A non-integral size (or a non-UTF-16 id) cannot match any stored image.
++        Err(_) => {
++            return Err(crate::remote_failure::RemoteFailure::attachment(crate::image_store::AttachmentError {
++                code: crate::contracts::port_error_713e480fd4f9::T_AttachmentErrorCode::V_ATTACHMENT_CORRUPT,
++                message: "Stored attachment metadata does not match its reference.",
++            })
++            .into_ipc())
++        }
++    };
++    let data = store
++        .read_history_image(&reference)
++        .map_err(|error| crate::remote_failure::RemoteFailure::attachment(error).into_ipc())?;
++    serde_json::to_string(&AttachmentValue {
++        attachment: &request.attachment,
++        data: base64::engine::general_purpose::STANDARD.encode(data),
++    })
++    .map_err(|_| unreadable())
++}
++
+ /// `resolveAgent`'s failure: another process's write lease is
+ /// `session/writer-held` with the Session id; anything else is internal.
+ pub fn activation_failure(id: &WireText, error: &str) -> HostError {
+--- a/runtime/src/plugins/session_host/events.rs
++++ b/runtime/src/plugins/session_host/events.rs
+@@ -77,12 +77,11 @@
+         let host = self.clone();
+         Some(async move {
+             while let Some(signal) = subscription.next().await {
+-                // Summaries read storage; keep them off the async workers, in order.
+-                // (Thread policy: the live-writer reads move to the runtime
+-                // thread in the thread-policy pass.)
+-                let reader = host.clone();
+-                let events = crate::offthread::blocking(move || reader.remote_events(&signal)).await;
+-                for (event, args) in events {
++                // Summarized here, on the task that polls the forwarder (the
++                // host thread): every summary folds what the signal carried
++                // and the Agent roster, never storage, as the original's
++                // synchronous listeners do (thread policy layer A).
++                for (event, args) in host.remote_events(&signal) {
+                     // An unavailable event source drops the event, as a Remote emit without listeners does.
+                     let _ = emit(event, &args);
+                 }
+--- a/runtime/src/plugins/session_host/history.rs
++++ b/runtime/src/plugins/session_host/history.rs
+@@ -28,6 +28,23 @@
+         .map_err(|error| not_found_for(error, &request.address))
+     }
+ 
++    /// [`Self::page`] for a caller on the host thread; only the cold read
++    /// leaves it ([`SessionHost::observe_async`]).
++    pub async fn page_on_host(&self, request: &PageRequest) -> Result<String, HostError> {
++        let spec = request::resolve(
++            request.through_seq,
++            request.before_seq,
++            request.max_messages,
++            request.turn_window,
++        )?;
++        self.observe_on_host(request.address.id(), |header, snapshot, _| {
++            validate_observation_address(&request.address, header, snapshot, self)?;
++            history(snapshot, &spec)
++        })
++        .await
++        .map_err(|error| not_found_for(error, &request.address))
++    }
++
+     /// The exact projection baseline of one observation (`projections(observation)`).
+     pub(crate) fn baseline(
+         &self,
+--- a/runtime/src/plugins/session_host/list.rs
++++ b/runtime/src/plugins/session_host/list.rs
+@@ -52,6 +52,8 @@
+ 
+ impl SessionHost {
+     fn agent_facts(&self) -> AgentFacts {
++        // Thread policy layer A: the live registry is host state.
++        crate::debug_assert_host_thread!();
+         self.agents
+             .as_ref()
+             .and_then(|agents| agents.list().ok())
+@@ -173,8 +175,29 @@
+     }
+ 
+     /// `session/list`: every visible attached and persisted Session, newest activity first.
++    /// Synchronous: the store reads run on the calling thread.
+     pub fn list(&self) -> Result<ListValue, HostError> {
+-        let headers = self.headers().map_err(HostError::internal)?;
++        let (live, cold) = self.split_rows(self.headers().map_err(HostError::internal)?);
++        let cold = cold_rows(self.store.as_ref(), cold);
++        Ok(finish(live, cold))
++    }
++
++    /// [`Self::list`] for a caller on the host thread: the bound writers are
++    /// summarized here; the stored headers and the cold summaries are read on
++    /// the blocking pool from the store handle and owned headers alone.
++    pub async fn list_on_host(&self) -> Result<ListValue, HostError> {
++        let headers = self.headers_on_host().await.map_err(HostError::internal)?;
++        let (live, cold) = self.split_rows(headers);
++        let store = self.store.clone();
++        let cold = crate::offthread::blocking(move || cold_rows(store.as_ref(), cold)).await;
++        Ok(finish(live, cold))
++    }
++
++    /// `summaryFor` of every bound header, read under its writer's lock, and
++    /// the remaining headers that have a workspace.
++    fn split_rows(&self, headers: Vec<Header>) -> (Vec<SummaryRow>, Vec<Header>) {
++        // Thread policy layer A: the live registry is host state.
++        crate::debug_assert_host_thread!();
+         let agents = self.agent_facts();
+         let mut live = Vec::new();
+         let mut cold = Vec::new();
+@@ -190,26 +213,33 @@
+                 None => {}
+             }
+         }
+-        let mut items = live;
+-        for summary in self.store.summarize(cold) {
+-            items.push(SummaryRow {
+-                projections: summary
+-                    .projections
+-                    .as_ref()
+-                    .and_then(|hints| to_raw_value(hints).ok()),
+-                session_id: summary.session_id,
+-                updated_at: summary.updated_at,
+-                agent_available: false,
+-                format_status: Some(summary.format_status),
+-                running: false,
+-                blank: summary.blank,
+-                parent_session_id: summary.parent_session_id,
+-                origin: summary.origin,
+-                cwd: Some(summary.cwd),
+-            });
+-        }
+-        // Stable, like Array.prototype.sort.
+-        items.sort_by(|a, b| b.updated_at.total_cmp(&a.updated_at));
+-        Ok(ListValue { items })
++        (live, cold)
+     }
+ }
++
++/// The store's summaries of Sessions that are not live. Cold I/O only.
++fn cold_rows(store: &dyn crate::session_files::SessionReader, cold: Vec<Header>) -> Vec<SummaryRow> {
++    store
++        .summarize(cold)
++        .into_iter()
++        .map(|summary| SummaryRow {
++            projections: summary.projections.as_ref().and_then(|hints| to_raw_value(hints).ok()),
++            session_id: summary.session_id,
++            updated_at: summary.updated_at,
++            agent_available: false,
++            format_status: Some(summary.format_status),
++            running: false,
++            blank: summary.blank,
++            parent_session_id: summary.parent_session_id,
++            origin: summary.origin,
++            cwd: Some(summary.cwd),
++        })
++        .collect()
++}
++
++fn finish(mut items: Vec<SummaryRow>, cold: Vec<SummaryRow>) -> ListValue {
++    items.extend(cold);
++    // Stable, like Array.prototype.sort.
++    items.sort_by(|a, b| b.updated_at.total_cmp(&a.updated_at));
++    ListValue { items }
++}
+--- a/runtime/src/plugins/session_host/live_tests.rs
++++ b/runtime/src/plugins/session_host/live_tests.rs
+@@ -863,8 +863,196 @@
+     let observed = rt.block_on(f.host.observe_session("late", signal)).unwrap();
+     assert_eq!(observed.events.len(), 2);
+     assert_eq!(observed.projections.unwrap()["title"], "attached");
++}
++
++/// GPT desktop-spine2 B1 (thread policy layer A): the unary routes, the
++/// Remote event forwarder and `sessionQuery.observeSession` read the live
++/// registry, the live logs and the Agent roster on the calling (host) task;
++/// only cold store and engine I/O runs in `offthread::blocking` jobs. The
++/// host's live readers assert the host thread, so any of them reached from
++/// a blocking job panics here (debug build).
++#[test]
++fn session_routes_read_live_state_on_the_calling_thread() {
++    use super::session_query::observe::SessionObserver;
++    let mut f = fixture();
++    let rt = runtime();
++    let _context = rt.enter();
++    let stored = f.live.create(&header(&f, "stored", None), None).unwrap().unwrap();
++    stored.append(vec![message("m1", "cold shared")]).unwrap();
++    rt.block_on(f.live.dispose(&stored)).unwrap();
++    let writer = f.live.create(&header(&f, "bound", None), None).unwrap().unwrap();
++    writer.append(vec![message("m2", "live shared")]).unwrap();
++    let mut config = serde_json::Map::new();
++    config.insert("path".into(), json!(":memory:"));
++    let engine = super::session_query::SqliteSearch::new(
++        super::session_query::Config::resolve(&config).unwrap(),
++        f.host.store.clone(),
++        Some(f.live.clone()),
++    )
++    .unwrap();
++    f.host.search = Some(Arc::new(engine));
++    let host = f.host.clone();
++    rt.block_on(async {
++        let call = |endpoint: &'static str, request: String| {
++            let host = host.clone();
++            async move {
++                let packet = host.call(endpoint, &request).await.unwrap_or_else(|e| panic!("{endpoint}: {e}"));
++                serde_json::from_str::<Value>(&packet).unwrap()["value"].clone()
++            }
++        };
++        let list = call("session/list", "{}".into()).await;
++        let ids: Vec<&str> = list["items"].as_array().unwrap().iter().map(|row| row["sessionId"].as_str().unwrap()).collect();
++        assert!(ids.contains(&"bound") && ids.contains(&"stored"), "{list}");
++        for id in ["bound", "stored"] {
++            let address = json!({"address": {"kind": "session", "sessionId": id}}).to_string();
++            assert!(call("session/page", address.clone()).await["records"].is_array());
++            assert!(call("session/events", address).await["records"].is_array());
++            let projections = call("session/projections", json!({"sessionId": id}).to_string()).await;
++            assert_eq!(projections["kind"], "sequenced", "{id}: {projections}");
++        }
++        let found = call("session/search", json!({"query": "shared"}).to_string()).await;
++        let hits: Vec<&str> = found["items"].as_array().unwrap().iter().map(|hit| hit["sessionId"].as_str().unwrap()).collect();
++        assert!(hits.contains(&"bound") && hits.contains(&"stored"), "{found}");
++        let (_abort, signal) = tokio::sync::watch::channel(false);
++        assert_eq!(host.observe_session("bound", signal.clone()).await.unwrap().events.len(), 1);
++        assert_eq!(host.observe_session("stored", signal).await.unwrap().events.len(), 1);
++        // The forwarder summarizes `session/created` on this task.
++        let emitted = Arc::new(Mutex::new(Vec::new()));
++        let emit: super::events::Emit = Arc::new({
++            let emitted = emitted.clone();
++            move |event: &str, _: &[crate::wire_json::WireJson]| {
++                emitted.lock().unwrap().push(event.to_owned());
++                Ok(())
++            }
++        });
++        let forwarder = tokio::spawn(host.remote_event_task(emit).unwrap());
++        let late = f.live.create(&header(&f, "late", None), None).unwrap().unwrap();
++        late.append(vec![title("late")]).unwrap();
++        tokio::time::sleep(Duration::from_millis(50)).await;
++        assert!(emitted.lock().unwrap().iter().any(|event| event == "api-session/added"), "{:?}", emitted.lock().unwrap());
++        forwarder.abort();
++    });
++}
++
++/// The search engine of a host whose store runs `during` (once) inside the
++/// engine's first cold read, on the blocking job's thread.
++fn hooked_search(f: &mut Fixture, during: Box<dyn FnOnce() + Send>) {
++    let store = hooked(f, None);
++    *store.during_read.lock().unwrap() = Some(during);
++    let mut config = serde_json::Map::new();
++    config.insert("path".into(), json!(":memory:"));
++    let engine = super::session_query::SqliteSearch::new(
++        super::session_query::Config::resolve(&config).unwrap(),
++        store.clone(),
++        Some(f.live.clone()),
++    )
++    .unwrap();
++    f.host.store = store as Arc<dyn crate::session_files::SessionReader>;
++    f.host.search = Some(Arc::new(engine));
++}
++
++/// Runs `change` on the host task while the engine's cold read waits for it:
++/// the hook only signals and waits, so no host state leaves the host thread.
++fn during_cold_read(
++    rt: &tokio::runtime::Runtime,
++    change: impl FnOnce() + Send + 'static,
++) -> Box<dyn FnOnce() + Send> {
++    let (start, started) = tokio::sync::oneshot::channel::<()>();
++    let (done, finished) = std::sync::mpsc::channel::<()>();
++    rt.spawn(async move {
++        if started.await.is_ok() {
++            change();
++            let _ = done.send(());
++        }
++    });
++    Box::new(move || {
++        let _ = start.send(());
++        finished.recv_timeout(Duration::from_secs(5)).expect("the host task made its change");
++    })
+ }
+ 
++fn search_hits(f: &Fixture, rt: &tokio::runtime::Runtime) -> (Value, Vec<String>) {
++    let packet = rt.block_on(f.host.call("session/search", &json!({"query": "shared"}).to_string())).unwrap();
++    let found: Value = serde_json::from_str::<Value>(&packet).unwrap()["value"].clone();
++    let hits = found["items"].as_array().unwrap().iter().map(|hit| hit["sessionId"].as_str().unwrap().to_owned()).collect();
++    (found, hits)
++}
++
++/// GPT sh-b1 should-fix: a Session that becomes live while the engine reads
++/// the store off the host thread makes the search retry once with a fresh
++/// live view (the original's `_observeStable` live-membership check), so the
++/// new live owner is searched.
++#[test]
++fn a_search_retries_when_a_writer_binds_during_the_cold_reads() {
++    let mut f = fixture();
++    let rt = runtime();
++    let _context = rt.enter();
++    let stored = f.live.create(&header(&f, "stored", None), None).unwrap().unwrap();
++    stored.append(vec![message("m1", "cold shared")]).unwrap();
++    rt.block_on(f.live.dispose(&stored)).unwrap();
++    let (live, h) = (f.live.clone(), header(&f, "late", None));
++    let during = during_cold_read(&rt, move || {
++        let writer = live.create(&h, None).unwrap().unwrap();
++        writer.append(vec![message("m2", "late shared")]).unwrap();
++    });
++    hooked_search(&mut f, during);
++    let (found, hits) = search_hits(&f, &rt);
++    assert!(hits.iter().any(|id| id == "stored") && hits.iter().any(|id| id == "late"), "{found}");
++}
++
++/// GPT sh-b1 round 2 blocker: a live Session that appends while the engine
++/// reads the store is searched again at its new cut (the original reads live
++/// documents after its cold reads).
++#[test]
++fn a_search_sees_an_append_made_during_the_cold_reads() {
++    let mut f = fixture();
++    let rt = runtime();
++    let _context = rt.enter();
++    let stored = f.live.create(&header(&f, "stored", None), None).unwrap().unwrap();
++    stored.append(vec![message("m1", "cold shared")]).unwrap();
++    rt.block_on(f.live.dispose(&stored)).unwrap();
++    let writer = f.live.create(&header(&f, "bound", None), None).unwrap().unwrap();
++    writer.append(vec![message("m2", "nothing yet")]).unwrap();
++    let during = during_cold_read(&rt, move || {
++        writer.append(vec![message("m3", "appended shared")]).unwrap();
++    });
++    hooked_search(&mut f, during);
++    let (found, hits) = search_hits(&f, &rt);
++    assert!(hits.iter().any(|id| id == "stored") && hits.iter().any(|id| id == "bound"), "{found}");
++}
++
++/// A detached engine handle holds no live writer registry: without a live
++/// view it searches the store alone.
++#[test]
++fn a_detached_search_engine_reads_no_live_writer() {
++    use super::search::{SearchRequest, SessionSearchProvider};
++    let f = fixture();
++    let rt = runtime();
++    let _context = rt.enter();
++    let writer = f.live.create(&header(&f, "bound", None), None).unwrap().unwrap();
++    writer.append(vec![message("m1", "live shared")]).unwrap();
++    let mut config = serde_json::Map::new();
++    config.insert("path".into(), json!(":memory:"));
++    let engine = super::session_query::SqliteSearch::new(
++        super::session_query::Config::resolve(&config).unwrap(),
++        f.host.store.clone(),
++        Some(f.live.clone()),
++    )
++    .unwrap();
++    let ask = || SearchRequest { query: "shared".into(), ..Default::default() };
++    assert_eq!(engine.search_sessions(&ask()).unwrap().items.len(), 1, "the engine reads its live writer");
++    let detached = engine.detached().expect("a detached handle");
++    assert!(detached.search_sessions(&ask()).unwrap().items.is_empty(), "the detached handle has none");
++}
++
++fn message(id: &str, text: &str) -> SessionEventInput {
++    input(&json!({
++        "type": "user/message",
++        "data": {"content": [{"type": "text", "text": text}], "source": {"kind": "user"}, "role": "user", "id": id},
++        "options": {"surfaceOp": "append"},
++    }))
++}
++
+ /// GPT sh-landing should-fix: an abort ends an observation whose cold read
+ /// is stalled, as the original's signal does inside the persistence load.
+ #[test]
+--- a/runtime/src/plugins/session_host/mod.rs
++++ b/runtime/src/plugins/session_host/mod.rs
+@@ -121,7 +121,22 @@
+ 
+     /// Every Session header: the store's, then live Sessions whose logs are not stored yet.
+     pub fn headers(&self) -> Result<Vec<Header>, String> {
+-        let mut headers = self.store.headers()?;
++        Ok(self.with_live_headers(self.store.headers()?))
++    }
++
++    /// [`Self::headers`] for a caller on the host thread: the store's headers
++    /// are listed on the blocking pool from the store handle alone.
++    pub async fn headers_on_host(&self) -> Result<Vec<Header>, String> {
++        let store = self.store.clone();
++        let stored = crate::offthread::blocking(move || store.headers()).await?;
++        Ok(self.with_live_headers(stored))
++    }
++
++    /// `stored`, then the live Sessions whose logs are not stored yet.
++    fn with_live_headers(&self, stored: Vec<Header>) -> Vec<Header> {
++        // Thread policy layer A: the live registry is host state.
++        crate::debug_assert_host_thread!();
++        let mut headers = stored;
+         if let Some(live) = &self.live {
+             for header in live.bound_headers() {
+                 if !headers.iter().any(|stored| stored.id == header.id) {
+@@ -129,7 +144,7 @@
+                 }
+             }
+         }
+-        Ok(headers)
++        headers
+     }
+ 
+     /// `sessionQuery.observeSession`: read one Session without activating it.
+@@ -142,14 +157,11 @@
+         id: &WireText,
+         read: impl FnOnce(&Header, &Snapshot, Source) -> Result<R, HostError>,
+     ) -> Result<R, HostError> {
+-        self.observe_with(id, read).map_err(|failure| match failure {
+-            ObserveFailure::NotFound => HostError::session_not_found(id),
+-            ObserveFailure::Header(error) | ObserveFailure::Read(error) => HostError::internal(error),
+-            ObserveFailure::Callback(error) => error,
+-        })
++        self.observe_with(id, read).map_err(|failure| failure.into_host(id))
+     }
+ 
+     /// [`Self::observe`] with the failure kept by stage, for `sessionQuery` codes.
++    /// Synchronous: a cold read runs on the calling thread.
+     pub(crate) fn observe_with<R>(
+         &self,
+         id: &WireText,
+@@ -158,40 +170,119 @@
+         let mut read = Some(read);
+         // A writer that is closing still occupies its id until its dispose
+         // returns; it is not a fresher owner to retry.
+-        let mut closed: Option<Arc<crate::sqlite_sessions::BufferedSessionEvents>> = None;
++        let mut closed = None;
+         loop {
+-            let header = self.header(id).map_err(ObserveFailure::Header)?.ok_or(ObserveFailure::NotFound)?;
+-            if let Some((live, writer)) = self.live.as_ref().and_then(|live| Some((live, live.bound(id)?))) {
+-                // A writer closed but still bound is served from its final
+-                // log, as the original's registered in-memory Session.
+-                let observed = live.observe_bound(&writer, |snapshot| {
+-                    (read.take().expect("read once"))(&header, snapshot, Source::Live)
+-                });
+-                match observed {
+-                    Ok(result) => return result.map_err(ObserveFailure::Callback),
+-                    Err(_) => closed = Some(writer),
+-                }
++            if let Some(result) = self.observe_live(id, &mut read, &mut closed) {
++                return result;
+             }
+-            #[cfg(test)]
+-            let snapshot = if self.cold_closers {
+-                cold_snapshot(self.store.as_ref(), &header)
+-            } else {
+-                self.store.read_history(&header)
+-            };
+-            #[cfg(not(test))]
+-            let snapshot = cold_snapshot(self.store.as_ref(), &header);
+-            let snapshot = snapshot.map_err(ObserveFailure::Read)?;
+-            let attached = self.live.as_ref().and_then(|live| live.bound(id));
+-            if attached.is_some_and(|writer| !closed.as_ref().is_some_and(|stale| Arc::ptr_eq(stale, &writer))) {
++            let (header, snapshot) = self.cold_job(id)();
++            let (header, snapshot) = (header?, snapshot?);
++            if self.fresher_writer(id, closed.as_ref()) {
+                 continue;
+             }
+             return (read.take().expect("read once"))(&header, &snapshot, Source::Prepared)
+                 .map_err(ObserveFailure::Callback);
+         }
+     }
++
++    /// [`Self::observe_with`] for a caller on the host thread: the live
++    /// registry and the live log are read here, and only the cold read (the
++    /// store handle and the id, plain data) runs on the blocking pool (thread
++    /// policy layer A). `read` runs here, after the await.
++    pub(crate) async fn observe_async<R>(
++        &self,
++        id: &WireText,
++        read: impl FnOnce(&Header, &Snapshot, Source) -> Result<R, HostError>,
++    ) -> Result<R, ObserveFailure> {
++        let mut read = Some(read);
++        let mut closed = None;
++        loop {
++            if let Some(result) = self.observe_live(id, &mut read, &mut closed) {
++                return result;
++            }
++            let (header, snapshot) = crate::offthread::blocking(self.cold_job(id)).await;
++            let (header, snapshot) = (header?, snapshot?);
++            if self.fresher_writer(id, closed.as_ref()) {
++                continue;
++            }
++            return (read.take().expect("read once"))(&header, &snapshot, Source::Prepared)
++                .map_err(ObserveFailure::Callback);
++        }
++    }
++
++    /// [`Self::observe`] through [`Self::observe_async`].
++    pub async fn observe_on_host<R>(
++        &self,
++        id: &WireText,
++        read: impl FnOnce(&Header, &Snapshot, Source) -> Result<R, HostError>,
++    ) -> Result<R, HostError> {
++        self.observe_async(id, read).await.map_err(|failure| failure.into_host(id))
++    }
++
++    /// The live step: `id`'s bound writer read under its lock (a writer
++    /// closed but still bound serves its final log). `None` goes cold;
++    /// `closed` then holds a bound writer that could not be read.
++    fn observe_live<R, F>(
++        &self,
++        id: &WireText,
++        read: &mut Option<F>,
++        closed: &mut Option<Arc<crate::sqlite_sessions::BufferedSessionEvents>>,
++    ) -> Option<Result<R, ObserveFailure>>
++    where
++        F: FnOnce(&Header, &Snapshot, Source) -> Result<R, HostError>,
++    {
++        // Thread policy layer A: the live registry is host state.
++        crate::debug_assert_host_thread!();
++        let live = self.live.as_ref()?;
++        let writer = live.bound(id)?;
++        let header = live.bound_headers().into_iter().find(|header| &header.id == id)?;
++        match live.observe_bound(&writer, |snapshot| (read.take().expect("read once"))(&header, snapshot, Source::Live)) {
++            Ok(result) => Some(result.map_err(ObserveFailure::Callback)),
++            Err(_) => {
++                *closed = Some(writer);
++                None
++            }
++        }
++    }
++
++    /// The cold read of `id` as a job that owns only the store handle, the
++    /// id and the test seam: `readColdSessionLog` (stat, then the stored log
++    /// plus `interruptedTurnClosers`). Failures by stage.
++    #[allow(clippy::type_complexity)]
++    fn cold_job(
++        &self,
++        id: &WireText,
++    ) -> impl FnOnce() -> (Result<Header, ObserveFailure>, Result<Snapshot, ObserveFailure>) + Send + 'static {
++        let (store, id) = (self.store.clone(), id.clone());
++        #[cfg(test)]
++        let closers = self.cold_closers;
++        #[cfg(not(test))]
++        let closers = true;
++        move || {
++            let header = match store.workspace_file_session(&id, false) {
++                Ok(Some((header, _))) => header,
++                Ok(None) => return (Err(ObserveFailure::NotFound), Err(ObserveFailure::NotFound)),
++                Err(error) => return (Err(ObserveFailure::Header(error.clone())), Err(ObserveFailure::Header(error))),
++            };
++            let snapshot = if closers { cold_snapshot(store.as_ref(), &header) } else { store.read_history(&header) };
++            (Ok(header), snapshot.map_err(ObserveFailure::Read))
++        }
++    }
++
++    /// Whether a writer bound since the live step (other than the one found
++    /// closed there) now owns `id`: the fresher source, so observe again.
++    fn fresher_writer(&self, id: &WireText, closed: Option<&Arc<crate::sqlite_sessions::BufferedSessionEvents>>) -> bool {
++        // Thread policy layer A: the live registry is host state.
++        crate::debug_assert_host_thread!();
++        self.live
++            .as_ref()
++            .and_then(|live| live.bound(id))
++            .is_some_and(|writer| !closed.is_some_and(|stale| Arc::ptr_eq(stale, &writer)))
++    }
+ }
+ 
+ /// Where an observation failed.
++#[derive(Debug)]
+ pub(crate) enum ObserveFailure {
+     NotFound,
+     /// Resolving the header (`persistence.stat`).
+@@ -202,6 +293,16 @@
+     Callback(HostError),
+ }
+ 
++impl ObserveFailure {
++    fn into_host(self, id: &WireText) -> HostError {
++        match self {
++            Self::NotFound => HostError::session_not_found(id),
++            Self::Header(error) | Self::Read(error) => HostError::internal(error),
++            Self::Callback(error) => error,
++        }
++    }
++}
++
+ /// `readColdSessionLog`: the stored log plus `interruptedTurnClosers`, so a
+ /// log whose writer stopped mid-turn folds as a balanced transcript. Nothing
+ /// is written back.
+--- a/runtime/src/plugins/session_host/projections.rs
++++ b/runtime/src/plugins/session_host/projections.rs
+@@ -12,49 +12,59 @@
+ 
+ impl SessionHost {
+     /// Exact projections, migration cache hints, or `null` when the Session is absent.
++    /// Synchronous: the store reads run on the calling thread.
+     pub fn projections(&self, request: &ProjectionsRequest) -> Result<String, HostError> {
++        if let Some(live) = self.live_projections(request)? {
++            return Ok(live);
++        }
++        match stored_state(self.store.as_ref(), &request.session_id).map_err(failed)? {
++            Stored::Current => self.finish(self.observe(&request.session_id, |header, snapshot, _| self.baseline(header, snapshot))),
++            stored => Ok(stored.text()),
++        }
++    }
++
++    /// [`Self::projections`] for a caller on the host thread: the live
++    /// writer is read here; the store reads (the store handle and the id)
++    /// run on the blocking pool.
++    pub async fn projections_on_host(&self, request: &ProjectionsRequest) -> Result<String, HostError> {
++        if let Some(live) = self.live_projections(request)? {
++            return Ok(live);
++        }
++        let (store, id) = (self.store.clone(), request.session_id.clone());
++        match crate::offthread::blocking(move || stored_state(store.as_ref(), &id)).await.map_err(failed)? {
++            Stored::Current => {
++                let observed = self
++                    .observe_on_host(&request.session_id, |header, snapshot, _| self.baseline(header, snapshot))
++                    .await;
++                self.finish(observed)
++            }
++            stored => Ok(stored.text()),
++        }
++    }
++
++    /// The bound writer's exact projections, read under its lock.
++    fn live_projections(&self, request: &ProjectionsRequest) -> Result<Option<String>, HostError> {
++        // Thread policy layer A: the live registry is host state.
++        crate::debug_assert_host_thread!();
+         let id = &request.session_id;
+         if id.0.is_empty() {
+             return Err(HostError::bad_request("sessionId must not be empty"));
+         }
+-        let failed = |_| HostError::internal("Session projection read failed");
+         let registry = self.projections.as_ref().ok_or_else(projections_unavailable)?;
+-        let sequenced = |baseline: crate::projection_cache::ProjectionBaseline| {
+-            let text = serde_json::to_string(&baseline).map_err(|e| HostError::internal(e.to_string()))?;
+-            // `{kind: 'sequenced', asOfSeq, values}`: the baseline already starts with asOfSeq.
+-            Ok::<_, HostError>(format!(r#"{{"kind":"sequenced",{}"#, &text[1..]))
++        let Some((live, writer)) = self.live.as_ref().and_then(|live| Some((live, live.bound(id)?))) else {
++            return Ok(None);
+         };
+-        if let Some((live, writer)) = self.live.as_ref().and_then(|live| Some((live, live.bound(id)?))) {
+-            if let Some(header) = self.header(id).map_err(failed)? {
+-                if let Ok(baseline) = live.observe_bound(&writer, |snapshot| registry.replay_snapshot(&header, snapshot)) {
+-                    return sequenced(baseline.map_err(failed)?);
+-                }
+-            }
+-        }
+-        let Some((header, _)) = self.store.workspace_file_session(id, false).map_err(failed)? else {
+-            return Ok("null".into());
++        let Some(header) = live.bound_headers().into_iter().find(|header| &header.id == id) else {
++            return Ok(None);
+         };
+-        if header.stored_version != crate::session_files::CURRENT {
+-            let values = self
+-                .store
+-                .summarize(vec![header])
+-                .into_iter()
+-                .next()
+-                .and_then(|summary| summary.projections)
+-                .map(|hints| {
+-                    #[derive(Deserialize)]
+-                    struct Values {
+-                        values: Box<RawValue>,
+-                    }
+-                    let text = serde_json::to_string(&hints).map_err(|e| e.to_string())?;
+-                    serde_json::from_str::<Values>(&text).map(|v| v.values).map_err(|e| e.to_string())
+-                })
+-                .transpose()
+-                .map_err(failed)?;
+-            let values = values.as_deref().map_or("{}", RawValue::get);
+-            return Ok(format!(r#"{{"kind":"migration-required","values":{values}}}"#));
++        match live.observe_bound(&writer, |snapshot| registry.replay_snapshot(&header, snapshot)) {
++            Ok(baseline) => sequenced(baseline.map_err(failed)?).map(Some),
++            Err(_) => Ok(None),
+         }
+-        match self.observe(id, |header, snapshot, _| self.baseline(header, snapshot)) {
++    }
++
++    fn finish(&self, observed: Result<crate::projection_cache::ProjectionBaseline, HostError>) -> Result<String, HostError> {
++        match observed {
+             Ok(baseline) => sequenced(baseline),
+             Err(error) if error.code == "session/not-found" => Ok("null".into()),
+             Err(error) if error.code == "gateway/internal" => Err(HostError::internal("Session projection read failed")),
+@@ -62,3 +72,57 @@
+         }
+     }
+ }
++
++fn failed(_: String) -> HostError {
++    HostError::internal("Session projection read failed")
++}
++
++/// `{kind: 'sequenced', asOfSeq, values}`: the baseline already starts with asOfSeq.
++fn sequenced(baseline: crate::projection_cache::ProjectionBaseline) -> Result<String, HostError> {
++    let text = serde_json::to_string(&baseline).map_err(|e| HostError::internal(e.to_string()))?;
++    Ok(format!(r#"{{"kind":"sequenced",{}"#, &text[1..]))
++}
++
++/// What the store holds for a Session that is not live.
++enum Stored {
++    Missing,
++    /// An older format: the cache hints' values, as JSON text.
++    Migration(String),
++    Current,
++}
++
++impl Stored {
++    fn text(self) -> String {
++        match self {
++            Self::Missing => "null".into(),
++            Self::Migration(values) => format!(r#"{{"kind":"migration-required","values":{values}}}"#),
++            Self::Current => unreachable!("a current log is observed"),
++        }
++    }
++}
++
++/// The store's stat of `id` and, for an older format, its summary's cache
++/// hints. Cold I/O only.
++fn stored_state(store: &dyn crate::session_files::SessionReader, id: &WireText) -> Result<Stored, String> {
++    let Some((header, _)) = store.workspace_file_session(id, false)? else {
++        return Ok(Stored::Missing);
++    };
++    if header.stored_version == crate::session_files::CURRENT {
++        return Ok(Stored::Current);
++    }
++    let values = store
++        .summarize(vec![header])
++        .into_iter()
++        .next()
++        .and_then(|summary| summary.projections)
++        .map(|hints| {
++            #[derive(Deserialize)]
++            struct Values {
++                values: Box<RawValue>,
++            }
++            let text = serde_json::to_string(&hints).map_err(|e| e.to_string())?;
++            serde_json::from_str::<Values>(&text).map(|v| v.values).map_err(|e| e.to_string())
++        })
++        .transpose()?;
++    Ok(Stored::Migration(values.as_deref().map_or("{}", RawValue::get).to_owned()))
++}
+--- a/runtime/src/plugins/session_host/routes.rs
++++ b/runtime/src/plugins/session_host/routes.rs
+@@ -99,39 +99,45 @@
+                     .and_then(|value| success(RawValue::from_string(value).map_err(|e| HostError::internal(e.to_string()))?))
+                     .map_err(HostError::into_ipc)
+             }
+-            _ => {
+-                // Storage reads stay off the async workers.
+-                let (host, endpoint, request) = (self.clone(), endpoint.to_owned(), request.to_owned());
+-                crate::offthread::blocking(move || host.call_blocking(&endpoint, &request, &cancel)).await
+-            }
++            // Live registry and host facts are read on this (host) thread;
++            // only the cold store and engine I/O leaves it, with owned data
++            // (thread policy layer A).
++            _ => self.call_on_host(endpoint, request, &cancel).await,
+         }
+     }
+ 
+-    fn call_blocking(&self, endpoint: &str, request: &str, cancel: &super::search::Cancel) -> Result<String, String> {
++    async fn call_on_host(&self, endpoint: &str, request: &str, cancel: &super::search::Cancel) -> Result<String, String> {
+         let result = match endpoint {
+             "session/list" => {
+                 // `SessionListRequest` is a reserved object; its fields are ignored.
+-                request::decode::<serde_json::Map<String, serde_json::Value>>("session/list", request)
+-                    .and_then(|_| self.list())
+-                    .and_then(success)
++                match request::decode::<serde_json::Map<String, serde_json::Value>>("session/list", request) {
++                    Ok(_) => self.list_on_host().await.and_then(success),
++                    Err(error) => Err(error),
++                }
+             }
+             "session/page" | "session/events" => {
+                 let name = if endpoint == "session/page" { "session/page" } else { "session/events" };
+-                request::decode::<PageRequest>(name, request).and_then(|request| {
+-                    let page = self.page(&request)?;
+-                    let page = RawValue::from_string(page).map_err(|e| HostError::internal(e.to_string()))?;
+-                    success(page)
+-                })
++                match request::decode::<PageRequest>(name, request) {
++                    Ok(request) => self.page_on_host(&request).await.and_then(|page| {
++                        let page = RawValue::from_string(page).map_err(|e| HostError::internal(e.to_string()))?;
++                        success(page)
++                    }),
++                    Err(error) => Err(error),
++                }
+             }
+-            "session/projections" => request::decode::<super::projections::ProjectionsRequest>("session/projections", request)
+-                .and_then(|request| {
+-                    let value = self.projections(&request)?;
+-                    let value = RawValue::from_string(value).map_err(|e| HostError::internal(e.to_string()))?;
+-                    success(value)
+-                }),
+-            "session/search" => request::decode::<super::search::SearchWire>("session/search", request)
+-                .and_then(|request| self.search(&request.query, cancel))
+-                .and_then(success),
++            "session/projections" => {
++                match request::decode::<super::projections::ProjectionsRequest>("session/projections", request) {
++                    Ok(request) => self.projections_on_host(&request).await.and_then(|value| {
++                        let value = RawValue::from_string(value).map_err(|e| HostError::internal(e.to_string()))?;
++                        success(value)
++                    }),
++                    Err(error) => Err(error),
++                }
++            }
++            "session/search" => match request::decode::<super::search::SearchWire>("session/search", request) {
++                Ok(request) => self.search_on_host(&request.query, cancel).await.and_then(success),
++                Err(error) => Err(error),
++            },
+             _ => Err(HostError::new(
+                 "gateway/invocation-unavailable",
+                 format!("typert gateway: {endpoint}: no active Remote method exports this endpoint"),
+@@ -143,8 +149,9 @@
+     async fn attachment_call(&self, request: &str) -> Result<String, String> {
+         let request: super::commands::AttachmentRequest =
+             request::decode("session/attachment", request).map_err(HostError::into_ipc)?;
+-        let host = self.clone();
+-        let value = crate::offthread::blocking(move || host.attachment(&request)).await?;
++        // Only the attachment store (a path) and the owned request cross.
++        let store = self.attachments.clone();
++        let value = crate::offthread::blocking(move || super::commands::read_attachment(store.as_ref(), &request)).await?;
+         let value = RawValue::from_string(value).map_err(|e| HostError::internal(e.to_string()).into_ipc())?;
+         success(value).map_err(HostError::into_ipc)
+     }
+--- a/runtime/src/plugins/session_host/search.rs
++++ b/runtime/src/plugins/session_host/search.rs
+@@ -107,6 +107,8 @@
+     pub limit: Option<f64>,
+     pub cursor: Option<String>,
+     pub cancel: Cancel,
++    /// The live writers as observed on the host thread, when the engine runs off it.
++    pub live: super::session_query::LiveInput,
+ }
+ 
+ /// `SessionEventSearchHit`.
+@@ -151,6 +153,13 @@
+ /// The full-text search face of `sessionQuery` (`searchSessions`).
+ pub trait SessionSearchProvider: Send + Sync {
+     fn search_sessions(&self, request: &SearchRequest) -> Result<SearchPage, QueryError>;
++
++    /// A handle to the same engine that holds no host state (no live writer
++    /// registry), for a blocking job; `None` keeps the search on the calling
++    /// (host) thread.
++    fn detached(&self) -> Option<Arc<dyn SessionSearchProvider>> {
++        None
++    }
+ }
+ 
+ /// `SessionSearchRequest` on the wire (strict codec).
+@@ -225,122 +234,197 @@
+ }
+ 
+ impl SessionHost {
+-    /// `session/search`.
++    /// `session/search`. Synchronous: the store and the engine run on the calling thread.
+     pub fn search(&self, query: &WireText, cancel: &Cancel) -> Result<SearchValue, HostError> {
++        let (query, provider) = self.search_start(query, cancel)?;
++        let headers = self.headers().map_err(|error| search_failure(Failure::Plain(error), cancel))?;
++        let live = super::session_query::LiveInput::default();
++        collect(provider.as_ref(), visible(headers), &query, &live, cancel).map_err(|failure| search_failure(failure, cancel))
++    }
++
++    /// [`Self::search`] for a caller on the host thread. The live headers and
++    /// the bound writers' documents ([`super::session_query::LiveView`]) are
++    /// read here; the store listing and the engine's reconciliation and paging
++    /// run on the blocking pool through the engine's detached handle (no live
++    /// registry) with owned data.
++    ///
++    /// The original's `_observeStable` reads the live documents after its
++    /// cold reads, and retries once when the set of live owners changed
++    /// meanwhile. Here the view is taken before the job, so after the job:
++    /// - changed live ownership retries once, then fails like the original;
++    /// - a live Session that appended since its view searches again once with
++    ///   a fresh view (that run's cold reads are already indexed, so its cut
++    ///   is a short window old), and that result stands.
++    pub async fn search_on_host(&self, query: &WireText, cancel: &Cancel) -> Result<SearchValue, HostError> {
++        let (query, provider) = self.search_start(query, cancel)?;
++        let Some(engine) = provider.detached() else {
++            // An engine without a detached handle runs here, on the host thread.
++            let headers = self.headers_on_host().await.map_err(|error| search_failure(Failure::Plain(error), cancel))?;
++            let live = super::session_query::LiveInput::default();
++            return collect(provider.as_ref(), visible(headers), &query, &live, cancel)
++                .map_err(|failure| search_failure(failure, cancel));
++        };
++        let mut appended = false;
++        for attempt in 0..3 {
++            let headers = self.headers_on_host().await.map_err(|error| search_failure(Failure::Plain(error), cancel))?;
++            let view = Arc::new(match &self.live {
++                Some(live) => super::session_query::LiveView::observe(live),
++                None => super::session_query::LiveView::empty(),
++            });
++            let live = super::session_query::LiveInput(Some(view.clone()));
++            let (engine, query, job_cancel) = (engine.clone(), query.clone(), cancel.clone());
++            let result = crate::offthread::blocking(move || collect(engine.as_ref(), visible(headers), &query, &live, &job_cancel)).await;
++            let Some(registry) = &self.live else {
++                return result.map_err(|failure| search_failure(failure, cancel));
++            };
++            if super::session_query::LiveView::bound_ids(registry) != *view.ids() {
++                if attempt - usize::from(appended) >= 1 {
++                    break;
++                }
++                continue;
++            }
++            if appended || view.same_cut(registry) {
++                return result.map_err(|failure| search_failure(failure, cancel));
++            }
++            appended = true;
++        }
++        Err(search_failure(
++            Failure::Query(QueryError::new(
++                "SESSION_QUERY_PERSISTENCE_FAILED",
++                "session-search persistence observation did not stabilize after one retry",
++            )),
++            cancel,
++        ))
++    }
++
++    fn search_start(&self, query: &WireText, cancel: &Cancel) -> Result<(WireText, Arc<dyn SessionSearchProvider>), HostError> {
+         if cancel.is_cancelled() {
+             return Err(HostError::new("gateway/cancelled", "session search was aborted"));
+         }
+         let query = normalize_search_query(query)?;
+-        let provider = self.search.as_ref().ok_or_else(|| {
++        let provider = self.search.clone().ok_or_else(|| {
+             HostError::internal(
+                 "session search is unavailable: this deployment does not mount @deepseek-ai/dsh-session-query",
+             )
+         })?;
+-        self.collect(provider.as_ref(), &query, cancel).map_err(|failure| match failure {
+-            _ if cancel.is_cancelled() => HostError::new("gateway/cancelled", "session search was aborted"),
+-            Failure::Query(error) if error.code == "SESSION_QUERY_ABORTED" => {
+-                HostError::new("gateway/cancelled", "session search was aborted")
+-            }
+-            failure => HostError::internal(format!("session search failed: {}", failure.text())),
+-        })
++        Ok((query, provider))
+     }
++}
+ 
+-    fn collect(&self, provider: &dyn SessionSearchProvider, query: &WireText, cancel: &Cancel) -> Result<SearchValue, Failure> {
+-        // Subagent children and side conversations are not sidebar rows, so they take no result slot.
+-        let visible: HashMap<String, WireText> = self
+-            .headers()
+-            .map_err(Failure::Plain)?
+-            .into_iter()
+-            .filter(|header| header.cwd.is_some() && header.origin.is_none())
+-            .map(|header| (String::from_utf16_lossy(&header.id.0), header.id))
+-            .collect();
+-        if visible.is_empty() {
+-            return Ok(SearchValue { items: Vec::new(), has_more: false });
++fn search_failure(failure: Failure, cancel: &Cancel) -> HostError {
++    match failure {
++        _ if cancel.is_cancelled() => HostError::new("gateway/cancelled", "session search was aborted"),
++        Failure::Query(error) if error.code == "SESSION_QUERY_ABORTED" => {
++            HostError::new("gateway/cancelled", "session search was aborted")
+         }
+-        let query = String::from_utf16_lossy(&query.0);
+-        let mut authorized: Vec<SearchItem> = Vec::new();
+-        let mut accepted: HashSet<String> = HashSet::new();
+-        let mut seen_cursors: HashSet<String> = HashSet::new();
+-        let mut cursor: Option<String> = None;
+-        let mut calls = 0;
+-        let mut page_limit = RESULT_LIMIT;
+-        while authorized.len() <= RESULT_LIMIT {
+-            if cancel.is_cancelled() {
+-                return Err(Failure::Query(QueryError::new("SESSION_QUERY_ABORTED", "session-search aborted")));
+-            }
+-            if calls >= PROVIDER_CALL_LIMIT {
+-                return Err(Failure::Plain(format!(
+-                    "session search provider exceeded the {PROVIDER_CALL_LIMIT}-call work budget"
+-                )));
+-            }
+-            calls += 1;
+-            let requested_cursor = cursor.clone();
+-            let requested_limit = page_limit;
+-            let request = SearchRequest {
+-                query: query.clone(),
+-                session_filters: Vec::new(),
+-                event_filters: vec![
+-                    EventFilter::Type(MESSAGE_TYPES.iter().map(|t| t.to_string()).collect()),
+-                    EventFilter::Surface(vec!["current".into()]),
+-                ],
+-                limit: Some(requested_limit as f64),
+-                cursor: requested_cursor.clone(),
+-                cancel: cancel.clone(),
+-            };
+-            let page = match provider.search_sessions(&request) {
+-                Ok(page) => page,
+-                Err(error) => {
+-                    if requested_cursor.is_none() && error.code == "SESSION_QUERY_INVALID_LIMIT" && requested_limit > 1 {
+-                        page_limit = (requested_limit / 2).max(1);
+-                        continue;
+-                    }
+-                    if requested_cursor.is_some() && error.code == "SESSION_QUERY_STALE_CURSOR" {
+-                        authorized.clear();
+-                        accepted.clear();
+-                        seen_cursors.clear();
+-                        cursor = None;
+-                        continue;
+-                    }
+-                    return Err(Failure::Query(error));
+-                }
+-            };
+-            if page.items.len() > requested_limit {
+-                return Err(Failure::Plain(format!(
+-                    "session search provider returned {} items; maximum is {requested_limit}",
+-                    page.items.len()
+-                )));
+-            }
+-            for hit in page.items {
+-                if authorized.len() > RESULT_LIMIT {
++        failure => HostError::internal(format!("session search failed: {}", failure.text())),
++    }
++}
++
++/// Subagent children and side conversations are not sidebar rows, so they take no result slot.
++fn visible(headers: Vec<crate::session_files::Header>) -> HashMap<String, WireText> {
++    headers
++        .into_iter()
++        .filter(|header| header.cwd.is_some() && header.origin.is_none())
++        .map(|header| (String::from_utf16_lossy(&header.id.0), header.id))
++        .collect()
++}
++
++/// The engine's pages, authorized against `visible`. Cold I/O only.
++fn collect(
++    provider: &dyn SessionSearchProvider,
++    visible: HashMap<String, WireText>,
++    query: &WireText,
++    live: &super::session_query::LiveInput,
++    cancel: &Cancel,
++) -> Result<SearchValue, Failure> {
++    if visible.is_empty() {
++        return Ok(SearchValue { items: Vec::new(), has_more: false });
++    }
++    let query = String::from_utf16_lossy(&query.0);
++    let mut authorized: Vec<SearchItem> = Vec::new();
++    let mut accepted: HashSet<String> = HashSet::new();
++    let mut seen_cursors: HashSet<String> = HashSet::new();
++    let mut cursor: Option<String> = None;
++    let mut calls = 0;
++    let mut page_limit = RESULT_LIMIT;
++    while authorized.len() <= RESULT_LIMIT {
++        if cancel.is_cancelled() {
++            return Err(Failure::Query(QueryError::new("SESSION_QUERY_ABORTED", "session-search aborted")));
++        }
++        if calls >= PROVIDER_CALL_LIMIT {
++            return Err(Failure::Plain(format!(
++                "session search provider exceeded the {PROVIDER_CALL_LIMIT}-call work budget"
++            )));
++        }
++        calls += 1;
++        let requested_cursor = cursor.clone();
++        let requested_limit = page_limit;
++        let request = SearchRequest {
++            query: query.clone(),
++            session_filters: Vec::new(),
++            event_filters: vec![
++                EventFilter::Type(MESSAGE_TYPES.iter().map(|t| t.to_string()).collect()),
++                EventFilter::Surface(vec!["current".into()]),
++            ],
++            limit: Some(requested_limit as f64),
++            cursor: requested_cursor.clone(),
++            cancel: cancel.clone(),
++            live: live.clone(),
++        };
++        let page = match provider.search_sessions(&request) {
++            Ok(page) => page,
++            Err(error) => {
++                if requested_cursor.is_none() && error.code == "SESSION_QUERY_INVALID_LIMIT" && requested_limit > 1 {
++                    page_limit = (requested_limit / 2).max(1);
+                     continue;
+                 }
+-                let best = &hit.best_match;
+-                let Some(session_id) = visible.get(&hit.session_id) else { continue };
+-                if best.session_id != hit.session_id
+-                    || best.surface != "current"
+-                    || !MESSAGE_TYPES.contains(&best.event_type.as_str())
+-                    || accepted.contains(&hit.session_id)
+-                {
++                if requested_cursor.is_some() && error.code == "SESSION_QUERY_STALE_CURSOR" {
++                    authorized.clear();
++                    accepted.clear();
++                    seen_cursors.clear();
++                    cursor = None;
+                     continue;
+                 }
+-                accepted.insert(hit.session_id.clone());
+-                authorized.push(SearchItem {
+-                    session_id: session_id.clone(),
+-                    snippet: truncate_code_points(&best.snippet, SNIPPET_MAX_CODE_POINTS),
+-                });
++                return Err(Failure::Query(error));
+             }
+-            if let Some(next) = &page.next_cursor {
+-                if !seen_cursors.insert(next.clone()) {
+-                    return Err(Failure::Plain("session search provider repeated a continuation cursor".into()));
+-                }
++        };
++        if page.items.len() > requested_limit {
++            return Err(Failure::Plain(format!(
++                "session search provider returned {} items; maximum is {requested_limit}",
++                page.items.len()
++            )));
++        }
++        for hit in page.items {
++            if authorized.len() > RESULT_LIMIT {
++                continue;
+             }
+-            if authorized.len() > RESULT_LIMIT || page.next_cursor.is_none() {
+-                break;
++            let best = &hit.best_match;
++            let Some(session_id) = visible.get(&hit.session_id) else { continue };
++            if best.session_id != hit.session_id
++                || best.surface != "current"
++                || !MESSAGE_TYPES.contains(&best.event_type.as_str())
++                || accepted.contains(&hit.session_id)
++            {
++                continue;
+             }
+-            cursor = page.next_cursor;
++            accepted.insert(hit.session_id.clone());
++            authorized.push(SearchItem {
++                session_id: session_id.clone(),
++                snippet: truncate_code_points(&best.snippet, SNIPPET_MAX_CODE_POINTS),
++            });
+         }
+-        let has_more = authorized.len() > RESULT_LIMIT;
+-        authorized.truncate(RESULT_LIMIT);
+-        Ok(SearchValue { items: authorized, has_more })
++        if let Some(next) = &page.next_cursor {
++            if !seen_cursors.insert(next.clone()) {
++                return Err(Failure::Plain("session search provider repeated a continuation cursor".into()));
++            }
++        }
++        if authorized.len() > RESULT_LIMIT || page.next_cursor.is_none() {
++            break;
++        }
++        cursor = page.next_cursor;
+     }
++    let has_more = authorized.len() > RESULT_LIMIT;
++    authorized.truncate(RESULT_LIMIT);
++    Ok(SearchValue { items: authorized, has_more })
+ }
+--- a/runtime/src/plugins/session_host/search_tests.rs
++++ b/runtime/src/plugins/session_host/search_tests.rs
+@@ -135,6 +135,9 @@
+             limit: Some(20.0),
+             cursor: None,
+             cancel: Default::default(),
++            // A provider without a detached handle runs on the host thread
++            // and reads its own live writers.
++            live: Default::default(),
+         }
+     );
+ }
+@@ -532,6 +535,7 @@
+         limit: raw["limit"].as_f64(),
+         cursor: raw["cursor"].as_str().map(str::to_string),
+         cancel: Default::default(),
++        live: Default::default(),
+     }
+ }
+ 
+--- a/runtime/src/plugins/session_host/session_query/mod.rs
++++ b/runtime/src/plugins/session_host/session_query/mod.rs
+@@ -30,6 +30,88 @@
+     sync::{Arc, Mutex},
+ };
+ 
++/// The bound live writers as observed on the host thread (thread policy
++/// layer A), for a search whose reconciliation runs on the blocking pool: the
++/// engine then reads no live writer itself. Each bound Session's header and
++/// documents, read under its writer's lock; its ids shadow the stored logs.
++pub struct LiveView {
++    ids: HashSet<String>,
++    sessions: Vec<(Header, Result<Observed, QueryError>)>,
++    /// Each observed Session's log length: the cut this view searched.
++    cut: HashMap<String, usize>,
++}
++
++impl LiveView {
++    /// The ids of the live owners this view shadows the store with.
++    pub fn ids(&self) -> &HashSet<String> {
++        &self.ids
++    }
++
++    /// The ids of the writers bound now (the membership a view taken now would hold).
++    pub fn bound_ids(live: &LiveSqliteSessions) -> HashSet<String> {
++        crate::debug_assert_host_thread!();
++        live.bound_ids().iter().map(text_of).collect()
++    }
++
++    /// Whether every Session of this view still has the log length it was
++    /// searched at (no live append since).
++    pub fn same_cut(&self, live: &LiveSqliteSessions) -> bool {
++        crate::debug_assert_host_thread!();
++        self.cut.iter().all(|(id, count)| {
++            let key = WireText::from(id.as_str());
++            live.bound(&key)
++                .and_then(|writer| live.observe_bound(&writer, |snapshot| snapshot.event_count()).ok())
++                == Some(*count)
++        })
++    }
++
++    /// No live writers.
++    pub fn empty() -> Self {
++        Self { ids: HashSet::new(), sessions: Vec::new(), cut: HashMap::new() }
++    }
++
++    /// Observe every bound writer of `live` now.
++    pub fn observe(live: &LiveSqliteSessions) -> Self {
++        crate::debug_assert_host_thread!();
++        let sessions: Vec<_> = live
++            .bound_headers()
++            .into_iter()
++            .filter_map(|header| {
++                let writer = live.bound(&header.id)?;
++                let (observed, count) =
++                    live.observe_bound(&writer, |snapshot| (observe(&header, snapshot), snapshot.event_count())).ok()?;
++                Some((header, observed, count))
++            })
++            .collect();
++        let cut = sessions.iter().map(|(header, _, count)| (text_of(&header.id), *count)).collect();
++        let sessions: Vec<_> = sessions.into_iter().map(|(header, observed, _)| (header, observed)).collect();
++        // A writer released while it was being read is not live any more.
++        let ids = sessions.iter().map(|(header, _)| text_of(&header.id)).collect();
++        Self { ids, sessions, cut }
++    }
++}
++
++/// [`LiveView`] carried by a [`SearchRequest`]: `None` reads the engine's own
++/// live writers (a caller already on the host thread).
++#[derive(Clone, Default)]
++pub struct LiveInput(pub Option<Arc<LiveView>>);
++
++impl std::fmt::Debug for LiveInput {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.write_str(if self.0.is_some() { "LiveInput(view)" } else { "LiveInput(engine)" })
++    }
++}
++
++impl PartialEq for LiveInput {
++    fn eq(&self, other: &Self) -> bool {
++        match (&self.0, &other.0) {
++            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
++            (None, None) => true,
++            _ => false,
++        }
++    }
++}
++
+ pub const SCHEMA_VERSION: i64 = 8;
+ pub const APPLICATION_ID: i64 = 0x44534851;
+ pub const DEFAULT_LIMIT: u64 = 20;
+@@ -114,6 +196,7 @@
+ }
+ 
+ /// One observed Session: header columns, digest, and semantic documents.
++#[derive(Clone)]
+ struct Observed {
+     header: Header,
+     inherited: u64,
+@@ -157,7 +240,8 @@
+     store: Arc<dyn SessionReader>,
+     live: Option<Arc<LiveSqliteSessions>>,
+     instance: String,
+-    state: Mutex<Option<Result<Ready, String>>>,
++    /// The index, shared with [`SqliteSearch::detached`] handles.
++    state: Arc<Mutex<Option<Result<Ready, String>>>>,
+ }
+ 
+ fn text_of(id: &WireText) -> String {
+@@ -218,7 +302,7 @@
+             store,
+             live,
+             instance: uuid::Uuid::new_v4().to_string(),
+-            state: Mutex::new(None),
++            state: Arc::new(Mutex::new(None)),
+         };
+         if engine.config.open_at == OpenAt::Startup {
+             let mut state = engine.state.lock().unwrap();
+@@ -232,6 +316,12 @@
+     }
+ 
+     fn search(&self, request: &SearchRequest) -> Result<SearchPage, QueryError> {
++        // An engine that holds the live writer registry is host state: only
++        // the host thread may run it ([`SessionSearchProvider::detached`] is
++        // the handle for a blocking job).
++        if self.live.is_some() {
++            crate::debug_assert_host_thread!();
++        }
+         if self.config.open_at == OpenAt::Never {
+             return Err(QueryError::new(
+                 "SESSION_QUERY_SEARCH_DISABLED",
+@@ -248,7 +338,7 @@
+                 return Err(QueryError::new(INDEX_FAILED, format!("session-search SQLite index failed to open: {error}")))
+             }
+         };
+-        self.reconcile(ready, cancel)?;
++        self.reconcile(ready, request.live.0.as_deref(), cancel)?;
+         aborted(cancel)?;
+         let generation = ready.global_generation.to_string();
+         let fingerprint = fingerprint(&normalized);
+@@ -288,6 +378,7 @@
+     fn observe_stable(
+         &self,
+         indexed: &HashMap<String, String>,
++        view: Option<&LiveView>,
+         cancel: &Cancel,
+     ) -> Result<(HashMap<String, (Header, String, Option<Observed>)>, HashMap<String, Observed>), QueryError> {
+         let persistence_failed = |e: String| {
+@@ -296,11 +387,16 @@
+                 format!("session-search persistence observation failed: {e}"),
+             )
+         };
+-        let bound = |id: &WireText| self.live.as_ref().is_some_and(|live| live.bound(id).is_some());
++        let bound = |id: &WireText| match view {
++            Some(view) => view.ids.contains(&text_of(id)),
++            None => self.live.as_ref().is_some_and(|live| live.bound(id).is_some()),
++        };
+         for _attempt in 0..2 {
+             aborted(cancel)?;
+-            let initially_live: HashSet<String> =
+-                self.live.as_ref().map(|l| l.bound_ids().iter().map(text_of).collect()).unwrap_or_default();
++            let initially_live: HashSet<String> = match view {
++                Some(view) => view.ids.clone(),
++                None => self.live.as_ref().map(|l| l.bound_ids().iter().map(text_of).collect()).unwrap_or_default(),
++            };
+             let before = self.store.revisions().map_err(persistence_failed)?;
+             let mut persisted = HashMap::new();
+             for (header, revision) in &before {
+@@ -329,7 +425,15 @@
+                 continue;
+             }
+             let mut live = HashMap::new();
+-            if let Some(sessions) = &self.live {
++            if let Some(view) = view {
++                for (header, observed) in &view.sessions {
++                    let key = text_of(&header.id);
++                    if let Some((durable, _, _)) = persisted.get(&key) {
++                        compatible(header, durable)?;
++                    }
++                    live.insert(key, observed.clone()?);
++                }
++            } else if let Some(sessions) = &self.live {
+                 let headers = sessions.bound_headers();
+                 for header in headers {
+                     let Some(writer) = sessions.bound(&header.id) else { continue };
+@@ -355,7 +459,7 @@
+     }
+ 
+     /// `_reconcile`.
+-    fn reconcile(&self, ready: &mut Ready, cancel: &Cancel) -> Result<(), QueryError> {
++    fn reconcile(&self, ready: &mut Ready, view: Option<&LiveView>, cancel: &Cancel) -> Result<(), QueryError> {
+         let sql_failed = |e: rusqlite::Error| QueryError::new(INDEX_FAILED, format!("session-search reconciliation failed: {e}"));
+         let indexed_persisted: HashMap<String, String> = {
+             let mut statement = ready.db.prepare("SELECT id, revision FROM persisted_sessions").map_err(sql_failed)?;
+@@ -371,7 +475,7 @@
+                 .map_err(sql_failed)?;
+             rows.collect::<Result<_, _>>().map_err(sql_failed)?
+         };
+-        let (persisted, live) = self.observe_stable(&indexed_persisted, cancel)?;
++        let (persisted, live) = self.observe_stable(&indexed_persisted, view, cancel)?;
+         let mut persistent_changes: Vec<(&String, &Observed)> = persisted
+             .iter()
+             .filter_map(|(_, (_, revision, loaded))| loaded.as_ref().map(|loaded| (revision, loaded)))
+@@ -452,6 +556,19 @@
+ impl SessionSearchProvider for SqliteSearch {
+     fn search_sessions(&self, request: &SearchRequest) -> Result<SearchPage, QueryError> {
+         self.search(request)
++    }
++
++    /// The same index, store and configuration without the live writers: a
++    /// handle a blocking job may own (thread policy layer A). Its searches
++    /// read live Sessions only from the request's [`LiveView`].
++    fn detached(&self) -> Option<Arc<dyn SessionSearchProvider>> {
++        Some(Arc::new(Self {
++            config: self.config.clone(),
++            store: self.store.clone(),
++            live: None,
++            instance: self.instance.clone(),
++            state: self.state.clone(),
++        }))
+     }
+ }
+ 
+--- a/runtime/src/plugins/session_host/session_query/observe.rs
++++ b/runtime/src/plugins/session_host/session_query/observe.rs
+@@ -78,62 +78,85 @@
+ }
+ 
+ impl SessionHost {
+-    /// Synchronous body of [`SessionObserver::observe_session`].
++    /// Synchronous body of [`SessionObserver::observe_session`] (the cold
++    /// read runs on the calling thread).
+     pub fn observe_session_now(&self, id: &str) -> Result<SessionObservation, ObserveError> {
+         let key = WireText::from(id);
++        let observed = self.observe_with(&key, |header, snapshot, _| self.observation(id, header, snapshot));
++        observed.map_err(|failure| observe_failure(id, failure))
++    }
++
++    /// [`Self::observe_session_now`] for a caller on the host thread: only
++    /// the cold read leaves it.
++    pub async fn observe_session_on_host(&self, id: &str) -> Result<SessionObservation, ObserveError> {
++        let key = WireText::from(id);
++        let observed = self.observe_async(&key, |header, snapshot, _| self.observation(id, header, snapshot)).await;
++        observed.map_err(|failure| observe_failure(id, failure))
++    }
++
++    /// The observation of one cut: its events and the registry's projections.
++    fn observation(
++        &self,
++        id: &str,
++        header: &crate::session_files::Header,
++        snapshot: &crate::session_history::Snapshot,
++    ) -> Result<SessionObservation, HostError> {
+         let registry = self.projections.clone();
+-        self.observe_with(&key, |header, snapshot, _| {
+-            let failed = |e: String| HostError::internal(format!("failed to project session \"{id}\": {e}"));
+-            let events = snapshot
+-                .event_wires()
+-                .map(|raw| serde_json::from_str::<Value>(raw.get()).map(Arc::new))
+-                .collect::<Result<Vec<_>, _>>()
+-                .map_err(|e| HostError::internal(format!("stored session \"{id}\" is corrupt: {e}")))?;
+-            let projections = match &registry {
+-                None => None,
+-                Some(registry) => {
+-                    let baseline = registry.replay_snapshot(header, snapshot).map_err(failed)?;
+-                    let mut values = BTreeMap::new();
+-                    for (key, raw) in baseline.values {
+-                        let value = serde_json::from_str(raw.get()).map_err(|e| failed(e.to_string()))?;
+-                        values.insert(key.to_string(), value);
+-                    }
+-                    Some(values)
++        let failed = |e: String| HostError::internal(format!("failed to project session \"{id}\": {e}"));
++        let events = snapshot
++            .event_wires()
++            .map(|raw| serde_json::from_str::<Value>(raw.get()).map(Arc::new))
++            .collect::<Result<Vec<_>, _>>()
++            .map_err(|e| HostError::internal(format!("stored session \"{id}\" is corrupt: {e}")))?;
++        let projections = match &registry {
++            None => None,
++            Some(registry) => {
++                let baseline = registry.replay_snapshot(header, snapshot).map_err(failed)?;
++                let mut values = BTreeMap::new();
++                for (key, raw) in baseline.values {
++                    let value = serde_json::from_str(raw.get()).map_err(|e| failed(e.to_string()))?;
++                    values.insert(key.to_string(), value);
+                 }
+-            };
+-            Ok(SessionObservation {
+-                header: serde_json::to_value(header).map_err(|e| HostError::internal(e.to_string()))?,
+-                events,
+-                inherited_event_count: snapshot.inherited_count() as u64,
+-                projections,
+-            })
+-        })
+-        .map_err(|failure| match failure {
+-            ObserveFailure::NotFound => ObserveError::new(NOT_FOUND, format!("session \"{id}\" not found")),
+-            ObserveFailure::Header(error) => {
+-                if error.contains("identity mismatch") {
+-                    read_failure(id, error)
+-                } else {
+-                    ObserveError::new(PERSISTENCE_FAILED, format!("failed to observe session \"{id}\": {error}"))
+-                }
++                Some(values)
+             }
+-            ObserveFailure::Read(error) => read_failure(id, error),
+-            // Projection and event decoding failures are `SESSION_QUERY_CORRUPT_SESSION`.
+-            ObserveFailure::Callback(error) => ObserveError::new(CORRUPT_SESSION, error.message_string()),
++        };
++        Ok(SessionObservation {
++            header: serde_json::to_value(header).map_err(|e| HostError::internal(e.to_string()))?,
++            events,
++            inherited_event_count: snapshot.inherited_count() as u64,
++            projections,
+         })
+     }
+ }
+ 
++fn observe_failure(id: &str, failure: ObserveFailure) -> ObserveError {
++    match failure {
++        ObserveFailure::NotFound => ObserveError::new(NOT_FOUND, format!("session \"{id}\" not found")),
++        ObserveFailure::Header(error) => {
++            if error.contains("identity mismatch") {
++                read_failure(id, error)
++            } else {
++                ObserveError::new(PERSISTENCE_FAILED, format!("failed to observe session \"{id}\": {error}"))
++            }
++        }
++        ObserveFailure::Read(error) => read_failure(id, error),
++        // Projection and event decoding failures are `SESSION_QUERY_CORRUPT_SESSION`.
++        ObserveFailure::Callback(error) => ObserveError::new(CORRUPT_SESSION, error.message_string()),
++    }
++}
++
+ impl SessionObserver for SessionHost {
+     fn observe_session(&self, id: &str, signal: Signal) -> BoxFuture<'static, Result<SessionObservation, ObserveError>> {
+         let host = self.clone();
+         let id = id.to_string();
+         Box::pin(async move {
+             aborted(&signal)?;
+-            // The original passes the signal into the persistence stat and
+-            // load, so an abort ends a stalled read at once; the blocking
+-            // job is left to finish and its result dropped.
+-            let read = crate::offthread::blocking(move || host.observe_session_now(&id));
++            // The live registry is read on the task that polls this future;
++            // only the cold read goes to the blocking pool (thread policy
++            // layer A). The original passes the signal into the persistence
++            // stat and load, so an abort ends a stalled read at once; the
++            // blocking job is left to finish and its result dropped.
++            let read = host.observe_session_on_host(&id);
+             let mut abort = signal.clone();
+             let read = tokio::select! {
+                 read = read => read,

@@ -524,3 +524,30 @@ This is the Grok sesshost4 BLOCKER. The spine applies it; then run session-host'
   - tests 165 passed, 0 failed, 27 ignored (area + plugins::agent_loop + sdk_cli + subagent::session_host_binding);
   - thread-policy 213, equal to shared.
 - SDK replay (dsh built in the landing copy, `node landing/replay.mjs runtime/target/debug/dsh sh-landing snapshots/sdk`): 5/48 passed, the same five as integ-batch-1b; report landing/inventory/replay/sh-landing.json. An earlier run without the snapshots/sdk filter (31/323) is not comparable; the filtered run overwrote it.
+
+## 2026-12-13 (new Mac) — B1 follow-up patch (desktop-spine2 B1, thread policy layer A)
+
+- Copy: core-session-host/b1 (fresh copy of shared runtime with team and leaves2 registered; target ~/dsh-build/sh-b1). Patch: integrator/session-host-b1.patch, 12 files under plugins/session_host/. `git apply --check -p1` is clean on shared, and the patch applies before or after integrator/desktop-spine.patch.
+- Host-thread / cold split:
+  - SessionHost::observe_async: live step (bound writer and header, observe_bound) on the host thread; cold job (store handle + id) on the blocking pool; then the fresher-writer recheck and `read` on the host thread.
+  - Async variants for the routes: page_on_host, projections_on_host (live baseline, then a store-only stat/migration job), list_on_host (store headers job, live summaries on host, store summarize job), headers_on_host, search_on_host, observe_session_on_host.
+  - The sync methods stay for host-thread callers and tests.
+  - Attachment: only LocalAttachments plus the request cross.
+  - Forwarder: remote_events runs on the polling task (it folds only what the signal carried and reads the Agent roster).
+- Search:
+  - SessionSearchProvider::detached(): SqliteSearch shares its index, store and config, with `live: None`.
+  - LiveView: the bound writers' documents and log lengths, observed on the host thread and carried in SearchRequest.live.
+  - SqliteSearch::search asserts the host thread whenever the engine holds a live registry.
+  - After the job, the host retries once if live ownership changed (a second change fails, like the original) and searches once more if a live Session appended (that result stands).
+- Boundary: debug_assert_host_thread! in observe_live, fresher_writer, with_live_headers, split_rows, agent_facts, live_projections, LiveView::observe/bound_ids/same_cut, and SqliteSearch::search (when it holds the live registry).
+- Tests (b1): 169 passed, 0 failed, 27 ignored (area + agent_loop + sdk_cli + session_host_binding). check --lib --tests rc 0. thread-policy 213, unchanged.
+- New tests:
+  - session_routes_read_live_state_on_the_calling_thread;
+  - a_search_retries_when_a_writer_binds_during_the_cold_reads;
+  - a_search_sees_an_append_made_during_the_cold_reads;
+  - a_detached_search_engine_reads_no_live_writer.
+- Mutants (b1/mutants-b1-result.txt): 11 killed. One stale-pattern line DID NOT APPLY and was replaced by its updated form, which was killed. The six "route/forwarder/observe back into a blocking job with the host" mutants each panic on the host-thread assert.
+- GPT sh-b1:
+  - round 1: 1 BLOCKER (the provider retained the live registry); fixed with detached().
+  - round 2: 1 BLOCKER (stale cut after an append); fixed with the cut check.
+  - round 3: "integrate", one SHOULD-FIX left. After the append retry, a further append during that second job is accepted (the result can be a short window older than the original's post-read cut).

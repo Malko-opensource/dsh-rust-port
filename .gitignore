@@ -42,3 +42,10 @@ integrator/cargo-queue/
 
 # integration farm (integrator; its patch and report live in integrator/)
 integ/
+# farm build outputs (bundled vendor code trips the secret scan)
+*/app/dist/
+# full-copy farms: keep only their notes/scripts (integrator lands patches)
+desktop-spine/*
+!desktop-spine/work/
+# worker crates in progress: no binaries
+core-*/dsh-*

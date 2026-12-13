@@ -1,0 +1,17 @@
+   × a Tool call renders its tool-call Chat node through the conversation.chat.node seat keyed tool-call (ui-tool ToolCallTree), not the raw disclosure 1054ms
+   × a Tool call whose assistant message lies before the history window still gets its tool-call row, in a known Turn too (tool.ts:325) 1056ms
+   × a running step's math fence streams as its source, and renders as display math once the step settles (AssistantNodeView.tsx:54) 1018ms
+   × a subagent child reads session/follow and session/page by its subagent address, streams its live step, and continues through subagents.prompt 1057ms
+   × an embedded side child gets its own transcript and draft: it reads session/follow by its session address and sends its own message 1056ms
+   × an inspection keeps its page failure when an unrelated durable append updates the trajectory meanwhile 1018ms
+   × an ordinary Session two Workspaces list opens under the FIRST such Workspace, before any creator (tree.ts:545) 1060ms
+   × an ordinary slot entry that declares a Session-scoped child receives SessionProvider beside renderSlot from the renderer (scoped-slots.tsx:653-660) 1055ms
+   × assistant occupants get the projected node and the shared owner props; the live step is the projection's own node from useChat, folded from the follow stream's true deltas 1052ms
+   × every Markdown fence in the Chat flow renders through the conversation.chat.markdown.fence Slot keyed by its language (ChatView.tsx:116-122, fence/register.ts) 1053ms
+   × folds the recorded assistant stream through the Session into the Chat target's running step 1020ms
+   × pages older history through the Session (session/page by its address), prepending durable records 1019ms
+   × request inspection reports a failed older page instead of "not recorded" (RequestInspection error) 1016ms
+   × retains the Session with the conversation facet and reads its Chat rows from the public Chat target, not the lease history 1046ms
+   × sent user text renders through the production conversation.user.text Factory and its keyed node Slot (UserContent.tsx:48, UserText.tsx) 1059ms
+   × stops paging on a failed or non-advancing older page and offers the original's retry at the history edge 1016ms
+   × the Chat view declares conversation.chat.aside and renders its occupant once in the zero-height aside layer (ChatAside.tsx, apply.ts:266) 1059ms

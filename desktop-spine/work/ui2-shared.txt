@@ -1,0 +1,373 @@
+5:53:51 PM [vite-plugin-svelte] no Svelte config found at /Users/potato-m6/factory/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Users/potato-m6/factory/dsh-rust-port
+
+5:53:53 PM [vite-plugin-svelte] app/src/primitives/Menu.svelte:395:0 `<span>` with a pointerenter or pointerleave handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:53:53 PM [vite-plugin-svelte] app/src/primitives/DocumentPortal.svelte:9:15 This reference only captures the initial value of `boundPage`. Did you mean to reference it inside a `$derived(...)` instead?
+https://svelte.dev/e/state_referenced_locally
+ui2-core tail timing 25=40ms 100=113ms ratio=2.86
+ ❯ tools/ui-test/experimental/ui2-core-desktop.test.js (17 tests | 1 failed) 2530ms
+   × assistant occupants get the projected node and the shared owner props; the live step is the projection's own node from useChat, folded from the follow stream's true deltas 1052ms
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js (7 tests | 7 failed) 7153ms
+   × retains the Session with the conversation facet and reads its Chat rows from the public Chat target, not the lease history 1046ms
+   × folds the recorded assistant stream through the Session into the Chat target's running step 1020ms
+   × pages older history through the Session (session/page by its address), prepending durable records 1019ms
+   × stops paging on a failed or non-advancing older page and offers the original's retry at the history edge 1016ms
+   × a running step's math fence streams as its source, and renders as display math once the step settles (AssistantNodeView.tsx:54) 1018ms
+   × request inspection reports a failed older page instead of "not recorded" (RequestInspection error) 1016ms
+   × an inspection keeps its page failure when an unrelated durable append updates the trajectory meanwhile 1018ms
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js (29 tests | 9 failed) 10885ms
+   × an ordinary slot entry that declares a Session-scoped child receives SessionProvider beside renderSlot from the renderer (scoped-slots.tsx:653-660) 1055ms
+   × the Chat view declares conversation.chat.aside and renders its occupant once in the zero-height aside layer (ChatAside.tsx, apply.ts:266) 1059ms
+   × every Markdown fence in the Chat flow renders through the conversation.chat.markdown.fence Slot keyed by its language (ChatView.tsx:116-122, fence/register.ts) 1053ms
+   × a Tool call renders its tool-call Chat node through the conversation.chat.node seat keyed tool-call (ui-tool ToolCallTree), not the raw disclosure 1054ms
+   × a Tool call whose assistant message lies before the history window still gets its tool-call row, in a known Turn too (tool.ts:325) 1056ms
+   × sent user text renders through the production conversation.user.text Factory and its keyed node Slot (UserContent.tsx:48, UserText.tsx) 1059ms
+   × an embedded side child gets its own transcript and draft: it reads session/follow by its session address and sends its own message 1056ms
+   × an ordinary Session two Workspaces list opens under the FIRST such Workspace, before any creator (tree.ts:545) 1060ms
+   × a subagent child reads session/follow and session/page by its subagent address, streams its live step, and continues through subagents.prompt 1057ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 17 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > retains the Session with the conversation facet and reads its Chat rows from the public Chat target, not the lease history
+AssertionError: expected 'TClose ChatTrajectory    Start of con…' to contain 'Controller answer'
+
+Expected: "Controller answer"
+Received: "TClose ChatTrajectory    Start of conversation       session/follow: request must be an object Retry   "
+
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:64:47
+     62|   const records=completedTurn(1,1,{prompt:'Controller question',reply:…
+     63|   const b=await controllerBench({history:{s1:{records}}});
+     64|   await expect.poll(()=>b.target.textContent).toContain('Controller an…
+       |                                               ^
+     65|   expect(b.target.textContent).toContain('Controller question');
+     66|   // Retained by the transcript as the main view (navigation.ts:365) w…
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:64:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > folds the recorded assistant stream through the Session into the Chat target's running step
+AssertionError: expected undefined to be 3 // Object.is equality
+
+- Expected:
+3
+
++ Received:
+undefined
+
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:83:56
+     81|   const chat=()=>b.ctx.get('uiConversation').binding('s1').target('cha…
+     82|   const running=()=>chat()?.nodes.values().find(node=>node.kind==='ass…
+     83|   await expect.poll(()=>running()?.data.blocks.length).toBe(3);
+       |                                                        ^
+     84|   expect(b.target.textContent).toContain('hello back');
+     85|   expect(running().anchorSeq).toBe(8 + 1 - 1 / 3);
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:83:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > pages older history through the Session (session/page by its address), prepending durable records
+AssertionError: expected 'TClose ChatTrajectory    Start of con…' to contain 'Newer answer'
+
+Expected: "Newer answer"
+Received: "TClose ChatTrajectory    Start of conversation       session/follow: request must be an object Retry   "
+
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:92:47
+     90|   const records=completedTurn(2,7,{prompt:'Newer question',reply:'Newe…
+     91|   const b=await controllerBench({history:{s1:{records,older}}});
+     92|   await expect.poll(()=>b.target.textContent).toContain('Newer answer'…
+       |                                               ^
+     93|   expect(b.target.textContent).not.toContain('Older answer');
+     94|   await b.sessions.binding('s1').session.loadOlder();
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:92:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > stops paging on a failed or non-advancing older page and offers the original's retry at the history edge
+AssertionError: expected 'TClose ChatTrajectory    Start of con…' to contain 'Newer answer'
+
+Expected: "Newer answer"
+Received: "TClose ChatTrajectory    Start of conversation       session/follow: request must be an object Retry   "
+
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:103:47
+    101|   const records=completedTurn(2,7,{prompt:'Newer question',reply:'Newe…
+    102|   const b=await controllerBench({history:{s1:{records,older,failPages:…
+    103|   await expect.poll(()=>b.target.textContent).toContain('Newer answer'…
+       |                                               ^
+    104|   const edge=()=>b.target.querySelector('button[data-chat-history]');
+    105|   // A Host failure: the window does not move, the Session records the…
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:103:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > a running step's math fence streams as its source, and renders as display math once the step settles (AssistantNodeView.tsx:54)
+AssertionError: expected 'TClose ChatTrajectory    Start of con…' to contain 'x^2'
+
+Expected: "x^2"
+Received: "TClose ChatTrajectory    Start of conversation       session/follow: request must be an object Retry   "
+
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:134:53
+    132|   // Running: the open step's text streams, so the fence shows its sou…
+    133|   const running=await controllerBench({history:{s1:{records,baseline}}…
+    134|   await expect.poll(()=>running.target.textContent).toContain('x^2');
+       |                                                     ^
+    135|   expect(math(running.target)).toBeNull();
+    136|   for(const cleanup of cleanups.splice(0).reverse()) await cleanup();
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:134:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > request inspection reports a failed older page instead of "not recorded" (RequestInspection error)
+AssertionError: expected 'TClose ChatTrajectory    Start of con…' to contain 'Newer answer'
+
+Expected: "Newer answer"
+Received: "TClose ChatTrajectory    Start of conversation       session/follow: request must be an object Retry   "
+
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:152:47
+    150|   const conversation=createConversationSession({sessionId:'s1'});
+    151|   const b=await controllerBench({history:{s1:{records,older,failPages:…
+    152|   await expect.poll(()=>b.target.textContent).toContain('Newer answer'…
+       |                                               ^
+    153|   await expect.poll(()=>typeof conversation.inspectRequest.getSnapshot…
+    154|   // Turn 1's request lies in the older page, which fails.
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:152:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-controller.test.js > an inspection keeps its page failure when an unrelated durable append updates the trajectory meanwhile
+AssertionError: expected 'TClose ChatTrajectory    Start of con…' to contain 'Newer answer'
+
+Expected: "Newer answer"
+Received: "TClose ChatTrajectory    Start of conversation       session/follow: request must be an object Retry   "
+
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:169:47
+    167|   const conversation=createConversationSession({sessionId:'s1'});
+    168|   const b=await controllerBench({history:{s1:{records,older,frames,fai…
+    169|   await expect.poll(()=>b.target.textContent).toContain('Newer answer'…
+       |                                               ^
+    170|   await expect.poll(()=>typeof conversation.inspectRequest.getSnapshot…
+    171|   flushSync(()=>conversation.inspectRequest.getSnapshot()(1,1));
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-controller.test.js:169:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-desktop.test.js > assistant occupants get the projected node and the shared owner props; the live step is the projection's own node from useChat, folded from the follow stream's true deltas
+AssertionError: expected +0 to be 3 // Object.is equality
+
+- Expected
++ Received
+
+- 3
++ 0
+
+ ❯ tools/ui-test/experimental/ui2-core-desktop.test.js:435:80
+    433|   const output=[{revision:1,running:true,durableCursor:8,active:{attem…
+    434|   const d=await desktop({plugins:[chat,nodeProbe],records,output,remot…
+    435|   await expect.poll(()=>d.target.querySelectorAll('[data-node-probe]')…
+       |                                                                                ^
+    436|   // The ordinary Session follows its own {kind:'session'} address thr…
+    437|   expect(d.remoteSessions.follows).toEqual([{address:{kind:'session',s…
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-desktop.test.js:435:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > an ordinary slot entry that declares a Session-scoped child receives SessionProvider beside renderSlot from the renderer (scoped-slots.tsx:653-660)
+AssertionError: expected '{"renderSlot":"function","SessionProv…' to be '{"renderSlot":"function","SessionProv…' // Object.is equality
+
+Expected: "{"renderSlot":"function","SessionProvider":"function"}"
+Received: "{"renderSlot":"function","SessionProvider":"undefined"}"
+
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:436:8
+    434|   try {
+    435|     await expect.poll(()=>document.querySelector('[data-kit-probe]')?.…
+    436|       .toBe(JSON.stringify({renderSlot:'function',SessionProvider:'fun…
+       |        ^
+    437|   } finally {await b.dispose();}
+    438| });
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:435:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > the Chat view declares conversation.chat.aside and renders its occupant once in the zero-height aside layer (ChatAside.tsx, apply.ts:266)
+AssertionError: expected ' Close ChatTrajectory    RemoteError:…' to contain 'Aside answer'
+
+Expected: "Aside answer"
+Received: " Close ChatTrajectory    RemoteError: session/follow: request must be an object Retry              Message or run a task, / commands, @ files or sessions     Loading models…     "
+
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:453:48
+    451|   try {
+    452|     const content=document.querySelector('[data-conversation-content]'…
+    453|     await expect.poll(()=>content.textContent).toContain('Aside answer…
+       |                                                ^
+    454|     const layer=content.querySelector('[data-chat-aside]');
+    455|     expect(layer.className).toMatch(/asideSlot/);
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:453:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > every Markdown fence in the Chat flow renders through the conversation.chat.markdown.fence Slot keyed by its language (ChatView.tsx:116-122, fence/register.ts)
+AssertionError: expected ' Close ChatTrajectory    RemoteError:…' to contain 'After'
+
+Expected: "After"
+Received: " Close ChatTrajectory    RemoteError: session/follow: request must be an object Retry              Message or run a task, / commands, @ files or sessions     Loading models…     "
+
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:476:48
+    474|   try {
+    475|     const content=document.querySelector('[data-conversation-content]'…
+    476|     await expect.poll(()=>content.textContent).toContain('After');
+       |                                                ^
+    477|     const fences=[...content.querySelectorAll('[data-slot="conversatio…
+    478|     expect(fences).toHaveLength(4);
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:476:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > a Tool call renders its tool-call Chat node through the conversation.chat.node seat keyed tool-call (ui-tool ToolCallTree), not the raw disclosure
+AssertionError: expected ' Close ChatTrajectory    RemoteError:…' to contain 'Looking'
+
+Expected: "Looking"
+Received: " Close ChatTrajectory    RemoteError: session/follow: request must be an object Retry              Message or run a task, / commands, @ files or sessions     Loading models…     "
+
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:506:48
+    504|   try {
+    505|     const content=document.querySelector('[data-conversation-content]'…
+    506|     await expect.poll(()=>content.textContent).toContain('Looking');
+       |                                                ^
+    507|     const seat=()=>content.querySelector('[data-slot="conversation.cha…
+    508|     await expect.poll(()=>seat()).toBeTruthy();
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:506:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > a Tool call whose assistant message lies before the history window still gets its tool-call row, in a known Turn too (tool.ts:325)
+AssertionError: expected null to be truthy
+
+- Expected:
+true
+
++ Received:
+null
+
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:526:35
+    524|     const content=document.querySelector('[data-conversation-content]'…
+    525|     const seat=()=>content.querySelector('[data-slot="conversation.cha…
+    526|     await expect.poll(()=>seat()).toBeTruthy();
+       |                                   ^
+    527|     expect(seat().closest('article').dataset.seq).toBe('5');
+    528|     expect(seat().textContent).toContain('notes.txt');
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:526:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > sent user text renders through the production conversation.user.text Factory and its keyed node Slot (UserContent.tsx:48, UserText.tsx)
+AssertionError: expected ' Close ChatTrajectory    RemoteError:…' to contain 'Done'
+
+Expected: "Done"
+Received: " Close ChatTrajectory    RemoteError: session/follow: request must be an object Retry              Message or run a task, / commands, @ files or sessions     Loading models…     "
+
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:547:48
+    545|   try {
+    546|     const content=document.querySelector('[data-conversation-content]'…
+    547|     await expect.poll(()=>content.textContent).toContain('Done');
+       |                                                ^
+    548|     const row=content.querySelector('article[data-chat-flow-kind="user…
+    549|     const mark=row.querySelector('[data-slot="conversation.user.text.n…
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:547:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > an embedded side child gets its own transcript and draft: it reads session/follow by its session address and sends its own message
+AssertionError: expected ' Close ChatTrajectory    RemoteError:…' to contain 'Child answer'
+
+Expected: "Child answer"
+Received: " Close ChatTrajectory    RemoteError: session/follow: request must be an object Retry              Message or run a task, / commands, @ files or sessions     Loading models…     "
+
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:567:48
+    565|     // Workspace history the desktop Host opens (open_session_history …
+    566|     // session/follow opening snapshot for {kind:'session'}, with the …
+    567|     await expect.poll(()=>content.textContent).toContain('Child answer…
+       |                                                ^
+    568|     expect(content.textContent).toContain('Child question');
+    569|     expect(b.history.opens).toEqual([]);
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:567:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > an ordinary Session two Workspaces list opens under the FIRST such Workspace, before any creator (tree.ts:545)
+AssertionError: expected ' Close ChatTrajectory    RemoteError:…' to contain 'Listed answer'
+
+Expected: "Listed answer"
+Received: " Close ChatTrajectory    RemoteError: session/follow: request must be an object Retry              Message or run a task, / commands, @ files or sessions     Loading models…     "
+
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:592:94
+    590|     remoteHistory:{'child-1':{records:completedTurn(1,1,{prompt:'Liste…
+    591|   try {
+    592|     await expect.poll(()=>document.querySelector('[data-conversation-c…
+       |                                                                                              ^
+    593|     // The Workspace lease still opens (documents, images, Turn outlin…
+    594|     expect(b.history.opens).toEqual([{workspaceId:'w-first',sessionId:…
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:592:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/17]⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > a subagent child reads session/follow and session/page by its subagent address, streams its live step, and continues through subagents.prompt
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:614:52
+    612|     const content=document.querySelector('[data-conversation-content]'…
+    613|     const address={kind:'subagent',parentSessionId:'mid-1',childSessio…
+    614|     await expect.poll(()=>b.remote.follows.length).toBe(1);
+       |                                                    ^
+    615|     expect(b.remote.follows[0]).toEqual({address,activate:true,assista…
+    616|     expect(b.history.opens).toEqual([]);
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:614:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/17]⎯
+
+
+ Test Files  3 failed | 9 passed (12)
+      Tests  17 failed | 115 passed (132)
+   Start at  17:53:51
+   Duration  14.67s (tests 43%, transform 35%, environment 13%, import 8%)
+

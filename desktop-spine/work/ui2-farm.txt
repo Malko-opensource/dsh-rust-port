@@ -1,0 +1,39 @@
+5:54:33 PM [vite-plugin-svelte] no Svelte config found at /Users/potato-m6/factory/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Users/potato-m6/factory/dsh-rust-port
+
+5:54:35 PM [vite-plugin-svelte] app/src/primitives/Menu.svelte:395:0 `<span>` with a pointerenter or pointerleave handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:54:35 PM [vite-plugin-svelte] app/src/primitives/DocumentPortal.svelte:9:15 This reference only captures the initial value of `boundPage`. Did you mean to reference it inside a `$derived(...)` instead?
+https://svelte.dev/e/state_referenced_locally
+ui2-core tail timing 25=40ms 100=109ms ratio=2.72
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js (29 tests | 1 failed) 2932ms
+   × an ordinary slot entry that declares a Session-scoped child receives SessionProvider beside renderSlot from the renderer (scoped-slots.tsx:653-660) 1055ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > an ordinary slot entry that declares a Session-scoped child receives SessionProvider beside renderSlot from the renderer (scoped-slots.tsx:653-660)
+AssertionError: expected '{"renderSlot":"function","SessionProv…' to be '{"renderSlot":"function","SessionProv…' // Object.is equality
+
+Expected: "{"renderSlot":"function","SessionProvider":"function"}"
+Received: "{"renderSlot":"function","SessionProvider":"undefined"}"
+
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:436:8
+    434|   try {
+    435|     await expect.poll(()=>document.querySelector('[data-kit-probe]')?.…
+    436|       .toBe(JSON.stringify({renderSlot:'function',SessionProvider:'fun…
+       |        ^
+    437|   } finally {await b.dispose();}
+    438| });
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:435:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 11 passed (12)
+      Tests  1 failed | 131 passed (132)
+   Start at  17:54:33
+   Duration  6.41s (transform 51%, tests 26%, environment 12%, import 11%)
+

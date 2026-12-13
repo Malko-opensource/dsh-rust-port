@@ -1,0 +1,1271 @@
+--- a/desktop/src/bin/dsh.rs
++++ b/desktop/src/bin/dsh.rs
+@@ -1,3 +1,7 @@
+ fn main() -> std::process::ExitCode {
++    // The Windows ACL runner (`--sandbox-acl-runner`) runs before any other init.
++    if let Some(code) = ported_runtime::plugins::permissions::windows_acl::runner::dispatch() {
++        std::process::exit(code);
++    }
+     ported_runtime::plugin_cli::entry(true)
+ }
+--- a/desktop/src/main.rs
++++ b/desktop/src/main.rs
+@@ -688,6 +688,10 @@
+ }
+ 
+ fn main() {
++    // The Windows ACL runner (`--sandbox-acl-runner`) runs before any other init.
++    if let Some(code) = ported_runtime::plugins::permissions::windows_acl::runner::dispatch() {
++        std::process::exit(code);
++    }
+     if let Some(code) = operation_report_job::worker_mode() { std::process::exit(code); }
+     #[cfg(windows)]
+     {
+@@ -811,6 +815,8 @@
+             native_session::session_select_model,
+             native_session::session_model_catalog,
+             native_session::session_file_upload,
++            native_session::session_host_request,
++            native_session::session_host_cancel,
+             native_upload::file_upload_begin,
+             native_upload::file_upload_chunk,
+             native_upload::file_upload_end,
+--- a/desktop/src/backend.rs
++++ b/desktop/src/backend.rs
+@@ -55,6 +55,14 @@
+     pub schedule_activity: HostOnly<Result<Option<Arc<ScheduleActivity>>, String>>,
+     pub schedule_driver: HostOnly<Option<ScheduleDriver>>,
+     pub session_title_max_bytes: Option<usize>,
++    /// Session list, history, follow, control and command endpoints; `None`
++    /// when the profile mounts no Session controller, so none is exported.
++    pub session_host: HostOnly<Option<ported_runtime::plugins::session_host::SessionHost>>,
++    /// Session lifecycle and event signals; closed when the Host stops.
++    pub session_signals: Arc<ported_runtime::session_events::SessionSignals>,
++    /// The `api-session/*` forwarder; awaited on stop so facts published
++    /// before the unload are emitted before the streams retire.
++    pub session_events_task: std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>,
+     pub has_session_service: Result<bool, String>,
+     pub workspace_sessions: HostOnly<Result<std::sync::Arc<dyn SessionReader>, String>>,
+     pub documents_policy: Result<ported_runtime::documents::DocumentsPolicy, String>,
+@@ -79,7 +87,85 @@
+     }
+ }
+ 
+-fn mount(profile: DesktopProfile, paths: &Paths) -> Result<Host, BackendFailure> {
++/// The Session host over this mount's stores; built only when the profile
++/// mounts the Session controller and its store opened.
++fn session_host(
++    store: Arc<dyn SessionReader>,
++    live: Option<Arc<LiveSqliteSessions>>,
++    agents: Option<Arc<LiveAgents>>,
++    projections: Option<ported_runtime::projection_cache::ProjectionRegistry>,
++    signals: Arc<ported_runtime::session_events::SessionSignals>,
++    title_max_bytes: Option<usize>,
++    attachments: Option<ported_runtime::attachment_store::LocalAttachments>,
++    search: Option<Arc<dyn ported_runtime::plugins::session_host::search::SessionSearchProvider>>,
++    thread: Arc<HostThread>,
++) -> ported_runtime::plugins::session_host::SessionHost {
++    use ported_runtime::plugins::session_host::SessionHost;
++    let mut host = SessionHost::new(store.clone());
++    host.live = live;
++    host.projections = projections;
++    host.signals = Some(signals);
++    host.title_max_bytes = title_max_bytes;
++    host.attachments = attachments;
++    host.search = search;
++    if let Some(agents) = &agents {
++        // `follow({activate: true})` resumes the observed cold Session in the
++        // background (the original's `promote(observation)`): it uses the
++        // header the follow observed, never a second lookup, and a failed
++        // resume is `api-session/error`.
++        // The resume touches the Agent registry and the live writers, so it
++        // runs as a local task on the host thread, like every Host request.
++        let (agents, signals) = (agents.clone(), host.signals.clone());
++        host.activator = Some(Arc::new(move |header: &ported_runtime::session_files::Header| {
++            let (agents, signals, header) = (agents.clone(), signals.clone(), header.clone());
++            let posted = thread.post(move || {
++                tokio::task::spawn_local(async move {
++                    if let Err(error) = agents.activate_owner_session(&header).await {
++                        let failure = ported_runtime::plugins::session_host::commands::activation_failure(&header.id, &error);
++                        if let Some(signals) = &signals {
++                            signals.publish(ported_runtime::session_events::SessionSignal::Error {
++                                id: header.id.clone(),
++                                message: String::from_utf16_lossy(&failure.message.0),
++                            });
++                        }
++                    }
++                });
++            });
++            if let Err(error) = posted {
++                eprintln!("Session activation could not start: {error}");
++            }
++        }));
++    }
++    host.agents = agents;
++    host
++}
++
++/// `sessionQuery.searchSessions`: the SQLite search engine when the profile mounts
++/// it. A config or open failure leaves search unmounted, as a failed plugin would.
++fn session_search(
++    profile: &DesktopProfile,
++    home: &std::path::Path,
++    store: Arc<dyn SessionReader>,
++    live: Option<Arc<LiveSqliteSessions>>,
++) -> Option<Arc<dyn ported_runtime::plugins::session_host::search::SessionSearchProvider>> {
++    use ported_runtime::plugins::session_host::session_query::{Config, SqliteSearch};
++    let config = match profile.session_search_config(home) {
++        Ok(config) => config?,
++        Err(error) => {
++            eprintln!("Session search is unavailable: {error}");
++            return None;
++        }
++    };
++    match Config::resolve(&config).and_then(|config| SqliteSearch::new(config, store, live)) {
++        Ok(engine) => Some(Arc::new(engine)),
++        Err(error) => {
++            eprintln!("Session search is unavailable: {}", error.message);
++            None
++        }
++    }
++}
++
++fn mount(profile: DesktopProfile, paths: &Paths, thread: Arc<HostThread>) -> Result<Host, BackendFailure> {
+     let home = &paths.home;
+     let module_bootstrap = profile.module_bootstrap().map_err(BackendFailure::error)?;
+     let injections = profile
+@@ -94,15 +180,54 @@
+     let tool_result_limit = profile.tool_result_limit().map_err(BackendFailure::error)?;
+     let workspace_file = profile.workspace_file(home);
+     let session_store = profile.session_store(home);
++    let session_signals = Arc::new(ported_runtime::session_events::SessionSignals::default());
+     let live_sessions = session_store
+         .as_ref()
+         .ok()
+-        .map(|store| Arc::new(LiveSqliteSessions::new(store.clone()).with_tool_results(tool_result_limit)));
+-    let streams = Arc::new(ported_runtime::host_stream::HostStreams::new(user_home, gateway, events)
+-        .with_tool_results(tool_result_limit.and(live_sessions.clone())));
++        .map(|store| Arc::new(LiveSqliteSessions::new(store.clone())
++            .with_tool_results(tool_result_limit)
++            .with_signals(Some(session_signals.clone()))));
+     let live_agents = profile.has_agent_service()
+         .map(|enabled| enabled.then(|| Arc::new(LiveAgents::new(live_sessions.clone()))));
+     let active_agents = live_agents.as_ref().ok().and_then(Option::as_ref);
++    let projection_registry = profile.projection_registry();
++    let session_title_max_bytes = profile.session_title_max_bytes().unwrap_or_else(|error| {
++        eprintln!("Session title configuration unavailable: {error}");
++        None
++    });
++    let attachments = profile.attachment_store(home, &paths.user_home);
++    // The whole Session controller capability is exported only when the
++    // profile mounts it: no routes, unary methods or remote events otherwise.
++    let session_host = match profile.session_controller().and(session_store.clone()) {
++        Ok(store) => Some(session_host(
++            store.clone(),
++            live_sessions.clone(),
++            active_agents.cloned(),
++            projection_registry.as_ref().ok().cloned().flatten(),
++            session_signals.clone(),
++            session_title_max_bytes,
++            attachments.as_ref().ok().cloned(),
++            session_search(&profile, home, store, live_sessions.clone()),
++            thread,
++        )),
++        Err(error) => {
++            eprintln!("Session controller is unavailable: {error}");
++            None
++        }
++    };
++    let streams = {
++        use ported_runtime::plugins::session_host::routes;
++        let mut streams = ported_runtime::host_stream::HostStreams::new(user_home, gateway, events)
++            .with_tool_results(tool_result_limit.and(live_sessions.clone()));
++        if let Some(session_host) = &session_host {
++            streams = streams
++                .with_route(routes::FOLLOW, routes::follow_route(session_host.clone()))
++                .with_route(routes::CONTROL, routes::control_route(session_host.clone()))
++                .with_route(routes::OBSERVE_PROJECTIONS, routes::observe_projections_route(session_host.clone()))
++                .with_route(routes::REMOTE_ACCESS_FOLLOW, routes::remote_access_route(Some(session_signals.clone())));
++        }
++        Arc::new(streams)
++    };
+     let local_jobs = profile.local_jobs_config().map(|config| {
+         config.map(|config| {
+             let owners = active_agents.cloned().map(|agents| agents as Arc<dyn JobOwners>);
+@@ -110,10 +235,6 @@
+         })
+     });
+     let schedule_activity = profile.schedule_activity(home).map(|activity| activity.map(Arc::new));
+-    let session_title_max_bytes = profile.session_title_max_bytes().unwrap_or_else(|error| {
+-        eprintln!("Session title configuration unavailable: {error}");
+-        None
+-    });
+     let mut quit_inspection = DesktopTasks::new(
+         active_agents.cloned().map(|agents| agents as Arc<dyn AgentRoster>),
+         local_jobs.as_ref().ok().and_then(Option::as_ref).cloned().map(|jobs| jobs as Arc<dyn JobRoster>),
+@@ -161,9 +282,9 @@
+         module_bootstrap,
+         injections,
+         streams: HostOnly::new("Host.streams", streams),
+-        projection_registry: HostOnly::new("Host.projection_registry", profile.projection_registry()),
++        projection_registry: HostOnly::new("Host.projection_registry", projection_registry),
+         uploads: crate::native_upload::Uploads::open(),
+-        attachments: profile.attachment_store(home, &paths.user_home),
++        attachments,
+         file_drag_host,
+         document_files,
+         office_preview,
+@@ -180,12 +301,28 @@
+         schedule_activity: HostOnly::new("Host.schedule_activity", schedule_activity),
+         schedule_driver: HostOnly::new("Host.schedule_driver", None),
+         session_title_max_bytes,
++        session_host: HostOnly::new("Host.session_host", session_host),
++        session_signals,
++        session_events_task: std::sync::Mutex::new(None),
+         environment: profile.launch_environment,
+     })
+ }
+ 
+ /// Start the schedule time source on the host thread. Its notifications come
+ /// from the driver's own thread, so they are posted back to the host thread.
++/// Start the `api-session/*` forwarder on the host thread (its emits touch
++/// the Host's streams); teardown awaits it so facts published before the
++/// unload are emitted before the streams retire.
++fn start_session_events(host: &Host) {
++    let Some(session_host) = host.session_host.as_ref() else { return };
++    let streams = (*host.streams).clone();
++    let emit: ported_runtime::plugins::session_host::events::Emit =
++        Arc::new(move |event, args| streams.emit(event, args));
++    if let Some(task) = session_host.remote_event_task(emit) {
++        *host.session_events_task.lock().unwrap() = Some(tokio::task::spawn_local(task));
++    }
++}
++
+ fn start_schedule_driver(host: &mut Host, thread: Arc<HostThread>) {
+     let Ok(Some(activity)) = &*host.schedule_activity else { return };
+     let streams = host.streams.clone();
+@@ -425,9 +562,10 @@
+                 let version = crate::client_metadata::desktop_client_version().map_err(|message|
+                     BackendFailure::boot_preparation_failure("dsh", BackendFailure::error(message)))?;
+                 let profile = profile.with_client_version(version).start_for_host()?;
+-                let mut host = mount(profile, &paths)
++                let mut host = mount(profile, &paths, thread.clone())
+                     .map_err(|cause| BackendFailure::boot_plugin_failure("dsh", cause))?;
+                 start_schedule_driver(&mut host, thread);
++                start_session_events(&host);
+                 Ok::<_, BackendFailure>(host)
+             })
+             .await
+@@ -475,6 +613,15 @@
+         if let Some(driver) = &*host.schedule_driver {
+             driver.dispose().await;
+         }
++        // Ends follow, control and remote-access streams and the event forwarder.
++        self.step("session_signals.close");
++        host.session_signals.close();
++        // Drain: the forwarder emits every signal queued before the close
++        // (the hub delivers them, then ends), then the streams retire.
++        let forwarder = host.session_events_task.lock().unwrap().take();
++        if let Some(forwarder) = forwarder {
++            let _ = forwarder.await;
++        }
+         self.step("streams.retire");
+         host.streams.retire();
+         self.step("uploads.close");
+--- a/desktop/src/native_session.rs
++++ b/desktop/src/native_session.rs
+@@ -594,3 +594,74 @@
+     .await
+     .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
+ }
++
++/// Unary `session/*` endpoints served by the native Session host
++/// (`ported_runtime::plugins::session_host`). The packet is `{ok:true,value}`
++/// JSON; a failure is Remote failure JSON. `requestId` names the call for
++/// [`session_host_cancel`] (the renderer's `AbortSignal`).
++#[tauri::command]
++pub(crate) async fn session_host_request(
++    webview: Webview,
++    endpoint: String,
++    request: String,
++    request_id: Option<String>,
++) -> Result<String, String> {
++    native_documents::trusted(&webview)?;
++    let host = backend::access(&webview)?;
++    // The reads and commands touch the live writers and the Agent registry:
++    // they run on the host thread, keeping the Host admitted until they settle.
++    host.spawn(move |host| async move {
++        // A profile without the Session controller exports none of its methods.
++        let Some(session_host) = host.session_host.clone() else {
++            return Err(failure(
++                "gateway/invocation-unavailable",
++                &format!("typert gateway: {endpoint}: no active Remote method exports this endpoint"),
++                json!({"endpoint": endpoint}),
++            ));
++        };
++        let cancel = request_id.as_deref().map(|id| session_host.cancellations.begin(id)).unwrap_or_default();
++        let result = session_host.call_with(&endpoint, &request, cancel.clone()).await;
++        if let Some(id) = &request_id {
++            session_host.cancellations.end_entry(id, &cancel);
++        }
++        result
++    })
++    .await
++    .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
++}
++
++/// Cancel one in-flight [`session_host_request`] by its `requestId`.
++#[tauri::command]
++pub(crate) async fn session_host_cancel(webview: Webview, request_id: String) -> Result<(), String> {
++    native_documents::trusted(&webview)?;
++    let host = backend::access(&webview)?;
++    // The registry is Session host state: cancel and clean up on the host thread.
++    let id = request_id.clone();
++    let marked = host
++        .run(move |host| {
++            host.session_host
++                .as_ref()
++                .map(|session_host| session_host.cancellations.cancel_entry(&id))
++        })
++        .await
++        .map_err(|error| error.to_string())?;
++    // The admission is not held across the wait: teardown never waits on it.
++    drop(host);
++    if let Some(marked) = marked {
++        // A cancel for a request that already settled (or never began) leaves
++        // its entry behind: drop that entry, and only that one, a minute later,
++        // if the same Host still runs.
++        tauri::async_runtime::spawn(async move {
++            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
++            let Ok(host) = backend::access(&webview) else { return };
++            let _ = host
++                .run(move |host| {
++                    if let Some(session_host) = host.session_host.as_ref() {
++                        session_host.cancellations.end_entry(&request_id, &marked);
++                    }
++                })
++                .await;
++        });
++    }
++    Ok(())
++}
+--- a/desktop/src/host_thread.rs
++++ b/desktop/src/host_thread.rs
+@@ -158,6 +158,13 @@
+         }))
+     }
+ 
++    /// The thread's mailbox: the plugin-host root's `hostMailbox`
++    /// (`ported_runtime::desktop_root`).
++    #[cfg_attr(not(test), allow(dead_code))]
++    pub(crate) fn mailbox(&self) -> Mailbox {
++        self.mailbox.clone()
++    }
++
+     /// Queue a synchronous job without waiting for it.
+     pub(crate) fn post(&self, job: impl FnOnce() + Send + 'static) -> Result<(), HostJobError> {
+         self.mailbox.post(move |_| job()).map_err(HostJobError::from)
+--- a/desktop/src/host_thread_tests.rs
++++ b/desktop/src/host_thread_tests.rs
+@@ -141,3 +141,75 @@
+     assert_eq!(runtime.block_on(host.run(move || shared.len())).unwrap(), 3);
+     runtime.block_on(host.shutdown());
+ }
++
++/// desktop-on-plugin_host stage 1: the desktop profile mounts as a plugin-host
++/// root on the dsh-host thread, with that thread's mailbox as `hostMailbox`
++/// and the Host's Session store shared; one desktop Session turn runs through
++/// the spine's agent loop there and its writer closes with the root.
++#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
++async fn the_plugin_host_root_runs_a_turn_on_the_host_thread() {
++    use ported_runtime::{
++        desktop_profile::DesktopProfile,
++        desktop_root::{compose_rows, DesktopRoot, DesktopRootParts, RootProfile},
++        plugin_host::registries::llm::{Adapter, BoxStream, Chunks, GenerateOptions, Llm, ModelInfo},
++        plugins::{agent_loop::Agents, session_persistence_jsonl::SessionPersistence},
++        sqlite_sessions::LiveSqliteSessions,
++    };
++    use serde_json::json;
++    struct Scripted;
++    impl Adapter for Scripted {
++        fn model_info(&self, _: &str, _: &str) -> Result<ModelInfo, String> {
++            Ok(ModelInfo::default())
++        }
++        fn stream(&self, _: GenerateOptions) -> BoxStream {
++            Box::new(Chunks(vec![
++                json!({"type": "block-start", "index": 0, "blockType": "text"}),
++                json!({"type": "text-delta", "index": 0, "text": "hi"}),
++                json!({"type": "block-end", "index": 0, "block": {"type": "text", "text": "hi"}}),
++                json!({"type": "finish", "reason": {"kind": "stop"}}),
++            ].into()))
++        }
++    }
++    let host = thread();
++    let home = tempfile::tempdir().unwrap();
++    let home_path = std::fs::canonicalize(home.path()).unwrap();
++    let mailbox = host.mailbox();
++    let outcome = host
++        .spawn(move || async move {
++            let profile = DesktopProfile::open(&home_path)?;
++            let store = profile.jsonl_session_store(&home_path)?.ok_or("no JSONL store")?;
++            let reader = store.clone();
++            let live = Arc::new(LiveSqliteSessions::new(store.clone()));
++            let persistence = Arc::new(SessionPersistence::new(store, live.clone()));
++            let root = DesktopRoot::mount(DesktopRootParts {
++                home: home_path.clone(),
++                profile: RootProfile::of(&profile, &home_path)?,
++                env: profile.launch_environment.process_env(),
++                launch_environment: profile.launch_environment.snapshot.clone(),
++                telemetry_disabled_env: None,
++                mailbox,
++                persistence: Some(persistence),
++                compose: Some(compose_rows()),
++            })?;
++            // The shell publishes its window (`appReady`).
++            root.ready();
++            let ctx = root.context().clone();
++            let llm = ctx.get::<Llm>("llm").ok_or("no llm")?;
++            let _adapter = llm.register_adapter(&ctx, vec!["scripted".into()], Arc::new(Scripted))?;
++            let agents = ctx.get::<Agents>("agents").ok_or("no agents")?;
++            let agent = agents.create("s1", &home_path.to_string_lossy(), "scripted", "m").await?;
++            let on_host = policy::is_host_thread();
++            agent.followup(json!({"role": "user", "id": "m1", "source": {"kind": "user"},
++                "content": [{"type": "text", "text": "hello"}]}))?;
++            agent.when_idle().await;
++            root.dispose().await;
++            let stored = reader.headers()?;
++            Ok::<_, String>((on_host, stored.len()))
++        })
++        .await
++        .unwrap();
++    let (on_host, sessions) = outcome.unwrap();
++    assert!(on_host, "the root's Agents run on the dsh-host thread");
++    assert_eq!(sessions, 1, "the turn's Session is stored in the Host's store");
++    host.shutdown().await;
++}
+--- a/desktop/src/backend_lifecycle_tests.rs
++++ b/desktop/src/backend_lifecycle_tests.rs
+@@ -284,6 +284,7 @@
+         [
+             "quit_inspection.dispose",
+             "schedule_driver.dispose",
++            "session_signals.close",
+             "streams.retire",
+             "uploads.close",
+             "renderer.reset",
+--- a/runtime/src/lib.rs
++++ b/runtime/src/lib.rs
+@@ -78,6 +78,7 @@
+ pub mod index_injections;
+ mod startup_entry_audit;
+ pub mod desktop_profile;
++pub mod desktop_root;
+ pub mod desktop_welcome;
+ pub mod desktop_ownership;
+ pub mod desktop_settings;
+--- a/runtime/src/desktop_root.rs
++++ b/runtime/src/desktop_root.rs
+@@ -0,0 +1,332 @@
++//! The desktop's plugin-host root (desktop-on-plugin_host, stage 1).
++//!
++//! Design note (original 841f76d → Rust; integrator/briefs/desktop-on-plugin-host.md):
++//! - apps/desktop-host/src/index.ts boots the `desktop` profile through
++//!   `runProfile` (apps/cli/src/profile-boot.ts): the composed tree of the
++//!   profile's bundles (dsh-base + dsh-web-app), its patch, the home patch,
++//!   mounted by one Cordis loader, with `profileContext`, the launch
++//!   environment and `appReady` provided by the launcher. The Rust desktop
++//!   composes the same tree (`DesktopProfile`) and, here, mounts it with the
++//!   spine's `plugin_host::loader::LiveLoader` on the `dsh-host` thread, as
++//!   `sdk_cli` does for `dsh --profile`.
++//! - Rows the Tauri shell serves itself (the Web server, the gateway and
++//!   Remote controllers, the client modules) do not start in the root; they
++//!   are reported as unsupported ([`SHELL_SERVED`]).
++//! - `@deepseek-ai/dsh-session-persistence-jsonl` provides the store the
++//!   Host already reads and its one live writer registry
++//!   ([`DesktopRootParts::persistence`]), so spine Agents and the Host's
++//!   readers share the writers (ask 26), and the Session host attaches to
++//!   the root's Agents ([`DesktopRoot::attach_session_host`]).
++//! - `profileRecomposer` is the hmr `LiveRecomposer` over the root's live
++//!   loader; `appReady` fires once the shell publishes its window
++//!   ([`DesktopRoot::ready`]).
++use crate::desktop_profile::DesktopProfile;
++use crate::mailbox::Mailbox;
++use crate::plugin_host::fiber::Plugin;
++use crate::plugin_host::loader::{Catalog, LiveLoader, MountReport};
++use crate::plugin_host::{Context, Effect, Root, RootFacts, ServiceBridge};
++use crate::plugins::hmr::live::{ComposeRows, LiveRecomposer};
++use crate::plugins::hmr::{AppReady, AppReadyService, RecomposerService, APP_READY_SERVICE, RECOMPOSER_SERVICE};
++use crate::plugins::session_host::SessionHost;
++use crate::plugins::session_persistence_jsonl::SessionPersistence;
++use serde_json::{json, Value};
++use std::collections::HashMap;
++use std::path::{Path, PathBuf};
++use std::sync::{Arc, Mutex};
++
++/// Packages the desktop shell serves natively; their rows do not start in
++/// the plugin root. `@deepseek-ai/dsh-client-*` (WebView modules) are
++/// included by prefix.
++pub const SHELL_SERVED: &[&str] = &[
++    "@deepseek-ai/dsh-web-app",
++    "@deepseek-ai/dsh-host-webserver",
++    "@deepseek-ai/dsh-host-authentication-token",
++    "@deepseek-ai/dsh-host-directory-picker-auto",
++    "@deepseek-ai/dsh-host-open-in-app",
++    "@deepseek-ai/dsh-cordis-client-runner",
++    "@deepseek-ai/dsh-api-gateway",
++    "@deepseek-ai/dsh-api-remotes",
++    "@deepseek-ai/dsh-api-remote-access",
++    "@deepseek-ai/dsh-api-session-controller",
++    "@deepseek-ai/dsh-api-workspace-controller",
++    "@deepseek-ai/dsh-api-workspace-files",
++    "@deepseek-ai/dsh-api-job-controller",
++    "@deepseek-ai/dsh-api-settings-controller",
++    "@deepseek-ai/dsh-api-terminal-controller",
++    "@deepseek-ai/dsh-session-query-sqlite",
++    "@deepseek-ai/dsh-workspace",
++    "@deepseek-ai/dsh-schedule",
++    "@deepseek-ai/dsh-jobs-local",
++    "@deepseek-ai/dsh-office-kit",
++];
++
++/// Whether the desktop shell serves `name` itself.
++pub fn shell_served(name: &str) -> bool {
++    name.starts_with("@deepseek-ai/dsh-client-") || SHELL_SERVED.contains(&name)
++}
++
++/// The desktop's catalog: shell-served rows refused, the Session store
++/// shared with the Host, every other package from the native catalog.
++pub struct DesktopCatalog {
++    persistence: Option<Arc<SessionPersistence>>,
++}
++
++impl Catalog for DesktopCatalog {
++    fn resolve(&self, ctx: &Context, name: &str) -> Result<Arc<dyn Plugin>, String> {
++        if shell_served(name) {
++            return Err(format!("package {name} is served by the desktop shell"));
++        }
++        if crate::sdk_cli::js_host::is_local(name) {
++            // Local JavaScript plugins need the packaged Node runtime
++            // (follow-up: desktop JS plugin host).
++            return Err(format!("package {name} has no runtime in the desktop build"));
++        }
++        if name == SharedPersistence::NAME {
++            if let Some(persistence) = &self.persistence {
++                return Ok(Arc::new(SharedPersistence(persistence.clone())));
++            }
++        }
++        crate::plugins::NativeCatalog.resolve(ctx, name)
++    }
++}
++
++/// `@deepseek-ai/dsh-session-persistence-jsonl` over the Host's store.
++struct SharedPersistence(Arc<SessionPersistence>);
++
++impl SharedPersistence {
++    const NAME: &'static str = "@deepseek-ai/dsh-session-persistence-jsonl";
++}
++
++impl Plugin for SharedPersistence {
++    fn name(&self) -> &str {
++        Self::NAME
++    }
++    fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
++        crate::plugins::session_persistence_jsonl::provide(ctx, self.0.clone())
++    }
++}
++
++struct Projected(Value);
++impl ServiceBridge for Projected {
++    fn project(&self) -> Option<Value> {
++        Some(self.0.clone())
++    }
++}
++
++struct Opaque;
++impl ServiceBridge for Opaque {}
++
++/// `appReady`: listeners registered before [`DesktopRoot::ready`] run then;
++/// later ones run at once.
++#[derive(Default)]
++struct Readiness {
++    state: Mutex<ReadyState>,
++}
++
++#[derive(Default)]
++struct ReadyState {
++    ready: bool,
++    next: u64,
++    listeners: Vec<(u64, Box<dyn FnOnce() + Send>)>,
++}
++
++impl Readiness {
++    fn fire(&self) {
++        let listeners = {
++            let mut state = self.state.lock().unwrap();
++            if state.ready {
++                return;
++            }
++            state.ready = true;
++            std::mem::take(&mut state.listeners)
++        };
++        for (_, listener) in listeners {
++            listener();
++        }
++    }
++}
++
++struct SharedReadiness(Arc<Readiness>);
++
++impl AppReady for SharedReadiness {
++    fn on_ready(&self, listener: Box<dyn FnOnce() + Send>) -> Box<dyn FnOnce() + Send> {
++        let id = {
++            let mut state = self.0.state.lock().unwrap();
++            if !state.ready {
++                let id = state.next;
++                state.next += 1;
++                state.listeners.push((id, listener));
++                Some(id)
++            } else {
++                drop(state);
++                listener();
++                None
++            }
++        };
++        let readiness = self.0.clone();
++        Box::new(move || {
++            if let Some(id) = id {
++                readiness.state.lock().unwrap().listeners.retain(|(entry, _)| *entry != id);
++            }
++        })
++    }
++}
++
++/// The desktop profile as the plugin root reads it.
++pub struct RootProfile {
++    /// Composed rows, expressions unevaluated.
++    pub rows: Vec<Value>,
++    /// `file:` URL of the profile's root configuration (`ctx.baseUrl`).
++    pub base_url: String,
++    /// The profile directory: the Host's working directory and `profileContext.dir`.
++    pub dir: PathBuf,
++    /// The profile patch (`profileContext.patchPath`).
++    pub patch_path: PathBuf,
++    /// The bundles the profile started (`profileContext.startedBundles`).
++    pub started_bundles: Vec<String>,
++}
++
++impl RootProfile {
++    pub fn of(profile: &DesktopProfile, home: &Path) -> Result<Self, String> {
++        let dir = crate::desktop_ownership::DesktopPaths::from_home(home).profile;
++        Ok(Self {
++            rows: profile.tree()?.rows().to_vec(),
++            base_url: crate::sdk_cli::profile::file_url(
++                &dir.join(crate::dump_contracts::PROFILE_ROOT_FILENAME),
++            ),
++            patch_path: dir.join(crate::dump_contracts::PROFILE_PATCH_FILENAME),
++            started_bundles: profile.layers.iter().map(|layer| layer.package.clone()).collect(),
++            dir,
++        })
++    }
++}
++
++/// What the desktop hands the root.
++pub struct DesktopRootParts {
++    pub home: PathBuf,
++    pub profile: RootProfile,
++    /// The Host's inherited environment (`process.env` of the original Host).
++    pub env: HashMap<String, String>,
++    /// The launch-environment snapshot (`launchEnvironment`), provided before
++    /// any row mounts (profile-boot.ts:338-340).
++    pub launch_environment: crate::launch_environment::Snapshot,
++    /// `DSH_TELEMETRY_DISABLED` of the launch environment.
++    pub telemetry_disabled_env: Option<String>,
++    /// The `dsh-host` thread's mailbox (`hostMailbox`).
++    pub mailbox: Mailbox,
++    /// The Host's Session store and live writers; `None` lets the package
++    /// open its own (no Host store, or the SQLite store).
++    pub persistence: Option<Arc<SessionPersistence>>,
++    /// Compose the profile's rows again for hmr; `None` leaves hmr pending.
++    pub compose: Option<ComposeRows>,
++}
++
++/// The mounted root.
++pub struct DesktopRoot {
++    ctx: Context,
++    loader: Arc<LiveLoader>,
++    report: MountReport,
++    readiness: Arc<Readiness>,
++    effects: Mutex<Vec<Effect>>,
++}
++
++impl DesktopRoot {
++    /// Mount the profile on the calling (host) thread, inside its
++    /// `LocalSet`.
++    pub fn mount(parts: DesktopRootParts) -> Result<Self, String> {
++        crate::debug_assert_host_thread!();
++        let DesktopRootParts { home, profile, env, launch_environment, telemetry_disabled_env, mailbox, persistence, compose } = parts;
++        let ctx = Root::new(RootFacts {
++            home: home.clone(),
++            cwd: profile.dir.to_string_lossy().into_owned(),
++            env,
++            platform: crate::sdk_cli::profile::platform(),
++            resolve_package: Box::new(crate::sdk_cli::profile::resolve_packaged),
++        });
++        ctx.provide("hostMailbox", Arc::new(mailbox), None)?;
++        // apps/cli/src/profile-boot.ts:326-334. `cwd` is the Host's working
++        // directory, the profile directory (host-process.ts spawns it there).
++        // No packageManager: the desktop has no package installs here (follow-up).
++        let mut facts = json!({
++            "name": "desktop",
++            "dir": profile.dir.to_string_lossy(),
++            "patchPath": profile.patch_path.to_string_lossy(),
++            "startedBundles": profile.started_bundles,
++            "cwd": profile.dir.to_string_lossy(),
++            "home": home.to_string_lossy(),
++            "overlayPaths": [],
++        });
++        if let Some(anchor) = crate::sdk_cli::profile::resolve_packaged("@deepseek-ai/dsh/package.json") {
++            facts["installAnchor"] = Value::String(anchor);
++        }
++        if let Some(value) = telemetry_disabled_env {
++            facts["telemetryDisabledEnv"] = Value::String(value);
++        }
++        ctx.provide("profileContext", Arc::new(()), Some(Arc::new(Projected(facts))))?;
++        ctx.provide(crate::launch_environment::CONTEXT_KEY, Arc::new(launch_environment), None)?;
++        ctx.provide("loader", Arc::new(()), Some(Arc::new(Opaque)))?;
++        let readiness = Arc::<Readiness>::default();
++        ctx.provide(
++            APP_READY_SERVICE,
++            Arc::new(AppReadyService(Arc::new(SharedReadiness(readiness.clone())))),
++            None,
++        )?;
++        let catalog = Arc::new(DesktopCatalog { persistence });
++        let (loader, report) = LiveLoader::mount(&ctx, &profile.rows, catalog, Some(&profile.base_url));
++        ctx.provide("liveLoader", loader.clone(), None)?;
++        if let Some(compose) = compose {
++            let recomposer = LiveRecomposer::native(loader.clone(), compose);
++            ctx.provide(RECOMPOSER_SERVICE, Arc::new(RecomposerService(Arc::new(recomposer))), None)?;
++        }
++        Ok(Self { ctx, loader, report, readiness, effects: Mutex::default() })
++    }
++
++    pub fn context(&self) -> &Context {
++        &self.ctx
++    }
++
++    pub fn loader(&self) -> &Arc<LiveLoader> {
++        &self.loader
++    }
++
++    /// Mount errors and rows that did not start.
++    pub fn report(&self) -> &MountReport {
++        &self.report
++    }
++
++    /// Compose `host` with the root (`SessionHost::attach_spine`): it reads
++    /// `sessionPersistence` and listens to the root's Agents until the root
++    /// is disposed.
++    pub fn attach_session_host(&self, host: &mut SessionHost) -> Result<(), String> {
++        let effects = host.attach_spine(&self.ctx)?;
++        self.effects.lock().unwrap().extend(effects);
++        Ok(())
++    }
++
++    /// The shell published its window (`appReady`).
++    pub fn ready(&self) {
++        self.readiness.fire();
++    }
++
++    /// Unload: the Session host's listeners, then every fiber, newest first.
++    pub async fn dispose(&self) {
++        let effects = std::mem::take(&mut *self.effects.lock().unwrap());
++        for effect in effects.into_iter().rev() {
++            effect.dispose();
++        }
++        self.ctx.dispose_all().await;
++    }
++}
++
++/// hmr's recomposition for the desktop: the profile composed again from
++/// its layers (`readProfilePatches('dsh', profile)`).
++pub fn compose_rows() -> ComposeRows {
++    Arc::new(|facts| {
++        let profile = DesktopProfile::open(&facts.home)?;
++        Ok(profile.tree()?.rows().to_vec())
++    })
++}
++
++#[cfg(test)]
++#[path = "desktop_root_tests.rs"]
++mod tests;
+--- a/runtime/src/desktop_root_tests.rs
++++ b/runtime/src/desktop_root_tests.rs
+@@ -0,0 +1,204 @@
++//! The desktop profile on the plugin-host root: composition, a turn through
++//! the spine's agent loop, the Session host attached to it, and teardown.
++use super::*;
++use crate::plugin_host::registries::llm::{Adapter, BoxStream, Chunks, GenerateOptions, Llm, ModelInfo};
++use crate::plugins::agent_loop::Agents;
++use crate::session_events::{SessionSignal, SessionSignals};
++use crate::sqlite_sessions::LiveSqliteSessions;
++use crate::wire::WireText;
++use std::time::Duration;
++
++struct Scripted(Vec<Value>);
++impl Adapter for Scripted {
++    fn model_info(&self, _: &str, _: &str) -> Result<ModelInfo, String> {
++        Ok(ModelInfo::default())
++    }
++    fn stream(&self, _: GenerateOptions) -> BoxStream {
++        Box::new(Chunks(self.0.clone().into()))
++    }
++}
++
++struct Fixture {
++    _home: tempfile::TempDir,
++    home: PathBuf,
++    profile: DesktopProfile,
++    persistence: Arc<SessionPersistence>,
++}
++
++fn fixture() -> Fixture {
++    let work = Path::new(env!("CARGO_MANIFEST_DIR")).join("../work");
++    std::fs::create_dir_all(&work).unwrap();
++    let dir = tempfile::Builder::new().prefix("desktop-root-").tempdir_in(&work).unwrap();
++    let home = dunce::canonicalize(dir.path()).unwrap();
++    let profile = DesktopProfile::open(&home).unwrap();
++    let store = profile.jsonl_session_store(&home).unwrap().expect("the desktop profile stores JSONL Sessions");
++    let live = Arc::new(LiveSqliteSessions::new(store.clone()));
++    let persistence = Arc::new(SessionPersistence::new(store, live));
++    Fixture { _home: dir, home, profile, persistence }
++}
++
++/// Run `body` as the host thread runs a job: a current_thread runtime, a
++/// `LocalSet`, and the host mailbox's loop beside it.
++fn on_host<F, Fut>(body: F)
++where
++    F: FnOnce(Mailbox) -> Fut + Send + 'static,
++    Fut: std::future::Future<Output = ()> + 'static,
++{
++    std::thread::Builder::new()
++        .name("desktop-root-test".into())
++        .spawn(move || {
++            crate::host_thread::enter();
++            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
++            let local = tokio::task::LocalSet::new();
++            local.block_on(&runtime, async move {
++                let (mailbox, lane) = crate::mailbox::mailbox("dsh-host");
++                let host = tokio::task::spawn_local(lane.run(crate::mailbox::HostCx::new(None)));
++                body(mailbox.clone()).await;
++                mailbox.shutdown();
++                mailbox.stopped().await;
++                let _ = host.await;
++            });
++        })
++        .unwrap()
++        .join()
++        .unwrap();
++}
++
++fn parts(fixture: &Fixture, mailbox: Mailbox) -> DesktopRootParts {
++    DesktopRootParts {
++        home: fixture.home.clone(),
++        profile: RootProfile::of(&fixture.profile, &fixture.home).unwrap(),
++        env: fixture.profile.launch_environment.process_env(),
++        launch_environment: fixture.profile.launch_environment.snapshot.clone(),
++        telemetry_disabled_env: None,
++        mailbox,
++        persistence: Some(fixture.persistence.clone()),
++        compose: Some(compose_rows()),
++    }
++}
++
++/// The desktop profile (dsh-base + dsh-web-app) mounts on the root: the
++/// shell's own packages stay out, the Agents, model seam and tools start,
++/// and `sessionPersistence` is the Host's store.
++#[test]
++fn the_desktop_profile_mounts_on_the_plugin_root() {
++    let fixture = fixture();
++    on_host(move |mailbox| async move {
++        let root = DesktopRoot::mount(parts(&fixture, mailbox)).unwrap();
++        // The shell publishes its window (`appReady`).
++        root.ready();
++        let report = root.report();
++        assert!(report.errors.is_empty(), "{:?}", report.errors);
++        let names: Vec<String> = fixture
++            .profile
++            .tree()
++            .unwrap()
++            .rows()
++            .iter()
++            .flat_map(row_names)
++            .collect();
++        assert!(names.iter().any(|name| name == "@deepseek-ai/dsh-web-app"), "the web-app bundle is composed");
++        let shell_rows: Vec<&String> = names.iter().filter(|name| shell_served(name)).collect();
++        for name in ["@deepseek-ai/dsh-host-webserver", "@deepseek-ai/dsh-api-session-controller", "@deepseek-ai/dsh-client-ui-chat"] {
++            assert!(shell_rows.iter().any(|row| row.as_str() == name), "{name} is a shell-served row of the profile");
++        }
++        for name in shell_rows {
++            assert!(
++                report
++                    .unsupported
++                    .iter()
++                    .any(|row| row.contains(&format!("package {name} is served by the desktop shell"))),
++                "{name} must not start in the root: {:?}",
++                report.unsupported
++            );
++        }
++        let ctx = root.context();
++        for service in ["agents", "llm", "tools", "commands", "systemPrompt", "profileContext", "liveLoader", "profileRecomposer"] {
++            assert!(ctx.has(service), "{service} is provided; diagnostics: {:?}", ctx.root().diagnostics());
++        }
++        let persistence = ctx.get::<SessionPersistence>("sessionPersistence").unwrap();
++        assert!(Arc::ptr_eq(&persistence, &fixture.persistence), "the Host's Session store is shared");
++        let profile = ctx.bridge("profileContext").and_then(|bridge| bridge.project()).unwrap();
++        assert_eq!(profile["name"], "desktop");
++        assert_eq!(profile["startedBundles"], json!(["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"]));
++        assert_eq!(ctx.facts().cwd, profile["dir"].as_str().unwrap());
++        assert!(ctx.get::<crate::launch_environment::Snapshot>(crate::launch_environment::CONTEXT_KEY).is_some());
++        if std::env::var_os("DSH_DESKTOP_ROOT_REPORT").is_some() {
++            for row in &report.unsupported {
++                eprintln!("not started: {row}");
++            }
++            for diagnostic in ctx.root().diagnostics() {
++                eprintln!("diagnostic: {diagnostic}");
++            }
++        }
++        root.dispose().await;
++    });
++}
++
++fn row_names(row: &Value) -> Vec<String> {
++    let mut names: Vec<String> = row["name"].as_str().map(str::to_owned).into_iter().collect();
++    for child in row["children"].as_array().into_iter().flatten() {
++        names.extend(row_names(child));
++    }
++    names
++}
++
++/// A desktop Session's turn runs through the spine's agent loop on the
++/// root, writes the Host's store, and reaches the attached Session host;
++/// unloading the root closes and releases its writer.
++#[test]
++fn a_desktop_turn_runs_through_the_agent_loop() {
++    let fixture = fixture();
++    on_host(move |mailbox| async move {
++        let root = DesktopRoot::mount(parts(&fixture, mailbox)).unwrap();
++        root.ready();
++        let ctx = root.context().clone();
++        let mut host = SessionHost::new(fixture.persistence.store.clone());
++        let signals = Arc::new(SessionSignals::default());
++        host.signals = Some(signals.clone());
++        root.attach_session_host(&mut host).unwrap();
++        assert!(Arc::ptr_eq(host.live.as_ref().unwrap(), &fixture.persistence.live));
++        let events = signals.subscribe();
++        let llm = ctx.get::<Llm>("llm").unwrap();
++        let chunks = vec![
++            json!({"type": "block-start", "index": 0, "blockType": "text"}),
++            json!({"type": "text-delta", "index": 0, "text": "hi"}),
++            json!({"type": "block-end", "index": 0, "block": {"type": "text", "text": "hi"}}),
++            json!({"type": "finish", "reason": {"kind": "stop"}}),
++        ];
++        let _adapter = llm.register_adapter(&ctx, vec!["scripted".into()], Arc::new(Scripted(chunks))).unwrap();
++        let agents = ctx.get::<Agents>("agents").unwrap();
++        let cwd = fixture.home.to_string_lossy().into_owned();
++        let agent = agents.create("s1", &cwd, "scripted", "m").await.unwrap();
++        let message = json!({"role": "user", "id": "m1", "source": {"kind": "user"}, "content": [{"type": "text", "text": "hello"}]});
++        agent.followup(message).unwrap();
++        tokio::time::timeout(Duration::from_secs(30), agent.when_idle()).await.expect("the turn settles");
++        let id = WireText::from("s1");
++        let writer = fixture.persistence.live.bound(&id).expect("the Session is bound in the Host's store");
++        let log: Vec<Value> = fixture
++            .persistence
++            .live
++            .observe_bound(&writer, |snapshot| {
++                snapshot.event_wires().map(|event| serde_json::from_str(event.get()).unwrap()).collect()
++            })
++            .unwrap();
++        let kinds: Vec<&str> = log.iter().filter_map(|event| event["type"].as_str()).collect();
++        assert!(kinds.contains(&"user/message"), "{kinds:?}");
++        let reply = log
++            .iter()
++            .find(|event| event["type"] == "assistant/message")
++            .unwrap_or_else(|| panic!("an assistant message is committed: {kinds:?}"));
++        assert!(reply.to_string().contains("\"hi\""), "{reply}");
++        let seen: Vec<SessionSignal> = std::iter::from_fn(|| events.try_next()).collect();
++        assert!(seen.iter().any(|signal| matches!(signal, SessionSignal::AgentCreated { id, .. } if id == &WireText::from("s1"))));
++        assert!(seen.iter().any(|signal| matches!(signal, SessionSignal::Published { .. })), "durable events reach the host");
++        root.dispose().await;
++        assert!(fixture.persistence.live.bound(&id).is_none(), "unload closes and releases the writer");
++        // The Session host detaches first (the controller row of dsh-web-app
++        // unloads before dsh-base's agent loop); the store still reports the
++        // released writer (`session/disposed`).
++        let after: Vec<SessionSignal> = std::iter::from_fn(|| events.try_next()).collect();
++        assert!(after.iter().any(|signal| matches!(signal, SessionSignal::Disposed { id } if id == &WireText::from("s1"))));
++        assert!(!after.iter().any(|signal| matches!(signal, SessionSignal::AgentDisposed { .. })));
++    });
++}
+--- a/runtime/src/desktop_profile.rs
++++ b/runtime/src/desktop_profile.rs
+@@ -494,17 +494,78 @@
+         if !tree.has_service("@deepseek-ai/dsh-session-projection")? {
+             return Ok(None);
+         }
+-        Ok(Some(
+-            crate::projection_cache::ProjectionRegistry::configured(|owner| {
+-                tree.has_service(owner).unwrap_or(false)
+-            }),
+-        ))
++        let registry = crate::projection_cache::ProjectionRegistry::configured(|owner| {
++            tree.has_service(owner).unwrap_or(false)
++        });
++        // A Host that mounts `dsh-subagent` also has its `subagent` identity
++        // projection, which parent-addressed history pages admit by.
++        Ok(Some(if tree.has_service("@deepseek-ai/dsh-subagent")? {
++            crate::plugins::subagent::session_host_binding::with_identity_unit(registry)
++        } else {
++            registry
++        }))
+     }
+ 
++    /// The `@deepseek-ai/dsh-session-query-sqlite` config object, or `None` when the
++    /// profile does not mount the search engine. A `dshHomePath('<file>')` path
++    /// resolves under `home`; validation is the engine's own (`Config::resolve`).
++    pub fn session_search_config(
++        &self,
++        home: &Path,
++    ) -> Result<Option<serde_json::Map<String, Value>>, String> {
++        let Some(raw) = self.tree()?.service_config("@deepseek-ai/dsh-session-query-sqlite")? else {
++            return Ok(None);
++        };
++        let mut config = match raw {
++            Value::Null => serde_json::Map::new(),
++            Value::Object(map) => map.clone(),
++            _ => return Err("Invalid session search configuration".into()),
++        };
++        let expression = config
++            .get("path")
++            .and_then(|field| field.get("__jsExpr"))
++            .and_then(Value::as_str)
++            .map(str::to_owned);
++        if let Some(expression) = expression {
++            let file = expression
++                .strip_prefix("dshHomePath('")
++                .and_then(|rest| rest.strip_suffix("')"))
++                .ok_or("Unsupported session search path expression")?;
++            config.insert("path".into(), Value::String(home.join(file).to_string_lossy().into_owned()));
++        }
++        Ok(Some(config))
++    }
++
+     pub fn session_store(
+         &self,
+         home: &Path,
+     ) -> Result<std::sync::Arc<dyn crate::session_files::SessionReader>, String> {
++        let (files, segmented) = self.session_files(home)?;
++        match segmented {
++            Some(config) => Ok(std::sync::Arc::new(
++                crate::sqlite_sessions::SqliteSessions::new(files, &config)?,
++            )),
++            None => Ok(std::sync::Arc::new(files)),
++        }
++    }
++
++    /// The JSONL Session files as the concrete store the plugin root's
++    /// `sessionPersistence` shares with the Host (`desktop_root`); `None`
++    /// for the segmented SQLite store, whose package has no plugin-host port.
++    pub fn jsonl_session_store(
++        &self,
++        home: &Path,
++    ) -> Result<Option<std::sync::Arc<crate::session_files::SessionStore>>, String> {
++        let (files, segmented) = self.session_files(home)?;
++        Ok(segmented.is_none().then(|| std::sync::Arc::new(files)))
++    }
++
++    /// The configured Session files, and the SQLite store's config when the
++    /// segmented provider is the one enabled.
++    fn session_files(
++        &self,
++        home: &Path,
++    ) -> Result<(crate::session_files::SessionStore, Option<Value>), String> {
+         use crate::session_files::{Encoding, SessionStore};
+         let tree = self.tree()?;
+         let jsonl = tree.service_config("@deepseek-ai/dsh-session-persistence-jsonl")?;
+@@ -547,13 +608,7 @@
+             encoding,
+             cache,
+         };
+-        if segmented {
+-            Ok(std::sync::Arc::new(
+-                crate::sqlite_sessions::SqliteSessions::new(files, &config)?,
+-            ))
+-        } else {
+-            Ok(std::sync::Arc::new(files))
+-        }
++        Ok((files, segmented.then_some(config)))
+     }
+     /// Compose the read side only when the effective primary context has one
+     /// known native filesystem owner. Remote or plugin-owned mappings must be
+--- a/runtime/src/sdk_cli/profile.rs
++++ b/runtime/src/sdk_cli/profile.rs
+@@ -35,7 +35,7 @@
+     }
+ }
+ 
+-fn platform() -> &'static str {
++pub(crate) fn platform() -> &'static str {
+     match std::env::consts::OS {
+         "windows" => "win32",
+         "macos" => "darwin",
+@@ -44,7 +44,7 @@
+ }
+ 
+ /// Resolve `@scope/name/<file>` through the packaged manifest index.
+-fn resolve_packaged(spec: &str) -> Option<String> {
++pub(crate) fn resolve_packaged(spec: &str) -> Option<String> {
+     let (package, file) = match spec.strip_prefix('@') {
+         Some(rest) => {
+             let mut parts = rest.splitn(3, '/');
+@@ -68,7 +68,7 @@
+     Some(format!("{PACKAGED_ROOT}/{dir}/{file}"))
+ }
+ 
+-fn file_url(path: &Path) -> String {
++pub(crate) fn file_url(path: &Path) -> String {
+     let text = path.to_string_lossy().replace('\\', "/");
+     let mut out = String::from("file://");
+     if !text.starts_with('/') {
+--- a/runtime/src/plugins/session_persistence_jsonl.rs
++++ b/runtime/src/plugins/session_persistence_jsonl.rs
+@@ -216,7 +216,14 @@
+         cache: None,
+     });
+     let live = Arc::new(LiveSqliteSessions::new(store.clone()));
+-    let persistence = Arc::new(SessionPersistence::new(store, live));
++    provide(ctx, Arc::new(SessionPersistence::new(store, live)))
++}
++
++/// Provide `persistence` as this package's `sessionPersistence` service:
++/// its writers close with the providing plugin. The desktop's plugin-host
++/// root provides the store its Host already reads (`desktop_root`), so the
++/// process keeps one live writer registry (ask 26).
++pub fn provide(ctx: &Context, persistence: Arc<SessionPersistence>) -> Result<(), String> {
+     ctx.provide(
+         "sessionPersistence",
+         persistence.clone(),
+--- a/runtime/src/launch_environment.rs
++++ b/runtime/src/launch_environment.rs
+@@ -262,6 +262,15 @@
+         })
+     }
+ 
++    /// The environment a child of the Host inherits, as text (the plugin
++    /// root's `process.env`); entries that are not Unicode are left out.
++    pub fn process_env(&self) -> std::collections::HashMap<String, String> {
++        self.native
++            .iter()
++            .filter_map(|(name, value)| Some((name.to_str()?.to_owned(), value.to_str()?.to_owned())))
++            .collect()
++    }
++
+     pub fn configure_child(&self, command: &mut Command) {
+         command
+             .env_clear()
+--- a/runtime/src/plugins/session_host/search.rs
++++ b/runtime/src/plugins/session_host/search.rs
+@@ -29,6 +29,13 @@
+             flag.store(true, Ordering::Release);
+         }
+     }
++    /// Whether both handles are the same entry.
++    pub fn same(&self, other: &Cancel) -> bool {
++        match (&self.0, &other.0) {
++            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
++            _ => false,
++        }
++    }
+     pub fn is_cancelled(&self) -> bool {
+         self.0.as_ref().is_some_and(|flag| flag.load(Ordering::Acquire))
+     }
+@@ -58,11 +65,26 @@
+         self.0.lock().unwrap_or_else(|e| e.into_inner()).entry(id.to_owned()).or_insert_with(Cancel::new).clone()
+     }
+     pub fn cancel(&self, id: &str) {
+-        self.begin(id).cancel();
++        self.cancel_entry(id);
++    }
++    /// [`Self::cancel`], returning the entry it marked: the running
++    /// request's, or the one kept for a request still to begin.
++    pub fn cancel_entry(&self, id: &str) -> Cancel {
++        let entry = self.begin(id);
++        entry.cancel();
++        entry
+     }
+     pub fn end(&self, id: &str) {
+         self.0.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+     }
++    /// Remove `id` only while it still holds `entry` (a later request that
++    /// reused the id keeps its own).
++    pub fn end_entry(&self, id: &str, entry: &Cancel) {
++        let mut entries = self.0.lock().unwrap_or_else(|e| e.into_inner());
++        if entries.get(id).is_some_and(|current| current.same(entry)) {
++            entries.remove(id);
++        }
++    }
+ }
+ 
+ /// `SESSION_SEARCH_RESULT_LIMIT`.
+--- a/app/src/host-stream.js
++++ b/app/src/host-stream.js
+@@ -14,6 +14,10 @@
+   ['session/selectModel', 'session_select_model'],
+ ]);
+ 
++const sessionHostEndpoints = new Set([
++  'session/list', 'session/page', 'session/events', 'session/projections', 'session/rename', 'session/attachment', 'session/search',
++]);
++
+ const scheduleEndpoints = new Set([
+   'schedule/catalog', 'schedule/list', 'schedule/view', 'schedule/create', 'schedule/edit', 'schedule/deleteInactive',
+   'schedule/run',
+@@ -32,7 +36,8 @@
+       const args = payload?.args?.request;
+       const sessionCommand = sessionCommands.get(endpoint);
+       const fileUpload = endpoint === 'fileUploads/upload';
+-      if (channel !== '/api' || (!sessionCommand && !fileUpload && endpoint !== 'schedule/history' && !scheduleEndpoints.has(endpoint))) {
++      const sessionHost = sessionHostEndpoints.has(endpoint);
++      if (channel !== '/api' || (!sessionCommand && !sessionHost && !fileUpload && endpoint !== 'schedule/history' && !scheduleEndpoints.has(endpoint))) {
+         return unary.call(channel, endpoint, payload, signal);
+       }
+       signal?.throwIfAborted();
+@@ -44,6 +49,16 @@
+             sessionId: JSON.stringify(payload?.args?.agentId ?? null),
+             request,
+           });
++        } else if (sessionHost) {
++          // The native read stops at its next check when the caller aborts.
++          const requestId = crypto.randomUUID();
++          const cancel = () => { callNative('session_host_cancel', {requestId}).catch(() => {}); };
++          signal?.addEventListener('abort', cancel, {once: true});
++          try {
++            packet = await callNative('session_host_request', {endpoint, request, requestId});
++          } finally {
++            signal?.removeEventListener('abort', cancel);
++          }
+         } else if (sessionCommand) {
+           packet = await callNative(sessionCommand, {request});
+         } else if (endpoint === 'schedule/history') {
+--- a/app/src/host-stream-iterator.js
++++ b/app/src/host-stream-iterator.js
+@@ -24,6 +24,11 @@
+       }
+     }
+   }
++  if (endpoint === 'session/follow' && keys.length === 1 && keys[0] === 'request') {
++    // The Host validates the follow request against its strict schema.
++    const request = Object.getOwnPropertyDescriptor(args, 'request')?.value;
++    if (plain(request)) return JSON.stringify({args:{request}});
++  }
+   return '{"args":{' + keys.map(key => JSON.stringify(String(key)) + ':null').join(',') + '}}';
+ }
+ 

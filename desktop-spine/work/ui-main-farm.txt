@@ -1,0 +1,562 @@
+5:55:00 PM [vite-plugin-svelte] no Svelte config found at /Users/potato-m6/factory/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Users/potato-m6/factory/dsh-rust-port
+
+ ❯ upstream/adapters/packages/client/connection/tests/socket.client.spec.ts (4 tests | 1 failed) 5ms
+   ❯ Connection WebSocket carrier (4)
+     × requires an explicit Host base outside a document before opening a socket 3ms
+ ❯ upstream/adapters/packages/client/store/tests/store.client.spec.ts (23 tests | 1 failed) 14ms
+   ❯ createSnapshotStore (13)
+     × falls back to microtask batching in raf mode without requestAnimationFrame 3ms
+ ❯ upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts (19 tests | 19 failed) 14ms
+   ❯ Node opening regressions (6)
+     × opens strict with cells, styles, comments, Tables and hyperlinks 2ms
+     × opens case-root with cells, styles, comments, Tables and hyperlinks 1ms
+     × opens case-parts with cells, styles, comments, Tables and hyperlinks 0ms
+     × opens orphan-drawing with cells, styles, comments, Tables and hyperlinks 0ms
+     × rejects ambiguous ASCII case-equivalent entries for xl/workbook.xml 0ms
+     × rejects ambiguous ASCII case-equivalent entries for _rels/.rels 0ms
+   ❯ browser bundle opening regressions (6)
+     × opens strict with cells, styles, comments, Tables and hyperlinks 0ms
+     × opens case-root with cells, styles, comments, Tables and hyperlinks 2ms
+     × opens case-parts with cells, styles, comments, Tables and hyperlinks 2ms
+     × opens orphan-drawing with cells, styles, comments, Tables and hyperlinks 1ms
+     × rejects ambiguous ASCII case-equivalent entries for xl/workbook.xml 0ms
+     × rejects ambiguous ASCII case-equivalent entries for _rels/.rels 0ms
+   × preserves the complete preview and referenced-content notices for strict 0ms
+   × preserves the complete preview and referenced-content notices for case-root 0ms
+   × preserves the complete preview and referenced-content notices for case-parts 0ms
+   × preserves the complete preview and referenced-content notices for orphan-drawing 0ms
+   × omits orphan DrawingML and its relationships while retaining comment VML 0ms
+   × rejects ambiguous part names before filtering can hide either entry 0ms
+   × does not fold non-ASCII characters when resolving part names 2ms
+ ❯ upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-formats.client.spec.ts (17 tests | 1 failed) 39ms
+   × reads an independently generated Office XLS fixture 2ms
+ ❯ upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts (39 tests | 38 failed) 20ms
+   ❯ Node XML reader (8)
+     × preserves comments and Tables in rich 2ms
+     × preserves comments and Tables in utf16-sheet 0ms
+     × preserves comments and Tables in utf16-metadata 0ms
+     × preserves comments and Tables in workbook-path 0ms
+     × preserves comments and Tables in styles-path 0ms
+     × preserves comments and Tables in strings-path 0ms
+     × preserves comments and Tables in cdata 0ms
+     × preserves comments and Tables in parts-path 0ms
+   ❯ browser bundle XML reader (8)
+     × preserves comments and Tables in rich 0ms
+     × preserves comments and Tables in utf16-sheet 0ms
+     × preserves comments and Tables in utf16-metadata 0ms
+     × preserves comments and Tables in workbook-path 0ms
+     × preserves comments and Tables in styles-path 0ms
+     × preserves comments and Tables in strings-path 0ms
+     × preserves comments and Tables in cdata 1ms
+     × preserves comments and Tables in parts-path 0ms
+   × preserves the complete preview for rich 1ms
+   × preserves the complete preview for utf16-sheet 0ms
+   × preserves the complete preview for utf16-metadata 0ms
+   × preserves the complete preview for workbook-path 0ms
+   × preserves the complete preview for styles-path 0ms
+   × preserves the complete preview for strings-path 0ms
+   × preserves the complete preview for cdata 0ms
+   × preserves the complete preview for parts-path 0ms
+   × decodes utf-16le parts and relationships with and without a BOM 0ms
+   × decodes utf-16be parts and relationships with and without a BOM 0ms
+   × rejects missing core part xl/workbook.xml 0ms
+   × rejects missing core part xl/styles.xml 3ms
+   × rejects missing core part xl/sharedStrings.xml 1ms
+   × rejects missing core part _rels/.rels 0ms
+   × rejects missing core part xl/_rels/workbook.xml.rels 0ms
+   × ignores unrelated binary parts without trying to decode them as XML 0ms
+   × preserves text split across escaped text and CDATA segments 0ms
+   × rejects a worksheet relationship with no target 0ms
+   × rejects a missing officeDocument relationship 0ms
+   × rejects a external officeDocument relationship 0ms
+   × rejects a duplicate officeDocument relationship 0ms
+   × rejects malformed UTF-16 without replacing invalid code units 0ms
+ ❯ upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts (24 tests | 18 failed) 205ms
+   ❯ Node ExcelJS entry (7)
+     × opens comments without changing source bytes 4ms
+     × opens table without changing source bytes 0ms
+     × opens prefix without changing source bytes 0ms
+     × opens part-name without changing source bytes 0ms
+     × opens relative without changing source bytes 0ms
+     × opens combined without changing source bytes 0ms
+     × binds comment VML independently of relationship order and ZIP entry order 0ms
+   ❯ browser bundle ExcelJS entry (7)
+     × opens comments without changing source bytes 0ms
+     × opens table without changing source bytes 0ms
+     × opens prefix without changing source bytes 0ms
+     × opens part-name without changing source bytes 0ms
+     × opens relative without changing source bytes 0ms
+     × opens combined without changing source bytes 0ms
+     × binds comment VML independently of relationship order and ZIP entry order 0ms
+   × retains styles, formulas, hidden sheets and notices in the combined workbook 1ms
+   × rejects missing referenced metadata xl/comments/comment1.xml 0ms
+   × rejects missing referenced metadata xl/tables/table1.xml 0ms
+   × rejects missing referenced metadata xl/drawings/commentsDrawing1.vml 0ms
+ ❯ upstream/adapters/packages/fs/tool-fs/tests/read-render.spec.ts (34 tests) 18ms
+ ❯ upstream/adapters/packages/util/code-language/tests/code-language.spec.ts (73 tests) 20ms
+ ❯ tools/ui-test/patch-unicode.test.js (0 test)
+ ❯ upstream/adapters/packages/fs/fs-patch/tests/apply.spec.ts (0 test)
+ ❯ upstream/adapters/packages/fs/fs-patch/tests/parse.spec.ts (0 test)
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:74:0 `<div>` with a click handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:81:0 `<div>` with a click handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:94:0 `<div>` with a click handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:97:0 `<div>` with a click handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:100:0 `<section>` with a click handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:103:0 `<section>` with a click handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:103:130 Non-interactive element `<article>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:106:0 `<section>` with a click handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:109:0 `<section>` with a click handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:112:0 `<section>` with a click, mousedown, mouseup, dblclick, contextmenu, mousemove, mouseover, mouseout, keydown or keyup handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:112:0 'mouseover' event must be accompanied by 'focus' event
+https://svelte.dev/e/a11y_mouse_events_have_key_events
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:112:0 'mouseout' event must be accompanied by 'blur' event
+https://svelte.dev/e/a11y_mouse_events_have_key_events
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:115:0 `<section>` with a click, mousedown, mouseup, dblclick, contextmenu, mousemove, mouseover, mouseout, keydown or keyup handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:115:0 'mouseover' event must be accompanied by 'focus' event
+https://svelte.dev/e/a11y_mouse_events_have_key_events
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:115:0 'mouseout' event must be accompanied by 'blur' event
+https://svelte.dev/e/a11y_mouse_events_have_key_events
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:118:0 `<section>` with a click, mousedown, mouseup, dblclick, contextmenu, mousemove, mouseover, mouseout, keydown or keyup handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:118:0 'mouseover' event must be accompanied by 'focus' event
+https://svelte.dev/e/a11y_mouse_events_have_key_events
+5:55:02 PM [vite-plugin-svelte] tools/ui-test/primitives-stateful-probe.svelte:118:0 'mouseout' event must be accompanied by 'blur' event
+https://svelte.dev/e/a11y_mouse_events_have_key_events
+5:55:02 PM [vite-plugin-svelte] app/src/primitives/Menu.svelte:395:0 `<span>` with a pointerenter or pointerleave handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+ ❯ upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-parse.client.spec.ts (0 test)
+5:55:02 PM [vite-plugin-svelte] app/src/primitives/DocumentPortal.svelte:9:15 This reference only captures the initial value of `boundPage`. Did you mean to reference it inside a `$derived(...)` instead?
+https://svelte.dev/e/state_referenced_locally
+ ❯ tools/ui-test/product-locale.test.js (1 test | 1 failed) 8ms
+   × installs settings labels for every shipped language and retains the shared lookup and owner lifetime 8ms
+ ❯ tools/ui-test/sidebar-browser.test.js (2 tests | 1 failed) 61ms
+   × retains a desktop checkpoint without opening the native page on mount 26ms
+ ❯ tools/ui-test/main-keyboard.test.js (6 tests | 2 failed | 1 skipped) 94ms
+   × matches physical press, chord, release and composition decisions in the pinned desktop window 4ms
+   × registers the workspace command with the real service and releases it with its owner 10ms
+5:55:04 PM [vite-plugin-svelte] tools/ui-test/primitives-hooks-probe.svelte:14:0 This reference only captures the initial value of `expose`. Did you mean to reference it inside a closure instead?
+https://svelte.dev/e/state_referenced_locally
+Not implemented: navigation to another Document
+(node:86228) ExperimentalWarning: v8.queryObjects() is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+5:55:05 PM [vite-plugin-svelte] app/src/primitives/marquee.svelte.js:25:22 This reference only captures the initial value of `hold`. Did you mean to reference it inside a `$derived(...)` instead?
+https://svelte.dev/e/state_referenced_locally
+ ❯ tools/ui-test/ports.test.js (69 tests | 2 failed) 5104ms
+   × shows cold sessions for the selected workspace and pins the exact UTF-16 session id 1163ms
+   × persists a browser drag against the complete account, keeps hidden slots and restores the v5 view 1071ms
+5:55:10 PM [vite-plugin-svelte] app/src/settings-views/SettingsRoot/SettingsRoot.svelte:33:41 This reference only captures the initial value of `connectionState`. Did you mean to reference it inside a `$derived(...)` instead?
+https://svelte.dev/e/state_referenced_locally
+5:55:10 PM [vite-plugin-svelte] app/src/settings-views/SettingsRoot/SettingsRoot.svelte:51:36 This reference only captures the initial value of `onboardingStep`. Did you mean to reference it inside a `$derived(...)` instead?
+https://svelte.dev/e/state_referenced_locally
+5:55:11 PM [vite-plugin-svelte] app/src/settings-views/SettingsRoot/SettingsPanel.svelte:24:128 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+5:55:11 PM [vite-plugin-svelte] app/src/settings-views/SettingsRoot/SettingsPanel.svelte:24:286 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+5:55:11 PM [vite-plugin-svelte] app/src/primitives/Menu.svelte:395:0 `<span>` with a pointerenter or pointerleave handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/patch-unicode.test.js [ tools/ui-test/patch-unicode.test.js ]
+TypeError: The URL must be of scheme file
+ ❯ tools/ui-test/native-fs-patch.js:7:12
+      5| import { applyHunks as originalApply } from '../../upstream/adapters/p…
+      6|
+      7| const root=fileURLToPath(new URL('../../',import.meta.url));
+       |            ^
+      8| let binary;
+      9| function native(input) {
+ ❯ tools/ui-test/patch-unicode.test.js:2:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-parse.client.spec.ts [ upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-parse.client.spec.ts ]
+Error: Failed to resolve import " rolldown/runtime.js" from " dsh-excel-worker-source". Does the file exist?
+  Plugin: vite:import-analysis
+  File:  dsh-excel-worker-source:1:0
+  1  |  export default "//! Bundled spreadsheet license notices\n// MIT License\n// \n// Copyright (c) 2022 Suzhou Ruilisi Te...
+     |  ^
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8826:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8823:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:27787:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:27969:24
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:27968:22
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8596:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:19144:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/28]⎯
+
+ FAIL  upstream/adapters/packages/fs/fs-patch/tests/apply.spec.ts [ upstream/adapters/packages/fs/fs-patch/tests/apply.spec.ts ]
+TypeError: The URL must be of scheme file
+ ❯ tools/ui-test/native-fs-patch.js:7:12
+      5| import { applyHunks as originalApply } from '../../upstream/adapters/p…
+      6|
+      7| const root=fileURLToPath(new URL('../../',import.meta.url));
+       |            ^
+      8| let binary;
+      9| function native(input) {
+ ❯ upstream/adapters/packages/fs/fs-patch/tests/apply.spec.ts:7:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/28]⎯
+
+ FAIL  upstream/adapters/packages/fs/fs-patch/tests/parse.spec.ts [ upstream/adapters/packages/fs/fs-patch/tests/parse.spec.ts ]
+TypeError: The URL must be of scheme file
+ ❯ tools/ui-test/native-fs-patch.js:7:12
+      5| import { applyHunks as originalApply } from '../../upstream/adapters/p…
+      6|
+      7| const root=fileURLToPath(new URL('../../',import.meta.url));
+       |            ^
+      8| let binary;
+      9| function native(input) {
+ ❯ upstream/adapters/packages/fs/fs-patch/tests/parse.spec.ts:4:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/28]⎯
+
+ FAIL  upstream/adapters/packages/fs/tool-fs/tests/read-render.spec.ts [ upstream/adapters/packages/fs/tool-fs/tests/read-render.spec.ts ]
+ FAIL  upstream/adapters/packages/util/code-language/tests/code-language.spec.ts [ upstream/adapters/packages/util/code-language/tests/code-language.spec.ts ]
+Error: spawnSync cargo ENOENT
+ ❯ tools/ui-test/read-windows.js:14:27
+     12| function capture(action,value){actions.push(copy(action));expected.pus…
+     13| afterAll(()=>{
+     14|   const actual=JSON.parse(execFileSync('cargo',['run','--locked','--qu…
+       |                           ^
+     15|     {cwd:root,input:JSON.stringify(actions),encoding:'utf8',maxBuffer:…
+     16|   assert.equal(actual.length,actions.length);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/28]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 84 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/main-keyboard.test.js > matches physical press, chord, release and composition decisions in the pinned desktop window
+TypeError: The URL must be of scheme file
+ ❯ originalWindow tools/ui-test/main-keyboard.test.js:38:31
+     36|   };
+     37|   const path=new URL('../../upstream/adapters/apps/desktop/src/keyboar…
+     38|   const js=ts.transpileModule(readFileSync(path,'utf8'),{
+       |                               ^
+     39|     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTar…
+     40|   }).outputText;
+ ❯ tools/ui-test/main-keyboard.test.js:69:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/28]⎯
+
+ FAIL  tools/ui-test/main-keyboard.test.js > registers the workspace command with the real service and releases it with its owner
+TypeError: ctx.slots.provideRoot is not a function
+ ❯ new apply app/src/client-modules/packages/client/resources/src/client/index.js:17:15
+     15|     // that registered into it.
+     16|     ctx.effect(() => () => { void disposeService(); }, 'client-resourc…
+     17|     ctx.slots.provideRoot({
+       |               ^
+     18|         keyedHooks: { resource: address => resources.source(address) },
+     19|     });
+ ❯ Fiber.execute app/src/ported/vendor/cordis/src/fiber.js:209:42
+ ❯ app/src/ported/vendor/cordis/src/fiber.js:323:43
+ ❯ installProductServices app/src/product-services.js:17:9
+ ❯ tools/ui-test/main-keyboard.test.js:108:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/28]⎯
+
+ FAIL  tools/ui-test/ports.test.js > shows cold sessions for the selected workspace and pins the exact UTF-16 session id
+AssertionError: expected [ 'Older', 'Newer' ] to deeply equal [ 'Archived item' ]
+
+- Expected
++ Received
+
+  [
+-   "Archived item",
++   "Older",
++   "Newer",
+  ]
+
+ ❯ tools/ui-test/ports.test.js:282:29
+    280|   await expect.poll(titles).toEqual(['Older','Newer']);
+    281|   const select = section().querySelector('select'); select.value='only…
+    282|   await expect.poll(titles).toEqual(['Archived item']);
+       |                             ^
+    283|   expect(section().querySelector('li button')).toBeNull();
+    284| });
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/ports.test.js:282:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/28]⎯
+
+ FAIL  tools/ui-test/ports.test.js > persists a browser drag against the complete account, keeps hidden slots and restores the v5 view
+AssertionError: expected [ 'pin', 'first', 'last', 'second' ] to deeply equal [ 'pin', 'first', 'last', …(2) ]
+
+- Expected
++ Received
+
+  [
+    "pin",
+    "first",
+    "last",
+-   "hidden",
+    "second",
+  ]
+
+ ❯ tools/ui-test/ports.test.js:551:52
+    549|   await app.dispose();
+    550|   const restored=mount();
+    551|   await expect.poll(() => titles(restored.target)).toEqual(['pin','fir…
+       |                                                    ^
+    552|   const order=restored.target.querySelectorAll('select')[1]; order.val…
+    553|   await expect.poll(() => titles(restored.target)).toEqual(names);
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/ports.test.js:551:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/28]⎯
+
+ FAIL  tools/ui-test/product-locale.test.js > installs settings labels for every shipped language and retains the shared lookup and owner lifetime
+AssertionError: expected 'own' to be 'Feature label' // Object.is equality
+
+Expected: "Feature label"
+Received: "own"
+
+ ❯ tools/ui-test/product-locale.test.js:27:26
+     25|   });
+     26|   const feature = locale.bind('feature');
+     27|   expect(feature('own')).toBe('Feature label');
+       |                          ^
+     28|   await plugin.ctx.fiber.dispose();
+     29|   expect(feature('own')).toBe('own');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/28]⎯
+
+ FAIL  tools/ui-test/sidebar-browser.test.js > retains a desktop checkpoint without opening the native page on mount
+AssertionError: expected "vi.fn()" to be called with arguments: [ { kind: 'https', …(2) } ]
+
+Number of calls: 0
+
+ ❯ tools/ui-test/sidebar-browser.test.js:90:16
+     88|   expect(root.querySelector('iframe')).toBeNull();
+     89|   root.querySelector('section button').click();
+     90|   expect(load).toHaveBeenCalledWith({...target,title:'example.test'});
+       |                ^
+     91| });
+     92|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/28]⎯
+
+ FAIL  upstream/adapters/packages/client/connection/tests/socket.client.spec.ts > Connection WebSocket carrier > requires an explicit Host base outside a document before opening a socket
+AssertionError: expected 'object' to be 'undefined' // Object.is equality
+
+Expected: "undefined"
+Received: "object"
+
+ ❯ upstream/adapters/packages/client/connection/tests/socket.client.spec.ts:26:29
+     24|     const factory = vi.fn<ConnectionWebSocketFactory>()
+     25|
+     26|     expect(typeof document).toBe('undefined')
+       |                             ^
+     27|     expect(() => openConnectionWebSocket('/api/remote.mux', factory))
+     28|       .toThrow('connection: WebSocket carrier requires streamBaseUrl o…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/28]⎯
+
+ FAIL  upstream/adapters/packages/client/store/tests/store.client.spec.ts > createSnapshotStore > falls back to microtask batching in raf mode without requestAnimationFrame
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ upstream/adapters/packages/client/store/tests/store.client.spec.ts:70:17
+     68|     expect(spy).not.toHaveBeenCalled()
+     69|     await Promise.resolve()
+     70|     expect(spy).toHaveBeenCalledTimes(1)
+       |                 ^
+     71|   })
+     72|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-formats.client.spec.ts > reads an independently generated Office XLS fixture
+TypeError: The URL must be of scheme file
+ ❯ upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-formats.client.spec.ts:42:17
+     40|
+     41| it('reads an independently generated Office XLS fixture', async () => {
+     42|   const bytes = readFileSync(new URL('../../../../apps/web/tests/fixtu…
+       |                 ^
+     43|   const result = await convertExcel(new Uint8Array(bytes), 'xls', limi…
+     44|   expect(result.sheets.flatMap(sheet => sheet.celldata).some(cell => S…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > opens comments without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > opens comments without changing source bytes
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-opc/comments.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > opens table without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > opens table without changing source bytes
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-opc/table.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > opens prefix without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > opens prefix without changing source bytes
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-opc/prefix.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > opens part-name without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > opens part-name without changing source bytes
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-opc/part-name.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > opens relative without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > opens relative without changing source bytes
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-opc/relative.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > opens combined without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > Node ExcelJS entry > binds comment VML independently of relationship order and ZIP entry order
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > opens combined without changing source bytes
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > browser bundle ExcelJS entry > binds comment VML independently of relationship order and ZIP entry order
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > retains styles, formulas, hidden sheets and notices in the combined workbook
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > rejects missing referenced metadata xl/comments/comment1.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > rejects missing referenced metadata xl/tables/table1.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opc.client.spec.ts > rejects missing referenced metadata xl/drawings/commentsDrawing1.vml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > Node opening regressions > opens strict with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > Node opening regressions > opens case-root with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > Node opening regressions > opens case-parts with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > Node opening regressions > opens orphan-drawing with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > Node opening regressions > rejects ambiguous ASCII case-equivalent entries for xl/workbook.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > Node opening regressions > rejects ambiguous ASCII case-equivalent entries for _rels/.rels
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > browser bundle opening regressions > opens strict with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > browser bundle opening regressions > opens case-root with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > browser bundle opening regressions > opens case-parts with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > browser bundle opening regressions > opens orphan-drawing with cells, styles, comments, Tables and hyperlinks
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > browser bundle opening regressions > rejects ambiguous ASCII case-equivalent entries for xl/workbook.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > browser bundle opening regressions > rejects ambiguous ASCII case-equivalent entries for _rels/.rels
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > preserves the complete preview and referenced-content notices for strict
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > preserves the complete preview and referenced-content notices for case-root
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > preserves the complete preview and referenced-content notices for case-parts
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > preserves the complete preview and referenced-content notices for orphan-drawing
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > omits orphan DrawingML and its relationships while retaining comment VML
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > rejects ambiguous part names before filtering can hide either entry
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-opening.client.spec.ts > does not fold non-ASCII characters when resolving part names
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-opc/combined.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in rich
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in rich
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for rich
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for utf16-sheet
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for utf16-metadata
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for workbook-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for styles-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for strings-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for cdata
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves the complete preview for parts-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > decodes utf-16le parts and relationships with and without a BOM
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > decodes utf-16be parts and relationships with and without a BOM
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects missing core part xl/workbook.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects missing core part xl/styles.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects missing core part xl/sharedStrings.xml
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects missing core part _rels/.rels
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects missing core part xl/_rels/workbook.xml.rels
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > ignores unrelated binary parts without trying to decode them as XML
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > preserves text split across escaped text and CDATA segments
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects a worksheet relationship with no target
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects a missing officeDocument relationship
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects a external officeDocument relationship
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects a duplicate officeDocument relationship
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > rejects malformed UTF-16 without replacing invalid code units
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-xml/rich.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in utf16-sheet
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in utf16-sheet
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-xml/utf16-sheet.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in utf16-metadata
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in utf16-metadata
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-xml/utf16-metadata.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in workbook-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in workbook-path
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-xml/workbook-path.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in styles-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in styles-path
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-xml/styles-path.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in strings-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in strings-path
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-xml/strings-path.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in cdata
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in cdata
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-xml/cdata.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/28]⎯
+
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > Node XML reader > preserves comments and Tables in parts-path
+ FAIL  upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/excel-xml.client.spec.ts > browser bundle XML reader > preserves comments and Tables in parts-path
+Error: ENOENT: no such file or directory, open '/upstream/adapters/packages/client/ui-sidebar-documentpreview/tests/fixtures/excel-xml/parts-path.xlsx'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/28]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 2 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+TypeError: document.elementFromPoint is not a function
+ ❯ app/src/native-browser-page.js:35:68
+     33|     const points = [[left + dx, top + dy], [right - dx, top + dy],
+     34|       [left + dx, bottom - dy], [right - dx, bottom - dy], [(left + ri…
+     35|     visible = points.every(([px, py]) => element.contains(document.ele…
+       |                                                                    ^
+     36|   }
+     37|   return {x, y, width, height, visible, clip};
+ ❯ boundsFor app/src/native-browser-page.js:35:22
+ ❯ NativeGuest.requestBounds app/src/native-browser-page.js:122:20
+ ❯ app/src/native-browser-page.js:130:30
+
+This error originated in "tools/ui-test/native-browser.test.js" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "keeps the whole page viewport when the window or a scroll container clips its left edge". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+TypeError: document.elementFromPoint is not a function
+ ❯ app/src/native-browser-page.js:35:68
+     33|     const points = [[left + dx, top + dy], [right - dx, top + dy],
+     34|       [left + dx, bottom - dy], [right - dx, bottom - dy], [(left + ri…
+     35|     visible = points.every(([px, py]) => element.contains(document.ele…
+       |                                                                    ^
+     36|   }
+     37|   return {x, y, width, height, visible, clip};
+ ❯ boundsFor app/src/native-browser-page.js:35:22
+ ❯ NativeGuest.requestBounds app/src/native-browser-page.js:122:20
+ ❯ app/src/native-browser-page.js:130:30
+
+This error originated in "tools/ui-test/native-browser.test.js" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  16 failed | 76 passed | 45 skipped (137)
+      Tests  84 failed | 1600 passed | 303 skipped (1987)
+     Errors  2 errors
+   Start at  17:55:00
+   Duration  12.14s (environment 40%, tests 24%, transform 22%, import 14%)
+
+Environment  jsdom was created 137 times · 44.35s total, 40% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

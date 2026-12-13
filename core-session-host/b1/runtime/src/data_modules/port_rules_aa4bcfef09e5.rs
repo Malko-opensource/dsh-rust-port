@@ -1,0 +1,26 @@
+use crate::data_values::Declaration as D;
+
+pub static DECLARATIONS: &[(&str, bool, bool, D)] = &[
+    ("EXCLUDE", true, false, D::Array(&[D::Text("tests/**"),
+D::Text("test/**"),
+D::Text("__tests__/**"),
+D::Text("coverage/**"),
+D::Text("**/*.map"),
+D::Text("**/*.tsbuildinfo"),
+D::Text("**/*.tgz"),
+D::Text("**/*.tar"),
+D::Text("**/*.tar.gz"),
+D::Text("**/*.d.ts"),
+D::Text("**/*.d.mts"),
+D::Text("**/*.d.cts")])),
+    ("EXCLUDE_WORKSPACE", true, false, D::Array(&[D::Text("src/**"),
+D::Text("dist/**")])),
+    ("PAGE_ASSETS", true, false, D::Array(&[D::Text("node_modules/*/lib/client.js"),
+D::Text("node_modules/*/lib/client.*.js"),
+D::Text("node_modules/@*/*/lib/client.js"),
+D::Text("node_modules/@*/*/lib/client.*.js")])),
+    ("IMAGE_ENTRY_SEEDS", true, false, D::Array(&[D::Text("@deepseek-ai/dsh-app-boot"),
+D::Text("@deepseek-ai/dsh-cmdline"),
+D::Text("@deepseek-ai/dsh-launch-environment"),
+D::Text("@deepseek-ai/cordis")])),
+];

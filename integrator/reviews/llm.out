@@ -1,0 +1,10 @@
+## Findings
+
+- **BLOCKER — [retry.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-llm/runtime/src/plugins/llm_deepseek/retry.rs:275):** Active recovery is marked settled only after its returned future completes. If the host drops that future during cancellation, the completion signal is never sent, and disposal waits indefinitely at line 294. Track completion with a drop guard so every admitted recovery can drain.
+
+- **SHOULD-FIX — [provider.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-llm/runtime/src/plugins/llm_deepseek/provider.rs:445):** A caller abort does not override a `TIMEOUT` failure. The original generator returns `ABORTED` for a caller abort unless its own idle watchdog timed out. A listing, credential, or transport timeout racing with caller cancellation can therefore be reported under the wrong code.
+
+Auth ordering, account error mapping, and route registration otherwise match the reviewed paths. The SDK replay patches disable the API-key row and register replay on `deepseek-official`; the account row uses `deepseek-account`, so it does not displace replay. This was a read-only review; cargo was not run.
+
+integrate after blockers
+EXIT 0
