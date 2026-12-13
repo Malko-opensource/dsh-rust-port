@@ -1,0 +1,2660 @@
+{
+ "protocol": [
+  {
+   "config": {},
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    }
+   }
+  },
+  {
+   "config": {},
+   "env": {
+    "DEEPSEEK_BASE_URL": "https://gateway.example/anthropic"
+   },
+   "result": {
+    "baseURL": "https://gateway.example/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    }
+   }
+  },
+  {
+   "config": {
+    "baseURL": "https://custom.example/x"
+   },
+   "env": {
+    "DEEPSEEK_BASE_URL": "https://gateway.example/anthropic"
+   },
+   "result": {
+    "baseURL": "https://custom.example/x",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    }
+   }
+  },
+  {
+   "config": {
+    "protocol": "openai"
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: protocol is not configurable; remove it and use a Messages-compatible baseURL",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "thinking": "disabled",
+    "reasoningEffort": "low"
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: only reasoningEffort \"off\" can be configured when thinking is disabled",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "thinking": "disabled"
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {
+     "thinking": "disabled"
+    },
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    }
+   }
+  },
+  {
+   "config": {
+    "reasoningEffort": "max",
+    "maxTokens": 1000,
+    "defaultContextWindow": 2000
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {
+     "reasoningEffort": "max"
+    },
+    "maxTokens": 1000,
+    "defaultContextWindow": 2000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    }
+   }
+  },
+  {
+   "config": {
+    "defaultContextWindow": 1.5
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: defaultContextWindow must be a positive integer",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "maxTokens": 0
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: maxTokens must be a positive safe integer",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "maxTokens": 9007199254740992
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: maxTokens must be a positive safe integer",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "streamIdleTimeoutMs": 0
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: streamIdleTimeoutMs must be a positive finite number no greater than 2147483647",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "streamIdleTimeoutMs": 2147483648
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: streamIdleTimeoutMs must be a positive finite number no greater than 2147483647",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "streamIdleTimeoutMs": 0.5
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 0.5,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    }
+   }
+  },
+  {
+   "config": {
+    "maxRequestFilesBytes": 10,
+    "imageOffloadByteQuantum": 11
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: imageOffloadByteQuantum must not exceed maxRequestFilesBytes",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "maxInlineRequestImageBytes": 10,
+    "inlineImageOffloadByteQuantum": 11
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: inlineImageOffloadByteQuantum must not exceed maxInlineRequestImageBytes",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "maxImagesPerRequest": 10,
+    "imageOffloadCountQuantum": 11
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: imageOffloadCountQuantum must not exceed maxImagesPerRequest",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "fileUploadConcurrency": 4
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: fileUploadConcurrency must be an integer from 1 through 3",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "fileUploadMaxRetries": 3
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: fileUploadMaxRetries must be an integer from 0 through 2",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "fileUploadRetryDelayMs": 0
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: fileUploadRetryDelayMs must be an integer from 1 through 2147483647",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "filesApiTimeoutMs": -1
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: filesApiTimeoutMs must be a positive finite number no greater than 2147483647",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "fileExpiresAfterSeconds": 3599
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: fileExpiresAfterSeconds must be an integer from 3600 through 2592000",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "fileRefreshMarginSeconds": 604800
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: fileRefreshMarginSeconds must be a non-negative integer below fileExpiresAfterSeconds",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "fileQuotaCleanupBatch": 1001
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: fileQuotaCleanupBatch must be an integer from 1 through 1000",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "baseURL": "ftp://x.example"
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: Messages baseURL must be an HTTP(S) root without credentials, query, or fragment",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "baseURL": "https://u:p@x.example"
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: Messages baseURL must be an HTTP(S) root without credentials, query, or fragment",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "baseURL": "https://x.example/?q"
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: Messages baseURL must be an HTTP(S) root without credentials, query, or fragment",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "baseURL": "https://x.example/#f"
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: Messages baseURL must be an HTTP(S) root without credentials, query, or fragment",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "baseURL": "https://x.example/?"
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://x.example/?",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    }
+   }
+  },
+  {
+   "config": {
+    "models": []
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": ""
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: catalog model ids must be non-empty",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "name": ""
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: catalog model \"a\" has an empty name",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "contextWindow": 0
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: catalog model \"a\" contextWindow must be a positive integer",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "maxTokens": 1.5
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: catalog model \"a\" maxTokens must be a positive integer",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "inputModalities": []
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: catalog model \"a\" inputModalities must not be empty",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "inputModalities": [
+       "audio"
+      ]
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: catalog model \"a\" inputModalities must contain only \"text\" and \"image\"",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "inputModalities": [
+       "text",
+       "text"
+      ]
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: catalog model \"a\" inputModalities must not contain duplicates",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "imagePixelBudget": 4
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: text-only catalog model \"a\" cannot declare image request limits",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "inputModalities": [
+       "image"
+      ],
+      "imagePixelBudget": "high"
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: catalog model \"a\" imagePixelBudget must be \"low\" or a positive safe integer",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "inputModalities": [
+       "image"
+      ],
+      "imageTargetBytes": 33554433
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: catalog model \"a\" imageTargetBytes must be a positive safe integer no greater than 32 MiB",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imagePixelBudget": "low",
+      "imageTargetBytes": 1000
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "a",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imagePixelBudget": "low",
+      "imageTargetBytes": 1000
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "systemPromptUpdate": "leading-only"
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: catalog model \"a\" systemPromptUpdate must be \"in-history\" when present",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "toolUpdate": "later"
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: catalog model \"a\" toolUpdate must be \"in-history\" or \"addition-only\" when present",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "a"
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: duplicate catalog model \"a\"",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "imageDetail": "low"
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: catalog model imageDetail is no longer supported; use imagePixelBudget",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "a",
+      "imageMaxBytes": 1
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: replace model imageMaxBytes with imageTargetBytes for the encoded-byte target",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "v",
+      "name": "V",
+      "description": "d",
+      "contextWindow": 5,
+      "maxTokens": 3,
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "in-history"
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "v",
+      "name": "V",
+      "description": "d",
+      "contextWindow": 5,
+      "maxTokens": 3,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "in-history",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    }
+   }
+  },
+  {
+   "config": {
+    "retryPolicy": {
+     "mode": "always",
+     "backoff": {
+      "initialDelayMs": 100,
+      "maxDelayMs": 200,
+      "jitterRatio": 0
+     }
+    }
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "always",
+     "initialDelayMs": 100,
+     "maxDelayMs": 200,
+     "jitterRatio": 0
+    }
+   }
+  },
+  {
+   "config": {
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 2,
+     "retryableCodes": [
+      "SERVER",
+      "RATE_LIMIT"
+     ]
+    }
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 2,
+     "retryableCodes": [
+      "SERVER",
+      "RATE_LIMIT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    }
+   }
+  },
+  {
+   "config": {
+    "retryPolicy": {
+     "mode": "normal",
+     "retryableCodes": []
+    }
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek: retryPolicy.retryableCodes must not be empty",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  }
+ ],
+ "apiKey": [
+  {
+   "config": {},
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    },
+    "apiKeyEnv": "DEEPSEEK_API_KEY",
+    "listing": {
+     "url": "https://api.deepseek.com/models",
+     "timeoutMs": 5000,
+     "maxAgeMs": 600000
+    }
+   }
+  },
+  {
+   "config": {
+    "apiKeyEnv": "ROUTE_KEY"
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    },
+    "apiKeyEnv": "ROUTE_KEY",
+    "listing": {
+     "url": "https://api.deepseek.com/models",
+     "timeoutMs": 5000,
+     "maxAgeMs": 600000
+    }
+   }
+  },
+  {
+   "config": {
+    "apiKeyEnv": "bad-ref"
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "credential ref \"bad-ref\" must match /^[A-Za-z_][A-Za-z0-9_]*$/",
+     "code": null,
+     "name": "TypeError"
+    }
+   }
+  },
+  {
+   "config": {
+    "baseURL": "https://gateway.example/anthropic"
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://gateway.example/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    },
+    "apiKeyEnv": "DEEPSEEK_API_KEY"
+   }
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "custom"
+     }
+    ]
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "custom",
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    },
+    "apiKeyEnv": "DEEPSEEK_API_KEY"
+   }
+  },
+  {
+   "config": {
+    "baseURL": "https://api.deepseek.com/other"
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/other",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    },
+    "apiKeyEnv": "DEEPSEEK_API_KEY",
+    "listing": {
+     "url": "https://api.deepseek.com/models",
+     "timeoutMs": 5000,
+     "maxAgeMs": 600000
+    }
+   }
+  },
+  {
+   "config": {
+    "modelsTimeoutMs": 0
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek-api-key: modelsTimeoutMs must be a positive finite number no greater than 2147483647",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "modelsMaxAgeMs": -1
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek-api-key: modelsMaxAgeMs must be a non-negative safe integer",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "modelsTimeoutMs": 1000,
+    "modelsMaxAgeMs": 0
+   },
+   "env": {},
+   "result": {
+    "baseURL": "https://api.deepseek.com/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    },
+    "apiKeyEnv": "DEEPSEEK_API_KEY",
+    "listing": {
+     "url": "https://api.deepseek.com/models",
+     "timeoutMs": 1000,
+     "maxAgeMs": 0
+    }
+   }
+  },
+  {
+   "config": {},
+   "env": {
+    "DEEPSEEK_BASE_URL": "https://gateway.example/anthropic"
+   },
+   "result": {
+    "baseURL": "https://gateway.example/anthropic",
+    "defaults": {},
+    "maxTokens": 256000,
+    "defaultContextWindow": 1000000,
+    "models": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "streamIdleTimeoutMs": 300000,
+    "maxRequestFilesBytes": 134217728,
+    "maxInlineRequestImageBytes": 20971520,
+    "maxImagesPerRequest": 600,
+    "imageOffloadByteQuantum": 67108864,
+    "inlineImageOffloadByteQuantum": 10485760,
+    "imageOffloadCountQuantum": 20,
+    "filesApiTimeoutMs": 20000,
+    "filePolicy": {
+     "uploadConcurrency": 3,
+     "uploadTimeoutMs": 20000,
+     "expiresAfterSeconds": 604800,
+     "refreshMarginSeconds": 3600,
+     "quotaCleanupBatch": 100,
+     "uploadMaxRetries": 2,
+     "uploadRetryDelayMs": 500
+    },
+    "retryPolicy": {
+     "mode": "normal",
+     "maxRetries": 5,
+     "retryableCodes": [
+      "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
+      "RATE_LIMIT",
+      "SERVER",
+      "TIMEOUT",
+      "TRANSPORT"
+     ],
+     "initialDelayMs": 500,
+     "maxDelayMs": 10000,
+     "jitterRatio": 0.1
+    },
+    "apiKeyEnv": "DEEPSEEK_API_KEY"
+   }
+  }
+ ],
+ "account": [
+  {
+   "config": {},
+   "env": {},
+   "result": {
+    "protocol": {
+     "baseURL": "https://api.deepseek.com/anthropic",
+     "defaults": {},
+     "maxTokens": 256000,
+     "defaultContextWindow": 1000000,
+     "models": [
+      {
+       "id": "deepseek-flash",
+       "name": "DeepSeek-V4.1-Flash",
+       "contextWindow": 1048576,
+       "systemPromptUpdate": "in-history",
+       "toolUpdate": "addition-only",
+       "inputModalities": [
+        "text",
+        "image"
+       ],
+       "imageTargetBytes": 2097152
+      },
+      {
+       "id": "deepseek-v4-pro",
+       "name": "DeepSeek-V4-Pro",
+       "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+       "contextWindow": 1048576,
+       "inputModalities": [
+        "text"
+       ]
+      }
+     ],
+     "streamIdleTimeoutMs": 300000,
+     "maxRequestFilesBytes": 134217728,
+     "maxInlineRequestImageBytes": 20971520,
+     "maxImagesPerRequest": 600,
+     "imageOffloadByteQuantum": 67108864,
+     "inlineImageOffloadByteQuantum": 10485760,
+     "imageOffloadCountQuantum": 20,
+     "filesApiTimeoutMs": 20000,
+     "filePolicy": {
+      "uploadConcurrency": 3,
+      "uploadTimeoutMs": 20000,
+      "expiresAfterSeconds": 604800,
+      "refreshMarginSeconds": 3600,
+      "quotaCleanupBatch": 100,
+      "uploadMaxRetries": 2,
+      "uploadRetryDelayMs": 500
+     },
+     "retryPolicy": {
+      "mode": "normal",
+      "maxRetries": 5,
+      "retryableCodes": [
+       "EMPTY_RESPONSE",
+       "INVALID_TOOL_ARGUMENTS",
+       "RATE_LIMIT",
+       "SERVER",
+       "TIMEOUT",
+       "TRANSPORT"
+      ],
+      "initialDelayMs": 500,
+      "maxDelayMs": 10000,
+      "jitterRatio": 0.1
+     }
+    },
+    "catalog": {
+     "url": "https://api.deepseek.com/models",
+     "timeoutMs": 5000,
+     "maxAgeMs": 600000
+    },
+    "modelOverrides": {}
+   }
+  },
+  {
+   "config": {
+    "models": []
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek-account: models is no longer configurable; the account /models listing supplies the catalog. Remove models from this entry and adjust single models with modelOverrides.<model id>",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "modelOverrides": {
+     "deepseek-flash": {
+      "contextWindow": 7,
+      "inputModalities": []
+     }
+    }
+   },
+   "env": {},
+   "result": {
+    "protocol": {
+     "baseURL": "https://api.deepseek.com/anthropic",
+     "defaults": {},
+     "maxTokens": 256000,
+     "defaultContextWindow": 1000000,
+     "models": [
+      {
+       "id": "deepseek-flash",
+       "name": "DeepSeek-V4.1-Flash",
+       "contextWindow": 1048576,
+       "systemPromptUpdate": "in-history",
+       "toolUpdate": "addition-only",
+       "inputModalities": [
+        "text",
+        "image"
+       ],
+       "imageTargetBytes": 2097152
+      },
+      {
+       "id": "deepseek-v4-pro",
+       "name": "DeepSeek-V4-Pro",
+       "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+       "contextWindow": 1048576,
+       "inputModalities": [
+        "text"
+       ]
+      }
+     ],
+     "streamIdleTimeoutMs": 300000,
+     "maxRequestFilesBytes": 134217728,
+     "maxInlineRequestImageBytes": 20971520,
+     "maxImagesPerRequest": 600,
+     "imageOffloadByteQuantum": 67108864,
+     "inlineImageOffloadByteQuantum": 10485760,
+     "imageOffloadCountQuantum": 20,
+     "filesApiTimeoutMs": 20000,
+     "filePolicy": {
+      "uploadConcurrency": 3,
+      "uploadTimeoutMs": 20000,
+      "expiresAfterSeconds": 604800,
+      "refreshMarginSeconds": 3600,
+      "quotaCleanupBatch": 100,
+      "uploadMaxRetries": 2,
+      "uploadRetryDelayMs": 500
+     },
+     "retryPolicy": {
+      "mode": "normal",
+      "maxRetries": 5,
+      "retryableCodes": [
+       "EMPTY_RESPONSE",
+       "INVALID_TOOL_ARGUMENTS",
+       "RATE_LIMIT",
+       "SERVER",
+       "TIMEOUT",
+       "TRANSPORT"
+      ],
+      "initialDelayMs": 500,
+      "maxDelayMs": 10000,
+      "jitterRatio": 0.1
+     }
+    },
+    "catalog": {
+     "url": "https://api.deepseek.com/models",
+     "timeoutMs": 5000,
+     "maxAgeMs": 600000
+    },
+    "modelOverrides": {
+     "deepseek-flash": {
+      "contextWindow": 7
+     }
+    }
+   }
+  },
+  {
+   "config": {
+    "modelOverrides": {
+     "": {
+      "contextWindow": 7
+     }
+    }
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek-account: modelOverrides keys must be non-empty model ids",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "modelOverrides": {
+     "a": {
+      "id": "b"
+     }
+    }
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek-account: modelOverrides.a sets \"id\", which is its key",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "modelOverrides": {
+     "a": {
+      "contextWindow": 0
+     }
+    }
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek-account: modelOverrides.a is invalid: Error: llm-deepseek: catalog model \"a\" contextWindow must be a positive integer",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  },
+  {
+   "config": {
+    "modelOverrides": {
+     "a": {
+      "imagePixelBudget": "low",
+      "name": "A"
+     }
+    }
+   },
+   "env": {},
+   "result": {
+    "protocol": {
+     "baseURL": "https://api.deepseek.com/anthropic",
+     "defaults": {},
+     "maxTokens": 256000,
+     "defaultContextWindow": 1000000,
+     "models": [
+      {
+       "id": "deepseek-flash",
+       "name": "DeepSeek-V4.1-Flash",
+       "contextWindow": 1048576,
+       "systemPromptUpdate": "in-history",
+       "toolUpdate": "addition-only",
+       "inputModalities": [
+        "text",
+        "image"
+       ],
+       "imageTargetBytes": 2097152
+      },
+      {
+       "id": "deepseek-v4-pro",
+       "name": "DeepSeek-V4-Pro",
+       "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+       "contextWindow": 1048576,
+       "inputModalities": [
+        "text"
+       ]
+      }
+     ],
+     "streamIdleTimeoutMs": 300000,
+     "maxRequestFilesBytes": 134217728,
+     "maxInlineRequestImageBytes": 20971520,
+     "maxImagesPerRequest": 600,
+     "imageOffloadByteQuantum": 67108864,
+     "inlineImageOffloadByteQuantum": 10485760,
+     "imageOffloadCountQuantum": 20,
+     "filesApiTimeoutMs": 20000,
+     "filePolicy": {
+      "uploadConcurrency": 3,
+      "uploadTimeoutMs": 20000,
+      "expiresAfterSeconds": 604800,
+      "refreshMarginSeconds": 3600,
+      "quotaCleanupBatch": 100,
+      "uploadMaxRetries": 2,
+      "uploadRetryDelayMs": 500
+     },
+     "retryPolicy": {
+      "mode": "normal",
+      "maxRetries": 5,
+      "retryableCodes": [
+       "EMPTY_RESPONSE",
+       "INVALID_TOOL_ARGUMENTS",
+       "RATE_LIMIT",
+       "SERVER",
+       "TIMEOUT",
+       "TRANSPORT"
+      ],
+      "initialDelayMs": 500,
+      "maxDelayMs": 10000,
+      "jitterRatio": 0.1
+     }
+    },
+    "catalog": {
+     "url": "https://api.deepseek.com/models",
+     "timeoutMs": 5000,
+     "maxAgeMs": 600000
+    },
+    "modelOverrides": {
+     "a": {
+      "imagePixelBudget": "low",
+      "name": "A"
+     }
+    }
+   }
+  },
+  {
+   "config": {},
+   "env": {
+    "DEEPSEEK_BASE_URL": "https://gateway.example/anthropic"
+   },
+   "result": {
+    "protocol": {
+     "baseURL": "https://gateway.example/anthropic",
+     "defaults": {},
+     "maxTokens": 256000,
+     "defaultContextWindow": 1000000,
+     "models": [
+      {
+       "id": "deepseek-flash",
+       "name": "DeepSeek-V4.1-Flash",
+       "contextWindow": 1048576,
+       "systemPromptUpdate": "in-history",
+       "toolUpdate": "addition-only",
+       "inputModalities": [
+        "text",
+        "image"
+       ],
+       "imageTargetBytes": 2097152
+      },
+      {
+       "id": "deepseek-v4-pro",
+       "name": "DeepSeek-V4-Pro",
+       "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+       "contextWindow": 1048576,
+       "inputModalities": [
+        "text"
+       ]
+      }
+     ],
+     "streamIdleTimeoutMs": 300000,
+     "maxRequestFilesBytes": 134217728,
+     "maxInlineRequestImageBytes": 20971520,
+     "maxImagesPerRequest": 600,
+     "imageOffloadByteQuantum": 67108864,
+     "inlineImageOffloadByteQuantum": 10485760,
+     "imageOffloadCountQuantum": 20,
+     "filesApiTimeoutMs": 20000,
+     "filePolicy": {
+      "uploadConcurrency": 3,
+      "uploadTimeoutMs": 20000,
+      "expiresAfterSeconds": 604800,
+      "refreshMarginSeconds": 3600,
+      "quotaCleanupBatch": 100,
+      "uploadMaxRetries": 2,
+      "uploadRetryDelayMs": 500
+     },
+     "retryPolicy": {
+      "mode": "normal",
+      "maxRetries": 5,
+      "retryableCodes": [
+       "EMPTY_RESPONSE",
+       "INVALID_TOOL_ARGUMENTS",
+       "RATE_LIMIT",
+       "SERVER",
+       "TIMEOUT",
+       "TRANSPORT"
+      ],
+      "initialDelayMs": 500,
+      "maxDelayMs": 10000,
+      "jitterRatio": 0.1
+     }
+    },
+    "catalog": {
+     "url": "https://gateway.example/models",
+     "timeoutMs": 5000,
+     "maxAgeMs": 600000
+    },
+    "modelOverrides": {}
+   }
+  },
+  {
+   "config": {
+    "modelsMaxAgeMs": 1.5
+   },
+   "env": {},
+   "result": {
+    "error": {
+     "message": "llm-deepseek-account: modelsMaxAgeMs must be a non-negative safe integer",
+     "code": null,
+     "name": "Error"
+    }
+   }
+  }
+ ],
+ "info": [
+  {
+   "config": {},
+   "model": "deepseek-flash",
+   "result": {
+    "provider": "p",
+    "id": "deepseek-flash",
+    "name": "DeepSeek-V4.1-Flash",
+    "inputModalities": [
+     "text",
+     "image"
+    ],
+    "context": {
+     "contextWindow": 1048576
+    },
+    "defaultMaxTokens": 256000,
+    "systemPromptUpdate": "in-history",
+    "toolUpdate": "addition-only",
+    "reasoning": {
+     "efforts": [
+      {
+       "id": "off",
+       "name": "Off",
+       "description": "Use for simple tasks that do not need reasoning."
+      },
+      {
+       "id": "low",
+       "name": "Low",
+       "description": "Prefer for routine or latency-sensitive tasks."
+      },
+      {
+       "id": "high",
+       "name": "High",
+       "description": "The default balance for most tasks."
+      },
+      {
+       "id": "max",
+       "name": "Max",
+       "description": "Reserve for the hardest quality-first tasks."
+      }
+     ],
+     "defaultEffort": "high"
+    }
+   },
+   "listed": [
+    {
+     "provider": "p",
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "inputModalities": [
+      "text",
+      "image"
+     ]
+    },
+    {
+     "provider": "p",
+     "id": "deepseek-v4-pro",
+     "name": "DeepSeek-V4-Pro",
+     "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+     "inputModalities": [
+      "text"
+     ]
+    }
+   ]
+  },
+  {
+   "config": {},
+   "model": "deepseek-v4-pro",
+   "result": {
+    "provider": "p",
+    "id": "deepseek-v4-pro",
+    "name": "DeepSeek-V4-Pro",
+    "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+    "inputModalities": [
+     "text"
+    ],
+    "context": {
+     "contextWindow": 1048576
+    },
+    "defaultMaxTokens": 256000,
+    "reasoning": {
+     "efforts": [
+      {
+       "id": "off",
+       "name": "Off",
+       "description": "Use for simple tasks that do not need reasoning."
+      },
+      {
+       "id": "low",
+       "name": "Low",
+       "description": "Prefer for routine or latency-sensitive tasks."
+      },
+      {
+       "id": "high",
+       "name": "High",
+       "description": "The default balance for most tasks."
+      },
+      {
+       "id": "max",
+       "name": "Max",
+       "description": "Reserve for the hardest quality-first tasks."
+      }
+     ],
+     "defaultEffort": "high"
+    }
+   },
+   "listed": [
+    {
+     "provider": "p",
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "inputModalities": [
+      "text",
+      "image"
+     ]
+    },
+    {
+     "provider": "p",
+     "id": "deepseek-v4-pro",
+     "name": "DeepSeek-V4-Pro",
+     "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+     "inputModalities": [
+      "text"
+     ]
+    }
+   ]
+  },
+  {
+   "config": {},
+   "model": "unknown",
+   "result": {
+    "provider": "p",
+    "id": "unknown",
+    "name": "unknown",
+    "inputModalities": [
+     "text"
+    ],
+    "context": {
+     "contextWindow": 1000000
+    },
+    "defaultMaxTokens": 256000,
+    "reasoning": {
+     "efforts": [
+      {
+       "id": "off",
+       "name": "Off",
+       "description": "Use for simple tasks that do not need reasoning."
+      },
+      {
+       "id": "low",
+       "name": "Low",
+       "description": "Prefer for routine or latency-sensitive tasks."
+      },
+      {
+       "id": "high",
+       "name": "High",
+       "description": "The default balance for most tasks."
+      },
+      {
+       "id": "max",
+       "name": "Max",
+       "description": "Reserve for the hardest quality-first tasks."
+      }
+     ],
+     "defaultEffort": "high"
+    }
+   },
+   "listed": [
+    {
+     "provider": "p",
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "inputModalities": [
+      "text",
+      "image"
+     ]
+    },
+    {
+     "provider": "p",
+     "id": "deepseek-v4-pro",
+     "name": "DeepSeek-V4-Pro",
+     "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+     "inputModalities": [
+      "text"
+     ]
+    }
+   ]
+  },
+  {
+   "config": {
+    "thinking": "disabled"
+   },
+   "model": "deepseek-flash",
+   "result": {
+    "provider": "p",
+    "id": "deepseek-flash",
+    "name": "DeepSeek-V4.1-Flash",
+    "inputModalities": [
+     "text",
+     "image"
+    ],
+    "context": {
+     "contextWindow": 1048576
+    },
+    "defaultMaxTokens": 256000,
+    "systemPromptUpdate": "in-history",
+    "toolUpdate": "addition-only",
+    "reasoning": {
+     "efforts": [
+      {
+       "id": "off",
+       "name": "Off",
+       "description": "Use for simple tasks that do not need reasoning."
+      }
+     ],
+     "defaultEffort": "off"
+    }
+   },
+   "listed": [
+    {
+     "provider": "p",
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "inputModalities": [
+      "text",
+      "image"
+     ]
+    },
+    {
+     "provider": "p",
+     "id": "deepseek-v4-pro",
+     "name": "DeepSeek-V4-Pro",
+     "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+     "inputModalities": [
+      "text"
+     ]
+    }
+   ]
+  },
+  {
+   "config": {
+    "reasoningEffort": "low",
+    "maxTokens": 99,
+    "defaultContextWindow": 77
+   },
+   "model": "x",
+   "result": {
+    "provider": "p",
+    "id": "x",
+    "name": "x",
+    "inputModalities": [
+     "text"
+    ],
+    "context": {
+     "contextWindow": 77
+    },
+    "defaultMaxTokens": 99,
+    "reasoning": {
+     "efforts": [
+      {
+       "id": "off",
+       "name": "Off",
+       "description": "Use for simple tasks that do not need reasoning."
+      },
+      {
+       "id": "low",
+       "name": "Low",
+       "description": "Prefer for routine or latency-sensitive tasks."
+      },
+      {
+       "id": "high",
+       "name": "High",
+       "description": "The default balance for most tasks."
+      },
+      {
+       "id": "max",
+       "name": "Max",
+       "description": "Reserve for the hardest quality-first tasks."
+      }
+     ],
+     "defaultEffort": "low"
+    }
+   },
+   "listed": [
+    {
+     "provider": "p",
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "inputModalities": [
+      "text",
+      "image"
+     ]
+    },
+    {
+     "provider": "p",
+     "id": "deepseek-v4-pro",
+     "name": "DeepSeek-V4-Pro",
+     "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+     "inputModalities": [
+      "text"
+     ]
+    }
+   ]
+  },
+  {
+   "config": {
+    "models": [
+     {
+      "id": "m",
+      "maxTokens": 5,
+      "contextWindow": 9,
+      "toolUpdate": "in-history"
+     }
+    ]
+   },
+   "model": "m",
+   "result": {
+    "provider": "p",
+    "id": "m",
+    "name": "m",
+    "inputModalities": [
+     "text"
+    ],
+    "context": {
+     "contextWindow": 9
+    },
+    "defaultMaxTokens": 5,
+    "toolUpdate": "in-history",
+    "reasoning": {
+     "efforts": [
+      {
+       "id": "off",
+       "name": "Off",
+       "description": "Use for simple tasks that do not need reasoning."
+      },
+      {
+       "id": "low",
+       "name": "Low",
+       "description": "Prefer for routine or latency-sensitive tasks."
+      },
+      {
+       "id": "high",
+       "name": "High",
+       "description": "The default balance for most tasks."
+      },
+      {
+       "id": "max",
+       "name": "Max",
+       "description": "Reserve for the hardest quality-first tasks."
+      }
+     ],
+     "defaultEffort": "high"
+    }
+   },
+   "listed": [
+    {
+     "provider": "p",
+     "id": "m",
+     "name": "m",
+     "inputModalities": [
+      "text"
+     ]
+    }
+   ]
+  }
+ ]
+}

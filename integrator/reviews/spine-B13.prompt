@@ -1,0 +1,10 @@
+Review (read-only) of spine round B item 13 (part: ask 57) for the Rust port, BEFORE it lands in the shared tree.
+- The shared (pre-change) tree is the current directory (~/factory/dsh-rust-port). spine-B6/B7/B8.patch (~/factory/dsh-rust-port-checks/integrator/) are applied before this one.
+- The change is ~/factory/dsh-rust-port-checks/integrator/spine-B13.patch (3 files); patched sources ~/factory/dsh-rust-port-checks/rust-spine/after-B13/runtime/src.
+- Ask 57 (integrator/briefs/spine-asks.md; integrator/handoff/plugin-manager.md): a Fiber parent accessor for action cards' ancestor stopping check. Pinned original: ~/factory/dsh-rust-port-checks/original-841f76d/packages/interaction/action-cards/src/index.ts:40-60 (`isPluginStopping`).
+What changed:
+1. plugin_host/fiber.rs: `Fiber::parent() -> Option<Arc<Fiber>>` (None at the root or once the parent is gone).
+2. plugins/action_cards/mod.rs `is_stopping`: walks the fiber and its ancestors; Disposed or Unloading anywhere → stopping; at the root, the drain flag. Previously: drain flag or own fiber not Active (so a Loading/Pending/Failed own fiber counted as stopping, and an unloading ancestor did not).
+Test: plugins::action_cards::tests::an_unloading_ancestor_stops_the_plugin (a parent mounts action-cards and a later effect; at the parent's unload that effect runs first, while the child is still Active: stopping). Mutants: ancestor walk cut and parent() returning None both caught; the root drain flag survives — equivalent in the port, the drain disposer runs only while its own fiber is already Unloading.
+Asks 36, 48, 49 not done.
+Please check correctness against the original and anything this breaks. Answer with BLOCKER / SHOULD-FIX / NIT, or "no BLOCKER".

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shell-native-theme"
+description = "Enables the shell_native_theme command without any pre-configured scope."
+commands.allow = ["shell_native_theme"]
+
+[[permission]]
+identifier = "deny-shell-native-theme"
+description = "Denies the shell_native_theme command without any pre-configured scope."
+commands.deny = ["shell_native_theme"]

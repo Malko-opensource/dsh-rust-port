@@ -1,0 +1,6 @@
+**No BLOCKER.** The regenerated B8 patch matches the pinned original for route validation, duplicate registration, method matching, owner-only dispatch, and fiber-owned removal. The plugin-manager detail-file route is registered under `connection` with `GET` and buffered request handling.
+
+The round 1 thread-policy SHOULD-FIX is resolved: `paths()` and `request_body_mode()` now assert the host thread, consistent with `register()` and `fetch()`. I found no new SHOULD-FIX or NIT.
+
+This was a read-only review; I did not run builds or tests. End-to-end `/api` delivery still depends on the stated desktop carrier follow-up.
+EXIT 0

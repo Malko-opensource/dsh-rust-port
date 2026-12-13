@@ -1,0 +1,3025 @@
+[
+ {
+  "name": "lazy start and queued replay",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-2",
+      "sessionId": "session-share-2",
+      "sessionTitle": "share-2",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   }
+  ],
+  "warns": [],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-2",
+       "sessionId": "session-share-2",
+       "sessionTitle": "share-2",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000002"
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "unreadable events and replaced process",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "not-a-worker-event"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     "text"
+    ]
+   },
+   {
+    "exit": [
+     0,
+     1
+    ]
+   },
+   {
+    "advance": 500
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "exit": [
+     0,
+     0
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=1 signal=null"
+   }
+  ],
+  "warns": [
+   "[liveshare] host dropped one worker event type=not-a-worker-event",
+   "[liveshare] host dropped one worker event type=unnamed",
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1"
+  ],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   },
+   {
+    "sent": [],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "foreign registration",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "99999999-9999-4999-8999-999999999999",
+      "shareId": "share-1"
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   }
+  ],
+  "warns": [],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "access state applied to the replay",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": [],
+      "expiresAt": "2030-01-01T00:00:00Z",
+      "sessionMode": "write",
+      "allowsFork": true
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-access-state",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1",
+      "version": 2,
+      "accessMode": "selected",
+      "allowedSubjectIds": [
+       "bob"
+      ],
+      "sessionMode": "view",
+      "allowsFork": true,
+      "expiresAt": "2030-02-01T00:00:00Z"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-access-state",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1",
+      "version": 1,
+      "accessMode": "selected",
+      "allowedSubjectIds": [
+       "bob"
+      ],
+      "sessionMode": "write"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-access-state",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1",
+      "version": 2,
+      "accessMode": "selected",
+      "allowedSubjectIds": [
+       "bob"
+      ],
+      "sessionMode": "write"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-access-state",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1",
+      "version": 3,
+      "accessMode": "open",
+      "allowedSubjectIds": [],
+      "sessionMode": "view"
+     }
+    ]
+   },
+   {
+    "exit": [
+     0,
+     1
+    ]
+   },
+   {
+    "advance": 500
+   },
+   {
+    "spawn": 1
+   },
+   {
+    "msg": [
+     1,
+     {
+      "type": "ready"
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-access-state",
+    "version": 2,
+    "accessMode": "selected",
+    "allowedSubjectIds": [
+     "bob"
+    ],
+    "sessionMode": "view",
+    "allowsFork": true,
+    "expiresAt": "2030-02-01T00:00:00Z",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-access-state",
+    "version": 3,
+    "accessMode": "open",
+    "allowedSubjectIds": [],
+    "sessionMode": "view",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=1 signal=null"
+   },
+   {
+    "type": "ready"
+   }
+  ],
+  "warns": [
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1"
+  ],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": [],
+       "expiresAt": "2030-01-01T00:00:00Z",
+       "sessionMode": "write",
+       "allowsFork": true
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   },
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "registrationToken": "00000000-0000-4000-8000-000000000001",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": [],
+       "sessionMode": "view",
+       "allowsFork": false
+      }
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "access state before connection is ignored",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-access-state",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1",
+      "version": 5,
+      "accessMode": "selected",
+      "allowedSubjectIds": [
+       "bob"
+      ],
+      "sessionMode": "view"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-access-state",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1",
+      "version": 1,
+      "accessMode": "selected",
+      "allowedSubjectIds": [
+       "bob"
+      ],
+      "sessionMode": "view"
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-access-state",
+    "version": 1,
+    "accessMode": "selected",
+    "allowedSubjectIds": [
+     "bob"
+    ],
+    "sessionMode": "view",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   }
+  ],
+  "warns": [],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "request answer correlation",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-rpc-request",
+      "registrationToken": "$reg:0:share-1",
+      "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "id": 7,
+      "shareId": "share-1",
+      "body": {
+       "op": "read"
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "send": {
+     "type": "share-rpc-response",
+     "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "id": 8,
+     "shareId": "share-1",
+     "status": 200
+    }
+   },
+   {
+    "send": {
+     "type": "share-rpc-response",
+     "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "id": 7,
+     "shareId": "other",
+     "status": 200
+    }
+   },
+   {
+    "send": {
+     "type": "share-rpc-response",
+     "token": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "id": 7,
+     "shareId": "share-1",
+     "status": 200
+    }
+   },
+   {
+    "send": {
+     "type": "share-rpc-response",
+     "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "id": 7,
+     "shareId": "share-1",
+     "status": 200,
+     "body": {
+      "v": 1
+     }
+    }
+   },
+   {
+    "send": {
+     "type": "share-rpc-response",
+     "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "id": 7,
+     "shareId": "share-1",
+     "status": 200
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "id": 7,
+    "shareId": "share-1",
+    "body": {
+     "op": "read"
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   }
+  ],
+  "warns": [],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "type": "share-rpc-response",
+      "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "id": 7,
+      "shareId": "share-1",
+      "status": 200,
+      "body": {
+       "v": 1
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "cancel matching",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-rpc-request",
+      "registrationToken": "$reg:0:share-1",
+      "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "id": 7,
+      "shareId": "share-1",
+      "body": {
+       "op": "read"
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-rpc-cancel",
+      "registrationToken": "$reg:0:share-1",
+      "token": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "id": 7,
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-rpc-cancel",
+      "registrationToken": "$reg:0:share-1",
+      "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "id": 8,
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-rpc-cancel",
+      "registrationToken": "$reg:0:share-1",
+      "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "id": 7,
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "send": {
+     "type": "share-rpc-response",
+     "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "id": 7,
+     "shareId": "share-1",
+     "status": 200
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "id": 7,
+    "shareId": "share-1",
+    "body": {
+     "op": "read"
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   },
+   {
+    "type": "share-rpc-cancel",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "id": 7,
+    "shareId": "share-1"
+   }
+  ],
+  "warns": [],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "socket loss keeps the registration",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-closed",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-error",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1",
+      "message": "boom"
+     }
+    ]
+   },
+   {
+    "exit": [
+     0,
+     1
+    ]
+   },
+   {
+    "advance": 500
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "boom"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=1 signal=null"
+   }
+  ],
+  "warns": [
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1"
+  ],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   },
+   {
+    "sent": [],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "queue until ready, drop when gone",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "connected": [
+     0,
+     false
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "connected": [
+     0,
+     true
+    ]
+   },
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-2",
+      "sessionId": "session-share-2",
+      "sessionTitle": "share-2",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "exitCodeOnly": [
+     0,
+     1
+    ]
+   },
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-3",
+      "sessionId": "session-share-3",
+      "sessionTitle": "share-3",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   }
+  ],
+  "warns": [],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-2",
+       "sessionId": "session-share-2",
+       "sessionTitle": "share-2",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000002"
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "child error",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "error": [
+     0,
+     "ipc broken"
+    ]
+   },
+   {
+    "advance": 500
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "ipc broken"
+   }
+  ],
+  "warns": [
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1"
+  ],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   },
+   {
+    "sent": [],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "late spawn and error from a replaced process",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "exit": [
+     0,
+     0
+    ]
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "error": [
+     0,
+     "late failure"
+    ]
+   },
+   {
+    "advance": 500
+   }
+  ],
+  "events": [
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=0 signal=null"
+   }
+  ],
+  "warns": [
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1"
+  ],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [],
+    "kills": []
+   },
+   {
+    "sent": [],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "traffic after stop began",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "stop": true
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "exit": [
+     0,
+     0
+    ]
+   },
+   {
+    "flush": true
+   },
+   {
+    "send": {
+     "type": "remove-share",
+     "shareId": "share-1"
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   }
+  ],
+  "warns": [],
+  "stops": 1,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "type": "shutdown"
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "restart with backoff",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "exit": [
+     0,
+     1
+    ]
+   },
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-2",
+      "sessionId": "session-share-2",
+      "sessionTitle": "share-2",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "send": {
+     "type": "remove-share",
+     "shareId": "share-1"
+    }
+   },
+   {
+    "advance": 499
+   },
+   {
+    "advance": 1
+   },
+   {
+    "spawn": 1
+   },
+   {
+    "msg": [
+     1,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "exit": [
+     1,
+     1
+    ]
+   },
+   {
+    "advance": 1000
+   },
+   {
+    "exit": [
+     2,
+     1
+    ]
+   },
+   {
+    "advance": 2000
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=1 signal=null"
+   },
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000002",
+    "shareId": "share-2",
+    "message": "tunnel worker exited code=1 signal=null"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000002",
+    "shareId": "share-2",
+    "message": "tunnel worker exited code=1 signal=null"
+   }
+  ],
+  "warns": [
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1",
+   "[liveshare] restarting tunnel worker delayMs=1000 attempt=2 shares=1",
+   "[liveshare] restarting tunnel worker delayMs=2000 attempt=3 shares=1"
+  ],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   },
+   {
+    "sent": [
+     {
+      "type": "remove-share",
+      "shareId": "share-1"
+     },
+     {
+      "type": "add-share",
+      "registrationToken": "00000000-0000-4000-8000-000000000002",
+      "share": {
+       "shareId": "share-2",
+       "sessionId": "session-share-2",
+       "sessionTitle": "share-2",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      }
+     }
+    ],
+    "kills": []
+   },
+   {
+    "sent": [],
+    "kills": []
+   },
+   {
+    "sent": [],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "direct start clears the pending restart",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "exit": [
+     0,
+     1
+    ]
+   },
+   {
+    "start": true
+   },
+   {
+    "advance": 1000
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=1 signal=null"
+   }
+  ],
+  "warns": [
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1"
+  ],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   },
+   {
+    "sent": [],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "replay past a non-registration command",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "exit": [
+     0,
+     1
+    ]
+   },
+   {
+    "send": {
+     "type": "remove-share",
+     "shareId": "other"
+    }
+   },
+   {
+    "advance": 500
+   },
+   {
+    "msg": [
+     1,
+     {
+      "type": "ready"
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=1 signal=null"
+   },
+   {
+    "type": "ready"
+   }
+  ],
+  "warns": [
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1"
+  ],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   },
+   {
+    "sent": [
+     {
+      "type": "remove-share",
+      "shareId": "other"
+     },
+     {
+      "type": "add-share",
+      "registrationToken": "00000000-0000-4000-8000-000000000001",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      }
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "stable process resets the delay",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "exit": [
+     0,
+     1
+    ]
+   },
+   {
+    "advance": 500
+   },
+   {
+    "spawn": 1
+   },
+   {
+    "msg": [
+     1,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     1,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:1:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "advance": 30000
+   },
+   {
+    "exit": [
+     1,
+     1
+    ]
+   },
+   {
+    "advance": 500
+   },
+   {
+    "spawn": 2
+   },
+   {
+    "exit": [
+     2,
+     1
+    ]
+   },
+   {
+    "advance": 1000
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=1 signal=null"
+   },
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=1 signal=null"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=1 signal=null"
+   }
+  ],
+  "warns": [
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1",
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1",
+   "[liveshare] restarting tunnel worker delayMs=1000 attempt=2 shares=1"
+  ],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   },
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "registrationToken": "00000000-0000-4000-8000-000000000001",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      }
+     }
+    ],
+    "kills": []
+   },
+   {
+    "sent": [],
+    "kills": []
+   },
+   {
+    "sent": [],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "no share, no restart; stop cancels a pending restart",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "send": {
+     "type": "remove-share",
+     "shareId": "share-1"
+    }
+   },
+   {
+    "exit": [
+     0,
+     1
+    ]
+   },
+   {
+    "advance": 10000
+   },
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 1
+   },
+   {
+    "exit": [
+     1,
+     1
+    ]
+   },
+   {
+    "stop": true
+   },
+   {
+    "flush": true
+   },
+   {
+    "advance": 10000
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000002",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=1 signal=null"
+   }
+  ],
+  "warns": [
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1"
+  ],
+  "stops": 1,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "type": "remove-share",
+      "shareId": "share-1"
+     }
+    ],
+    "kills": []
+   },
+   {
+    "sent": [],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "stop before start",
+  "steps": [
+   {
+    "stop": true
+   },
+   {
+    "flush": true
+   },
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   }
+  ],
+  "events": [],
+  "warns": [],
+  "stops": 1,
+  "children": []
+ },
+ {
+  "name": "stop waits and kills a hung worker",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "stop": true
+   },
+   {
+    "advance": 999
+   },
+   {
+    "advance": 1
+   },
+   {
+    "advance": 1000
+   },
+   {
+    "exit": [
+     0,
+     0
+    ]
+   },
+   {
+    "flush": true
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   }
+  ],
+  "warns": [],
+  "stops": 1,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "type": "shutdown"
+     }
+    ],
+    "kills": [
+     "SIGTERM",
+     "SIGKILL"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "stop on a disconnected channel",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "connected": [
+     0,
+     false
+    ]
+   },
+   {
+    "stop": true
+   },
+   {
+    "exit": [
+     0,
+     0
+    ]
+   },
+   {
+    "flush": true
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   }
+  ],
+  "warns": [],
+  "stops": 1,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "stop cancels requests once",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-rpc-request",
+      "registrationToken": "$reg:0:share-1",
+      "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "id": 3,
+      "shareId": "share-1",
+      "body": {
+       "op": "read"
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "stop": true
+   },
+   {
+    "exit": [
+     0,
+     0
+    ]
+   },
+   {
+    "flush": true
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "id": 3,
+    "shareId": "share-1",
+    "body": {
+     "op": "read"
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   },
+   {
+    "type": "share-rpc-cancel",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "id": 3,
+    "shareId": "share-1"
+   }
+  ],
+  "warns": [],
+  "stops": 1,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "type": "shutdown"
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "exit cancels requests and drops late answers",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-rpc-request",
+      "registrationToken": "$reg:0:share-1",
+      "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "id": 3,
+      "shareId": "share-1",
+      "body": {
+       "op": "read"
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "exit": [
+     0,
+     7
+    ]
+   },
+   {
+    "send": {
+     "type": "share-rpc-response",
+     "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "id": 3,
+     "shareId": "share-1",
+     "status": 200
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "id": 3,
+    "shareId": "share-1",
+    "body": {
+     "op": "read"
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   },
+   {
+    "type": "share-rpc-cancel",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "id": 3,
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=7 signal=null"
+   }
+  ],
+  "warns": [
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1"
+  ],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "remove cancels requests; re-add cancels the old ones",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-2",
+      "sessionId": "session-share-2",
+      "sessionTitle": "share-2",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-2",
+      "shareId": "share-2"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-rpc-request",
+      "registrationToken": "$reg:0:share-1",
+      "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "id": 1,
+      "shareId": "share-1",
+      "body": {
+       "op": "read"
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-rpc-request",
+      "registrationToken": "$reg:0:share-2",
+      "token": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "id": 2,
+      "shareId": "share-2",
+      "body": {
+       "op": "read"
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "send": {
+     "type": "remove-share",
+     "shareId": "share-2"
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000002",
+    "shareId": "share-2"
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "id": 1,
+    "shareId": "share-1",
+    "body": {
+     "op": "read"
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "00000000-0000-4000-8000-000000000002",
+    "token": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "id": 2,
+    "shareId": "share-2",
+    "body": {
+     "op": "read"
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   },
+   {
+    "type": "share-rpc-cancel",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "token": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "id": 1,
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-rpc-cancel",
+    "registrationToken": "00000000-0000-4000-8000-000000000002",
+    "token": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "id": 2,
+    "shareId": "share-2"
+   }
+  ],
+  "warns": [],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-2",
+       "sessionId": "session-share-2",
+       "sessionTitle": "share-2",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000002"
+     },
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000003"
+     },
+     {
+      "type": "remove-share",
+      "shareId": "share-2"
+     }
+    ],
+    "kills": []
+   }
+  ]
+ },
+ {
+  "name": "removed registration events after a same-process add",
+  "steps": [
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "spawn": 0
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "ready"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "send": {
+     "type": "remove-share",
+     "shareId": "share-1"
+    }
+   },
+   {
+    "send": {
+     "type": "add-share",
+     "share": {
+      "shareId": "share-1",
+      "sessionId": "session-share-1",
+      "sessionTitle": "share-1",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "00000000-0000-4000-8000-000000000001",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-access-state",
+      "registrationToken": "00000000-0000-4000-8000-000000000001",
+      "shareId": "share-1",
+      "version": 9,
+      "accessMode": "open",
+      "allowedSubjectIds": [],
+      "sessionMode": "view"
+     }
+    ]
+   },
+   {
+    "msg": [
+     0,
+     {
+      "type": "share-connected",
+      "registrationToken": "$reg:0:share-1",
+      "shareId": "share-1"
+     }
+    ]
+   },
+   {
+    "exit": [
+     0,
+     1
+    ]
+   },
+   {
+    "advance": 500
+   },
+   {
+    "spawn": 1
+   },
+   {
+    "msg": [
+     1,
+     {
+      "type": "ready"
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "00000000-0000-4000-8000-000000000001",
+    "shareId": "share-1"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "00000000-0000-4000-8000-000000000002",
+    "shareId": "share-1",
+    "message": "tunnel worker exited code=1 signal=null"
+   },
+   {
+    "type": "ready"
+   }
+  ],
+  "warns": [
+   "[liveshare] restarting tunnel worker delayMs=500 attempt=1 shares=1"
+  ],
+  "stops": 0,
+  "children": [
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "type": "remove-share",
+      "shareId": "share-1"
+     },
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      },
+      "registrationToken": "00000000-0000-4000-8000-000000000002"
+     }
+    ],
+    "kills": []
+   },
+   {
+    "sent": [
+     {
+      "type": "add-share",
+      "registrationToken": "00000000-0000-4000-8000-000000000002",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-share-1",
+       "sessionTitle": "share-1",
+       "accessMode": "open",
+       "relay": "http://relay.invalid",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      }
+     }
+    ],
+    "kills": []
+   }
+  ]
+ }
+]

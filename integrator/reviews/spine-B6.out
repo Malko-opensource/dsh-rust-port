@@ -1,0 +1,6 @@
+**No BLOCKER.** The round 2 guard addresses the race from round 1: once `dispose_all` starts, a recomposition waiting for old fibers to settle will skip replacement mounts. The HMR disposer ordering also releases a reload waiting for readiness before the watch disposer waits on it. This matches the relevant behavior of the pinned original.
+
+**NIT:** The new race test uses several `yield_now()` calls to let unload start. A synchronization point tied to `dispose_all` would make that ordering explicit and the test less timing dependent.
+
+This was a read-only review of the patch and call paths; I did not run the suite.
+EXIT 0

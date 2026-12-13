@@ -1,0 +1,51 @@
+//! Source bindings mapped to their existing native definitions.
+#![allow(non_snake_case, unused_imports)]
+pub use crate::error_classes::port_inspect_registry_10067f6789a9::C_InspectError as C_InspectError;
+pub use crate::error_classes::port_inspect_registry_10067f6789a9::InspectError as f_InspectError;
+pub use crate::error_classes::port_guard_ac63fff0d692::C_PluginToolError as C_PluginToolError;
+pub use crate::error_classes::port_guard_ac63fff0d692::PluginToolError as f_PluginToolError;
+pub use crate::wire_records::port_registry_e11d3a56aaa3::T_DynamicCordisDefineReceipt as T_DynamicCordisDefineReceipt;
+pub use crate::wire_records::port_registry_e11d3a56aaa3::T_DynamicCordisDefineRequest as T_DynamicCordisDefineRequest;
+pub use crate::wire_records::port_registry_e11d3a56aaa3::T_DynamicCordisDefinition as T_DynamicCordisDefinition;
+pub use crate::wire_records::port_registry_e11d3a56aaa3::T_DynamicCordisPackageInspection as T_DynamicCordisPackageInspection;
+pub use crate::wire_records::port_registry_e11d3a56aaa3::T_DynamicCordisPluginInspection as T_DynamicCordisPluginInspection;
+pub use crate::wire_records::port_registry_e11d3a56aaa3::T_DynamicCordisReference as T_DynamicCordisReference;
+pub use crate::error_classes::port_inspect_registry_10067f6789a9::T_InspectError as T_InspectError;
+pub use crate::contracts::port_inspect_registry_10067f6789a9::T_InspectErrorCode as T_InspectErrorCode;
+pub use crate::error_classes::port_guard_ac63fff0d692::T_PluginToolError as T_PluginToolError;
+pub use crate::contracts::port_guard_ac63fff0d692::T_PluginToolErrorCode as T_PluginToolErrorCode;
+pub use crate::wire_records::port_index_34a916f1a252::T_Config as T_Config;
+pub use crate::brands::port_types_cf812e508f36::T_CordisInspectRequestId as T_CordisInspectRequestId;
+pub use crate::contracts::port_types_cf812e508f36::T_CordisInspectPlatform as T_CordisInspectPlatform;
+pub use crate::wire_records::port_types_cf812e508f36::T_CordisInspectMethodManifest as T_CordisInspectMethodManifest;
+pub use crate::wire_records::port_types_cf812e508f36::T_CordisInspectProviderManifest as T_CordisInspectProviderManifest;
+pub use crate::wire_records::port_types_cf812e508f36::T_CordisInspectProviderView as T_CordisInspectProviderView;
+pub use crate::wire_records::port_types_cf812e508f36::T_CordisInspectQueryRequest as T_CordisInspectQueryRequest;
+pub use crate::wire_records::port_types_cf812e508f36::T_CordisInspectQueryResolution as T_CordisInspectQueryResolution;
+pub use crate::wire_records::port_types_cf812e508f36::T_CordisInspectQueryResolved as T_CordisInspectQueryResolved;
+pub use crate::wire_records::port_types_cf812e508f36::T_CordisInspectResolveAck as T_CordisInspectResolveAck;
+pub use crate::contracts::port_types_cf812e508f36::T_CordisDynamicRunMode as T_CordisDynamicRunMode;
+pub use crate::contracts::port_types_cf812e508f36::T_RequestRunOutcome as T_RequestRunOutcome;
+pub use crate::wire_records::port_types_cf812e508f36::T_CordisErrorDetails as T_CordisErrorDetails;
+pub use crate::contracts::port_types_cf812e508f36::T_CordisRunStatus as T_CordisRunStatus;
+pub use crate::wire_records::port_types_cf812e508f36::T_CordisHalfState as T_CordisHalfState;
+pub use crate::wire_records::port_types_cf812e508f36::T_CordisRunDiagnostic as T_CordisRunDiagnostic;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisRunAttempt as T_DynamicCordisRunAttempt;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisPackage as T_DynamicCordisPackage;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisRunRequest as T_DynamicCordisRunRequest;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisRequestResolved as T_DynamicCordisRequestResolved;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisRetracted as T_DynamicCordisRetracted;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisInventoryPackage as T_DynamicCordisInventoryPackage;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisInventoryRow as T_DynamicCordisInventoryRow;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisUndefineReceipt as T_DynamicCordisUndefineReceipt;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisRenderFailure as T_DynamicCordisRenderFailure;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisRunResponse as T_DynamicCordisRunResponse;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisStopResponse as T_DynamicCordisStopResponse;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisHostHalfResult as T_DynamicCordisHostHalfResult;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisClientSource as T_DynamicCordisClientSource;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisRunResolution as T_DynamicCordisRunResolution;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisResolveAck as T_DynamicCordisResolveAck;
+pub use crate::wire_records::port_types_cf812e508f36::T_DynamicCordisInvokeResult as T_DynamicCordisInvokeResult;
+pub(crate) mod imports {
+    pub use crate::native_predicates::port_guard_ac63fff0d692::f_isPlugin as f_isPlugin;
+}

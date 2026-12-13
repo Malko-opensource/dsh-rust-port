@@ -1,0 +1,6 @@
+**BLOCKER — cancellation can stop a cold-session resume.** In [tool_session_control.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B7/runtime/src/plugins/leaves2/tool_session_control.rs:169), `tokio::select!` drops the `resolve_agent` future when the tool is canceled. That future directly runs `DesktopSessions::resolve_agent` and its resume in [desktop_sessions.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B7/runtime/src/desktop_sessions.rs:571). The activation lock serializes callers, but it does not keep an abandoned resume alive. This breaks the pinned controller’s shared-resume contract and the tool’s “stop waiting” behavior. Give each session’s resume an owner independent of its waiters, then test cancellation during a cold resume.
+
+**SHOULD-FIX — recheck Session ownership after a failed resume.** The error path checks only for a live Agent ([desktop_sessions.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B7/runtime/src/desktop_sessions.rs:575)). If subagent routing attaches the Session during resume without publishing an Agent, B7 can return `session/writer-held` or `gateway/internal` where the original returns `session/agent-busy`.
+
+I found no separate thread-policy issue in the registry presentation path: it clones the handler before invoking `present_call`.
+EXIT 0

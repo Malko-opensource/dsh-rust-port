@@ -1,0 +1,431 @@
+--- a/runtime/src/desktop_sessions.rs
++++ b/runtime/src/desktop_sessions.rs
+@@ -510,9 +510,90 @@
+     }
+     fn resume<'a>(&'a self, header: &'a Header) -> BoxFuture<'a, Result<(), String>> {
+         Box::pin(async move { self.sessions.resolve(header, (self.default)()).await.map(drop) })
++    }
++}
++
++/// The `sessionController` service of the desktop root (the Web Session
++/// controller is served by the shell): agent.ts `resolveAgent`.
++impl crate::plugins::leaves2::tool_session_control::SessionController for SpineSessionAgents {
++    fn resolve_agent(
++        &self,
++        id: &str,
++    ) -> BoxFuture<'static, Result<crate::plugin_host::registries::AgentRef, crate::plugins::leaves2::tool_session_control::ControllerError>> {
++        use crate::plugins::leaves2::tool_session_control::{ControllerError, INTERNAL};
++        let (sessions, default, id) = (self.sessions.clone(), self.default.clone(), id.to_owned());
++        // The resume runs in its own task: a caller that stops waiting (a
++        // cancelled tool call) drops only its wait, never the restoration
++        // (agent.ts keeps the shared resume in `resumes`).
++        let failed = format!("resume failed for session \"{id}\"");
++        let resolution = crate::plugin_host::Invocation::spawn(async move { sessions.resolve_agent(&id, default()).await });
++        Box::pin(async move {
++            resolution.await.unwrap_or_else(|error| Err(ControllerError::new(INTERNAL, format!("{failed}: Error: {error}"))))
++        })
+     }
+ }
+ 
++impl DesktopSessions {
++    /// agent.ts `liveAgent`: the registered Agent, refused when subagent
++    /// routing owns its Session.
++    fn live_agent(
++        &self,
++        id: &str,
++    ) -> Option<Result<crate::plugin_host::registries::AgentRef, crate::plugins::leaves2::tool_session_control::ControllerError>> {
++        use crate::plugins::leaves2::tool_session_control::ControllerError;
++        let agent = self.agents.get(id)?;
++        Some(if agent.header()["origin"] == "subagent" {
++            Err(ControllerError::subagent_owned(id))
++        } else {
++            Ok(agent as crate::plugin_host::registries::AgentRef)
++        })
++    }
++
++    /// agent.ts `resolveAgent(sessionId)`: the live Agent, else resume the
++    /// stored ordinary Session (deduplicated by the activation lock of
++    /// [`DesktopSessions::resolve`]) with `default` as its loop options.
++    /// Failures carry the controller's codes: `session/not-found`,
++    /// `session/agent-busy` (subagent routing owns it),
++    /// `session/writer-held` (`SessionAlreadyOwnedError`), and
++    /// `gateway/internal` for any other resume failure.
++    pub async fn resolve_agent(
++        &self,
++        id: &str,
++        default: Option<ModelSelection>,
++    ) -> Result<crate::plugin_host::registries::AgentRef, crate::plugins::leaves2::tool_session_control::ControllerError> {
++        use crate::plugins::leaves2::tool_session_control::{ControllerError, INTERNAL, WRITER_HELD};
++        if let Some(found) = self.live_agent(id) {
++            return found;
++        }
++        let wire = WireText::from(id);
++        let header = match self.store.workspace_file_session(&wire, false) {
++            Ok(Some((header, _))) if header.cwd.is_some() => header,
++            Ok(_) => return Err(ControllerError::not_found(id)),
++            Err(error) => {
++                return Err(ControllerError::new(INTERNAL, format!("resume failed for session \"{id}\": Error: {error}")))
++            }
++        };
++        if header.origin.as_deref() == Some("subagent") {
++            return Err(ControllerError::subagent_owned(id));
++        }
++        match self.resolve(&header, default).await {
++            // A shared resume can publish an identity subagent routing
++            // adopts; the live ownership policy applies again.
++            Ok(agent) => self.live_agent(id).unwrap_or(Ok(agent)),
++            Err(error) => {
++                if let Some(found) = self.live_agent(id) {
++                    return found;
++                }
++                let owned = crate::error_classes::port_errors_9433e41f428d::SessionAlreadyOwnedError(&wire).message_string();
++                if error == owned {
++                    return Err(ControllerError::new(WRITER_HELD, error));
++                }
++                Err(ControllerError::new(INTERNAL, format!("resume failed for session \"{id}\": Error: {error}")))
++            }
++        }
++    }
++}
++
+ /// The quit inspection's view of the spine Agents (`hasRunningTasks`).
+ impl crate::desktop_tasks::AgentRoster for DesktopSessions {
+     fn list(&self) -> Result<Vec<crate::desktop_tasks::AgentView>, String> {
+--- a/runtime/src/desktop_sessions_tests.rs
++++ b/runtime/src/desktop_sessions_tests.rs
+@@ -608,7 +608,87 @@
+         assert!(
+             !log.iter().any(|event| event["type"] == "user/message" && event["data"].to_string().contains("third")),
+             "the removed prompt never reached the model"
++        );
++        root.dispose().await;
++    });
++}
++
++/// Ask B7: the desktop root's `sessionController` (agent.ts
++/// `resolveAgent`): the live Agent; a stored Session no Agent holds resumes
++/// once for concurrent callers; an unknown identity is
++/// `session/not-found`; a Session subagent routing owns is
++/// `session/agent-busy`, live or stored.
++#[test]
++fn the_session_controller_resolves_live_and_stored_sessions() {
++    use crate::plugin_host::registries::agents::{AgentMeta, CreateAgentOptions};
++    use crate::plugins::leaves2::tool_session_control::SessionController;
++    let fixture = fixture();
++    on_host(move |mailbox| async move {
++        let root = mount(&fixture, mailbox);
++        let provider = fixture.provider();
++        let sessions = DesktopSessions::new(root.context()).unwrap();
++        let controller = SpineSessionAgents { sessions: sessions.clone(), default: Arc::new(|| None) };
++        let created = sessions
++            .create(Some(&fixture.workspace), create_request(json!({"cwd": fixture.home.join("c")})), default(&provider))
++            .await
++            .unwrap_or_else(|e| panic!("{}", failed(e)));
++        let id = String::from_utf16_lossy(&created.f_sessionId.value().0);
++        let live = controller.resolve_agent(&id).await.unwrap();
++        assert_eq!(live.id(), id);
++        // Cold: two callers share one resume.
++        let agents = root.context().get::<crate::plugins::agent_loop::Agents>("agents").unwrap();
++        agents.dispose(&id).await.unwrap();
++        let (first, second) = tokio::join!(controller.resolve_agent(&id), controller.resolve_agent(&id));
++        let (first, second) = (first.unwrap(), second.unwrap());
++        assert_eq!(first.id(), id);
++        assert!(std::ptr::addr_eq(Arc::as_ptr(&first), Arc::as_ptr(&second)), "one resume serves both callers");
++        // A caller that stops waiting does not cancel the resume.
++        agents.dispose(&id).await.unwrap();
++        drop(controller.resolve_agent(&id));
++        tokio::time::timeout(Duration::from_secs(10), async {
++            while agents.get(&id).is_none() {
++                tokio::task::yield_now().await;
++            }
++        })
++        .await
++        .expect("the abandoned resume still restores the Session");
++        let missing = controller.resolve_agent("no-such-session").await.err().unwrap();
++        assert_eq!(
++            (missing.code.as_str(), missing.message.as_str()),
++            ("session/not-found", "session \"no-such-session\" not found")
+         );
++        // A Session subagent routing owns, live and then stored.
++        let child = agents
++            .create_with(
++                root.context(),
++                CreateAgentOptions {
++                    session_id: "child".into(),
++                    meta: AgentMeta {
++                        cwd: Some(fixture.home.join("c").to_string_lossy().into_owned()),
++                        origin: Some("subagent".into()),
++                        delegation_depth: 1,
++                        ..AgentMeta::default()
++                    },
++                    agent_options: crate::plugin_host::registries::agents::AgentOptions {
++                        provider: Some("deepseek-official".into()),
++                        model: Some("deepseek-chat".into()),
++                        ..Default::default()
++                    },
++                    ..CreateAgentOptions::default()
++                },
++            )
++            .await
++            .unwrap();
++        child.session().flush(None).await.unwrap();
++        let busy = controller.resolve_agent("child").await.err().unwrap();
++        assert_eq!(
++            (busy.code.as_str(), busy.message.as_str()),
++            ("session/agent-busy", "session \"child\" is owned by subagent routing")
++        );
++        agents.dispose("child").await.unwrap();
++        let busy = controller.resolve_agent("child").await.err().unwrap();
++        assert_eq!(busy.code, "session/agent-busy");
++        assert!(agents.get("child").is_none(), "a subagent Session is not resumed");
+         root.dispose().await;
+     });
+ }
+--- a/runtime/src/plugin_host/registries/tools.rs
++++ b/runtime/src/plugin_host/registries/tools.rs
+@@ -145,6 +145,12 @@
+         let _ = (exec, outcome);
+         None
+     }
++    /// `ToolDefinition.presentCall(args)`: the Host card (`ToolCallView`)
++    /// of one pending call, or `None` for the generic presentation.
++    fn present_call(&self, args: &Value) -> Option<Value> {
++        let _ = args;
++        None
++    }
+ }
+ 
+ /// `TOOL_ABORTED`: cancellation superseded the result after the body ran.
+@@ -480,6 +486,13 @@
+                     .find(|entry| entry.definition.name == name && entry.receiver.is_none())
+             })
+             .map(|entry| entry.handler.clone())
++    }
++
++    /// `tools.get(name)?.presentCall?.(args)` for the registration `agent`
++    /// sees (a scoped one shadows a global one): `None` when no tool has the
++    /// name, it has no handler, or it presents no card.
++    pub fn present_call(&self, name: &str, agent: Option<&str>, args: &Value) -> Option<Value> {
++        self.handler(name, agent).flatten()?.present_call(args)
+     }
+ 
+     /// Route `PreToolDecision::Ask` through this approval channel.
+@@ -860,6 +873,67 @@
+ #[cfg(test)]
+ mod pure_tests {
+     use super::*;
++
++    struct Card(&'static str);
++    impl ToolHandler for Card {
++        fn execute(&self, _call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
++            Box::pin(async { ToolOutcome::error("unused") })
++        }
++        fn present_call(&self, args: &Value) -> Option<Value> {
++            Some(json!({"card": "generic", "title": self.0, "rawInput": args}))
++        }
++    }
++    struct Plain;
++    impl ToolHandler for Plain {
++        fn execute(&self, _call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
++            Box::pin(async { ToolOutcome::error("unused") })
++        }
++    }
++
++    fn definition(name: &str) -> ToolDefinition {
++        ToolDefinition { name: name.into(), description: String::new(), parameters: json!({}), defer_loading: false }
++    }
++
++    /// Ask B7: `tools.get(name)?.presentCall?.(args)`: the card of the
++    /// registration the agent sees; none without the method, the handler or
++    /// the tool; withdrawn with its fiber.
++    #[test]
++    fn present_call_reads_the_visible_registration() {
++        use crate::plugin_host::context::Scope;
++        use crate::plugin_host::{Root, RootFacts};
++        let ctx = Root::new(RootFacts {
++            home: std::env::temp_dir(),
++            cwd: "/".into(),
++            env: Default::default(),
++            platform: "darwin",
++            resolve_package: Box::new(|_| None),
++        });
++        let tools = Tools::new();
++        tools.register(&ctx, definition("card"), Some(Arc::new(Card("global")))).unwrap();
++        tools.register(&ctx, definition("plain"), Some(Arc::new(Plain))).unwrap();
++        tools.register(&ctx, definition("bare"), None).unwrap();
++        struct Scoped;
++        impl crate::plugin_host::fiber::Plugin for Scoped {
++            fn name(&self) -> &str {
++                "scoped"
++            }
++            fn apply(&self, _ctx: &crate::plugin_host::Context, _config: Value) -> Result<(), String> {
++                Ok(())
++            }
++        }
++        let fiber = ctx
++            .plugin(Arc::new(Scoped), Value::Null, Scope { receiver: Some("a1".into()), ..Scope::default() })
++            .unwrap();
++        let scoped = ctx.for_fiber(fiber);
++        tools.register(&scoped, definition("card"), Some(Arc::new(Card("scoped")))).unwrap();
++        let args = json!({"x": 1});
++        assert_eq!(tools.present_call("card", None, &args), Some(json!({"card": "generic", "title": "global", "rawInput": {"x": 1}})));
++        assert_eq!(tools.present_call("card", Some("a1"), &args).unwrap()["title"], "scoped");
++        assert_eq!(tools.present_call("card", Some("a2"), &args).unwrap()["title"], "global");
++        assert_eq!(tools.present_call("plain", None, &args), None);
++        assert_eq!(tools.present_call("bare", None, &args), None);
++        assert_eq!(tools.present_call("missing", None, &args), None);
++    }
+ 
+     /// spine6 1 and 5: `parseArguments` and `failureMessageFromContent`.
+     #[test]
+--- a/runtime/src/plugins/leaves2/tool_session_control.rs
++++ b/runtime/src/plugins/leaves2/tool_session_control.rs
+@@ -3,19 +3,18 @@
+ //! `session_send_message` tool, which steers a model-authored message into
+ //! another ordinary Session under the caller's real identity.
+ //!
+-//! Host gaps (spine asks): no provider of `sessionController` exists in the
+-//! port. [`SessionControllerService`] is the narrow contract this tool
+-//! reads (`resolveAgent(id)`: a live or restored Agent, or a `RemoteError`
+-//! with `session/not-found` or `session/agent-busy`); until a provider
+-//! publishes it the plugin's inject keeps it pending, as in a composition
+-//! without the Web Session controller. `workspaceRegistry` is the interim
+-//! [`WorkspaceRegistryService`] the subagent port already reads.
++//! [`SessionController`] is the `sessionController` contract
++//! (api/session-controller agent.ts `resolveAgent`): the desktop provides
++//! it on its plugin root (the Web Session controller is served by
++//! the shell); without a provider the plugin's inject keeps it pending, as
++//! in a composition without the Web Session controller. `workspaceRegistry`
++//! is the interim [`WorkspaceRegistryService`] the subagent port already
++//! reads. The tool's `presentCall` (the Host card: generic, `Send message`,
++//! raw input = session id, content = message) is its handler's
++//! [`ToolHandler::present_call`].
+ //!
+-//! Known differences: the tool's `presentCall` (the Host card: generic,
+-//! `Send message`, raw input = session id, content = message) has no slot in
+-//! the port's `ToolDefinition`; [`present_call`] keeps it for a future slot.
+-//! A cancellation fails with `This operation was aborted` (port signals
+-//! carry no reason).
++//! Known difference: a cancellation fails with `This operation was aborted`
++//! (port signals carry no reason).
+ use crate::plugin_host::fiber::{Inject, Plugin};
+ use crate::plugin_host::registries::tools::{
+     ToolDefinition, ToolErrorInfo, ToolHandler, ToolInvocation, ToolOutcome, Tools, TOOL_ABORTED,
+@@ -31,6 +30,20 @@
+ pub const NAME: &str = "tool-session-control";
+ pub const TOOL: &str = "session_send_message";
+ 
++// The `sessionController` contract (agent.ts `resolveAgent`), provided by
++// the desktop root (`desktop_sessions::SpineSessionAgents`).
++
++/// The service name.
++pub const CONTROLLER_SERVICE: &str = "sessionController";
++/// `session/not-found`: no stored ordinary Session has the identity.
++pub const NOT_FOUND: &str = "session/not-found";
++/// `session/agent-busy`: subagent routing owns the identity.
++pub const AGENT_BUSY: &str = "session/agent-busy";
++/// `session/writer-held`: another writer owns the Session's log.
++pub const WRITER_HELD: &str = "session/writer-held";
++/// `gateway/internal`: any other resume failure.
++pub const INTERNAL: &str = "gateway/internal";
++
+ /// A `RemoteError` from the Session controller.
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ pub struct ControllerError {
+@@ -38,9 +51,25 @@
+     pub message: String,
+ }
+ 
++impl ControllerError {
++    pub fn new(code: &str, message: impl Into<String>) -> Self {
++        Self { code: code.to_owned(), message: message.into() }
++    }
++
++    /// `apiSessionSubagentOwnershipError(sessionId)`.
++    pub fn subagent_owned(id: &str) -> Self {
++        Self::new(AGENT_BUSY, format!("session \"{id}\" is owned by subagent routing"))
++    }
++
++    /// `ApiSessionNotFound` as its `RemoteError`.
++    pub fn not_found(id: &str) -> Self {
++        Self::new(NOT_FOUND, format!("session \"{id}\" not found"))
++    }
++}
++
+ /// `ctx.sessionController.resolveAgent(id)`. The controller owns the
+ /// restoration and shares it among its callers: the returned future only
+-/// waits for it, so dropping that future (the tool stops waiting at
++/// waits for it, so dropping that future (a caller stops waiting at
+ /// cancellation) must not cancel the restoration itself.
+ pub trait SessionController: Send + Sync {
+     fn resolve_agent(&self, id: &str) -> BoxFuture<'static, Result<AgentRef, ControllerError>>;
+@@ -130,7 +159,7 @@
+         self.archived(&id)?;
+         let controller = self
+             .ctx
+-            .get::<SessionControllerService>("sessionController")
++            .get::<SessionControllerService>(CONTROLLER_SERVICE)
+             .ok_or_else(|| ToolOutcome::failure("the sessionController service is unavailable", None))?;
+         // Stop waiting at cancellation; the shared restoration keeps its owner.
+         if *call.signal.borrow() {
+@@ -172,6 +201,9 @@
+ }
+ 
+ impl ToolHandler for SendMessage {
++    fn present_call(&self, args: &Value) -> Option<Value> {
++        Some(present_call(args))
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let this = SendMessage { ctx: self.ctx.clone() };
+         Box::pin(async move {
+@@ -461,9 +493,12 @@
+ 
+     #[test]
+     fn keeps_the_host_presentation_and_the_schema_order() {
++        // `ctx.tools.get('session_send_message')?.presentCall?.(args)`.
++        let h = setup();
++        let tools = h.ctx.get::<Tools>("tools").unwrap();
+         assert_eq!(
+-            present_call(&json!({"session_id": "recipient", "message": "Review this"})),
+-            json!({"card": "generic", "kind": "other", "title": "Send message", "rawInput": "recipient", "content": [{"type": "text", "text": "Review this"}]})
++            tools.present_call(TOOL, None, &json!({"session_id": "recipient", "message": "Review this"})),
++            Some(json!({"card": "generic", "kind": "other", "title": "Send message", "rawInput": "recipient", "content": [{"type": "text", "text": "Review this"}]}))
+         );
+         let parameters = definition().parameters;
+         let keys: Vec<&String> = parameters["properties"].as_object().unwrap().keys().collect();
+--- a/desktop/src/backend.rs
++++ b/desktop/src/backend.rs
+@@ -276,15 +276,24 @@
+             .ok()
+     });
+     let live_session_agents = active_agents.cloned().map(|agents| agents as Arc<dyn ported_runtime::plugins::session_host::SessionAgents>);
+-    let session_agents: Option<Arc<dyn ported_runtime::plugins::session_host::SessionAgents>> = match &spine_sessions {
+-        Some(sessions) => Some(Arc::new(ported_runtime::desktop_sessions::SpineSessionAgents {
+-            sessions: sessions.clone(),
+-            default: {
+-                let provider = deepseek_api_key.as_ref().ok().cloned().flatten();
+-                Arc::new(move || provider.as_deref().and_then(ported_runtime::desktop_sessions::default_selection))
+-            },
+-        })),
+-        None => live_session_agents.clone(),
++    let session_agents: Option<Arc<dyn ported_runtime::plugins::session_host::SessionAgents>> = match (&spine_sessions, &usable_root) {
++        (Some(sessions), Some(root)) => {
++            let spine = Arc::new(ported_runtime::desktop_sessions::SpineSessionAgents {
++                sessions: sessions.clone(),
++                default: {
++                    let provider = deepseek_api_key.as_ref().ok().cloned().flatten();
++                    Arc::new(move || provider.as_deref().and_then(ported_runtime::desktop_sessions::default_selection))
++                },
++            });
++            // The Web Session controller is the shell's: its `resolveAgent`
++            // is the root's `sessionController` (tool-session-control, ask B7).
++            use ported_runtime::plugins::leaves2::tool_session_control::{SessionControllerService, CONTROLLER_SERVICE as SERVICE};
++            if let Err(error) = root.context().provide(SERVICE, Arc::new(SessionControllerService(spine.clone())), None) {
++                eprintln!("Desktop plugin root serves no sessionController: {error}");
++            }
++            Some(spine)
++        }
++        _ => live_session_agents.clone(),
+     };
+     let projection_registry = profile.projection_registry();
+     let session_title_max_bytes = profile.session_title_max_bytes().unwrap_or_else(|error| {

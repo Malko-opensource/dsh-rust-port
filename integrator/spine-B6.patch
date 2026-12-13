@@ -1,0 +1,354 @@
+--- a/runtime/src/plugin_host/context.rs
++++ b/runtime/src/plugin_host/context.rs
+@@ -92,6 +92,8 @@
+     /// Fibers whose disposal belongs to an owner (an agent scope, ended by
+     /// its agent's teardown): root shutdown leaves them to that owner.
+     pub(super) owned: Mutex<std::collections::HashSet<u64>>,
++    /// Set when [`Context::dispose_all`] starts: the root is unloading.
++    unloading: std::sync::atomic::AtomicBool,
+ }
+ 
+ /// Clears the running flag even when a check panics.
+@@ -116,12 +118,20 @@
+             root_fiber: Mutex::default(),
+             cleanups: Mutex::default(),
+             owned: Mutex::default(),
++            unloading: std::sync::atomic::AtomicBool::new(false),
+         });
+         let fiber = Fiber::root();
+         *root.root_fiber.lock().unwrap() = Some(fiber.clone());
+         Context { root, fiber }
+     }
+ 
++    /// Whether the root started unloading ([`Context::dispose_all`]):
++    /// cordis refuses new effects under an unloading root
++    /// (`INACTIVE_EFFECT`).
++    pub fn is_unloading(&self) -> bool {
++        self.unloading.load(Ordering::SeqCst)
++    }
++
+     pub(super) fn next_id(&self) -> u64 {
+         self.next.fetch_add(1, Ordering::Relaxed)
+     }
+@@ -596,6 +606,7 @@
+     /// Dispose every fiber below the root, newest first, then the root's
+     /// own effects, and wait for every asynchronous disposer.
+     pub async fn dispose_all(&self) {
++        self.root.unloading.store(true, Ordering::SeqCst);
+         let fibers: Vec<_> = self
+             .root
+             .fibers
+--- a/runtime/src/plugin_host/loader.rs
++++ b/runtime/src/plugin_host/loader.rs
+@@ -337,6 +337,9 @@
+     tree: String,
+     at: usize,
+ }
++
++/// cordis `CordisError('INACTIVE_EFFECT')`.
++const INACTIVE_EFFECT: &str = "cannot create effect on inactive context";
+ 
+ pub struct LiveLoader {
+     ctx: Context,
+@@ -381,12 +384,12 @@
+     /// Apply a recomposed tree; `required` names entry ids (`include:<id>`)
+     /// that must end active. Unchanged entries keep their fiber; changed
+     /// ones restart with their subtree, new ones start, removed or newly
+-    /// disabled ones stop. In the original's order (spine7 review):
+-    /// a changed row's replacement mounts only after the old fiber's
+-    /// asynchronous disposers settled (cordis `Fiber.restart`, awaited by
+-    /// `Entry.update`), and it resolves only after the rows the new tree
+-    /// dropped finished disposing (`recomposeProfile` awaits
+-    /// `loader.await()`).
++    /// disabled ones stop. In the original's order (spine7 review, ask B6):
++    /// changed and new rows mount only after the old fibers of changed rows
++    /// and the rows the new tree dropped finished their asynchronous
++    /// disposers (cordis `Fiber.restart`, awaited by `Entry.update`;
++    /// `recompose` stops dropped rows and awaits their disposal before the
++    /// generation applies).
+     pub fn recompose_settled(
+         self: &Arc<Self>,
+         rows: Vec<Value>,
+@@ -400,9 +403,17 @@
+             for fiber in deferral.stopped.iter().chain(&removed) {
+                 this.ctx.root().settle_scope(fiber.id).await;
+             }
+-            // Mount the changed rows where they stood, last first so the
+-            // earlier positions stay valid.
+-            for pending in deferral.pending.into_iter().rev() {
++            // The root began unloading while the old fibers settled (a
++            // reload racing a quit): nothing mounts under it (cordis
++            // INACTIVE_EFFECT), so the unload does not meet new providers.
++            if this.ctx.root().is_unloading() && !deferral.pending.is_empty() {
++                report.errors.push(INACTIVE_EFFECT.to_owned());
++                return this.finish(report, &required);
++            }
++            // Mount the changed and new rows in tree order, each where it
++            // stands (positions shift by the entries mounted before it).
++            let mut shift = 0;
++            for pending in deferral.pending {
+                 let mut mounted = MountReport::default();
+                 mount_tree(
+                     &pending.ctx,
+@@ -414,7 +425,8 @@
+                 );
+                 report.errors.extend(mounted.errors);
+                 report.unsupported.extend(mounted.unsupported);
+-                let at = pending.at.min(report.entries.len());
++                let at = (pending.at + shift).min(report.entries.len());
++                shift += mounted.entries.len();
+                 report.entries.splice(at..at, mounted.entries);
+             }
+             this.finish(report, &required)
+@@ -583,22 +595,17 @@
+                 // Cordis Fiber.restart: the reload waits for the old
+                 // fiber's disposal (fiber.ts:790-795).
+                 deferral.stopped.extend(stopped);
+-                deferral.pending.push(Pending {
+-                    ctx: ctx.clone(),
+-                    row: row.clone(),
+-                    tree: tree.to_owned(),
+-                    at: report.entries.len(),
+-                });
+-                continue;
+             }
+-            mount_tree(
+-                ctx,
+-                std::slice::from_ref(row),
+-                self.catalog.as_ref(),
+-                base_url,
+-                report,
+-                tree,
+-            );
++            // A new row also waits: the rows the new tree drops stop, and
++            // their disposal finishes, before the generation applies
++            // (app-boot recompose), so a row that takes over a dropped
++            // row's service finds it released.
++            deferral.pending.push(Pending {
++                ctx: ctx.clone(),
++                row: row.clone(),
++                tree: tree.to_owned(),
++                at: report.entries.len(),
++            });
+         }
+     }
+ }
+@@ -779,8 +786,89 @@
+         release.send_replace(true);
+         ctx.root().settle().await;
+         assert!(ctx.get::<()>("svc").is_none());
++    }
++
++    struct SlowProviders(tokio::sync::watch::Receiver<bool>);
++    impl Catalog for SlowProviders {
++        fn resolve(&self, _ctx: &Context, _name: &str) -> Result<Arc<dyn Plugin>, String> {
++            Ok(Arc::new(SlowProvider(self.0.clone())))
++        }
++    }
++
++    /// Ask B6: a row the new tree adds mounts only after the rows it drops
++    /// finished disposing (app-boot recompose stops and awaits dropped rows
++    /// before the generation applies), so a new row that provides a dropped
++    /// row's service starts instead of failing with "already provided".
++    #[tokio::test]
++    async fn a_new_row_mounts_after_the_dropped_rows_settled() {
++        let ctx = root();
++        let (release, gate) = tokio::sync::watch::channel(false);
++        let rows = vec![json!({"id": "old", "name": "slow-provider"})];
++        let (loader, report) = LiveLoader::mount(&ctx, &rows, Arc::new(SlowProviders(gate)), None);
++        assert!(report.errors.is_empty(), "{:?}", report.errors);
++        let done = tokio::spawn(loader.recompose_settled(
++            vec![json!({"id": "new", "name": "slow-provider"})],
++            vec!["include:new".into()],
++        ));
++        for _ in 0..5 {
++            tokio::task::yield_now().await;
++        }
++        assert!(!done.is_finished(), "mounted before the dropped row settled");
++        release.send_replace(true);
++        let outcome = done.await.unwrap();
++        assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
++        assert!(outcome.warnings.is_empty(), "{:?}", outcome.warnings);
++        let entries = loader.entries();
++        assert_eq!(entries.iter().map(|entry| entry.id.as_str()).collect::<Vec<_>>(), ["include:new"]);
++        assert!(ctx.get::<()>("svc").is_some());
++    }
++
++    /// Ask B6 (review): a reload already waiting for the old fibers when
++    /// the root starts unloading mounts nothing (cordis INACTIVE_EFFECT).
++    #[tokio::test]
++    async fn a_recomposition_racing_the_root_unload_mounts_nothing() {
++        let ctx = root();
++        let log: Log = Arc::default();
++        let (release, gate) = tokio::sync::watch::channel(false);
++        let (loader, _) = LiveLoader::mount(
++            &ctx,
++            &[json!({"id": "s", "name": "slow", "config": 1})],
++            Arc::new(SlowCatalog(log.clone(), gate)),
++            None,
++        );
++        let reload = tokio::spawn(loader.recompose_settled(vec![json!({"id": "s", "name": "slow", "config": 2})], vec![]));
++        for _ in 0..5 {
++            tokio::task::yield_now().await;
++        }
++        let unloading = ctx.clone();
++        let unload = tokio::spawn(async move { unloading.dispose_all().await });
++        for _ in 0..5 {
++            tokio::task::yield_now().await;
++        }
++        release.send_replace(true);
++        let outcome = reload.await.unwrap();
++        unload.await.unwrap();
++        assert_eq!(outcome.errors, [INACTIVE_EFFECT]);
++        assert!(!log.lock().unwrap().iter().any(|line| line == "apply 2"), "{:?}", log.lock().unwrap());
+     }
+ 
++    /// New rows keep the tree order of the recomposed rows.
++    #[tokio::test]
++    async fn new_rows_mount_in_tree_order() {
++        let ctx = root();
++        let log: Log = Arc::default();
++        let (_release, gate) = tokio::sync::watch::channel(true);
++        let row = |id: &str, config: u32| json!({"id": id, "name": "slow", "config": config});
++        let (loader, _) = LiveLoader::mount(&ctx, &[row("a", 1)], Arc::new(SlowCatalog(log.clone(), gate)), None);
++        let outcome = loader
++            .recompose_settled(vec![row("b", 2), row("a", 1), row("c", 3), row("d", 4)], vec![])
++            .await;
++        assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
++        assert_eq!(*log.lock().unwrap(), ["apply 1", "apply 2", "apply 3", "apply 4"]);
++        let ids: Vec<String> = loader.entries().into_iter().map(|entry| entry.id).collect();
++        assert_eq!(ids, ["include:b", "include:a", "include:c", "include:d"]);
++    }
++
+     struct Deferred(tokio::sync::watch::Receiver<Option<bool>>);
+     impl Plugin for Deferred {
+         fn name(&self) -> &str {
+--- a/runtime/src/plugins/hmr/mod.rs
++++ b/runtime/src/plugins/hmr/mod.rs
+@@ -471,12 +471,17 @@
+     /// ready; it is skipped when the application exits first.
+     fn run_reload(&self, operation: Refresh) -> BoxFuture<'static, Result<(), String>> {
+         let mut ready = self.inner.ready.subscribe();
++        let inner = self.inner.clone();
+         Box::pin(self.run_exclusive(move || async move {
++            let closing = &inner.closing;
+             let started = match ready.wait_for(Option::is_some).await {
+                 Ok(value) => value.unwrap_or(false),
+                 Err(_) => false,
+             };
+-            if started {
++            // A reload released after the unload began is skipped (ask B6):
++            // the original's continuation would recompose a root whose
++            // fibers are unloading (cordis refuses them, INACTIVE_EFFECT).
++            if started && !closing.load(Ordering::SeqCst) {
+                 operation().await
+             } else {
+                 Ok(())
+@@ -1088,6 +1093,20 @@
+                 return Err(error);
+             }
+         }
++        // Cordis starts every disposer of the fiber at once (fiber.ts
++        // `_unload`: Promise.all), so `closing = true` and the readiness
++        // decision of a never-ready application land before the watch
++        // disposers wait for their refresh. The port runs disposers newest
++        // first and waits for each asynchronous one (ask 34), so this
++        // newest disposer does it first (ask B6: an unload before
++        // `appReady` no longer hangs on a queued reload).
++        {
++            let hmr = hmr.clone();
++            ctx.effect(move || {
++                hmr.inner.closing.store(true, Ordering::SeqCst);
++                hmr.decide_ready(false);
++            })?;
++        }
+         let bridge = HmrBridge { base_dir: hmr.base_dir().to_path_buf(), config: hmr.config().raw.clone() };
+         let Some(watch_base_dir) = hmr.module_watch_setup()? else {
+             ctx.provide(SERVICE, Arc::new(hmr), Some(Arc::new(bridge)))?;
+--- a/runtime/src/plugins/hmr/tests.rs
++++ b/runtime/src/plugins/hmr/tests.rs
+@@ -1104,7 +1104,84 @@
+     assert_eq!(drain(&hmr).await.unwrap_err(), "HMR is disposed");
+ }
+ 
++/// A profile HMR fiber whose initial-scan reload is queued: the
++/// recorder, the readiness listener, the fiber and the service.
++async fn queued_profile_fiber(
++    home: &Path,
++) -> (crate::plugin_host::Context, Arc<Recording>, Arc<Ready>, Arc<crate::plugin_host::fiber::Fiber>, Hmr) {
++    use crate::plugin_host::{context::Scope, Root, RootFacts};
++    let dir = home.join("profiles/test");
++    std::fs::create_dir_all(&dir).unwrap();
++    std::fs::write(dir.join("package.json"), r#"{"dsh":{"profile":{"bundles":[]}}}"#).unwrap();
++    let patch = dir.join("cordis.patch.yml");
++    std::fs::write(&patch, "- id: probe\n  config: { value: initial }\n").unwrap();
++    let ctx = Root::new(RootFacts {
++        home: home.to_path_buf(),
++        cwd: home.to_string_lossy().into_owned(),
++        env: HashMap::new(),
++        platform: "darwin",
++        resolve_package: Box::new(|_| None),
++    });
++    ctx.provide("loader", Arc::new(()), None).unwrap();
++    let recording = Arc::new(Recording::default());
++    let recomposer: Arc<dyn Recomposer> = recording.clone();
++    ctx.provide(RECOMPOSER_SERVICE, Arc::new(RecomposerService(recomposer)), None).unwrap();
++    let facts = json!({
++        "dir": dir, "patchPath": patch, "home": home, "overlayPaths": [], "startedBundles": [],
++    });
++    ctx.provide("profileContext", Arc::new(()), Some(Arc::new(Projection(facts)))).unwrap();
++    let ready = Arc::new(Ready::default());
++    ctx.provide(APP_READY_SERVICE, Arc::new(AppReadyService(ready.clone())), None).unwrap();
++    let config = json!({ "root": [], "awaitWriteFinish": false, "interval": 20 });
++    let fiber = ctx.plugin(Arc::new(HmrPlugin), config, Scope::default()).unwrap();
++    let mut hmr = None;
++    for _ in 0..200 {
++        hmr = ctx.get::<Hmr>(SERVICE);
++        if hmr.is_some() {
++            break;
++        }
++        tokio::time::sleep(Duration::from_millis(5)).await;
++    }
++    let hmr = hmr.expect("hmr was not provided").as_ref().clone();
++    // The initial `add` of the existing patch and manifest queue their reloads.
++    tokio::time::sleep(Duration::from_millis(100)).await;
++    (ctx, recording, ready, fiber, hmr)
++}
++
++/// Ask B6 (desktop-spine2 SF): unloading a profile HMR whose application
++/// never became ready does not wait forever for the reloads queued behind
++/// readiness; they are cancelled (cordis starts the readiness disposer
++/// together with the watch disposers).
+ #[tokio::test]
++async fn unloads_before_readiness_without_waiting_for_queued_reloads() {
++    let home_dir = tempdir("hmr-unready-");
++    let home = std::fs::canonicalize(home_dir.path()).unwrap();
++    let (ctx, recording, _ready, fiber, hmr) = queued_profile_fiber(&home).await;
++    let unload = tokio::time::timeout(Duration::from_secs(10), fiber.stop_and_settle(&ctx)).await;
++    assert!(unload.is_ok(), "the unload waited for a reload queued behind readiness");
++    assert!(recording.recomposed.lock().unwrap().is_empty());
++    assert_eq!(drain(&hmr).await.unwrap_err(), "HMR is disposed");
++}
++
++/// Ask B6 (desktop root mount test): readiness releases the queued
++/// initial reload, and the root unloads before that reload ran; it does not
++/// recompose the unloading root (which restarted every row and reported
++/// "service ... is already provided").
++#[tokio::test]
++async fn a_reload_released_by_readiness_does_not_run_once_the_unload_began() {
++    let home_dir = tempdir("hmr-quit-");
++    let home = std::fs::canonicalize(home_dir.path()).unwrap();
++    let (ctx, recording, ready, fiber, _hmr) = queued_profile_fiber(&home).await;
++    let commit = ready.0.lock().unwrap().take().unwrap();
++    commit();
++    // No await between readiness and the unload, as in a quick quit.
++    fiber.stop(&ctx);
++    let settled = tokio::time::timeout(Duration::from_secs(10), ctx.root().settle()).await;
++    assert!(settled.is_ok(), "the unload did not settle");
++    assert!(recording.recomposed.lock().unwrap().is_empty(), "recomposed while unloading");
++}
++
++#[tokio::test]
+ async fn rejects_a_continuation_of_the_operation_as_nested() {
+     let dir = tempdir("hmr-coord-");
+     let h = harness(dir.path(), json!({ "root": [] }), None, None);

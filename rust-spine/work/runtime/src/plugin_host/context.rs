@@ -92,6 +92,8 @@ pub struct Root {
     /// Fibers whose disposal belongs to an owner (an agent scope, ended by
     /// its agent's teardown): root shutdown leaves them to that owner.
     pub(super) owned: Mutex<std::collections::HashSet<u64>>,
+    /// Set when [`Context::dispose_all`] starts: the root is unloading.
+    unloading: std::sync::atomic::AtomicBool,
 }
 
 /// Clears the running flag even when a check panics.
@@ -116,10 +118,18 @@ impl Root {
             root_fiber: Mutex::default(),
             cleanups: Mutex::default(),
             owned: Mutex::default(),
+            unloading: std::sync::atomic::AtomicBool::new(false),
         });
         let fiber = Fiber::root();
         *root.root_fiber.lock().unwrap() = Some(fiber.clone());
         Context { root, fiber }
+    }
+
+    /// Whether the root started unloading ([`Context::dispose_all`]):
+    /// cordis refuses new effects under an unloading root
+    /// (`INACTIVE_EFFECT`).
+    pub fn is_unloading(&self) -> bool {
+        self.unloading.load(Ordering::SeqCst)
     }
 
     pub(super) fn next_id(&self) -> u64 {
@@ -596,6 +606,7 @@ impl Context {
     /// Dispose every fiber below the root, newest first, then the root's
     /// own effects, and wait for every asynchronous disposer.
     pub async fn dispose_all(&self) {
+        self.root.unloading.store(true, Ordering::SeqCst);
         let fibers: Vec<_> = self
             .root
             .fibers

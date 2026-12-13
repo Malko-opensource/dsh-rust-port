@@ -1,0 +1,12 @@
+test result: FAILED. 2355 passed; 11 failed; 78 ignored; 0 measured; 1 filtered out; finished in 96.30s
+diff vs base (failures/new/removed):
+> test plugin_host::loader::tests::a_new_row_mounts_after_the_dropped_rows_settled ... ok
+> test plugin_host::loader::tests::new_rows_mount_in_tree_order ... ok
+> test plugins::hmr::tests::a_reload_released_by_readiness_does_not_run_once_the_unload_began ... ok
+> test plugins::hmr::tests::unloads_before_readiness_without_waiting_for_queued_reloads ... ok
+< test result: FAILED. 2351 passed; 11 failed; 78 ignored; 0 measured; 1 filtered out; finished in 88.24s
+> test result: FAILED. 2355 passed; 11 failed; 78 ignored; 0 measured; 1 filtered out; finished in 96.30s
+runtime check EXIT 0
+desktop check EXIT 0
+build EXIT 0
+copied

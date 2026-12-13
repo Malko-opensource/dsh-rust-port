@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shell-module-bootstrap"
+description = "Enables the shell_module_bootstrap command without any pre-configured scope."
+commands.allow = ["shell_module_bootstrap"]
+
+[[permission]]
+identifier = "deny-shell-module-bootstrap"
+description = "Denies the shell_module_bootstrap command without any pre-configured scope."
+commands.deny = ["shell_module_bootstrap"]

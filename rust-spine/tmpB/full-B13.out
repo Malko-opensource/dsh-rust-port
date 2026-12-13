@@ -1,0 +1,20 @@
+test result: FAILED. 2363 passed; 11 failed; 78 ignored; 0 measured; 1 filtered out; finished in 93.20s
+diff vs base (failures/new/removed):
+> test desktop_sessions::tests::the_session_controller_resolves_live_and_stored_sessions ... ok
+> test plugin_host::loader::tests::a_new_row_mounts_after_the_dropped_rows_settled ... ok
+> test plugin_host::loader::tests::a_recomposition_racing_the_root_unload_mounts_nothing ... ok
+> test plugin_host::loader::tests::new_rows_mount_in_tree_order ... ok
+> test plugin_host::registries::connection::tests::dispatches_owned_methods_and_returns_404_for_unclaimed_requests ... ok
+> test plugin_host::registries::connection::tests::refuses_exact_routes_to_non_owner_peers ... ok
+> test plugin_host::registries::connection::tests::rejects_invalid_and_duplicate_registrations ... ok
+> test plugin_host::registries::tools::pure_tests::present_call_reads_the_visible_registration ... ok
+> test plugins::action_cards::tests::an_unloading_ancestor_stops_the_plugin ... ok
+> test plugins::hmr::tests::a_reload_released_by_readiness_does_not_run_once_the_unload_began ... ok
+> test plugins::hmr::tests::unloads_before_readiness_without_waiting_for_queued_reloads ... ok
+> test plugins::plugin_manager::bundle_detail::tests::the_detail_file_route_registers_on_the_connection ... ok
+< test result: FAILED. 2351 passed; 11 failed; 78 ignored; 0 measured; 1 filtered out; finished in 88.24s
+> test result: FAILED. 2363 passed; 11 failed; 78 ignored; 0 measured; 1 filtered out; finished in 93.20s
+runtime check EXIT 0
+desktop check EXIT 0
+build EXIT 0
+copied

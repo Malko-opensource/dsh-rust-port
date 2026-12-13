@@ -1,0 +1,6 @@
+**No BLOCKER** in the B8 patch review. The exact-route validation, duplicate-path error, owner-only dispatch, 403/404 responses, and route removal with the child fiber match the pinned TypeScript behavior. The detail-file route registers under `connection` and uses the manager’s existing response path.
+
+**SHOULD-FIX:** [connection.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B8/runtime/src/plugin_host/registries/connection.rs:204) reads thread-local routes in `request_body_mode` without the host-thread check used by `register` and `fetch`. Add that check so a future shell caller cannot silently get `Buffered` from the wrong thread. The same policy should be explicit for `paths` and teardown.
+
+I did not run builds or tests for this read-only review. The missing desktop HTTP carrier is the stated follow-up, so this review does not establish end-to-end `/api` delivery.
+EXIT 0

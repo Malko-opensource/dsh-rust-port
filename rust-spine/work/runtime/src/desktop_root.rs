@@ -251,6 +251,7 @@ pub struct DesktopRoot {
     loader: Arc<LiveLoader>,
     report: MountReport,
     readiness: Arc<Readiness>,
+    connection: Arc<crate::plugin_host::registries::connection::Connection>,
     effects: Mutex<Vec<Effect>>,
 }
 
@@ -300,6 +301,11 @@ impl DesktopRoot {
             Arc::new(AppReadyService(Arc::new(SharedReadiness(readiness.clone())))),
             None,
         )?;
+        // The shell's Connection (dsh-client-connection is shell-served):
+        // its exact `/api` Fetch routes are registered here and dispatched
+        // by the shell ([`DesktopRoot::connection`]).
+        let connection = crate::plugin_host::registries::connection::Connection::new();
+        ctx.provide(crate::plugin_host::registries::connection::SERVICE, connection.clone(), None)?;
         let catalog = Arc::new(DesktopCatalog { persistence });
         let (loader, report) = LiveLoader::mount(&ctx, &profile.rows, catalog, Some(&profile.base_url));
         ctx.provide("liveLoader", loader.clone(), None)?;
@@ -307,7 +313,7 @@ impl DesktopRoot {
             let recomposer = LiveRecomposer::native(loader.clone(), compose);
             ctx.provide(RECOMPOSER_SERVICE, Arc::new(RecomposerService(Arc::new(recomposer))), None)?;
         }
-        Ok(Self { ctx, loader, report, readiness, effects: Mutex::default() })
+        Ok(Self { ctx, loader, report, readiness, connection, effects: Mutex::default() })
     }
 
     pub fn context(&self) -> &Context {
@@ -316,6 +322,13 @@ impl DesktopRoot {
 
     pub fn loader(&self) -> &Arc<LiveLoader> {
         &self.loader
+    }
+
+    /// The Connection's exact Fetch routes (`connection.fetch`): the shell
+    /// dispatches an `/api` request no other route claimed here, on the host
+    /// thread.
+    pub fn connection(&self) -> &Arc<crate::plugin_host::registries::connection::Connection> {
+        &self.connection
     }
 
     /// Mount errors and rows that did not start.

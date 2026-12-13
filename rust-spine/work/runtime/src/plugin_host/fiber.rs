@@ -506,6 +506,12 @@ impl Fiber {
         ctx.root.settle_scope(self.id).await;
     }
 
+    /// The parent fiber (`fiber.parent.fiber`), `None` at the root or once
+    /// the parent is gone (ask 57).
+    pub fn parent(&self) -> Option<Arc<Fiber>> {
+        self.parent.as_ref().and_then(Weak::upgrade)
+    }
+
     /// Ids of this fiber and its ancestors, nearest first.
     pub fn ancestry(&self) -> Vec<u64> {
         let mut ids = vec![self.id];

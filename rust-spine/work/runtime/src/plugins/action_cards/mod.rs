@@ -96,8 +96,19 @@ impl ActionCards {
         live && agent.header()["origin"] != "subagent"
     }
 
+    /// `isPluginStopping(owner, draining)`: the fiber or an ancestor is
+    /// disposed or unloading (a parent's disposal begins before this
+    /// plugin's own effects run), else whether the drain has begun.
     fn is_stopping(&self) -> bool {
-        *self.closing.lock().unwrap() || !self.ctx.fiber().state().eq(&crate::plugin_host::FiberState::Active)
+        use crate::plugin_host::FiberState;
+        let mut fiber = Some(self.ctx.fiber().clone());
+        while let Some(current) = fiber {
+            if matches!(current.state(), FiberState::Disposed | FiberState::Unloading) {
+                return true;
+            }
+            fiber = current.parent();
+        }
+        *self.closing.lock().unwrap()
     }
 
     /// `register(kind)` for the life of `ctx`'s fiber.

@@ -3,19 +3,18 @@
 //! `session_send_message` tool, which steers a model-authored message into
 //! another ordinary Session under the caller's real identity.
 //!
-//! Host gaps (spine asks): no provider of `sessionController` exists in the
-//! port. [`SessionControllerService`] is the narrow contract this tool
-//! reads (`resolveAgent(id)`: a live or restored Agent, or a `RemoteError`
-//! with `session/not-found` or `session/agent-busy`); until a provider
-//! publishes it the plugin's inject keeps it pending, as in a composition
-//! without the Web Session controller. `workspaceRegistry` is the interim
-//! [`WorkspaceRegistryService`] the subagent port already reads.
+//! [`SessionController`] is the `sessionController` contract
+//! (api/session-controller agent.ts `resolveAgent`): the desktop provides
+//! it on its plugin root (the Web Session controller is served by
+//! the shell); without a provider the plugin's inject keeps it pending, as
+//! in a composition without the Web Session controller. `workspaceRegistry`
+//! is the interim [`WorkspaceRegistryService`] the subagent port already
+//! reads. The tool's `presentCall` (the Host card: generic, `Send message`,
+//! raw input = session id, content = message) is its handler's
+//! [`ToolHandler::present_call`].
 //!
-//! Known differences: the tool's `presentCall` (the Host card: generic,
-//! `Send message`, raw input = session id, content = message) has no slot in
-//! the port's `ToolDefinition`; [`present_call`] keeps it for a future slot.
-//! A cancellation fails with `This operation was aborted` (port signals
-//! carry no reason).
+//! Known difference: a cancellation fails with `This operation was aborted`
+//! (port signals carry no reason).
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::tools::{
     ToolDefinition, ToolErrorInfo, ToolHandler, ToolInvocation, ToolOutcome, Tools, TOOL_ABORTED,
@@ -31,6 +30,20 @@ pub const PACKAGE: &str = "@deepseek-ai/dsh-tool-session-control";
 pub const NAME: &str = "tool-session-control";
 pub const TOOL: &str = "session_send_message";
 
+// The `sessionController` contract (agent.ts `resolveAgent`), provided by
+// the desktop root (`desktop_sessions::SpineSessionAgents`).
+
+/// The service name.
+pub const CONTROLLER_SERVICE: &str = "sessionController";
+/// `session/not-found`: no stored ordinary Session has the identity.
+pub const NOT_FOUND: &str = "session/not-found";
+/// `session/agent-busy`: subagent routing owns the identity.
+pub const AGENT_BUSY: &str = "session/agent-busy";
+/// `session/writer-held`: another writer owns the Session's log.
+pub const WRITER_HELD: &str = "session/writer-held";
+/// `gateway/internal`: any other resume failure.
+pub const INTERNAL: &str = "gateway/internal";
+
 /// A `RemoteError` from the Session controller.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ControllerError {
@@ -38,9 +51,25 @@ pub struct ControllerError {
     pub message: String,
 }
 
+impl ControllerError {
+    pub fn new(code: &str, message: impl Into<String>) -> Self {
+        Self { code: code.to_owned(), message: message.into() }
+    }
+
+    /// `apiSessionSubagentOwnershipError(sessionId)`.
+    pub fn subagent_owned(id: &str) -> Self {
+        Self::new(AGENT_BUSY, format!("session \"{id}\" is owned by subagent routing"))
+    }
+
+    /// `ApiSessionNotFound` as its `RemoteError`.
+    pub fn not_found(id: &str) -> Self {
+        Self::new(NOT_FOUND, format!("session \"{id}\" not found"))
+    }
+}
+
 /// `ctx.sessionController.resolveAgent(id)`. The controller owns the
 /// restoration and shares it among its callers: the returned future only
-/// waits for it, so dropping that future (the tool stops waiting at
+/// waits for it, so dropping that future (a caller stops waiting at
 /// cancellation) must not cancel the restoration itself.
 pub trait SessionController: Send + Sync {
     fn resolve_agent(&self, id: &str) -> BoxFuture<'static, Result<AgentRef, ControllerError>>;
@@ -130,7 +159,7 @@ impl SendMessage {
         self.archived(&id)?;
         let controller = self
             .ctx
-            .get::<SessionControllerService>("sessionController")
+            .get::<SessionControllerService>(CONTROLLER_SERVICE)
             .ok_or_else(|| ToolOutcome::failure("the sessionController service is unavailable", None))?;
         // Stop waiting at cancellation; the shared restoration keeps its owner.
         if *call.signal.borrow() {
@@ -172,6 +201,9 @@ impl SendMessage {
 }
 
 impl ToolHandler for SendMessage {
+    fn present_call(&self, args: &Value) -> Option<Value> {
+        Some(present_call(args))
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let this = SendMessage { ctx: self.ctx.clone() };
         Box::pin(async move {
@@ -461,9 +493,12 @@ mod tests {
 
     #[test]
     fn keeps_the_host_presentation_and_the_schema_order() {
+        // `ctx.tools.get('session_send_message')?.presentCall?.(args)`.
+        let h = setup();
+        let tools = h.ctx.get::<Tools>("tools").unwrap();
         assert_eq!(
-            present_call(&json!({"session_id": "recipient", "message": "Review this"})),
-            json!({"card": "generic", "kind": "other", "title": "Send message", "rawInput": "recipient", "content": [{"type": "text", "text": "Review this"}]})
+            tools.present_call(TOOL, None, &json!({"session_id": "recipient", "message": "Review this"})),
+            Some(json!({"card": "generic", "kind": "other", "title": "Send message", "rawInput": "recipient", "content": [{"type": "text", "text": "Review this"}]}))
         );
         let parameters = definition().parameters;
         let keys: Vec<&String> = parameters["properties"].as_object().unwrap().keys().collect();

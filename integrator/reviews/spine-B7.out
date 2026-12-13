@@ -1,0 +1,4 @@
+**No BLOCKER.** The round 2 change addresses the cancellation issue: `resolve_agent` starts restoration in a separate runtime task, so dropping the tool’s wait does not cancel a cold resume. Concurrent callers still converge through `DesktopSessions::resolve`’s activation lock. The `presentCall` lookup follows the visible scoped registration and calls the handler after releasing the registry lock. I found no new thread-policy issue.
+
+**NIT:** The controller test constructs `SpineSessionAgents` directly. It does not exercise the desktop’s root service registration and tool injection together, so that wiring remains unverified by this test.
+EXIT 0

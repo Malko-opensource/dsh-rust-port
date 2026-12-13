@@ -424,3 +424,44 @@ Work copy `rust-spine/work` was re-copied from shared (A1+A2 landed) before star
 - SDK replay (`snapshots/sdk`, from the work copy, reports in `rust-spine/work/inventory/replay/`, nothing written to shared): spine-A3b, spine-A4b, spine-A5d each 5/48, all 48 statuses identical to spine-A2.
 - After each item: runtime `check --lib --tests` exit 0, desktop check exit 0, thread policy 213 (send_sync 38, no rise vs the baseline 216).
 - Shared tree untouched (`git status` clean).
+
+## 2026-12-14 (new Mac) — round B items 6, 7, 8, 13 (part) (spine-asks-newmac.md)
+
+Work copy `rust-spine/work` was re-copied from shared (A1–A5 landed) before starting. Snapshots: `rust-spine/base-B/` (shared at start), `after-B6/`, `after-B7/`, `after-B8/`, `after-B13/`. Logs/scripts: `rust-spine/tmpB/` (base.results, full-B*.out, replay-B*.out, mut/*.py mutation specs + logs, mkpatch.sh, staging/). Binaries: `~/dsh-build/rust-spine-bins/dsh-B6`, `dsh-B7`, `dsh-B8`, `dsh-B13`. Patch chain: `integrator/spine-B6.patch` → `B7` → `B8` → `B13`; each `git apply --check -p1` clean on shared with the previous ones applied, and shared+all four equals `after-B13` byte for byte. Reviews: `integrator/reviews/spine-B{6,7,8,13}.{prompt,out}` (round-1 outputs kept as `*.round1.out`); all end with no BLOCKER.
+
+### B6 — hmr / LiveLoader restart order, unload without appReady (`spine-B6.patch`, 4 files)
+- Cause: the initial `add` of the profile patch queues a reload behind readiness. The port runs a fiber's disposers newest first and awaits each async one (ask 34), so hmr's newest disposer (a config watch, which awaits its running refresh) ran before `closing`/`decide_ready(false)`. With no appReady it hung forever; with appReady fired just before the unload, the released reload recomposed the unloading root (every fiber Disposed → every row "changed" → remounted while old providers were still unloading → "service … is already provided", "activation failed").
+- hmr/mod.rs: a new sync effect registered after the profile watches (it runs first) sets `closing` and decides readiness false (cordis starts all fiber disposers at once). `run_reload` skips its operation when `closing` is set after the readiness wait (known difference: the original's continuation would hit cordis INACTIVE_EFFECT).
+- loader.rs: new rows are deferred like changed rows; `recompose_settled` stops dropped rows, settles changed+dropped fibers, then mounts changed and new rows in tree order (forward with a position shift; it used to mount last-first). If the root started unloading meanwhile (`Root::is_unloading`, set at the start of `dispose_all`, context.rs), nothing mounts and the error is cordis's "cannot create effect on inactive context".
+- desktop_root tests no longer print the warnings.
+- Tests: hmr `unloads_before_readiness_without_waiting_for_queued_reloads`, `a_reload_released_by_readiness_does_not_run_once_the_unload_began`; loader `a_new_row_mounts_after_the_dropped_rows_settled`, `new_rows_mount_in_tree_order`, `a_recomposition_racing_the_root_unload_mounts_nothing`. Mutants 8/8 caught.
+- Review: round 1 SHOULD-FIX (reload already mid-recomposition at unload) fixed with the root-unloading guard; round 2 no BLOCKER (NIT: the race test synchronises with yield_now).
+
+### B7 — presentCall slot, sessionController provider (`spine-B7.patch`, 5 files)
+- `ToolHandler::present_call(&self, args) -> Option<Value>` (defaulted; no ToolDefinition literal changes) and `Tools::present_call(name, agent, args)` (the registration the agent sees; handler cloned out of the lock first).
+- tool_session_control: its handler presents the card; the `sessionController` contract (`SessionController`, `SessionControllerService`, `ControllerError` + `subagent_owned`/`not_found`, code constants, `CONTROLLER_SERVICE`) stays in that module — placing it under plugin_host raised the thread-policy send_sync ratchet (38 → 39).
+- desktop_sessions.rs: `SpineSessionAgents: SessionController`; `DesktopSessions::resolve_agent(id, default)` ports agent.ts `resolve` (live Agent / subagent-owned `session/agent-busy` / `session/not-found` / resume through `resolve` + live re-check / `session/writer-held` by SessionAlreadyOwnedError's text / `gateway/internal` "resume failed for session \"<id>\": Error: …"). The resume runs in its own task (`Invocation::spawn`), so a cancelled caller never cancels it (review round 1 BLOCKER, fixed).
+- desktop/src/backend.rs: when the spine serves owner Sessions, the same `SpineSessionAgents` is provided on the root as `sessionController`.
+- Tests: tools `present_call_reads_the_visible_registration`; tool_session_control presentation via the registry; `desktop_sessions::tests::the_session_controller_resolves_live_and_stored_sessions` (live, shared cold resume, abandoned resume still restores, not-found, subagent-owned live and stored). Mutants 7 run, 6 caught; survivor (live-first check removed) is equivalent with the JSONL store.
+- Known differences: no `resolveObservedAgent`; resume options are DesktopSessions::resolve's (default selection). If the Session host attach fails afterwards, the provider stays on the root. Review NIT: no test of the backend wiring + tool injection together.
+
+### B8 — Connection fetch registry, plugin-manager detail-file route (`spine-B8.patch`, 6 files)
+- New `plugin_host/registries/connection.rs`: `Connection` (`connection`): `register(ctx, FetchRoute{path, methods, request_body: Buffered|Streaming, fetch})` (assertFetchRoute texts, duplicate text, fiber-owned removal), `request_body_mode`, `paths`, `fetch(request, owner)` (exact-route half of createSharedFetchHandler: owner → route, else 403 `forbidden`; no route/method → 404 `not found`). Routes and `Rc` handlers live in a runtime-thread thread_local (layer C; send_sync stays 38); every entry point asserts the host thread.
+- plugin_manager/mod.rs: `DetailFileRoute` child plugin (inject `connection`) registers `GET /api/plugin-manager/detail-file` (buffered) → `serve_detail_file(query)`.
+- desktop_root.rs: the root provides a `Connection` (dsh-client-connection is shell-served) and exposes `DesktopRoot::connection()`.
+- Tests: connection (3, fetch-routes.host.spec.ts exact-route cases), `the_detail_file_route_registers_on_the_connection`, desktop root mount test asserts the route. Mutants 8/8 caught.
+- Not done: the desktop has no HTTP `/api` carrier (WebView uses IPC), so nothing calls `DesktopRoot::connection().fetch` yet (desktop follow-up). clientModules host for client_hmr not started.
+
+### B13 (part) — ask 57 Fiber parent accessor (`spine-B13.patch`, 3 files)
+- `Fiber::parent()`; action_cards `is_stopping` = isPluginStopping (fiber or ancestor Disposed/Unloading, else the drain flag). Before: own fiber not Active or drain.
+- Test `an_unloading_ancestor_stops_the_plugin`. Mutants 3 run, 2 caught; the root drain flag survivor is equivalent (the drain runs only while its own fiber is Unloading). Review NIT: no grandparent case.
+- Asks 36, 48, 49 not done.
+
+### Checks
+- After each item: runtime `check --lib --tests` exit 0, desktop check exit 0, thread policy 213 (send_sync 38; baseline 216).
+- Lib suite: base 2351 passed / 11 failed; after B13 2363 passed / the same 11 failed (+12 new tests; the session_host timing flake did not show). B6 and B7 suites ran while later edits were in the tree (lib compiled before them); the B8 and B13 runs cover the final code.
+- SDK replay: spine-B7 (binary with B6 + B7 before its review fix) 5/48, all 48 statuses identical to spine-A5d; spine-B13 (final binary, B6–B13 with all review fixes) 5/48, all 48 statuses identical to spine-A5d. No dsh processes left over.
+- Shared tree untouched.
+
+### Not done (round B)
+12 (team host gaps), 9 (subprocess pipe + streaming), 10 (tool-registry-ptc host APIs), 11 (async fs intent waterfalls / structuredPatch), the rest of 13 (36, 48, 49), clientModules host (8).

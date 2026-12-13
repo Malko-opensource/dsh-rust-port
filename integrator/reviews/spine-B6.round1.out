@@ -1,0 +1,4 @@
+**SHOULD-FIX** — The new `closing` check in [hmr/mod.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B6/runtime/src/plugins/hmr/mod.rs:480) closes the queued-readiness case, but it does not guard a reload that has already passed the check. `reconcile_profile` awaits recomposition; unload can begin during that await, leaving the reload able to apply to an unloading root. The test only covers unload before the reload starts. Add a test that pauses an in-progress recomposition, unloads, then releases it, and ensure the continuation cannot remount rows.
+
+The loader ordering change matches the cited app-boot behavior: dropped and changed fibers settle before pending rows mount, and pending rows mount in tree order. I found no BLOCKER in that part.
+EXIT 0

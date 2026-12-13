@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-native-document-watch-next"
+description = "Enables the native_document_watch_next command without any pre-configured scope."
+commands.allow = ["native_document_watch_next"]
+
+[[permission]]
+identifier = "deny-native-document-watch-next"
+description = "Denies the native_document_watch_next command without any pre-configured scope."
+commands.deny = ["native_document_watch_next"]

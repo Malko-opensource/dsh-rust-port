@@ -1,0 +1,10 @@
+use crate::data_values::Declaration as D;
+
+pub static DECLARATIONS: &[(&str, bool, bool, D)] = &[
+    ("default", true, true, D::Object(&[("taskPrompt", D::Text("Use short, outcome-based titles. Break deliverables into checkable child actions. State the result or blocker in note. Use details for evidence, limits, and the effect on the goal. Explain unfamiliar names and what meaningful measurements show. Include counts only when they answer the user's question.")),
+("summaryPrompt", D::Text("Focus on what changed and why it matters to the user's goal. Lead with a concrete result or finding. Add useful evidence, consequences, and remaining gaps when the record supports them."))])),
+];
+
+pub fn default_export(realm: &mut crate::data_values::Modules) -> crate::data_values::Value {
+    realm.load("packages/experimental/timeline/src/defaults.ts").expect("registered data module")["default"].clone()
+}

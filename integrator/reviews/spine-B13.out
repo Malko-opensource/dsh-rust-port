@@ -1,0 +1,4 @@
+**No BLOCKER.** B13’s stopping check matches the pinned original: it walks from the action cards fiber through its ancestors, stops on unloading or disposed, and otherwise uses the drain flag. The change also fixes the stated gap where an unloading parent was missed while the child remained Active.
+
+**NIT:** The test covers a direct parent. A grandparent case would give the full ancestor walk stronger regression coverage.
+EXIT 0
