@@ -190,6 +190,13 @@ impl SessionPersistence {
         crate::debug_assert_host_thread!();
         self.live.release(session)
     }
+
+    /// `ctx.sessions.get(id) !== undefined`: whether a live writer is bound
+    /// under `id` (a Session an Agent holds, until `session/disposed`).
+    pub fn is_live(&self, id: &str) -> bool {
+        crate::debug_assert_host_thread!();
+        self.live.bound(&WireText::from(id)).is_some()
+    }
 }
 
 struct Opaque;

@@ -112,6 +112,16 @@ impl Event for AgentError {
 }
 
 /// `agent/disposed` (emit): the agent left its registry.
+///
+/// It also marks the end of the agent's Session for plugins that key state
+/// by Session id (the original's `session/disposed`): the plugin host binds
+/// a Session only to its Agent, and `Agent::run_teardown` closes the writer,
+/// emits this, then releases the binding (`SessionSignal::Disposed`) with no
+/// other step between them (test
+/// `agent_loop::tests::lifecycle::disposal_closes_then_announces_then_releases`).
+/// Listeners still read the closed Session's final log here. Difference: a
+/// create/resume rollback releases a Session whose Agent was never announced
+/// without this event (the original still emits `session/disposed` there).
 pub struct AgentDisposed;
 impl Event for AgentDisposed {
     const NAME: &'static str = "agent/disposed";

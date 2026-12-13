@@ -1337,3 +1337,168 @@ mod read_image_cases {
         assert_eq!(text_only.text, "Error: cannot read \"red.png\" as an image: model \"stub-text\" does not declare image input; switch to an image-capable model to read images");
     }
 }
+
+// ------------------------------------------------- async intent waterfalls (fs/fs index.ts:65-90)
+
+/// `fs/*-intent` listeners are awaited: a listener may await before and
+/// after `next()` (workspace-changes awaits its turn-start snapshot and
+/// captures the whole file inside the chain), and an asynchronous refusal
+/// fails the mutation before it touches the file.
+#[tokio::test]
+async fn intent_listeners_are_awaited_before_the_mutation() {
+    use super::service::{
+        DeleteIntentEvent, EditIntentEvent, FsActor, FsError, FsErrorCode, FsTarget, FsVersion, FsWriteIntent,
+        IntentFuture, Next, WriteIntentEvent,
+    };
+    use std::sync::Mutex;
+    let h = host(&[
+        ("@deepseek-ai/dsh-fs-local", json!({})),
+        ("@deepseek-ai/dsh-tool-fs", json!({})),
+        ("@deepseek-ai/dsh-tool-str-replace-editor", json!({})),
+    ]);
+    h.write("a.txt", "before\n");
+    h.write("b.txt", "keep\n");
+    h.write("gone.txt", "x\n");
+    let agent = h.agent("s-intents").await;
+    let log: Arc<Mutex<Vec<String>>> = Arc::default();
+    let gate = Arc::new(tokio::sync::Notify::new());
+    let workspace = h.workspace();
+    let (write_log, write_gate) = (log.clone(), gate.clone());
+    h.ctx
+        .on::<WriteIntentEvent>(Arc::new(move |target: FsTarget, _actor: FsActor, next: Next<FsWriteIntent>| {
+            let (log, gate, workspace) = (write_log.clone(), write_gate.clone(), workspace.clone());
+            Box::pin(async move {
+                let intent = next().await?;
+                log.lock().unwrap().push(format!("entered {} {intent:?}", target.display_path.rsplit('/').next().unwrap()));
+                gate.notified().await;
+                let captured = std::fs::read_to_string(workspace.join("a.txt")).unwrap();
+                log.lock().unwrap().push(format!("captured {captured:?}"));
+                Ok(intent)
+            }) as IntentFuture<FsWriteIntent>
+        }))
+        .unwrap();
+    let edit_log = log.clone();
+    h.ctx
+        .on::<EditIntentEvent>(Arc::new(move |target: FsTarget, _actor: FsActor, _next: Next<FsVersion>| {
+            let log = edit_log.clone();
+            Box::pin(async move {
+                tokio::task::yield_now().await;
+                log.lock().unwrap().push("edit refused".into());
+                Err(FsError::new(format!("edit of {} refused", target.display_path.rsplit('/').next().unwrap()), FsErrorCode::NotObserved))
+            }) as IntentFuture<FsVersion>
+        }))
+        .unwrap();
+    let delete_log = log.clone();
+    h.ctx
+        .on::<DeleteIntentEvent>(Arc::new(move |_target: FsTarget, _actor: FsActor, next: Next<FsVersion>| {
+            let log = delete_log.clone();
+            Box::pin(async move {
+                tokio::task::yield_now().await;
+                log.lock().unwrap().push("delete".into());
+                next().await
+            }) as IntentFuture<FsVersion>
+        }))
+        .unwrap();
+    let released = async {
+        // Bounded: a chain that never reaches the listener fails instead of hanging.
+        for _ in 0..10_000 {
+            if log.lock().unwrap().iter().any(|line| line.starts_with("entered a.txt")) {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        let entered = log.lock().unwrap().iter().any(|line| line.starts_with("entered a.txt"));
+        gate.notify_one();
+        assert!(entered, "the write-intent listener never ran");
+        assert_eq!(h.read("a.txt"), "before\n", "the write waits for the listener");
+    };
+    let (written, ()) = tokio::join!(h.call(&agent, "write", json!({"file_path": "a.txt", "content": "after\n"})), released);
+    assert!(!written.is_error, "{}", written.text);
+    assert_eq!(h.read("a.txt"), "after\n");
+    // The chain ends in the caller's own fallback (`() => last`): the editor's
+    // create guards with createIfAbsent.
+    gate.notify_one();
+    let created = h.call(&agent, "str_replace_editor", json!({"command": "create", "path": format!("{}/c.txt", h.cwd()), "file_text": "c"})).await;
+    assert!(!created.is_error, "{}", created.text);
+    let refused = h.call(&agent, "edit", json!({"file_path": "b.txt", "old_string": "keep", "new_string": "lost"})).await;
+    assert!(refused.is_error);
+    // The refusal keeps its code (FS_NOT_OBSERVED gets the tool's remediation text).
+    assert_eq!(refused.text, "Error: cannot modify \"{{cwd}}/b.txt\": file has not been read \u{2014} read the file, then retry");
+    assert_eq!(h.read("b.txt"), "keep\n");
+    let patch = "*** Begin Patch\n*** Delete File: gone.txt\n*** End Patch";
+    let deleted = h.call(&agent, "apply_patch", json!({"input": patch})).await;
+    assert!(!deleted.is_error, "{}", deleted.text);
+    assert!(!h.workspace().join("gone.txt").exists());
+    let log = log.lock().unwrap().clone();
+    assert_eq!(
+        log[..5],
+        ["entered a.txt None", "captured \"before\\n\"", "entered c.txt Some(CreateIfAbsent)", "captured \"after\\n\"", "edit refused"]
+    );
+    // Planning and the deletion each ask (planPatch preflight, then the operation).
+    assert!(log.len() > 5 && log[5..].iter().all(|line| line == "delete"), "{log:?}");
+}
+
+// ------------------------------------------------- structuredPatch hunks (workspace-changes compare.spec.ts)
+
+/// `compareText` of workspace-changes over [`super::diff::structured_patch`].
+fn compare_text(before: Option<&str>, after: Option<&str>, timeout_ms: u64) -> (Vec<super::diff::Hunk>, bool) {
+    let terminated = |text: &str| if text.is_empty() || text.ends_with('\n') { text.to_owned() } else { format!("{text}\n") };
+    let lines = |text: &str| -> Vec<String> {
+        if text.is_empty() { Vec::new() } else { text[..text.len() - 1].split('\n').map(str::to_owned).collect() }
+    };
+    let (old, new) = (terminated(before.unwrap_or("")), terminated(after.unwrap_or("")));
+    match super::diff::structured_patch(&old, &new, 3, Some(std::time::Duration::from_millis(timeout_ms))) {
+        Some(hunks) => (hunks, false),
+        None => {
+            let (old_lines, new_lines) = (lines(&old), lines(&new));
+            let body = old_lines.iter().map(|line| format!("-{line}")).chain(new_lines.iter().map(|line| format!("+{line}"))).collect();
+            let hunk = super::diff::Hunk { old_start: 1, old_lines: old_lines.len(), new_start: 1, new_lines: new_lines.len(), lines: body };
+            (vec![hunk], true)
+        }
+    }
+}
+
+#[test]
+fn structured_patch_reports_hunk_headers_and_degrades_on_timeout() {
+    let headers = |hunks: &[super::diff::Hunk]| -> Vec<[usize; 4]> {
+        hunks.iter().map(|hunk| [hunk.old_start, hunk.old_lines, hunk.new_start, hunk.new_lines]).collect()
+    };
+    let count = |hunks: &[super::diff::Hunk], sign: char| hunks.iter().flat_map(|hunk| &hunk.lines).filter(|line| line.starts_with(sign)).count();
+    let before = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"].join("\n");
+    let after = ["a", "b", "c", "D", "e", "f", "g", "h", "i", "j", "k"].join("\n");
+    let (hunks, coarse) = compare_text(Some(&before), Some(&after), 100);
+    assert!(!coarse);
+    assert_eq!((count(&hunks, '+'), count(&hunks, '-')), (2, 1));
+    assert_eq!(
+        hunks,
+        vec![super::diff::Hunk {
+            old_start: 1,
+            old_lines: 10,
+            new_start: 1,
+            new_lines: 11,
+            lines: [" a", " b", " c", "-d", "+D", " e", " f", " g", " h", " i", " j", "+k"].map(str::to_owned).to_vec(),
+        }]
+    );
+    let z = "z\n".repeat(10);
+    let (far, _) = compare_text(Some(&format!("{before}\n{z}end")), Some(&format!("{after}\n{z}END")), 100);
+    assert_eq!(headers(&far), [[1, 13, 1, 14], [18, 4, 19, 4]]);
+    let (created, _) = compare_text(None, Some("x\ny\n"), 100);
+    assert_eq!(headers(&created), [[1, 0, 1, 2]]);
+    let (removed, _) = compare_text(Some("x\n"), None, 100);
+    assert_eq!((count(&removed, '+'), count(&removed, '-')), (0, 1));
+    let (appended, _) = compare_text(Some("last"), Some("last\nadded"), 100);
+    assert_eq!((count(&appended, '+'), count(&appended, '-')), (1, 0));
+    assert_eq!(compare_text(Some("same\n"), Some("same\n"), 100), (Vec::new(), false));
+    assert_eq!(compare_text(None, None, 100), (Vec::new(), false));
+    // Without a timeout the line lists are those `computeHunkDiffs` reads.
+    assert_eq!(super::diff::structured_patch_lines("a\nb\n", "a\nc", 3), vec![vec![" a", "-b", "+c", "\\ No newline at end of file"]]);
+    // The timeout degrades to whole-file replacement.
+    let old: Vec<String> = (0..4000).map(|i| format!("old {i}")).collect();
+    let new: Vec<String> = (0..4000).map(|i| format!("new {i}")).collect();
+    let (coarse_hunks, coarse) = compare_text(Some(&old.join("\n")), Some(&new.join("\n")), 1);
+    assert!(coarse);
+    assert_eq!(headers(&coarse_hunks), [[1, 4000, 1, 4000]]);
+    assert_eq!((coarse_hunks[0].lines[0].as_str(), coarse_hunks[0].lines.last().unwrap().as_str()), ("-old 0", "+new 3999"));
+    // (The spec's 8000-line creation also degrades at 1 ms in Node; its search is
+    // linear, so a native build may finish in time: not asserted here.)
+}

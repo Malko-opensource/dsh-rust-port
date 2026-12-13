@@ -18,6 +18,9 @@ const sessionHostEndpoints = new Set([
   'session/list', 'session/page', 'session/events', 'session/projections', 'session/rename', 'session/attachment', 'session/search',
 ]);
 
+// Remote methods only a plugin of the native root serves (plugin_host::gateway).
+const pluginRemoteEndpoints = new Set(['agentTeams/setEnabled']);
+
 const scheduleEndpoints = new Set([
   'schedule/catalog', 'schedule/list', 'schedule/view', 'schedule/create', 'schedule/edit', 'schedule/deleteInactive',
   'schedule/run',
@@ -37,14 +40,17 @@ export function packagedHostRpc(callNative = invoke, lookup = leaseForSession, u
       const sessionCommand = sessionCommands.get(endpoint);
       const fileUpload = endpoint === 'fileUploads/upload';
       const sessionHost = sessionHostEndpoints.has(endpoint);
-      if (channel !== '/api' || (!sessionCommand && !sessionHost && !fileUpload && endpoint !== 'schedule/history' && !scheduleEndpoints.has(endpoint))) {
+      const pluginRemote = pluginRemoteEndpoints.has(endpoint);
+      if (channel !== '/api' || (!sessionCommand && !sessionHost && !pluginRemote && !fileUpload && endpoint !== 'schedule/history' && !scheduleEndpoints.has(endpoint))) {
         return unary.call(channel, endpoint, payload, signal);
       }
       signal?.throwIfAborted();
       try {
         const request = JSON.stringify(args ?? null);
         let packet;
-        if (fileUpload) {
+        if (pluginRemote) {
+          packet = await callNative('plugin_remote_request', {endpoint, request: JSON.stringify(payload?.args ?? null)});
+        } else if (fileUpload) {
           packet = await callNative('session_file_upload', {
             sessionId: JSON.stringify(payload?.args?.agentId ?? null),
             request,
