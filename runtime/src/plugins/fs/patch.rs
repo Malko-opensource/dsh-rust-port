@@ -7,11 +7,12 @@ use crate::wire_records::port_types_8472331fd03d::N_18_T_HunkApplyFailure_f_stag
 use super::sandbox::{remediate_fs_error, FsSandboxController};
 use super::schema::ToolFailure;
 use super::service::*;
-use super::tool_fs::{actor, session_cwd, Env};
+use super::tool_fs::{actor, ensure_cwd, Env, OffFs};
 use crate::fs_patch::{self, PatchHunk, PatchOperation};
 use crate::plugin_host::registries::tools::ToolInvocation;
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// `PatchOperationRecord`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,9 +70,10 @@ pub enum Report {
 
 enum Effect {
     Add(String),
-    Update(Vec<PatchHunk>),
+    // Shared, so a provider job can own them (`PatchHunk` is not `Clone`).
+    Update(Arc<Vec<PatchHunk>>),
     Delete,
-    Move(FsTarget, Vec<PatchHunk>),
+    Move(FsTarget, Arc<Vec<PatchHunk>>),
 }
 
 struct Planned {
@@ -97,7 +99,7 @@ fn patch_failure(sandbox: &FsSandboxController, policy: Option<&SandboxExecution
 
 struct Run<'a> {
     env: &'a Env,
-    fs: &'a FsService,
+    fs: &'a OffFs,
     sandbox: &'a FsSandboxController,
     call: &'a ToolInvocation,
     policy: Option<&'a SandboxExecutionPolicy>,
@@ -120,18 +122,22 @@ impl Run<'_> {
         write_intent(&self.env.ctx, target, &actor(self.call), &|| Ok(None))
     }
 
+    /// `resolve(path)` in `planPatch`: the session directory is awaited on
+    /// the host before each provider call, as the original awaits
+    /// `sessionResolveOptions` per path.
+    async fn resolve(&self, targets: &mut HashMap<String, FsTarget>, path: &str) -> Result<FsTarget, FsError> {
+        let cwd = ensure_cwd(&self.env.ctx, self.call).await?;
+        let target = self.fs.resolve(path, Some(&cwd), self.signal()).await?;
+        if let Some(prior) = targets.get(&target.target_key) {
+            return Ok(prior.clone());
+        }
+        targets.insert(target.target_key.clone(), target.clone());
+        Ok(target)
+    }
+
     /// `planPatch`.
-    fn plan(&self, parsed: Vec<PatchOperation>) -> Result<(Vec<Planned>, Vec<Refusal>), ToolFailure> {
+    async fn plan(&self, parsed: Vec<PatchOperation>) -> Result<(Vec<Planned>, Vec<Refusal>), ToolFailure> {
         let mut targets: HashMap<String, FsTarget> = HashMap::new();
-        let mut resolve = |path: &str| -> Result<FsTarget, FsError> {
-            let cwd = session_cwd(&self.env.ctx, self.call)?;
-            let target = self.fs.resolve(path, Some(&cwd), self.signal())?;
-            if let Some(prior) = targets.get(&target.target_key) {
-                return Ok(prior.clone());
-            }
-            targets.insert(target.target_key.clone(), target.clone());
-            Ok(target)
-        };
         let mut operations = Vec::new();
         let mut refusals = Vec::new();
         for (index, operation) in parsed.into_iter().enumerate() {
@@ -148,7 +154,7 @@ impl Run<'_> {
                         text(&update.f_path),
                         update.f_lineNumber.get(),
                         move_to,
-                        Some(Ok(update.f_hunks)),
+                        Some(Ok(Arc::new(update.f_hunks))),
                     )
                 }
             };
@@ -160,8 +166,8 @@ impl Run<'_> {
                 patch_line: line as u64,
             };
             let mut failure_path = path.clone();
-            let result = (|| -> Result<Planned, FsError> {
-                let target = resolve(&path)?;
+            let result: Result<Planned, FsError> = async {
+                let target = self.resolve(&mut targets, &path).await?;
                 record.path = target.display_path.clone();
                 let effect = match (kind, effect_src) {
                     ("add", Some(Err(content))) => Effect::Add(content),
@@ -170,19 +176,20 @@ impl Run<'_> {
                     (_, Some(Ok(hunks))) => {
                         let to = move_to.clone().unwrap_or_default();
                         failure_path = to.clone();
-                        let destination = resolve(&to)?;
+                        let destination = self.resolve(&mut targets, &to).await?;
                         record.destination = Some(destination.display_path.clone());
                         Effect::Move(destination, hunks)
                     }
                     _ => unreachable!("closed parsed-operation union"),
                 };
-                Ok(Planned {
+                Ok::<Planned, FsError>(Planned {
                     record: record.clone(),
                     target,
                     raw_path: path.clone(),
                     effect,
                 })
-            })();
+            }
+            .await;
             match result {
                 Ok(planned) => operations.push(planned),
                 // `if (!(error instanceof FsError)) throw error`
@@ -213,11 +220,11 @@ struct Preflight<'a, 'b> {
 }
 
 impl Preflight<'_, '_> {
-    fn state(&mut self, target: &FsTarget) -> Result<Simulated, FsError> {
+    async fn state(&mut self, target: &FsTarget) -> Result<Simulated, FsError> {
         if let Some(known) = self.states.get(&target.target_key) {
             return Ok(known.clone());
         }
-        let info = self.run.fs.stat(target, self.run.signal())?;
+        let info = self.run.fs.stat(target, self.run.signal()).await?;
         let state = Simulated {
             exists: info.is_some(),
             info,
@@ -286,12 +293,12 @@ impl Preflight<'_, '_> {
         }
     }
 
-    fn content(&mut self, target: &FsTarget) -> Result<String, FsError> {
+    async fn content(&mut self, target: &FsTarget) -> Result<String, FsError> {
         let state = self.states.get(&target.target_key).cloned();
         if let Some(content) = state.as_ref().and_then(|s| s.content.clone()) {
             return Ok(content);
         }
-        let text = self.run.fs.read_text(target, self.run.signal())?;
+        let text = self.run.fs.read_text(target, self.run.signal()).await?;
         if text.contains('\0') {
             return Err(FsError::new(
                 format!("cannot patch \"{}\": binary file", target.display_path),
@@ -317,16 +324,16 @@ impl Preflight<'_, '_> {
         );
     }
 
-    fn check(&mut self, operation: &Planned) -> Result<Option<Failure>, ToolFailure> {
+    async fn check(&mut self, operation: &Planned) -> Result<Option<Failure>, ToolFailure> {
         self.failure_path = operation.target.display_path.clone();
-        match self.simulate(operation) {
+        match self.simulate(operation).await {
             Ok(failure) => Ok(failure),
             Err(error) if error.foreign.is_some() => Err(error.into()),
             Err(error) => Ok(Some(patch_failure(self.run.sandbox, self.run.policy, error, &self.failure_path.clone()))),
         }
     }
 
-    fn simulate(&mut self, operation: &Planned) -> Result<Option<Failure>, FsError> {
+    async fn simulate(&mut self, operation: &Planned) -> Result<Option<Failure>, FsError> {
         let target = &operation.target;
         if let Effect::Move(destination, _) = &operation.effect {
             if destination.target_key == target.target_key {
@@ -337,8 +344,8 @@ impl Preflight<'_, '_> {
             }
         }
         if matches!(operation.effect, Effect::Delete | Effect::Move(..)) {
-            let cwd = session_cwd(&self.run.env.ctx, self.run.call)?;
-            let info = self.run.fs.lstat(&operation.raw_path, Some(&cwd), None)?;
+            let cwd = ensure_cwd(&self.run.env.ctx, self.run.call).await?;
+            let info = self.run.fs.lstat(&operation.raw_path, Some(&cwd), None).await?;
             if info.is_some_and(|info| info.path_type == PathType::Symlink) {
                 return Ok(Some(Failure {
                     code: "PATCH_SYMLINK_SOURCE".into(),
@@ -350,7 +357,7 @@ impl Preflight<'_, '_> {
                 }));
             }
         }
-        let state = self.state(target)?;
+        let state = self.state(target).await?;
         match &operation.effect {
             Effect::Add(content) => {
                 self.destination(&state, target)?;
@@ -367,11 +374,11 @@ impl Preflight<'_, '_> {
                 self.source(&state, target, if moving { "move" } else { "edit" })?;
                 if let Effect::Move(destination, _) = &operation.effect {
                     self.failure_path = destination.display_path.clone();
-                    let destination_state = self.state(destination)?;
+                    let destination_state = self.state(destination).await?;
                     self.destination(&destination_state, destination)?;
                     self.failure_path = target.display_path.clone();
                 }
-                let before = self.content(target)?;
+                let before = self.content(target).await?;
                 let units: Vec<u16> = before.encode_utf16().collect();
                 match fs_patch::apply_hunks(&units, hunks) {
                     fs_patch::ApplyHunksResult::V1(failed) => {
@@ -414,9 +421,9 @@ impl Preflight<'_, '_> {
 }
 
 /// `unchanged(ctx, before)`.
-fn unchanged(fs: &FsService, before: &[(FsTarget, Option<FsInfo>)]) -> bool {
+async fn unchanged(fs: &OffFs, before: &[(FsTarget, Option<FsInfo>)]) -> bool {
     for (target, info) in before {
-        match fs.stat(target, None) {
+        match fs.stat(target, None).await {
             Ok(after) => {
                 if after.map(|a| a.version) != info.as_ref().map(|i| i.version.clone()) {
                     return false;
@@ -430,7 +437,7 @@ fn unchanged(fs: &FsService, before: &[(FsTarget, Option<FsInfo>)]) -> bool {
 
 impl Run<'_> {
     /// `commitPatch`.
-    fn commit(&self, operations: Vec<Planned>) -> Result<Report, ToolFailure> {
+    async fn commit(&self, operations: Vec<Planned>) -> Result<Report, ToolFailure> {
         let mut outcomes: Vec<Outcome> = operations.iter().map(|op| Outcome::Skipped(op.record.clone())).collect();
         let mut cancelled = false;
         let exec = actor(self.call);
@@ -444,19 +451,19 @@ impl Run<'_> {
             let mut failure_path = operation.target.display_path.clone();
             let target = &operation.target;
             let record = operation.record.clone();
-            let attempt = (|| -> Result<Outcome, FsError> {
+            let attempt: Result<Outcome, FsError> = async {
                 let mutation_targets: Vec<&FsTarget> = match &operation.effect {
                     Effect::Move(destination, _) => vec![destination, target],
                     _ => vec![target],
                 };
                 for t in mutation_targets {
-                    before.push((t.clone(), self.fs.stat(t, self.signal())?));
+                    before.push((t.clone(), self.fs.stat(t, self.signal()).await?));
                 }
-                Ok(match &operation.effect {
+                Ok::<Outcome, FsError>(match &operation.effect {
                     Effect::Add(content) => {
                         let intent = self.destination_intent(target)?;
                         started = true;
-                        let result = self.fs.write_text(target, content, intent.as_ref(), self.signal(), self.policy)?;
+                        let result = self.fs.write_text(target, content, intent.as_ref(), self.signal(), self.policy).await?;
                         observed(&self.env.ctx, target, &FsObservation::Present(result.version), &exec)?;
                         Outcome::Completed(
                             record.clone(),
@@ -470,7 +477,12 @@ impl Run<'_> {
                     Effect::Update(hunks) => {
                         let intent = self.source_intent(target, false)?;
                         started = true;
-                        let result = self.fs.patch_text(target, hunks, intent.as_ref(), self.signal(), self.policy)?;
+                        let (job_target, hunks, intent, signal, policy) =
+                            (target.clone(), hunks.clone(), intent, self.signal().cloned(), self.policy.cloned());
+                        let result = self
+                            .fs
+                            .run(move |fs| fs.patch_text(&job_target, &hunks, intent.as_ref(), signal.as_ref(), policy.as_ref()))
+                            .await?;
                         observed(&self.env.ctx, target, &FsObservation::Present(result.version), &exec)?;
                         Outcome::Completed(
                             record.clone(),
@@ -484,7 +496,11 @@ impl Run<'_> {
                     Effect::Delete => {
                         let intent = self.source_intent(target, true)?;
                         started = true;
-                        let result = self.fs.delete_file(target, intent.as_ref(), self.signal(), self.policy)?;
+                        let (job_target, signal, policy) = (target.clone(), self.signal().cloned(), self.policy.cloned());
+                        let result = self
+                            .fs
+                            .run(move |fs| fs.delete_file(&job_target, intent.as_ref(), signal.as_ref(), policy.as_ref()))
+                            .await?;
                         observed(&self.env.ctx, target, &FsObservation::Absent, &exec)?;
                         Outcome::Completed(
                             record.clone(),
@@ -500,17 +516,24 @@ impl Run<'_> {
                         failure_path = destination.display_path.clone();
                         let expected_destination = self.destination_intent(destination)?;
                         started = true;
-                        let result = self.fs.move_file(
-                            target,
-                            destination,
-                            &FsMoveOptions {
-                                hunks: Some(hunks),
-                                expected_source,
-                                expected_destination,
-                            },
-                            self.signal(),
-                            self.policy,
-                        )?;
+                        let (source, job_destination, hunks, signal, policy) =
+                            (target.clone(), destination.clone(), hunks.clone(), self.signal().cloned(), self.policy.cloned());
+                        let result = self
+                            .fs
+                            .run(move |fs| {
+                                fs.move_file(
+                                    &source,
+                                    &job_destination,
+                                    &FsMoveOptions {
+                                        hunks: Some(&hunks),
+                                        expected_source,
+                                        expected_destination,
+                                    },
+                                    signal.as_ref(),
+                                    policy.as_ref(),
+                                )
+                            })
+                            .await?;
                         let mut changes = vec![Change {
                             path: self.fs.process_path(destination),
                             before: result.destination.before.clone(),
@@ -543,7 +566,8 @@ impl Run<'_> {
                         }
                     }
                 })
-            })();
+            }
+            .await;
             let outcome = match attempt {
                 Ok(outcome) => outcome,
                 Err(error) if error.foreign.is_some() => return Err(error.into()),
@@ -551,7 +575,7 @@ impl Run<'_> {
                     let code = error.code;
                     let failure = patch_failure(self.sandbox, self.policy, error, &failure_path);
                     let uncertain = started
-                        && (code == FsErrorCode::Aborted || (code == FsErrorCode::IoError && !unchanged(self.fs, &before)));
+                        && (code == FsErrorCode::Aborted || (code == FsErrorCode::IoError && !unchanged(self.fs, &before).await));
                     if uncertain {
                         Outcome::Unknown(
                             record.clone(),
@@ -591,9 +615,9 @@ impl Run<'_> {
 }
 
 /// `executePatch(ctx, sandbox, exec, { patch, sandboxPolicy })`.
-pub(super) fn execute_patch(
+pub(super) async fn execute_patch(
     env: &Env,
-    fs: &FsService,
+    fs: &OffFs,
     sandbox: &FsSandboxController,
     call: &ToolInvocation,
     patch: &str,
@@ -617,14 +641,14 @@ pub(super) fn execute_patch(
         call,
         policy,
     };
-    let (operations, mut refusals) = run.plan(parsed)?;
+    let (operations, mut refusals) = run.plan(parsed).await?;
     let mut preflight = Preflight {
         run: &run,
         failure_path: String::new(),
         states: HashMap::new(),
     };
     for operation in &operations {
-        if let Some(failure) = preflight.check(operation)? {
+        if let Some(failure) = preflight.check(operation).await? {
             refusals.push(Refusal {
                 operation: operation.record.clone(),
                 failure,
@@ -635,7 +659,7 @@ pub(super) fn execute_patch(
         refusals.sort_by_key(|refusal| refusal.operation.index);
         return Ok(Report::Preflight(refusals));
     }
-    run.commit(operations)
+    run.commit(operations).await
 }
 
 /// `rejection(code, message)`.

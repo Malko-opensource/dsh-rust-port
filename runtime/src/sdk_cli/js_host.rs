@@ -389,9 +389,14 @@ impl Plugin for JsPlugin {
                         },
                     ))?;
                 }
-                other => ctx.warn(format!(
-                    "listener for \"{other}\" is not bridged to JavaScript plugins yet"
-                )),
+                // Refuse the plugin instead of applying it without the listener:
+                // a dropped listener changes behaviour silently (a known
+                // difference must fail loudly).
+                other => {
+                    return Err(format!(
+                        "listener for \"{other}\" is not bridged to JavaScript plugins yet"
+                    ))
+                }
             }
         }
         Ok(())

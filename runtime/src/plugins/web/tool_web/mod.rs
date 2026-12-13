@@ -26,7 +26,7 @@ use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
 use crate::plugin_host::registries::tools::{ToolErrorInfo, ToolOutcome, Tools};
 use crate::plugin_host::Context;
-use crate::plugins::web::tool_args::schema;
+use crate::plugins::fs::schema;
 use crate::plugins::web::runtime::{WebError, WebRuntime};
 use readiness::Readiness;
 use serde_json::Value;

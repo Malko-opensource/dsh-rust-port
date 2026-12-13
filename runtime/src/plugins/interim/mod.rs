@@ -9,16 +9,12 @@
 //!   `dsh-session-title` (deterministic fallback only),
 //!   `dsh-session-log-deepseek` (`delivery-accepted` records only, no upload).
 //! - `feedback`: `dsh-command-feedback`, `dsh-message-feedback`.
-//! - `tool_bash`: foreground `bash` through `bash -c` with job records, and
-//!   `dsh-jobs-local` as the `jobs` presence those records depend on. It
-//!   bypasses the shell provider, sandbox and approvals (rework step 3).
 //! - `tool_skill`: `dsh-tool-skill` (catalog message and `skill` tool) and
 //!   `dsh-skill-filesystem` (SKILL.md front matter discovery).
 mod feedback;
 mod permissions;
 mod session;
 pub(crate) use session::WorkingDirectory;
-mod tool_bash;
 mod tool_skill;
 
 use crate::plugin_host::fiber::Plugin;
@@ -32,7 +28,6 @@ pub(super) fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
         .or_else(|| session::plugin(name))
         .or_else(|| feedback::plugin(name))
         .or_else(|| tool_skill::plugin(name))
-        .or_else(|| tool_bash::plugin(name))
 }
 
 /// The interim handler of a captured tool, when one exists.
@@ -42,8 +37,7 @@ pub(super) fn tool_handler(
     ctx: &Context,
     config: &Value,
 ) -> Option<Arc<dyn ToolHandler>> {
-    match (package, tool) {
-        ("@deepseek-ai/dsh-tool-bash", "bash") => Some(tool_bash::handler(ctx, config)),
-        _ => None,
-    }
+    // No captured tool has an interim handler left (dsh-tool-bash moved to plugins::shell).
+    let _ = (package, tool, ctx, config);
+    None
 }
