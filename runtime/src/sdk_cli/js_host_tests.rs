@@ -1,0 +1,498 @@
+//! The JavaScript plugin bridge against a real Node child: `agent/created`
+//! with `agent.ctx.plugin`, `commands.find` / `commands.register` (the
+//! snapshots/sdk/command-identity fixture), `llm/stream` (the
+//! snapshots/sdk/manual-compact capture fixture), and the loud refusal of
+//! an unbridged listener.
+use super::*;
+use crate::plugin_host::loader::Catalog;
+use crate::plugin_host::registries::llm::{Adapter, Chunks, Llm, ModelInfo};
+use crate::plugin_host::{Root, RootFacts};
+use crate::plugins::agent_loop::Agents;
+use std::collections::VecDeque;
+use std::sync::atomic::AtomicUsize;
+
+// The worker check area next to this repository, else the system temp dir.
+const CHECKS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../dsh-rust-port-checks/core-jsbridge"
+);
+
+fn temp_dir() -> tempfile::TempDir {
+    let base = std::fs::canonicalize(CHECKS)
+        .ok()
+        .filter(|dir| dir.is_dir())
+        .unwrap_or_else(std::env::temp_dir);
+    tempfile::Builder::new()
+        .prefix("js-host-test-")
+        .tempdir_in(base)
+        .unwrap()
+}
+
+struct Mock;
+impl Adapter for Mock {
+    fn model_info(&self, _provider: &str, _model: &str) -> Result<ModelInfo, String> {
+        Ok(ModelInfo::default())
+    }
+    fn stream(&self, _options: GenerateOptions) -> BoxStream {
+        Box::new(Chunks(VecDeque::from([
+            json!({"type": "text-delta", "index": 0, "text": "one"}),
+            json!({"type": "finish", "reason": {"kind": "stop"}}),
+        ])))
+    }
+}
+
+struct Harness {
+    ctx: Context,
+    dir: tempfile::TempDir,
+    host: Arc<JsHost>,
+}
+
+fn harness() -> Harness {
+    let dir = temp_dir();
+    let ctx = Root::new(RootFacts {
+        home: dir.path().to_path_buf(),
+        cwd: dir.path().to_string_lossy().into_owned(),
+        env: HashMap::new(),
+        platform: "darwin",
+        resolve_package: Box::new(|_| None),
+    });
+    let root = dir.path().join("sessions").to_string_lossy().into_owned();
+    let mount = |name: &str, config: Value| {
+        let plugin = crate::plugins::NativeCatalog.resolve(&ctx, name).unwrap();
+        let fiber = ctx.plugin(plugin, config, Default::default()).unwrap();
+        assert_eq!(fiber.state(), FiberState::Active, "{name}: {:?}", fiber.error());
+    };
+    mount(
+        "@deepseek-ai/dsh-session-persistence-jsonl",
+        json!({"root": root, "compression": "none"}),
+    );
+    for name in [
+        "@deepseek-ai/dsh-llm",
+        "@deepseek-ai/dsh-agent",
+        "@deepseek-ai/dsh-agent-loop",
+        "@deepseek-ai/dsh-tools",
+        "@deepseek-ai/dsh-commands",
+    ] {
+        mount(name, json!({}));
+    }
+    let llm = ctx.get::<Llm>("llm").unwrap();
+    llm.register_adapter(&ctx, vec!["mock".into()], Arc::new(Mock))
+        .unwrap();
+    let host = JsHost::start().unwrap();
+    Harness { ctx, dir, host }
+}
+
+impl Harness {
+    /// Write `source` as a module and mount it like a patch row.
+    fn mount_js(&self, file: &str, source: &str, config: Value) -> Arc<crate::plugin_host::Fiber> {
+        let path = self.dir.path().join(file);
+        std::fs::write(&path, source).unwrap();
+        let plugin = self.host.import(&path.to_string_lossy()).unwrap();
+        self.ctx.plugin(plugin, config, Default::default()).unwrap()
+    }
+    fn commands(&self) -> Arc<Commands> {
+        self.ctx.get::<Commands>("commands").unwrap()
+    }
+    async fn create(&self, id: &str) -> Result<AgentRef, String> {
+        let cwd = self.dir.path().to_string_lossy().into_owned();
+        let agents = self.ctx.get::<Agents>("agents").unwrap();
+        let agent: AgentRef = agents.create(id, &cwd, "mock", "mock").await?;
+        Ok(agent)
+    }
+}
+
+/// snapshots/sdk/command-identity/runtime.mjs, verbatim.
+const COMMAND_IDENTITY: &str = r#"
+export const name = 'snapshot-command-identity'
+export const inject = ['commands']
+
+export function apply(ctx) {
+  ctx.on('agent/created', async ({ agent }) => {
+    const permission = ctx.commands.find(agent, 'permission')
+    if (permission === undefined) throw new Error('Snapshot requires the native permission definition')
+    await agent.ctx.plugin({
+      name: 'snapshot-scoped-command-identity',
+      inject: ['commands'],
+      apply(inner) {
+        inner.effect(() => inner.commands.register({ ...permission, name: 'access' }))
+        inner.effect(() => inner.commands.register({
+          name: 'permission',
+          definitionId: 'snapshot/unrelated-permission',
+          description: 'Unrelated same-name command',
+          handler: () => { throw new Error('SDK must not execute the unrelated command') },
+        }))
+      },
+    })
+    if (ctx.commands.find(agent, 'permission')?.definitionId !== 'snapshot/unrelated-permission') {
+      throw new Error('Snapshot command shadow did not become active')
+    }
+  })
+}
+"#;
+
+fn native_permission(h: &Harness) -> Arc<AtomicUsize> {
+    let runs = Arc::new(AtomicUsize::new(0));
+    let seen = runs.clone();
+    let handler: Arc<CommandHandler> = Arc::new(move |invocation: CommandInvocation| {
+        seen.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok(CommandResult::Success {
+                text: Some(format!("native{}", invocation.raw_input)),
+                source_event_seq: None,
+            })
+        }) as BoxFuture<'static, Result<CommandResult, String>>
+    });
+    h.commands()
+        .register(
+            &h.ctx,
+            CommandDefinition {
+                definition_id: Some("@deepseek-ai/dsh-permission-presets".into()),
+                name: "permission".into(),
+                description: "Switch permissions".into(),
+                accepts_attachments: false,
+                record_input: true,
+                handler,
+            },
+        )
+        .unwrap();
+    runs
+}
+
+#[tokio::test]
+async fn agent_created_renames_and_shadows_a_command_for_that_agent() {
+    let h = harness();
+    let runs = native_permission(&h);
+    let fiber = h.mount_js("command-identity.mjs", COMMAND_IDENTITY, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let agent = h.create("s1").await.unwrap();
+    let commands = h.commands();
+    // The agent sees the shadow under the old name and the native
+    // definition under the new one; other agents keep the global one.
+    let shadow = commands.find_for("permission", Some("s1")).unwrap();
+    assert_eq!(shadow.definition_id.as_deref(), Some("snapshot/unrelated-permission"));
+    let access = commands.find_for("access", Some("s1")).unwrap();
+    assert_eq!(access.definition_id.as_deref(), Some("@deepseek-ai/dsh-permission-presets"));
+    assert_eq!(access.description, "Switch permissions");
+    assert!(commands.find_for("access", Some("s2")).is_none());
+    let global = commands.find_for("permission", Some("s2")).unwrap();
+    assert_eq!(global.definition_id.as_deref(), Some("@deepseek-ai/dsh-permission-presets"));
+    let names: Vec<Value> = commands.list_for(&agent).iter().map(|d| d["name"].clone()).collect();
+    assert_eq!(names, [json!("access"), json!("permission")]);
+    // `/access` runs the native handler.
+    let ran = commands
+        .execute(&agent, "/access read-only", Vec::new(), crate::plugin_host::registries::never())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        ran.result,
+        CommandResult::Success {
+            text: Some("native read-only".into()),
+            source_event_seq: None
+        }
+    );
+    assert_eq!(runs.load(Ordering::SeqCst), 1);
+    // `/permission` reaches the JavaScript handler, which throws.
+    let error = commands
+        .execute(&agent, "/permission read-only", Vec::new(), crate::plugin_host::registries::never())
+        .await
+        .unwrap_err();
+    assert!(error.contains("SDK must not execute the unrelated command"), "{error}");
+    assert_eq!(runs.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn agent_created_listener_failure_fails_the_creation() {
+    let h = harness();
+    // No native `permission`: the fixture's own guard throws.
+    let fiber = h.mount_js("command-identity.mjs", COMMAND_IDENTITY, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let error = h.create("s1").await.err().unwrap();
+    assert!(error.contains("Snapshot requires the native permission definition"), "{error}");
+}
+
+#[tokio::test]
+async fn js_command_handler_results_are_normalized() {
+    let h = harness();
+    let source = r#"
+export const inject = ['commands']
+export function apply(ctx) {
+  ctx.on('agent/created', async ({ agent }) => {
+    await agent.ctx.plugin({
+      name: 'scoped',
+      inject: ['commands'],
+      apply(inner) {
+        inner.commands.register({ name: 'echo', description: 'Echo', handler: ({ rawInput, agent: a }) => ({ kind: 'success', text: `${a.id}:${rawInput}` }) })
+        inner.commands.register({ name: 'bad', description: 'Bad', handler: () => ({ kind: 'nope' }) })
+      },
+    })
+  })
+}
+"#;
+    let fiber = h.mount_js("echo.mjs", source, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let agent = h.create("s1").await.unwrap();
+    let commands = h.commands();
+    let ran = commands
+        .execute(&agent, "/echo hi", Vec::new(), crate::plugin_host::registries::never())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        ran.result,
+        CommandResult::Success {
+            text: Some("s1: hi".into()),
+            source_event_seq: None
+        }
+    );
+    let error = commands
+        .execute(&agent, "/bad", Vec::new(), crate::plugin_host::registries::never())
+        .await
+        .unwrap_err();
+    assert_eq!(error, "command \"bad\" returned unknown result kind \"nope\"");
+    assert!(commands.find_for("echo", None).is_none());
+}
+
+#[tokio::test]
+async fn register_outside_apply_and_unbridged_agent_ctx_fail_loudly() {
+    let h = harness();
+    let source = r#"
+export const inject = ['commands']
+export function apply(ctx) {
+  ctx.on('agent/created', async ({ agent }) => {
+    try {
+      ctx.commands.register({ name: 'late', description: 'Late', handler: () => ({ kind: 'success' }) })
+    } catch (error) {
+      try { agent.ctx.tools } catch (inner) { throw new Error(`${error.message} | ${inner.message}`) }
+    }
+  })
+}
+"#;
+    let fiber = h.mount_js("late.mjs", source, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let error = h.create("s1").await.err().unwrap();
+    assert!(
+        error.contains("commands.register() is bridged to JavaScript plugins only while they apply")
+            && error.contains("agent.ctx.tools is not bridged to JavaScript plugins yet"),
+        "{error}"
+    );
+}
+
+/// snapshots/sdk/manual-compact/capture-requests.mjs, verbatim.
+const CAPTURE: &str = r#"
+import { appendFileSync } from 'node:fs'
+
+export function apply(ctx, config) {
+  ctx.on('llm/stream', async function* (options, next) {
+    appendFileSync(config.path, JSON.stringify({
+      provider: options.provider,
+      model: options.model,
+      purpose: options.purpose,
+      maxTokens: options.maxTokens,
+      reasoningEffort: options.reasoningEffort,
+      messages: options.messages,
+      tools: options.tools,
+    }) + '\n')
+    yield* next()
+  })
+}
+"#;
+
+async fn drain(mut stream: BoxStream) -> Vec<Value> {
+    let mut chunks = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        chunks.push(chunk);
+    }
+    chunks
+}
+
+fn options(session: &str) -> GenerateOptions {
+    GenerateOptions {
+        provider: "mock".into(),
+        model: "m1".into(),
+        body: json!({"provider": "mock", "model": "m1", "messages": [{"role": "user", "content": "hi"}], "tools": [], "sessionId": session}),
+        session_id: session.into(),
+        signal: crate::plugin_host::registries::never(),
+    }
+}
+
+#[tokio::test]
+async fn llm_stream_listener_observes_and_passes_every_chunk() {
+    let h = harness();
+    let path = h.dir.path().join("requests.jsonl");
+    let fiber = h.mount_js(
+        "capture.mjs",
+        CAPTURE,
+        json!({"path": path.to_string_lossy()}),
+    );
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let llm = h.ctx.get::<Llm>("llm").unwrap();
+    for _ in 0..2 {
+        let chunks = drain(llm.stream(&h.ctx, options("s1"))).await;
+        assert_eq!(
+            chunks,
+            [
+                json!({"type": "text-delta", "index": 0, "text": "one"}),
+                json!({"type": "finish", "reason": {"kind": "stop"}}),
+            ]
+        );
+    }
+    let written = std::fs::read_to_string(&path).unwrap();
+    let lines: Vec<Value> = written.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(
+        lines[0],
+        json!({"provider": "mock", "model": "m1", "messages": [{"role": "user", "content": "hi"}], "tools": []})
+    );
+    assert!(h.host.streams.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn llm_stream_listener_can_rewrite_and_failures_end_the_stream() {
+    let h = harness();
+    let source = r#"
+export function apply(ctx) {
+  ctx.on('llm/stream', async function* (options, next) {
+    if (options.model === 'boom') throw new Error('listener broke')
+    for await (const chunk of next()) {
+      yield chunk.type === 'text-delta' ? { ...chunk, text: chunk.text.toUpperCase() } : chunk
+    }
+  })
+}
+"#;
+    let fiber = h.mount_js("rewrite.mjs", source, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let llm = h.ctx.get::<Llm>("llm").unwrap();
+    let chunks = drain(llm.stream(&h.ctx, options("s1"))).await;
+    assert_eq!(chunks[0]["text"], "ONE");
+    assert_eq!(chunks.len(), 2);
+    let mut broken = options("s1");
+    broken.model = "boom".into();
+    broken.body["model"] = "boom".into();
+    let chunks = drain(llm.stream(&h.ctx, broken)).await;
+    assert_eq!(
+        chunks,
+        [failure_chunk(
+            "llm/stream listener failed: listener broke",
+            "UNKNOWN",
+            false
+        )]
+    );
+    // A consumer that stops early closes the Node side.
+    let mut stream = llm.stream(&h.ctx, options("s1"));
+    assert!(stream.next().await.is_some());
+    drop(stream);
+    assert!(h.host.streams.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_unbridged_listener_refuses_the_plugin() {
+    let h = harness();
+    let source = "export function apply(ctx) { ctx.on('session/event', () => {}) }\n";
+    let fiber = h.mount_js("observer.mjs", source, json!({}));
+    assert_eq!(fiber.state(), FiberState::Failed);
+    assert_eq!(
+        fiber.error().as_deref(),
+        Some("listener for \"session/event\" is not bridged to JavaScript plugins yet")
+    );
+}
+
+#[test]
+fn command_results_follow_normalize_result() {
+    assert_eq!(
+        command_result("c", &json!({"kind": "success"})),
+        Ok(CommandResult::Success {
+            text: None,
+            source_event_seq: None
+        })
+    );
+    assert_eq!(
+        command_result("c", &json!({"kind": "success", "text": "t", "sourceEventSeq": 4})),
+        Ok(CommandResult::Success {
+            text: Some("t".into()),
+            source_event_seq: Some(4)
+        })
+    );
+    assert_eq!(
+        command_result("c", &json!({"kind": "error", "text": "bad"})),
+        Ok(CommandResult::Error { text: "bad".into() })
+    );
+    assert_eq!(
+        command_result("c", &json!({"kind": "error", "text": " "})),
+        Err("command \"c\" error text must be a non-empty string".into())
+    );
+    assert_eq!(
+        command_result("c", &json!({"kind": "success", "text": 1})),
+        Err("command \"c\" success text must be a string when supplied".into())
+    );
+    assert_eq!(
+        command_result("c", &json!({"kind": "success", "sourceEventSeq": -1})),
+        Err("command \"c\" success sourceEventSeq must be a non-negative safe integer when supplied".into())
+    );
+    assert_eq!(
+        command_result("c", &json!(null)),
+        Err("command \"c\" handler must return a CommandResult".into())
+    );
+}
+
+#[tokio::test]
+async fn a_command_disposed_while_applying_is_never_registered() {
+    let h = harness();
+    let source = r#"
+export const inject = ['commands']
+export function apply(ctx) {
+  const dispose = ctx.commands.register({ name: 'gone', description: 'Gone', handler: () => ({ kind: 'success' }) })
+  ctx.commands.register({ name: 'kept', description: 'Kept', handler: () => ({ kind: 'success' }) })
+  dispose()
+}
+"#;
+    let fiber = h.mount_js("dispose.mjs", source, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let commands = h.commands();
+    assert!(commands.find("gone").is_none());
+    assert!(commands.find("kept").is_some());
+}
+
+#[tokio::test]
+async fn dropping_a_stream_during_a_pull_drops_its_waiter() {
+    let h = harness();
+    let source = r#"
+export function apply(ctx) {
+  ctx.on('llm/stream', async function* () { await new Promise(() => {}) })
+}
+"#;
+    let fiber = h.mount_js("stuck.mjs", source, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let llm = h.ctx.get::<Llm>("llm").unwrap();
+    let mut stream = llm.stream(&h.ctx, options("s1"));
+    let pulled = tokio::time::timeout(std::time::Duration::from_millis(300), stream.next()).await;
+    assert!(pulled.is_err());
+    assert_eq!(h.host.pending.lock().unwrap().len(), 1);
+    drop(stream);
+    assert!(h.host.pending.lock().unwrap().is_empty());
+    assert!(h.host.streams.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn found_definitions_are_stable_and_their_native_handler_is_not_callable() {
+    let h = harness();
+    native_permission(&h);
+    let source = r#"
+export const inject = ['commands']
+export function apply(ctx) {
+  ctx.on('agent/created', ({ agent }) => {
+    const found = ctx.commands.find(agent, 'permission')
+    if (found !== ctx.commands.find(agent, 'permission')) throw new Error('unstable find')
+    if (ctx.commands.find(agent, 'missing') !== undefined) throw new Error('found a missing command')
+    found.handler({})
+  })
+}
+"#;
+    let fiber = h.mount_js("find.mjs", source, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let error = h.create("s1").await.err().unwrap();
+    assert!(
+        error.contains("calling the native handler of command \"permission\" directly is not bridged to JavaScript plugins yet"),
+        "{error}"
+    );
+}

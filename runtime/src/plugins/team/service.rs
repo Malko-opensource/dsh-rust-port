@@ -9,7 +9,7 @@ use super::task_board::TaskBoard;
 use super::types::{CreateTaskRequest, TaskAction, TaskView, UpdateTaskRequest};
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::agents::{AgentCreated, SessionStartSource};
-use crate::plugin_host::registries::projections::{ProjectionHandle, SessionProjections};
+use crate::plugin_host::registries::projections::{ProjectionHandle, SessionProjections, WireView};
 use crate::plugin_host::registries::{AgentRef, Signal};
 use crate::plugin_host::{BoxFuture, Context, ServiceBridge};
 use crate::plugins::subagent::error::Failure;
@@ -301,7 +301,12 @@ impl Plugin for AgentTeamPlugin {
         let projections = ctx
             .get::<SessionProjections>("sessionProjections")
             .ok_or("the sessionProjections service is unavailable")?;
-        let projection = projections.register(ctx, TeamProjectionDefinition)?;
+        // `wire: { viewSchema: teamProjectionSchema, view: teamProjectionView }`.
+        let projection = projections.register_wire(
+            ctx,
+            TeamProjectionDefinition,
+            WireView::new(super::projection::team_projection_view),
+        )?;
         let service = TeamService::new(Arc::new(RuntimeTree(runtime)), config.max_tasks, Some(projection));
         if config.default_enabled {
             let initializer = Arc::downgrade(&service);
