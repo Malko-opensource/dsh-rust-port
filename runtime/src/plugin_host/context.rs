@@ -66,6 +66,8 @@ struct Hook {
     name: &'static str,
     /// Receiver of the registering fiber; `None` hears every receiver.
     receiver: Option<Arc<str>>,
+    /// Id of the registering fiber (the Cordis owner `ctx.fiber`).
+    owner: u64,
     listener: Arc<AnyValue>,
 }
 
@@ -412,6 +414,7 @@ impl Context {
                 id,
                 name,
                 receiver: self.fiber.receiver.clone(),
+                owner: self.fiber.id,
                 listener,
             };
             if prepend {
@@ -441,6 +444,18 @@ impl Context {
                 (Some(receiver), Some(own)) => **own == *receiver,
                 _ => true,
             })
+            .map(|hook| hook.listener.clone())
+            .collect()
+    }
+
+    /// Listeners of `name` registered by the fiber `owner` itself.
+    pub(super) fn hooks_owned(&self, name: &str, owner: u64) -> Vec<Arc<AnyValue>> {
+        self.root
+            .hooks
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|hook| hook.name == name && hook.owner == owner)
             .map(|hook| hook.listener.clone())
             .collect()
     }

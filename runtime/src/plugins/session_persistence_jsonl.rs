@@ -177,6 +177,19 @@ impl SessionPersistence {
         crate::debug_assert_host_thread!();
         self.live.dispose(session).await
     }
+
+    /// Close the exact writer but keep it bound: listeners of
+    /// `agent/disposed` still read its final log. Pair with [`Self::release`].
+    pub async fn close_writer(&self, session: &Arc<BufferedSessionEvents>) -> Result<(), String> {
+        crate::debug_assert_host_thread!();
+        self.live.close_writer(session).await
+    }
+
+    /// Unbind the exact writer (`session/disposed`) after [`Self::close_writer`].
+    pub fn release(&self, session: &Arc<BufferedSessionEvents>) {
+        crate::debug_assert_host_thread!();
+        self.live.release(session)
+    }
 }
 
 struct Opaque;

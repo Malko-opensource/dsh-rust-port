@@ -774,10 +774,10 @@ impl Agent {
         self.drain().await;
         self.scope.fiber().stop_and_settle(&self.scope).await;
         self.drain().await;
-        // Pinned index.ts:530 closes the writer before `agent/disposed`; the
-        // port's dispose also unbinds the Session (close and unbind are one
-        // step in LiveSqliteSessions), so listeners no longer find it bound.
-        if let Err(error) = agents.persistence.dispose(&self.session).await {
+        // Pinned index.ts:530: close the stored handle, then detach the Agent
+        // (`agent/disposed` listeners still find the Session bound and read
+        // its final log), then detach the Session (`session/disposed`).
+        if let Err(error) = agents.persistence.close_writer(&self.session).await {
             failures.push(error);
         }
         agents
@@ -789,6 +789,7 @@ impl Agent {
         for listener in agents.ctx.listeners_for::<AgentDisposed>(&self.id) {
             contained(&agents.ctx, AgentDisposed::NAME, || listener(&handle));
         }
+        agents.persistence.release(&self.session);
         if failures.is_empty() {
             Ok(())
         } else {
@@ -2894,6 +2895,63 @@ mod tests {
                 .expect("unload deadlocked")
                 .unwrap();
             assert!(agents.list().is_empty());
+        }
+
+        /// Pinned agent-loop index.ts:530: disposal closes the writer, then
+        /// announces `agent/disposed` (its listeners still find the Session
+        /// bound and read the final log, as session-controller's
+        /// `api-session/added` with agentAvailable:false does), then releases
+        /// the Session, so `session/disposed` (`api-session/removed`) follows.
+        #[tokio::test]
+        async fn disposal_closes_then_announces_then_releases() {
+            let host = host();
+            let agents = host.agents();
+            let signals = Arc::new(crate::session_events::SessionSignals::default());
+            agents.persistence.live.set_signals(signals.clone()).unwrap();
+            let subscription = signals.subscribe();
+            let agent = host.create("o1").await.unwrap();
+            let session = agent.session.clone();
+            // (bound with the final log, writer closed, session/disposed already published)
+            let seen = Arc::new(Mutex::new(None::<(bool, bool, bool)>));
+            host.ctx
+                .on::<AgentDisposed>(Arc::new({
+                    let seen = seen.clone();
+                    let persistence = agents.persistence.clone();
+                    let subscription = subscription.clone();
+                    move |agent: &AgentRef| {
+                        let id = crate::wire::WireText::from(agent.id().as_str());
+                        let bound = persistence
+                            .live
+                            .agent_session(&id, Some(&session), None)
+                            .is_some();
+                        let closed = session.observe(|_| ()).is_err();
+                        let mut released = false;
+                        while let Some(signal) = subscription.try_next() {
+                            released |= matches!(
+                                signal,
+                                crate::session_events::SessionSignal::Disposed { .. }
+                            );
+                        }
+                        *seen.lock().unwrap() = Some((bound, closed, released));
+                    }
+                }))
+                .unwrap();
+            agents.dispose("o1").await.unwrap();
+            assert_eq!(
+                *seen.lock().unwrap(),
+                Some((true, true, false)),
+                "agent/disposed sees the closed Session still bound, before session/disposed"
+            );
+            let mut released = false;
+            while let Some(signal) = subscription.try_next() {
+                released |= matches!(
+                    signal,
+                    crate::session_events::SessionSignal::Disposed { ref id } if *id == crate::wire::WireText::from("o1")
+                );
+            }
+            assert!(released, "session/disposed follows agent/disposed");
+            let id = crate::wire::WireText::from("o1");
+            assert!(agents.persistence.live.agent_session(&id, None, None).is_none());
         }
 
         /// Ask 11: maintenance claims the idle phase; a wake meanwhile stays

@@ -15,9 +15,9 @@
     "blocking": 71,
     "runtime": 4,
     "block_on": 5,
-    "send_sync": 36,
+    "send_sync": 38,
     "thread_id": 36,
-    "all": 214
+    "all": 216
   },
   "files": {
     "desktop/src/backend.rs": {
@@ -139,7 +139,7 @@
       "send_sync": 5
     },
     "runtime/src/plugin_host/events.rs": {
-      "send_sync": 3
+      "send_sync": 5
     },
     "runtime/src/plugin_host/fiber.rs": {
       "send_sync": 1

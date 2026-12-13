@@ -36,6 +36,24 @@ pub trait Plugin: Send + Sync {
     }
     /// Register the plugin's services, listeners and effects on `ctx`.
     fn apply(&self, ctx: &Context, config: Value) -> Result<(), String>;
+    /// Object-key paths of config values the running plugin takes in place
+    /// (a schemastery `.volatile()` field at a fixed path, ask 56); an empty
+    /// path is the whole config. A config change confined to them keeps the
+    /// fiber and emits [`super::events::LoaderVolatileUpdate`] instead of a
+    /// restart.
+    fn volatile_paths(&self) -> Vec<Vec<String>> {
+        Vec::new()
+    }
+}
+
+/// What [`Fiber::update_config`] did with a new raw config.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConfigUpdate {
+    /// The fiber keeps running (its volatile values committed, or the
+    /// candidate was rejected and logged).
+    Kept,
+    /// An ordinary value changed (or the fiber is not active): restart it.
+    Restart,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,7 +106,7 @@ pub struct Fiber {
     pub entry_id: Option<String>,
     parent: Option<Weak<Fiber>>,
     plugin: Option<Arc<dyn Plugin>>,
-    raw_config: Value,
+    raw_config: Mutex<Value>,
     pub(super) inject: Inject,
     pub(super) isolate: BTreeMap<String, String>,
     pub(super) base_url: Option<String>,
@@ -115,7 +133,7 @@ impl Fiber {
             entry_id: None,
             parent: None,
             plugin: None,
-            raw_config: Value::Null,
+            raw_config: Mutex::new(Value::Null),
             inject: Inject::default(),
             isolate: BTreeMap::new(),
             base_url: None,
@@ -148,7 +166,7 @@ impl Fiber {
             entry_id,
             parent: Some(Arc::downgrade(parent)),
             plugin: Some(plugin),
-            raw_config,
+            raw_config: Mutex::new(raw_config),
             inject,
             isolate,
             base_url,
@@ -184,9 +202,77 @@ impl Fiber {
         self.error.lock().unwrap().clone()
     }
 
-    /// The configuration resolved at the last activation.
+    /// The configuration resolved at the last activation (or the last
+    /// volatile update).
     pub fn config(&self) -> Option<Value> {
         self.config.lock().unwrap().clone()
+    }
+
+    /// The raw configuration (before expressions), as last given.
+    pub fn raw_config(&self) -> Value {
+        self.raw_config.lock().unwrap().clone()
+    }
+
+    /// The plugin's volatile config paths ([`Plugin::volatile_paths`]).
+    pub fn volatile_paths(&self) -> Vec<Vec<String>> {
+        self.plugin.as_ref().map_or_else(Vec::new, |plugin| plugin.volatile_paths())
+    }
+
+    /// Cordis `Entry.update` for a change of the entry's config only (ask
+    /// 56, vendor/loader config/entry.ts:159-208). An active fiber whose
+    /// raw configs differ only in volatile values keeps running: the raw
+    /// config is replaced, the candidate is resolved and checked by the
+    /// fiber's own `internal/config` validators (a failure is logged and the
+    /// running values stay), and when the resolved ordinary values are
+    /// unchanged the new config is committed and the fiber's own
+    /// `loader/volatile-update` listeners hear the changed paths. Otherwise
+    /// [`ConfigUpdate::Restart`]. `ctx` is any context of the same root.
+    pub fn update_config(self: &Arc<Self>, ctx: &Context, raw: Value) -> ConfigUpdate {
+        crate::debug_assert_host_thread!();
+        let paths = self.volatile_paths();
+        if self.state() != FiberState::Active
+            || paths.is_empty()
+            || !equal_except_volatile(&self.raw_config(), &raw, &paths)
+        {
+            return ConfigUpdate::Restart;
+        }
+        *self.raw_config.lock().unwrap() = raw.clone();
+        let own = ctx.for_fiber(self.clone());
+        let candidate = super::expr::resolve_tree(&raw, &own)
+            .map_err(|error| format!("configuration expression failed: {error}"))
+            .and_then(|candidate| {
+                for validate in own.listeners_owned::<super::events::InternalConfig>(self.id) {
+                    catch_unwind(AssertUnwindSafe(|| validate(&candidate)))
+                        .unwrap_or_else(|panic| Err(panic_text(&*panic)))?;
+                }
+                Ok(candidate)
+            });
+        let candidate = match candidate {
+            Ok(candidate) => candidate,
+            Err(error) => {
+                own.warn(format!("volatile config update failed: {error}"));
+                return ConfigUpdate::Kept;
+            }
+        };
+        let current = self.config().unwrap_or(Value::Null);
+        if !equal_except_volatile(&current, &candidate, &paths) {
+            return ConfigUpdate::Restart;
+        }
+        let changed: Vec<Vec<String>> = paths
+            .into_iter()
+            .filter(|path| value_at(&current, path) != value_at(&candidate, path))
+            .collect();
+        if changed.is_empty() {
+            return ConfigUpdate::Kept;
+        }
+        *self.config.lock().unwrap() = Some(candidate.clone());
+        for listener in own.listeners_owned::<super::events::LoaderVolatileUpdate>(self.id) {
+            // Every value is committed: a listener failure does not fail the update.
+            if let Err(panic) = catch_unwind(AssertUnwindSafe(|| listener(&changed, &candidate))) {
+                own.warn(format!("loader/volatile-update listener panicked: {}", panic_text(&*panic)));
+            }
+        }
+        ConfigUpdate::Kept
     }
 
     pub(super) fn assert_active(&self) -> Result<(), String> {
@@ -272,7 +358,8 @@ impl Fiber {
                 }
             }
         }
-        let result = super::expr::resolve_tree(&self.raw_config, ctx)
+        let raw_config = self.raw_config();
+        let result = super::expr::resolve_tree(&raw_config, ctx)
             .map_err(|error| format!("configuration expression failed: {error}"))
             .and_then(|config| {
                 *self.config.lock().unwrap() = Some(config.clone());
@@ -475,4 +562,45 @@ pub(super) fn run_disposer(root: &Arc<Root>, owner: &Fiber, dispose: Disposer) {
             panic_text(&*panic)
         );
     }
+}
+
+/// cosmokit `equalExceptVolatile` over fixed object paths: values at a
+/// volatile path compare equal; objects above one compare key by key (an
+/// absent or null object as empty); everything else compares exactly.
+pub fn equal_except_volatile(a: &Value, b: &Value, paths: &[Vec<String>]) -> bool {
+    fn at(a: &Value, b: &Value, paths: &[Vec<String>], path: &mut Vec<String>) -> bool {
+        if paths.iter().any(|volatile| *volatile == *path) {
+            return true;
+        }
+        let deeper = paths
+            .iter()
+            .any(|volatile| volatile.len() > path.len() && volatile.starts_with(path));
+        let empty = serde_json::Map::new();
+        let object = |value: &'_ Value| -> Option<serde_json::Map<String, Value>> {
+            match value {
+                Value::Object(map) => Some(map.clone()),
+                Value::Null => Some(empty.clone()),
+                _ => None,
+            }
+        };
+        match (deeper, object(a), object(b)) {
+            (true, Some(left), Some(right)) => left.keys().chain(right.keys()).all(|key| {
+                path.push(key.clone());
+                let equal = at(
+                    left.get(key).unwrap_or(&Value::Null),
+                    right.get(key).unwrap_or(&Value::Null),
+                    paths,
+                    path,
+                );
+                path.pop();
+                equal
+            }),
+            _ => a == b,
+        }
+    }
+    at(a, b, paths, &mut Vec::new())
+}
+
+fn value_at<'a>(value: &'a Value, path: &[String]) -> Option<&'a Value> {
+    path.iter().try_fold(value, |value, key| value.get(key))
 }

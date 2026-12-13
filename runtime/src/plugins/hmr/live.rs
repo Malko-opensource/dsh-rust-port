@@ -6,8 +6,8 @@
 //!   launcher's `compose` function; a read failure stops the reconciliation
 //!   before anything changes.
 //! - `recompose` applies the rows to the [`LiveLoader`]: unchanged entries
-//!   keep their fibers, changed ones restart, new ones start, removed or
-//!   disabled ones stop. Mount errors, rows without a runtime and required
+//!   keep their fibers, changed ones restart once the old fibers settled,
+//!   new ones start, removed or disabled ones stop. Mount errors, rows without a runtime and required
 //!   entries left inactive are reported as the reconciliation's warnings.
 //! - `loaded_modules` is the launcher's: `Some(vec![])` for a native-only
 //!   process (no module file can change under a running plugin), `None` when
@@ -56,10 +56,13 @@ impl Recomposer for LiveRecomposer {
             Ok(rows) => *rows,
             Err(_) => return Box::pin(async { Err("profile recomposition received foreign layers".to_owned()) }),
         };
-        let outcome = self.loader.recompose(&rows, &required_ids);
-        let mut warnings = outcome.errors;
-        warnings.extend(outcome.unsupported.into_iter().map(|row| format!("not started: {row}")));
-        warnings.extend(outcome.warnings);
-        Box::pin(async move { Ok(Recomposition { warnings, restart_reason: None }) })
+        let settled = self.loader.clone().recompose_settled(rows, required_ids);
+        Box::pin(async move {
+            let outcome = settled.await;
+            let mut warnings = outcome.errors;
+            warnings.extend(outcome.unsupported.into_iter().map(|row| format!("not started: {row}")));
+            warnings.extend(outcome.warnings);
+            Ok(Recomposition { warnings, restart_reason: None })
+        })
     }
 }
