@@ -45,6 +45,7 @@ cargo --version    # cargo 1.99.1
 ```
 
 ### 1-5. pnpm (원본 설치용)
+Node 25부터 corepack이 Node에 들어 있지 않다. `corepack: command not found`가 나오면 먼저 `brew install corepack`.
 ```bash
 corepack enable
 corepack prepare pnpm@11.28.5 --activate
@@ -114,6 +115,7 @@ sed -i '' 's/^SLOTS=${CARGO_Q_SLOTS:-2}/SLOTS=${CARGO_Q_SLOTS:-4}/' ~/factory/ds
 Q=~/factory/dsh-rust-port-checks/integrator/cargo-q.sh
 cd ~/factory/dsh-rust-port
 $Q check --offline --manifest-path runtime/Cargo.toml --lib --tests     # 처음엔 20분쯤 걸린다
+npm run build:ui                                                         # app/dist는 저장소에 없다. 없으면 데스크톱 검사가 frontendDist 오류로 멈춘다
 (cd desktop && $Q check --offline --tests)
 node --test tools/port.test.mjs                                          # 옛 Mac: 571 통과, 0 실패
 node tools/thread-policy.mjs                                             # 기준선 214, 넘으면 안 된다
