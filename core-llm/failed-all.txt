@@ -1,0 +1,13 @@
+assistant_attempt::tests::prunes_truncated_tool_and_its_matching_replay_entry
+deepseek_messages::sse::tests::translates_split_frames_and_preserves_usage_and_reasoning_signature
+desktop_profile::tests::desktop_build_version_reaches_the_host_and_its_children
+desktop_settings::startup_reload_tests::reloads_configuration_without_replacing_the_startup_popup_choice
+plugins::agentflow::tests::host::activation_edge_published_by_the_committer_refuses_mutation
+plugins::agentflow::tests::host::cycle_mutation_into_a_publishing_goal_is_refused
+plugins::agentflow::tests::host::goal_activation_survives_interleaved_appends
+plugins::agentflow::tests::host::goal_changes_publish_after_the_append
+plugins::agentflow::tests::host::nested_edit_after_an_external_change_keeps_it_disarmed
+plugins::agentflow::tests::host::observer_joining_a_worker_that_mutates_the_agent_completes
+plugins::context::instructions::tests::baseline_discovery_matches_the_recorded_original
+plugins::permissions::user_questions::tests::concurrent_answers_queue_exactly_one_reply
+plugins::spill::tests::private_root_is_a_stable_absolute_directory

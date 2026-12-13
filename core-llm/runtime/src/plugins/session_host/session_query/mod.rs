@@ -30,6 +30,88 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+/// The bound live writers as observed on the host thread (thread policy
+/// layer A), for a search whose reconciliation runs on the blocking pool: the
+/// engine then reads no live writer itself. Each bound Session's header and
+/// documents, read under its writer's lock; its ids shadow the stored logs.
+pub struct LiveView {
+    ids: HashSet<String>,
+    sessions: Vec<(Header, Result<Observed, QueryError>)>,
+    /// Each observed Session's log length: the cut this view searched.
+    cut: HashMap<String, usize>,
+}
+
+impl LiveView {
+    /// The ids of the live owners this view shadows the store with.
+    pub fn ids(&self) -> &HashSet<String> {
+        &self.ids
+    }
+
+    /// The ids of the writers bound now (the membership a view taken now would hold).
+    pub fn bound_ids(live: &LiveSqliteSessions) -> HashSet<String> {
+        crate::debug_assert_host_thread!();
+        live.bound_ids().iter().map(text_of).collect()
+    }
+
+    /// Whether every Session of this view still has the log length it was
+    /// searched at (no live append since).
+    pub fn same_cut(&self, live: &LiveSqliteSessions) -> bool {
+        crate::debug_assert_host_thread!();
+        self.cut.iter().all(|(id, count)| {
+            let key = WireText::from(id.as_str());
+            live.bound(&key)
+                .and_then(|writer| live.observe_bound(&writer, |snapshot| snapshot.event_count()).ok())
+                == Some(*count)
+        })
+    }
+
+    /// No live writers.
+    pub fn empty() -> Self {
+        Self { ids: HashSet::new(), sessions: Vec::new(), cut: HashMap::new() }
+    }
+
+    /// Observe every bound writer of `live` now.
+    pub fn observe(live: &LiveSqliteSessions) -> Self {
+        crate::debug_assert_host_thread!();
+        let sessions: Vec<_> = live
+            .bound_headers()
+            .into_iter()
+            .filter_map(|header| {
+                let writer = live.bound(&header.id)?;
+                let (observed, count) =
+                    live.observe_bound(&writer, |snapshot| (observe(&header, snapshot), snapshot.event_count())).ok()?;
+                Some((header, observed, count))
+            })
+            .collect();
+        let cut = sessions.iter().map(|(header, _, count)| (text_of(&header.id), *count)).collect();
+        let sessions: Vec<_> = sessions.into_iter().map(|(header, observed, _)| (header, observed)).collect();
+        // A writer released while it was being read is not live any more.
+        let ids = sessions.iter().map(|(header, _)| text_of(&header.id)).collect();
+        Self { ids, sessions, cut }
+    }
+}
+
+/// [`LiveView`] carried by a [`SearchRequest`]: `None` reads the engine's own
+/// live writers (a caller already on the host thread).
+#[derive(Clone, Default)]
+pub struct LiveInput(pub Option<Arc<LiveView>>);
+
+impl std::fmt::Debug for LiveInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(if self.0.is_some() { "LiveInput(view)" } else { "LiveInput(engine)" })
+    }
+}
+
+impl PartialEq for LiveInput {
+    fn eq(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+}
+
 pub const SCHEMA_VERSION: i64 = 8;
 pub const APPLICATION_ID: i64 = 0x44534851;
 pub const DEFAULT_LIMIT: u64 = 20;
@@ -114,6 +196,7 @@ impl Config {
 }
 
 /// One observed Session: header columns, digest, and semantic documents.
+#[derive(Clone)]
 struct Observed {
     header: Header,
     inherited: u64,
@@ -157,7 +240,8 @@ pub struct SqliteSearch {
     store: Arc<dyn SessionReader>,
     live: Option<Arc<LiveSqliteSessions>>,
     instance: String,
-    state: Mutex<Option<Result<Ready, String>>>,
+    /// The index, shared with [`SqliteSearch::detached`] handles.
+    state: Arc<Mutex<Option<Result<Ready, String>>>>,
 }
 
 fn text_of(id: &WireText) -> String {
@@ -218,7 +302,7 @@ impl SqliteSearch {
             store,
             live,
             instance: uuid::Uuid::new_v4().to_string(),
-            state: Mutex::new(None),
+            state: Arc::new(Mutex::new(None)),
         };
         if engine.config.open_at == OpenAt::Startup {
             let mut state = engine.state.lock().unwrap();
@@ -232,6 +316,12 @@ impl SqliteSearch {
     }
 
     fn search(&self, request: &SearchRequest) -> Result<SearchPage, QueryError> {
+        // An engine that holds the live writer registry is host state: only
+        // the host thread may run it ([`SessionSearchProvider::detached`] is
+        // the handle for a blocking job).
+        if self.live.is_some() {
+            crate::debug_assert_host_thread!();
+        }
         if self.config.open_at == OpenAt::Never {
             return Err(QueryError::new(
                 "SESSION_QUERY_SEARCH_DISABLED",
@@ -248,7 +338,7 @@ impl SqliteSearch {
                 return Err(QueryError::new(INDEX_FAILED, format!("session-search SQLite index failed to open: {error}")))
             }
         };
-        self.reconcile(ready, cancel)?;
+        self.reconcile(ready, request.live.0.as_deref(), cancel)?;
         aborted(cancel)?;
         let generation = ready.global_generation.to_string();
         let fingerprint = fingerprint(&normalized);
@@ -288,6 +378,7 @@ impl SqliteSearch {
     fn observe_stable(
         &self,
         indexed: &HashMap<String, String>,
+        view: Option<&LiveView>,
         cancel: &Cancel,
     ) -> Result<(HashMap<String, (Header, String, Option<Observed>)>, HashMap<String, Observed>), QueryError> {
         let persistence_failed = |e: String| {
@@ -296,11 +387,16 @@ impl SqliteSearch {
                 format!("session-search persistence observation failed: {e}"),
             )
         };
-        let bound = |id: &WireText| self.live.as_ref().is_some_and(|live| live.bound(id).is_some());
+        let bound = |id: &WireText| match view {
+            Some(view) => view.ids.contains(&text_of(id)),
+            None => self.live.as_ref().is_some_and(|live| live.bound(id).is_some()),
+        };
         for _attempt in 0..2 {
             aborted(cancel)?;
-            let initially_live: HashSet<String> =
-                self.live.as_ref().map(|l| l.bound_ids().iter().map(text_of).collect()).unwrap_or_default();
+            let initially_live: HashSet<String> = match view {
+                Some(view) => view.ids.clone(),
+                None => self.live.as_ref().map(|l| l.bound_ids().iter().map(text_of).collect()).unwrap_or_default(),
+            };
             let before = self.store.revisions().map_err(persistence_failed)?;
             let mut persisted = HashMap::new();
             for (header, revision) in &before {
@@ -329,7 +425,15 @@ impl SqliteSearch {
                 continue;
             }
             let mut live = HashMap::new();
-            if let Some(sessions) = &self.live {
+            if let Some(view) = view {
+                for (header, observed) in &view.sessions {
+                    let key = text_of(&header.id);
+                    if let Some((durable, _, _)) = persisted.get(&key) {
+                        compatible(header, durable)?;
+                    }
+                    live.insert(key, observed.clone()?);
+                }
+            } else if let Some(sessions) = &self.live {
                 let headers = sessions.bound_headers();
                 for header in headers {
                     let Some(writer) = sessions.bound(&header.id) else { continue };
@@ -355,7 +459,7 @@ impl SqliteSearch {
     }
 
     /// `_reconcile`.
-    fn reconcile(&self, ready: &mut Ready, cancel: &Cancel) -> Result<(), QueryError> {
+    fn reconcile(&self, ready: &mut Ready, view: Option<&LiveView>, cancel: &Cancel) -> Result<(), QueryError> {
         let sql_failed = |e: rusqlite::Error| QueryError::new(INDEX_FAILED, format!("session-search reconciliation failed: {e}"));
         let indexed_persisted: HashMap<String, String> = {
             let mut statement = ready.db.prepare("SELECT id, revision FROM persisted_sessions").map_err(sql_failed)?;
@@ -371,7 +475,7 @@ impl SqliteSearch {
                 .map_err(sql_failed)?;
             rows.collect::<Result<_, _>>().map_err(sql_failed)?
         };
-        let (persisted, live) = self.observe_stable(&indexed_persisted, cancel)?;
+        let (persisted, live) = self.observe_stable(&indexed_persisted, view, cancel)?;
         let mut persistent_changes: Vec<(&String, &Observed)> = persisted
             .iter()
             .filter_map(|(_, (_, revision, loaded))| loaded.as_ref().map(|loaded| (revision, loaded)))
@@ -452,6 +556,19 @@ impl SqliteSearch {
 impl SessionSearchProvider for SqliteSearch {
     fn search_sessions(&self, request: &SearchRequest) -> Result<SearchPage, QueryError> {
         self.search(request)
+    }
+
+    /// The same index, store and configuration without the live writers: a
+    /// handle a blocking job may own (thread policy layer A). Its searches
+    /// read live Sessions only from the request's [`LiveView`].
+    fn detached(&self) -> Option<Arc<dyn SessionSearchProvider>> {
+        Some(Arc::new(Self {
+            config: self.config.clone(),
+            store: self.store.clone(),
+            live: None,
+            instance: self.instance.clone(),
+            state: self.state.clone(),
+        }))
     }
 }
 

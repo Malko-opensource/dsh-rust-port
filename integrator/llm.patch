@@ -12119,7 +12119,7 @@
 +mod tests;
 --- /dev/null
 +++ b/runtime/src/plugins/llm_deepseek/listing_cache.rs
-@@ -0,0 +1,344 @@
+@@ -0,0 +1,347 @@
 +//! packages/llm/llm-deepseek/src/listing-cache.ts: a credential-scoped `/models` cache with
 +//! single-flight loads, background refresh, and last-known-good retention.
 +use super::config::ListingSettings;
@@ -12402,16 +12402,19 @@
 +        state.timer = Some(tokio::spawn(async move {
 +            tokio::time::sleep(Duration::from_millis(delay as u64)).await;
 +            let Some(cache) = me.upgrade() else { return };
-+            let refresh = {
-+                let me = cache.me.clone();
-+                tokio::spawn(async move {
-+                    if let Some(cache) = me.upgrade() {
-+                        cache.refresh(settings).await;
-+                    }
-+                })
-+            };
++            // The refresh joins `pending` in the same step that starts it, so a disposal
++            // either sees it or finds the cache closed first.
 +            let mut state = cache.state.lock().unwrap();
 +            state.timer = None;
++            if state.closed {
++                return;
++            }
++            let me = cache.me.clone();
++            let refresh = tokio::spawn(async move {
++                if let Some(cache) = me.upgrade() {
++                    cache.refresh(settings).await;
++                }
++            });
 +            state.pending.retain(|task| !task.is_finished());
 +            state.pending.push(refresh);
 +        }));
@@ -12466,7 +12469,7 @@
 +mod tests;
 --- /dev/null
 +++ b/runtime/src/plugins/llm_deepseek/listing_cache_tests.rs
-@@ -0,0 +1,354 @@
+@@ -0,0 +1,389 @@
 +//! listing-cache.spec.ts: first-use waits, background refresh, retention, and disposal.
 +//! Time is paused: timers fire only when a test advances it or the runtime idles.
 +use super::*;
@@ -12491,6 +12494,8 @@
 +    clock: Arc<Mutex<f64>>,
 +    token: Arc<Mutex<Option<String>>>,
 +    following: Arc<Mutex<bool>>,
++    /// While set, credential lookups wait for it to open.
++    gate: Arc<Mutex<Option<tokio::sync::watch::Receiver<bool>>>>,
 +}
 +
 +fn listing(ids: &[&str]) -> ModelListing {
@@ -12524,6 +12529,7 @@
 +    let clock: Arc<Mutex<f64>> = Arc::default();
 +    let token = Arc::new(Mutex::new(Some("token-a".to_owned())));
 +    let following = Arc::new(Mutex::new(true));
++    let gate: Arc<Mutex<Option<tokio::sync::watch::Receiver<bool>>>> = Arc::default();
 +    let settings = ListingSettings { url: "https://api.example/models".into(), timeout_ms, max_age_ms: 100.0 };
 +    let deps = Dependencies {
 +        settings: {
@@ -12533,9 +12539,16 @@
 +        },
 +        credential: {
 +            let token = token.clone();
++            let gate = gate.clone();
 +            Arc::new(move |_url| {
 +                let headers = token.lock().unwrap().clone().map(|token| vec![("x-test-token".to_owned(), token)]);
-+                Box::pin(async move { Ok(headers) })
++                let gate = gate.lock().unwrap().clone();
++                Box::pin(async move {
++                    if let Some(mut gate) = gate {
++                        let _ = gate.wait_for(|open| *open).await;
++                    }
++                    Ok(headers)
++                })
 +            })
 +        },
 +        load: {
@@ -12580,7 +12593,7 @@
 +            })
 +        },
 +    };
-+    Harness { cache: ModelListingCache::new(deps), settings, loads, info, warn, changed, clock, token, following }
++    Harness { cache: ModelListingCache::new(deps), settings, loads, info, warn, changed, clock, token, following, gate }
 +}
 +
 +impl Harness {
@@ -12820,6 +12833,31 @@
 +fn credential_headers_serialize_in_name_order() {
 +    let headers = vec![("b".to_owned(), "2".to_owned()), ("a".to_owned(), "1".to_owned())];
 +    assert_eq!(serialize_auth_headers(&headers), r#"[["a","1"],["b","2"]]"#);
++}
++
++/// listing-cache.ts "awaits a pending automatic credential lookup on disposal": a refresh
++/// admitted by the timer joins `pending`, so disposal awaits it; its late result is dropped.
++#[tokio::test(start_paused = true)]
++async fn disposal_awaits_an_admitted_automatic_refresh() {
++    let h = harness(60_000.0, true);
++    let first = h.view(None);
++    flush().await;
++    h.settle(0, Ok(listing(&["a"])));
++    first.await.unwrap().unwrap();
++    let (open, gate) = tokio::sync::watch::channel(false);
++    *h.gate.lock().unwrap() = Some(gate);
++    h.advance(100.0);
++    tokio::time::sleep(Duration::from_millis(101)).await;
++    flush().await;
++    assert_eq!(h.load_count(), 1, "the refresh waits for its credential");
++    let cache = h.cache.clone();
++    let disposal = tokio::spawn(async move { cache.dispose().await });
++    flush().await;
++    assert!(!disposal.is_finished(), "disposal waits for the admitted refresh");
++    open.send_replace(true);
++    disposal.await.unwrap();
++    assert_eq!(h.load_count(), 1, "a disposed cache loads nothing");
++    assert_eq!(h.cache.current().listing, Some(Arc::new(listing(&["a"]))));
 +}
 --- /dev/null
 +++ b/runtime/src/plugins/llm_deepseek/listing_tests.rs
@@ -13230,7 +13268,7 @@
 +}
 --- /dev/null
 +++ b/runtime/src/plugins/llm_deepseek/provider.rs
-@@ -0,0 +1,554 @@
+@@ -0,0 +1,591 @@
 +//! packages/llm/llm-deepseek/src/{host,adapter}.ts: `registerDeepSeekProvider` and the
 +//! `DeepSeekAdapter` over the existing Messages transport ([`crate::deepseek_messages`]).
 +//!
@@ -13493,14 +13531,16 @@
 +
 +impl Call {
 +    /// Everything before the HTTP exchange: connection, admission, credential, request body.
-+    async fn open(self) -> Result<(Box<dyn MessagesSource>, Acceptance, Option<RequestAuth>), (LlmError, Option<RequestAuth>)> {
++    /// `Err(Prepare)`: `prepareCall` (connect, admission) failed before `generate`, so the
++    /// runtime's `adapterFailureChunk` reports it; `Err(Request)` failed inside `generate`.
++    async fn open(self) -> Result<(Box<dyn MessagesSource>, Acceptance, Option<RequestAuth>), Failed> {
 +        let options = &self.options;
 +        let caller = options.signal.clone();
 +        if *caller.borrow() {
-+            return Err((LlmError::new("DeepSeek Messages request aborted", "ABORTED"), None));
++            return Err(Failed::Request(LlmError::new("DeepSeek Messages request aborted", "ABORTED"), None));
 +        }
-+        let connection = (self.hooks.connect)(caller.clone()).await.map_err(|error| (error, None))?;
-+        refuse_listed_model(&options.model, connection.refusals.get(&options.model)).map_err(|error| (error, None))?;
++        let connection = (self.hooks.connect)(caller.clone()).await.map_err(Failed::Prepare)?;
++        refuse_listed_model(&options.model, connection.refusals.get(&options.model)).map_err(Failed::Prepare)?;
 +        let protocol = connection.protocol.clone();
 +        let messages: Vec<Value> = options.body["messages"].as_array().cloned().unwrap_or_default();
 +        let configured = protocol.models.iter().find(|entry| entry.id == options.model).cloned();
@@ -13510,7 +13550,7 @@
 +            .is_some_and(|modalities| modalities.iter().any(|m| m == "image"));
 +        if accepts_images && has_image(&messages) {
 +            // Known difference: request images need the attachments store bridge (spine ask).
-+            return Err((
++            return Err(Failed::Request(
 +                LlmError::new(
 +                    "llm-deepseek: request images are not supported on this plugin-host route yet",
 +                    "INVALID_REQUEST",
@@ -13518,13 +13558,24 @@
 +                None,
 +            ));
 +        }
-+        let auth = (self.hooks.resolve_auth)(connection.clone(), protocol.base_url.clone()).await.map_err(|error| (error, None))?;
-+        let Some(auth) = auth else {
-+            return Err(((self.hooks.missing_credential)(&connection, &options.provider), None));
++        // The idle watchdog of `generate` also bounds credential release and extension
++        // preparation; the transport keeps its own idle window per demand from here on.
++        let idle = Duration::from_secs_f64(protocol.stream_idle_timeout_ms / 1000.0).max(Duration::from_millis(1));
++        let request = async {
++            let auth = (self.hooks.resolve_auth)(connection.clone(), protocol.base_url.clone())
++                .await
++                .map_err(|error| Failed::Request(error, None))?;
++            let Some(auth) = auth else {
++                return Err(Failed::Request((self.hooks.missing_credential)(&connection, &options.provider), None));
++            };
++            match self.request(&protocol, configured.as_ref(), &messages, &auth).await {
++                Ok((source, acceptance)) => Ok((source, acceptance, Some(auth))),
++                Err(error) => Err(Failed::Request(error, Some(auth))),
++            }
 +        };
-+        match self.request(&protocol, configured.as_ref(), &messages, &auth).await {
-+            Ok((source, acceptance)) => Ok((source, acceptance, Some(auth))),
-+            Err(error) => Err((error, Some(auth))),
++        match tokio::time::timeout(idle, request).await {
++            Ok(outcome) => outcome,
++            Err(_) => Err(Failed::Request(LlmError::new(IDLE_TIMEOUT, "TIMEOUT"), None)),
 +        }
 +    }
 +
@@ -13668,17 +13719,43 @@
 +    }
 +}
 +
++/// A failed call: before `generate` (`prepareCall`) or inside it, with the credential it
++/// carried.
++enum Failed {
++    Prepare(LlmError),
++    Request(LlmError, Option<RequestAuth>),
++}
++
++/// The idle watchdog's failure text (adapter.ts, and `MessagesStream`'s idle window).
++const IDLE_TIMEOUT: &str = "DeepSeek Messages stream idle timeout";
++
++/// The idle watchdog's failure (`timeoutOf(watchdog.signal, 'MESSAGES_IDLE')`).
++fn idle_timeout(error: &LlmError) -> bool {
++    error.code == "TIMEOUT" && error.message == IDLE_TIMEOUT
++}
++
 +/// Apply the credential's classification (`auth.onRequestError`), then the generator's
-+/// catch: a caller abort is `ABORTED`.
++/// catch: the idle watchdog's timeout wins, then a caller abort is `ABORTED`.
 +async fn classify(error: LlmError, auth: Option<&RequestAuth>, caller: &Signal) -> LlmError {
 +    let error = match auth.and_then(|auth| auth.on_request_error.clone()) {
 +        Some(map) => map(error).await,
 +        None => error,
 +    };
-+    if *caller.borrow() && error.code != "ABORTED" && error.code != "TIMEOUT" {
++    if *caller.borrow() && !idle_timeout(&error) {
 +        return LlmError::new("DeepSeek Messages request aborted", "ABORTED");
 +    }
 +    error
++}
++
++/// The terminal chunk of a failed call (`adapterFailureChunk(error, signal)`).
++async fn failure_chunk(failed: Failed, caller: &Signal) -> Value {
++    match failed {
++        Failed::Prepare(error) => {
++            let kind = if *caller.borrow() || error.code == "ABORTED" { "aborted" } else { "error" };
++            serde_json::json!({"type": "finish", "reason": {"kind": kind, "failure": error.failure()}})
++        }
++        Failed::Request(error, auth) => classify(error, auth.as_ref(), caller).await.chunk(),
++    }
 +}
 +
 +impl ChunkStream for CallStream {
@@ -13693,9 +13770,7 @@
 +                            Ok((source, accept, auth)) => {
 +                                self.state = CallState::Streaming { source, accept: Some(accept), auth, caller };
 +                            }
-+                            Err((error, auth)) => {
-+                                return Some(classify(error, auth.as_ref(), &caller).await.chunk());
-+                            }
++                            Err(failed) => return Some(failure_chunk(failed, &caller).await),
 +                        }
 +                    }
 +                    CallState::Streaming { mut source, mut accept, auth, caller } => match source.next().await {
@@ -13787,7 +13862,7 @@
 +mod tests;
 --- /dev/null
 +++ b/runtime/src/plugins/llm_deepseek/provider_tests.rs
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,229 @@
 +//! llm-deepseek adapter.spec.ts / extensions.spec.ts / provider-hooks.spec.ts cases at the
 +//! adapter boundary, and one exchange through the real HTTP transport on loopback.
 +use super::*;
@@ -13973,9 +14048,53 @@
 +    assert!(request.contains("x-deepseek-harness-session-id: s-1"));
 +    assert!(request.contains("anthropic-version: 2023-06-01"));
 +}
++
++/// adapter.ts generate(): after a caller abort the idle watchdog's timeout still wins;
++/// any other failure is reported as `ABORTED`.
++#[tokio::test]
++async fn a_caller_abort_reports_aborted_unless_the_idle_watchdog_fired() {
++    for (failure, code) in [
++        (ProviderFailure::new("TIMEOUT", "DeepSeek Messages stream idle timeout"), "TIMEOUT"),
++        (ProviderFailure::new("TIMEOUT", "some other deadline"), "ABORTED"),
++        (ProviderFailure::new("SERVER", "boom"), "ABORTED"),
++    ] {
++        let (ctx, llm) = host(keyed());
++        let transport = Arc::new(FakeTransport::default());
++        transport.answer(vec![Ok(Some(json!({"type": "block-start", "index": 0, "blockType": "text"}))), Err(failure)]);
++        mount(&ctx, api_key_route(&transport), json!({"models": [{"id": "m"}]}), None);
++        let (abort, signal) = tokio::sync::watch::channel(false);
++        let mut stream = llm.stream(
++            &ctx,
++            GenerateOptions { provider: "deepseek-official".into(), model: "m".into(), body: messages(), session_id: "s".into(), signal },
++        );
++        assert_eq!(stream.next().await.unwrap()["type"], "block-start");
++        abort.send_replace(true);
++        let finish = stream.next().await.unwrap();
++        assert_eq!(finish["reason"]["failure"]["code"], code);
++    }
++}
++
++/// adapter.ts: the idle watchdog starts before `request()`, so a credential release that
++/// never settles ends as the idle `TIMEOUT` instead of hanging.
++#[tokio::test(start_paused = true)]
++async fn a_stalled_credential_release_ends_at_the_idle_timeout() {
++    let (ctx, llm) = host(keyed());
++    let transport = Arc::new(FakeTransport::default());
++    mount(&ctx, api_key_route(&transport), json!({"models": [{"id": "m"}], "streamIdleTimeoutMs": 50}), None);
++    let extensions = Arc::new(DeepseekApiExtensions::default());
++    ctx.provide("deepseekLlmApiExtensions", extensions.clone(), None).unwrap();
++    extensions
++        .register(&ctx, "stalled", Arc::new(|_| Box::pin(std::future::pending::<Result<Option<PreparedField>, String>>())))
++        .unwrap();
++    let chunks = tokio::time::timeout(std::time::Duration::from_secs(600), collect(&ctx, &llm, "deepseek-official", "m", messages()))
++        .await
++        .expect("the request hung");
++    assert_eq!(finish_of(&chunks)["failure"], json!({"message": "DeepSeek Messages stream idle timeout", "code": "TIMEOUT"}));
++    assert!(transport.sent().is_empty());
++}
 --- /dev/null
 +++ b/runtime/src/plugins/llm_deepseek/retry.rs
-@@ -0,0 +1,318 @@
+@@ -0,0 +1,328 @@
 +//! `@deepseek-ai/dsh-llm-retry` (packages/llm/llm-retry/src/index.ts): provider-routed
 +//! normal or unbounded model-request recovery on the agent loop's `agent/request-error`
 +//! waterfall. Each scheduled retry is durable (`llm/retry`) before its cancellable wait;
@@ -14114,6 +14233,15 @@
 +impl Default for Internals {
 +    fn default() -> Self {
 +        Self { random: Arc::new(sample) }
++    }
++}
++
++/// Marks one admitted recovery settled when dropped.
++struct Settled(watch::Sender<bool>);
++
++impl Drop for Settled {
++    fn drop(&mut self) {
++        self.0.send_replace(true);
 +    }
 +}
 +
@@ -14256,11 +14384,12 @@
 +            active.retain(|settled| !*settled.borrow());
 +            active.push(settled);
 +        }
++        // Settled when the recovery completes or its future is dropped (a cancelled caller).
++        let guard = Settled(done);
 +        let operation = listener.clone().recover(input, next);
 +        Box::pin(async move {
-+            let outcome = operation.await;
-+            done.send_replace(true);
-+            outcome
++            let _guard = guard;
++            operation.await
 +        })
 +    }))?;
 +    let draining = retry.clone();
@@ -14296,7 +14425,7 @@
 +mod tests;
 --- /dev/null
 +++ b/runtime/src/plugins/llm_deepseek/retry_tests.rs
-@@ -0,0 +1,274 @@
+@@ -0,0 +1,288 @@
 +//! packages/llm/llm-retry/tests/{retry,persistence,initialization}.spec.ts at the
 +//! `agent/request-error` boundary (the agent loop's own retry loop is the spine's), plus the
 +//! policy key and backoff recorded from the original (fixtures/retry.json).
@@ -14570,6 +14699,20 @@
 +            assert_eq!(got, delay[2].as_f64().unwrap(), "{delay}");
 +        }
 +    }
++}
++
++/// A recovery whose future the caller drops (a cancelled turn) still settles, so
++/// disposal does not wait for it forever.
++#[tokio::test(start_paused = true)]
++async fn disposal_does_not_wait_for_a_dropped_recovery() {
++    let h = harness(0.5);
++    let input = h.input("mock", Some(normal(2, 60_000.0, 60_000.0, 0.0)), code("SERVER"), crate::plugin_host::registries::never());
++    let task = tokio::spawn(waterfall(h.ctx.listeners::<AgentRequestError>(), input, delegate_none()));
++    tokio::task::yield_now().await;
++    task.abort();
++    let _ = task.await;
++    let settled = tokio::time::timeout(std::time::Duration::from_secs(3600), h.fiber.stop_and_settle(&h.ctx)).await;
++    assert!(settled.is_ok(), "disposal waited for a dropped recovery");
 +}
 --- /dev/null
 +++ b/runtime/src/plugins/llm_deepseek/testkit.rs

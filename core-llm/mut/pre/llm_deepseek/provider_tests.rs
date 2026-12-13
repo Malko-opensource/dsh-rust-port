@@ -50,12 +50,20 @@ async fn merges_prepared_extension_fields_and_headers_and_accepts_after_the_answ
             Ok(())
         }))
         .unwrap();
+    extensions
+        .register_header(
+            &ctx,
+            "x-deepseek-harness-trace",
+            Arc::new(|request: &ExtensionHeaderRequest| Ok(request.session_id.clone())),
+        )
+        .unwrap();
     let transport = Arc::new(FakeTransport::default());
     mount(&ctx, api_key_route(&transport), json!({"models": [{"id": "m"}]}), None);
     let chunks = collect(&ctx, &llm, "deepseek-official", "m", messages()).await;
     assert_eq!(finish_of(&chunks)["kind"], "stop");
     let sent = transport.sent();
     assert_eq!(sent[0].body["metadata"], json!({"model": "m"}));
+    assert_eq!(sent[0].headers, [("x-deepseek-harness-trace".to_owned(), "s-1".to_owned())]);
     assert_eq!(*accepted.lock().unwrap(), ["field", "hook s-1"]);
     // A failed answer commits nothing.
     transport.answer(vec![Err(failure("SERVER", Some(500)))]);
@@ -174,4 +182,48 @@ async fn the_http_transport_sends_the_route_credential_and_decodes_the_stream() 
     assert!(request.contains("x-api-key: fixture-api-key"));
     assert!(request.contains("x-deepseek-harness-session-id: s-1"));
     assert!(request.contains("anthropic-version: 2023-06-01"));
+}
+
+/// adapter.ts generate(): after a caller abort the idle watchdog's timeout still wins;
+/// any other failure is reported as `ABORTED`.
+#[tokio::test]
+async fn a_caller_abort_reports_aborted_unless_the_idle_watchdog_fired() {
+    for (failure, code) in [
+        (ProviderFailure::new("TIMEOUT", "DeepSeek Messages stream idle timeout"), "TIMEOUT"),
+        (ProviderFailure::new("TIMEOUT", "some other deadline"), "ABORTED"),
+        (ProviderFailure::new("SERVER", "boom"), "ABORTED"),
+    ] {
+        let (ctx, llm) = host(keyed());
+        let transport = Arc::new(FakeTransport::default());
+        transport.answer(vec![Ok(Some(json!({"type": "block-start", "index": 0, "blockType": "text"}))), Err(failure)]);
+        mount(&ctx, api_key_route(&transport), json!({"models": [{"id": "m"}]}), None);
+        let (abort, signal) = tokio::sync::watch::channel(false);
+        let mut stream = llm.stream(
+            &ctx,
+            GenerateOptions { provider: "deepseek-official".into(), model: "m".into(), body: messages(), session_id: "s".into(), signal },
+        );
+        assert_eq!(stream.next().await.unwrap()["type"], "block-start");
+        abort.send_replace(true);
+        let finish = stream.next().await.unwrap();
+        assert_eq!(finish["reason"]["failure"]["code"], code);
+    }
+}
+
+/// adapter.ts: the idle watchdog starts before `request()`, so a credential release that
+/// never settles ends as the idle `TIMEOUT` instead of hanging.
+#[tokio::test(start_paused = true)]
+async fn a_stalled_credential_release_ends_at_the_idle_timeout() {
+    let (ctx, llm) = host(keyed());
+    let transport = Arc::new(FakeTransport::default());
+    mount(&ctx, api_key_route(&transport), json!({"models": [{"id": "m"}], "streamIdleTimeoutMs": 50}), None);
+    let extensions = Arc::new(DeepseekApiExtensions::default());
+    ctx.provide("deepseekLlmApiExtensions", extensions.clone(), None).unwrap();
+    extensions
+        .register(&ctx, "stalled", Arc::new(|_| Box::pin(std::future::pending::<Result<Option<PreparedField>, String>>())))
+        .unwrap();
+    let chunks = tokio::time::timeout(std::time::Duration::from_secs(600), collect(&ctx, &llm, "deepseek-official", "m", messages()))
+        .await
+        .expect("the request hung");
+    assert_eq!(finish_of(&chunks)["failure"], json!({"message": "DeepSeek Messages stream idle timeout", "code": "TIMEOUT"}));
+    assert!(transport.sent().is_empty());
 }

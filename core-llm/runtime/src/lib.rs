@@ -78,6 +78,7 @@ pub mod operation_history;
 pub mod index_injections;
 mod startup_entry_audit;
 pub mod desktop_profile;
+pub mod desktop_root;
 pub mod desktop_welcome;
 pub mod desktop_ownership;
 pub mod desktop_settings;

@@ -29,6 +29,13 @@ impl Cancel {
             flag.store(true, Ordering::Release);
         }
     }
+    /// Whether both handles are the same entry.
+    pub fn same(&self, other: &Cancel) -> bool {
+        match (&self.0, &other.0) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
     pub fn is_cancelled(&self) -> bool {
         self.0.as_ref().is_some_and(|flag| flag.load(Ordering::Acquire))
     }
@@ -58,10 +65,25 @@ impl Cancellations {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).entry(id.to_owned()).or_insert_with(Cancel::new).clone()
     }
     pub fn cancel(&self, id: &str) {
-        self.begin(id).cancel();
+        self.cancel_entry(id);
+    }
+    /// [`Self::cancel`], returning the entry it marked: the running
+    /// request's, or the one kept for a request still to begin.
+    pub fn cancel_entry(&self, id: &str) -> Cancel {
+        let entry = self.begin(id);
+        entry.cancel();
+        entry
     }
     pub fn end(&self, id: &str) {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+    }
+    /// Remove `id` only while it still holds `entry` (a later request that
+    /// reused the id keeps its own).
+    pub fn end_entry(&self, id: &str, entry: &Cancel) {
+        let mut entries = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if entries.get(id).is_some_and(|current| current.same(entry)) {
+            entries.remove(id);
+        }
     }
 }
 
@@ -107,6 +129,8 @@ pub struct SearchRequest {
     pub limit: Option<f64>,
     pub cursor: Option<String>,
     pub cancel: Cancel,
+    /// The live writers as observed on the host thread, when the engine runs off it.
+    pub live: super::session_query::LiveInput,
 }
 
 /// `SessionEventSearchHit`.
@@ -151,6 +175,13 @@ impl QueryError {
 /// The full-text search face of `sessionQuery` (`searchSessions`).
 pub trait SessionSearchProvider: Send + Sync {
     fn search_sessions(&self, request: &SearchRequest) -> Result<SearchPage, QueryError>;
+
+    /// A handle to the same engine that holds no host state (no live writer
+    /// registry), for a blocking job; `None` keeps the search on the calling
+    /// (host) thread.
+    fn detached(&self) -> Option<Arc<dyn SessionSearchProvider>> {
+        None
+    }
 }
 
 /// `SessionSearchRequest` on the wire (strict codec).
@@ -225,122 +256,197 @@ pub fn truncate_code_points(value: &str, maximum: usize) -> String {
 }
 
 impl SessionHost {
-    /// `session/search`.
+    /// `session/search`. Synchronous: the store and the engine run on the calling thread.
     pub fn search(&self, query: &WireText, cancel: &Cancel) -> Result<SearchValue, HostError> {
+        let (query, provider) = self.search_start(query, cancel)?;
+        let headers = self.headers().map_err(|error| search_failure(Failure::Plain(error), cancel))?;
+        let live = super::session_query::LiveInput::default();
+        collect(provider.as_ref(), visible(headers), &query, &live, cancel).map_err(|failure| search_failure(failure, cancel))
+    }
+
+    /// [`Self::search`] for a caller on the host thread. The live headers and
+    /// the bound writers' documents ([`super::session_query::LiveView`]) are
+    /// read here; the store listing and the engine's reconciliation and paging
+    /// run on the blocking pool through the engine's detached handle (no live
+    /// registry) with owned data.
+    ///
+    /// The original's `_observeStable` reads the live documents after its
+    /// cold reads, and retries once when the set of live owners changed
+    /// meanwhile. Here the view is taken before the job, so after the job:
+    /// - changed live ownership retries once, then fails like the original;
+    /// - a live Session that appended since its view searches again once with
+    ///   a fresh view (that run's cold reads are already indexed, so its cut
+    ///   is a short window old), and that result stands.
+    pub async fn search_on_host(&self, query: &WireText, cancel: &Cancel) -> Result<SearchValue, HostError> {
+        let (query, provider) = self.search_start(query, cancel)?;
+        let Some(engine) = provider.detached() else {
+            // An engine without a detached handle runs here, on the host thread.
+            let headers = self.headers_on_host().await.map_err(|error| search_failure(Failure::Plain(error), cancel))?;
+            let live = super::session_query::LiveInput::default();
+            return collect(provider.as_ref(), visible(headers), &query, &live, cancel)
+                .map_err(|failure| search_failure(failure, cancel));
+        };
+        let mut appended = false;
+        for attempt in 0..3 {
+            let headers = self.headers_on_host().await.map_err(|error| search_failure(Failure::Plain(error), cancel))?;
+            let view = Arc::new(match &self.live {
+                Some(live) => super::session_query::LiveView::observe(live),
+                None => super::session_query::LiveView::empty(),
+            });
+            let live = super::session_query::LiveInput(Some(view.clone()));
+            let (engine, query, job_cancel) = (engine.clone(), query.clone(), cancel.clone());
+            let result = crate::offthread::blocking(move || collect(engine.as_ref(), visible(headers), &query, &live, &job_cancel)).await;
+            let Some(registry) = &self.live else {
+                return result.map_err(|failure| search_failure(failure, cancel));
+            };
+            if super::session_query::LiveView::bound_ids(registry) != *view.ids() {
+                if attempt - usize::from(appended) >= 1 {
+                    break;
+                }
+                continue;
+            }
+            if appended || view.same_cut(registry) {
+                return result.map_err(|failure| search_failure(failure, cancel));
+            }
+            appended = true;
+        }
+        Err(search_failure(
+            Failure::Query(QueryError::new(
+                "SESSION_QUERY_PERSISTENCE_FAILED",
+                "session-search persistence observation did not stabilize after one retry",
+            )),
+            cancel,
+        ))
+    }
+
+    fn search_start(&self, query: &WireText, cancel: &Cancel) -> Result<(WireText, Arc<dyn SessionSearchProvider>), HostError> {
         if cancel.is_cancelled() {
             return Err(HostError::new("gateway/cancelled", "session search was aborted"));
         }
         let query = normalize_search_query(query)?;
-        let provider = self.search.as_ref().ok_or_else(|| {
+        let provider = self.search.clone().ok_or_else(|| {
             HostError::internal(
                 "session search is unavailable: this deployment does not mount @deepseek-ai/dsh-session-query",
             )
         })?;
-        self.collect(provider.as_ref(), &query, cancel).map_err(|failure| match failure {
-            _ if cancel.is_cancelled() => HostError::new("gateway/cancelled", "session search was aborted"),
-            Failure::Query(error) if error.code == "SESSION_QUERY_ABORTED" => {
-                HostError::new("gateway/cancelled", "session search was aborted")
-            }
-            failure => HostError::internal(format!("session search failed: {}", failure.text())),
-        })
+        Ok((query, provider))
     }
+}
 
-    fn collect(&self, provider: &dyn SessionSearchProvider, query: &WireText, cancel: &Cancel) -> Result<SearchValue, Failure> {
-        // Subagent children and side conversations are not sidebar rows, so they take no result slot.
-        let visible: HashMap<String, WireText> = self
-            .headers()
-            .map_err(Failure::Plain)?
-            .into_iter()
-            .filter(|header| header.cwd.is_some() && header.origin.is_none())
-            .map(|header| (String::from_utf16_lossy(&header.id.0), header.id))
-            .collect();
-        if visible.is_empty() {
-            return Ok(SearchValue { items: Vec::new(), has_more: false });
+fn search_failure(failure: Failure, cancel: &Cancel) -> HostError {
+    match failure {
+        _ if cancel.is_cancelled() => HostError::new("gateway/cancelled", "session search was aborted"),
+        Failure::Query(error) if error.code == "SESSION_QUERY_ABORTED" => {
+            HostError::new("gateway/cancelled", "session search was aborted")
         }
-        let query = String::from_utf16_lossy(&query.0);
-        let mut authorized: Vec<SearchItem> = Vec::new();
-        let mut accepted: HashSet<String> = HashSet::new();
-        let mut seen_cursors: HashSet<String> = HashSet::new();
-        let mut cursor: Option<String> = None;
-        let mut calls = 0;
-        let mut page_limit = RESULT_LIMIT;
-        while authorized.len() <= RESULT_LIMIT {
-            if cancel.is_cancelled() {
-                return Err(Failure::Query(QueryError::new("SESSION_QUERY_ABORTED", "session-search aborted")));
-            }
-            if calls >= PROVIDER_CALL_LIMIT {
-                return Err(Failure::Plain(format!(
-                    "session search provider exceeded the {PROVIDER_CALL_LIMIT}-call work budget"
-                )));
-            }
-            calls += 1;
-            let requested_cursor = cursor.clone();
-            let requested_limit = page_limit;
-            let request = SearchRequest {
-                query: query.clone(),
-                session_filters: Vec::new(),
-                event_filters: vec![
-                    EventFilter::Type(MESSAGE_TYPES.iter().map(|t| t.to_string()).collect()),
-                    EventFilter::Surface(vec!["current".into()]),
-                ],
-                limit: Some(requested_limit as f64),
-                cursor: requested_cursor.clone(),
-                cancel: cancel.clone(),
-            };
-            let page = match provider.search_sessions(&request) {
-                Ok(page) => page,
-                Err(error) => {
-                    if requested_cursor.is_none() && error.code == "SESSION_QUERY_INVALID_LIMIT" && requested_limit > 1 {
-                        page_limit = (requested_limit / 2).max(1);
-                        continue;
-                    }
-                    if requested_cursor.is_some() && error.code == "SESSION_QUERY_STALE_CURSOR" {
-                        authorized.clear();
-                        accepted.clear();
-                        seen_cursors.clear();
-                        cursor = None;
-                        continue;
-                    }
-                    return Err(Failure::Query(error));
-                }
-            };
-            if page.items.len() > requested_limit {
-                return Err(Failure::Plain(format!(
-                    "session search provider returned {} items; maximum is {requested_limit}",
-                    page.items.len()
-                )));
-            }
-            for hit in page.items {
-                if authorized.len() > RESULT_LIMIT {
-                    continue;
-                }
-                let best = &hit.best_match;
-                let Some(session_id) = visible.get(&hit.session_id) else { continue };
-                if best.session_id != hit.session_id
-                    || best.surface != "current"
-                    || !MESSAGE_TYPES.contains(&best.event_type.as_str())
-                    || accepted.contains(&hit.session_id)
-                {
-                    continue;
-                }
-                accepted.insert(hit.session_id.clone());
-                authorized.push(SearchItem {
-                    session_id: session_id.clone(),
-                    snippet: truncate_code_points(&best.snippet, SNIPPET_MAX_CODE_POINTS),
-                });
-            }
-            if let Some(next) = &page.next_cursor {
-                if !seen_cursors.insert(next.clone()) {
-                    return Err(Failure::Plain("session search provider repeated a continuation cursor".into()));
-                }
-            }
-            if authorized.len() > RESULT_LIMIT || page.next_cursor.is_none() {
-                break;
-            }
-            cursor = page.next_cursor;
-        }
-        let has_more = authorized.len() > RESULT_LIMIT;
-        authorized.truncate(RESULT_LIMIT);
-        Ok(SearchValue { items: authorized, has_more })
+        failure => HostError::internal(format!("session search failed: {}", failure.text())),
     }
+}
+
+/// Subagent children and side conversations are not sidebar rows, so they take no result slot.
+fn visible(headers: Vec<crate::session_files::Header>) -> HashMap<String, WireText> {
+    headers
+        .into_iter()
+        .filter(|header| header.cwd.is_some() && header.origin.is_none())
+        .map(|header| (String::from_utf16_lossy(&header.id.0), header.id))
+        .collect()
+}
+
+/// The engine's pages, authorized against `visible`. Cold I/O only.
+fn collect(
+    provider: &dyn SessionSearchProvider,
+    visible: HashMap<String, WireText>,
+    query: &WireText,
+    live: &super::session_query::LiveInput,
+    cancel: &Cancel,
+) -> Result<SearchValue, Failure> {
+    if visible.is_empty() {
+        return Ok(SearchValue { items: Vec::new(), has_more: false });
+    }
+    let query = String::from_utf16_lossy(&query.0);
+    let mut authorized: Vec<SearchItem> = Vec::new();
+    let mut accepted: HashSet<String> = HashSet::new();
+    let mut seen_cursors: HashSet<String> = HashSet::new();
+    let mut cursor: Option<String> = None;
+    let mut calls = 0;
+    let mut page_limit = RESULT_LIMIT;
+    while authorized.len() <= RESULT_LIMIT {
+        if cancel.is_cancelled() {
+            return Err(Failure::Query(QueryError::new("SESSION_QUERY_ABORTED", "session-search aborted")));
+        }
+        if calls >= PROVIDER_CALL_LIMIT {
+            return Err(Failure::Plain(format!(
+                "session search provider exceeded the {PROVIDER_CALL_LIMIT}-call work budget"
+            )));
+        }
+        calls += 1;
+        let requested_cursor = cursor.clone();
+        let requested_limit = page_limit;
+        let request = SearchRequest {
+            query: query.clone(),
+            session_filters: Vec::new(),
+            event_filters: vec![
+                EventFilter::Type(MESSAGE_TYPES.iter().map(|t| t.to_string()).collect()),
+                EventFilter::Surface(vec!["current".into()]),
+            ],
+            limit: Some(requested_limit as f64),
+            cursor: requested_cursor.clone(),
+            cancel: cancel.clone(),
+            live: live.clone(),
+        };
+        let page = match provider.search_sessions(&request) {
+            Ok(page) => page,
+            Err(error) => {
+                if requested_cursor.is_none() && error.code == "SESSION_QUERY_INVALID_LIMIT" && requested_limit > 1 {
+                    page_limit = (requested_limit / 2).max(1);
+                    continue;
+                }
+                if requested_cursor.is_some() && error.code == "SESSION_QUERY_STALE_CURSOR" {
+                    authorized.clear();
+                    accepted.clear();
+                    seen_cursors.clear();
+                    cursor = None;
+                    continue;
+                }
+                return Err(Failure::Query(error));
+            }
+        };
+        if page.items.len() > requested_limit {
+            return Err(Failure::Plain(format!(
+                "session search provider returned {} items; maximum is {requested_limit}",
+                page.items.len()
+            )));
+        }
+        for hit in page.items {
+            if authorized.len() > RESULT_LIMIT {
+                continue;
+            }
+            let best = &hit.best_match;
+            let Some(session_id) = visible.get(&hit.session_id) else { continue };
+            if best.session_id != hit.session_id
+                || best.surface != "current"
+                || !MESSAGE_TYPES.contains(&best.event_type.as_str())
+                || accepted.contains(&hit.session_id)
+            {
+                continue;
+            }
+            accepted.insert(hit.session_id.clone());
+            authorized.push(SearchItem {
+                session_id: session_id.clone(),
+                snippet: truncate_code_points(&best.snippet, SNIPPET_MAX_CODE_POINTS),
+            });
+        }
+        if let Some(next) = &page.next_cursor {
+            if !seen_cursors.insert(next.clone()) {
+                return Err(Failure::Plain("session search provider repeated a continuation cursor".into()));
+            }
+        }
+        if authorized.len() > RESULT_LIMIT || page.next_cursor.is_none() {
+            break;
+        }
+        cursor = page.next_cursor;
+    }
+    let has_more = authorized.len() > RESULT_LIMIT;
+    authorized.truncate(RESULT_LIMIT);
+    Ok(SearchValue { items: authorized, has_more })
 }

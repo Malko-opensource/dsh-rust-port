@@ -23,6 +23,10 @@ MUTANTS = [
  ('M16', 'retry.rs', 'Some(delay) if delay > policy.max_delay_ms => {', 'Some(delay) if false && delay > policy.max_delay_ms => {', 'llm_deepseek::retry'),
  ('M17', 'provider.rs', '                            if let Some(acceptance) = accept.take() {\n                                acceptance.run().await;\n                            }', '', 'llm_deepseek::provider'),
  ('M18', 'account.rs', '} else if error.code == "QUOTA" {', '} else if error.code == "QUOTA_X" {', 'llm_deepseek::account'),
+ ('M20', 'retry.rs', 'let _guard = guard;', 'std::mem::forget(guard);', 'llm_deepseek::retry'),
+ ('M21', 'provider.rs', 'if *caller.borrow() && !idle_timeout(&error) {', 'if *caller.borrow() && error.code != "TIMEOUT" {', 'llm_deepseek::provider'),
+ ('M22', 'provider.rs', 'match tokio::time::timeout(idle, request).await {\n            Ok(outcome) => outcome,\n            Err(_) => Err(Failed::Request(LlmError::new(IDLE_TIMEOUT, "TIMEOUT"), None)),\n        }', 'request.await', 'llm_deepseek::provider::tests::a_stalled'),
+ ('M23', 'listing_cache.rs', 'state.pending.push(refresh);', 'drop(refresh);', 'llm_deepseek::listing_cache'),
  ('M19', 'retry.rs', 'Some("step/start" | "turn/end") => state.clear(),', 'Some("turn/end") => state.clear(),', 'llm_deepseek::retry'),
 ]
 only = set(sys.argv[1:])

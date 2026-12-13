@@ -66,7 +66,7 @@ desktop switch: (a) the desktop's welcome flow must write the key where credenti
 provided as `deepseekAccount`, or the dsh-deepseek-account port.
 
 ### Tests (check crate, `cargo-q.sh test --offline --manifest-path runtime/Cargo.toml --lib -- plugins::llm_deepseek`)
-95 passed, 0 failed, 0 ignored. Expected data recorded from the original with `core-llm/record/record.ts`
+99 passed, 0 failed, 0 ignored. Expected data recorded from the original with `core-llm/record/record.ts`
 (`tsx --tsconfig original-841f76d/tsconfig.base.json`): 78 listing bodies, 31 catalog resolutions + 3 refusals, 49 protocol
 configs, 10 api-key and 9 account configs, 6 model infos, 4 retry policies × 18 delays. Original specs ported: deepseek-auth
 destinations/candidates/authorize (all 31 cases); llm-deepseek listing (incl. loopback requestModelListing), listed-catalog,
@@ -75,12 +75,28 @@ route-credential / official-route-turn (scripted transport + one loopback HTTP e
 api-key discovery/listing/config; account provider/quota/signout/tasks/config; llm-retry retry (at the waterfall boundary;
 the agent loop's own retry loop is the spine's), persistence (projection), executor config. No real network: loopback
 servers and scripted transports/loaders only.
-Mutations (`core-llm/mut/mutate.py`, each restored byte for byte, tree diffed against `mut/pre` afterwards): 19/19 caught
-(M15 first survived; the captured-callback test now uses a policy-less route and catches it).
-Shared crate: unchanged by this worker (nothing copied back); the patch applies cleanly.
+Mutations (`core-llm/mut/mutate.py`, each restored byte for byte, tree diffed against `mut/pre` afterwards): 23/23 caught
+(auth order/destination/bearer, listing tool-mode, catalog gate and cap, config bound, cache single-flight/rescope/
+admitted refresh, onRequestError mapping, revoked-before-dispatch, account task cancellation and QUOTA mapping, x-api-key
+header, retry budget/over-cap/lifetime/step reset/drop guard, extension acceptance, idle classification and pre-transport
+idle bound). M15 and M23 first survived; their tests were strengthened (policy-less captured callback; refresh held at its
+credential lookup) and then caught them.
+Shared crate: unchanged by this worker (nothing copied back). The check crate was re-synced to the current shared tree
+(rsync, then the patch's four shared-file hunks) and `cargo-q.sh check --offline --manifest-path runtime/Cargo.toml --lib
+--tests` exits 0 with the patch; the 99 module tests pass there. Full `--lib` run on that tree: 2246 ok; 12 failures that
+fail identically without the patch (assistant_attempt, deepseek_messages::sse, desktop_profile build version,
+desktop_settings startup reload, 6 agentflow host tests, context instructions baseline, permissions user_questions) and
+2 tests that hang the same way (liveshare js_json deep_text, agentflow external_change); `plugins::spill` private_root
+failed once in the full run and passes alone with the patch (flaky). desktop_profile/desktop_root/sdk_cli tests pass with
+the patch except the pre-existing build-version failure.
 
 ### SDK replay
-<filled below>
+`node tools/original-replay.mjs run --port ~/factory/dsh-rust-port-checks/core-llm/dsh-llm --name llm-sdk-2 snapshots/sdk`
+(from `~/factory/dsh-rust-port`; binary built in the check crate with the routes chained, after all review fixes):
+**5/48, the same five scenarios as `inventory/replay/cycle2-landed.json`** (report `inventory/replay/llm-sdk-2.json`;
+the first build gave the same in `llm-sdk.json`); no dsh process left afterwards. `account-provider-signout` still fails,
+as before: its fixture intercepts `llm/stream` for `deepseek-account` in a local JS module, so the account adapter never
+runs there.
 
 ### Known differences (each with a reason)
 1. Request images: an image block for an image-capable model fails the request loudly (`INVALID_REQUEST`, nothing
@@ -105,6 +121,9 @@ Shared crate: unchanged by this worker (nothing copied back); the patch applies 
 10. `settings.configure({auto:false})` (registerDeepSeekProvider) is not called: no settings service on plugin_host.
 11. The agent loop's `GenerateOptions.body` carries no `reasoningEffort`/`maxTokens` (agent options or resolveCallConfig);
     the adapter then uses the route defaults, so an explicit effort selection does not reach the request. Ask A6.
+12. Idle bound before the first chunk: credential release and extension/request preparation run under one
+    `streamIdleTimeoutMs` window, then `MessagesStream` applies its own window per demand; the original's single
+    watchdog is pulsed across both, so the first chunk may take up to two windows here.
 
 ### Spine asks (plugin_host not widened)
 - A1 `Adapter::resolve_model(provider, model, signal) -> BoxFuture<Result<ModelInfo, LlmFailure>>` (or a prepared call),
@@ -125,3 +144,13 @@ Shared crate: unchanged by this worker (nothing copied back); the patch applies 
 `@deepseek-ai/dsh-deepseek-account` (the `deepseekAccount` sign-in service; `auth.rs` defines the trait it must implement),
 `@deepseek-ai/dsh-authorization`, llm-pi-ai, the Files API pieces of llm-deepseek, `runtime.spec.ts`/`serialize.spec.ts`/
 `stream.spec.ts` (transport/serialization: covered by `deepseek_messages`' own tests).
+
+### GPT review (gpt-review.sh, gpt-6-sol low)
+- `reviews/llm.out` (round 1): BLOCKER retry.rs — a dropped recovery future never settled, so disposal could wait
+  forever → fixed with a `Settled` drop guard; SHOULD-FIX provider.rs — a caller abort must not keep a non-idle
+  `TIMEOUT` → fixed (`Failed::{Prepare, Request}`, only the idle watchdog's TIMEOUT survives an abort; prepare-phase
+  failures keep their code with kind `aborted`). Verdict "integrate after blockers".
+- `reviews/llm2.out` (round 2): BLOCKER provider.rs — the idle watchdog must also bound credential release and
+  extension preparation → fixed (`tokio::time::timeout` over that phase); SHOULD-FIX listing_cache.rs — a timer-admitted
+  refresh must join `pending` atomically → fixed. Verdict "integrate after blockers".
+- `reviews/llm3.out` (round 3): all four FIXED, no further finding. Verdict **integrate**.

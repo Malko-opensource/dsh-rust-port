@@ -272,3 +272,17 @@ fn policy_key_and_delay_match_the_original() {
         }
     }
 }
+
+/// A recovery whose future the caller drops (a cancelled turn) still settles, so
+/// disposal does not wait for it forever.
+#[tokio::test(start_paused = true)]
+async fn disposal_does_not_wait_for_a_dropped_recovery() {
+    let h = harness(0.5);
+    let input = h.input("mock", Some(normal(2, 60_000.0, 60_000.0, 0.0)), code("SERVER"), crate::plugin_host::registries::never());
+    let task = tokio::spawn(waterfall(h.ctx.listeners::<AgentRequestError>(), input, delegate_none()));
+    tokio::task::yield_now().await;
+    task.abort();
+    let _ = task.await;
+    let settled = tokio::time::timeout(std::time::Duration::from_secs(3600), h.fiber.stop_and_settle(&h.ctx)).await;
+    assert!(settled.is_ok(), "disposal waited for a dropped recovery");
+}

@@ -141,30 +141,38 @@ struct AttachmentValue<'a> {
 impl SessionHost {
     /// `session/attachment`: one verified stored image as base64. `Err` is IPC failure text.
     pub fn attachment(&self, request: &AttachmentRequest) -> Result<String, String> {
-        use base64::Engine;
-        let unreadable = || HostError::internal("Unable to read image attachment.").into_ipc();
-        let store = self.attachments.as_ref().ok_or_else(unreadable)?;
-        let text = serde_json::to_string(&request.attachment).map_err(|_| unreadable())?;
-        let reference: crate::image_store::ImageReference = match serde_json::from_str(&text) {
-            Ok(reference) => reference,
-            // A non-integral size (or a non-UTF-16 id) cannot match any stored image.
-            Err(_) => {
-                return Err(crate::remote_failure::RemoteFailure::attachment(crate::image_store::AttachmentError {
-                    code: crate::contracts::port_error_713e480fd4f9::T_AttachmentErrorCode::V_ATTACHMENT_CORRUPT,
-                    message: "Stored attachment metadata does not match its reference.",
-                })
-                .into_ipc())
-            }
-        };
-        let data = store
-            .read_history_image(&reference)
-            .map_err(|error| crate::remote_failure::RemoteFailure::attachment(error).into_ipc())?;
-        serde_json::to_string(&AttachmentValue {
-            attachment: &request.attachment,
-            data: base64::engine::general_purpose::STANDARD.encode(data),
-        })
-        .map_err(|_| unreadable())
+        read_attachment(self.attachments.as_ref(), request)
     }
+}
+
+/// `session/attachment` against the attachment store alone (cold I/O).
+pub(crate) fn read_attachment(
+    store: Option<&crate::attachment_store::LocalAttachments>,
+    request: &AttachmentRequest,
+) -> Result<String, String> {
+    use base64::Engine;
+    let unreadable = || HostError::internal("Unable to read image attachment.").into_ipc();
+    let store = store.ok_or_else(unreadable)?;
+    let text = serde_json::to_string(&request.attachment).map_err(|_| unreadable())?;
+    let reference: crate::image_store::ImageReference = match serde_json::from_str(&text) {
+        Ok(reference) => reference,
+        // A non-integral size (or a non-UTF-16 id) cannot match any stored image.
+        Err(_) => {
+            return Err(crate::remote_failure::RemoteFailure::attachment(crate::image_store::AttachmentError {
+                code: crate::contracts::port_error_713e480fd4f9::T_AttachmentErrorCode::V_ATTACHMENT_CORRUPT,
+                message: "Stored attachment metadata does not match its reference.",
+            })
+            .into_ipc())
+        }
+    };
+    let data = store
+        .read_history_image(&reference)
+        .map_err(|error| crate::remote_failure::RemoteFailure::attachment(error).into_ipc())?;
+    serde_json::to_string(&AttachmentValue {
+        attachment: &request.attachment,
+        data: base64::engine::general_purpose::STANDARD.encode(data),
+    })
+    .map_err(|_| unreadable())
 }
 
 /// `resolveAgent`'s failure: another process's write lease is

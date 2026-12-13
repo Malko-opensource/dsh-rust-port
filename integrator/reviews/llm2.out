@@ -1,0 +1,14 @@
+## Round 1 findings
+
+- **FIXED — retry disposal** ([retry.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-llm/runtime/src/plugins/llm_deepseek/retry.rs:284)). Each admitted recovery owns a `Settled` guard. Dropping its future signals completion, so disposal can drain it.
+- **PARTLY — abort classification** ([provider.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-llm/runtime/src/plugins/llm_deepseek/provider.rs:456)). Request failures now report `ABORTED` on caller cancellation unless they match the idle timeout. Failures from `connect` or admission retain their code and get an `aborted` finish kind, as intended for the pre-generation path. The remaining idle-watchdog gap below means the claimed behavior does not cover the whole request.
+
+## Additional findings
+
+- **BLOCKER — [provider.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-llm/runtime/src/plugins/llm_deepseek/provider.rs:290):** The original starts its idle watchdog before `request()`, covering credential resolution and extension preparation. The port starts transport activity only at `transport.open` (line 417). If `resolve_auth` or extension preparation stalls, the request can remain pending instead of producing `TIMEOUT`.
+- **SHOULD-FIX — [listing_cache.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-llm/runtime/src/plugins/llm_deepseek/listing_cache.rs:280):** A fired timer spawns a refresh before adding its handle to `pending` at line 294. Disposal can drain `pending` in that interval and return while the refresh still runs. The original adds the refresh operation to its pending set synchronously when the timer fires.
+
+I found no further retry-policy mismatch requiring a finding. This was a read-only review; cargo was not run.
+
+integrate after blockers
+EXIT 0

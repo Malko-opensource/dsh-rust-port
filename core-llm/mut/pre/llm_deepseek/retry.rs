@@ -139,6 +139,15 @@ impl Default for Internals {
     }
 }
 
+/// Marks one admitted recovery settled when dropped.
+struct Settled(watch::Sender<bool>);
+
+impl Drop for Settled {
+    fn drop(&mut self) {
+        self.0.send_replace(true);
+    }
+}
+
 struct Retry {
     ctx: Context,
     handle: ProjectionHandle<RetryProjection>,
@@ -278,11 +287,12 @@ pub fn apply(ctx: &Context, config: &Value, internals: Internals) -> Result<(), 
             active.retain(|settled| !*settled.borrow());
             active.push(settled);
         }
+        // Settled when the recovery completes or its future is dropped (a cancelled caller).
+        let guard = Settled(done);
         let operation = listener.clone().recover(input, next);
         Box::pin(async move {
-            let outcome = operation.await;
-            done.send_replace(true);
-            outcome
+            let _guard = guard;
+            operation.await
         })
     }))?;
     let draining = retry.clone();

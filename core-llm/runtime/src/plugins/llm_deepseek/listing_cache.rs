@@ -280,16 +280,19 @@ impl ModelListingCache {
         state.timer = Some(tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(delay as u64)).await;
             let Some(cache) = me.upgrade() else { return };
-            let refresh = {
-                let me = cache.me.clone();
-                tokio::spawn(async move {
-                    if let Some(cache) = me.upgrade() {
-                        cache.refresh(settings).await;
-                    }
-                })
-            };
+            // The refresh joins `pending` in the same step that starts it, so a disposal
+            // either sees it or finds the cache closed first.
             let mut state = cache.state.lock().unwrap();
             state.timer = None;
+            if state.closed {
+                return;
+            }
+            let me = cache.me.clone();
+            let refresh = tokio::spawn(async move {
+                if let Some(cache) = me.upgrade() {
+                    cache.refresh(settings).await;
+                }
+            });
             state.pending.retain(|task| !task.is_finished());
             state.pending.push(refresh);
         }));

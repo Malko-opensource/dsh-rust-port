@@ -22,6 +22,8 @@ struct Harness {
     clock: Arc<Mutex<f64>>,
     token: Arc<Mutex<Option<String>>>,
     following: Arc<Mutex<bool>>,
+    /// While set, credential lookups wait for it to open.
+    gate: Arc<Mutex<Option<tokio::sync::watch::Receiver<bool>>>>,
 }
 
 fn listing(ids: &[&str]) -> ModelListing {
@@ -55,6 +57,7 @@ fn harness(timeout_ms: f64, honors_abort: bool) -> Harness {
     let clock: Arc<Mutex<f64>> = Arc::default();
     let token = Arc::new(Mutex::new(Some("token-a".to_owned())));
     let following = Arc::new(Mutex::new(true));
+    let gate: Arc<Mutex<Option<tokio::sync::watch::Receiver<bool>>>> = Arc::default();
     let settings = ListingSettings { url: "https://api.example/models".into(), timeout_ms, max_age_ms: 100.0 };
     let deps = Dependencies {
         settings: {
@@ -64,9 +67,16 @@ fn harness(timeout_ms: f64, honors_abort: bool) -> Harness {
         },
         credential: {
             let token = token.clone();
+            let gate = gate.clone();
             Arc::new(move |_url| {
                 let headers = token.lock().unwrap().clone().map(|token| vec![("x-test-token".to_owned(), token)]);
-                Box::pin(async move { Ok(headers) })
+                let gate = gate.lock().unwrap().clone();
+                Box::pin(async move {
+                    if let Some(mut gate) = gate {
+                        let _ = gate.wait_for(|open| *open).await;
+                    }
+                    Ok(headers)
+                })
             })
         },
         load: {
@@ -111,7 +121,7 @@ fn harness(timeout_ms: f64, honors_abort: bool) -> Harness {
             })
         },
     };
-    Harness { cache: ModelListingCache::new(deps), settings, loads, info, warn, changed, clock, token, following }
+    Harness { cache: ModelListingCache::new(deps), settings, loads, info, warn, changed, clock, token, following, gate }
 }
 
 impl Harness {
@@ -351,4 +361,29 @@ async fn zero_max_age_refreshes_on_access_without_an_automatic_loop() {
 fn credential_headers_serialize_in_name_order() {
     let headers = vec![("b".to_owned(), "2".to_owned()), ("a".to_owned(), "1".to_owned())];
     assert_eq!(serialize_auth_headers(&headers), r#"[["a","1"],["b","2"]]"#);
+}
+
+/// listing-cache.ts "awaits a pending automatic credential lookup on disposal": a refresh
+/// admitted by the timer joins `pending`, so disposal awaits it; its late result is dropped.
+#[tokio::test(start_paused = true)]
+async fn disposal_awaits_an_admitted_automatic_refresh() {
+    let h = harness(60_000.0, true);
+    let first = h.view(None);
+    flush().await;
+    h.settle(0, Ok(listing(&["a"])));
+    first.await.unwrap().unwrap();
+    let (open, gate) = tokio::sync::watch::channel(false);
+    *h.gate.lock().unwrap() = Some(gate);
+    h.advance(100.0);
+    tokio::time::sleep(Duration::from_millis(101)).await;
+    flush().await;
+    assert_eq!(h.load_count(), 1, "the refresh waits for its credential");
+    let cache = h.cache.clone();
+    let disposal = tokio::spawn(async move { cache.dispose().await });
+    flush().await;
+    assert!(!disposal.is_finished(), "disposal waits for the admitted refresh");
+    open.send_replace(true);
+    disposal.await.unwrap();
+    assert_eq!(h.load_count(), 1, "a disposed cache loads nothing");
+    assert_eq!(h.cache.current().listing, Some(Arc::new(listing(&["a"]))));
 }

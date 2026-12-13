@@ -52,6 +52,8 @@ type AgentFacts = HashMap<WireText, bool>;
 
 impl SessionHost {
     fn agent_facts(&self) -> AgentFacts {
+        // Thread policy layer A: the live registry is host state.
+        crate::debug_assert_host_thread!();
         self.agents
             .as_ref()
             .and_then(|agents| agents.list().ok())
@@ -173,8 +175,29 @@ impl SessionHost {
     }
 
     /// `session/list`: every visible attached and persisted Session, newest activity first.
+    /// Synchronous: the store reads run on the calling thread.
     pub fn list(&self) -> Result<ListValue, HostError> {
-        let headers = self.headers().map_err(HostError::internal)?;
+        let (live, cold) = self.split_rows(self.headers().map_err(HostError::internal)?);
+        let cold = cold_rows(self.store.as_ref(), cold);
+        Ok(finish(live, cold))
+    }
+
+    /// [`Self::list`] for a caller on the host thread: the bound writers are
+    /// summarized here; the stored headers and the cold summaries are read on
+    /// the blocking pool from the store handle and owned headers alone.
+    pub async fn list_on_host(&self) -> Result<ListValue, HostError> {
+        let headers = self.headers_on_host().await.map_err(HostError::internal)?;
+        let (live, cold) = self.split_rows(headers);
+        let store = self.store.clone();
+        let cold = crate::offthread::blocking(move || cold_rows(store.as_ref(), cold)).await;
+        Ok(finish(live, cold))
+    }
+
+    /// `summaryFor` of every bound header, read under its writer's lock, and
+    /// the remaining headers that have a workspace.
+    fn split_rows(&self, headers: Vec<Header>) -> (Vec<SummaryRow>, Vec<Header>) {
+        // Thread policy layer A: the live registry is host state.
+        crate::debug_assert_host_thread!();
         let agents = self.agent_facts();
         let mut live = Vec::new();
         let mut cold = Vec::new();
@@ -190,26 +213,33 @@ impl SessionHost {
                 None => {}
             }
         }
-        let mut items = live;
-        for summary in self.store.summarize(cold) {
-            items.push(SummaryRow {
-                projections: summary
-                    .projections
-                    .as_ref()
-                    .and_then(|hints| to_raw_value(hints).ok()),
-                session_id: summary.session_id,
-                updated_at: summary.updated_at,
-                agent_available: false,
-                format_status: Some(summary.format_status),
-                running: false,
-                blank: summary.blank,
-                parent_session_id: summary.parent_session_id,
-                origin: summary.origin,
-                cwd: Some(summary.cwd),
-            });
-        }
-        // Stable, like Array.prototype.sort.
-        items.sort_by(|a, b| b.updated_at.total_cmp(&a.updated_at));
-        Ok(ListValue { items })
+        (live, cold)
     }
+}
+
+/// The store's summaries of Sessions that are not live. Cold I/O only.
+fn cold_rows(store: &dyn crate::session_files::SessionReader, cold: Vec<Header>) -> Vec<SummaryRow> {
+    store
+        .summarize(cold)
+        .into_iter()
+        .map(|summary| SummaryRow {
+            projections: summary.projections.as_ref().and_then(|hints| to_raw_value(hints).ok()),
+            session_id: summary.session_id,
+            updated_at: summary.updated_at,
+            agent_available: false,
+            format_status: Some(summary.format_status),
+            running: false,
+            blank: summary.blank,
+            parent_session_id: summary.parent_session_id,
+            origin: summary.origin,
+            cwd: Some(summary.cwd),
+        })
+        .collect()
+}
+
+fn finish(mut items: Vec<SummaryRow>, cold: Vec<SummaryRow>) -> ListValue {
+    items.extend(cold);
+    // Stable, like Array.prototype.sort.
+    items.sort_by(|a, b| b.updated_at.total_cmp(&a.updated_at));
+    ListValue { items }
 }

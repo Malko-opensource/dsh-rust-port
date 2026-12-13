@@ -1,0 +1,15 @@
+## Earlier findings
+
+| Finding | Status | Evidence |
+|---|---|---|
+| Round 1: dropped retry recovery could block disposal | **FIXED** | [retry.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-llm/runtime/src/plugins/llm_deepseek/retry.rs:284) gives each admitted recovery a `Settled` guard that signals on drop. |
+| Round 1: caller abort could retain the wrong failure code | **FIXED** | [provider.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-llm/runtime/src/plugins/llm_deepseek/provider.rs:468) reports `ABORTED` for a caller abort unless the failure is the idle watchdog’s timeout; pre-generation failures retain their code at line 482. |
+| Round 2: credential and request preparation lacked an idle bound | **FIXED** | [provider.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-llm/runtime/src/plugins/llm_deepseek/provider.rs:290) bounds both operations and produces the idle `TIMEOUT` at line 307. |
+| Round 2: disposal could miss an automatic refresh | **FIXED** | [listing_cache.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-llm/runtime/src/plugins/llm_deepseek/listing_cache.rs:285) checks `closed` and records the refresh in `pending` while holding the same lock. |
+
+Re-checking request order and failure classification against `adapter.ts`, retry behavior against `llm-retry/index.ts`, and cache lifecycle against `listing-cache.ts` found no further finding. The handoff’s recorded known differences remain the stated scope limits.
+
+This was a read-only review; cargo was not run.
+
+integrate
+EXIT 0

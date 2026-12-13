@@ -494,17 +494,78 @@ impl DesktopProfile {
         if !tree.has_service("@deepseek-ai/dsh-session-projection")? {
             return Ok(None);
         }
-        Ok(Some(
-            crate::projection_cache::ProjectionRegistry::configured(|owner| {
-                tree.has_service(owner).unwrap_or(false)
-            }),
-        ))
+        let registry = crate::projection_cache::ProjectionRegistry::configured(|owner| {
+            tree.has_service(owner).unwrap_or(false)
+        });
+        // A Host that mounts `dsh-subagent` also has its `subagent` identity
+        // projection, which parent-addressed history pages admit by.
+        Ok(Some(if tree.has_service("@deepseek-ai/dsh-subagent")? {
+            crate::plugins::subagent::session_host_binding::with_identity_unit(registry)
+        } else {
+            registry
+        }))
+    }
+
+    /// The `@deepseek-ai/dsh-session-query-sqlite` config object, or `None` when the
+    /// profile does not mount the search engine. A `dshHomePath('<file>')` path
+    /// resolves under `home`; validation is the engine's own (`Config::resolve`).
+    pub fn session_search_config(
+        &self,
+        home: &Path,
+    ) -> Result<Option<serde_json::Map<String, Value>>, String> {
+        let Some(raw) = self.tree()?.service_config("@deepseek-ai/dsh-session-query-sqlite")? else {
+            return Ok(None);
+        };
+        let mut config = match raw {
+            Value::Null => serde_json::Map::new(),
+            Value::Object(map) => map.clone(),
+            _ => return Err("Invalid session search configuration".into()),
+        };
+        let expression = config
+            .get("path")
+            .and_then(|field| field.get("__jsExpr"))
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        if let Some(expression) = expression {
+            let file = expression
+                .strip_prefix("dshHomePath('")
+                .and_then(|rest| rest.strip_suffix("')"))
+                .ok_or("Unsupported session search path expression")?;
+            config.insert("path".into(), Value::String(home.join(file).to_string_lossy().into_owned()));
+        }
+        Ok(Some(config))
     }
 
     pub fn session_store(
         &self,
         home: &Path,
     ) -> Result<std::sync::Arc<dyn crate::session_files::SessionReader>, String> {
+        let (files, segmented) = self.session_files(home)?;
+        match segmented {
+            Some(config) => Ok(std::sync::Arc::new(
+                crate::sqlite_sessions::SqliteSessions::new(files, &config)?,
+            )),
+            None => Ok(std::sync::Arc::new(files)),
+        }
+    }
+
+    /// The JSONL Session files as the concrete store the plugin root's
+    /// `sessionPersistence` shares with the Host (`desktop_root`); `None`
+    /// for the segmented SQLite store, whose package has no plugin-host port.
+    pub fn jsonl_session_store(
+        &self,
+        home: &Path,
+    ) -> Result<Option<std::sync::Arc<crate::session_files::SessionStore>>, String> {
+        let (files, segmented) = self.session_files(home)?;
+        Ok(segmented.is_none().then(|| std::sync::Arc::new(files)))
+    }
+
+    /// The configured Session files, and the SQLite store's config when the
+    /// segmented provider is the one enabled.
+    fn session_files(
+        &self,
+        home: &Path,
+    ) -> Result<(crate::session_files::SessionStore, Option<Value>), String> {
         use crate::session_files::{Encoding, SessionStore};
         let tree = self.tree()?;
         let jsonl = tree.service_config("@deepseek-ai/dsh-session-persistence-jsonl")?;
@@ -547,13 +608,7 @@ impl DesktopProfile {
             encoding,
             cache,
         };
-        if segmented {
-            Ok(std::sync::Arc::new(
-                crate::sqlite_sessions::SqliteSessions::new(files, &config)?,
-            ))
-        } else {
-            Ok(std::sync::Arc::new(files))
-        }
+        Ok((files, segmented.then_some(config)))
     }
     /// Compose the read side only when the effective primary context has one
     /// known native filesystem owner. Remote or plugin-owned mappings must be

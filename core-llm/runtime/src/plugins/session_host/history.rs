@@ -28,6 +28,23 @@ impl SessionHost {
         .map_err(|error| not_found_for(error, &request.address))
     }
 
+    /// [`Self::page`] for a caller on the host thread; only the cold read
+    /// leaves it ([`SessionHost::observe_async`]).
+    pub async fn page_on_host(&self, request: &PageRequest) -> Result<String, HostError> {
+        let spec = request::resolve(
+            request.through_seq,
+            request.before_seq,
+            request.max_messages,
+            request.turn_window,
+        )?;
+        self.observe_on_host(request.address.id(), |header, snapshot, _| {
+            validate_observation_address(&request.address, header, snapshot, self)?;
+            history(snapshot, &spec)
+        })
+        .await
+        .map_err(|error| not_found_for(error, &request.address))
+    }
+
     /// The exact projection baseline of one observation (`projections(observation)`).
     pub(crate) fn baseline(
         &self,

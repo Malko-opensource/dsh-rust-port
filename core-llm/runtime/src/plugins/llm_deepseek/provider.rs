@@ -260,14 +260,16 @@ fn has_image(messages: &[Value]) -> bool {
 
 impl Call {
     /// Everything before the HTTP exchange: connection, admission, credential, request body.
-    async fn open(self) -> Result<(Box<dyn MessagesSource>, Acceptance, Option<RequestAuth>), (LlmError, Option<RequestAuth>)> {
+    /// `Err(Prepare)`: `prepareCall` (connect, admission) failed before `generate`, so the
+    /// runtime's `adapterFailureChunk` reports it; `Err(Request)` failed inside `generate`.
+    async fn open(self) -> Result<(Box<dyn MessagesSource>, Acceptance, Option<RequestAuth>), Failed> {
         let options = &self.options;
         let caller = options.signal.clone();
         if *caller.borrow() {
-            return Err((LlmError::new("DeepSeek Messages request aborted", "ABORTED"), None));
+            return Err(Failed::Request(LlmError::new("DeepSeek Messages request aborted", "ABORTED"), None));
         }
-        let connection = (self.hooks.connect)(caller.clone()).await.map_err(|error| (error, None))?;
-        refuse_listed_model(&options.model, connection.refusals.get(&options.model)).map_err(|error| (error, None))?;
+        let connection = (self.hooks.connect)(caller.clone()).await.map_err(Failed::Prepare)?;
+        refuse_listed_model(&options.model, connection.refusals.get(&options.model)).map_err(Failed::Prepare)?;
         let protocol = connection.protocol.clone();
         let messages: Vec<Value> = options.body["messages"].as_array().cloned().unwrap_or_default();
         let configured = protocol.models.iter().find(|entry| entry.id == options.model).cloned();
@@ -277,7 +279,7 @@ impl Call {
             .is_some_and(|modalities| modalities.iter().any(|m| m == "image"));
         if accepts_images && has_image(&messages) {
             // Known difference: request images need the attachments store bridge (spine ask).
-            return Err((
+            return Err(Failed::Request(
                 LlmError::new(
                     "llm-deepseek: request images are not supported on this plugin-host route yet",
                     "INVALID_REQUEST",
@@ -285,13 +287,24 @@ impl Call {
                 None,
             ));
         }
-        let auth = (self.hooks.resolve_auth)(connection.clone(), protocol.base_url.clone()).await.map_err(|error| (error, None))?;
-        let Some(auth) = auth else {
-            return Err(((self.hooks.missing_credential)(&connection, &options.provider), None));
+        // The idle watchdog of `generate` also bounds credential release and extension
+        // preparation; the transport keeps its own idle window per demand from here on.
+        let idle = Duration::from_secs_f64(protocol.stream_idle_timeout_ms / 1000.0).max(Duration::from_millis(1));
+        let request = async {
+            let auth = (self.hooks.resolve_auth)(connection.clone(), protocol.base_url.clone())
+                .await
+                .map_err(|error| Failed::Request(error, None))?;
+            let Some(auth) = auth else {
+                return Err(Failed::Request((self.hooks.missing_credential)(&connection, &options.provider), None));
+            };
+            match self.request(&protocol, configured.as_ref(), &messages, &auth).await {
+                Ok((source, acceptance)) => Ok((source, acceptance, Some(auth))),
+                Err(error) => Err(Failed::Request(error, Some(auth))),
+            }
         };
-        match self.request(&protocol, configured.as_ref(), &messages, &auth).await {
-            Ok((source, acceptance)) => Ok((source, acceptance, Some(auth))),
-            Err(error) => Err((error, Some(auth))),
+        match tokio::time::timeout(idle, request).await {
+            Ok(outcome) => outcome,
+            Err(_) => Err(Failed::Request(LlmError::new(IDLE_TIMEOUT, "TIMEOUT"), None)),
         }
     }
 
@@ -435,17 +448,43 @@ impl Call {
     }
 }
 
+/// A failed call: before `generate` (`prepareCall`) or inside it, with the credential it
+/// carried.
+enum Failed {
+    Prepare(LlmError),
+    Request(LlmError, Option<RequestAuth>),
+}
+
+/// The idle watchdog's failure text (adapter.ts, and `MessagesStream`'s idle window).
+const IDLE_TIMEOUT: &str = "DeepSeek Messages stream idle timeout";
+
+/// The idle watchdog's failure (`timeoutOf(watchdog.signal, 'MESSAGES_IDLE')`).
+fn idle_timeout(error: &LlmError) -> bool {
+    error.code == "TIMEOUT" && error.message == IDLE_TIMEOUT
+}
+
 /// Apply the credential's classification (`auth.onRequestError`), then the generator's
-/// catch: a caller abort is `ABORTED`.
+/// catch: the idle watchdog's timeout wins, then a caller abort is `ABORTED`.
 async fn classify(error: LlmError, auth: Option<&RequestAuth>, caller: &Signal) -> LlmError {
     let error = match auth.and_then(|auth| auth.on_request_error.clone()) {
         Some(map) => map(error).await,
         None => error,
     };
-    if *caller.borrow() && error.code != "ABORTED" && error.code != "TIMEOUT" {
+    if *caller.borrow() && !idle_timeout(&error) {
         return LlmError::new("DeepSeek Messages request aborted", "ABORTED");
     }
     error
+}
+
+/// The terminal chunk of a failed call (`adapterFailureChunk(error, signal)`).
+async fn failure_chunk(failed: Failed, caller: &Signal) -> Value {
+    match failed {
+        Failed::Prepare(error) => {
+            let kind = if *caller.borrow() || error.code == "ABORTED" { "aborted" } else { "error" };
+            serde_json::json!({"type": "finish", "reason": {"kind": kind, "failure": error.failure()}})
+        }
+        Failed::Request(error, auth) => classify(error, auth.as_ref(), caller).await.chunk(),
+    }
 }
 
 impl ChunkStream for CallStream {
@@ -460,9 +499,7 @@ impl ChunkStream for CallStream {
                             Ok((source, accept, auth)) => {
                                 self.state = CallState::Streaming { source, accept: Some(accept), auth, caller };
                             }
-                            Err((error, auth)) => {
-                                return Some(classify(error, auth.as_ref(), &caller).await.chunk());
-                            }
+                            Err(failed) => return Some(failure_chunk(failed, &caller).await),
                         }
                     }
                     CallState::Streaming { mut source, mut accept, auth, caller } => match source.next().await {
