@@ -59,9 +59,51 @@ impl Plugin for ManagerPlugin {
             None => service::PluginManager::new(ctx, profile, config)?,
         };
         remote::provide(ctx, manager.clone())?;
+        // `ctx.inject(['connection'], scope => scope.effect(() =>
+        // scope.connection.fetch.register({ path: DETAIL_FILE_PATH, ... })))`.
+        ctx.plugin(Arc::new(DetailFileRoute(Arc::downgrade(&manager))), Value::Null, Default::default())?;
         plugin_reference::install(ctx, Arc::new(reference_reader(ctx, &manager)))?;
         let disposing = manager.clone();
         ctx.effect_async(move || Box::pin(async move { disposing.dispose().await }))?;
+        Ok(())
+    }
+}
+
+/// The detail-file route, registered while `connection` exists (index.ts:408-412).
+struct DetailFileRoute(std::sync::Weak<service::PluginManager>);
+
+impl Plugin for DetailFileRoute {
+    fn name(&self) -> &str {
+        "plugin-manager: /api/plugin-manager/detail-file"
+    }
+    fn inject(&self) -> Inject {
+        Inject::required(&[crate::plugin_host::registries::connection::SERVICE])
+    }
+    fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
+        use crate::plugin_host::registries::connection::{Connection, FetchHandler, FetchResponse, FetchRoute, RequestBody, SERVICE};
+        let connection = ctx.get::<Connection>(SERVICE).ok_or("the connection service is unavailable")?;
+        let manager = self.0.clone();
+        let fetch: std::rc::Rc<FetchHandler> = std::rc::Rc::new(move |request| {
+            let manager = manager.upgrade();
+            Box::pin(async move {
+                let manager = manager.ok_or("the plugin manager is disposed")?;
+                let response = manager.serve_detail_file(request.query()).await?;
+                Ok(FetchResponse {
+                    status: response.status,
+                    headers: response.headers.into_iter().map(|(name, value)| (name.to_owned(), value)).collect(),
+                    body: response.body,
+                })
+            })
+        });
+        connection.register(
+            ctx,
+            FetchRoute {
+                path: bundle_detail::DETAIL_FILE_PATH.into(),
+                methods: vec!["GET".into()],
+                request_body: RequestBody::Buffered,
+                fetch,
+            },
+        )?;
         Ok(())
     }
 }

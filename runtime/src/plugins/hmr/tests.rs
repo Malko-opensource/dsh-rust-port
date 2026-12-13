@@ -1104,6 +1104,83 @@ async fn disposes_the_plugin_from_inside_its_own_transaction_through_the_fiber()
     assert_eq!(drain(&hmr).await.unwrap_err(), "HMR is disposed");
 }
 
+/// A profile HMR fiber whose initial-scan reload is queued: the
+/// recorder, the readiness listener, the fiber and the service.
+async fn queued_profile_fiber(
+    home: &Path,
+) -> (crate::plugin_host::Context, Arc<Recording>, Arc<Ready>, Arc<crate::plugin_host::fiber::Fiber>, Hmr) {
+    use crate::plugin_host::{context::Scope, Root, RootFacts};
+    let dir = home.join("profiles/test");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("package.json"), r#"{"dsh":{"profile":{"bundles":[]}}}"#).unwrap();
+    let patch = dir.join("cordis.patch.yml");
+    std::fs::write(&patch, "- id: probe\n  config: { value: initial }\n").unwrap();
+    let ctx = Root::new(RootFacts {
+        home: home.to_path_buf(),
+        cwd: home.to_string_lossy().into_owned(),
+        env: HashMap::new(),
+        platform: "darwin",
+        resolve_package: Box::new(|_| None),
+    });
+    ctx.provide("loader", Arc::new(()), None).unwrap();
+    let recording = Arc::new(Recording::default());
+    let recomposer: Arc<dyn Recomposer> = recording.clone();
+    ctx.provide(RECOMPOSER_SERVICE, Arc::new(RecomposerService(recomposer)), None).unwrap();
+    let facts = json!({
+        "dir": dir, "patchPath": patch, "home": home, "overlayPaths": [], "startedBundles": [],
+    });
+    ctx.provide("profileContext", Arc::new(()), Some(Arc::new(Projection(facts)))).unwrap();
+    let ready = Arc::new(Ready::default());
+    ctx.provide(APP_READY_SERVICE, Arc::new(AppReadyService(ready.clone())), None).unwrap();
+    let config = json!({ "root": [], "awaitWriteFinish": false, "interval": 20 });
+    let fiber = ctx.plugin(Arc::new(HmrPlugin), config, Scope::default()).unwrap();
+    let mut hmr = None;
+    for _ in 0..200 {
+        hmr = ctx.get::<Hmr>(SERVICE);
+        if hmr.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let hmr = hmr.expect("hmr was not provided").as_ref().clone();
+    // The initial `add` of the existing patch and manifest queue their reloads.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    (ctx, recording, ready, fiber, hmr)
+}
+
+/// Ask B6 (desktop-spine2 SF): unloading a profile HMR whose application
+/// never became ready does not wait forever for the reloads queued behind
+/// readiness; they are cancelled (cordis starts the readiness disposer
+/// together with the watch disposers).
+#[tokio::test]
+async fn unloads_before_readiness_without_waiting_for_queued_reloads() {
+    let home_dir = tempdir("hmr-unready-");
+    let home = std::fs::canonicalize(home_dir.path()).unwrap();
+    let (ctx, recording, _ready, fiber, hmr) = queued_profile_fiber(&home).await;
+    let unload = tokio::time::timeout(Duration::from_secs(10), fiber.stop_and_settle(&ctx)).await;
+    assert!(unload.is_ok(), "the unload waited for a reload queued behind readiness");
+    assert!(recording.recomposed.lock().unwrap().is_empty());
+    assert_eq!(drain(&hmr).await.unwrap_err(), "HMR is disposed");
+}
+
+/// Ask B6 (desktop root mount test): readiness releases the queued
+/// initial reload, and the root unloads before that reload ran; it does not
+/// recompose the unloading root (which restarted every row and reported
+/// "service ... is already provided").
+#[tokio::test]
+async fn a_reload_released_by_readiness_does_not_run_once_the_unload_began() {
+    let home_dir = tempdir("hmr-quit-");
+    let home = std::fs::canonicalize(home_dir.path()).unwrap();
+    let (ctx, recording, ready, fiber, _hmr) = queued_profile_fiber(&home).await;
+    let commit = ready.0.lock().unwrap().take().unwrap();
+    commit();
+    // No await between readiness and the unload, as in a quick quit.
+    fiber.stop(&ctx);
+    let settled = tokio::time::timeout(Duration::from_secs(10), ctx.root().settle()).await;
+    assert!(settled.is_ok(), "the unload did not settle");
+    assert!(recording.recomposed.lock().unwrap().is_empty(), "recomposed while unloading");
+}
+
 #[tokio::test]
 async fn rejects_a_continuation_of_the_operation_as_nested() {
     let dir = tempdir("hmr-coord-");

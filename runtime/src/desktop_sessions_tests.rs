@@ -612,3 +612,83 @@ fn queued_prompts_are_edited_steered_and_removed_on_the_spine() {
         root.dispose().await;
     });
 }
+
+/// Ask B7: the desktop root's `sessionController` (agent.ts
+/// `resolveAgent`): the live Agent; a stored Session no Agent holds resumes
+/// once for concurrent callers; an unknown identity is
+/// `session/not-found`; a Session subagent routing owns is
+/// `session/agent-busy`, live or stored.
+#[test]
+fn the_session_controller_resolves_live_and_stored_sessions() {
+    use crate::plugin_host::registries::agents::{AgentMeta, CreateAgentOptions};
+    use crate::plugins::leaves2::tool_session_control::SessionController;
+    let fixture = fixture();
+    on_host(move |mailbox| async move {
+        let root = mount(&fixture, mailbox);
+        let provider = fixture.provider();
+        let sessions = DesktopSessions::new(root.context()).unwrap();
+        let controller = SpineSessionAgents { sessions: sessions.clone(), default: Arc::new(|| None) };
+        let created = sessions
+            .create(Some(&fixture.workspace), create_request(json!({"cwd": fixture.home.join("c")})), default(&provider))
+            .await
+            .unwrap_or_else(|e| panic!("{}", failed(e)));
+        let id = String::from_utf16_lossy(&created.f_sessionId.value().0);
+        let live = controller.resolve_agent(&id).await.unwrap();
+        assert_eq!(live.id(), id);
+        // Cold: two callers share one resume.
+        let agents = root.context().get::<crate::plugins::agent_loop::Agents>("agents").unwrap();
+        agents.dispose(&id).await.unwrap();
+        let (first, second) = tokio::join!(controller.resolve_agent(&id), controller.resolve_agent(&id));
+        let (first, second) = (first.unwrap(), second.unwrap());
+        assert_eq!(first.id(), id);
+        assert!(std::ptr::addr_eq(Arc::as_ptr(&first), Arc::as_ptr(&second)), "one resume serves both callers");
+        // A caller that stops waiting does not cancel the resume.
+        agents.dispose(&id).await.unwrap();
+        drop(controller.resolve_agent(&id));
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while agents.get(&id).is_none() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the abandoned resume still restores the Session");
+        let missing = controller.resolve_agent("no-such-session").await.err().unwrap();
+        assert_eq!(
+            (missing.code.as_str(), missing.message.as_str()),
+            ("session/not-found", "session \"no-such-session\" not found")
+        );
+        // A Session subagent routing owns, live and then stored.
+        let child = agents
+            .create_with(
+                root.context(),
+                CreateAgentOptions {
+                    session_id: "child".into(),
+                    meta: AgentMeta {
+                        cwd: Some(fixture.home.join("c").to_string_lossy().into_owned()),
+                        origin: Some("subagent".into()),
+                        delegation_depth: 1,
+                        ..AgentMeta::default()
+                    },
+                    agent_options: crate::plugin_host::registries::agents::AgentOptions {
+                        provider: Some("deepseek-official".into()),
+                        model: Some("deepseek-chat".into()),
+                        ..Default::default()
+                    },
+                    ..CreateAgentOptions::default()
+                },
+            )
+            .await
+            .unwrap();
+        child.session().flush(None).await.unwrap();
+        let busy = controller.resolve_agent("child").await.err().unwrap();
+        assert_eq!(
+            (busy.code.as_str(), busy.message.as_str()),
+            ("session/agent-busy", "session \"child\" is owned by subagent routing")
+        );
+        agents.dispose("child").await.unwrap();
+        let busy = controller.resolve_agent("child").await.err().unwrap();
+        assert_eq!(busy.code, "session/agent-busy");
+        assert!(agents.get("child").is_none(), "a subagent Session is not resumed");
+        root.dispose().await;
+    });
+}

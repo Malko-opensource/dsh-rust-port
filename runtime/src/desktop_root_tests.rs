@@ -94,6 +94,8 @@ fn the_desktop_profile_mounts_on_the_plugin_root() {
         root.ready();
         let report = root.report();
         assert!(report.errors.is_empty(), "{:?}", report.errors);
+        // plugin-manager's detail-file route reaches the shell's Connection.
+        assert_eq!(root.connection().paths(), [crate::plugins::plugin_manager::bundle_detail::DETAIL_FILE_PATH]);
         let names: Vec<String> = fixture
             .profile
             .tree()

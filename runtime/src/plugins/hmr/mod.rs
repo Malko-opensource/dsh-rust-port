@@ -471,12 +471,17 @@ impl Hmr {
     /// ready; it is skipped when the application exits first.
     fn run_reload(&self, operation: Refresh) -> BoxFuture<'static, Result<(), String>> {
         let mut ready = self.inner.ready.subscribe();
+        let inner = self.inner.clone();
         Box::pin(self.run_exclusive(move || async move {
+            let closing = &inner.closing;
             let started = match ready.wait_for(Option::is_some).await {
                 Ok(value) => value.unwrap_or(false),
                 Err(_) => false,
             };
-            if started {
+            // A reload released after the unload began is skipped (ask B6):
+            // the original's continuation would recompose a root whose
+            // fibers are unloading (cordis refuses them, INACTIVE_EFFECT).
+            if started && !closing.load(Ordering::SeqCst) {
                 operation().await
             } else {
                 Ok(())
@@ -1087,6 +1092,20 @@ impl Plugin for HmrPlugin {
                 watch.release_now();
                 return Err(error);
             }
+        }
+        // Cordis starts every disposer of the fiber at once (fiber.ts
+        // `_unload`: Promise.all), so `closing = true` and the readiness
+        // decision of a never-ready application land before the watch
+        // disposers wait for their refresh. The port runs disposers newest
+        // first and waits for each asynchronous one (ask 34), so this
+        // newest disposer does it first (ask B6: an unload before
+        // `appReady` no longer hangs on a queued reload).
+        {
+            let hmr = hmr.clone();
+            ctx.effect(move || {
+                hmr.inner.closing.store(true, Ordering::SeqCst);
+                hmr.decide_ready(false);
+            })?;
         }
         let bridge = HmrBridge { base_dir: hmr.base_dir().to_path_buf(), config: hmr.config().raw.clone() };
         let Some(watch_base_dir) = hmr.module_watch_setup()? else {

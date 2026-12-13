@@ -145,6 +145,12 @@ pub trait ToolHandler: Send + Sync {
         let _ = (exec, outcome);
         None
     }
+    /// `ToolDefinition.presentCall(args)`: the Host card (`ToolCallView`)
+    /// of one pending call, or `None` for the generic presentation.
+    fn present_call(&self, args: &Value) -> Option<Value> {
+        let _ = args;
+        None
+    }
 }
 
 /// `TOOL_ABORTED`: cancellation superseded the result after the body ran.
@@ -480,6 +486,13 @@ impl Tools {
                     .find(|entry| entry.definition.name == name && entry.receiver.is_none())
             })
             .map(|entry| entry.handler.clone())
+    }
+
+    /// `tools.get(name)?.presentCall?.(args)` for the registration `agent`
+    /// sees (a scoped one shadows a global one): `None` when no tool has the
+    /// name, it has no handler, or it presents no card.
+    pub fn present_call(&self, name: &str, agent: Option<&str>, args: &Value) -> Option<Value> {
+        self.handler(name, agent).flatten()?.present_call(args)
     }
 
     /// Route `PreToolDecision::Ask` through this approval channel.
@@ -860,6 +873,67 @@ impl ServiceBridge for Tools {}
 #[cfg(test)]
 mod pure_tests {
     use super::*;
+
+    struct Card(&'static str);
+    impl ToolHandler for Card {
+        fn execute(&self, _call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+            Box::pin(async { ToolOutcome::error("unused") })
+        }
+        fn present_call(&self, args: &Value) -> Option<Value> {
+            Some(json!({"card": "generic", "title": self.0, "rawInput": args}))
+        }
+    }
+    struct Plain;
+    impl ToolHandler for Plain {
+        fn execute(&self, _call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+            Box::pin(async { ToolOutcome::error("unused") })
+        }
+    }
+
+    fn definition(name: &str) -> ToolDefinition {
+        ToolDefinition { name: name.into(), description: String::new(), parameters: json!({}), defer_loading: false }
+    }
+
+    /// Ask B7: `tools.get(name)?.presentCall?.(args)`: the card of the
+    /// registration the agent sees; none without the method, the handler or
+    /// the tool; withdrawn with its fiber.
+    #[test]
+    fn present_call_reads_the_visible_registration() {
+        use crate::plugin_host::context::Scope;
+        use crate::plugin_host::{Root, RootFacts};
+        let ctx = Root::new(RootFacts {
+            home: std::env::temp_dir(),
+            cwd: "/".into(),
+            env: Default::default(),
+            platform: "darwin",
+            resolve_package: Box::new(|_| None),
+        });
+        let tools = Tools::new();
+        tools.register(&ctx, definition("card"), Some(Arc::new(Card("global")))).unwrap();
+        tools.register(&ctx, definition("plain"), Some(Arc::new(Plain))).unwrap();
+        tools.register(&ctx, definition("bare"), None).unwrap();
+        struct Scoped;
+        impl crate::plugin_host::fiber::Plugin for Scoped {
+            fn name(&self) -> &str {
+                "scoped"
+            }
+            fn apply(&self, _ctx: &crate::plugin_host::Context, _config: Value) -> Result<(), String> {
+                Ok(())
+            }
+        }
+        let fiber = ctx
+            .plugin(Arc::new(Scoped), Value::Null, Scope { receiver: Some("a1".into()), ..Scope::default() })
+            .unwrap();
+        let scoped = ctx.for_fiber(fiber);
+        tools.register(&scoped, definition("card"), Some(Arc::new(Card("scoped")))).unwrap();
+        let args = json!({"x": 1});
+        assert_eq!(tools.present_call("card", None, &args), Some(json!({"card": "generic", "title": "global", "rawInput": {"x": 1}})));
+        assert_eq!(tools.present_call("card", Some("a1"), &args).unwrap()["title"], "scoped");
+        assert_eq!(tools.present_call("card", Some("a2"), &args).unwrap()["title"], "global");
+        assert_eq!(tools.present_call("plain", None, &args), None);
+        assert_eq!(tools.present_call("bare", None, &args), None);
+        assert_eq!(tools.present_call("missing", None, &args), None);
+    }
 
     /// spine6 1 and 5: `parseArguments` and `failureMessageFromContent`.
     #[test]

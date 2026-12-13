@@ -513,6 +513,87 @@ impl crate::plugins::session_host::SessionAgents for SpineSessionAgents {
     }
 }
 
+/// The `sessionController` service of the desktop root (the Web Session
+/// controller is served by the shell): agent.ts `resolveAgent`.
+impl crate::plugins::leaves2::tool_session_control::SessionController for SpineSessionAgents {
+    fn resolve_agent(
+        &self,
+        id: &str,
+    ) -> BoxFuture<'static, Result<crate::plugin_host::registries::AgentRef, crate::plugins::leaves2::tool_session_control::ControllerError>> {
+        use crate::plugins::leaves2::tool_session_control::{ControllerError, INTERNAL};
+        let (sessions, default, id) = (self.sessions.clone(), self.default.clone(), id.to_owned());
+        // The resume runs in its own task: a caller that stops waiting (a
+        // cancelled tool call) drops only its wait, never the restoration
+        // (agent.ts keeps the shared resume in `resumes`).
+        let failed = format!("resume failed for session \"{id}\"");
+        let resolution = crate::plugin_host::Invocation::spawn(async move { sessions.resolve_agent(&id, default()).await });
+        Box::pin(async move {
+            resolution.await.unwrap_or_else(|error| Err(ControllerError::new(INTERNAL, format!("{failed}: Error: {error}"))))
+        })
+    }
+}
+
+impl DesktopSessions {
+    /// agent.ts `liveAgent`: the registered Agent, refused when subagent
+    /// routing owns its Session.
+    fn live_agent(
+        &self,
+        id: &str,
+    ) -> Option<Result<crate::plugin_host::registries::AgentRef, crate::plugins::leaves2::tool_session_control::ControllerError>> {
+        use crate::plugins::leaves2::tool_session_control::ControllerError;
+        let agent = self.agents.get(id)?;
+        Some(if agent.header()["origin"] == "subagent" {
+            Err(ControllerError::subagent_owned(id))
+        } else {
+            Ok(agent as crate::plugin_host::registries::AgentRef)
+        })
+    }
+
+    /// agent.ts `resolveAgent(sessionId)`: the live Agent, else resume the
+    /// stored ordinary Session (deduplicated by the activation lock of
+    /// [`DesktopSessions::resolve`]) with `default` as its loop options.
+    /// Failures carry the controller's codes: `session/not-found`,
+    /// `session/agent-busy` (subagent routing owns it),
+    /// `session/writer-held` (`SessionAlreadyOwnedError`), and
+    /// `gateway/internal` for any other resume failure.
+    pub async fn resolve_agent(
+        &self,
+        id: &str,
+        default: Option<ModelSelection>,
+    ) -> Result<crate::plugin_host::registries::AgentRef, crate::plugins::leaves2::tool_session_control::ControllerError> {
+        use crate::plugins::leaves2::tool_session_control::{ControllerError, INTERNAL, WRITER_HELD};
+        if let Some(found) = self.live_agent(id) {
+            return found;
+        }
+        let wire = WireText::from(id);
+        let header = match self.store.workspace_file_session(&wire, false) {
+            Ok(Some((header, _))) if header.cwd.is_some() => header,
+            Ok(_) => return Err(ControllerError::not_found(id)),
+            Err(error) => {
+                return Err(ControllerError::new(INTERNAL, format!("resume failed for session \"{id}\": Error: {error}")))
+            }
+        };
+        if header.origin.as_deref() == Some("subagent") {
+            return Err(ControllerError::subagent_owned(id));
+        }
+        match self.resolve(&header, default).await {
+            // A shared resume can publish an identity subagent routing
+            // adopts; the live ownership policy applies again.
+            Ok(agent) => self.live_agent(id).unwrap_or(Ok(agent)),
+            Err(error) => {
+                if let Some(found) = self.live_agent(id) {
+                    return found;
+                }
+                let owned = crate::error_classes::port_errors_9433e41f428d::SessionAlreadyOwnedError(&wire).message_string();
+                if error == owned {
+                    return Err(ControllerError::new(WRITER_HELD, error));
+                }
+                Err(ControllerError::new(INTERNAL, format!("resume failed for session \"{id}\": Error: {error}")))
+            }
+        }
+    }
+}
+
 /// The quit inspection's view of the spine Agents (`hasRunningTasks`).
 impl crate::desktop_tasks::AgentRoster for DesktopSessions {
     fn list(&self) -> Result<Vec<crate::desktop_tasks::AgentView>, String> {

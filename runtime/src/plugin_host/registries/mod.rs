@@ -4,6 +4,7 @@
 //! the live registrations.
 pub mod agents;
 pub mod commands;
+pub mod connection;
 pub mod llm;
 pub mod projections;
 pub mod skills;

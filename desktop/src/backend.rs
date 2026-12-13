@@ -276,15 +276,24 @@ fn mount(profile: DesktopProfile, paths: &Paths, thread: Arc<HostThread>) -> Res
             .ok()
     });
     let live_session_agents = active_agents.cloned().map(|agents| agents as Arc<dyn ported_runtime::plugins::session_host::SessionAgents>);
-    let session_agents: Option<Arc<dyn ported_runtime::plugins::session_host::SessionAgents>> = match &spine_sessions {
-        Some(sessions) => Some(Arc::new(ported_runtime::desktop_sessions::SpineSessionAgents {
-            sessions: sessions.clone(),
-            default: {
-                let provider = deepseek_api_key.as_ref().ok().cloned().flatten();
-                Arc::new(move || provider.as_deref().and_then(ported_runtime::desktop_sessions::default_selection))
-            },
-        })),
-        None => live_session_agents.clone(),
+    let session_agents: Option<Arc<dyn ported_runtime::plugins::session_host::SessionAgents>> = match (&spine_sessions, &usable_root) {
+        (Some(sessions), Some(root)) => {
+            let spine = Arc::new(ported_runtime::desktop_sessions::SpineSessionAgents {
+                sessions: sessions.clone(),
+                default: {
+                    let provider = deepseek_api_key.as_ref().ok().cloned().flatten();
+                    Arc::new(move || provider.as_deref().and_then(ported_runtime::desktop_sessions::default_selection))
+                },
+            });
+            // The Web Session controller is the shell's: its `resolveAgent`
+            // is the root's `sessionController` (tool-session-control, ask B7).
+            use ported_runtime::plugins::leaves2::tool_session_control::{SessionControllerService, CONTROLLER_SERVICE as SERVICE};
+            if let Err(error) = root.context().provide(SERVICE, Arc::new(SessionControllerService(spine.clone())), None) {
+                eprintln!("Desktop plugin root serves no sessionController: {error}");
+            }
+            Some(spine)
+        }
+        _ => live_session_agents.clone(),
     };
     let projection_registry = profile.projection_registry();
     let session_title_max_bytes = profile.session_title_max_bytes().unwrap_or_else(|error| {
