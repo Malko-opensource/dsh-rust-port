@@ -396,6 +396,33 @@ impl SessionReader for SqliteSessions {
     fn headers(&self) -> std::result::Result<Vec<Header>, String> {
         self.scan().map_err(reader_error)
     }
+    /// Stored Sessions with `stat` revisions (`head_segment_uuid:event_count`),
+    /// then pending creates (`pending:<head>`), as the original `list` reports
+    /// them. Legacy JSONL Sessions have no SQLite revision.
+    fn revisions(&self) -> std::result::Result<Vec<(Header, Option<String>)>, String> {
+        let pending: Vec<WireText> = self
+            .writers
+            .lock()
+            .map_err(|_| "SQLite Session ownership failed")?
+            .iter()
+            .filter(|(_, entry)| entry.is_some())
+            .map(|(id, _)| id.clone())
+            .collect();
+        let mut listed = Vec::new();
+        for header in self.headers()? {
+            let revision = self.stat_sqlite(&header.id)?.map(|status| status.revision);
+            listed.push((header, revision));
+        }
+        for id in pending {
+            if listed.iter().any(|(header, _)| header.id == id) {
+                continue;
+            }
+            if let Some(status) = self.stat_sqlite(&id)? {
+                listed.push((status.header, Some(status.revision)));
+            }
+        }
+        Ok(listed)
+    }
     fn read_history(&self, h: &Header) -> std::result::Result<Snapshot, String> {
         self.history(h).map_err(reader_error)
     }

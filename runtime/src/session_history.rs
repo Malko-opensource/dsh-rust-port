@@ -218,7 +218,7 @@ impl Snapshot {
         let page = self.page(window)?;
         let projections = if window.before_seq.is_none() && window.through_seq.is_none() {
             registry
-                .map(|r| r.replay(header, self.events.iter().map(|event| event.wire.as_ref())))
+                .map(|r| r.replay_snapshot(header, self))
                 .transpose()?
         } else {
             None

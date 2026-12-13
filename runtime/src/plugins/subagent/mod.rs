@@ -32,6 +32,7 @@ pub mod out_of_process;
 pub mod projection;
 pub mod providers;
 pub mod service;
+pub mod session_host_binding;
 pub mod structured;
 pub mod tool_control;
 pub mod tool_list_models;

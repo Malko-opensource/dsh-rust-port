@@ -18,6 +18,16 @@ use std::{
 use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
 
+/// A Remote stream served by a Host owner outside this module (for example
+/// `session/follow`). `None` ends the stream; `Err` carries an IPC failure.
+pub trait FrameSource: Send {
+    fn next(&mut self) -> crate::plugin_host::BoxFuture<'_, Option<Result<String, String>>>;
+}
+
+/// Opens one routed stream from its decoded `args` object.
+pub type StreamRoute =
+    Arc<dyn Fn(&WireMap<Box<RawValue>>) -> Result<Box<dyn FrameSource>, String> + Send + Sync>;
+
 #[derive(Default)]
 struct Registry {
     generation: u64,
@@ -30,6 +40,7 @@ struct Reader {
     queue: mpsc::UnboundedReceiver<String>,
     result: Option<ToolResultWatch>,
     account: Option<AccountWatch>,
+    source: Option<Box<dyn FrameSource>>,
 }
 
 struct Client {
@@ -48,15 +59,26 @@ impl Client {
         Ok(())
     }
 
-    async fn next(&self) -> Option<String> {
+    async fn next(&self) -> Result<Option<String>, String> {
         let mut closed = self.closed.subscribe();
         let mut reader = self.reader.lock().await;
         if *closed.borrow() {
-            return None;
+            return Ok(None);
         }
         if let Some(first) = reader.first.take() {
-            return Some(first);
+            return Ok(Some(first));
         }
+        if let Some(source) = reader.source.as_mut() {
+            return tokio::select! {
+                biased;
+                _ = closed.changed() => Ok(None),
+                frame = source.next() => frame.transpose(),
+            };
+        }
+        Ok(self.legacy(&mut closed, &mut reader).await)
+    }
+
+    async fn legacy(&self, closed: &mut watch::Receiver<bool>, reader: &mut Reader) -> Option<String> {
         if let Some(result) = reader.result.as_mut() {
             return tokio::select! {
                 biased;
@@ -84,6 +106,7 @@ pub struct HostStreams {
     gateway: bool,
     event_source: bool,
     tool_results: Option<Arc<LiveSqliteSessions>>,
+    routes: HashMap<&'static str, StreamRoute>,
     registry: Mutex<Registry>,
 }
 
@@ -140,12 +163,19 @@ impl HostStreams {
             gateway,
             event_source,
             tool_results: None,
+            routes: HashMap::new(),
             registry: Mutex::default(),
         }
     }
 
     pub fn with_tool_results(mut self, service: Option<Arc<LiveSqliteSessions>>) -> Self {
         self.tool_results = service;
+        self
+    }
+
+    /// Serve `endpoint` from an owner's stream route.
+    pub fn with_route(mut self, endpoint: &'static str, route: StreamRoute) -> Self {
+        self.routes.insert(endpoint, route);
         self
     }
 
@@ -215,6 +245,22 @@ impl HostStreams {
                 )));
             }
             let args = arguments(payload).ok_or_else(|| internal(contract::BAD_PAYLOAD))?;
+            if let Some(route) = self.routes.get(endpoint) {
+                let source = route(&args)?;
+                let client = Arc::new(Client {
+                    reader: tokio::sync::Mutex::new(Reader {
+                        first: None,
+                        queue,
+                        result: None,
+                        account: None,
+                        source: Some(source),
+                    }),
+                    closed: watch::channel(false).0,
+                    events: None,
+                    workspace: None,
+                });
+                return self.register(generation, endpoint, Uuid::new_v4(), client);
+            }
             if endpoint == tool_results_contract::ENDPOINT {
                 let request: ResultSpec = args
                     .get(&[114, 101, 113, 117, 101, 115, 116])
@@ -290,6 +336,7 @@ impl HostStreams {
                 queue,
                 result,
                 account: None,
+                source: None,
             }),
             closed: watch::channel(false).0,
             events,
@@ -338,6 +385,7 @@ impl HostStreams {
                 queue,
                 result: None,
                 account: Some(watch),
+                source: None,
             }),
             closed: watch::channel(false).0,
             events: None,
@@ -407,7 +455,7 @@ impl HostStreams {
         let Some(client) = self.registry().clients.get(&id).cloned() else {
             return Err("Host stream was closed".into());
         };
-        Ok(client.next().await)
+        client.next().await
     }
 
     pub fn close(&self, id: Uuid) -> Result<(), String> {

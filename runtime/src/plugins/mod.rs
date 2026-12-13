@@ -18,6 +18,7 @@
 //!   until their packages are ported; each still registers through the host.
 pub mod action_cards;
 pub mod agent_loop;
+pub mod session_host;
 pub mod agentflow;
 pub mod attachments;
 pub mod captured;
@@ -27,6 +28,7 @@ pub mod core;
 pub mod fs;
 pub mod hmr;
 pub mod interim;
+pub mod leaves2;
 pub mod llm_replay;
 pub mod mcp;
 pub mod credentials;
@@ -34,11 +36,13 @@ pub mod permissions;
 pub mod plugin_inventory;
 pub mod plugin_manager;
 pub mod recommendations;
+pub mod session;
 pub mod session_persistence_jsonl;
 pub mod shell;
 pub mod skill;
 pub mod spill;
 pub mod subagent;
+pub mod team;
 pub mod subprocess_terminal;
 pub mod terminal;
 pub mod terminal_controller;
@@ -103,6 +107,9 @@ fn native(name: &str) -> Option<Arc<dyn Plugin>> {
     if let Some(plugin) = subagent::plugin(name) {
         return Some(plugin);
     }
+    if let Some(plugin) = team::plugin(name) {
+        return Some(plugin);
+    }
     if let Some(plugin) = web::plugin(name) {
         return Some(plugin);
     }
@@ -146,6 +153,9 @@ fn native(name: &str) -> Option<Arc<dyn Plugin>> {
         return Some(plugin);
     }
     if let Some(plugin) = shell::plugin(name) {
+        return Some(plugin);
+    }
+    if let Some(plugin) = leaves2::plugin(name) {
         return Some(plugin);
     }
     if let Some(plugin) = interim::plugin(name) {

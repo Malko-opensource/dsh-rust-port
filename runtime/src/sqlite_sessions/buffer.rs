@@ -25,7 +25,7 @@ use contract::{BATCH_DELAY_MS, MAX_EVENTS};
 
 type WriteResult = Result<(), String>;
 pub type WriteCancellation = watch::Receiver<bool>;
-const HANDLE_CLOSED: &str = "Session handle is closed";
+pub(super) const HANDLE_CLOSED: &str = "Session handle is closed";
 
 enum Backend {
     Open(SqliteSessionWriter),
@@ -693,6 +693,22 @@ impl BufferedSessionEvents {
     pub(crate) fn observe<R>(&self, read: impl FnOnce(&crate::session_history::Snapshot) -> R) -> Result<R, String> {
         let log = self.live_log.lock().unwrap();
         Ok(read(log.as_ref().ok_or(HANDLE_CLOSED)?.snapshot()))
+    }
+
+    /// [`Self::observe`] that hands `read` back when the handle is closed, so
+    /// the caller can read the closed writer's final log instead.
+    pub(super) fn try_observe<R, F: FnOnce(&crate::session_history::Snapshot) -> R>(&self, read: F) -> Result<R, F> {
+        let log = self.live_log.lock().unwrap();
+        match log.as_ref() {
+            Some(log) => Ok(read(log.snapshot())),
+            None => Err(read),
+        }
+    }
+
+    /// Take the live log out: from here on the handle reads as closed. The
+    /// caller keeps the final in-memory Session (see `LiveSqliteSessions::close_writer`).
+    pub(super) fn take_live_log(&self) -> Option<crate::session_history::Snapshot> {
+        self.live_log.lock().unwrap().take().map(Replay::into_snapshot)
     }
 
     pub(crate) fn signals(&self) -> Option<&std::sync::Arc<crate::session_events::SessionSignals>> {

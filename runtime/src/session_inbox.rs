@@ -197,6 +197,23 @@ impl Inbox {
         !self.next_turn.is_empty() || !self.next_step.is_empty()
     }
 
+    /// An inbox from its queues and claim lists (the projection state `{queues, claim}`).
+    #[cfg(test)]
+    pub(crate) fn from_parts(
+        next_turn: Vec<InboxMessage>,
+        next_step: Vec<InboxMessage>,
+        pending: Vec<InboxMessage>,
+        interrupted: Vec<InboxMessage>,
+    ) -> Self {
+        Self { next_turn, next_step, pending, interrupted }
+    }
+
+    /// The claim lists: `(pending, interrupted)`.
+    #[cfg(test)]
+    pub(crate) fn claims(&self) -> (&[InboxMessage], &[InboxMessage]) {
+        (&self.pending, &self.interrupted)
+    }
+
     pub(crate) fn locate(&self, id: &WireText) -> Option<(InboxTarget, usize)> {
         [InboxTarget::NextTurn, InboxTarget::NextStep]
             .into_iter()

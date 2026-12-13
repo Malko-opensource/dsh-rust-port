@@ -211,7 +211,7 @@ impl ToolHandler for ListAgents {
 }
 
 /// The `subagent:identity` context text for `agent`. `team_enabled` is
-/// `agentTeams.isEnabled(agent)`; that service is absent here (`false`).
+/// `agentTeams.isEnabled(agent)` (`false` without the service).
 pub fn identity_text(runtime: &SubagentRuntime, agent: &AgentRc, team_enabled: bool) -> Result<String, Failure> {
     let names = match runtime.names_of(agent) {
         Ok(names) => names,
@@ -258,8 +258,18 @@ pub fn identity_provider(
 ) -> Arc<dyn Fn(&AssembleContext) -> Result<String, String> + Send + Sync> {
     Arc::new(move |context: &AssembleContext| {
         let Some(agent) = &context.agent else { return Ok(String::new()) };
+        let agent = host.caller(agent);
+        // `ctx.get('agentTeams')?.isEnabled(agent) === true`. A failed read is
+        // the root-unavailable case (UNAUTHORIZED, which namesOf reports
+        // first) or propagates, as the original's read inside its try does.
+        let team_enabled = match crate::plugins::team::service::team_enabled(&runtime.context(), &agent) {
+            None => false,
+            Some(Ok(enabled)) => enabled,
+            Some(Err(error)) if error.subagent_code() == Some(SubagentErrorCode::Unauthorized) => false,
+            Some(Err(error)) => return Err(error.message()),
+        };
         // A replaced or disposed agent fails rootOf UNAUTHORIZED: the root is unavailable.
-        identity_text(&runtime, &host.caller(agent), false).map_err(|error| error.message())
+        identity_text(&runtime, &agent, team_enabled).map_err(|error| error.message())
     })
 }
 
