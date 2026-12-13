@@ -1,7 +1,8 @@
 //! `computeHunkDiffs` (packages/fs/tool-fs/src/diff.ts) over a port of
 //! jsdiff 9.0.0 `structuredPatch` (`diff/base.js` Myers search,
 //! `diff/line.js` tokenizer, `patch/create.js` hunk builder) with the options
-//! the tool passes: `context: 3`, no callback, no timeout or edit cap.
+//! the tool passes: `context: 3`, no callback, no edit cap; [`structured_patch`]
+//! also takes jsdiff's `timeout` and returns the hunk headers.
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -159,8 +160,9 @@ fn build_values(last: Option<std::rc::Rc<Component>>, new: &[String], old: &[Str
     out
 }
 
-/// `diffLines(old, new)`.
-fn diff_lines(old_text: &str, new_text: &str) -> Vec<Change> {
+/// `diffLines(old, new, { timeout })`: `None` once the search passes the
+/// deadline (checked before each edit length, as jsdiff's synchronous loop).
+fn diff_lines(old_text: &str, new_text: &str, deadline: Option<std::time::Instant>) -> Option<Vec<Change>> {
     let old = tokenize(old_text);
     let new = tokenize(new_text);
     let (new_len, old_len) = (new.len() as isize, old.len() as isize);
@@ -173,12 +175,12 @@ fn diff_lines(old_text: &str, new_text: &str) -> Vec<Change> {
     };
     let new_pos = extract_common(&mut first, &new, &old, 0);
     if first.old_pos + 1 >= old_len && new_pos + 1 >= new_len {
-        return build_values(first.last, &new, &old);
+        return Some(build_values(first.last, &new, &old));
     }
     best.insert(0, first);
     let mut min_diagonal = isize::MIN;
     let mut max_diagonal = isize::MAX;
-    while edit_length <= max_edit_length {
+    while edit_length <= max_edit_length && deadline.is_none_or(|deadline| std::time::Instant::now() <= deadline) {
         let mut diagonal = min_diagonal.max(-edit_length);
         while diagonal <= max_diagonal.min(edit_length) {
             let remove_path = best.get(&(diagonal - 1)).cloned();
@@ -205,7 +207,7 @@ fn diff_lines(old_text: &str, new_text: &str) -> Vec<Change> {
             };
             let new_pos = extract_common(&mut base, &new, &old, diagonal);
             if base.old_pos + 1 >= old_len && new_pos + 1 >= new_len {
-                return build_values(base.last, &new, &old);
+                return Some(build_values(base.last, &new, &old));
             }
             if base.old_pos + 1 >= old_len {
                 max_diagonal = max_diagonal.min(diagonal - 1);
@@ -218,7 +220,7 @@ fn diff_lines(old_text: &str, new_text: &str) -> Vec<Change> {
         }
         edit_length += 1;
     }
-    Vec::new()
+    None
 }
 
 /// `splitLines(text)` of `patch/create.js`.
@@ -234,9 +236,23 @@ fn split_lines(text: &str) -> Vec<String> {
     result
 }
 
-/// The hunk line lists of `structuredPatch('', '', old, new, _, _, { context })`.
-pub fn structured_patch_lines(old_text: &str, new_text: &str, context: usize) -> Vec<Vec<String>> {
-    let mut diff: Vec<(Change, Vec<String>)> = diff_lines(old_text, new_text)
+/// One hunk of `structuredPatch` (`StructuredPatchHunk`): 1-based starts
+/// and line counts of each side, and its `' '`/`'-'`/`'+'` lines.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hunk {
+    pub old_start: usize,
+    pub old_lines: usize,
+    pub new_start: usize,
+    pub new_lines: usize,
+    pub lines: Vec<String>,
+}
+
+/// `structuredPatch('', '', old, new, undefined, undefined, { context, timeout })`:
+/// the hunks, or `None` when the line comparison ran past `timeout`
+/// (jsdiff's `abortAfterTimestamp`, checked before each edit length).
+pub fn structured_patch(old_text: &str, new_text: &str, context: usize, timeout: Option<std::time::Duration>) -> Option<Vec<Hunk>> {
+    let deadline = timeout.map(|timeout| std::time::Instant::now() + timeout);
+    let mut diff: Vec<(Change, Vec<String>)> = diff_lines(old_text, new_text, deadline)?
         .into_iter()
         .map(|change| {
             let lines = split_lines(&change.value);
@@ -251,16 +267,17 @@ pub fn structured_patch_lines(old_text: &str, new_text: &str, context: usize) ->
         },
         Vec::new(),
     ));
-    let mut hunks: Vec<Vec<String>> = Vec::new();
-    let mut old_range_start = 0usize;
+    let mut hunks: Vec<Hunk> = Vec::new();
+    let (mut old_range_start, mut new_range_start) = (0usize, 0usize);
     let mut cur_range: Vec<String> = Vec::new();
-    let mut old_line = 1usize;
+    let (mut old_line, mut new_line) = (1usize, 1usize);
     let context_lines = |lines: &[String]| lines.iter().map(|l| format!(" {l}")).collect::<Vec<_>>();
     for i in 0..diff.len() {
         let (current, lines) = (&diff[i].0, &diff[i].1);
         if current.added || current.removed {
             if old_range_start == 0 {
                 old_range_start = old_line;
+                new_range_start = new_line;
                 if i > 0 {
                     let prev = &diff[i - 1].1;
                     cur_range = if context > 0 {
@@ -268,12 +285,16 @@ pub fn structured_patch_lines(old_text: &str, new_text: &str, context: usize) ->
                     } else {
                         Vec::new()
                     };
+                    old_range_start -= cur_range.len();
+                    new_range_start -= cur_range.len();
                 }
             }
             for line in lines {
                 cur_range.push(format!("{}{line}", if current.added { '+' } else { '-' }));
             }
-            if !current.added {
+            if current.added {
+                new_line += lines.len();
+            } else {
                 old_line += lines.len();
             }
         } else {
@@ -283,26 +304,44 @@ pub fn structured_patch_lines(old_text: &str, new_text: &str, context: usize) ->
                 } else {
                     let size = lines.len().min(context);
                     cur_range.extend(context_lines(&lines[..size]));
-                    hunks.push(std::mem::take(&mut cur_range));
+                    hunks.push(Hunk {
+                        old_start: old_range_start,
+                        old_lines: old_line - old_range_start + size,
+                        new_start: new_range_start,
+                        new_lines: new_line - new_range_start + size,
+                        lines: std::mem::take(&mut cur_range),
+                    });
                     old_range_start = 0;
+                    new_range_start = 0;
                 }
             }
             old_line += lines.len();
+            new_line += lines.len();
         }
     }
     for hunk in &mut hunks {
+        let lines = &mut hunk.lines;
         let mut i = 0;
-        while i < hunk.len() {
-            if hunk[i].ends_with('\n') {
-                hunk[i].pop();
+        while i < lines.len() {
+            if lines[i].ends_with('\n') {
+                lines[i].pop();
             } else {
-                hunk.insert(i + 1, "\\ No newline at end of file".into());
+                lines.insert(i + 1, "\\ No newline at end of file".into());
                 i += 1;
             }
             i += 1;
         }
     }
-    hunks
+    Some(hunks)
+}
+
+/// The hunk line lists of `structuredPatch('', '', old, new, _, _, { context })`.
+pub fn structured_patch_lines(old_text: &str, new_text: &str, context: usize) -> Vec<Vec<String>> {
+    structured_patch(old_text, new_text, context, None)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|hunk| hunk.lines)
+        .collect()
 }
 
 /// `computeHunkDiffs(path, before, after)`.

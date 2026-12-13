@@ -1,0 +1,32 @@
+{
+ "/bin/bash {}": {
+  "argv": [
+   "/bin/bash",
+   "--rcfile",
+   "<DIR>/bashrc",
+   "-i"
+  ],
+  "env": {},
+  "text": "[[ ! -r ~/.bashrc ]] || builtin source ~/.bashrc\nif (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )) && [[ ! $(declare -p PROMPT_COMMAND PS0 2>/dev/null) =~ declare\\ -[^[:space:]]*r ]]; then\n  __dsh_shell_pid=$BASHPID; __dsh_shell_sequence=0\n  __dsh_shell_idle() {\n    local result=$?\n    if [[ $BASHPID == \"$__dsh_shell_pid\" ]]; then\n      (( ++__dsh_shell_sequence ))\n      local activity=idle\n      builtin trap -p >| '<DIR>/guards'\n      [[ ! -s '<DIR>/guards' ]] || activity=unknown\n      builtin printf '%s:%s:%s\\n' \"$BASHPID\" \"$__dsh_shell_sequence\" \"$activity\" >| '<DIR>/state'\n    fi\n    return \"$result\"\n  }\n  if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == \"declare -a \"* ]]; then\n    PROMPT_COMMAND+=(__dsh_shell_idle)\n  else\n    PROMPT_COMMAND=\"${PROMPT_COMMAND}\"$'\\n'\"__dsh_shell_idle\"\n  fi\n  PS0+='$(builtin printf '\\''%s:%s:busy'\\'' \"$__dsh_shell_pid\" \"$__dsh_shell_sequence\" >| '\\''<DIR>/state'\\'')'\nfi\n"
+ },
+ "/bin/zsh {}": {
+  "argv": [
+   "/bin/zsh",
+   "-i"
+  ],
+  "env": {
+   "ZDOTDIR": "<DIR>"
+  },
+  "text": "unset ZDOTDIR\n[[ ! -r ${ZDOTDIR:-$HOME}/.zshenv ]] || builtin source \"${ZDOTDIR:-$HOME}/.zshenv\"\ntypeset -g __dsh_shell_pid=$$ __dsh_shell_sequence=0\n__dsh_shell_activity() {\n  (( ZSH_SUBSHELL == 0 && $$ == __dsh_shell_pid )) || return\n  (( ++__dsh_shell_sequence ))\n  builtin printf '%s:%s:%s\\n' \"$$\" \"$__dsh_shell_sequence\" \"$1\" >| '<DIR>/state'\n  return 0\n}\n__dsh_shell_idle() {\n  { builtin trap; zle -F; } >| '<DIR>/guards'\n  if [[ $CONTEXT != start || -n $BUFFER ]]; then __dsh_shell_activity busy\n  elif [[ -s '<DIR>/guards' || -n ${(k)functions[(I)TRAP*]} ]]; then __dsh_shell_activity unknown\n  else __dsh_shell_activity idle; fi\n}\n__dsh_shell_busy() { __dsh_shell_activity busy }\n__dsh_shell_init() {\n  autoload -Uz add-zle-hook-widget add-zsh-hook\n  add-zle-hook-widget line-init __dsh_shell_idle\n  add-zle-hook-widget line-finish __dsh_shell_busy\n  add-zsh-hook preexec __dsh_shell_busy\n  precmd_functions=(${precmd_functions:#__dsh_shell_init})\n}\ntypeset -ga precmd_functions\nprecmd_functions+=(__dsh_shell_init)\n"
+ },
+ "/bin/zsh {\"ZDOTDIR\":\"/z d'ir\"}": {
+  "argv": [
+   "/bin/zsh",
+   "-i"
+  ],
+  "env": {
+   "ZDOTDIR": "<DIR>"
+  },
+  "text": "ZDOTDIR='/z d'\\''ir'\n[[ ! -r ${ZDOTDIR:-$HOME}/.zshenv ]] || builtin source \"${ZDOTDIR:-$HOME}/.zshenv\"\ntypeset -g __dsh_shell_pid=$$ __dsh_shell_sequence=0\n__dsh_shell_activity() {\n  (( ZSH_SUBSHELL == 0 && $$ == __dsh_shell_pid )) || return\n  (( ++__dsh_shell_sequence ))\n  builtin printf '%s:%s:%s\\n' \"$$\" \"$__dsh_shell_sequence\" \"$1\" >| '<DIR>/state'\n  return 0\n}\n__dsh_shell_idle() {\n  { builtin trap; zle -F; } >| '<DIR>/guards'\n  if [[ $CONTEXT != start || -n $BUFFER ]]; then __dsh_shell_activity busy\n  elif [[ -s '<DIR>/guards' || -n ${(k)functions[(I)TRAP*]} ]]; then __dsh_shell_activity unknown\n  else __dsh_shell_activity idle; fi\n}\n__dsh_shell_busy() { __dsh_shell_activity busy }\n__dsh_shell_init() {\n  autoload -Uz add-zle-hook-widget add-zsh-hook\n  add-zle-hook-widget line-init __dsh_shell_idle\n  add-zle-hook-widget line-finish __dsh_shell_busy\n  add-zsh-hook preexec __dsh_shell_busy\n  precmd_functions=(${precmd_functions:#__dsh_shell_init})\n}\ntypeset -ga precmd_functions\nprecmd_functions+=(__dsh_shell_init)\n"
+ }
+}

@@ -1,0 +1,6 @@
+**BLOCKER** — A successful `agentTeams/setEnabled` call returns `{"ok":true,"value":null}` in [native_session.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B12/desktop/src/native_session.rs:735). The pinned Remote returns `void`, and its result codec is `z.void()`: the success value must be absent or `undefined`, not `null`. The bridge test checks the Rust `Null` result but does not exercise the desktop packet through the client. Fix the packet encoding and test that round trip before landing.
+
+**No issue found with the duplicate child check.** The original checks whether `sessions.get(childId)` is present. The Rust check now consults a writer bound under that ID, including during the close-before-release interval; that matches the original store’s live entry through disposal.
+
+The desktop catalog’s missing `dsh-agent-team` package still makes this route return `gateway/invocation-unavailable` there, as the handoff already records. This was a read-only review; I did not run tests.
+EXIT 0

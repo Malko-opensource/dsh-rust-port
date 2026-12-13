@@ -1,0 +1,10 @@
+#![allow(non_snake_case, unused_parens, unused_variables, unused_mut, clippy::needless_return)]
+use super::*;
+
+pub fn f_canonicalHeader(arg0: &Value) -> Result<Value, EvaluationError> {
+    let result = (|| -> Result<Value, EvaluationError> {
+        let v0 = get(arg0.clone(), WireText(vec![97,100,97,112,116,101,114,68,101,102,97,117,108,116,115]))?;
+        return Ok({ let mut fields = Vec::new(); fields.push((WireText(vec![99,111,110,102,105,103]), get(arg0.clone(), WireText(vec![99,111,110,102,105,103]))?)); spread(&mut fields, if truth(&{ let left = Value::Boolean(equal(&({ let receiver = v0.clone(); if nullish(&receiver) { Value::Undefined } else { get(receiver, WireText(vec![114,101,97,115,111,110,105,110,103,69,102,102,111,114,116]))? } }), &(Value::Boolean(true)))); if !truth(&left) { Value::Boolean(equal(&({ let receiver = v0.clone(); if nullish(&receiver) { Value::Undefined } else { get(receiver, WireText(vec![109,97,120,84,111,107,101,110,115]))? } }), &(Value::Boolean(true)))) } else { left } }) { { let mut fields = Vec::new(); fields.push((WireText(vec![97,100,97,112,116,101,114,68,101,102,97,117,108,116,115]), v0.clone())); record(fields) } } else { { let mut fields = Vec::new(); record(fields) } })?; spread(&mut fields, if truth(&{ let left = Value::Boolean(!equal(&(get(arg0.clone(), WireText(vec![116,111,111,108,115]))?), &(Value::Undefined))); if truth(&left) { Value::Boolean(match (get(get(arg0.clone(), WireText(vec![116,111,111,108,115]))?, WireText(vec![108,101,110,103,116,104]))?, Value::Number(f64::from_bits(0x0000000000000000))) { (Value::Number(a), Value::Number(b)) => a > b, (Value::Text(a), Value::Text(b)) => a.0 > b.0, _ => return Err(EvaluationError::OutsideDomain) }) } else { left } }) { { let mut fields = Vec::new(); fields.push((WireText(vec![116,111,111,108,115]), get(arg0.clone(), WireText(vec![116,111,111,108,115]))?)); record(fields) } } else { { let mut fields = Vec::new(); record(fields) } })?; record(fields) });
+    })()?;
+    Ok(result)
+ }

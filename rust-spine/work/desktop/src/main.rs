@@ -817,6 +817,7 @@ fn main() {
             native_session::session_file_upload,
             native_session::session_host_request,
             native_session::session_host_cancel,
+            native_session::plugin_remote_request,
             native_upload::file_upload_begin,
             native_upload::file_upload_chunk,
             native_upload::file_upload_end,

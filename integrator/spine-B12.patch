@@ -1,0 +1,436 @@
+--- /dev/null
++++ b/runtime/src/plugin_host/gateway.rs
+@@ -0,0 +1,168 @@
++//! Unary Remote dispatch to a service's bridge for hosts that serve the
++//! gateway themselves (packages/api/gateway/src/index.ts, the part a unary
++//! `/api` call goes through: exact arguments, JSON boundary validation, the
++//! `agent` lookup, the call, and `rpcFailure`).
++//!
++//! The route table holds the Remote methods that only a plugin bridge
++//! serves; their descriptors come from the generated owner declarations
++//! (`app/src/gateway/remotes/owners/*.js`). A method's own failure is
++//! `gateway/internal` with the thrown message, as `rpcFailure` maps a value
++//! that is not a RemoteError.
++use super::remote_error::RemoteError;
++use super::Context;
++use serde_json::{json, Value};
++
++/// Where one wire field comes from.
++#[derive(Clone, Copy, Debug, PartialEq)]
++enum Source {
++    /// The `agent` lookup provider (`agents.get(sessionId)`), wire string.
++    Agent,
++    /// A JSON value checked by its strict codec.
++    Json(fn(&Value) -> bool),
++}
++
++struct Parameter {
++    wire: &'static str,
++    source: Source,
++}
++
++/// One Remote method served through `ctx.bridge(service).call(method, args)`.
++struct Route {
++    service: &'static str,
++    method: &'static str,
++    parameters: &'static [Parameter],
++    /// The method returns `void`: a success carries no value.
++    void: bool,
++}
++
++const ROUTES: &[Route] = &[
++    // packages/team/agent-team/src/index.ts `@Remote setEnabled(agent, enabled, signal?)`.
++    Route {
++        service: "agentTeams",
++        method: "setEnabled",
++        parameters: &[
++            Parameter { wire: "agentId", source: Source::Agent },
++            Parameter { wire: "enabled", source: Source::Json(Value::is_boolean) },
++        ],
++        void: true,
++    },
++];
++
++/// Whether `endpoint` (`<namespace>/<method>`) is one of these routes.
++pub fn serves(endpoint: &str) -> bool {
++    route(endpoint).is_some()
++}
++
++fn route(endpoint: &str) -> Option<&'static Route> {
++    let (service, method) = endpoint.split_once('/')?;
++    ROUTES.iter().find(|route| route.service == service && route.method == method)
++}
++
++/// `TypertGatewayError(code, endpoint, message, { field })`.
++fn gateway_error(code: &str, endpoint: &str, message: &str, field: Option<&str>) -> RemoteError {
++    let mut details = json!({ "endpoint": endpoint });
++    if let Some(field) = field {
++        details["field"] = field.into();
++    }
++    RemoteError::new(code, format!("typert gateway: {endpoint}: {message}"), details)
++}
++
++fn unavailable(endpoint: &str) -> RemoteError {
++    gateway_error("gateway/invocation-unavailable", endpoint, "no active Remote method exports this endpoint", None)
++}
++
++/// Call `endpoint` with its wire `args` object on behalf of `ctx` (the
++/// root that serves the Remote). The returned value is the method's result,
++/// `None` for a `void` method (`{ ok: true }` with no `value` on the wire).
++pub async fn call(ctx: &Context, endpoint: &str, args: &Value) -> Result<Option<Value>, RemoteError> {
++    crate::debug_assert_host_thread!();
++    let Some(route) = route(endpoint) else { return Err(unavailable(endpoint)) };
++    // A Remote method is exported only while its service is active.
++    let Some(bridge) = ctx.bridge(route.service) else { return Err(unavailable(endpoint)) };
++    // assertExactArguments.
++    let Some(fields) = args.as_object() else {
++        return Err(gateway_error("gateway/arguments-invalid", endpoint, "args must be a plain object", None));
++    };
++    let missing: Vec<String> = route
++        .parameters
++        .iter()
++        .filter(|parameter| !fields.contains_key(parameter.wire))
++        .map(|parameter| json!(parameter.wire).to_string())
++        .collect();
++    let extra: Vec<String> = fields
++        .keys()
++        .filter(|key| !route.parameters.iter().any(|parameter| parameter.wire == key.as_str()))
++        .map(|key| json!(key).to_string())
++        .collect();
++    if !missing.is_empty() || !extra.is_empty() {
++        let mut clauses = Vec::new();
++        if !missing.is_empty() {
++            clauses.push(format!("missing {}", missing.join(", ")));
++        }
++        if !extra.is_empty() {
++            clauses.push(format!("unexpected {}", extra.join(", ")));
++        }
++        return Err(gateway_error(
++            "gateway/arguments-invalid",
++            endpoint,
++            &format!("args fields do not match the descriptor: {}", clauses.join("; ")),
++            None,
++        ));
++    }
++    // validateArguments: JSON fields through their codecs.
++    for parameter in route.parameters {
++        if let Source::Json(valid) = parameter.source {
++            if !valid(&fields[parameter.wire]) {
++                return Err(input_invalid(endpoint, parameter.wire));
++            }
++        }
++    }
++    // Lookups resolve after validation; the method receives the identity.
++    let mut positional = Vec::with_capacity(route.parameters.len());
++    for parameter in route.parameters {
++        let value = &fields[parameter.wire];
++        if parameter.source == Source::Agent {
++            let Some(id) = value.as_str() else { return Err(input_invalid(endpoint, parameter.wire)) };
++            let Some(agents) = ctx.get::<crate::plugins::agent_loop::Agents>("agents") else {
++                return Err(gateway_error(
++                    "gateway/lookup-unavailable",
++                    endpoint,
++                    "lookup provider \"agent\" is unavailable",
++                    Some(parameter.wire),
++                ));
++            };
++            if agents.get(id).is_none() {
++                return Err(gateway_error(
++                    "gateway/lookup-not-found",
++                    endpoint,
++                    "lookup provider \"agent\" did not resolve the requested identity",
++                    Some(parameter.wire),
++                ));
++            }
++        }
++        positional.push(value.clone());
++    }
++    let value = bridge
++        .call(ctx.clone(), route.method.to_owned(), positional)
++        .await
++        .map_err(|message| RemoteError::new("gateway/internal", message, json!({})))?;
++    Ok((!route.void).then_some(value))
++}
++
++/// The unary result packet: `{ ok: true, value }`, without `value` for a
++/// `void` method (the client's `z.void()` codec refuses `null`).
++pub fn success_packet(value: Option<Value>) -> Value {
++    match value {
++        Some(value) => json!({ "ok": true, "value": value }),
++        None => json!({ "ok": true }),
++    }
++}
++
++fn input_invalid(endpoint: &str, field: &str) -> RemoteError {
++    gateway_error(
++        "gateway/input-invalid",
++        endpoint,
++        &format!("wire field {} failed boundary validation", json!(field)),
++        Some(field),
++    )
++}
+--- a/runtime/src/plugin_host/mod.rs
++++ b/runtime/src/plugin_host/mod.rs
+@@ -25,6 +25,7 @@
+ pub mod events;
+ pub mod expr;
+ pub mod fiber;
++pub mod gateway;
+ pub mod initiator;
+ pub mod invocation;
+ pub mod loader;
+--- a/runtime/src/plugins/session_persistence_jsonl.rs
++++ b/runtime/src/plugins/session_persistence_jsonl.rs
+@@ -190,6 +190,13 @@
+         crate::debug_assert_host_thread!();
+         self.live.release(session)
+     }
++
++    /// `ctx.sessions.get(id) !== undefined`: whether a live writer is bound
++    /// under `id` (a Session an Agent holds, until `session/disposed`).
++    pub fn is_live(&self, id: &str) -> bool {
++        crate::debug_assert_host_thread!();
++        self.live.bound(&WireText::from(id)).is_some()
++    }
+ }
+ 
+ struct Opaque;
+--- a/runtime/src/plugins/subagent/interim_host.rs
++++ b/runtime/src/plugins/subagent/interim_host.rs
+@@ -36,6 +36,7 @@
+ use crate::plugin_host::registries::{AgentHandle, AgentRef, Signal};
+ use crate::plugin_host::{BoxFuture, Context};
+ use crate::plugins::agent_loop::{Agent, Agents};
++use crate::plugins::session_persistence_jsonl::SessionPersistence;
+ use serde_json::Value;
+ use std::sync::{Arc, Mutex, Weak};
+ 
+@@ -485,6 +486,14 @@
+             Some(install) => install(ctx),
+             None => Err("activationOwner applies once".into()),
+         }
++    }
++}
++
++impl SpineHost {
++    /// `ctx.sessions` as the spine composes it: the Session store
++    /// `sessionPersistence` (the original's `sessions` service).
++    fn sessions(&self) -> Option<Arc<SessionPersistence>> {
++        self.ctx.get::<SessionPersistence>("sessionPersistence")
+     }
+ }
+ 
+@@ -497,15 +506,13 @@
+         let Some(agents) = self.ctx.get::<Agents>("agents") else { return Vec::new() };
+         agents.list().iter().filter_map(|agent| agents.get(&agent.id())).map(|agent| self.wrap(agent)).collect()
+     }
+-    fn session_open(&self, _id: &str) -> Result<bool, Failure> {
+-        // `ctx.sessions?.get(id)`: the spine composes no `sessions` service.
+-        if self.ctx.has("sessions") {
+-            return Err(unavailable("sessions.get (spine ask 8)"));
+-        }
+-        Ok(false)
++    fn session_open(&self, id: &str) -> Result<bool, Failure> {
++        // `ctx.sessions?.get(id) !== undefined`: the spine's Session store is
++        // `sessionPersistence`; a Session is live while its writer is bound.
++        Ok(self.sessions().is_some_and(|sessions| sessions.is_live(id)))
+     }
+     fn has_sessions(&self) -> bool {
+-        self.ctx.has("sessions")
++        self.sessions().is_some()
+     }
+     fn create_agent(&self, _options: CreateChild) -> BoxFuture<'static, Result<OwnedChild, Failure>> {
+         Box::pin(async { Err(unavailable("agents.create with meta, seed and setup (spine ask 7)")) })
+@@ -707,7 +714,9 @@
+         Err(unavailable("agent.model.select (spine ask 7)"))
+     }
+     fn flush(&self) -> BoxFuture<'static, Result<bool, Failure>> {
+-        Box::pin(async { Err(unavailable("sessions.flush (spine ask 8)")) })
++        // `ctx.sessions.flush(agent.session)`: the agent's own Session.
++        let flushing = self.h().flush();
++        Box::pin(async move { flushing.await.map_err(Failure::Other) })
+     }
+     fn is_active(&self) -> bool {
+         // `agent.ctx.fiber.state === FiberState.ACTIVE`.
+--- a/runtime/src/plugins/team/tests_host.rs
++++ b/runtime/src/plugins/team/tests_host.rs
+@@ -155,3 +155,99 @@
+     assert_eq!(host.team_tools(&lead).len(), 4);
+     assert!(host.policy(&lead));
+ }
++
++/// The Remote `agentTeams/setEnabled` through the gateway route a host
++/// serves itself: exact arguments, codec checks, the `agent` lookup, then
++/// the service's bridge.
++#[tokio::test]
++async fn the_gateway_routes_set_enabled_to_the_service() {
++    use crate::plugin_host::gateway;
++    let host = host(json!({}));
++    let lead = host.create("team-root").await;
++    let endpoint = "agentTeams/setEnabled";
++    assert!(gateway::serves(endpoint));
++    let called = gateway::call(&host.ctx, endpoint, &json!({ "agentId": "team-root", "enabled": true })).await;
++    assert_eq!(called, Ok(None));
++    assert_eq!(gateway::success_packet(None).to_string(), r#"{"ok":true}"#, "a void result has no value");
++    assert_eq!(gateway::success_packet(Some(json!(null))).to_string(), r#"{"ok":true,"value":null}"#);
++    assert_eq!(kinds(&lead, "team/mode"), vec![json!({ "enabled": true })]);
++    assert_eq!(host.team_tools(&lead).len(), 4);
++    let failure = |args: Value| {
++        let ctx = host.ctx.clone();
++        async move { gateway::call(&ctx, endpoint, &args).await.unwrap_err() }
++    };
++    let missing = failure(json!({ "agentId": "nobody", "enabled": false })).await;
++    assert_eq!(missing.code, "gateway/lookup-not-found");
++    assert_eq!(
++        missing.message,
++        "typert gateway: agentTeams/setEnabled: lookup provider \"agent\" did not resolve the requested identity"
++    );
++    assert_eq!(missing.details, json!({ "endpoint": endpoint, "field": "agentId" }));
++    let fields = failure(json!({ "enabled": false, "extra": 1 })).await;
++    assert_eq!(fields.code, "gateway/arguments-invalid");
++    assert_eq!(
++        fields.message,
++        "typert gateway: agentTeams/setEnabled: args fields do not match the descriptor: missing \"agentId\"; unexpected \"extra\""
++    );
++    assert_eq!(fields.details, json!({ "endpoint": endpoint }));
++    let invalid = failure(json!({ "agentId": "team-root", "enabled": "yes" })).await;
++    assert_eq!(invalid.code, "gateway/input-invalid");
++    assert_eq!(invalid.details, json!({ "endpoint": endpoint, "field": "enabled" }));
++    let id = failure(json!({ "agentId": 7, "enabled": true })).await;
++    assert_eq!((id.code.as_str(), id.details["field"].as_str()), ("gateway/input-invalid", Some("agentId")));
++    assert_eq!(failure(json!([])).await.code, "gateway/arguments-invalid");
++    let other = gateway::call(&host.ctx, "agentTeams/listTasks", &json!({})).await.unwrap_err();
++    assert_eq!(other.code, "gateway/invocation-unavailable");
++    assert_eq!(kinds(&lead, "team/mode").len(), 1, "no failed call appended");
++}
++
++struct Catalogs(HashMap<String, Value>);
++
++impl crate::plugins::subagent::interim_host::ObserveSession for Catalogs {
++    fn observe(
++        &self,
++        id: &str,
++        _signal: crate::plugin_host::registries::Signal,
++    ) -> crate::plugin_host::BoxFuture<
++        'static,
++        Result<crate::plugins::subagent::interim_host::Observation, crate::plugins::subagent::interim_host::QueryFailure>,
++    > {
++        use crate::plugins::subagent::interim_host::{Observation, QueryFailure};
++        let catalog = self.0.get(id).cloned();
++        Box::pin(async move {
++            let catalog = catalog.ok_or(QueryFailure { code: Some("SESSION_QUERY_NOT_FOUND".into()), message: "missing".into() })?;
++            let mut values = serde_json::Map::new();
++            values.insert("subagentCatalog".into(), catalog);
++            Ok(Observation { header: json!({}), events: Vec::new(), inherited_event_count: 0, projections: Some(values) })
++        })
++    }
++}
++
++/// `listDescendants` reads the spine's Session store (`sessionPersistence`)
++/// for each child's activity, and `ctx.sessions.flush` reaches a spine
++/// agent's own Session.
++#[tokio::test]
++async fn descendants_list_through_the_session_store_and_agents_flush() {
++    use crate::plugins::subagent::interim_host::SessionQueryService;
++    let host = host(json!({}));
++    let lead = host.create("team-root").await;
++    let child = json!({ "id": "child-1", "name": "worker", "mode": "continuable", "createdAt": 1 });
++    let catalogs = HashMap::from([
++        ("team-root".to_owned(), json!([child])),
++        ("child-1".to_owned(), json!([])),
++    ]);
++    host.ctx.provide("sessionQuery", Arc::new(SessionQueryService(Arc::new(Catalogs(catalogs)))), None).unwrap();
++    let service = host.ctx.get::<TeamService>("agentTeams").unwrap();
++    let rows = service.tree().list_descendants("team-root", None).await.unwrap();
++    assert_eq!(
++        rows,
++        vec![json!({ "id": "child-1", "name": "worker", "mode": "continuable", "kind": "child", "parentId": "team-root",
++            "depth": 1, "path": "worker", "activity": "inactive", "hasChildren": false })]
++    );
++    // A live Session under the child's id is `running`.
++    let _live = host.create("child-1").await;
++    let rows = service.tree().list_descendants("team-root", None).await.unwrap();
++    assert_eq!(rows[0]["activity"], "running");
++    let rc = service.tree().caller(&lead);
++    assert_eq!(rc.flush().await.map_err(|error| error.message()), Ok(true));
++}
+--- a/desktop/src/main.rs
++++ b/desktop/src/main.rs
+@@ -817,6 +817,7 @@
+             native_session::session_file_upload,
+             native_session::session_host_request,
+             native_session::session_host_cancel,
++            native_session::plugin_remote_request,
+             native_upload::file_upload_begin,
+             native_upload::file_upload_chunk,
+             native_upload::file_upload_end,
+--- a/desktop/src/native_session.rs
++++ b/desktop/src/native_session.rs
+@@ -711,6 +711,35 @@
+     .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
+ }
+ 
++/// Unary Remote methods only a plugin of the desktop root serves (e.g.
++/// `agentTeams/setEnabled`), dispatched through
++/// `ported_runtime::plugin_host::gateway`. `request` is the wire `args`
++/// object; the packet is `{ok:true,value}` JSON, a failure Remote failure JSON.
++#[tauri::command]
++pub(crate) async fn plugin_remote_request(webview: Webview, endpoint: String, request: String) -> Result<String, String> {
++    native_documents::trusted(&webview)?;
++    let host = backend::access(&webview)?;
++    host.spawn(move |host| async move {
++        let root = match &*host.plugin_root {
++            Ok(root) if ported_runtime::plugin_host::gateway::serves(&endpoint) => root.clone(),
++            _ => {
++                return Err(failure(
++                    "gateway/invocation-unavailable",
++                    &format!("typert gateway: {endpoint}: no active Remote method exports this endpoint"),
++                    json!({"endpoint": endpoint}),
++                ))
++            }
++        };
++        let args: Value = serde_json::from_str(&request).map_err(|error| failure("gateway/protocol", &error.to_string(), json!({})))?;
++        match ported_runtime::plugin_host::gateway::call(root.context(), &endpoint, &args).await {
++            Ok(value) => Ok(ported_runtime::plugin_host::gateway::success_packet(value).to_string()),
++            Err(error) => Err(failure(&error.code, &error.message, error.details)),
++        }
++    })
++    .await
++    .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
++}
++
+ /// Cancel one in-flight [`session_host_request`] by its `requestId`.
+ #[tauri::command]
+ pub(crate) async fn session_host_cancel(webview: Webview, request_id: String) -> Result<(), String> {
+--- a/app/src/host-stream.js
++++ b/app/src/host-stream.js
+@@ -18,6 +18,9 @@
+   'session/list', 'session/page', 'session/events', 'session/projections', 'session/rename', 'session/attachment', 'session/search',
+ ]);
+ 
++// Remote methods only a plugin of the native root serves (plugin_host::gateway).
++const pluginRemoteEndpoints = new Set(['agentTeams/setEnabled']);
++
+ const scheduleEndpoints = new Set([
+   'schedule/catalog', 'schedule/list', 'schedule/view', 'schedule/create', 'schedule/edit', 'schedule/deleteInactive',
+   'schedule/run',
+@@ -37,14 +40,17 @@
+       const sessionCommand = sessionCommands.get(endpoint);
+       const fileUpload = endpoint === 'fileUploads/upload';
+       const sessionHost = sessionHostEndpoints.has(endpoint);
+-      if (channel !== '/api' || (!sessionCommand && !sessionHost && !fileUpload && endpoint !== 'schedule/history' && !scheduleEndpoints.has(endpoint))) {
++      const pluginRemote = pluginRemoteEndpoints.has(endpoint);
++      if (channel !== '/api' || (!sessionCommand && !sessionHost && !pluginRemote && !fileUpload && endpoint !== 'schedule/history' && !scheduleEndpoints.has(endpoint))) {
+         return unary.call(channel, endpoint, payload, signal);
+       }
+       signal?.throwIfAborted();
+       try {
+         const request = JSON.stringify(args ?? null);
+         let packet;
+-        if (fileUpload) {
++        if (pluginRemote) {
++          packet = await callNative('plugin_remote_request', {endpoint, request: JSON.stringify(payload?.args ?? null)});
++        } else if (fileUpload) {
+           packet = await callNative('session_file_upload', {
+             sessionId: JSON.stringify(payload?.args?.agentId ?? null),
+             request,

@@ -458,7 +458,7 @@ impl MutationTool {
         match edit {
             None => {
                 let content = args["content"].as_str().unwrap_or_default();
-                let intent = write_intent(&self.env.ctx, &target, &exec, &|| Ok(None))?;
+                let intent = write_intent(&self.env.ctx, &target, &exec, None).await?;
                 let outcome = fs
                     .write_text(&target, content, intent.as_ref(), Some(&call.signal), policy.as_ref())
                     .await
@@ -478,7 +478,7 @@ impl MutationTool {
                 ))
             }
             Some(edit) => {
-                let outcome = match edit_intent(&self.env.ctx, &target, &exec) {
+                let outcome = match edit_intent(&self.env.ctx, &target, &exec).await {
                     Ok(intent) => fs.edit_text(&target, &edit, intent.as_ref(), Some(&call.signal), policy.as_ref()).await,
                     Err(error) => Err(error),
                 };

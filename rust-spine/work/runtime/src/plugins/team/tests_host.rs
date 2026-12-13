@@ -155,3 +155,99 @@ async fn default_enabled_roots_start_in_team_mode() {
     assert_eq!(host.team_tools(&lead).len(), 4);
     assert!(host.policy(&lead));
 }
+
+/// The Remote `agentTeams/setEnabled` through the gateway route a host
+/// serves itself: exact arguments, codec checks, the `agent` lookup, then
+/// the service's bridge.
+#[tokio::test]
+async fn the_gateway_routes_set_enabled_to_the_service() {
+    use crate::plugin_host::gateway;
+    let host = host(json!({}));
+    let lead = host.create("team-root").await;
+    let endpoint = "agentTeams/setEnabled";
+    assert!(gateway::serves(endpoint));
+    let called = gateway::call(&host.ctx, endpoint, &json!({ "agentId": "team-root", "enabled": true })).await;
+    assert_eq!(called, Ok(None));
+    assert_eq!(gateway::success_packet(None).to_string(), r#"{"ok":true}"#, "a void result has no value");
+    assert_eq!(gateway::success_packet(Some(json!(null))).to_string(), r#"{"ok":true,"value":null}"#);
+    assert_eq!(kinds(&lead, "team/mode"), vec![json!({ "enabled": true })]);
+    assert_eq!(host.team_tools(&lead).len(), 4);
+    let failure = |args: Value| {
+        let ctx = host.ctx.clone();
+        async move { gateway::call(&ctx, endpoint, &args).await.unwrap_err() }
+    };
+    let missing = failure(json!({ "agentId": "nobody", "enabled": false })).await;
+    assert_eq!(missing.code, "gateway/lookup-not-found");
+    assert_eq!(
+        missing.message,
+        "typert gateway: agentTeams/setEnabled: lookup provider \"agent\" did not resolve the requested identity"
+    );
+    assert_eq!(missing.details, json!({ "endpoint": endpoint, "field": "agentId" }));
+    let fields = failure(json!({ "enabled": false, "extra": 1 })).await;
+    assert_eq!(fields.code, "gateway/arguments-invalid");
+    assert_eq!(
+        fields.message,
+        "typert gateway: agentTeams/setEnabled: args fields do not match the descriptor: missing \"agentId\"; unexpected \"extra\""
+    );
+    assert_eq!(fields.details, json!({ "endpoint": endpoint }));
+    let invalid = failure(json!({ "agentId": "team-root", "enabled": "yes" })).await;
+    assert_eq!(invalid.code, "gateway/input-invalid");
+    assert_eq!(invalid.details, json!({ "endpoint": endpoint, "field": "enabled" }));
+    let id = failure(json!({ "agentId": 7, "enabled": true })).await;
+    assert_eq!((id.code.as_str(), id.details["field"].as_str()), ("gateway/input-invalid", Some("agentId")));
+    assert_eq!(failure(json!([])).await.code, "gateway/arguments-invalid");
+    let other = gateway::call(&host.ctx, "agentTeams/listTasks", &json!({})).await.unwrap_err();
+    assert_eq!(other.code, "gateway/invocation-unavailable");
+    assert_eq!(kinds(&lead, "team/mode").len(), 1, "no failed call appended");
+}
+
+struct Catalogs(HashMap<String, Value>);
+
+impl crate::plugins::subagent::interim_host::ObserveSession for Catalogs {
+    fn observe(
+        &self,
+        id: &str,
+        _signal: crate::plugin_host::registries::Signal,
+    ) -> crate::plugin_host::BoxFuture<
+        'static,
+        Result<crate::plugins::subagent::interim_host::Observation, crate::plugins::subagent::interim_host::QueryFailure>,
+    > {
+        use crate::plugins::subagent::interim_host::{Observation, QueryFailure};
+        let catalog = self.0.get(id).cloned();
+        Box::pin(async move {
+            let catalog = catalog.ok_or(QueryFailure { code: Some("SESSION_QUERY_NOT_FOUND".into()), message: "missing".into() })?;
+            let mut values = serde_json::Map::new();
+            values.insert("subagentCatalog".into(), catalog);
+            Ok(Observation { header: json!({}), events: Vec::new(), inherited_event_count: 0, projections: Some(values) })
+        })
+    }
+}
+
+/// `listDescendants` reads the spine's Session store (`sessionPersistence`)
+/// for each child's activity, and `ctx.sessions.flush` reaches a spine
+/// agent's own Session.
+#[tokio::test]
+async fn descendants_list_through_the_session_store_and_agents_flush() {
+    use crate::plugins::subagent::interim_host::SessionQueryService;
+    let host = host(json!({}));
+    let lead = host.create("team-root").await;
+    let child = json!({ "id": "child-1", "name": "worker", "mode": "continuable", "createdAt": 1 });
+    let catalogs = HashMap::from([
+        ("team-root".to_owned(), json!([child])),
+        ("child-1".to_owned(), json!([])),
+    ]);
+    host.ctx.provide("sessionQuery", Arc::new(SessionQueryService(Arc::new(Catalogs(catalogs)))), None).unwrap();
+    let service = host.ctx.get::<TeamService>("agentTeams").unwrap();
+    let rows = service.tree().list_descendants("team-root", None).await.unwrap();
+    assert_eq!(
+        rows,
+        vec![json!({ "id": "child-1", "name": "worker", "mode": "continuable", "kind": "child", "parentId": "team-root",
+            "depth": 1, "path": "worker", "activity": "inactive", "hasChildren": false })]
+    );
+    // A live Session under the child's id is `running`.
+    let _live = host.create("child-1").await;
+    let rows = service.tree().list_descendants("team-root", None).await.unwrap();
+    assert_eq!(rows[0]["activity"], "running");
+    let rc = service.tree().caller(&lead);
+    assert_eq!(rc.flush().await.map_err(|error| error.message()), Ok(true));
+}

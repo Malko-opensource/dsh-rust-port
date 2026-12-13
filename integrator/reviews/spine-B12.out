@@ -1,0 +1,6 @@
+**No BLOCKER found in the round 2 patch.** The void result now produces `{"ok":true}` with no `value`, matching the original gateway’s success envelope. The session activity check and `DUPLICATE_CHILD` check also match the original’s use of `sessions.get(id)` for a live session.
+
+**SHOULD-FIX:** The desktop catalog still does not compose `dsh-agent-team`. The new route therefore returns `gateway/invocation-unavailable` in the desktop app until that package is added. This is the stated integration gap, but it means the desktop Remote is not usable yet.
+
+This was a read-only source review; I did not run tests or apply the patch.
+EXIT 0

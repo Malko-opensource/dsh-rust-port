@@ -94,17 +94,21 @@ pub fn apply(ctx: &Context, _config: serde_json::Value) -> Result<(), String> {
     let gate = Arc::new(ObservedStateGate::default());
     let teardown = gate.clone();
     ctx.effect(move || teardown.clear())?;
+    // The policy owns each decision (it never calls `next`).
     let write = gate.clone();
-    ctx.on::<WriteIntentEvent>(Arc::new(move |target: &FsTarget, actor: &FsActor, _next: Next<'_, FsWriteIntent>| {
-        Ok(Some(write.write_intent(target, actor)))
+    ctx.on::<WriteIntentEvent>(Arc::new(move |target: FsTarget, actor: FsActor, _next: Next<FsWriteIntent>| {
+        let intent = write.write_intent(&target, &actor);
+        Box::pin(async move { Ok(Some(intent)) }) as IntentFuture<FsWriteIntent>
     }))?;
     let edit = gate.clone();
-    ctx.on::<EditIntentEvent>(Arc::new(move |target: &FsTarget, actor: &FsActor, _next: Next<'_, FsVersion>| {
-        edit.edit_intent(target, actor).map(Some)
+    ctx.on::<EditIntentEvent>(Arc::new(move |target: FsTarget, actor: FsActor, _next: Next<FsVersion>| {
+        let intent = edit.edit_intent(&target, &actor).map(Some);
+        Box::pin(async move { intent }) as IntentFuture<FsVersion>
     }))?;
     let delete = gate.clone();
-    ctx.on::<DeleteIntentEvent>(Arc::new(move |target: &FsTarget, actor: &FsActor, _next: Next<'_, FsVersion>| {
-        delete.delete_intent(target, actor).map(Some)
+    ctx.on::<DeleteIntentEvent>(Arc::new(move |target: FsTarget, actor: FsActor, _next: Next<FsVersion>| {
+        let intent = delete.delete_intent(&target, &actor).map(Some);
+        Box::pin(async move { intent }) as IntentFuture<FsVersion>
     }))?;
     let observed = gate;
     ctx.on::<ObservedEvent>(Arc::new(move |target: &FsTarget, observation: &FsObservation, actor: &FsActor| {

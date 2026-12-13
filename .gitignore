@@ -55,3 +55,5 @@ core-*/dsh-*
 !/*/dsh-*.json
 !/*/dsh-*.stderr
 !/*/dsh-*.md
+# worker scratch (may hold nested git repos)
+rust-spine/tmp*/

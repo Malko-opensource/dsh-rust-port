@@ -1,0 +1,7 @@
+**No BLOCKER** found in the B11 patch. The async intent chain awaits listeners and preserves caller fallbacks, and the hunk header calculations follow the pinned jsdiff builder.
+
+- **SHOULD-FIX — disposal contract:** [agents.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B11/runtime/src/plugin_host/registries/agents.rs:114) describes `agent/disposed` as the equivalent of `session/disposed`, but also documents a create/resume rollback where the session is released without that agent event. A workspace-changes port that cleans up recorders only on `AgentDisposed` would retain state in that case. Expose or consume the actual session disposal signal for that cleanup.
+- **NIT — test coverage:** [tests.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B11/runtime/src/plugins/fs/tests.rs:1345) gates the write listener, but its later create assertion reads `a.txt` again. Capturing `c.txt` would more directly verify the create path.
+
+This was a read-only source review; I did not run the Rust suite.
+EXIT 0

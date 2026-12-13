@@ -1,0 +1,661 @@
+--- a/runtime/src/plugin_host/registries/agents.rs
++++ b/runtime/src/plugin_host/registries/agents.rs
+@@ -112,6 +112,16 @@
+ }
+ 
+ /// `agent/disposed` (emit): the agent left its registry.
++///
++/// It also marks the end of the agent's Session for plugins that key state
++/// by Session id (the original's `session/disposed`): the plugin host binds
++/// a Session only to its Agent, and `Agent::run_teardown` closes the writer,
++/// emits this, then releases the binding (`SessionSignal::Disposed`) with no
++/// other step between them (test
++/// `agent_loop::tests::lifecycle::disposal_closes_then_announces_then_releases`).
++/// Listeners still read the closed Session's final log here. Difference: a
++/// create/resume rollback releases a Session whose Agent was never announced
++/// without this event (the original still emits `session/disposed` there).
+ pub struct AgentDisposed;
+ impl Event for AgentDisposed {
+     const NAME: &'static str = "agent/disposed";
+--- a/runtime/src/plugins/fs/diff.rs
++++ b/runtime/src/plugins/fs/diff.rs
+@@ -1,7 +1,8 @@
+ //! `computeHunkDiffs` (packages/fs/tool-fs/src/diff.ts) over a port of
+ //! jsdiff 9.0.0 `structuredPatch` (`diff/base.js` Myers search,
+ //! `diff/line.js` tokenizer, `patch/create.js` hunk builder) with the options
+-//! the tool passes: `context: 3`, no callback, no timeout or edit cap.
++//! the tool passes: `context: 3`, no callback, no edit cap; [`structured_patch`]
++//! also takes jsdiff's `timeout` and returns the hunk headers.
+ use serde_json::{json, Value};
+ use std::collections::HashMap;
+ 
+@@ -159,8 +160,9 @@
+     out
+ }
+ 
+-/// `diffLines(old, new)`.
+-fn diff_lines(old_text: &str, new_text: &str) -> Vec<Change> {
++/// `diffLines(old, new, { timeout })`: `None` once the search passes the
++/// deadline (checked before each edit length, as jsdiff's synchronous loop).
++fn diff_lines(old_text: &str, new_text: &str, deadline: Option<std::time::Instant>) -> Option<Vec<Change>> {
+     let old = tokenize(old_text);
+     let new = tokenize(new_text);
+     let (new_len, old_len) = (new.len() as isize, old.len() as isize);
+@@ -173,12 +175,12 @@
+     };
+     let new_pos = extract_common(&mut first, &new, &old, 0);
+     if first.old_pos + 1 >= old_len && new_pos + 1 >= new_len {
+-        return build_values(first.last, &new, &old);
++        return Some(build_values(first.last, &new, &old));
+     }
+     best.insert(0, first);
+     let mut min_diagonal = isize::MIN;
+     let mut max_diagonal = isize::MAX;
+-    while edit_length <= max_edit_length {
++    while edit_length <= max_edit_length && deadline.is_none_or(|deadline| std::time::Instant::now() <= deadline) {
+         let mut diagonal = min_diagonal.max(-edit_length);
+         while diagonal <= max_diagonal.min(edit_length) {
+             let remove_path = best.get(&(diagonal - 1)).cloned();
+@@ -205,7 +207,7 @@
+             };
+             let new_pos = extract_common(&mut base, &new, &old, diagonal);
+             if base.old_pos + 1 >= old_len && new_pos + 1 >= new_len {
+-                return build_values(base.last, &new, &old);
++                return Some(build_values(base.last, &new, &old));
+             }
+             if base.old_pos + 1 >= old_len {
+                 max_diagonal = max_diagonal.min(diagonal - 1);
+@@ -218,7 +220,7 @@
+         }
+         edit_length += 1;
+     }
+-    Vec::new()
++    None
+ }
+ 
+ /// `splitLines(text)` of `patch/create.js`.
+@@ -234,9 +236,23 @@
+     result
+ }
+ 
+-/// The hunk line lists of `structuredPatch('', '', old, new, _, _, { context })`.
+-pub fn structured_patch_lines(old_text: &str, new_text: &str, context: usize) -> Vec<Vec<String>> {
+-    let mut diff: Vec<(Change, Vec<String>)> = diff_lines(old_text, new_text)
++/// One hunk of `structuredPatch` (`StructuredPatchHunk`): 1-based starts
++/// and line counts of each side, and its `' '`/`'-'`/`'+'` lines.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct Hunk {
++    pub old_start: usize,
++    pub old_lines: usize,
++    pub new_start: usize,
++    pub new_lines: usize,
++    pub lines: Vec<String>,
++}
++
++/// `structuredPatch('', '', old, new, undefined, undefined, { context, timeout })`:
++/// the hunks, or `None` when the line comparison ran past `timeout`
++/// (jsdiff's `abortAfterTimestamp`, checked before each edit length).
++pub fn structured_patch(old_text: &str, new_text: &str, context: usize, timeout: Option<std::time::Duration>) -> Option<Vec<Hunk>> {
++    let deadline = timeout.map(|timeout| std::time::Instant::now() + timeout);
++    let mut diff: Vec<(Change, Vec<String>)> = diff_lines(old_text, new_text, deadline)?
+         .into_iter()
+         .map(|change| {
+             let lines = split_lines(&change.value);
+@@ -251,16 +267,17 @@
+         },
+         Vec::new(),
+     ));
+-    let mut hunks: Vec<Vec<String>> = Vec::new();
+-    let mut old_range_start = 0usize;
++    let mut hunks: Vec<Hunk> = Vec::new();
++    let (mut old_range_start, mut new_range_start) = (0usize, 0usize);
+     let mut cur_range: Vec<String> = Vec::new();
+-    let mut old_line = 1usize;
++    let (mut old_line, mut new_line) = (1usize, 1usize);
+     let context_lines = |lines: &[String]| lines.iter().map(|l| format!(" {l}")).collect::<Vec<_>>();
+     for i in 0..diff.len() {
+         let (current, lines) = (&diff[i].0, &diff[i].1);
+         if current.added || current.removed {
+             if old_range_start == 0 {
+                 old_range_start = old_line;
++                new_range_start = new_line;
+                 if i > 0 {
+                     let prev = &diff[i - 1].1;
+                     cur_range = if context > 0 {
+@@ -268,12 +285,16 @@
+                     } else {
+                         Vec::new()
+                     };
++                    old_range_start -= cur_range.len();
++                    new_range_start -= cur_range.len();
+                 }
+             }
+             for line in lines {
+                 cur_range.push(format!("{}{line}", if current.added { '+' } else { '-' }));
+             }
+-            if !current.added {
++            if current.added {
++                new_line += lines.len();
++            } else {
+                 old_line += lines.len();
+             }
+         } else {
+@@ -283,28 +304,46 @@
+                 } else {
+                     let size = lines.len().min(context);
+                     cur_range.extend(context_lines(&lines[..size]));
+-                    hunks.push(std::mem::take(&mut cur_range));
++                    hunks.push(Hunk {
++                        old_start: old_range_start,
++                        old_lines: old_line - old_range_start + size,
++                        new_start: new_range_start,
++                        new_lines: new_line - new_range_start + size,
++                        lines: std::mem::take(&mut cur_range),
++                    });
+                     old_range_start = 0;
++                    new_range_start = 0;
+                 }
+             }
+             old_line += lines.len();
++            new_line += lines.len();
+         }
+     }
+     for hunk in &mut hunks {
++        let lines = &mut hunk.lines;
+         let mut i = 0;
+-        while i < hunk.len() {
+-            if hunk[i].ends_with('\n') {
+-                hunk[i].pop();
++        while i < lines.len() {
++            if lines[i].ends_with('\n') {
++                lines[i].pop();
+             } else {
+-                hunk.insert(i + 1, "\\ No newline at end of file".into());
++                lines.insert(i + 1, "\\ No newline at end of file".into());
+                 i += 1;
+             }
+             i += 1;
+         }
+     }
+-    hunks
++    Some(hunks)
+ }
+ 
++/// The hunk line lists of `structuredPatch('', '', old, new, _, _, { context })`.
++pub fn structured_patch_lines(old_text: &str, new_text: &str, context: usize) -> Vec<Vec<String>> {
++    structured_patch(old_text, new_text, context, None)
++        .unwrap_or_default()
++        .into_iter()
++        .map(|hunk| hunk.lines)
++        .collect()
++}
++
+ /// `computeHunkDiffs(path, before, after)`.
+ pub fn compute_hunk_diffs(path: &str, before: &str, after: &str) -> Vec<FileDiff> {
+     let mut diffs = Vec::new();
+--- a/runtime/src/plugins/fs/observation.rs
++++ b/runtime/src/plugins/fs/observation.rs
+@@ -94,17 +94,21 @@
+     let gate = Arc::new(ObservedStateGate::default());
+     let teardown = gate.clone();
+     ctx.effect(move || teardown.clear())?;
++    // The policy owns each decision (it never calls `next`).
+     let write = gate.clone();
+-    ctx.on::<WriteIntentEvent>(Arc::new(move |target: &FsTarget, actor: &FsActor, _next: Next<'_, FsWriteIntent>| {
+-        Ok(Some(write.write_intent(target, actor)))
++    ctx.on::<WriteIntentEvent>(Arc::new(move |target: FsTarget, actor: FsActor, _next: Next<FsWriteIntent>| {
++        let intent = write.write_intent(&target, &actor);
++        Box::pin(async move { Ok(Some(intent)) }) as IntentFuture<FsWriteIntent>
+     }))?;
+     let edit = gate.clone();
+-    ctx.on::<EditIntentEvent>(Arc::new(move |target: &FsTarget, actor: &FsActor, _next: Next<'_, FsVersion>| {
+-        edit.edit_intent(target, actor).map(Some)
++    ctx.on::<EditIntentEvent>(Arc::new(move |target: FsTarget, actor: FsActor, _next: Next<FsVersion>| {
++        let intent = edit.edit_intent(&target, &actor).map(Some);
++        Box::pin(async move { intent }) as IntentFuture<FsVersion>
+     }))?;
+     let delete = gate.clone();
+-    ctx.on::<DeleteIntentEvent>(Arc::new(move |target: &FsTarget, actor: &FsActor, _next: Next<'_, FsVersion>| {
+-        delete.delete_intent(target, actor).map(Some)
++    ctx.on::<DeleteIntentEvent>(Arc::new(move |target: FsTarget, actor: FsActor, _next: Next<FsVersion>| {
++        let intent = delete.delete_intent(&target, &actor).map(Some);
++        Box::pin(async move { intent }) as IntentFuture<FsVersion>
+     }))?;
+     let observed = gate;
+     ctx.on::<ObservedEvent>(Arc::new(move |target: &FsTarget, observation: &FsObservation, actor: &FsActor| {
+--- a/runtime/src/plugins/fs/patch.rs
++++ b/runtime/src/plugins/fs/patch.rs
+@@ -110,16 +110,16 @@
+         Some(&self.call.signal)
+     }
+ 
+-    fn source_intent(&self, target: &FsTarget, delete: bool) -> Result<Option<FsVersion>, FsError> {
++    async fn source_intent(&self, target: &FsTarget, delete: bool) -> Result<Option<FsVersion>, FsError> {
+         if delete {
+-            delete_intent(&self.env.ctx, target, &actor(self.call))
++            delete_intent(&self.env.ctx, target, &actor(self.call)).await
+         } else {
+-            edit_intent(&self.env.ctx, target, &actor(self.call))
++            edit_intent(&self.env.ctx, target, &actor(self.call)).await
+         }
+     }
+ 
+-    fn destination_intent(&self, target: &FsTarget) -> Result<Option<FsWriteIntent>, FsError> {
+-        write_intent(&self.env.ctx, target, &actor(self.call), &|| Ok(None))
++    async fn destination_intent(&self, target: &FsTarget) -> Result<Option<FsWriteIntent>, FsError> {
++        write_intent(&self.env.ctx, target, &actor(self.call), None).await
+     }
+ 
+     /// `resolve(path)` in `planPatch`: the session directory is awaited on
+@@ -245,11 +245,11 @@
+         Ok(())
+     }
+ 
+-    fn source(&self, state: &Simulated, target: &FsTarget, kind: &str) -> Result<(), FsError> {
++    async fn source(&self, state: &Simulated, target: &FsTarget, kind: &str) -> Result<(), FsError> {
+         let intent = if state.touched {
+             None
+         } else {
+-            self.run.source_intent(target, kind == "delete")?
++            self.run.source_intent(target, kind == "delete").await?
+         };
+         if !state.exists {
+             return Err(FsError::new(
+@@ -269,11 +269,11 @@
+         Ok(())
+     }
+ 
+-    fn destination(&self, state: &Simulated, target: &FsTarget) -> Result<(), FsError> {
++    async fn destination(&self, state: &Simulated, target: &FsTarget) -> Result<(), FsError> {
+         let intent = if state.touched {
+             None
+         } else {
+-            self.run.destination_intent(target)?
++            self.run.destination_intent(target).await?
+         };
+         Self::regular(state, target)?;
+         match intent {
+@@ -360,22 +360,22 @@
+         let state = self.state(target).await?;
+         match &operation.effect {
+             Effect::Add(content) => {
+-                self.destination(&state, target)?;
++                self.destination(&state, target).await?;
+                 self.publish(target, Some(content.clone()));
+                 Ok(None)
+             }
+             Effect::Delete => {
+-                self.source(&state, target, "delete")?;
++                self.source(&state, target, "delete").await?;
+                 self.publish(target, None);
+                 Ok(None)
+             }
+             Effect::Update(hunks) | Effect::Move(_, hunks) => {
+                 let moving = matches!(operation.effect, Effect::Move(..));
+-                self.source(&state, target, if moving { "move" } else { "edit" })?;
++                self.source(&state, target, if moving { "move" } else { "edit" }).await?;
+                 if let Effect::Move(destination, _) = &operation.effect {
+                     self.failure_path = destination.display_path.clone();
+                     let destination_state = self.state(destination).await?;
+-                    self.destination(&destination_state, destination)?;
++                    self.destination(&destination_state, destination).await?;
+                     self.failure_path = target.display_path.clone();
+                 }
+                 let before = self.content(target).await?;
+@@ -461,7 +461,7 @@
+                 }
+                 Ok::<Outcome, FsError>(match &operation.effect {
+                     Effect::Add(content) => {
+-                        let intent = self.destination_intent(target)?;
++                        let intent = self.destination_intent(target).await?;
+                         started = true;
+                         let result = self.fs.write_text(target, content, intent.as_ref(), self.signal(), self.policy).await?;
+                         observed(&self.env.ctx, target, &FsObservation::Present(result.version), &exec)?;
+@@ -475,7 +475,7 @@
+                         )
+                     }
+                     Effect::Update(hunks) => {
+-                        let intent = self.source_intent(target, false)?;
++                        let intent = self.source_intent(target, false).await?;
+                         started = true;
+                         let (job_target, hunks, intent, signal, policy) =
+                             (target.clone(), hunks.clone(), intent, self.signal().cloned(), self.policy.cloned());
+@@ -494,7 +494,7 @@
+                         )
+                     }
+                     Effect::Delete => {
+-                        let intent = self.source_intent(target, true)?;
++                        let intent = self.source_intent(target, true).await?;
+                         started = true;
+                         let (job_target, signal, policy) = (target.clone(), self.signal().cloned(), self.policy.cloned());
+                         let result = self
+@@ -512,9 +512,9 @@
+                         )
+                     }
+                     Effect::Move(destination, hunks) => {
+-                        let expected_source = self.source_intent(target, false)?;
++                        let expected_source = self.source_intent(target, false).await?;
+                         failure_path = destination.display_path.clone();
+-                        let expected_destination = self.destination_intent(destination)?;
++                        let expected_destination = self.destination_intent(destination).await?;
+                         started = true;
+                         let (source, job_destination, hunks, signal, policy) =
+                             (target.clone(), destination.clone(), hunks.clone(), self.signal().cloned(), self.policy.cloned());
+--- a/runtime/src/plugins/fs/service.rs
++++ b/runtime/src/plugins/fs/service.rs
+@@ -17,7 +17,7 @@
+ //!   `ctx.waterfall` / `ctx.emit`.
+ use crate::fs_patch::PatchHunk;
+ use crate::plugin_host::registries::{AgentRef, Signal};
+-use crate::plugin_host::{Context, Event, ServiceBridge};
++use crate::plugin_host::{BoxFuture, Context, Event, ServiceBridge};
+ use std::sync::Arc;
+ 
+ /// Opaque file-version token (`FsVersion`).
+@@ -699,13 +699,16 @@
+     pub tool_name: Option<String>,
+ }
+ 
+-/// `next()` of a waterfall listener.
+-pub type Next<'a, T> = &'a dyn Fn() -> Result<Option<T>, FsError>;
++/// What one intent listener (or the rest of the chain) settles to.
++pub type IntentFuture<T> = BoxFuture<'static, Result<Option<T>, FsError>>;
+ 
+-/// A waterfall listener deciding one guard.
+-pub type IntentListener<T> =
+-    dyn Fn(&FsTarget, &FsActor, Next<'_, T>) -> Result<Option<T>, FsError> + Send + Sync;
++/// `next()` of a waterfall listener: the rest of the chain, awaited.
++pub type Next<T> = Box<dyn FnOnce() -> IntentFuture<T> + Send>;
+ 
++/// A waterfall listener deciding one guard (`ctx.waterfall` awaits each
++/// listener; a listener may await before or after `next()`).
++pub type IntentListener<T> = dyn Fn(FsTarget, FsActor, Next<T>) -> IntentFuture<T> + Send + Sync;
++
+ /// `fs/write-intent`.
+ pub struct WriteIntentEvent;
+ impl Event for WriteIntentEvent {
+@@ -734,36 +737,46 @@
+     type Listener = dyn Fn(&FsTarget, &FsObservation, &FsActor) -> Result<(), FsError> + Send + Sync;
+ }
+ 
+-fn waterfall<T>(
+-    listeners: &[Arc<IntentListener<T>>],
+-    target: &FsTarget,
+-    actor: &FsActor,
+-    last: &dyn Fn() -> Result<Option<T>, FsError>,
+-) -> Result<Option<T>, FsError> {
+-    match listeners.split_first() {
+-        None => last(),
+-        Some((first, rest)) => first(target, actor, &|| waterfall(rest, target, actor, last)),
+-    }
++/// `ctx.waterfall(name, target, exec, last)`: the listeners registered when
++/// the call starts, first to last, each awaited; `last` ends the chain.
++fn waterfall<T: Send + 'static>(
++    listeners: Arc<[Arc<IntentListener<T>>]>,
++    index: usize,
++    target: FsTarget,
++    actor: FsActor,
++    last: Option<T>,
++) -> IntentFuture<T> {
++    let Some(listener) = listeners.get(index).cloned() else {
++        return Box::pin(async move { Ok(last) });
++    };
++    let next: Next<T> = {
++        let (target, actor) = (target.clone(), actor.clone());
++        Box::new(move || waterfall(listeners, index + 1, target, actor, last))
++    };
++    listener(target, actor, next)
+ }
+ 
+-/// `ctx.waterfall('fs/write-intent', target, exec, last)`.
+-pub fn write_intent(
++/// `ctx.waterfall('fs/write-intent', target, exec, () => last)`.
++pub async fn write_intent(
+     ctx: &Context,
+     target: &FsTarget,
+     actor: &FsActor,
+-    last: &dyn Fn() -> Result<Option<FsWriteIntent>, FsError>,
++    last: Option<FsWriteIntent>,
+ ) -> Result<Option<FsWriteIntent>, FsError> {
+-    waterfall(&ctx.listeners::<WriteIntentEvent>(), target, actor, last)
++    let listeners = ctx.listeners::<WriteIntentEvent>().into();
++    waterfall(listeners, 0, target.clone(), actor.clone(), last).await
+ }
+ 
+ /// `ctx.waterfall('fs/edit-intent', target, exec, () => undefined)`.
+-pub fn edit_intent(ctx: &Context, target: &FsTarget, actor: &FsActor) -> Result<Option<FsVersion>, FsError> {
+-    waterfall(&ctx.listeners::<EditIntentEvent>(), target, actor, &|| Ok(None))
++pub async fn edit_intent(ctx: &Context, target: &FsTarget, actor: &FsActor) -> Result<Option<FsVersion>, FsError> {
++    let listeners = ctx.listeners::<EditIntentEvent>().into();
++    waterfall(listeners, 0, target.clone(), actor.clone(), None).await
+ }
+ 
+ /// `ctx.waterfall('fs/delete-intent', target, exec, () => undefined)`.
+-pub fn delete_intent(ctx: &Context, target: &FsTarget, actor: &FsActor) -> Result<Option<FsVersion>, FsError> {
+-    waterfall(&ctx.listeners::<DeleteIntentEvent>(), target, actor, &|| Ok(None))
++pub async fn delete_intent(ctx: &Context, target: &FsTarget, actor: &FsActor) -> Result<Option<FsVersion>, FsError> {
++    let listeners = ctx.listeners::<DeleteIntentEvent>().into();
++    waterfall(listeners, 0, target.clone(), actor.clone(), None).await
+ }
+ 
+ /// `ctx.emit('fs/observed', target, observation, exec)`; a throwing listener fails the call.
+--- a/runtime/src/plugins/fs/str_replace.rs
++++ b/runtime/src/plugins/fs/str_replace.rs
+@@ -334,7 +334,7 @@
+         if fs.stat(&target, Some(&call.signal)).await?.is_some() {
+             return Err(already_exists().into());
+         }
+-        let intent = write_intent(&self.ctx, &target, &actor(call), &|| Ok(Some(FsWriteIntent::CreateIfAbsent)))?;
++        let intent = write_intent(&self.ctx, &target, &actor(call), Some(FsWriteIntent::CreateIfAbsent)).await?;
+         let outcome = fs
+             .write_text(&target, content, intent.as_ref(), Some(&call.signal), policy.as_ref())
+             .await
+@@ -353,7 +353,7 @@
+         let policy = self.policy.resolve(call)?;
+         let fs = self.fs()?;
+         let target = resolve_target(&fs, path, call).await?;
+-        let intent = edit_intent(&self.ctx, &target, &actor(call))?;
++        let intent = edit_intent(&self.ctx, &target, &actor(call)).await?;
+         let old = required_for_command(old_str, "old_str", "str_replace", false)?;
+         let new = new_str.unwrap_or("");
+         let info = stat_existing(&self.ctx, &fs, &target, "str_replace", call).await?;
+@@ -414,7 +414,7 @@
+         let policy = self.policy.resolve(call)?;
+         let fs = self.fs()?;
+         let target = resolve_target(&fs, path, call).await?;
+-        let intent = edit_intent(&self.ctx, &target, &actor(call))?;
++        let intent = edit_intent(&self.ctx, &target, &actor(call)).await?;
+         let info = stat_existing(&self.ctx, &fs, &target, "insert", call).await?;
+         if info.file_type != FileType::File {
+             return Err(FsError::new(
+--- a/runtime/src/plugins/fs/tests.rs
++++ b/runtime/src/plugins/fs/tests.rs
+@@ -1337,3 +1337,168 @@
+         assert_eq!(text_only.text, "Error: cannot read \"red.png\" as an image: model \"stub-text\" does not declare image input; switch to an image-capable model to read images");
+     }
+ }
++
++// ------------------------------------------------- async intent waterfalls (fs/fs index.ts:65-90)
++
++/// `fs/*-intent` listeners are awaited: a listener may await before and
++/// after `next()` (workspace-changes awaits its turn-start snapshot and
++/// captures the whole file inside the chain), and an asynchronous refusal
++/// fails the mutation before it touches the file.
++#[tokio::test]
++async fn intent_listeners_are_awaited_before_the_mutation() {
++    use super::service::{
++        DeleteIntentEvent, EditIntentEvent, FsActor, FsError, FsErrorCode, FsTarget, FsVersion, FsWriteIntent,
++        IntentFuture, Next, WriteIntentEvent,
++    };
++    use std::sync::Mutex;
++    let h = host(&[
++        ("@deepseek-ai/dsh-fs-local", json!({})),
++        ("@deepseek-ai/dsh-tool-fs", json!({})),
++        ("@deepseek-ai/dsh-tool-str-replace-editor", json!({})),
++    ]);
++    h.write("a.txt", "before\n");
++    h.write("b.txt", "keep\n");
++    h.write("gone.txt", "x\n");
++    let agent = h.agent("s-intents").await;
++    let log: Arc<Mutex<Vec<String>>> = Arc::default();
++    let gate = Arc::new(tokio::sync::Notify::new());
++    let workspace = h.workspace();
++    let (write_log, write_gate) = (log.clone(), gate.clone());
++    h.ctx
++        .on::<WriteIntentEvent>(Arc::new(move |target: FsTarget, _actor: FsActor, next: Next<FsWriteIntent>| {
++            let (log, gate, workspace) = (write_log.clone(), write_gate.clone(), workspace.clone());
++            Box::pin(async move {
++                let intent = next().await?;
++                log.lock().unwrap().push(format!("entered {} {intent:?}", target.display_path.rsplit('/').next().unwrap()));
++                gate.notified().await;
++                let captured = std::fs::read_to_string(workspace.join("a.txt")).unwrap();
++                log.lock().unwrap().push(format!("captured {captured:?}"));
++                Ok(intent)
++            }) as IntentFuture<FsWriteIntent>
++        }))
++        .unwrap();
++    let edit_log = log.clone();
++    h.ctx
++        .on::<EditIntentEvent>(Arc::new(move |target: FsTarget, _actor: FsActor, _next: Next<FsVersion>| {
++            let log = edit_log.clone();
++            Box::pin(async move {
++                tokio::task::yield_now().await;
++                log.lock().unwrap().push("edit refused".into());
++                Err(FsError::new(format!("edit of {} refused", target.display_path.rsplit('/').next().unwrap()), FsErrorCode::NotObserved))
++            }) as IntentFuture<FsVersion>
++        }))
++        .unwrap();
++    let delete_log = log.clone();
++    h.ctx
++        .on::<DeleteIntentEvent>(Arc::new(move |_target: FsTarget, _actor: FsActor, next: Next<FsVersion>| {
++            let log = delete_log.clone();
++            Box::pin(async move {
++                tokio::task::yield_now().await;
++                log.lock().unwrap().push("delete".into());
++                next().await
++            }) as IntentFuture<FsVersion>
++        }))
++        .unwrap();
++    let released = async {
++        // Bounded: a chain that never reaches the listener fails instead of hanging.
++        for _ in 0..10_000 {
++            if log.lock().unwrap().iter().any(|line| line.starts_with("entered a.txt")) {
++                break;
++            }
++            tokio::task::yield_now().await;
++        }
++        let entered = log.lock().unwrap().iter().any(|line| line.starts_with("entered a.txt"));
++        gate.notify_one();
++        assert!(entered, "the write-intent listener never ran");
++        assert_eq!(h.read("a.txt"), "before\n", "the write waits for the listener");
++    };
++    let (written, ()) = tokio::join!(h.call(&agent, "write", json!({"file_path": "a.txt", "content": "after\n"})), released);
++    assert!(!written.is_error, "{}", written.text);
++    assert_eq!(h.read("a.txt"), "after\n");
++    // The chain ends in the caller's own fallback (`() => last`): the editor's
++    // create guards with createIfAbsent.
++    gate.notify_one();
++    let created = h.call(&agent, "str_replace_editor", json!({"command": "create", "path": format!("{}/c.txt", h.cwd()), "file_text": "c"})).await;
++    assert!(!created.is_error, "{}", created.text);
++    let refused = h.call(&agent, "edit", json!({"file_path": "b.txt", "old_string": "keep", "new_string": "lost"})).await;
++    assert!(refused.is_error);
++    // The refusal keeps its code (FS_NOT_OBSERVED gets the tool's remediation text).
++    assert_eq!(refused.text, "Error: cannot modify \"{{cwd}}/b.txt\": file has not been read \u{2014} read the file, then retry");
++    assert_eq!(h.read("b.txt"), "keep\n");
++    let patch = "*** Begin Patch\n*** Delete File: gone.txt\n*** End Patch";
++    let deleted = h.call(&agent, "apply_patch", json!({"input": patch})).await;
++    assert!(!deleted.is_error, "{}", deleted.text);
++    assert!(!h.workspace().join("gone.txt").exists());
++    let log = log.lock().unwrap().clone();
++    assert_eq!(
++        log[..5],
++        ["entered a.txt None", "captured \"before\\n\"", "entered c.txt Some(CreateIfAbsent)", "captured \"after\\n\"", "edit refused"]
++    );
++    // Planning and the deletion each ask (planPatch preflight, then the operation).
++    assert!(log.len() > 5 && log[5..].iter().all(|line| line == "delete"), "{log:?}");
++}
++
++// ------------------------------------------------- structuredPatch hunks (workspace-changes compare.spec.ts)
++
++/// `compareText` of workspace-changes over [`super::diff::structured_patch`].
++fn compare_text(before: Option<&str>, after: Option<&str>, timeout_ms: u64) -> (Vec<super::diff::Hunk>, bool) {
++    let terminated = |text: &str| if text.is_empty() || text.ends_with('\n') { text.to_owned() } else { format!("{text}\n") };
++    let lines = |text: &str| -> Vec<String> {
++        if text.is_empty() { Vec::new() } else { text[..text.len() - 1].split('\n').map(str::to_owned).collect() }
++    };
++    let (old, new) = (terminated(before.unwrap_or("")), terminated(after.unwrap_or("")));
++    match super::diff::structured_patch(&old, &new, 3, Some(std::time::Duration::from_millis(timeout_ms))) {
++        Some(hunks) => (hunks, false),
++        None => {
++            let (old_lines, new_lines) = (lines(&old), lines(&new));
++            let body = old_lines.iter().map(|line| format!("-{line}")).chain(new_lines.iter().map(|line| format!("+{line}"))).collect();
++            let hunk = super::diff::Hunk { old_start: 1, old_lines: old_lines.len(), new_start: 1, new_lines: new_lines.len(), lines: body };
++            (vec![hunk], true)
++        }
++    }
++}
++
++#[test]
++fn structured_patch_reports_hunk_headers_and_degrades_on_timeout() {
++    let headers = |hunks: &[super::diff::Hunk]| -> Vec<[usize; 4]> {
++        hunks.iter().map(|hunk| [hunk.old_start, hunk.old_lines, hunk.new_start, hunk.new_lines]).collect()
++    };
++    let count = |hunks: &[super::diff::Hunk], sign: char| hunks.iter().flat_map(|hunk| &hunk.lines).filter(|line| line.starts_with(sign)).count();
++    let before = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"].join("\n");
++    let after = ["a", "b", "c", "D", "e", "f", "g", "h", "i", "j", "k"].join("\n");
++    let (hunks, coarse) = compare_text(Some(&before), Some(&after), 100);
++    assert!(!coarse);
++    assert_eq!((count(&hunks, '+'), count(&hunks, '-')), (2, 1));
++    assert_eq!(
++        hunks,
++        vec![super::diff::Hunk {
++            old_start: 1,
++            old_lines: 10,
++            new_start: 1,
++            new_lines: 11,
++            lines: [" a", " b", " c", "-d", "+D", " e", " f", " g", " h", " i", " j", "+k"].map(str::to_owned).to_vec(),
++        }]
++    );
++    let z = "z\n".repeat(10);
++    let (far, _) = compare_text(Some(&format!("{before}\n{z}end")), Some(&format!("{after}\n{z}END")), 100);
++    assert_eq!(headers(&far), [[1, 13, 1, 14], [18, 4, 19, 4]]);
++    let (created, _) = compare_text(None, Some("x\ny\n"), 100);
++    assert_eq!(headers(&created), [[1, 0, 1, 2]]);
++    let (removed, _) = compare_text(Some("x\n"), None, 100);
++    assert_eq!((count(&removed, '+'), count(&removed, '-')), (0, 1));
++    let (appended, _) = compare_text(Some("last"), Some("last\nadded"), 100);
++    assert_eq!((count(&appended, '+'), count(&appended, '-')), (1, 0));
++    assert_eq!(compare_text(Some("same\n"), Some("same\n"), 100), (Vec::new(), false));
++    assert_eq!(compare_text(None, None, 100), (Vec::new(), false));
++    // Without a timeout the line lists are those `computeHunkDiffs` reads.
++    assert_eq!(super::diff::structured_patch_lines("a\nb\n", "a\nc", 3), vec![vec![" a", "-b", "+c", "\\ No newline at end of file"]]);
++    // The timeout degrades to whole-file replacement.
++    let old: Vec<String> = (0..4000).map(|i| format!("old {i}")).collect();
++    let new: Vec<String> = (0..4000).map(|i| format!("new {i}")).collect();
++    let (coarse_hunks, coarse) = compare_text(Some(&old.join("\n")), Some(&new.join("\n")), 1);
++    assert!(coarse);
++    assert_eq!(headers(&coarse_hunks), [[1, 4000, 1, 4000]]);
++    assert_eq!((coarse_hunks[0].lines[0].as_str(), coarse_hunks[0].lines.last().unwrap().as_str()), ("-old 0", "+new 3999"));
++    // (The spec's 8000-line creation also degrades at 1 ms in Node; its search is
++    // linear, so a native build may finish in time: not asserted here.)
++}
+--- a/runtime/src/plugins/fs/tool_fs.rs
++++ b/runtime/src/plugins/fs/tool_fs.rs
+@@ -458,7 +458,7 @@
+         match edit {
+             None => {
+                 let content = args["content"].as_str().unwrap_or_default();
+-                let intent = write_intent(&self.env.ctx, &target, &exec, &|| Ok(None))?;
++                let intent = write_intent(&self.env.ctx, &target, &exec, None).await?;
+                 let outcome = fs
+                     .write_text(&target, content, intent.as_ref(), Some(&call.signal), policy.as_ref())
+                     .await
+@@ -478,7 +478,7 @@
+                 ))
+             }
+             Some(edit) => {
+-                let outcome = match edit_intent(&self.env.ctx, &target, &exec) {
++                let outcome = match edit_intent(&self.env.ctx, &target, &exec).await {
+                     Ok(intent) => fs.edit_text(&target, &edit, intent.as_ref(), Some(&call.signal), policy.as_ref()).await,
+                     Err(error) => Err(error),
+                 };

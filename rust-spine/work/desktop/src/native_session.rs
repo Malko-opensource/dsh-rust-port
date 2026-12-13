@@ -711,6 +711,35 @@ pub(crate) async fn session_host_request(
     .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
 }
 
+/// Unary Remote methods only a plugin of the desktop root serves (e.g.
+/// `agentTeams/setEnabled`), dispatched through
+/// `ported_runtime::plugin_host::gateway`. `request` is the wire `args`
+/// object; the packet is `{ok:true,value}` JSON, a failure Remote failure JSON.
+#[tauri::command]
+pub(crate) async fn plugin_remote_request(webview: Webview, endpoint: String, request: String) -> Result<String, String> {
+    native_documents::trusted(&webview)?;
+    let host = backend::access(&webview)?;
+    host.spawn(move |host| async move {
+        let root = match &*host.plugin_root {
+            Ok(root) if ported_runtime::plugin_host::gateway::serves(&endpoint) => root.clone(),
+            _ => {
+                return Err(failure(
+                    "gateway/invocation-unavailable",
+                    &format!("typert gateway: {endpoint}: no active Remote method exports this endpoint"),
+                    json!({"endpoint": endpoint}),
+                ))
+            }
+        };
+        let args: Value = serde_json::from_str(&request).map_err(|error| failure("gateway/protocol", &error.to_string(), json!({})))?;
+        match ported_runtime::plugin_host::gateway::call(root.context(), &endpoint, &args).await {
+            Ok(value) => Ok(ported_runtime::plugin_host::gateway::success_packet(value).to_string()),
+            Err(error) => Err(failure(&error.code, &error.message, error.details)),
+        }
+    })
+    .await
+    .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
+}
+
 /// Cancel one in-flight [`session_host_request`] by its `requestId`.
 #[tauri::command]
 pub(crate) async fn session_host_cancel(webview: Webview, request_id: String) -> Result<(), String> {

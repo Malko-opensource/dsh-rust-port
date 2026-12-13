@@ -334,7 +334,7 @@ impl Editor {
         if fs.stat(&target, Some(&call.signal)).await?.is_some() {
             return Err(already_exists().into());
         }
-        let intent = write_intent(&self.ctx, &target, &actor(call), &|| Ok(Some(FsWriteIntent::CreateIfAbsent)))?;
+        let intent = write_intent(&self.ctx, &target, &actor(call), Some(FsWriteIntent::CreateIfAbsent)).await?;
         let outcome = fs
             .write_text(&target, content, intent.as_ref(), Some(&call.signal), policy.as_ref())
             .await
@@ -353,7 +353,7 @@ impl Editor {
         let policy = self.policy.resolve(call)?;
         let fs = self.fs()?;
         let target = resolve_target(&fs, path, call).await?;
-        let intent = edit_intent(&self.ctx, &target, &actor(call))?;
+        let intent = edit_intent(&self.ctx, &target, &actor(call)).await?;
         let old = required_for_command(old_str, "old_str", "str_replace", false)?;
         let new = new_str.unwrap_or("");
         let info = stat_existing(&self.ctx, &fs, &target, "str_replace", call).await?;
@@ -414,7 +414,7 @@ impl Editor {
         let policy = self.policy.resolve(call)?;
         let fs = self.fs()?;
         let target = resolve_target(&fs, path, call).await?;
-        let intent = edit_intent(&self.ctx, &target, &actor(call))?;
+        let intent = edit_intent(&self.ctx, &target, &actor(call)).await?;
         let info = stat_existing(&self.ctx, &fs, &target, "insert", call).await?;
         if info.file_type != FileType::File {
             return Err(FsError::new(
