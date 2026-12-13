@@ -1,0 +1,33 @@
+Seventh round review (read-only) of the PTC/workflow port for the Rust runtime, BEFORE it lands in the shared tree.
+- The shared (pre-change) tree is the current directory (~/factory/dsh-rust-port, runtime/).
+- The change is the patch ~/factory/dsh-rust-port-checks/integrator/ptc.patch; the patched check crate is ~/factory/dsh-rust-port-checks/core-ptc/runtime (new code under runtime/src/plugins/ptc/ and three files under runtime/resources/: ptc-runtime-node-process.js is the original's own child runner bundled unchanged from packages/ptc-runtime/ptc-runtime-node/src/process-entry.ts, workflow-ptc-guest.js is the original's generated WORKFLOW_GUEST_SOURCE, ptc-host-helper.mjs is new).
+- The worker's notes (what was ported, known differences, spine asks) are ~/factory/dsh-rust-port-checks/integrator/handoff/ptc.md.
+- The pinned original (TypeScript) is ~/factory/dsh-rust-port-checks/original-841f76d: packages/ptc-runtime/{ptc-runtime,ptc-runtime-node}, packages/workflow/{workflow,workflow-ptc,tool-workflow}, packages/core/tool-registry-ptc.
+- User decision: model-written programs run in a Node child exactly as the original does; Node is $DSH_NODE or `node` and must fail loudly when absent. Rust owns the host side.
+Focus, in order:
+1. runtime/src/plugins/ptc/node/worker.rs and node/mod.rs versus ptc-runtime-node src/worker.ts, execution.ts, index.ts, policy-processes.ts: the evaluation state machine (finish/cleanup/interrupt/terminate), timeout and abort messages, retained-state preservation, admission/conflict errors, disposal draining, binding RPC limits (maxPendingCalls, maxMessageBytes), late binding replies, protocol refusals. Races, deadlocks (std Mutex lock order evaluation→state), tasks that can hang forever, leaked Node processes.
+2. node/rpc.rs and node/process.rs: birpc 4.2.0 framing over the fd-7 socket (request/response/event shapes, error replies, closure reporting once, bounded lines and queued bytes), the child environment (only PATH/PATHEXT/SYSTEMROOT/WINDIR/TEMP/TMP plus DSH_SUBPROCESS_CONTROL=pipe), process-group termination ladder, exit/drain handling.
+3. Thread policy (~/factory/dsh-rust-port-checks/integrator/briefs/thread-policy.md): no OS threads or blocking on the runtime thread; offthread::blocking closures carry plain data only.
+4. node/wire.rs (json-wire.ts, output-json.ts, output-ledger.ts): lossless decoding and the combined output budget.
+5. workflow/engine.rs and workflow/tool.rs versus workflow-ptc src/index.ts, host.ts, meta.ts and tool-workflow src/index.ts, record.ts: start-time validation and error codes, bindings (begin/startChild/childResult/disposeChild/progress), cancellation and settle reaping, workflow/* events (exactly-once agent-end), the tool's foreground/background paths, durable records and job mirror.
+6. registry/ts_types.rs versus tool-registry-ptc src/ts-types.ts; registry/mod.rs's decision to fail loudly instead of registering run_code without the missing host APIs.
+7. The registration lines in the patch (plugins/mod.rs, captured.rs) and whether they can change the SDK replay (tool list of the recorded headers).
+Policy: match the original's observable behaviour, not more; recorded known differences are acceptable only if they fail loudly or are clearly harmless. Classify each finding as BLOCKER / SHOULD-FIX / NIT with file:line. End with one line: "integrate" / "integrate after blockers" / "do not integrate". Do not ask questions; complete the review. Read only; do not run cargo.
+Round 1 (reviews/ptc.out) findings and the worker's answers:
+- BLOCKER worker.rs strip before arming deadline: fixed — type stripping runs in its own task (worker.rs evaluate), the deadline/abort select is armed immediately; the task re-checks settled/closed before starting or dispatching.
+- BLOCKER synchronous Command::spawn: fixed — process.rs `launch` (fork/exec) runs through offthread::blocking with plain data; pipes/socket are adopted on the runtime thread afterwards.
+- SHOULD-FIX rpc.rs non-"q" frames: kept — birpc 4.2.0 onMessage treats every non-'q' message as a response and ignores unknown ids (node_modules/birpc/dist/index.mjs:196-205), so the original does not fail on them either.
+- SHOULD-FIX child not stored before pipe checks: fixed — worker.rs start stores the child (pid, exit, stream states) before validating pipes.
+Round 2 (reviews/ptc2.out) findings and the worker's answers:
+- BLOCKER rpc.rs call/closure race: fixed — after inserting the waiter, `call` rechecks `closed` and withdraws it with the closed error.
+- SHOULD-FIX queued-byte race: fixed — `post` reserves with fetch_add, then checks and releases on overflow.
+Round 3 (reviews/ptc3.out) finding and the worker's answer:
+- BLOCKER termination waits for the strip task: fixed — the `starting` latch is installed only after stripping, with no await between the settled/closed check and its installation; terminate/dispose never wait for the helper. A stuck helper only keeps one blocking-pool job busy; the run still settles on its deadline or abort.
+Round 4 (reviews/ptc4.out) finding and the worker's answer:
+- BLOCKER initializer stripping can hang: fixed at the source — every host-helper request (carrier.rs `ask`, used by type stripping and workflow body compilation) is bounded at 30 s; on expiry the helper process is SIGKILLed (ending its blocked read) and the request fails loudly ("the PTC host helper (Node.js) did not answer within 30s"); the next request restarts the helper. Recorded as a known difference (the original strips synchronously in-process).
+Round 5 (reviews/ptc5.out) findings and the worker's answers:
+- BLOCKER helper timeout kills the wrong process: fixed — carrier.rs `ask` takes an async turn lock before starting its deadline (requests are serialized, so a request's 30 s runs only while it owns the helper), and HELPER_PID is cleared (compare_exchange) when its HelperProcess is dropped, before it is reaped.
+- SHOULD-FIX retained admission race: kept as is — NodeExecution::run (node/mod.rs) performs assert_idle, the policy check, worker selection and the call into ProgramWorker::run, whose first statement sets `running`, without any await in between, on the single current-thread host runtime (thread policy), so no second caller can interleave.
+Round 6 (reviews/ptc6.out) finding and the worker's answer:
+- BLOCKER timed-out request restarts a helper: fixed — `ask` passes an `abandoned` flag into the blocking job and sets it before killing the helper; `ask_blocking` checks it at the top of every attempt, so an abandoned request never starts or restarts a helper and returns as soon as its read ends.
+Check the fix and anything else in focus.

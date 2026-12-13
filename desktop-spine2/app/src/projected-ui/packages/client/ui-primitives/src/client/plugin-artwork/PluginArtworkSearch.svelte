@@ -1,0 +1,17 @@
+<script>
+import {createAttachmentKey as newAttachmentKey} from "svelte/attachments";
+const classAttachment = newAttachmentKey();
+function keepEmptyClass(node){node.setAttribute("class", "");}
+function classAttributes(value){return {class: value, [classAttachment]: value === "" ? keepEmptyClass : undefined};}
+function attributeValue(name,value){
+  if(value == null || typeof value === "symbol" || typeof value === "function") return undefined;
+  if(typeof value === "boolean" && !name.startsWith("aria-") && !name.startsWith("data-") && name!=="focusable" && name!=="draggable") return undefined;
+  if(name==="src" && value==="") return undefined;
+  return String(value);
+}
+let { size = 36, className } = $props();
+const componentId__ = $props.id();
+const uid = "dsh_plugin_art_" + componentId__.replace(/[^\w-]/g, "") + "";
+</script>
+
+<svg width={attributeValue("width", size)} height={attributeValue("height", size)} {...classAttributes(attributeValue("className", className))} viewBox={"0 0 36 36"} fill={"none"} xmlns={"http://www.w3.org/2000/svg"}><path d={"M26.5362 26.9865L22.3813 22.8317"} stroke={"#658EFF"} stroke-width={"3"}></path><g clip-path={attributeValue("clipPath", `url(#${uid}ring)`)}><g transform={"matrix(0.0119394 -0.00173904 0.00173904 0.0119394 15.7661 16.2159)"}><foreignObject x={"-958.94"} y={"-958.94"} width={"1917.88"} height={"1917.88"}><div style:background={"conic-gradient(from 90deg, rgb(65, 225, 172) 0deg, rgb(101, 142, 255) 62.0619deg, rgb(65, 225, 172) 360deg)"} style:height={"100%"} style:width={"100%"}></div></foreignObject></g></g><defs><clipPath id={attributeValue("id", `${uid}ring`)}><path d={"M21.9717 16.2159H19.9717C19.9717 18.5386 18.0888 20.4215 15.7661 20.4215V22.4215V24.4215C20.2979 24.4215 23.9717 20.7478 23.9717 16.2159H21.9717ZM15.7661 22.4215V20.4215C13.4434 20.4215 11.5605 18.5386 11.5605 16.2159H9.56055H7.56055C7.56055 20.7478 11.2343 24.4215 15.7661 24.4215V22.4215ZM9.56055 16.2159H11.5605C11.5605 13.8933 13.4434 12.0104 15.7661 12.0104V10.0104V8.01038C11.2343 8.01038 7.56055 11.6841 7.56055 16.2159H9.56055ZM15.7661 10.0104V12.0104C18.0888 12.0104 19.9717 13.8933 19.9717 16.2159H21.9717H23.9717C23.9717 11.6841 20.2979 8.01038 15.7661 8.01038V10.0104Z"}></path></clipPath></defs></svg>

@@ -1,0 +1,3338 @@
+--- a/runtime/src/desktop_account.rs
++++ b/runtime/src/desktop_account.rs
+@@ -0,0 +1,313 @@
++//! `deepseekAccount` for the desktop's plugin root (desktop-on-plugin_host,
++//! stage 2, prerequisite 2).
++//!
++//! Design note (original 841f76d → Rust):
++//! - The original's `@deepseek-ai/dsh-deepseek-account` (packages/account/
++//!   deepseek-account/src/index.ts, 876 lines) is the browser sign-in
++//!   service: `startSignIn`/`cancelSignIn` over `authorization`, the
++//!   loopback callback, profile/balance reads, background logout
++//!   revocation, and the request-credential seam the account model route
++//!   reads. The desktop port has no sign-in flow (its welcome flow reads only
++//!   whether a grant is stored, `desktop_welcome::account`), so this file
++//!   adapts exactly the part the `deepseek-account` route consumes
++//!   ([`DeepSeekAccount`]): `resolveRequestCredential(url)` over the stored
++//!   grant (`credentials.readRecord('deepseek-account-platform/default')`,
++//!   the record the desktop welcome Store reads), the sign-out signal, the
++//!   rejection that expires a refused grant, and `registerRunningTaskReport`.
++//!   Porting the whole package is larger (authorization flows, HTTP callback,
++//!   Platform protocol) and has no desktop caller yet.
++//! - Not served here (the shell or no caller): `startSignIn`, `cancelSignIn`,
++//!   `signOut`, `getState`, `details`, `hasRunningAccountTasks` (Remote
++//!   methods), `deepseek-account/session-expired` listeners other than the
++//!   event itself.
++use crate::plugin_host::fiber::{Inject, Plugin};
++use crate::plugin_host::registries::Signal;
++use crate::plugin_host::{BoxFuture, Context, ServiceBridge};
++use crate::plugins::credentials::{CredentialRecord, Credentials};
++use crate::plugins::llm_deepseek::auth::{AccountCredential, DeepSeekAccount, DeepSeekAccountService};
++use crate::plugins::llm_deepseek::AccountSignedOut;
++use crate::plugin_host::events::Event;
++use reqwest::Url;
++use serde_json::Value;
++use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
++use std::sync::{Arc, Mutex};
++use tokio::sync::watch;
++
++/// `credentialKey('deepseek-account-platform', 'default')`.
++pub const ACCOUNT_KEY: &str = "deepseek-account-platform/default";
++/// `ACCOUNT_TOKEN_HEADER` (deepseek-account/src/protocol.ts:6).
++pub const ACCOUNT_TOKEN_HEADER: &str = "x-dsh-auth-token";
++/// The package this file serves in the desktop root.
++pub const PACKAGE: &str = "@deepseek-ai/dsh-deepseek-account";
++
++/// `deepseek-account/session-expired` (emit): a refused grant was removed.
++pub struct SessionExpired;
++impl Event for SessionExpired {
++    const NAME: &'static str = "deepseek-account/session-expired";
++    type Listener = dyn Fn() + Send + Sync;
++}
++
++/// `PlatformAuthError(code)`: `account: <code>`.
++fn auth_error(code: &str) -> String {
++    format!("account: {code}")
++}
++
++const LOOPBACK: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
++
++/// `platformOrigin(value, allowLoopbackHttp, field)`.
++fn platform_origin(value: &str, allow_loopback_http: bool, field: &str) -> Result<String, String> {
++    let refused = || format!("account: {field} must be an HTTPS origin or explicitly enabled loopback HTTP origin");
++    let url = Url::parse(value).map_err(|_| refused())?;
++    let loopback = url.host_str().is_some_and(|host| LOOPBACK.contains(&host));
++    if !url.username().is_empty()
++        || url.password().is_some()
++        || url.path() != "/"
++        || url.query().is_some()
++        || url.fragment().is_some()
++        || !(url.scheme() == "https" || (allow_loopback_http && loopback && url.scheme() == "http"))
++    {
++        return Err(refused());
++    }
++    Ok(url.origin().ascii_serialization())
++}
++
++/// The fields of `DeepSeekAccount.Config` this adapter reads (defaults as
++/// the original's schema).
++#[derive(Clone, Debug, PartialEq)]
++pub struct AccountConfig {
++    pub origin: String,
++    pub inference_origin: String,
++}
++
++impl AccountConfig {
++    pub fn resolve(config: &Value) -> Result<Self, String> {
++        let text = |key: &str, default: &str| -> Result<String, String> {
++            match config.get(key) {
++                None | Some(Value::Null) => Ok(default.to_owned()),
++                Some(Value::String(value)) => Ok(value.clone()),
++                Some(_) => Err(format!("account: {key} must be a string")),
++            }
++        };
++        let allow_loopback_http = match config.get("allowLoopbackHttp") {
++            None | Some(Value::Null) => false,
++            Some(Value::Bool(value)) => *value,
++            Some(_) => return Err("account: allowLoopbackHttp must be a boolean".into()),
++        };
++        let origin = platform_origin(&text("platformOrigin", "https://platform.deepseek.com")?, allow_loopback_http, "platformOrigin")?;
++        platform_origin(&text("harnessOrigin", "https://harness.deepseek.com")?, allow_loopback_http, "harnessOrigin")?;
++        let inference = text("inferenceOrigin", "https://api.deepseek.com")?;
++        let refused = || "account: inferenceOrigin must be an HTTP(S) origin without credentials, path, query or fragment".to_owned();
++        let url = Url::parse(&inference).map_err(|_| refused())?;
++        if !matches!(url.scheme(), "http" | "https")
++            || !url.username().is_empty()
++            || url.password().is_some()
++            || url.path() != "/"
++            || url.query().is_some()
++            || url.fragment().is_some()
++        {
++            return Err(refused());
++        }
++        Ok(Self { origin, inference_origin: url.origin().ascii_serialization() })
++    }
++}
++
++/// The stored grant (`{version: 1, token, issuer}`).
++struct Grant {
++    token: String,
++    issuer: Url,
++}
++
++fn grant(record: &CredentialRecord) -> Result<Grant, String> {
++    let CredentialRecord::Grant { payload } = record else {
++        return Err(auth_error("storage"));
++    };
++    let token = payload["token"].as_str().filter(|token| !token.is_empty());
++    let issuer = payload["issuer"].as_str().and_then(|issuer| Url::parse(issuer).ok());
++    match (payload["version"].as_f64(), token, issuer) {
++        (Some(version), Some(token), Some(issuer)) if version == 1.0 && payload.as_object().is_some() => {
++            Ok(Grant { token: token.to_owned(), issuer })
++        }
++        _ => Err(auth_error("storage")),
++    }
++}
++
++/// The adapter: the stored grant through `credentials`.
++pub struct DesktopAccount {
++    ctx: Context,
++    credentials: Arc<Credentials>,
++    config: AccountConfig,
++    closed: AtomicBool,
++    /// Aborted at the next sign-out; request credentials of the current
++    /// grant carry its receiver.
++    signed_out: Mutex<watch::Sender<bool>>,
++    reports: Mutex<Vec<(u64, Arc<dyn Fn() -> bool + Send + Sync>)>>,
++    next_report: AtomicU64,
++}
++
++impl DesktopAccount {
++    pub fn new(ctx: Context, credentials: Arc<Credentials>, config: AccountConfig) -> Arc<Self> {
++        Arc::new(Self {
++            ctx,
++            credentials,
++            config,
++            closed: AtomicBool::new(false),
++            signed_out: Mutex::new(watch::channel(false).0),
++            reports: Mutex::default(),
++            next_report: AtomicU64::new(0),
++        })
++    }
++
++    fn signal(&self) -> Signal {
++        self.signed_out.lock().unwrap().subscribe()
++    }
++
++    /// `resolveToken(url)`.
++    async fn resolve_token(&self, url: &str) -> Result<Option<String>, String> {
++        if self.closed.load(Ordering::SeqCst) {
++            return Ok(None);
++        }
++        let destination = Url::parse(url).map_err(|error| format!("Invalid URL: {error}"))?;
++        if destination.origin().ascii_serialization() != self.config.inference_origin
++            || !destination.username().is_empty()
++            || destination.password().is_some()
++        {
++            return Ok(None);
++        }
++        let Some(record) = self.credentials.read_record(ACCOUNT_KEY).await? else {
++            return Ok(None);
++        };
++        let grant = grant(&record)?;
++        // Development grants cannot authenticate production model or file requests.
++        if grant.token.starts_with("dsh_mock_") {
++            return Ok(None);
++        }
++        if self.config.inference_origin == "https://api.deepseek.com" {
++            if grant.issuer.host_str().is_some_and(|host| LOOPBACK.contains(&host)) {
++                return Ok(None);
++            }
++        } else if grant.issuer.origin().ascii_serialization() != self.config.origin {
++            return Ok(None);
++        }
++        Ok(Some(grant.token))
++    }
++
++    /// `rejectToken(token)` → `expireCredential`: the destination refused
++    /// the grant; remove it while it is still the stored one.
++    async fn reject_token(self: Arc<Self>, token: String) -> Result<(), String> {
++        if self.closed.load(Ordering::SeqCst) {
++            return Ok(());
++        }
++        let Some(record) = self.credentials.read_record(ACCOUNT_KEY).await? else {
++            return Ok(());
++        };
++        let stored = grant(&record)?;
++        // A private origin override must never forward a grant issued by another environment.
++        if stored.issuer.origin().ascii_serialization() != self.config.origin {
++            return Err(auth_error("protocol"));
++        }
++        if stored.token != token || self.closed.load(Ordering::SeqCst) {
++            return Ok(());
++        }
++        self.credentials.delete_record(ACCOUNT_KEY).await?;
++        for listener in self.ctx.listeners::<SessionExpired>() {
++            listener();
++        }
++        self.publish_signed_out();
++        Ok(())
++    }
++
++    /// `publishSignedOut()`: a new generation, then the event, then the
++    /// old generation's signal.
++    fn publish_signed_out(&self) {
++        let previous = std::mem::replace(&mut *self.signed_out.lock().unwrap(), watch::channel(false).0);
++        for listener in self.ctx.listeners::<AccountSignedOut>() {
++            listener();
++        }
++        let _ = previous.send(true);
++    }
++
++    /// `hasRunningAccountTasks()`.
++    pub fn has_running_account_tasks(&self) -> bool {
++        let reports: Vec<_> = self.reports.lock().unwrap().iter().map(|(_, report)| report.clone()).collect();
++        reports.iter().any(|report| report())
++    }
++
++    fn close(&self) {
++        self.closed.store(true, Ordering::SeqCst);
++    }
++}
++
++impl DeepSeekAccount for Arc<DesktopAccount> {
++    fn resolve_request_credential(&self, url: &str) -> BoxFuture<'static, Result<Option<AccountCredential>, String>> {
++        let (me, url) = (self.clone(), url.to_owned());
++        Box::pin(async move {
++            // Captured before the token is read, so a sign-out during the read aborts it.
++            let revoked = me.signal();
++            let Some(token) = me.resolve_token(&url).await? else {
++                return Ok(None);
++            };
++            let rejecting = me.clone();
++            let header = token.clone();
++            Ok(Some(AccountCredential {
++                headers: vec![(ACCOUNT_TOKEN_HEADER.to_owned(), header)],
++                revoked: Some(revoked),
++                reject: Arc::new(move || {
++                    // The destination may answer after a reload replaced this
++                    // instance: the rejection runs on the account mounted then
++                    // (`ctx.get('deepseekAccount')` at call time).
++                    // Without one, the grant stays for the next mounted account to reject.
++                    let account = rejecting.ctx.root_context().get::<DesktopAccount>("desktopAccount");
++                    let token = token.clone();
++                    Box::pin(async move {
++                        // The destination's rejection is the failure to report; the next rejection retries.
++                        if let Some(account) = account {
++                            let _ = account.reject_token(token).await;
++                        }
++                    })
++                }),
++            }))
++        })
++    }
++
++    fn register_running_task_report(&self, report: Arc<dyn Fn() -> bool + Send + Sync>) -> Box<dyn FnOnce() + Send> {
++        let id = self.next_report.fetch_add(1, Ordering::SeqCst);
++        self.reports.lock().unwrap().push((id, report));
++        let me = Arc::downgrade(self);
++        Box::new(move || {
++            if let Some(me) = me.upgrade() {
++                me.reports.lock().unwrap().retain(|(entry, _)| *entry != id);
++            }
++        })
++    }
++}
++
++struct Opaque;
++impl ServiceBridge for Opaque {}
++
++/// The desktop's `@deepseek-ai/dsh-deepseek-account` row.
++pub struct DesktopAccountPlugin;
++
++impl Plugin for DesktopAccountPlugin {
++    fn name(&self) -> &str {
++        PACKAGE
++    }
++    fn inject(&self) -> Inject {
++        Inject::required(&["credentials"])
++    }
++    fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
++        let config = AccountConfig::resolve(&config)?;
++        let credentials = ctx.get::<Credentials>("credentials").ok_or("credentials is unavailable")?;
++        let account = DesktopAccount::new(ctx.clone(), credentials, config);
++        {
++            let account = account.clone();
++            ctx.effect(move || account.close())?;
++        }
++        ctx.provide("deepseekAccount", Arc::new(DeepSeekAccountService(Arc::new(account.clone()))), Some(Arc::new(Opaque)))?;
++        ctx.provide("desktopAccount", account, Some(Arc::new(Opaque)))?;
++        Ok(())
++    }
++}
++
++#[cfg(test)]
++#[path = "desktop_account_tests.rs"]
++mod tests;
+--- a/runtime/src/desktop_account_tests.rs
++++ b/runtime/src/desktop_account_tests.rs
+@@ -0,0 +1,184 @@
++//! The desktop's `deepseekAccount` adapter: the request credential of the
++//! stored grant (deepseek-account/src/index.ts `resolveToken`,
++//! `resolveRequestCredential`, `rejectToken`/`expireCredential`).
++use super::*;
++use crate::plugin_host::{Root, RootFacts};
++use crate::plugins::credentials::{
++    CredentialInfo, CredentialProvider, CredentialRecordEntry, CredentialRecordInfo, Mutate, ResolvedCredential,
++};
++use serde_json::json;
++use std::collections::HashMap;
++
++/// `credentials` holding one record map.
++#[derive(Default)]
++struct Records(Mutex<HashMap<String, CredentialRecord>>);
++
++fn unsupported<T: Send + 'static>() -> BoxFuture<'static, Result<T, String>> {
++    Box::pin(async { Err("unsupported".into()) })
++}
++
++impl CredentialProvider for Arc<Records> {
++    fn resolve(&self, _: &str) -> BoxFuture<'static, Result<Option<ResolvedCredential>, String>> {
++        unsupported()
++    }
++    fn describe(&self, _: &str) -> BoxFuture<'static, Result<CredentialInfo, String>> {
++        unsupported()
++    }
++    fn set(&self, _: &str, _: &str) -> BoxFuture<'static, Result<(), String>> {
++        unsupported()
++    }
++    fn unset(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
++        unsupported()
++    }
++    fn read_record(&self, key: &str) -> BoxFuture<'static, Result<Option<CredentialRecord>, String>> {
++        let record = self.0.lock().unwrap().get(key).cloned();
++        Box::pin(async move { Ok(record) })
++    }
++    fn describe_record(&self, _: &str) -> BoxFuture<'static, Result<CredentialRecordInfo, String>> {
++        unsupported()
++    }
++    fn list_records(&self) -> BoxFuture<'static, Result<Vec<CredentialRecordEntry>, String>> {
++        unsupported()
++    }
++    fn modify_record(&self, _: &str, _: Mutate) -> BoxFuture<'static, Result<Option<CredentialRecord>, String>> {
++        unsupported()
++    }
++    fn delete_record(&self, key: &str) -> BoxFuture<'static, Result<(), String>> {
++        self.0.lock().unwrap().remove(key);
++        Box::pin(async { Ok(()) })
++    }
++}
++
++fn root() -> Context {
++    Root::new(RootFacts {
++        home: std::env::temp_dir(),
++        cwd: "/".into(),
++        env: HashMap::new(),
++        platform: "darwin",
++        resolve_package: Box::new(|_| None),
++    })
++}
++
++fn grant_record(token: &str, issuer: &str) -> CredentialRecord {
++    CredentialRecord::Grant { payload: json!({"version": 1, "token": token, "issuer": issuer}) }
++}
++
++/// The plugin mounted over `records` with `config`; the provided services.
++fn mount(records: &Arc<Records>, config: Value) -> (Context, Arc<DesktopAccount>, Arc<DeepSeekAccountService>) {
++    let ctx = root();
++    ctx.provide("credentials", Arc::new(Credentials(Arc::new(records.clone()))), None).unwrap();
++    DesktopAccountPlugin.apply(&ctx, config).unwrap();
++    let account = ctx.get::<DesktopAccount>("desktopAccount").unwrap();
++    let service = ctx.get::<DeepSeekAccountService>("deepseekAccount").unwrap();
++    (ctx, account, service)
++}
++
++fn stored(token: &str, issuer: &str) -> Arc<Records> {
++    let records = Arc::new(Records::default());
++    records.0.lock().unwrap().insert(ACCOUNT_KEY.into(), grant_record(token, issuer));
++    records
++}
++
++async fn header(service: &DeepSeekAccountService, url: &str) -> Result<Option<Vec<(String, String)>>, String> {
++    Ok(service.0.resolve_request_credential(url).await?.map(|credential| credential.headers))
++}
++
++#[tokio::test]
++async fn releases_the_stored_grant_only_for_the_inference_origin() {
++    let (_ctx, _account, service) = mount(&stored("tok-1", "https://platform.deepseek.com"), Value::Null);
++    let released = header(&service, "https://api.deepseek.com/anthropic/v1/messages").await.unwrap();
++    assert_eq!(released, Some(vec![("x-dsh-auth-token".to_owned(), "tok-1".to_owned())]));
++    for url in [
++        "https://other.deepseek.com/v1/messages",
++        "http://api.deepseek.com/v1/messages",
++        "https://user:secret@api.deepseek.com/v1/messages",
++    ] {
++        assert_eq!(header(&service, url).await.unwrap(), None, "{url}");
++    }
++    assert!(header(&service, "not a url").await.is_err(), "an invalid destination throws as new URL does");
++}
++
++#[tokio::test]
++async fn signed_out_development_and_loopback_grants_release_nothing() {
++    let (_ctx, _account, service) = mount(&Arc::new(Records::default()), Value::Null);
++    assert_eq!(header(&service, "https://api.deepseek.com/v1").await.unwrap(), None, "signed out");
++    let (_ctx, _account, service) = mount(&stored("dsh_mock_1", "https://platform.deepseek.com"), Value::Null);
++    assert_eq!(header(&service, "https://api.deepseek.com/v1").await.unwrap(), None, "development grant");
++    let (_ctx, _account, service) = mount(&stored("tok", "http://127.0.0.1:3000"), Value::Null);
++    assert_eq!(header(&service, "https://api.deepseek.com/v1").await.unwrap(), None, "loopback issuer at the official API");
++}
++
++#[tokio::test]
++async fn a_private_inference_origin_needs_a_grant_of_the_configured_platform() {
++    let config = json!({"inferenceOrigin": "https://gateway.deepseek.test", "platformOrigin": "https://platform.deepseek.test"});
++    let (_ctx, _account, service) = mount(&stored("tok", "https://platform.deepseek.test/"), config.clone());
++    assert!(header(&service, "https://gateway.deepseek.test/v1").await.unwrap().is_some());
++    let (_ctx, _account, service) = mount(&stored("tok", "https://platform.deepseek.com"), config);
++    assert_eq!(header(&service, "https://gateway.deepseek.test/v1").await.unwrap(), None);
++}
++
++#[tokio::test]
++async fn an_invalid_record_is_a_storage_failure() {
++    let records = Arc::new(Records::default());
++    records.0.lock().unwrap().insert(ACCOUNT_KEY.into(), CredentialRecord::ApiKey { key: Some("k".into()), env: None });
++    let (_ctx, _account, service) = mount(&records, Value::Null);
++    assert_eq!(header(&service, "https://api.deepseek.com/v1").await.unwrap_err(), "account: storage");
++    let records = Arc::new(Records::default());
++    records.0.lock().unwrap().insert(ACCOUNT_KEY.into(), CredentialRecord::Grant { payload: json!({"version": 2, "token": "t", "issuer": "https://platform.deepseek.com"}) });
++    let (_ctx, _account, service) = mount(&records, Value::Null);
++    assert_eq!(header(&service, "https://api.deepseek.com/v1").await.unwrap_err(), "account: storage");
++}
++
++#[tokio::test]
++async fn a_rejected_grant_is_removed_and_signs_out_once() {
++    let records = stored("tok-1", "https://platform.deepseek.com");
++    let (ctx, _account, service) = mount(&records, Value::Null);
++    let events = Arc::new(Mutex::new(Vec::new()));
++    for (name, events) in [("signed-out", events.clone()), ("session-expired", events.clone())] {
++        let listener: Arc<dyn Fn() + Send + Sync> = Arc::new(move || events.lock().unwrap().push(name));
++        if name == "signed-out" {
++            ctx.on::<AccountSignedOut>(listener).unwrap();
++        } else {
++            ctx.on::<SessionExpired>(listener).unwrap();
++        }
++    }
++    let credential = service.0.resolve_request_credential("https://api.deepseek.com/v1").await.unwrap().unwrap();
++    let revoked = credential.revoked.clone().unwrap();
++    // A replaced grant is not the one the destination refused.
++    records.0.lock().unwrap().insert(ACCOUNT_KEY.into(), grant_record("tok-2", "https://platform.deepseek.com"));
++    (credential.reject)().await;
++    assert!(records.0.lock().unwrap().contains_key(ACCOUNT_KEY), "a newer grant stays");
++    assert!(!*revoked.borrow());
++    records.0.lock().unwrap().insert(ACCOUNT_KEY.into(), grant_record("tok-1", "https://platform.deepseek.com"));
++    (credential.reject)().await;
++    assert!(!records.0.lock().unwrap().contains_key(ACCOUNT_KEY), "the refused grant is removed");
++    assert!(*revoked.borrow(), "credentials of the removed grant are revoked");
++    assert_eq!(*events.lock().unwrap(), ["session-expired", "signed-out"]);
++    // The next sign-in generation starts unrevoked.
++    records.0.lock().unwrap().insert(ACCOUNT_KEY.into(), grant_record("tok-3", "https://platform.deepseek.com"));
++    let next = service.0.resolve_request_credential("https://api.deepseek.com/v1").await.unwrap().unwrap();
++    assert!(!*next.revoked.unwrap().borrow());
++}
++
++#[tokio::test]
++async fn running_task_reports_answer_until_disposed_and_unload_closes() {
++    let (ctx, account, service) = mount(&stored("tok", "https://platform.deepseek.com"), Value::Null);
++    assert!(!account.has_running_account_tasks());
++    let dispose = service.0.register_running_task_report(Arc::new(|| true));
++    assert!(account.has_running_account_tasks());
++    dispose();
++    assert!(!account.has_running_account_tasks());
++    ctx.dispose_all().await;
++    assert_eq!(header(&service, "https://api.deepseek.com/v1").await.unwrap(), None, "a closed account releases nothing");
++}
++
++#[test]
++fn config_origins_follow_the_original_schema() {
++    let defaults = AccountConfig::resolve(&Value::Null).unwrap();
++    assert_eq!(defaults, AccountConfig { origin: "https://platform.deepseek.com".into(), inference_origin: "https://api.deepseek.com".into() });
++    assert!(AccountConfig::resolve(&json!({"platformOrigin": "http://localhost:3000"})).is_err());
++    let loopback = AccountConfig::resolve(&json!({"platformOrigin": "http://localhost:3000", "allowLoopbackHttp": true})).unwrap();
++    assert_eq!(loopback.origin, "http://localhost:3000");
++    assert!(AccountConfig::resolve(&json!({"inferenceOrigin": "https://api.deepseek.com/v1"})).is_err());
++    assert!(AccountConfig::resolve(&json!({"platformOrigin": "https://platform.deepseek.com/path"})).is_err());
++}
+--- a/runtime/src/desktop_root.rs
++++ b/runtime/src/desktop_root.rs
+@@ -86,10 +86,22 @@
+                 return Ok(Arc::new(SharedPersistence(persistence.clone())));
+             }
+         }
+-        crate::plugins::NativeCatalog.resolve(ctx, name)
++        if name == crate::desktop_account::PACKAGE {
++            return Ok(Arc::new(crate::desktop_account::DesktopAccountPlugin));
++        }
++        // Captured contributions register recorded shapes (tool schemas
++        // without handlers, guidance for them): a real model must not be
++        // offered them (integrator decision Q4). Interim ports keep running:
++        // their narrowed runtimes have real handlers (dsh-working-directory
++        // is the `workingDirectory` the subagent package injects).
++        if crate::plugins::recorded_only(name) {
++            return Err(format!("package {name} has only a recorded shape in this build"));
++        }
++        crate::plugins::ported(name).ok_or_else(|| format!("package {name} has no runtime in this build"))
+     }
+ }
+ 
++
+ /// `@deepseek-ai/dsh-session-persistence-jsonl` over the Host's store.
+ struct SharedPersistence(Arc<SessionPersistence>);
+ 
+@@ -184,13 +196,25 @@
+     pub patch_path: PathBuf,
+     /// The bundles the profile started (`profileContext.startedBundles`).
+     pub started_bundles: Vec<String>,
++    /// The profile enables the segmented SQLite Session store
++    /// ([`SEGMENTED_SESSIONS`]) instead of the JSONL one.
++    pub segmented_sessions: bool,
+ }
+ 
++/// The segmented SQLite Session store. The original desktop's default
++/// profile (dsh-base + dsh-web-app) stores JSONL; this package has no
++/// plugin-host port, so a profile that enables it is refused by the root
++/// (integrator decision Q3): its writers would be a second registry over
++/// the Host's Session files.
++pub const SEGMENTED_SESSIONS: &str = "@deepseek-ai/dsh-session-persistence-sqlite";
++
+ impl RootProfile {
+     pub fn of(profile: &DesktopProfile, home: &Path) -> Result<Self, String> {
+         let dir = crate::desktop_ownership::DesktopPaths::from_home(home).profile;
++        let tree = profile.tree()?;
+         Ok(Self {
+-            rows: profile.tree()?.rows().to_vec(),
++            segmented_sessions: tree.has_service(SEGMENTED_SESSIONS)?,
++            rows: tree.rows().to_vec(),
+             base_url: crate::sdk_cli::profile::file_url(
+                 &dir.join(crate::dump_contracts::PROFILE_ROOT_FILENAME),
+             ),
+@@ -215,7 +239,7 @@
+     /// The `dsh-host` thread's mailbox (`hostMailbox`).
+     pub mailbox: Mailbox,
+     /// The Host's Session store and live writers; `None` lets the package
+-    /// open its own (no Host store, or the SQLite store).
++    /// open its own (no Host store). A SQLite-store profile is refused.
+     pub persistence: Option<Arc<SessionPersistence>>,
+     /// Compose the profile's rows again for hmr; `None` leaves hmr pending.
+     pub compose: Option<ComposeRows>,
+@@ -236,6 +260,11 @@
+     pub fn mount(parts: DesktopRootParts) -> Result<Self, String> {
+         crate::debug_assert_host_thread!();
+         let DesktopRootParts { home, profile, env, launch_environment, telemetry_disabled_env, mailbox, persistence, compose } = parts;
++        if profile.segmented_sessions {
++            return Err(format!(
++                "the desktop's plugin root is refused: the profile enables {SEGMENTED_SESSIONS}, which has no plugin-host port; enable @deepseek-ai/dsh-session-persistence-jsonl instead"
++            ));
++        }
+         let ctx = Root::new(RootFacts {
+             home: home.clone(),
+             cwd: profile.dir.to_string_lossy().into_owned(),
+--- a/runtime/src/desktop_root_tests.rs
++++ b/runtime/src/desktop_root_tests.rs
+@@ -68,7 +68,12 @@
+     DesktopRootParts {
+         home: fixture.home.clone(),
+         profile: RootProfile::of(&fixture.profile, &fixture.home).unwrap(),
+-        env: fixture.profile.launch_environment.process_env(),
++        // The desktop's home is `DSH_HOME` resolved (main.rs); the Host inherits it.
++        env: {
++            let mut env = fixture.profile.launch_environment.process_env();
++            env.insert("DSH_HOME".into(), fixture.home.to_string_lossy().into_owned());
++            env
++        },
+         launch_environment: fixture.profile.launch_environment.snapshot.clone(),
+         telemetry_disabled_env: None,
+         mailbox,
+@@ -202,3 +207,90 @@
+         assert!(!after.iter().any(|signal| matches!(signal, SessionSignal::AgentDisposed { .. })));
+     });
+ }
++
++/// Prerequisite 1: the welcome flow's key is the one the root's
++/// `credentials` (dsh-credentials-local) resolves for the
++/// `deepseek-official` route: the same `.credentials.yaml` under the
++/// desktop home, read relative to the Host's facts, and a later save is
++/// picked up by the provider's watcher.
++#[test]
++fn a_key_the_welcome_flow_saved_reaches_the_root_credentials() {
++    use crate::plugins::credentials::Credentials;
++    let fixture = fixture();
++    let welcome = fixture.profile.mount_welcome(&fixture.home).unwrap();
++    assert!(welcome.save("sk-welcome-1"), "the welcome flow stores the key");
++    on_host(move |mailbox| async move {
++        let root = DesktopRoot::mount(parts(&fixture, mailbox)).unwrap();
++        root.ready();
++        let credentials = root.context().get::<Credentials>("credentials").expect("credentials-local starts");
++        let resolved = credentials.resolve("DEEPSEEK_API_KEY").await.unwrap().expect("the saved key resolves");
++        assert_eq!((resolved.value.as_str(), resolved.source.as_str()), ("sk-welcome-1", "file"));
++        assert!(welcome.save("sk-welcome-2"));
++        let deadline = std::time::Instant::now() + Duration::from_secs(10);
++        loop {
++            let value = credentials.resolve("DEEPSEEK_API_KEY").await.unwrap().map(|resolved| resolved.value);
++            if value.as_deref() == Some("sk-welcome-2") {
++                break;
++            }
++            assert!(std::time::Instant::now() < deadline, "a later save reaches the root: {value:?}");
++            tokio::time::sleep(Duration::from_millis(20)).await;
++        }
++        root.dispose().await;
++    });
++}
++
++/// Prerequisite 2 and Q4: the account route's `deepseekAccount` is the
++/// desktop adapter, and interim/captured packages (recorded shapes) do not
++/// start in the desktop root.
++#[test]
++fn the_root_provides_the_account_and_hides_recorded_shapes() {
++    let fixture = fixture();
++    on_host(move |mailbox| async move {
++        let root = DesktopRoot::mount(parts(&fixture, mailbox)).unwrap();
++        root.ready();
++        let ctx = root.context();
++        assert!(ctx.has("deepseekAccount"), "{:?}", ctx.root().diagnostics());
++        assert!(
++            !ctx.root().diagnostics().iter().any(|line| line.contains("deepseekAccount")),
++            "the account route's running-task report is active: {:?}",
++            ctx.root().diagnostics()
++        );
++        let names: Vec<String> = fixture.profile.tree().unwrap().rows().iter().flat_map(row_names).collect();
++        let recorded: Vec<&String> = names.iter().filter(|name| crate::plugins::recorded_only(name)).collect();
++        assert!(!recorded.is_empty(), "the desktop profile names recorded-only packages: {recorded:?}");
++        let catalog = DesktopCatalog { persistence: None };
++        for name in &recorded {
++            let refused = catalog.resolve(ctx, name).err().unwrap_or_else(|| panic!("{name} must not resolve"));
++            assert!(refused.contains("has only a recorded shape"), "{refused}");
++        }
++        // Rows the profile mounts are reported.
++        for name in &recorded {
++            assert!(
++                root.report().unsupported.iter().any(|row| row.contains(&format!("package {name} has only a recorded shape"))),
++                "{name} must not start: {:?}",
++                root.report().unsupported
++            );
++        }
++        // Interim ports keep serving (the subagent package injects the working directory).
++        assert!(ctx.has("workingDirectory"));
++        // PTC and workflows are served (a run without Node fails loudly).
++        for name in ["@deepseek-ai/dsh-ptc-runtime-node", "@deepseek-ai/dsh-workflow-ptc", "@deepseek-ai/dsh-tool-workflow"] {
++            assert!(catalog.resolve(ctx, name).is_ok(), "{name} resolves");
++        }
++        // A real port wins over a recorded shape of the same package.
++        assert!(catalog.resolve(ctx, "@deepseek-ai/dsh-credentials-local").is_ok());
++        root.dispose().await;
++    });
++}
++
++/// Q3: a profile that enables the segmented SQLite Session store is refused.
++#[test]
++fn a_segmented_session_store_profile_is_refused() {
++    let fixture = fixture();
++    on_host(move |mailbox| async move {
++        let mut parts = parts(&fixture, mailbox);
++        parts.profile.segmented_sessions = true;
++        let error = DesktopRoot::mount(parts).err().expect("refused");
++        assert!(error.contains(SEGMENTED_SESSIONS), "{error}");
++    });
++}
+--- a/runtime/src/desktop_sessions.rs
++++ b/runtime/src/desktop_sessions.rs
+@@ -0,0 +1,525 @@
++//! The desktop's owner Session commands over the plugin root's spine Agents
++//! (desktop-on-plugin_host, stage 2): `session/create`, `session/prompt`,
++//! `session/cancel`, `session/selectModel`, the file uploads a prompt
++//! consumes, and the Session host's resume/roster (`SessionAgents`).
++//!
++//! Design note (original 841f76d → Rust):
++//! - packages/api/session-controller/src/commands.ts (`create`, `prompt`,
++//!   `selectModel`, `cancel`) and agent.ts (`resolveAgent`, `createSession`)
++//!   run over `ctx.agents`; here they run over the root's
++//!   [`Agents`](crate::plugins::agent_loop::Agents): a cold Session resumes
++//!   (`agents.resume`), a new one is created (`agents.create`), a prompt is
++//!   `agent.followup`/`agent.steer` of the owner's user message, cancel is
++//!   `agent.cancel(user, keepInbox)`, a selection is `agent.model.select`.
++//!   The agent loop, its model route (`llm` → `deepseek-official`) and tools
++//!   are the root's: `LiveAgents`' own DeepSeek step is not used for these
++//!   Sessions.
++//! - Kept from the desktop's `LiveAgents` port (same observable answers):
++//!   the location rules of `create` (`owner_location`), blank Session reuse,
++//!   the archived-Session refusal, the prompt receipt (`rpcId`) recovery read
++//!   from the live log, the staged-upload admission (`Admission`), the model
++//!   checks of the desktop's API-key route (`DeepSeekApiKeyProvider`: the
++//!   default selection, catalog validation and default persistence, the
++//!   port of `agentDefaultModel`) and the error codes.
++//! - Not here (still `LiveAgents`, listed in the stage report): queue edit/
++//!   remove/steer (no inbox edit API on the spine Agent), schedule reminders
++//!   (no `SpineAgent::flush`), local job owners, the quit roster and the
++//!   history output lease.
++use crate::{
++    attachment_store::LocalAttachments,
++    deepseek_messages::DeepSeekApiKeyProvider,
++    live_agents::{Admission, OwnerPrompt, PromptFailure, StagedAttachment, StagedFiles, UploadValue},
++    plugin_host::registries::{
++        agents::{AgentMeta, AgentOptions, CreateAgentOptions, ModelSelection, ResumeAgentOptions},
++        AgentHandle, AgentStatusKind,
++    },
++    plugin_host::registries::llm::Llm,
++    plugin_host::{BoxFuture, Context},
++    plugins::agent_loop::{Agent, Agents},
++    session_files::{Header, SessionReader},
++    session_inbox::{InboxMessage, InboxTarget},
++    wire::{MaybeMissing, WireText},
++    wire_records::port_types_bff8ad47a5fd::{T_ModelSelection, T_SessionCreateRequest, T_SessionCreateValue},
++    workspaces::{self, session_is_archived, WorkspaceFile},
++};
++use std::collections::HashMap;
++use std::sync::{Arc, Mutex};
++
++/// Owner Sessions on the spine.
++pub struct DesktopSessions {
++    /// The root context: owner of the Agents created or resumed here.
++    ctx: Context,
++    agents: Arc<Agents>,
++    llm: Arc<Llm>,
++    store: Arc<dyn SessionReader>,
++    /// Serializes resolve/create (the original's activation lock).
++    activation: tokio::sync::Mutex<()>,
++    /// Serializes prompt admission, uploads and selection per Session.
++    admissions: Mutex<HashMap<WireText, Arc<tokio::sync::Mutex<()>>>>,
++    /// Staged upload receipts per Session.
++    uploads: Mutex<HashMap<WireText, StagedFiles>>,
++}
++
++fn busy(reason: impl Into<String>) -> PromptFailure {
++    PromptFailure::busy(reason)
++}
++
++impl DesktopSessions {
++    /// Over the root's `agents` and `sessionPersistence`.
++    pub fn new(ctx: &Context) -> Result<Arc<Self>, String> {
++        let agents = ctx.get::<Agents>("agents").ok_or("the agents service is unavailable")?;
++        let llm = ctx.get::<Llm>("llm").ok_or("the llm service is unavailable")?;
++        let persistence = ctx
++            .get::<crate::plugins::session_persistence_jsonl::SessionPersistence>("sessionPersistence")
++            .ok_or("the sessionPersistence service is unavailable")?;
++        Ok(Arc::new(Self {
++            ctx: ctx.clone(),
++            agents,
++            llm,
++            store: persistence.store.clone(),
++            activation: tokio::sync::Mutex::default(),
++            admissions: Mutex::default(),
++            uploads: Mutex::default(),
++        }))
++    }
++
++    fn admission(&self, id: &WireText) -> Arc<tokio::sync::Mutex<()>> {
++        self.admissions.lock().unwrap().entry(id.clone()).or_default().clone()
++    }
++
++    /// The live Agent of `id`, if one is registered.
++    pub fn get(&self, id: &WireText) -> Option<Arc<Agent>> {
++        self.agents.get(&String::from_utf16_lossy(&id.0))
++    }
++
++    /// `resolveAgent`: the registered Agent, else resume the stored Session
++    /// with the default selection as its loop options.
++    pub async fn resolve(&self, header: &Header, default: Option<ModelSelection>) -> Result<Arc<Agent>, String> {
++        let _activation = self.activation.lock().await;
++        self.resolve_serialized(header, default).await
++    }
++
++    async fn resolve_serialized(&self, header: &Header, default: Option<ModelSelection>) -> Result<Arc<Agent>, String> {
++        if let Some(agent) = self.get(&header.id) {
++            return Ok(agent);
++        }
++        let options = ResumeAgentOptions {
++            session_id: String::from_utf16_lossy(&header.id.0),
++            agent_options: agent_options(default),
++            ..ResumeAgentOptions::default()
++        };
++        self.agents.resume_with(&self.ctx, options).await
++    }
++
++    /// `session/create` (commands.ts `create`, agent.ts `createSession`).
++    pub async fn create(
++        &self,
++        workspace_file: Option<&WorkspaceFile>,
++        request: T_SessionCreateRequest,
++        default: Option<ModelSelection>,
++    ) -> Result<T_SessionCreateValue, PromptFailure> {
++        let failure = |message: String| PromptFailure::new("gateway/internal", message, None);
++        let preset = match request.f_agentPreset {
++            MaybeMissing::Present(value) => Some(value),
++            MaybeMissing::Missing => None,
++        };
++        let wanted = match request.f_sessionId {
++            MaybeMissing::Present(value) => Some(value.value().clone()),
++            MaybeMissing::Missing => None,
++        };
++        let explicit = match request.f_cwd {
++            MaybeMissing::Present(value) => Some(value),
++            MaybeMissing::Missing => None,
++        };
++        let (workspace, canonical, cwd) =
++            crate::live_agents::owner_location(workspace_file, request.f_workspaceId, explicit)?;
++        let _activation = self.activation.lock().await;
++        let existing = wanted
++            .as_ref()
++            .map(|id| self.store.workspace_file_session(id, false))
++            .transpose()
++            .map_err(failure)?
++            .flatten()
++            .map(|(header, _)| header);
++        if let Some(header) = &existing {
++            if header.origin.as_deref() == Some("subagent") {
++                return Err(busy("Session is owned by subagent routing"));
++            }
++            let previous = header
++                .cwd
++                .as_ref()
++                .and_then(|cwd| workspaces::input_path(&cwd.0).ok())
++                .and_then(|path| dunce::canonicalize(path).ok());
++            if previous.as_ref() != Some(&canonical) {
++                return Err(PromptFailure::new("session/conflict", "The Session owns a different working directory", None));
++            }
++            let belongs = workspace.as_ref().is_none_or(|(_, view)| view.session_ids.contains(&header.id));
++            let archived = workspace_file
++                .map(|file| session_is_archived(file, &header.id))
++                .transpose()
++                .map_err(failure)?
++                .unwrap_or(false);
++            if belongs && !archived {
++                let agent = self.resolve_serialized(header, default.clone()).await.map_err(busy)?;
++                if !agent.session().has_started_turn().map_err(failure)? {
++                    if preset.is_some() {
++                        return Err(PromptFailure::new(
++                            "agent-preset/conflict",
++                            "The Session preset cannot be changed in this deployment",
++                            None,
++                        ));
++                    }
++                    return Ok(T_SessionCreateValue {
++                        f_sessionId: header.id.clone().into(),
++                        f_agentPreset: header.agent_preset.clone().map_or(MaybeMissing::Missing, MaybeMissing::Present),
++                    });
++                }
++            }
++        }
++        let id = match (existing, wanted) {
++            (None, Some(id)) => id,
++            _ => WireText::from(format!("session-{}", uuid::Uuid::new_v4()).as_str()),
++        };
++        let options = CreateAgentOptions {
++            session_id: String::from_utf16_lossy(&id.0),
++            meta: AgentMeta { cwd: Some(String::from_utf16_lossy(&cwd.0)), ..AgentMeta::default() },
++            agent_options: agent_options(default),
++            ..CreateAgentOptions::default()
++        };
++        let agent = self.agents.create_with(&self.ctx, options).await.map_err(busy)?;
++        // The header is durable before `create` answers (the Session lists
++        // and resolves at once).
++        agent.session().flush(None).await.map_err(busy)?;
++        if let Some((file, view)) = workspace {
++            let header = self
++                .store
++                .workspace_file_session(&id, false)
++                .map_err(failure)?
++                .map(|(header, _)| header)
++                .ok_or_else(|| failure("the created Session has no stored header".into()))?;
++            workspaces::attach_created_session(file, &view.workspace_id, &header).map_err(|error| {
++                PromptFailure::new("session/workspace-attach-failed", error, Some(String::from_utf16_lossy(&id.0)))
++            })?;
++        }
++        Ok(T_SessionCreateValue { f_sessionId: id.into(), f_agentPreset: MaybeMissing::Missing })
++    }
++
++    /// `session/prompt` (commands.ts `prompt`): admit the owner's content as
++    /// a user message on the resolved Agent.
++    pub async fn prompt(
++        &self,
++        agent: &Arc<Agent>,
++        provider: Option<&DeepSeekApiKeyProvider>,
++        workspace: &WorkspaceFile,
++        attachments: Option<&LocalAttachments>,
++        prompt: OwnerPrompt<'_>,
++    ) -> Result<(), PromptFailure> {
++        let session = agent.session().clone();
++        let id = session.id().clone();
++        let admission_lock = self.admission(&id);
++        let _admission = admission_lock.lock().await;
++        if session.has_prompt_receipt(prompt.request_id).map_err(busy)? {
++            return Ok(());
++        }
++        if session_is_archived(workspace, &id).map_err(busy)? {
++            return Err(busy("Archived Session cannot accept a prompt"));
++        }
++        let selected = agent
++            .current_selection()
++            .or_else(|| provider.and_then(default_selection))
++            .ok_or_else(|| {
++                PromptFailure::new("session/model-unavailable", "Select an available model before sending a message.", None)
++            })?;
++        // The desktop's API-key route keeps its own resolution (catalog,
++        // image capability); any other route of the root (the account route)
++        // answers through `llm` (commands.ts: `llm.resolveModelInfo`).
++        let api_key_route = provider.filter(|provider| provider.route_id() == selected.provider);
++        let accepts_images = match api_key_route {
++            Some(provider) => provider
++                .resolve(call_config(&selected))
++                .map_err(|error| PromptFailure::new("session/model-unavailable", error.message, Some(error.code)))?
++                .accepts_images(),
++            None => true,
++        };
++        let mut admission = {
++            let mut uploads = self.uploads.lock().unwrap();
++            let staged = uploads.entry(id.clone()).or_default();
++            session.observed_prompts(|observed| staged.retire_observed(observed));
++            Admission::resolve(prompt.content, staged)?
++        };
++        let accepts_images = if api_key_route.is_none() && admission.has_image() {
++            let info = self
++                .llm
++                .resolve_model_info(&selected.provider, &selected.model, &crate::plugin_host::registries::never())
++                .map_err(|failure| busy(format!("prompt rejected: {}", failure.message)))?;
++            info.input_modalities.as_ref().is_none_or(|modalities| modalities.iter().any(|kind| kind == "image"))
++        } else {
++            accepts_images
++        };
++        let parts = admission.store_images(attachments, accepts_images).await?;
++        let parts: Vec<&serde_json::value::RawValue> = parts.iter().map(Box::as_ref).collect();
++        // Admission ran across an await: a concurrent retry of the same
++        // request may have been accepted meanwhile.
++        if session.has_prompt_receipt(prompt.request_id).map_err(busy)? {
++            return Ok(());
++        }
++        let mut observed_owner = false;
++        session.observed_prompts(|observed| {
++            observed_owner = admission.previous_owners.iter().any(|owner| observed(owner));
++        });
++        if observed_owner {
++            return Err(PromptFailure::file_not_staged());
++        }
++        if parts.is_empty() && !self.can_continue(agent, prompt.target)? {
++            return Err(busy("NO_CONTINUABLE_FAILURE_OR_PENDING_INPUT"));
++        }
++        if self.get(&id).is_none_or(|current| !Arc::ptr_eq(&current, agent)) {
++            return Err(PromptFailure::new(
++                "session/not-found",
++                format!("session \"{}\" was disposed during prompt admission", String::from_utf16_lossy(&id.0)),
++                None,
++            ));
++        }
++        let message = InboxMessage::owner_prompt(prompt.request_id, &parts, prompt.client_time_zone).map_err(busy)?;
++        let message: serde_json::Value = serde_json::from_str(message.json().get()).map_err(|error| busy(error.to_string()))?;
++        // The receipts belong to this request before the message can be
++        // observed (`fileUploads.bindPrompt` before delivery, commit after).
++        let previous =
++            self.uploads.lock().unwrap().entry(id.clone()).or_default().bind_returning(&admission.receipt_ids, prompt.request_id);
++        let delivered = match prompt.target {
++            InboxTarget::NextStep => agent.steer(message),
++            InboxTarget::NextTurn => agent.followup(message),
++        };
++        if let Err(reason) = delivered {
++            self.uploads.lock().unwrap().entry(id).or_default().restore(previous);
++            return Err(busy(format!("prompt rejected: {reason}")));
++        }
++        Ok(())
++    }
++
++    /// An empty prompt continues a failed generation only while queued,
++    /// eligible on the log, and nothing user-sourced is pending
++    /// (commands.ts `prompt`, empty content).
++    fn can_continue(&self, agent: &Arc<Agent>, target: InboxTarget) -> Result<bool, PromptFailure> {
++        if !matches!(target, InboxTarget::NextTurn) || agent.status() == AgentStatusKind::Running {
++            return Ok(false);
++        }
++        let session = agent.session();
++        if !session.can_continue_prompt().map_err(busy)? {
++            return Ok(false);
++        }
++        let inbox = session.inbox().map_err(busy)?;
++        Ok(inbox.queue(InboxTarget::NextTurn).is_empty()
++            && !inbox.queue(InboxTarget::NextStep).iter().any(InboxMessage::is_user_prompt))
++    }
++
++    /// Wake the live Agent of `id` (a reminder was written to its inbox
++    /// through the shared writer); `false` when none is registered.
++    pub fn wake(&self, id: &WireText) -> bool {
++        let Some(agent) = self.get(id) else { return false };
++        agent.wake();
++        true
++    }
++
++    /// `session/cancel`: cancel the running turn, keeping the inbox;
++    /// `false` when no Agent is registered for `id`.
++    pub fn cancel(&self, id: &WireText) -> Result<bool, String> {
++        let Some(agent) = self.get(id) else { return Ok(false) };
++        agent.cancel(crate::agent_inbox_driver::CancelCause::User, true)?;
++        Ok(true)
++    }
++
++    /// `session/selectModel`: validate against the desktop route's catalog,
++    /// record on the Agent, save the default in the background.
++    pub async fn select_model(
++        &self,
++        agent: &Arc<Agent>,
++        provider: Option<&DeepSeekApiKeyProvider>,
++        choice: &T_ModelSelection,
++    ) -> Result<(), PromptFailure> {
++        let lock = self.admission(agent.session().id());
++        let _admission = lock.lock().await;
++        let selected = selection(choice);
++        match provider.filter(|provider| provider.route_id() == selected.provider) {
++            Some(provider) => provider
++                .validate_selection(choice)
++                .map_err(|error| PromptFailure::new("session/model-unavailable", error.message, Some(error.code)))?,
++            // Another route of the root: `requireModel` (commands.ts).
++            None => {
++                let listed = self
++                    .llm
++                    .is_model_in_catalog(&selected.provider, &selected.model)
++                    .await
++                    .map_err(|failure| PromptFailure::new("session/model-unavailable", failure.message, None))?;
++                if !listed {
++                    return Err(PromptFailure::new(
++                        "session/model-unavailable",
++                        "Select an available model before sending a message.",
++                        None,
++                    ));
++                }
++                // `llm.resolveCallConfig(selected)`: e.g. an unsupported effort.
++                let config = crate::plugin_host::registries::llm::CallConfig {
++                    provider: selected.provider.clone(),
++                    model: selected.model.clone(),
++                    reasoning_effort: selected.reasoning_effort.clone(),
++                    max_tokens: None,
++                };
++                self.llm
++                    .resolve_call_config(&config, &crate::plugin_host::registries::never())
++                    .map_err(|failure| PromptFailure::new("session/model-unavailable", failure.message, None))?;
++            }
++        }
++        agent.select_model(&selected).map_err(busy)?;
++        // `agentDefaultModel.saveSelection` (the desktop's port of it lives on the API-key route).
++        if let Some(Err(error)) = provider.map(|provider| provider.save_default_model(choice)) {
++            eprintln!("Unable to queue the profile default model selection: {error}");
++        }
++        Ok(())
++    }
++
++    /// Save one encoded file upload (any thread; no Agent state).
++    pub async fn admit_file(attachments: &LocalAttachments, upload: crate::live_agents::EncodedUpload) -> Result<StagedAttachment, PromptFailure> {
++        crate::live_agents::admit_file(attachments, upload).await
++    }
++
++    /// Save one streamed upload (any thread; no Agent state).
++    pub async fn admit_stream<C: crate::attachment_store::Chunks>(
++        attachments: &LocalAttachments,
++        chunks: &mut C,
++        name: Option<WireText>,
++        media_type: Option<crate::read_image::MediaType>,
++        signal: &crate::atomic_write::AbortSignal,
++    ) -> Result<StagedAttachment, PromptFailure> {
++        crate::live_agents::admit_stream(attachments, chunks, name, media_type, signal).await
++    }
++
++    /// Stage one saved upload for the Session's next prompt (host thread).
++    pub async fn stage_upload(&self, agent: &Arc<Agent>, attachment: StagedAttachment) -> Result<UploadValue, PromptFailure> {
++        let session = agent.session().clone();
++        let lock = self.admission(session.id());
++        let _admission = lock.lock().await;
++        if self.get(session.id()).is_none_or(|current| !Arc::ptr_eq(&current, agent)) {
++            return Err(busy("Session was disposed during upload"));
++        }
++        let mut uploads = self.uploads.lock().unwrap();
++        let staged = uploads.entry(session.id().clone()).or_default();
++        session.observed_prompts(|observed| staged.retire_observed(observed));
++        Ok(staged.stage(attachment))
++    }
++}
++
++/// The resolved Session host roster/resume over the spine.
++pub struct SpineSessionAgents {
++    pub sessions: Arc<DesktopSessions>,
++    /// The default selection for a resumed Session's loop options.
++    pub default: Arc<dyn Fn() -> Option<ModelSelection> + Send + Sync>,
++}
++
++impl crate::plugins::session_host::SessionAgents for SpineSessionAgents {
++    fn facts(&self) -> Vec<(WireText, bool)> {
++        self.sessions
++            .agents
++            .list()
++            .into_iter()
++            .map(|agent| (WireText::from(agent.id().as_str()), agent.status() == AgentStatusKind::Running))
++            .collect()
++    }
++    fn resume<'a>(&'a self, header: &'a Header) -> BoxFuture<'a, Result<(), String>> {
++        Box::pin(async move { self.sessions.resolve(header, (self.default)()).await.map(drop) })
++    }
++}
++
++/// The quit inspection's view of the spine Agents (`hasRunningTasks`).
++impl crate::desktop_tasks::AgentRoster for DesktopSessions {
++    fn list(&self) -> Result<Vec<crate::desktop_tasks::AgentView>, String> {
++        self.agents
++            .list()
++            .into_iter()
++            .filter_map(|listed| self.agents.get(&listed.id()))
++            .map(|agent| {
++                let inbox = agent.session().inbox()?;
++                Ok(crate::desktop_tasks::AgentView {
++                    id: WireText::from(agent.id().as_str()),
++                    status: if agent.status() == AgentStatusKind::Running { "running" } else { "idle" }.into(),
++                    delegation_depth: agent.header()["delegationDepth"].as_u64().unwrap_or(0),
++                    next_turn: inbox.queue(InboxTarget::NextTurn).len() as u64,
++                    next_step: inbox.queue(InboxTarget::NextStep).len() as u64,
++                })
++            })
++            .collect()
++    }
++}
++
++/// Several rosters as one (the spine's and `LiveAgents`').
++pub struct Rosters(pub Vec<Arc<dyn crate::desktop_tasks::AgentRoster>>);
++
++impl crate::desktop_tasks::AgentRoster for Rosters {
++    fn list(&self) -> Result<Vec<crate::desktop_tasks::AgentView>, String> {
++        let mut views = Vec::new();
++        for roster in &self.0 {
++            views.extend(roster.list()?);
++        }
++        Ok(views)
++    }
++}
++
++fn agent_options(default: Option<ModelSelection>) -> AgentOptions {
++    match default {
++        Some(selection) => AgentOptions {
++            provider: Some(selection.provider),
++            model: Some(selection.model),
++            reasoning_effort: selection.reasoning_effort,
++            ..AgentOptions::default()
++        },
++        None => AgentOptions::default(),
++    }
++}
++
++fn text(value: &WireText) -> String {
++    String::from_utf16_lossy(&value.0)
++}
++
++/// A wire selection as the spine's [`ModelSelection`].
++pub fn selection(choice: &T_ModelSelection) -> ModelSelection {
++    ModelSelection {
++        provider: text(&choice.f_provider),
++        model: text(&choice.f_model),
++        reasoning_effort: match &choice.f_reasoningEffort {
++            MaybeMissing::Present(effort) => Some(text(effort)),
++            MaybeMissing::Missing => None,
++        },
++    }
++}
++
++/// The desktop route's default selection as the spine's [`ModelSelection`].
++pub fn default_selection(provider: &DeepSeekApiKeyProvider) -> Option<ModelSelection> {
++    let config = provider.default_call_config()?;
++    Some(ModelSelection {
++        provider: text(&config.f_provider),
++        model: text(&config.f_model),
++        reasoning_effort: match &config.f_reasoningEffort {
++            MaybeMissing::Present(effort) => Some(text(effort.value())),
++            MaybeMissing::Missing => None,
++        },
++    })
++}
++
++fn call_config(selection: &ModelSelection) -> crate::wire_records::port_call_config_36dc490ab4d6::T_LlmCallConfig {
++    use crate::wire_records::port_call_config_36dc490ab4d6::T_LlmCallConfig;
++    T_LlmCallConfig {
++        f_provider: WireText::from(selection.provider.as_str()).into(),
++        f_model: WireText::from(selection.model.as_str()).into(),
++        f_reasoningEffort: selection
++            .reasoning_effort
++            .as_deref()
++            .map_or(MaybeMissing::Missing, |effort| MaybeMissing::Present(WireText::from(effort).into())),
++        f_temperature: MaybeMissing::Missing,
++        f_maxTokens: MaybeMissing::Missing,
++        f_stop: MaybeMissing::Missing,
++    }
++}
++
++#[cfg(test)]
++#[path = "desktop_sessions_tests.rs"]
++mod tests;
+--- a/runtime/src/desktop_sessions_tests.rs
++++ b/runtime/src/desktop_sessions_tests.rs
+@@ -0,0 +1,518 @@
++//! Owner Session commands over the desktop root's spine Agents: create,
++//! prompt (receipts, continuation), cancel, model selection, the Session
++//! host roster/resume and the quit roster.
++use super::*;
++use crate::desktop_profile::DesktopProfile;
++use crate::desktop_root::{compose_rows, DesktopRoot, DesktopRootParts, RootProfile};
++use crate::desktop_tasks::AgentRoster;
++use crate::live_agents::OwnerPromptPart;
++use crate::mailbox::Mailbox;
++use crate::plugin_host::registries::llm::{Adapter, BoxStream, ChunkStream, Chunks, GenerateOptions, Llm, ModelInfo};
++use crate::plugins::session_host::SessionAgents;
++use crate::plugins::session_persistence_jsonl::SessionPersistence;
++use crate::sqlite_sessions::LiveSqliteSessions;
++use serde_json::{json, Value};
++use std::path::{Path, PathBuf};
++use std::time::Duration;
++
++/// The loopback model: a scripted reply per request; `hold` keeps the
++/// stream open until the test releases it (a running turn to cancel).
++struct Scripted {
++    requests: Arc<Mutex<Vec<GenerateOptions>>>,
++    hold: Option<tokio::sync::watch::Receiver<bool>>,
++}
++
++fn reply() -> std::collections::VecDeque<Value> {
++    vec![
++        json!({"type": "block-start", "index": 0, "blockType": "text"}),
++        json!({"type": "text-delta", "index": 0, "text": "hi"}),
++        json!({"type": "block-end", "index": 0, "block": {"type": "text", "text": "hi"}}),
++        json!({"type": "finish", "reason": {"kind": "stop"}}),
++    ]
++    .into()
++}
++
++impl Adapter for Scripted {
++    fn model_info(&self, _: &str, _: &str) -> Result<ModelInfo, String> {
++        Ok(ModelInfo::default())
++    }
++    fn list_models(&self, provider: &str) -> BoxFuture<'static, Result<Vec<Value>, String>> {
++        let listed = json!({"id": "listed", "name": "Listed", "provider": provider});
++        Box::pin(async move { Ok(vec![listed]) })
++    }
++    fn stream(&self, options: GenerateOptions) -> BoxStream {
++        self.requests.lock().unwrap().push(options.clone());
++        match &self.hold {
++            None => Box::new(Chunks(reply())),
++            Some(hold) => Box::new(Held { hold: hold.clone(), signal: options.signal, rest: reply() }),
++        }
++    }
++}
++
++/// A stream that answers only after `hold` turns true; the request's abort
++/// ends it.
++struct Held {
++    hold: tokio::sync::watch::Receiver<bool>,
++    signal: crate::plugin_host::registries::Signal,
++    rest: std::collections::VecDeque<Value>,
++}
++
++impl ChunkStream for Held {
++    fn next(&mut self) -> BoxFuture<'_, Option<Value>> {
++        Box::pin(async move {
++            tokio::select! {
++                _ = self.hold.wait_for(|released| *released) => self.rest.pop_front(),
++                _ = crate::plugin_host::registries::aborted(&mut self.signal) => None,
++            }
++        })
++    }
++}
++
++struct Fixture {
++    _dir: tempfile::TempDir,
++    home: PathBuf,
++    profile: DesktopProfile,
++    persistence: Arc<SessionPersistence>,
++    workspace: WorkspaceFile,
++}
++
++impl Fixture {
++    /// The desktop's API-key route (mounted inside the runtime).
++    fn provider(&self) -> Arc<DeepSeekApiKeyProvider> {
++        Arc::new(self.profile.deepseek_api_key_provider(&self.home, &self.home, None).unwrap().expect("the desktop route"))
++    }
++}
++
++fn fixture() -> Fixture {
++    let work = Path::new(env!("CARGO_MANIFEST_DIR")).join("../work");
++    std::fs::create_dir_all(&work).unwrap();
++    let dir = tempfile::Builder::new().prefix("desktop-sessions-").tempdir_in(&work).unwrap();
++    let home = dunce::canonicalize(dir.path()).unwrap();
++    let profile = DesktopProfile::open(&home).unwrap();
++    let store = profile.jsonl_session_store(&home).unwrap().unwrap();
++    let live = Arc::new(LiveSqliteSessions::new(store.clone()));
++    let persistence = Arc::new(SessionPersistence::new(store, live));
++    let workspace = profile.workspace_file(&home).unwrap();
++    Fixture { _dir: dir, home, profile, persistence, workspace }
++}
++
++fn on_host<F, Fut>(body: F)
++where
++    F: FnOnce(Mailbox) -> Fut + Send + 'static,
++    Fut: std::future::Future<Output = ()> + 'static,
++{
++    std::thread::Builder::new()
++        .name("desktop-sessions-test".into())
++        .spawn(move || {
++            crate::host_thread::enter();
++            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
++            let local = tokio::task::LocalSet::new();
++            local.block_on(&runtime, async move {
++                let (mailbox, lane) = crate::mailbox::mailbox("dsh-host");
++                let host = tokio::task::spawn_local(lane.run(crate::mailbox::HostCx::new(None)));
++                body(mailbox.clone()).await;
++                mailbox.shutdown();
++                mailbox.stopped().await;
++                let _ = host.await;
++            });
++        })
++        .unwrap()
++        .join()
++        .unwrap();
++}
++
++fn mount(fixture: &Fixture, mailbox: Mailbox) -> DesktopRoot {
++    let mut env = fixture.profile.launch_environment.process_env();
++    env.insert("DSH_HOME".into(), fixture.home.to_string_lossy().into_owned());
++    let root = DesktopRoot::mount(DesktopRootParts {
++        home: fixture.home.clone(),
++        profile: RootProfile::of(&fixture.profile, &fixture.home).unwrap(),
++        env,
++        launch_environment: fixture.profile.launch_environment.snapshot.clone(),
++        telemetry_disabled_env: None,
++        mailbox,
++        persistence: Some(fixture.persistence.clone()),
++        compose: Some(compose_rows()),
++    })
++    .unwrap();
++    root.ready();
++    root
++}
++
++/// The scripted model under the desktop route's id (`deepseek-official`):
++/// it shadows the real route, so no request leaves the process.
++fn loopback(root: &DesktopRoot, hold: Option<tokio::sync::watch::Receiver<bool>>) -> (Arc<Mutex<Vec<GenerateOptions>>>, crate::plugin_host::Effect) {
++    let requests = Arc::new(Mutex::new(Vec::new()));
++    let llm = root.context().get::<Llm>("llm").unwrap();
++    let adapter = llm
++        .register_adapter(root.context(), vec!["deepseek-official".into()], Arc::new(Scripted { requests: requests.clone(), hold }))
++        .unwrap();
++    (requests, adapter)
++}
++
++/// Wire records read UTF-16 text through their own deserializers: parse from text.
++fn wire<T: serde::de::DeserializeOwned>(value: Value) -> T {
++    serde_json::from_str(&value.to_string()).unwrap()
++}
++
++fn create_request(value: Value) -> T_SessionCreateRequest {
++    wire(value)
++}
++
++fn text(content: &str) -> Vec<OwnerPromptPart> {
++    wire(json!([{"type": "text", "text": content}]))
++}
++
++fn header(fixture: &Fixture, id: &WireText) -> Header {
++    fixture.persistence.store.workspace_file_session(id, false).unwrap().expect("stored").0
++}
++
++fn events(fixture: &Fixture, id: &WireText) -> Vec<Value> {
++    let writer = fixture.persistence.live.bound(id).expect("bound");
++    fixture
++        .persistence
++        .live
++        .observe_bound(&writer, |snapshot| snapshot.event_wires().map(|event| serde_json::from_str(event.get()).unwrap()).collect())
++        .unwrap()
++}
++
++fn default(provider: &DeepSeekApiKeyProvider) -> Option<ModelSelection> {
++    default_selection(provider)
++}
++
++fn failed(error: PromptFailure) -> String {
++    format!("{}: {} ({:?})", error.code, error.message, error.reason)
++}
++
++/// A desktop owner turn on the root: create, prompt, the loopback model's
++/// reply committed in the Host's store, a retried request id accepted once.
++#[test]
++fn an_owner_prompt_runs_a_turn_through_the_agent_loop() {
++    let fixture = fixture();
++    on_host(move |mailbox| async move {
++        let root = mount(&fixture, mailbox);
++        let provider = fixture.provider();
++        let (requests, _model) = loopback(&root, None);
++        let sessions = DesktopSessions::new(root.context()).unwrap();
++        let cwd = fixture.home.join("project");
++        let created = sessions
++            .create(Some(&fixture.workspace), create_request(json!({"cwd": cwd})), default(&provider))
++            .await
++            .unwrap_or_else(|error| panic!("{}", failed(error)));
++        let id = created.f_sessionId.value().clone();
++        let stored = header(&fixture, &id);
++        assert_eq!(
++            stored.cwd.as_ref().map(|cwd| PathBuf::from(String::from_utf16_lossy(&cwd.0))),
++            Some(dunce::canonicalize(&cwd).unwrap())
++        );
++        let agent = sessions.resolve(&stored, default(&provider)).await.unwrap();
++        assert!(Arc::ptr_eq(&agent, &sessions.get(&id).unwrap()), "the created Agent is live");
++        let request_id = WireText::from("request-1");
++        let prompt = |content| OwnerPrompt { request_id: &request_id, target: InboxTarget::NextTurn, content, client_time_zone: None };
++        sessions
++            .prompt(&agent, Some(&provider), &fixture.workspace, None, prompt(text("hello")))
++            .await
++            .unwrap_or_else(|error| panic!("{}", failed(error)));
++        tokio::time::timeout(Duration::from_secs(30), agent.when_idle()).await.expect("the turn settles");
++        // The same request again is acknowledged without a second message.
++        sessions
++            .prompt(&agent, Some(&provider), &fixture.workspace, None, prompt(text("hello")))
++            .await
++            .unwrap_or_else(|error| panic!("{}", failed(error)));
++        tokio::time::timeout(Duration::from_secs(30), agent.when_idle()).await.unwrap();
++        agent.session().flush(None).await.unwrap();
++        let log = events(&fixture, &id);
++        let kinds: Vec<&str> = log.iter().filter_map(|event| event["type"].as_str()).collect();
++        let owners: Vec<&Value> = log
++            .iter()
++            .filter(|event| event["type"] == "user/message" && event["data"]["source"]["rpcId"] == "request-1")
++            .collect();
++        assert_eq!(owners.len(), 1, "{kinds:?}");
++        assert_eq!(owners[0]["data"]["source"], json!({"kind": "user", "rpcId": "request-1"}));
++        assert_eq!(owners[0]["data"]["content"], json!([{"type": "text", "text": "hello"}]));
++        assert!(
++            log.iter().any(|event| event["type"] == "assistant/message" && event.to_string().contains("\"hi\"")),
++            "{kinds:?}"
++        );
++        assert_eq!(requests.lock().unwrap().len(), 1, "one model request");
++        let selected = default(&provider).expect("the desktop profile has a default model");
++        {
++            let requests = requests.lock().unwrap();
++            assert_eq!((requests[0].provider.as_str(), requests[0].model.as_str()), ("deepseek-official", selected.model.as_str()));
++        }
++        // A steered prompt goes to the next step's queue.
++        let steered = WireText::from("request-2");
++        sessions
++            .prompt(&agent, Some(&provider), &fixture.workspace, None, OwnerPrompt {
++                request_id: &steered,
++                target: InboxTarget::NextStep,
++                content: text("also"),
++                client_time_zone: None,
++            })
++            .await
++            .unwrap_or_else(|error| panic!("{}", failed(error)));
++        tokio::time::timeout(Duration::from_secs(30), agent.when_idle()).await.unwrap();
++        agent.session().flush(None).await.unwrap();
++        let log = events(&fixture, &id);
++        assert!(
++            log.iter().any(|event| event["type"] == "agent/inbox/spliced"
++                && event["data"]["target"] == "next-step"
++                && event["data"]["inserted"][0]["source"]["rpcId"] == "request-2"),
++            "{log:?}"
++        );
++        // An uploaded file is staged for the Session and consumed by the
++        // prompt naming its receipt; a retry of that request is acknowledged
++        // (not "not staged"), a new request cannot reuse the receipt.
++        let attachments = fixture.profile.attachment_store(&fixture.home, &fixture.home).unwrap();
++        let upload: crate::live_agents::EncodedUpload = wire(json!({"data": "aGVsbG8=", "name": "notes.txt"}));
++        let staged = DesktopSessions::admit_file(&attachments, upload).await.unwrap_or_else(|e| panic!("{}", failed(e)));
++        let value = sessions.stage_upload(&agent, staged).await.unwrap_or_else(|e| panic!("{}", failed(e)));
++        let receipt = serde_json::to_value(&value).unwrap()["receiptId"].as_str().unwrap().to_owned();
++        let file = || -> Vec<OwnerPromptPart> { wire(json!([{"type": "file", "receiptId": receipt}])) };
++        let with_file = WireText::from("request-3");
++        let file_prompt = |request_id, content| OwnerPrompt { request_id, target: InboxTarget::NextTurn, content, client_time_zone: None };
++        sessions
++            .prompt(&agent, Some(&provider), &fixture.workspace, Some(&attachments), file_prompt(&with_file, file()))
++            .await
++            .unwrap_or_else(|e| panic!("{}", failed(e)));
++        tokio::time::timeout(Duration::from_secs(30), agent.when_idle()).await.unwrap();
++        sessions
++            .prompt(&agent, Some(&provider), &fixture.workspace, Some(&attachments), file_prompt(&with_file, file()))
++            .await
++            .unwrap_or_else(|e| panic!("retry: {}", failed(e)));
++        let reused = WireText::from("request-4");
++        let refused = sessions
++            .prompt(&agent, Some(&provider), &fixture.workspace, Some(&attachments), file_prompt(&reused, file()))
++            .await
++            .err()
++            .expect("a consumed receipt");
++        assert_eq!((refused.code, refused.reason.as_deref()), ("session/attachment-invalid", Some("FILE_NOT_STAGED")));
++        agent.session().flush(None).await.unwrap();
++        let log = events(&fixture, &id);
++        assert!(
++            log.iter().any(|event| event["type"] == "user/message"
++                && event["data"]["source"]["rpcId"] == "request-3"
++                && event["data"]["content"][0]["type"] == "file"),
++            "{log:?}"
++        );
++        // A create naming the started Session makes a new one.
++        let again = sessions
++            .create(Some(&fixture.workspace), create_request(json!({"cwd": cwd, "sessionId": id})), default(&provider))
++            .await
++            .unwrap_or_else(|error| panic!("{}", failed(error)));
++        assert_ne!(again.f_sessionId.value(), &id);
++        root.dispose().await;
++    });
++}
++
++/// `create` reuses a blank named Session and refuses another directory.
++#[test]
++fn create_reuses_a_blank_session_and_guards_its_directory() {
++    let fixture = fixture();
++    on_host(move |mailbox| async move {
++        let root = mount(&fixture, mailbox);
++        let provider = fixture.provider();
++        let sessions = DesktopSessions::new(root.context()).unwrap();
++        let cwd = fixture.home.join("a");
++        let request = |cwd: &Path| create_request(json!({"cwd": cwd, "sessionId": "blank-1"}));
++        let first = sessions.create(Some(&fixture.workspace), request(&cwd), default(&provider)).await.unwrap_or_else(|e| panic!("{}", failed(e)));
++        assert_eq!(first.f_sessionId.value(), &WireText::from("blank-1"));
++        let reused = sessions.create(Some(&fixture.workspace), request(&cwd), default(&provider)).await.unwrap_or_else(|e| panic!("{}", failed(e)));
++        assert_eq!(reused.f_sessionId.value(), &WireText::from("blank-1"));
++        let conflict = sessions.create(Some(&fixture.workspace), request(&fixture.home.join("b")), default(&provider)).await.err().unwrap();
++        assert_eq!(conflict.code, "session/conflict");
++        let both = sessions
++            .create(Some(&fixture.workspace), create_request(json!({"cwd": cwd, "workspaceId": "w"})), default(&provider))
++            .await
++            .err()
++            .unwrap();
++        assert_eq!(both.code, "gateway/bad-request");
++        root.dispose().await;
++    });
++}
++
++/// Cancel stops the running turn; an unknown Session is not found. An
++/// empty prompt is refused while nothing failed. The rosters see the turn.
++#[test]
++fn cancel_stops_the_running_turn_and_empty_prompts_need_a_failure() {
++    let fixture = fixture();
++    on_host(move |mailbox| async move {
++        let root = mount(&fixture, mailbox);
++        let provider = fixture.provider();
++        let (release, hold) = tokio::sync::watch::channel(false);
++        let (requests, _model) = loopback(&root, Some(hold));
++        let sessions = DesktopSessions::new(root.context()).unwrap();
++        let created = sessions
++            .create(Some(&fixture.workspace), create_request(json!({"cwd": fixture.home.join("c")})), default(&provider))
++            .await
++            .unwrap_or_else(|e| panic!("{}", failed(e)));
++        let id = created.f_sessionId.value().clone();
++        let agent = sessions.get(&id).unwrap();
++        let prompt = |request: &'static str, content| OwnerPrompt {
++            request_id: Box::leak(Box::new(WireText::from(request))),
++            target: InboxTarget::NextTurn,
++            content,
++            client_time_zone: None,
++        };
++        let empty = sessions.prompt(&agent, Some(&provider), &fixture.workspace, None, prompt("retry-0", Vec::new())).await.err().unwrap();
++        assert_eq!((empty.code, empty.reason.as_deref()), ("session/agent-busy", Some("NO_CONTINUABLE_FAILURE_OR_PENDING_INPUT")));
++        sessions
++            .prompt(&agent, Some(&provider), &fixture.workspace, None, prompt("request-1", text("wait")))
++            .await
++            .unwrap_or_else(|e| panic!("{}", failed(e)));
++        let deadline = std::time::Instant::now() + Duration::from_secs(30);
++        // The model request is out: the turn runs.
++        while requests.lock().unwrap().is_empty() {
++            assert!(std::time::Instant::now() < deadline, "the turn starts");
++            tokio::time::sleep(Duration::from_millis(5)).await;
++        }
++        let facts = SpineSessionAgents { sessions: sessions.clone(), default: Arc::new(|| None) }.facts();
++        assert!(facts.contains(&(id.clone(), true)), "{facts:?}");
++        let roster: Vec<(WireText, String)> = sessions.list().unwrap().into_iter().map(|view| (view.id, view.status)).collect();
++        assert_eq!(roster, [(id.clone(), "running".to_owned())]);
++        assert!(sessions.cancel(&id).unwrap());
++        tokio::time::timeout(Duration::from_secs(30), agent.when_idle()).await.expect("cancel ends the turn");
++        drop(release);
++        assert!(!sessions.cancel(&WireText::from("missing")).unwrap());
++        agent.session().flush(None).await.unwrap();
++        let log = events(&fixture, &id);
++        assert!(log.iter().any(|event| event["type"] == "turn/end"), "{log:?}");
++        assert!(!log.iter().any(|event| event["type"] == "assistant/message"), "the held reply never arrived");
++        root.dispose().await;
++    });
++}
++
++/// `selectModel` validates against the route's catalog and records the
++/// selection on the Agent's log; a stored Session no Agent holds resumes
++/// through the Session host's `SessionAgents` with that selection.
++#[test]
++fn model_selection_is_recorded_and_cold_sessions_resume() {
++    let fixture = fixture();
++    on_host(move |mailbox| async move {
++        let root = mount(&fixture, mailbox);
++        let provider = fixture.provider();
++        let sessions = DesktopSessions::new(root.context()).unwrap();
++        let created = sessions
++            .create(Some(&fixture.workspace), create_request(json!({"cwd": fixture.home.join("d")})), default(&provider))
++            .await
++            .unwrap_or_else(|e| panic!("{}", failed(e)));
++        let id = created.f_sessionId.value().clone();
++        let agent = sessions.get(&id).unwrap();
++        let unknown: T_ModelSelection = wire(json!({"provider": "deepseek-official", "model": "no-such-model"}));
++        let refused = sessions.select_model(&agent, Some(&provider), &unknown).await.err().unwrap();
++        assert_eq!(refused.code, "session/model-unavailable");
++        let current = default(&provider).unwrap();
++        let choice: T_ModelSelection = wire(json!({"provider": current.provider, "model": current.model, "reasoningEffort": "high"}));
++        sessions.select_model(&agent, Some(&provider), &choice).await.unwrap_or_else(|e| panic!("{}", failed(e)));
++        assert_eq!(agent.current_selection().unwrap().reasoning_effort.as_deref(), Some("high"));
++        let log = events(&fixture, &id);
++        assert!(
++            log.iter().any(|event| event["type"] == "model/selection" && event["data"]["reasoningEffort"] == "high"),
++            "{log:?}"
++        );
++        // Unload the Agent; the Session host's resume brings it back.
++        let agents = root.context().get::<crate::plugins::agent_loop::Agents>("agents").unwrap();
++        agents.dispose(&String::from_utf16_lossy(&id.0)).await.unwrap();
++        assert!(sessions.get(&id).is_none());
++        let resume = SpineSessionAgents { sessions: sessions.clone(), default: Arc::new(|| None) };
++        resume.resume(&header(&fixture, &id)).await.unwrap();
++        let resumed = sessions.get(&id).expect("resumed");
++        assert_eq!(resumed.current_selection().unwrap().reasoning_effort.as_deref(), Some("high"), "the log's selection wins");
++        root.dispose().await;
++    });
++}
++
++/// The desktop's prompt and queue records parse from their wire JSON (an
++/// internally tagged serde enum cannot hold `WireText`/`RawValue` fields).
++#[test]
++fn owner_prompt_parts_and_queue_actions_parse() {
++    let parts: Vec<OwnerPromptPart> = wire(json!([
++        {"type": "text", "text": "hello"},
++        {"type": "image", "mediaType": "image/png", "data": "AAAA", "name": "a.png"},
++        {"type": "file", "receiptId": "r-1"},
++    ]));
++    assert!(matches!(&parts[0], OwnerPromptPart::Text { text } if text == &WireText::from("hello")));
++    assert!(matches!(&parts[1], OwnerPromptPart::Image { name: MaybeMissing::Present(name), .. } if name == &WireText::from("a.png")));
++    assert!(matches!(&parts[2], OwnerPromptPart::File { receipt_id } if receipt_id == &WireText::from("r-1")));
++    assert!(serde_json::from_str::<Vec<OwnerPromptPart>>(r#"[{"type":"audio"}]"#).is_err());
++    assert!(serde_json::from_str::<Vec<OwnerPromptPart>>(r#"[{"type":"text"}]"#).is_err());
++    let edit: crate::live_agents::QueueAction = wire(json!({"kind": "edit", "content": [{"type": "text", "text": "x"}]}));
++    assert!(matches!(edit, crate::live_agents::QueueAction::Edit { content } if content.len() == 1));
++    let remove: crate::live_agents::QueueAction = wire(json!({"kind": "remove"}));
++    assert!(matches!(remove, crate::live_agents::QueueAction::Remove));
++}
++
++/// A schedule reminder written to a spine Session through its writer (the
++/// schedule's `Binding` sink) runs once the Agent is woken
++/// (`ScheduleTargets::with_wake`).
++#[test]
++fn a_reminder_written_through_the_writer_runs_once_woken() {
++    let fixture = fixture();
++    on_host(move |mailbox| async move {
++        let root = mount(&fixture, mailbox);
++        let provider = fixture.provider();
++        let (requests, _model) = loopback(&root, None);
++        let sessions = DesktopSessions::new(root.context()).unwrap();
++        let created = sessions
++            .create(Some(&fixture.workspace), create_request(json!({"cwd": fixture.home.join("r")})), default(&provider))
++            .await
++            .unwrap_or_else(|e| panic!("{}", failed(e)));
++        let id = created.f_sessionId.value().clone();
++        let agent = sessions.get(&id).unwrap();
++        let writer = fixture.persistence.live.bound(&id).expect("bound");
++        let queued = crate::live_agents::QueuedReminder::enqueue(writer, &WireText::from("check the build")).unwrap();
++        queued.flush().await.unwrap();
++        assert!(requests.lock().unwrap().is_empty(), "nothing runs before the wake");
++        assert!(sessions.wake(&id));
++        tokio::time::timeout(Duration::from_secs(30), agent.when_idle()).await.unwrap();
++        assert_eq!(requests.lock().unwrap().len(), 1, "the reminder's turn ran");
++        assert!(!sessions.wake(&WireText::from("missing")));
++        root.dispose().await;
++    });
++}
++
++/// A route of the root other than the desktop's API-key route (the account
++/// route): selection is checked against `llm`'s catalog, and a prompt runs
++/// without the API-key provider.
++#[test]
++fn another_route_of_the_root_selects_and_prompts_without_the_api_key_provider() {
++    let fixture = fixture();
++    on_host(move |mailbox| async move {
++        let root = mount(&fixture, mailbox);
++        let requests = Arc::new(Mutex::new(Vec::new()));
++        let llm = root.context().get::<Llm>("llm").unwrap();
++        let _route = llm
++            .register_adapter(root.context(), vec!["loopback-account".into()], Arc::new(Scripted { requests: requests.clone(), hold: None }))
++            .unwrap();
++        let sessions = DesktopSessions::new(root.context()).unwrap();
++        // The desktop's API-key route is mounted too: it must not judge another route.
++        let provider = fixture.provider();
++        let created = sessions
++            .create(Some(&fixture.workspace), create_request(json!({"cwd": fixture.home.join("acct")})), None)
++            .await
++            .unwrap_or_else(|e| panic!("{}", failed(e)));
++        let id = created.f_sessionId.value().clone();
++        let agent = sessions.get(&id).unwrap();
++        let unlisted: T_ModelSelection = wire(json!({"provider": "loopback-account", "model": "other"}));
++        let refused = sessions.select_model(&agent, Some(&provider), &unlisted).await.err().unwrap();
++        assert_eq!((refused.code, refused.message.as_str()), ("session/model-unavailable", "Select an available model before sending a message."));
++        // A listed model with an effort it does not support (`resolveCallConfig`).
++        let effort: T_ModelSelection = wire(json!({"provider": "loopback-account", "model": "listed", "reasoningEffort": "max"}));
++        let refused = sessions.select_model(&agent, Some(&provider), &effort).await.err().unwrap();
++        assert_eq!(refused.code, "session/model-unavailable");
++        assert!(refused.message.contains("does not support reasoning effort"), "{}", refused.message);
++        let listed: T_ModelSelection = wire(json!({"provider": "loopback-account", "model": "listed"}));
++        sessions.select_model(&agent, Some(&provider), &listed).await.unwrap_or_else(|e| panic!("{}", failed(e)));
++        let request_id = WireText::from("request-1");
++        sessions
++            .prompt(&agent, Some(&provider), &fixture.workspace, None, OwnerPrompt { request_id: &request_id, target: InboxTarget::NextTurn, content: text("hi"), client_time_zone: None })
++            .await
++            .unwrap_or_else(|e| panic!("{}", failed(e)));
++        tokio::time::timeout(Duration::from_secs(30), agent.when_idle()).await.unwrap();
++        let requests = requests.lock().unwrap();
++        assert_eq!(requests.len(), 1);
++        assert_eq!((requests[0].provider.as_str(), requests[0].model.as_str()), ("loopback-account", "listed"));
++        drop(requests);
++        root.dispose().await;
++    });
++}
+--- a/runtime/src/lib.rs
++++ b/runtime/src/lib.rs
+@@ -78,7 +78,9 @@
+ pub mod index_injections;
+ mod startup_entry_audit;
+ pub mod desktop_profile;
++pub mod desktop_account;
+ pub mod desktop_root;
++pub mod desktop_sessions;
+ pub mod desktop_welcome;
+ pub mod desktop_ownership;
+ pub mod desktop_settings;
+--- a/runtime/src/live_agents.rs
++++ b/runtime/src/live_agents.rs
+@@ -23,6 +23,12 @@
+ pub(crate) mod tools;
+ pub use session_output::SessionOutput;
+ pub use uploaded_files::EncodedUpload;
++pub use uploaded_files::UploadValue;
++pub use owner_prompt::PromptFailure;
++pub(crate) use owner_prompt::Admission;
++pub use uploaded_files::StagedAttachment;
++pub(crate) use uploaded_files::{admit_file, admit_stream, StagedFiles};
++pub(crate) use session_create::owner_location;
+ use std::{collections::HashMap, sync::{Arc, Mutex, Weak}};
+ use tokio::sync::watch;
+ 
+--- a/runtime/src/live_agents/owner_prompt.rs
++++ b/runtime/src/live_agents/owner_prompt.rs
+@@ -70,25 +70,53 @@
+     }
+ }
+ 
+-#[derive(Deserialize)]
+-#[serde(tag = "type", rename_all = "lowercase")]
+ pub enum OwnerPromptPart {
+     Text {
+         text: WireText,
+     },
+     Image {
+-        #[serde(rename = "mediaType")]
+         media_type: MediaType,
+         data: WireText,
+-        #[serde(default)]
+         name: MaybeMissing<WireText>,
+     },
+     File {
+-        #[serde(rename = "receiptId")]
+         receipt_id: WireText,
+     },
+ }
+ 
++/// `{type: 'text' | 'image' | 'file', ...}`. Read through a flat record:
++/// serde's internally tagged enums buffer their fields, and `WireText`
++/// (a captured `RawValue`) cannot be read back from that buffer.
++impl<'de> Deserialize<'de> for OwnerPromptPart {
++    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
++        use serde::de::Error;
++        #[derive(Deserialize)]
++        struct Part {
++            #[serde(rename = "type")]
++            kind: String,
++            text: Option<WireText>,
++            #[serde(rename = "mediaType")]
++            media_type: Option<MediaType>,
++            data: Option<WireText>,
++            #[serde(default)]
++            name: MaybeMissing<WireText>,
++            #[serde(rename = "receiptId")]
++            receipt_id: Option<WireText>,
++        }
++        let part = Part::deserialize(deserializer)?;
++        Ok(match part.kind.as_str() {
++            "text" => Self::Text { text: part.text.ok_or_else(|| D::Error::missing_field("text"))? },
++            "image" => Self::Image {
++                media_type: part.media_type.ok_or_else(|| D::Error::missing_field("mediaType"))?,
++                data: part.data.ok_or_else(|| D::Error::missing_field("data"))?,
++                name: part.name,
++            },
++            "file" => Self::File { receipt_id: part.receipt_id.ok_or_else(|| D::Error::missing_field("receiptId"))? },
++            other => return Err(D::Error::unknown_variant(other, &["text", "image", "file"])),
++        })
++    }
++}
++
+ pub struct OwnerPrompt<'a> {
+     pub request_id: &'a WireText,
+     pub target: InboxTarget,
+@@ -103,7 +131,7 @@
+ }
+ 
+ impl PromptFailure {
+-    pub(crate) fn new(
++    pub fn new(
+         code: &'static str,
+         message: impl Into<String>,
+         reason: Option<String>,
+@@ -115,12 +143,12 @@
+         }
+     }
+ 
+-    pub(super) fn busy(reason: impl Into<String>) -> Self {
++    pub(crate) fn busy(reason: impl Into<String>) -> Self {
+         let reason = reason.into();
+         Self::new("session/agent-busy", &reason, Some(reason.clone()))
+     }
+ 
+-    fn attachment(reason: &str, message: impl Into<String>) -> Self {
++    pub(crate) fn attachment(reason: &str, message: impl Into<String>) -> Self {
+         Self::new("session/attachment-invalid", message, Some(reason.into()))
+     }
+     pub(super) fn from_store(error: StoreFailure) -> Self {
+@@ -138,7 +166,7 @@
+         }
+     }
+ 
+-    fn file_not_staged() -> Self {
++    pub(crate) fn file_not_staged() -> Self {
+         Self::attachment("FILE_NOT_STAGED", "File was not uploaded for this session.")
+     }
+ }
+@@ -158,16 +186,18 @@
+     Staged(StagedAttachment),
+ }
+ 
+-struct Admission {
++/// One prompt's content resolved against the staged uploads; the desktop's
++/// spine Sessions (`desktop_sessions`) admit through it too.
++pub(crate) struct Admission {
+     slots: Vec<Slot>,
+     encoded: Vec<EncodedImage>,
+-    receipt_ids: Vec<WireText>,
+-    previous_owners: Vec<WireText>,
++    pub(crate) receipt_ids: Vec<WireText>,
++    pub(crate) previous_owners: Vec<WireText>,
+     stored_image_bytes: Vec<usize>,
+ }
+ 
+ impl Admission {
+-    fn resolve(content: Vec<OwnerPromptPart>, staged: &StagedFiles) -> Result<Self, PromptFailure> {
++    pub(crate) fn resolve(content: Vec<OwnerPromptPart>, staged: &StagedFiles) -> Result<Self, PromptFailure> {
+         let mut admission = Self {
+             slots: Vec::with_capacity(content.len()),
+             encoded: Vec::new(),
+@@ -207,7 +237,12 @@
+         Ok(admission)
+     }
+ 
+-    async fn store_images(
++    /// Whether the prompt carries an image (inline or a staged image upload).
++    pub(crate) fn has_image(&self) -> bool {
++        !self.encoded.is_empty() || !self.stored_image_bytes.is_empty()
++    }
++
++    pub(crate) async fn store_images(
+         &mut self,
+         attachments: Option<&LocalAttachments>,
+         accepts_images: bool,
+@@ -269,12 +304,30 @@
+     }
+ }
+ 
+-#[derive(Deserialize)]
+-#[serde(tag = "kind", rename_all = "lowercase")]
+ pub enum QueueAction {
+     Edit { content: Vec<Box<RawValue>> },
+     Remove,
+     Steer,
++}
++
++/// `{kind: 'edit', content} | {kind: 'remove'} | {kind: 'steer'}`, read
++/// through a flat record (see [`OwnerPromptPart`]'s reader).
++impl<'de> Deserialize<'de> for QueueAction {
++    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
++        use serde::de::Error;
++        #[derive(Deserialize)]
++        struct Action {
++            kind: String,
++            content: Option<Vec<Box<RawValue>>>,
++        }
++        let action = Action::deserialize(deserializer)?;
++        Ok(match action.kind.as_str() {
++            "edit" => Self::Edit { content: action.content.ok_or_else(|| D::Error::missing_field("content"))? },
++            "remove" => Self::Remove,
++            "steer" => Self::Steer,
++            other => return Err(D::Error::unknown_variant(other, &["edit", "remove", "steer"])),
++        })
++    }
+ }
+ 
+ impl QueueAction {
+--- a/runtime/src/live_agents/session_create.rs
++++ b/runtime/src/live_agents/session_create.rs
+@@ -32,59 +32,7 @@
+             MaybeMissing::Present(value) => Some(value),
+             MaybeMissing::Missing => None,
+         };
+-        let workspace = match request.f_workspaceId {
+-            MaybeMissing::Missing => None,
+-            MaybeMissing::Present(value) => {
+-                if explicit.is_some() {
+-                    return Err(PromptFailure::new(
+-                        "gateway/bad-request",
+-                        "session.create accepts workspaceId or cwd, not both",
+-                        None,
+-                    ));
+-                }
+-                let id = String::from_utf16_lossy(&value.value().0);
+-                let file = workspace_file.ok_or_else(|| {
+-                    PromptFailure::new(
+-                        "workspace/not-found",
+-                        "Workspace registry is unavailable",
+-                        None,
+-                    )
+-                })?;
+-                let view = workspaces::list(file)
+-                    .map_err(failure)?
+-                    .into_iter()
+-                    .find(|workspace| workspace.workspace_id == id)
+-                    .ok_or_else(|| {
+-                        PromptFailure::new(
+-                            "workspace/not-found",
+-                            format!("workspace \"{id}\" not found"),
+-                            None,
+-                        )
+-                    })?;
+-                Some((file, view))
+-            }
+-        };
+-        let directory = workspace
+-            .as_ref()
+-            .map(|(_, view)| workspaces::input_path(&view.path))
+-            .or_else(|| {
+-                explicit
+-                    .as_ref()
+-                    .map(|path| workspaces::input_path(&path.0))
+-            })
+-            .unwrap_or_else(|| std::env::current_dir().map_err(|error| error.to_string()))
+-            .map_err(failure)?;
+-        let directory = if directory.is_absolute() {
+-            directory
+-        } else {
+-            std::env::current_dir()
+-                .map_err(|error| failure(error.to_string()))?
+-                .join(directory)
+-        };
+-        std::fs::create_dir_all(&directory).map_err(|error| failure(error.to_string()))?;
+-        let canonical =
+-            dunce::canonicalize(directory).map_err(|error| failure(error.to_string()))?;
+-        let cwd = WireText(workspaces::path_units(&canonical).map_err(failure)?);
++        let (workspace, canonical, cwd) = owner_location(workspace_file, request.f_workspaceId, explicit)?;
+         let _activation = self.activation.lock().await;
+         let existing = wanted
+             .as_ref()
+@@ -211,6 +159,71 @@
+     }
+ }
+ 
++/// Where `session.create` places a Session: the named Workspace's path,
++/// else the explicit `cwd`, else the Host's working directory, created and
++/// canonicalized (shared by `LiveAgents` and the spine's desktop Sessions).
++pub(crate) fn owner_location<'a>(
++    workspace_file: Option<&'a WorkspaceFile>,
++    workspace_id: MaybeMissing<crate::brands::port_types_381bc5a81bb4::T_WorkspaceId>,
++    explicit: Option<WireText>,
++) -> Result<(Option<(&'a WorkspaceFile, workspaces::View)>, std::path::PathBuf, WireText), PromptFailure> {
++    let failure = |message: String| PromptFailure::new("gateway/internal", message, None);
++        let workspace = match workspace_id {
++            MaybeMissing::Missing => None,
++            MaybeMissing::Present(value) => {
++                if explicit.is_some() {
++                    return Err(PromptFailure::new(
++                        "gateway/bad-request",
++                        "session.create accepts workspaceId or cwd, not both",
++                        None,
++                    ));
++                }
++                let id = String::from_utf16_lossy(&value.value().0);
++                let file = workspace_file.ok_or_else(|| {
++                    PromptFailure::new(
++                        "workspace/not-found",
++                        "Workspace registry is unavailable",
++                        None,
++                    )
++                })?;
++                let view = workspaces::list(file)
++                    .map_err(failure)?
++                    .into_iter()
++                    .find(|workspace| workspace.workspace_id == id)
++                    .ok_or_else(|| {
++                        PromptFailure::new(
++                            "workspace/not-found",
++                            format!("workspace \"{id}\" not found"),
++                            None,
++                        )
++                    })?;
++                Some((file, view))
++            }
++        };
++        let directory = workspace
++            .as_ref()
++            .map(|(_, view)| workspaces::input_path(&view.path))
++            .or_else(|| {
++                explicit
++                    .as_ref()
++                    .map(|path| workspaces::input_path(&path.0))
++            })
++            .unwrap_or_else(|| std::env::current_dir().map_err(|error| error.to_string()))
++            .map_err(failure)?;
++        let directory = if directory.is_absolute() {
++            directory
++        } else {
++            std::env::current_dir()
++                .map_err(|error| failure(error.to_string()))?
++                .join(directory)
++        };
++        std::fs::create_dir_all(&directory).map_err(|error| failure(error.to_string()))?;
++        let canonical =
++            dunce::canonicalize(directory).map_err(|error| failure(error.to_string()))?;
++        let cwd = WireText(workspaces::path_units(&canonical).map_err(failure)?);
++    Ok((workspace, canonical, cwd))
++}
++
+ impl LiveAgent {
+     pub async fn select_owner_model(
+         &self,
+--- a/runtime/src/live_agents/uploaded_files.rs
++++ b/runtime/src/live_agents/uploaded_files.rs
+@@ -26,7 +26,7 @@
+ 
+ #[derive(Clone, Serialize)]
+ #[serde(untagged)]
+-pub(super) enum StagedAttachment {
++pub enum StagedAttachment {
+     File {
+         #[serde(serialize_with = "serialize_shared")]
+         file: Arc<FileRef>,
+@@ -47,7 +47,7 @@
+ }
+ 
+ #[derive(Default)]
+-pub(super) struct StagedFiles(HashMap<WireText, StagedFile>);
++pub(crate) struct StagedFiles(HashMap<WireText, StagedFile>);
+ 
+ struct StagedFile {
+     attachment: StagedAttachment,
+@@ -55,7 +55,7 @@
+ }
+ 
+ impl StagedFiles {
+-    fn stage(&mut self, attachment: StagedAttachment) -> UploadValue {
++    pub(crate) fn stage(&mut self, attachment: StagedAttachment) -> UploadValue {
+         let receipt_id = WireText::from(uuid::Uuid::new_v4().to_string().as_str());
+         self.0.insert(
+             receipt_id.clone(),
+@@ -70,13 +70,13 @@
+         }
+     }
+ 
+-    pub(super) fn get(&self, id: &WireText) -> Option<(&StagedAttachment, Option<&WireText>)> {
++    pub(crate) fn get(&self, id: &WireText) -> Option<(&StagedAttachment, Option<&WireText>)> {
+         self.0
+             .get(id)
+             .map(|entry| (&entry.attachment, entry.owner.as_ref()))
+     }
+ 
+-    pub(super) fn bind(&mut self, ids: &[WireText], request_id: &WireText) {
++    pub(crate) fn bind(&mut self, ids: &[WireText], request_id: &WireText) {
+         for id in ids {
+             if let Some(entry) = self.0.get_mut(id) {
+                 entry.owner = Some(request_id.clone());
+@@ -84,39 +84,92 @@
+         }
+     }
+ 
++    /// Bind `ids` to `request_id`, returning their previous owners for
++    /// [`Self::restore`].
++    pub(crate) fn bind_returning(&mut self, ids: &[WireText], request_id: &WireText) -> Vec<(WireText, Option<WireText>)> {
++        let previous = ids
++            .iter()
++            .filter_map(|id| self.0.get(id).map(|entry| (id.clone(), entry.owner.clone())))
++            .collect();
++        self.bind(ids, request_id);
++        previous
++    }
++
++    /// Put back the owners [`Self::bind_returning`] replaced.
++    pub(crate) fn restore(&mut self, previous: Vec<(WireText, Option<WireText>)>) {
++        for (id, owner) in previous {
++            if let Some(entry) = self.0.get_mut(&id) {
++                entry.owner = owner;
++            }
++        }
++    }
++
+     pub(super) fn retire_request(&mut self, request: &WireText) {
+         self.0
+             .retain(|_, entry| entry.owner.as_ref() != Some(request));
+     }
+ 
+-    pub(super) fn retire_observed(&mut self, is_observed: &dyn Fn(&WireText) -> bool) {
++    pub(crate) fn retire_observed(&mut self, is_observed: &dyn Fn(&WireText) -> bool) {
+         self.0
+             .retain(|_, entry| !entry.owner.as_ref().is_some_and(is_observed));
+     }
+ }
+ 
++/// Save one encoded file upload (no Agent state).
++pub(crate) async fn admit_file(attachments: &LocalAttachments, upload: EncodedUpload) -> Result<StagedAttachment, PromptFailure> {
++    let request = EncodedFile {
++        f_data: upload.data,
++        f_name: upload
++            .name
++            .map_or(Default::default(), crate::wire::MaybeMissing::Present),
++    };
++    let file = admit_encoded_file(attachments, request)
++        .await
++        .map_err(PromptFailure::from_store)?;
++    Ok(StagedAttachment::File { file: Arc::new(file) })
++}
++
++/// Save one streamed upload: an image when `media_type` names one, else a
++/// file (no Agent state).
++pub(crate) async fn admit_stream<C: Chunks>(
++    attachments: &LocalAttachments,
++    chunks: &mut C,
++    name: Option<WireText>,
++    media_type: Option<MediaType>,
++    signal: &AbortSignal,
++) -> Result<StagedAttachment, PromptFailure> {
++    Ok(match media_type {
++        Some(media_type) => {
++            let name = name.map_or(Default::default(), crate::wire::MaybeMissing::Present);
++            let (image, encoded_bytes) = attachments
++                .save_prompt_image_stream(chunks, media_type, name, signal)
++                .await
++                .map_err(PromptFailure::from_store)?;
++            StagedAttachment::Image {
++                image: Arc::new(image),
++                encoded_bytes,
++            }
++        }
++        None => {
++            let file = attachments
++                .save_file_stream(chunks, name.as_ref(), Some(signal))
++                .await
++                .map_err(PromptFailure::from_store)?;
++            StagedAttachment::File {
++                file: Arc::new(file),
++            }
++        }
++    })
++}
++
+ impl LiveAgent {
+     pub async fn upload_owner_file(
+         &self,
+         attachments: &LocalAttachments,
+         upload: EncodedUpload,
+     ) -> Result<UploadValue, PromptFailure> {
+-        let request = EncodedFile {
+-            f_data: upload.data,
+-            f_name: upload
+-                .name
+-                .map_or(Default::default(), crate::wire::MaybeMissing::Present),
+-        };
+-        let file = admit_encoded_file(attachments, request)
+-            .await
+-            .map_err(PromptFailure::from_store)?;
+-        self.stage_uploaded(
+-            StagedAttachment::File {
+-                file: Arc::new(file),
+-            },
+-            None,
+-        )
+-        .await
++        let attachment = admit_file(attachments, upload).await?;
++        self.stage_uploaded(attachment, None).await
+     }
+ 
+     pub async fn upload_owner_stream<C: Chunks>(
+@@ -127,28 +180,7 @@
+         media_type: Option<MediaType>,
+         signal: &AbortSignal,
+     ) -> Result<UploadValue, PromptFailure> {
+-        let attachment = match media_type {
+-            Some(media_type) => {
+-                let name = name.map_or(Default::default(), crate::wire::MaybeMissing::Present);
+-                let (image, encoded_bytes) = attachments
+-                    .save_prompt_image_stream(chunks, media_type, name, signal)
+-                    .await
+-                    .map_err(PromptFailure::from_store)?;
+-                StagedAttachment::Image {
+-                    image: Arc::new(image),
+-                    encoded_bytes,
+-                }
+-            }
+-            None => {
+-                let file = attachments
+-                    .save_file_stream(chunks, name.as_ref(), Some(signal))
+-                    .await
+-                    .map_err(PromptFailure::from_store)?;
+-                StagedAttachment::File {
+-                    file: Arc::new(file),
+-                }
+-            }
+-        };
++        let attachment = admit_stream(attachments, chunks, name, media_type, signal).await?;
+         self.stage_uploaded(attachment, Some(signal)).await
+     }
+ 
+--- a/runtime/src/plugins/credentials/local.rs
++++ b/runtime/src/plugins/credentials/local.rs
+@@ -48,22 +48,30 @@
+     pub debounce_ms: f64,
+ }
+ 
+-fn absolute(path: &Path) -> PathBuf {
+-    crate::profile_preflight::absolute(&std::env::current_dir().unwrap_or_default(), &path.to_string_lossy())
++fn absolute(cwd: &Path, path: &Path) -> PathBuf {
++    crate::profile_preflight::absolute(cwd, &path.to_string_lossy())
+         .unwrap_or_else(|_| path.to_path_buf())
+ }
+ 
+-/// `resolveSpec(config)`: an explicit `path` wins, otherwise the document
+-/// lives at `<harness home>/.credentials.yaml`.
++/// `resolveSpec(config)` in this process: relative paths against the
++/// process's working directory, `DSH_HOME` from its environment.
+ pub fn resolve_spec(config: &Value) -> Result<Spec, String> {
++    let env_home = std::env::var_os("DSH_HOME").map(PathBuf::from);
++    resolve_spec_in(config, &std::env::current_dir().unwrap_or_default(), env_home.as_deref())
++}
++
++/// `resolveSpec(config)` for the Host whose working directory is `cwd` and
++/// whose `DSH_HOME` is `env_home` (the root's facts; the desktop's Host runs
++/// in its profile directory): an explicit `path` wins, otherwise the
++/// document lives at `<harness home>/.credentials.yaml`.
++pub fn resolve_spec_in(config: &Value, cwd: &Path, env_home: Option<&Path>) -> Result<Spec, String> {
+     let filename = match config.get("path").and_then(Value::as_str) {
+-        Some(path) => absolute(Path::new(path)),
++        Some(path) => absolute(cwd, Path::new(path)),
+         None => {
+             let os_home = std::env::home_dir().unwrap_or_default();
+-            let env_home = std::env::var_os("DSH_HOME").map(PathBuf::from);
+             let configured = config.get("dshHome").and_then(Value::as_str).map(PathBuf::from);
+-            let home = crate::home_paths::resolve_home(&os_home, configured.as_deref(), env_home.as_deref())?;
+-            absolute(&home.join(CREDENTIALS_FILENAME))
++            let home = crate::home_paths::resolve_home(&os_home, configured.as_deref(), env_home)?;
++            absolute(cwd, &home.join(CREDENTIALS_FILENAME))
+         }
+     };
+     Ok(Spec {
+@@ -1242,7 +1250,10 @@
+             Some(&config),
+         )?
+         .unwrap_or(Value::Object(Map::new()));
+-        let spec = resolve_spec(&config)?;
++        // The Host's process facts: the root's working directory and environment.
++        let facts = ctx.facts();
++        let env_home = facts.env.get("DSH_HOME").map(PathBuf::from);
++        let spec = resolve_spec_in(&config, Path::new(&facts.cwd), env_home.as_deref())?;
+         let provider = LocalCredentialProvider::new(ctx, spec);
+         {
+             let provider = provider.clone();
+--- a/runtime/src/plugins/mod.rs
++++ b/runtime/src/plugins/mod.rs
+@@ -80,6 +80,24 @@
+ pub struct NativeCatalog;
+ 
+ fn native(name: &str) -> Option<Arc<dyn Plugin>> {
++    served(name, true)
++}
++
++/// [`NativeCatalog`] without the captured contributions (recorded tool
++/// schemas without handlers and their guidance), so a root that talks to a
++/// real model (the desktop) never offers them. Interim ports stay: each
++/// serves its narrowed runtime through real handlers.
++pub fn ported(name: &str) -> Option<Arc<dyn Plugin>> {
++    served(name, false)
++}
++
++/// Whether [`NativeCatalog`] serves `name` only through a captured
++/// contribution (recorded shapes).
++pub fn recorded_only(name: &str) -> bool {
++    ported(name).is_none() && native(name).is_some()
++}
++
++fn served(name: &str, recorded: bool) -> Option<Arc<dyn Plugin>> {
+     if let Some(plugin) = core::plugin(name) {
+         return Some(plugin);
+     }
+@@ -178,7 +196,11 @@
+     if let Some(plugin) = mcp::plugin(name) {
+         return Some(plugin);
+     }
+-    captured::plugin(name)
++    if recorded {
++        captured::plugin(name)
++    } else {
++        None
++    }
+ }
+ 
+ impl Catalog for NativeCatalog {
+--- a/runtime/src/plugins/session_host/commands.rs
++++ b/runtime/src/plugins/session_host/commands.rs
+@@ -5,7 +5,6 @@
+     SessionHost,
+ };
+ use crate::{
+-    live_agents::LiveAgent,
+     wire::WireText,
+     wire_records::{
+         port_index_2e0651680c30::{event_SessionEvent_5bcd9e91c867, T_SessionTitleEventData},
+@@ -30,7 +29,7 @@
+ 
+ impl SessionHost {
+     /// Resolve or resume one ordinary Session's live Agent.
+-    pub async fn resolve_agent(&self, id: &WireText) -> Result<Arc<LiveAgent>, HostError> {
++    pub async fn resolve_agent(&self, id: &WireText) -> Result<(), HostError> {
+         let header = self
+             .header(id)
+             .map_err(HostError::internal)?
+@@ -46,7 +45,7 @@
+             .agents
+             .as_ref()
+             .ok_or_else(|| HostError::internal("Agent registry is unavailable"))?;
+-        agents.activate_owner_session(&header).await.map_err(|error| activation_failure(id, &error))
++        agents.resume(&header).await.map_err(|error| activation_failure(id, &error))
+     }
+ 
+     /// `session/rename`: append a user-sourced `session/title` after resuming the Session.
+--- a/runtime/src/plugins/session_host/list.rs
++++ b/runtime/src/plugins/session_host/list.rs
+@@ -54,13 +54,7 @@
+     fn agent_facts(&self) -> AgentFacts {
+         // Thread policy layer A: the live registry is host state.
+         crate::debug_assert_host_thread!();
+-        self.agents
+-            .as_ref()
+-            .and_then(|agents| agents.list().ok())
+-            .unwrap_or_default()
+-            .into_iter()
+-            .map(|view| (view.id, view.status == "running"))
+-            .collect()
++        self.agents.as_ref().map(|agents| agents.facts()).unwrap_or_default().into_iter().collect()
+     }
+ 
+     /// `summaryFor(session)`: one attached Session row.
+--- a/runtime/src/plugins/session_host/live_tests.rs
++++ b/runtime/src/plugins/session_host/live_tests.rs
+@@ -217,7 +217,8 @@
+     let _context = rt.enter();
+     let session = f.live.create(&header(&f, "session-rename", None), None).unwrap().unwrap();
+     session.append(vec![input(&json!({"type": "turn/start", "data": {"turn": 1}}))]).unwrap();
+-    f.host.agents = Some(Arc::new(crate::live_agents::LiveAgents::new(Some(f.live.clone()))));
++    let agents = Arc::new(crate::live_agents::LiveAgents::new(Some(f.live.clone())));
++    f.host.agents = Some(agents.clone());
+     let call = |host: &SessionHost, request: Value| {
+         rt.block_on(host.call("session/rename", &request.to_string()))
+             .map(|text| serde_json::from_str::<Value>(&text).unwrap())
+@@ -244,7 +245,7 @@
+     assert_eq!(failure, json!({"code": "session/not-found", "message": "session \"missing\" not found", "details": {"sessionId": "missing"}}));
+     let failure = call(&f.host, json!({"sessionId": "session-rename"})).unwrap_err();
+     assert_eq!(failure["code"], "gateway/input-invalid");
+-    rt.block_on(f.host.agents.as_ref().unwrap().close()).unwrap();
++    rt.block_on(agents.close()).unwrap();
+ }
+ 
+ /// `sessionQuery.observeSession`: live-preferred cut, cold read after disposal, typed absence.
+--- a/runtime/src/plugins/session_host/mod.rs
++++ b/runtime/src/plugins/session_host/mod.rs
+@@ -46,13 +46,37 @@
+ /// observed header (the original's `promote(observation)` resolves the Agent
+ /// from the observation it already holds, never by a second lookup).
+ pub type Activator = Arc<dyn Fn(&Header) + Send + Sync>;
++
++/// The live Agent registry the Session host lists and resumes through: the
++/// desktop's `LiveAgents`, or the plugin root's spine Agents
++/// (`desktop_sessions`). Host thread only.
++pub trait SessionAgents: Send + Sync {
++    /// Every live Agent: its Session id and whether a turn is running.
++    fn facts(&self) -> Vec<(WireText, bool)>;
++    /// Find or resume the live Agent of an ordinary Session (`resolveAgent`).
++    fn resume<'a>(&'a self, header: &'a Header) -> crate::plugin_host::BoxFuture<'a, Result<(), String>>;
++}
++
++impl SessionAgents for LiveAgents {
++    fn facts(&self) -> Vec<(WireText, bool)> {
++        use crate::desktop_tasks::AgentRoster;
++        self.list()
++            .unwrap_or_default()
++            .into_iter()
++            .map(|view| (view.id, view.status == "running"))
++            .collect()
++    }
++    fn resume<'a>(&'a self, header: &'a Header) -> crate::plugin_host::BoxFuture<'a, Result<(), String>> {
++        Box::pin(async move { self.activate_owner_session(header).await.map(drop) })
++    }
++}
+ 
+ /// The Session capability assembly the controller reads.
+ #[derive(Clone)]
+ pub struct SessionHost {
+     pub store: Arc<dyn SessionReader>,
+     pub live: Option<Arc<LiveSqliteSessions>>,
+-    pub agents: Option<Arc<LiveAgents>>,
++    pub agents: Option<Arc<dyn SessionAgents>>,
+     pub projections: Option<ProjectionRegistry>,
+     pub signals: Option<Arc<SessionSignals>>,
+     pub activator: Option<Activator>,
+--- a/runtime/src/sqlite_sessions/buffer.rs
++++ b/runtime/src/sqlite_sessions/buffer.rs
+@@ -429,6 +429,13 @@
+         Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.accepted_prompt(request_id))
+     }
+ 
++    /// Whether an empty prompt may continue a failed generation (the
++    /// continuation projection's `ending`).
++    pub(crate) fn can_continue_prompt(&self) -> Result<bool, String> {
++        let log = self.live_log.lock().unwrap();
++        Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.can_continue_prompt())
++    }
++
+     pub(crate) fn observed_prompts(&self, mut observe: impl FnMut(&dyn Fn(&WireText) -> bool)) {
+         let log = self.live_log.lock().unwrap();
+         observe(&|id| log.as_ref().is_none_or(|log| log.prompt_was_observed(id)));
+--- a/runtime/src/schedule_activity/management.rs
++++ b/runtime/src/schedule_activity/management.rs
+@@ -30,6 +30,9 @@
+     pub(super) can_create: bool,
+     pub(super) writers: Option<Arc<LiveSqliteSessions>>,
+     pub(super) title_max_bytes: Option<usize>,
++    /// Wakes the live Agent of a Session a reminder was written to through
++    /// its writer (the desktop's spine Agents, which are not `LiveAgents`).
++    pub(super) wake: Option<Arc<dyn Fn(&crate::wire::WireText) + Send + Sync>>,
+ }
+ 
+ impl ScheduleTargets {
+@@ -46,7 +49,14 @@
+             can_create,
+             writers: None,
+             title_max_bytes: None,
++            wake: None,
+         }
++    }
++
++    /// Wake the Agent of a Session whose reminder went through its writer.
++    pub fn with_wake(mut self, wake: Option<Arc<dyn Fn(&crate::wire::WireText) + Send + Sync>>) -> Self {
++        self.wake = wake;
++        self
+     }
+ 
+     pub fn with_session_writers(mut self, writers: Option<Arc<LiveSqliteSessions>>) -> Self {
+--- a/runtime/src/schedule_activity/destination.rs
++++ b/runtime/src/schedule_activity/destination.rs
+@@ -32,6 +32,7 @@
+     pub session: WireText,
+     sink: Sink,
+     workspace: Option<WorkspaceJoin>,
++    wake: Option<Arc<dyn Fn(&WireText) + Send + Sync>>,
+ }
+ 
+ struct WorkspaceJoin {
+@@ -56,6 +57,15 @@
+         .map_err(RunError::Storage)
+     }
+ 
++    /// After the reminder is durable: a Session written through its
++    /// writer wakes its live (spine) Agent, as `flushInbox` runs a
++    /// `LiveAgents` one.
++    pub fn delivered(&self) {
++        if let (Binding { .. }, Some(wake)) = (&self.sink, &self.wake) {
++            wake(&self.session);
++        }
++    }
++
+     fn name(&self, title: WireText) -> Result<(), String> {
+         match &self.sink {
+             Agent(agent) => agent.name_if_untitled(title),
+@@ -152,6 +162,7 @@
+             session: id,
+             sink: Agent(agent),
+             workspace: None,
++            wake: None,
+         });
+     }
+     let writers = targets.writers.as_ref().ok_or(RunError::TargetUnavailable(
+@@ -165,6 +176,7 @@
+                 owned: None,
+             },
+             workspace: None,
++            wake: targets.wake.clone(),
+         });
+     }
+     let header = targets
+@@ -217,6 +229,7 @@
+         session: id,
+         sink,
+         workspace: None,
++        wake: targets.wake.clone(),
+     })
+ }
+ 
+--- a/runtime/src/schedule_activity/delivery.rs
++++ b/runtime/src/schedule_activity/delivery.rs
+@@ -250,6 +250,7 @@
+         }
+         let acknowledged = queued.flush().await.map_err(RunError::Storage)?;
+         target.join_workspace().await;
++        target.delivered();
+         self.commit_delivery(candidate, &acknowledged, DeliveryKind::Manual(occurrence))
+             .await
+             .map_err(RunError::Storage)
+--- a/runtime/src/schedule_activity/driver.rs
++++ b/runtime/src/schedule_activity/driver.rs
+@@ -318,6 +318,7 @@
+         }
+         let ack = queued.flush().await.map_err(RunError::Storage)?;
+         target.join_workspace().await;
++        target.delivered();
+         for entry in deliveries {
+             let id = entry.candidate.timing().id.clone();
+             self.activity
+--- a/desktop/src/backend.rs
++++ b/desktop/src/backend.rs
+@@ -50,6 +50,13 @@
+     pub session_store: HostOnly<Result<std::sync::Arc<dyn SessionReader>, String>>,
+     pub live_sessions: HostOnly<Option<Arc<LiveSqliteSessions>>>,
+     pub live_agents: HostOnly<Result<Option<Arc<LiveAgents>>, String>>,
++    /// The plugin-host root (desktop profile on the spine); `Err` names why
++    /// it did not mount (owner Sessions then stay on `LiveAgents`).
++    pub plugin_root: HostOnly<Result<Arc<ported_runtime::desktop_root::DesktopRoot>, String>>,
++    /// Wakes the spine Agent of a Session a schedule reminder was written to.
++    pub schedule_wake: Option<Arc<dyn Fn(&ported_runtime::wire::WireText) + Send + Sync>>,
++    /// Owner Session commands over the root's Agents.
++    pub spine_sessions: HostOnly<Option<Arc<ported_runtime::desktop_sessions::DesktopSessions>>>,
+     pub deepseek_api_key: HostOnly<Result<Option<Arc<ported_runtime::deepseek_messages::DeepSeekApiKeyProvider>>, String>>,
+     pub local_jobs: HostOnly<Result<Option<Arc<LocalJobs>>, String>>,
+     pub schedule_activity: HostOnly<Result<Option<Arc<ScheduleActivity>>, String>>,
+@@ -84,6 +91,7 @@
+             self.session_store.is_ok(),
+         ).with_session_writers((*self.live_sessions).clone())
+             .with_title_max_bytes(self.session_title_max_bytes)
++            .with_wake(self.schedule_wake.clone())
+     }
+ }
+ 
+@@ -92,7 +100,7 @@
+ fn session_host(
+     store: Arc<dyn SessionReader>,
+     live: Option<Arc<LiveSqliteSessions>>,
+-    agents: Option<Arc<LiveAgents>>,
++    agents: Option<Arc<dyn ported_runtime::plugins::session_host::SessionAgents>>,
+     projections: Option<ported_runtime::projection_cache::ProjectionRegistry>,
+     signals: Arc<ported_runtime::session_events::SessionSignals>,
+     title_max_bytes: Option<usize>,
+@@ -120,7 +128,7 @@
+             let (agents, signals, header) = (agents.clone(), signals.clone(), header.clone());
+             let posted = thread.post(move || {
+                 tokio::task::spawn_local(async move {
+-                    if let Err(error) = agents.activate_owner_session(&header).await {
++                    if let Err(error) = agents.resume(&header).await {
+                         let failure = ported_runtime::plugins::session_host::commands::activation_failure(&header.id, &error);
+                         if let Some(signals) = &signals {
+                             signals.publish(ported_runtime::session_events::SessionSignal::Error {
+@@ -165,6 +173,53 @@
+     }
+ }
+ 
++/// Why owner Sessions do not run on the plugin root.
++enum RootFailure {
++    /// The root did not mount (e.g. a segmented SQLite Session store).
++    Refused(String),
++    /// It mounted, but a row failed: kept only for teardown to unload.
++    Partial(Arc<ported_runtime::desktop_root::DesktopRoot>, String),
++}
++
++/// Mount the desktop profile on the plugin-host root (host thread): the
++/// Host's JSONL store and its live writers are the root's
++/// `sessionPersistence`. A profile that stores Sessions in the segmented
++/// SQLite store is refused by the root (no plugin-host port).
++fn mount_root(
++    profile: &DesktopProfile,
++    home: &std::path::Path,
++    thread: &Arc<HostThread>,
++    jsonl_store: &Result<Option<Arc<ported_runtime::session_files::SessionStore>>, String>,
++    live: Option<&Arc<LiveSqliteSessions>>,
++) -> Result<Arc<ported_runtime::desktop_root::DesktopRoot>, RootFailure> {
++    use ported_runtime::desktop_root::{compose_rows, DesktopRoot, DesktopRootParts, RootProfile};
++    use ported_runtime::plugins::session_persistence_jsonl::SessionPersistence;
++    let persistence = match (jsonl_store.as_ref().map_err(|error| RootFailure::Refused(error.clone()))?, live) {
++        (Some(store), Some(live)) => Some(Arc::new(SessionPersistence::new(store.clone(), live.clone()))),
++        _ => None,
++    };
++    let snapshot = &profile.launch_environment.snapshot;
++    let parts = DesktopRootParts {
++        home: home.to_path_buf(),
++        profile: RootProfile::of(profile, home).map_err(RootFailure::Refused)?,
++        env: profile.launch_environment.process_env(),
++        launch_environment: snapshot.clone(),
++        telemetry_disabled_env: snapshot.get("DSH_TELEMETRY_DISABLED").map(|entry| entry.value.to_owned()),
++        mailbox: thread.mailbox(),
++        persistence,
++        compose: Some(compose_rows()),
++    };
++    let root = Arc::new(DesktopRoot::mount(parts).map_err(RootFailure::Refused)?);
++    let errors = &root.report().errors;
++    if !errors.is_empty() {
++        // A row failed to start: owner Sessions must not run on a partial
++        // composition. The root stays for teardown to unload.
++        let message = format!("{} row(s) failed to start: {}", errors.len(), errors.join("; "));
++        return Err(RootFailure::Partial(root.clone(), message));
++    }
++    Ok(root)
++}
++
+ fn mount(profile: DesktopProfile, paths: &Paths, thread: Arc<HostThread>) -> Result<Host, BackendFailure> {
+     let home = &paths.home;
+     let module_bootstrap = profile.module_bootstrap().map_err(BackendFailure::error)?;
+@@ -179,7 +234,13 @@
+     );
+     let tool_result_limit = profile.tool_result_limit().map_err(BackendFailure::error)?;
+     let workspace_file = profile.workspace_file(home);
+-    let session_store = profile.session_store(home);
++    // One concrete JSONL store when the profile stores JSONL: the plugin
++    // root's `sessionPersistence` shares it (and its live writers).
++    let jsonl_store = profile.jsonl_session_store(home);
++    let session_store = match &jsonl_store {
++        Ok(Some(store)) => Ok(store.clone() as Arc<dyn SessionReader>),
++        _ => profile.session_store(home),
++    };
+     let session_signals = Arc::new(ported_runtime::session_events::SessionSignals::default());
+     let live_sessions = session_store
+         .as_ref()
+@@ -190,6 +251,38 @@
+     let live_agents = profile.has_agent_service()
+         .map(|enabled| enabled.then(|| Arc::new(LiveAgents::new(live_sessions.clone()))));
+     let active_agents = live_agents.as_ref().ok().and_then(Option::as_ref);
++    let welcome = profile.mount_welcome(home).map(Arc::new);
++    let deepseek_api_key = profile.deepseek_api_key_provider(home, &paths.user_home, welcome.as_ref().ok().map(Arc::as_ref))
++        .map(|provider| provider.map(Arc::new));
++    // The root mounts in full or owner Sessions stay on the desktop's own
++    // agents (loudly); a partial root is kept only so teardown unloads it.
++    let (plugin_root, usable_root) = match mount_root(&profile, home, &thread, &jsonl_store, live_sessions.as_ref()) {
++        Ok(root) => (Ok(root.clone()), Some(root)),
++        Err(RootFailure::Refused(error)) => {
++            eprintln!("Desktop plugin root is not mounted; owner Sessions run on the desktop's own agents: {error}");
++            (Err(error), None)
++        }
++        Err(RootFailure::Partial(root, error)) => {
++            eprintln!("Desktop plugin root is incomplete; owner Sessions run on the desktop's own agents: {error}");
++            (Ok(root), None)
++        }
++    };
++    let mut spine_sessions = usable_root.as_ref().and_then(|root| {
++        ported_runtime::desktop_sessions::DesktopSessions::new(root.context())
++            .inspect_err(|error| eprintln!("Desktop plugin root serves no Agents; owner Sessions run on the desktop's own agents: {error}"))
++            .ok()
++    });
++    let live_session_agents = active_agents.cloned().map(|agents| agents as Arc<dyn ported_runtime::plugins::session_host::SessionAgents>);
++    let session_agents: Option<Arc<dyn ported_runtime::plugins::session_host::SessionAgents>> = match &spine_sessions {
++        Some(sessions) => Some(Arc::new(ported_runtime::desktop_sessions::SpineSessionAgents {
++            sessions: sessions.clone(),
++            default: {
++                let provider = deepseek_api_key.as_ref().ok().cloned().flatten();
++                Arc::new(move || provider.as_deref().and_then(ported_runtime::desktop_sessions::default_selection))
++            },
++        })),
++        None => live_session_agents.clone(),
++    };
+     let projection_registry = profile.projection_registry();
+     let session_title_max_bytes = profile.session_title_max_bytes().unwrap_or_else(|error| {
+         eprintln!("Session title configuration unavailable: {error}");
+@@ -198,23 +291,37 @@
+     let attachments = profile.attachment_store(home, &paths.user_home);
+     // The whole Session controller capability is exported only when the
+     // profile mounts it: no routes, unary methods or remote events otherwise.
+-    let session_host = match profile.session_controller().and(session_store.clone()) {
++    let build_session_host = |agents: Option<Arc<dyn ported_runtime::plugins::session_host::SessionAgents>>| match profile.session_controller().and(session_store.clone()) {
+         Ok(store) => Some(session_host(
+             store.clone(),
+             live_sessions.clone(),
+-            active_agents.cloned(),
++            agents,
+             projection_registry.as_ref().ok().cloned().flatten(),
+             session_signals.clone(),
+             session_title_max_bytes,
+             attachments.as_ref().ok().cloned(),
+             session_search(&profile, home, store, live_sessions.clone()),
+-            thread,
++            thread.clone(),
+         )),
+         Err(error) => {
+             eprintln!("Session controller is unavailable: {error}");
+             None
+         }
+     };
++    // The Session host listens to the root's Agents (`attach_spine`): it
++    // reads the same store and writers, and its signals see spine turns.
++    // Without that, owner Sessions do not move to the root.
++    let session_host = match (build_session_host(session_agents), spine_sessions.is_some(), &usable_root) {
++        (Some(mut host), true, Some(root)) => match root.attach_session_host(&mut host) {
++            Ok(()) => Some(host),
++            Err(error) => {
++                eprintln!("Session controller cannot observe the plugin root's Agents; owner Sessions run on the desktop's own agents: {error}");
++                spine_sessions = None;
++                build_session_host(live_session_agents.clone())
++            }
++        },
++        (host, _, _) => host,
++    };
+     let streams = {
+         use ported_runtime::plugins::session_host::routes;
+         let mut streams = ported_runtime::host_stream::HostStreams::new(user_home, gateway, events)
+@@ -235,8 +342,16 @@
+         })
+     });
+     let schedule_activity = profile.schedule_activity(home).map(|activity| activity.map(Arc::new));
++    let roster: Option<Arc<dyn AgentRoster>> = match (&spine_sessions, active_agents) {
++        (Some(spine), Some(live)) => Some(Arc::new(ported_runtime::desktop_sessions::Rosters(vec![
++            spine.clone() as Arc<dyn AgentRoster>,
++            live.clone() as Arc<dyn AgentRoster>,
++        ]))),
++        (Some(spine), None) => Some(spine.clone() as Arc<dyn AgentRoster>),
++        (None, live) => live.cloned().map(|agents| agents as Arc<dyn AgentRoster>),
++    };
+     let mut quit_inspection = DesktopTasks::new(
+-        active_agents.cloned().map(|agents| agents as Arc<dyn AgentRoster>),
++        roster,
+         local_jobs.as_ref().ok().and_then(Option::as_ref).cloned().map(|jobs| jobs as Arc<dyn JobRoster>),
+         !matches!(&schedule_activity, Ok(None)),
+     );
+@@ -264,9 +379,6 @@
+         eprintln!("desktop appearance: {error}");
+         None
+     });
+-    let welcome = profile.mount_welcome(home).map(Arc::new);
+-    let deepseek_api_key = profile.deepseek_api_key_provider(home, &paths.user_home, welcome.as_ref().ok().map(Arc::as_ref))
+-        .map(|provider| provider.map(Arc::new));
+     Ok(Host {
+         // The packaged desktop transport serves only its local Tauri WebView.
+         directory_picker: directory_picker::sample(
+@@ -296,6 +408,20 @@
+         session_store: HostOnly::new("Host.session_store", profile.session_controller().and(session_store)),
+         live_sessions: HostOnly::new("Host.live_sessions", live_sessions),
+         live_agents: HostOnly::new("Host.live_agents", live_agents),
++        plugin_root: HostOnly::new("Host.plugin_root", plugin_root),
++        schedule_wake: spine_sessions.clone().map(|spine| {
++            // Reminders are delivered from the schedule driver: wake on the host thread.
++            let thread = thread.clone();
++            Arc::new(move |id: &ported_runtime::wire::WireText| {
++                let (spine, id) = (spine.clone(), id.clone());
++                if let Err(error) = thread.post(move || {
++                    spine.wake(&id);
++                }) {
++                    eprintln!("Schedule reminder could not wake its Session: {error}");
++                }
++            }) as Arc<dyn Fn(&ported_runtime::wire::WireText) + Send + Sync>
++        }),
++        spine_sessions: HostOnly::new("Host.spine_sessions", spine_sessions),
+         deepseek_api_key: HostOnly::new("Host.deepseek_api_key", deepseek_api_key),
+         local_jobs: HostOnly::new("Host.local_jobs", local_jobs),
+         schedule_activity: HostOnly::new("Host.schedule_activity", schedule_activity),
+@@ -613,6 +739,15 @@
+         if let Some(driver) = &*host.schedule_driver {
+             driver.dispose().await;
+         }
++        // The plugin root unloads while the streams still serve: its Agents
++        // close their turns and writers, and the Session host forwards the
++        // resulting signals before the hub closes. `appReady` fires first on
++        // an early quit (hmr's unload waits for readiness).
++        self.step("plugin_root.dispose");
++        if let Ok(root) = &*host.plugin_root {
++            root.ready();
++            root.dispose().await;
++        }
+         // Ends follow, control and remote-access streams and the event forwarder.
+         self.step("session_signals.close");
+         host.session_signals.close();
+--- a/desktop/src/backend_lifecycle_tests.rs
++++ b/desktop/src/backend_lifecycle_tests.rs
+@@ -284,6 +284,7 @@
+         [
+             "quit_inspection.dispose",
+             "schedule_driver.dispose",
++            "plugin_root.dispose",
+             "session_signals.close",
+             "streams.retire",
+             "uploads.close",
+@@ -334,3 +335,103 @@
+     parked.recv().unwrap()();
+     assert_eq!(round_trip.await.unwrap(), Ok(7));
+ }
++
++/// A headless desktop owner turn: the real backend mounts the desktop
++/// profile on the plugin root, owner Session commands run on its agent
++/// loop with a loopback model under the desktop route's id (no network,
++/// no key), the Session host observes the root, and teardown unloads the
++/// root before the streams retire.
++#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
++async fn owner_sessions_run_on_the_plugin_root_agent_loop() {
++    use ported_runtime::{
++        live_agents::{OwnerPrompt, OwnerPromptPart},
++        plugin_host::registries::llm::{Adapter, BoxStream, Chunks, GenerateOptions, Llm, ModelInfo},
++        session_inbox::InboxTarget,
++        wire::WireText,
++    };
++    use serde_json::{json, Value};
++    struct Loopback(Arc<Mutex<Vec<String>>>);
++    impl Adapter for Loopback {
++        fn model_info(&self, _: &str, _: &str) -> Result<ModelInfo, String> {
++            Ok(ModelInfo::default())
++        }
++        fn stream(&self, options: GenerateOptions) -> BoxStream {
++            self.0.lock().unwrap().push(format!("{}/{}", options.provider, options.model));
++            Box::new(Chunks(vec![
++                json!({"type": "block-start", "index": 0, "blockType": "text"}),
++                json!({"type": "text-delta", "index": 0, "text": "hi"}),
++                json!({"type": "block-end", "index": 0, "block": {"type": "text", "text": "hi"}}),
++                json!({"type": "finish", "reason": {"kind": "stop"}}),
++            ].into()))
++        }
++    }
++    let f = Fixture::new();
++    f.owner.start().await.unwrap();
++    let host = f.access().unwrap();
++    let cwd = f.owner.paths.user_home.join("project");
++    let outcome = host
++        .spawn(move |host| async move {
++            let root = host.plugin_root.as_ref().map_err(Clone::clone)?.clone();
++            let sessions = host.spine_sessions.as_ref().cloned().ok_or("the root serves no Agents")?;
++            let provider = host.deepseek_api_key.as_ref().map_err(Clone::clone)?.clone().ok_or("no desktop route")?;
++            let default = ported_runtime::desktop_sessions::default_selection(&provider);
++            let requests = Arc::new(Mutex::new(Vec::new()));
++            let llm = root.context().get::<Llm>("llm").ok_or("no llm")?;
++            let _model = llm.register_adapter(root.context(), vec!["deepseek-official".into()], Arc::new(Loopback(requests.clone())))?;
++            let request = serde_json::from_str(&json!({"cwd": cwd}).to_string()).map_err(|e| e.to_string())?;
++            let created = sessions
++                .create(host.workspace_file.as_ref().ok(), request, default.clone())
++                .await
++                .map_err(|e| e.message)?;
++            let id = created.f_sessionId.value().clone();
++            let store = host.session_store.as_ref().map_err(Clone::clone)?.clone();
++            let (header, _) = store.workspace_file_session(&id, false)?.ok_or("not stored")?;
++            let agent = sessions.resolve(&header, default).await?;
++            let content: Vec<OwnerPromptPart> = serde_json::from_str(r#"[{"type":"text","text":"hello"}]"#).map_err(|e| e.to_string())?;
++            let request_id = WireText::from("request-1");
++            let workspace = host.workspace_file.as_ref().map_err(Clone::clone)?;
++            sessions
++                .prompt(&agent, Some(&provider), workspace, host.attachments.as_ref().ok(), OwnerPrompt {
++                    request_id: &request_id,
++                    target: InboxTarget::NextTurn,
++                    content,
++                    client_time_zone: None,
++                })
++                .await
++                .map_err(|e| e.message)?;
++            agent.when_idle().await;
++            agent.session().flush(None).await?;
++            // The Host's own Session host lists the Session with its live Agent.
++            let session_host = host.session_host.as_ref().ok_or("no Session host")?;
++            let listed = session_host.summary_for(&id).ok_or("not attached")?;
++            use ported_runtime::plugin_host::registries::AgentHandle;
++            let kinds: Vec<String> = agent
++                .snapshot_events(0, None)
++                .iter()
++                .map(|event: &Arc<Value>| event["type"].as_str().unwrap_or("").to_owned())
++                .collect();
++            let requests = requests.lock().unwrap().clone();
++            Ok::<_, String>((listed.agent_available, kinds, requests))
++        })
++        .await
++        .unwrap();
++    let (available, kinds, requests) = outcome.unwrap_or_else(|error| panic!("{error}"));
++    assert!(available, "the Session host sees the spine Agent");
++    assert!(kinds.iter().any(|kind| kind == "assistant/message") && kinds.iter().any(|kind| kind == "turn/end"), "{kinds:?}");
++    assert_eq!(requests.len(), 1);
++    assert!(requests[0].starts_with("deepseek-official/"), "{requests:?}");
++    let signals = host.session_signals.subscribe();
++    let native = f.owner.controller.host().unwrap();
++    drop(host);
++    f.owner.close().await.unwrap();
++    // The root unloaded while the signal hub still delivered: the Session's
++    // writer release reached the Session host's subscribers.
++    let seen: Vec<_> = std::iter::from_fn(|| signals.try_next()).collect();
++    assert!(
++        seen.iter().any(|signal| matches!(signal, ported_runtime::session_events::SessionSignal::Disposed { .. })),
++        "the root's Sessions are released before the hub closes"
++    );
++    let steps: Vec<_> = native.trace.lock().unwrap().iter().map(|(step, _)| *step).collect();
++    let at = |name| steps.iter().position(|step| *step == name).unwrap();
++    assert!(at("plugin_root.dispose") < at("session_signals.close") && at("session_signals.close") < at("streams.retire"), "{steps:?}");
++}
+--- a/desktop/src/native_session.rs
++++ b/desktop/src/native_session.rs
+@@ -121,28 +121,13 @@
+             .workspace_file
+             .as_ref()
+             .map_err(|value| error("gateway/service-unavailable", value))?;
+-        let agents = host
+-            .live_agents
+-            .as_ref()
+-            .map_err(|value| error("gateway/service-unavailable", value))?
+-            .as_ref()
+-            .ok_or_else(|| {
+-                error(
+-                    "gateway/service-unavailable",
+-                    "Agent registry is unavailable",
+-                )
+-            })?;
+-        let provider = host
++        // The desktop's API-key route; on the plugin root other routes
++        // (the account route) answer without it.
++        let provider_lookup = host
+             .deepseek_api_key
+             .as_ref()
+-            .map_err(|value| error("gateway/service-unavailable", value))?
+-            .as_ref()
+-            .ok_or_else(|| {
+-                error(
+-                    "session/model-unavailable",
+-                    "DeepSeek API-key provider is unavailable",
+-                )
+-            })?;
++            .map(|provider| provider.as_ref())
++            .map_err(|value| error("gateway/service-unavailable", value));
+         let (header, _) = store
+             .workspace_file_session(&request.session_id, false)
+             .map_err(|value| error("gateway/internal", &value))?
+@@ -160,27 +145,56 @@
+                 json!({"reason":"use subagent delivery for this child session"}),
+             ));
+         }
+-        let agent = agents
+-            .activate_owner_session(&header)
+-            .await
+-            .map_err(|value| error("session/agent-busy", &value))?;
+         let target = match request.mode {
+             Mode::Queue => InboxTarget::NextTurn,
+             Mode::Steer => InboxTarget::NextStep,
+         };
+-        agent
+-            .accept_owner_prompt(
+-                provider.clone(),
+-                workspace.clone(),
+-                host.attachments.as_ref().ok().cloned(),
+-                OwnerPrompt {
+-                    request_id: &request.request_id,
+-                    target,
+-                    content: request.content,
+-                    client_time_zone: time_zone.as_ref(),
+-                },
+-            )
+-            .await
++        let prompt = OwnerPrompt {
++            request_id: &request.request_id,
++            target,
++            content: request.content,
++            client_time_zone: time_zone.as_ref(),
++        };
++        let accepted = if let Some(spine) = host.spine_sessions.as_ref() {
++            // The plugin root's agent loop runs the turn.
++            let provider = provider_lookup.ok().flatten().map(|provider| provider.as_ref());
++            let agent = spine
++                .resolve(&header, provider.and_then(ported_runtime::desktop_sessions::default_selection))
++                .await
++                .map_err(|value| error("session/agent-busy", &value))?;
++            spine.prompt(&agent, provider, workspace, host.attachments.as_ref().ok(), prompt).await
++        } else {
++            let provider = provider_lookup?.ok_or_else(|| {
++                error(
++                    "session/model-unavailable",
++                    "DeepSeek API-key provider is unavailable",
++                )
++            })?;
++            let agents = host
++                .live_agents
++                .as_ref()
++                .map_err(|value| error("gateway/service-unavailable", value))?
++                .as_ref()
++                .ok_or_else(|| {
++                    error(
++                        "gateway/service-unavailable",
++                        "Agent registry is unavailable",
++                    )
++                })?;
++            let agent = agents
++                .activate_owner_session(&header)
++                .await
++                .map_err(|value| error("session/agent-busy", &value))?;
++            agent
++                .accept_owner_prompt(
++                    provider.clone(),
++                    workspace.clone(),
++                    host.attachments.as_ref().ok().cloned(),
++                    prompt,
++                )
++                .await
++        };
++        accepted
+             .map_err(|error| {
+                 let details = error
+                     .reason
+@@ -220,41 +234,51 @@
+                 json!({"field":"request"}),
+             )
+         })?;
+-        let agent = upload_agent(&host, &session_id).await?;
++        let owner = upload_agent(&host, &session_id).await?;
+         let attachments = host
+             .attachments
+             .as_ref()
+             .map_err(|error| unavailable(error))?;
+-        let value = agent
+-            .upload_owner_file(attachments, upload)
+-            .await
+-            .map_err(|error| {
+-                let details = error
+-                    .reason
+-                    .map_or_else(|| json!({}), |reason| json!({"reason":reason}));
+-                failure(error.code, &error.message, details)
+-            })?;
++        let value = match owner {
++            UploadOwner::Live(agent) => agent.upload_owner_file(attachments, upload).await,
++            UploadOwner::Spine(sessions, agent) => {
++                match ported_runtime::desktop_sessions::DesktopSessions::admit_file(attachments, upload).await {
++                    Ok(staged) => sessions.stage_upload(&agent, staged).await,
++                    Err(error) => Err(error),
++                }
++            }
++        }
++        .map_err(|error| {
++            let details = error
++                .reason
++                .map_or_else(|| json!({}), |reason| json!({"reason":reason}));
++            failure(error.code, &error.message, details)
++        })?;
+         Ok(json!({"ok":true,"value":value}).to_string())
+     })
+     .await
+     .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
+ }
+ 
++/// The Agent an upload is staged for: the plugin root's (spine) or a
++/// `LiveAgents` one when the root is not mounted.
++pub(crate) enum UploadOwner {
++    Live(std::sync::Arc<ported_runtime::live_agents::LiveAgent>),
++    Spine(
++        std::sync::Arc<ported_runtime::desktop_sessions::DesktopSessions>,
++        std::sync::Arc<ported_runtime::plugins::agent_loop::Agent>,
++    ),
++}
++
+ pub(crate) async fn upload_agent(
+     host: &backend::Host,
+     session_id: &ported_runtime::wire::WireText,
+-) -> Result<std::sync::Arc<ported_runtime::live_agents::LiveAgent>, String> {
++) -> Result<UploadOwner, String> {
+     let unavailable = |message: &str| failure("gateway/service-unavailable", message, json!({}));
+     let store = host
+         .session_store
+         .as_ref()
+         .map_err(|error| unavailable(error))?;
+-    let agents = host
+-        .live_agents
+-        .as_ref()
+-        .map_err(|error| unavailable(error))?
+-        .as_ref()
+-        .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
+     let (header, _) = store
+         .workspace_file_session(session_id, false)
+         .map_err(|error| failure("gateway/internal", &error, json!({})))?
+@@ -272,9 +296,29 @@
+             json!({"reason":"SUBAGENT_FILE_UNSUPPORTED"}),
+         ));
+     }
++    if let Some(spine) = host.spine_sessions.as_ref() {
++        let default = host
++            .deepseek_api_key
++            .as_ref()
++            .ok()
++            .and_then(Option::as_deref)
++            .and_then(ported_runtime::desktop_sessions::default_selection);
++        let agent = spine
++            .resolve(&header, default)
++            .await
++            .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
++        return Ok(UploadOwner::Spine(spine.clone(), agent));
++    }
++    let agents = host
++        .live_agents
++        .as_ref()
++        .map_err(|error| unavailable(error))?
++        .as_ref()
++        .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
+     agents
+         .activate_owner_session(&header)
+         .await
++        .map(UploadOwner::Live)
+         .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))
+ }
+ 
+@@ -320,6 +364,15 @@
+                 json!({"reason":"use subagent delivery for this child session"}),
+             ));
+         }
++        if let Some(spine) = host.spine_sessions.as_ref() {
++            let cancelled = spine
++                .cancel(&request.session_id)
++                .map_err(|error| failure("gateway/internal", &error, json!({})))?;
++            if !cancelled {
++                return Err(not_found());
++            }
++            return Ok(json!({"ok":true,"value":{"accepted":true}}).to_string());
++        }
+         let agents = host
+             .live_agents
+             .as_ref()
+@@ -393,6 +446,16 @@
+                 json!({"reason":"use subagent delivery for this child session"}),
+             ));
+         }
++        if host.spine_sessions.is_some() {
++            // The spine Agent has no inbox edit API yet (spine ask): queue
++            // edit/remove/steer are refused while the plugin root runs owner
++            // Sessions, never applied by a second runner.
++            return Err(failure(
++                "session/agent-busy",
++                "Queued messages cannot be changed while the agent loop owns this Session",
++                json!({"reason":"QUEUE_UPDATE_UNSUPPORTED"}),
++            ));
++        }
+         let agents = host
+             .live_agents
+             .as_ref()
+@@ -460,15 +523,27 @@
+             .session_store
+             .as_ref()
+             .map_err(|error| unavailable(error))?;
+-        let agents = host
+-            .live_agents
+-            .as_ref()
+-            .map_err(|error| unavailable(error))?
+-            .as_ref()
+-            .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
+-        let value = agents
+-            .create_owner_session(store.as_ref(), host.workspace_file.as_ref().ok(), request)
+-            .await
++        let created = if let Some(spine) = host.spine_sessions.as_ref() {
++            let default = host
++                .deepseek_api_key
++                .as_ref()
++                .ok()
++                .and_then(Option::as_deref)
++                .and_then(ported_runtime::desktop_sessions::default_selection);
++            let _ = &store;
++            spine.create(host.workspace_file.as_ref().ok(), request, default).await
++        } else {
++            let agents = host
++                .live_agents
++                .as_ref()
++                .map_err(|error| unavailable(error))?
++                .as_ref()
++                .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
++            agents
++                .create_owner_session(store.as_ref(), host.workspace_file.as_ref().ok(), request)
++                .await
++        };
++        let value = created
+             .map_err(|error| {
+                 let details = match error.code {
+                     "workspace/not-found" => json!({"workspaceId":workspace_id}),
+@@ -536,7 +611,6 @@
+     host.spawn(move |host| async move {
+         let unavailable =
+             |message: &str| failure("gateway/service-unavailable", message, json!({}));
+-        let provider = owner_provider(&host)?;
+         let store = host
+             .session_store
+             .as_ref()
+@@ -559,24 +633,33 @@
+                 json!({"reason":"use subagent delivery for this child session"}),
+             ));
+         }
+-        let agents = host
+-            .live_agents
+-            .as_ref()
+-            .map_err(|error| unavailable(error))?
+-            .as_ref()
+-            .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
+-        let agent = agents
+-            .activate_owner_session(&header)
+-            .await
+-            .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
+         let selected = T_ModelSelection {
+             f_provider: request.f_provider,
+             f_model: request.f_model,
+             f_reasoningEffort: request.f_reasoningEffort,
+         };
+-        agent
+-            .select_owner_model(provider, &selected)
+-            .await
++        let recorded = if let Some(spine) = host.spine_sessions.as_ref() {
++            let provider = host.deepseek_api_key.as_ref().ok().and_then(Option::as_deref);
++            let agent = spine
++                .resolve(&header, provider.and_then(ported_runtime::desktop_sessions::default_selection))
++                .await
++                .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
++            spine.select_model(&agent, provider, &selected).await
++        } else {
++            let provider = owner_provider(&host)?;
++            let agents = host
++                .live_agents
++                .as_ref()
++                .map_err(|error| unavailable(error))?
++                .as_ref()
++                .ok_or_else(|| unavailable("Agent registry is unavailable"))?;
++            let agent = agents
++                .activate_owner_session(&header)
++                .await
++                .map_err(|error| failure("session/agent-busy", &error, json!({"reason":error})))?;
++            agent.select_owner_model(provider, &selected).await
++        };
++        recorded
+             .map_err(|error| {
+                 let details = if error.code == "session/model-unavailable" {
+                     json!({"provider":selected.f_provider,"model":selected.f_model})
+--- a/desktop/src/native_upload.rs
++++ b/desktop/src/native_upload.rs
+@@ -132,7 +132,13 @@
+         .as_ref()
+         .map_err(|error| failure("gateway/service-unavailable", error, json!({})))?
+         .clone();
+-    let agent = upload_agent(&host, &request.session_id).await?;
++    // Resolving the Agent touches the Agent registries and Session store:
++    // on the host thread.
++    let session_id = request.session_id.clone();
++    let agent = host
++        .spawn(move |host| async move { upload_agent(&host, &session_id).await })
++        .await
++        .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))??;
+     let (sender, receiver) = mpsc::channel(1);
+     let (finished, result) = oneshot::channel();
+     let signal = AbortSignal::default();
+@@ -145,15 +151,33 @@
+     host.uploads.insert(id, transfer)?;
+     tauri::async_runtime::spawn(async move {
+         let _admission = host;
+-        let result = agent
+-            .upload_owner_stream(
+-                &attachments,
+-                &mut Receiver(receiver),
+-                request.name,
+-                media_type,
+-                &signal,
+-            )
+-            .await
++        let result = match agent {
++            crate::native_session::UploadOwner::Live(agent) => {
++                agent
++                    .upload_owner_stream(&attachments, &mut Receiver(receiver), request.name, media_type, &signal)
++                    .await
++            }
++            crate::native_session::UploadOwner::Spine(sessions, agent) => {
++                use ported_runtime::desktop_sessions::DesktopSessions;
++                match DesktopSessions::admit_stream(&attachments, &mut Receiver(receiver), request.name, media_type, &signal).await {
++                    Ok(_) if signal.reason().is_some() => Err(ported_runtime::live_agents::PromptFailure::new(
++                        "session/agent-busy",
++                        "File upload cancelled",
++                        Some("File upload cancelled".into()),
++                    )),
++                    // Staging touches the Agent registry: on the host thread.
++                    Ok(staged) => match _admission.spawn(move |_| async move { sessions.stage_upload(&agent, staged).await }).await {
++                        Ok(staged) => staged,
++                        Err(error) => Err(ported_runtime::live_agents::PromptFailure::new(
++                            "gateway/internal",
++                            error.to_string(),
++                            None,
++                        )),
++                    },
++                    Err(error) => Err(error),
++                }
++            }
++        }
+             .map(|value| json!({"ok":true,"value":value}).to_string())
+             .map_err(|error| {
+                 failure(
+--- a/desktop/src/renderer_startup.rs
++++ b/desktop/src/renderer_startup.rs
+@@ -155,6 +155,14 @@
+     app.state::<Startup>()
+         .readiness
+         .publish(Delivery::Ready(instance));
++    // The window is published: the plugin root's `appReady`.
++    if let Ok(host) = crate::backend::access(app) {
++        host.post(|host| {
++            if let Ok(root) = &*host.plugin_root {
++                root.ready();
++            }
++        });
++    }
+ }
+ 
+ pub(crate) fn selection_failed(app: &AppHandle, error: String) {

@@ -1,0 +1,10 @@
+import type { InspectorId } from "../identity.js";
+export { inspectorId } from "../identity.js";
+export type { InspectorId } from "../identity.js";
+export type InspectorSourceId = InspectorId<'InspectorSourceId'>;
+export type InspectorSourceGeneration = InspectorId<'InspectorSourceGeneration'>;
+export type ClientRuntimeSessionId = InspectorId<'ClientRuntimeSessionId'>;
+export type ClientRuntimeRequestId = InspectorId<'ClientRuntimeRequestId'>;
+export type ClientSourceSessionId = InspectorId<'ClientSourceSessionId'>;
+export type ClientSourceRequestId = InspectorId<'ClientSourceRequestId'>;
+export type ClientRemoteObjectHandle = InspectorId<'ClientRemoteObjectHandle'>;

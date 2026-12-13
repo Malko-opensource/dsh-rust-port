@@ -1,0 +1,6 @@
+**BLOCKER — [carrier.rs:142](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/carrier.rs:142):** The 30-second timeout kills the helper, but `ask_blocking` retries a failed exchange. After the kill breaks its read, that detached blocking job can start a *new* helper and block on it while still holding the helper mutex. The timed-out request has already returned, so nothing supervises that new child. It can remain alive indefinitely and delay a later request until that request’s own timeout kills it. Prevent a timed-out request from retrying or starting another helper.
+
+The reported worker launch and settlement fixes are present. I found no further blocking discrepancy in the reviewed paths. This was a read-only review; I did not run cargo.
+
+do not integrate
+EXIT 0

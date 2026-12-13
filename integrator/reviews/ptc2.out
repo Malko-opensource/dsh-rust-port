@@ -1,0 +1,8 @@
+**BLOCKER — RPC closure can strand a run.** In [rpc.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/rpc.rs:200), `call` checks `closed` before inserting its waiter. If another task closes the endpoint between that check and insertion, `reject_pending` has already run; `post` then drops the request, and the waiter never resolves. This can hang evaluation cleanup or disposal. Make registration and closure atomic with respect to each other, or recheck closure after insertion and remove the waiter.
+
+**SHOULD-FIX — queued-byte limit has a race.** [rpc.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/rpc.rs:69) checks `queued` and increments it separately. Concurrent replies or events can each pass the check and push the queue past `maxMessageBytes`. Reserve bytes atomically.
+
+The round-one fixes are present: stripping runs while the deadline is armed; process launch uses `offthread::blocking` with plain data; the child is stored before pipe validation. I found no additional issue in the reviewed paths that changes the integration decision. I did not run cargo, as requested.
+
+integrate after blockers
+EXIT 0

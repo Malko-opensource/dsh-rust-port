@@ -1,0 +1,10 @@
+## Findings
+
+- **BLOCKER — The desktop model catalog still exposes only the API-key route.** [native_session.rs](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine2/desktop/src/native_session.rs:565) requires `DeepSeekApiKeyProvider` for `session/modelCatalog` and returns that provider’s catalog. The renderer uses this endpoint to offer model choices. In an account-only desktop it fails; when both routes exist it omits the account route. Round 3 allows a direct `selectModel` call for the account route, but does not make that route selectable through the desktop UI.
+
+- **SHOULD-FIX — Account-route selection skips call-configuration validation.** [desktop_sessions.rs](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine2/runtime/src/desktop_sessions.rs:343) checks catalog membership, then records the selection. The pinned `commands.ts` also calls `llm.resolveCallConfig` before recording it. A listed model with an invalid requested configuration can therefore appear selected and fail on its first turn.
+
+The Round 2 schedule wake and partial-root fallback, and the Round 3 account rejection change, address the reported paths. I found no additional dual-owner or host-thread violation in those fixes. This was a read-only review; I did not run cargo.
+
+**integrate after blockers**
+EXIT 0

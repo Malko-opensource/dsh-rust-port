@@ -1,0 +1,10 @@
+## Fifth-round findings
+
+- **BLOCKER — helper timeout can kill the wrong process.** In [carrier.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/carrier.rs:159), each request starts its 30 second timer before acquiring the shared helper lock. A second request can time out while the first holds that lock, then send SIGKILL to the first request’s healthy helper. `HELPER_PID` is also never cleared when a helper exits, so a later timeout can signal a reused PID. Serialize requests before starting their individual deadlines, and bind termination to the helper instance handling that request.
+
+- **SHOULD-FIX — concurrent retained runs can pass admission together.** [mod.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/mod.rs:163) checks `assert_idle()`, while [worker.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/worker.rs:284) sets `running` separately. Two callers can both pass the check before either sets the flag, violating the retained owner conflict contract.
+
+The round-four timeout fix does bound a stalled helper request and lets an evaluation settle on its own deadline or abort. I found no further confirmed blocker in the reviewed framing, process cleanup, wire, workflow, registry, or registration paths. This was a read-only review; cargo was not run.
+
+integrate after blockers
+EXIT 0

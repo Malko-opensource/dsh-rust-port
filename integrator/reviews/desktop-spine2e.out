@@ -1,0 +1,8 @@
+**SHOULD-FIX — [desktop/src/native_session.rs](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine2/desktop/src/native_session.rs:565):** `session/modelCatalog` still requires the API key provider and lists only its route. A mounted account route can now accept a stored selection and prompt, but the desktop UI cannot discover or select that route through the catalog. This is a product gap, but it does not block this patch: the catalog has the same limit in the current desktop, and the new route works when named.
+
+I found no blocker in the round 2–4 fixes. Schedule delivery wakes the spine Agent after the durable flush; incomplete root mounts fall back to LiveAgents for owner Sessions; upload bindings are restored on rejected delivery; and account rejection leaves the grant in place when no account is mounted. Host state access in the changed paths stays on the host thread, and teardown disposes the root before closing signals and streams.
+
+Read-only review; cargo was not run.
+
+integrate
+EXIT 0

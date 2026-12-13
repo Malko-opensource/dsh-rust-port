@@ -1,0 +1,10 @@
+9:11:33 PM [vite-plugin-svelte] no Svelte config found at /Users/potato-m6/factory/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Users/potato-m6/factory/dsh-rust-port
+
+
+ Test Files  1 skipped (1)
+      Tests  21 skipped (21)
+   Start at  21:11:34
+   Duration  483ms (transform 66%, import 33%)
+

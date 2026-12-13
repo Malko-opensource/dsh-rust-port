@@ -1,0 +1,12 @@
+**BLOCKER** — [backend.rs:84](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine2/desktop/src/backend.rs:84) still gives schedule delivery `LiveAgents` as its owner after owner commands switch to the spine. A reminder targeting a Session already held by a spine Agent can therefore activate a LiveAgent for the same Session. Route reminders to the spine or refuse them while it owns Sessions.
+
+**BLOCKER** — [backend.rs:242](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine2/desktop/src/backend.rs:242) logs root mount errors but can still enable `spine_sessions` from a partially mounted root. [backend.rs:274](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine2/desktop/src/backend.rs:274) also logs and ignores failure to attach the Session host. Owner commands can then acknowledge prompts without the expected model, tool, or Session event wiring. Treat failures of required rows and attachment as a failed switch, and dispose the partial root.
+
+**SHOULD-FIX** — [desktop_sessions.rs:263](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine2/runtime/src/desktop_sessions.rs:263) binds upload receipts *after* `steer` or `followup`. The pinned original binds before delivery and commits afterward. If delivery starts or records the prompt synchronously, a retry can observe the prompt before its upload ownership is bound. Bind before dispatch with rollback on rejection.
+
+**SHOULD-FIX** — [desktop_account.rs:254](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine2/runtime/src/desktop_account.rs:254) captures the account instance in the rejection callback. The original looks up the currently mounted `deepseekAccount`, so a response arriving after a plugin reload can still reject its stored grant. Here the old instance is closed and silently leaves the rejected grant in place.
+
+This was a read-only review; cargo was not run.
+
+do not integrate
+EXIT 0

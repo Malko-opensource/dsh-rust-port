@@ -1,0 +1,6 @@
+**BLOCKER — timeout and disposal can wait forever for type stripping.** [worker.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/worker.rs:378) puts the Node host-helper request in a separate task, so the deadline and abort wait are now armed. But [termination](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/worker.rs:568) waits for that task’s `starting` latch before cleanup can finish. The helper uses a blocking `read_line` with no timeout ([carrier.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/carrier.rs:137)). If the helper stays alive without replying, a timed-out or aborted run still never returns; disposal also hangs. The original strips types synchronously and has no separate helper request to await.
+
+The round-two RPC fixes are present: closure is rechecked after waiter registration, and queued bytes are reserved atomically. I found no further blocker in the reviewed paths. This was read only; I did not run cargo.
+
+integrate after blockers
+EXIT 0

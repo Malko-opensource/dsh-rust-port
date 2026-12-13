@@ -1,0 +1,34 @@
+9:11:29 PM [vite-plugin-svelte] no Svelte config found at /Users/potato-m6/factory/dsh-rust-port - using default configuration.
+
+ RUN  v5.1.2 /Users/potato-m6/factory/dsh-rust-port
+
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js (29 tests | 1 failed) 2795ms
+   × an ordinary slot entry that declares a Session-scoped child receives SessionProvider beside renderSlot from the renderer (scoped-slots.tsx:653-660) 1050ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/ui-test/experimental/ui2-core-registration.test.js > an ordinary slot entry that declares a Session-scoped child receives SessionProvider beside renderSlot from the renderer (scoped-slots.tsx:653-660)
+AssertionError: expected '{"renderSlot":"function","SessionProv…' to be '{"renderSlot":"function","SessionProv…' // Object.is equality
+
+Expected: "{"renderSlot":"function","SessionProvider":"function"}"
+Received: "{"renderSlot":"function","SessionProvider":"undefined"}"
+
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:436:8
+    434|   try {
+    435|     await expect.poll(()=>document.querySelector('[data-kit-probe]')?.…
+    436|       .toBe(JSON.stringify({renderSlot:'function',SessionProvider:'fun…
+       |        ^
+    437|   } finally {await b.dispose();}
+    438| });
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tools/ui-test/experimental/ui2-core-registration.test.js:435:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 61 passed (62)
+   Start at  21:11:29
+   Duration  3.98s (tests 59%, transform 18%, import 12%, environment 11%)
+

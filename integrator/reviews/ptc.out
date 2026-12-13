@@ -1,0 +1,12 @@
+**BLOCKER** — [node/worker.rs:375](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/worker.rs:375), [node/worker.rs:405](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/worker.rs:405): the run awaits the host helper before arming its timeout and abort wait. If that helper stalls, the evaluation can hang indefinitely; an abort during type stripping is also delayed. The original arms both before stripping.
+
+**BLOCKER** — [node/process.rs:97](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/process.rs:97), [node/worker.rs:751](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/worker.rs:751): `std::process::Command::spawn` runs synchronously on the current-thread runtime. Slow process creation blocks cancellation, timers, and host event dispatch, contrary to the thread policy.
+
+**SHOULD-FIX** — [node/rpc.rs:174](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/rpc.rs:174): every frame whose `t` is not `"q"` is treated as a response. An unknown or malformed frame can be silently ignored instead of producing the required protocol failure.
+
+**SHOULD-FIX** — [node/worker.rs:763](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/worker.rs:763): if conversion of an output pipe or control socket fails, `start` returns before storing the spawned child in worker state. Cleanup then has no PID to terminate, leaving a Node process alive.
+
+This was a read-only review; I did not run Cargo.
+
+integrate after blockers
+EXIT 0

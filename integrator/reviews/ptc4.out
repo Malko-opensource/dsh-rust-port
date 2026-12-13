@@ -1,0 +1,6 @@
+**BLOCKER — initializer stripping can still hang a run and disposal.** [node/mod.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/mod.rs:426) awaits the Node helper while stripping the environment initializer, before registering the run in `live` at line 450 and before entering the worker’s timed evaluation. If the helper stays alive without replying, the run has no armed deadline or abort path. `drain()` also cannot see that run, so disposal cannot settle it. Move initializer stripping behind an armed cancellation and deadline path, or bound the helper request itself.
+
+The round-three fix in [worker.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-ptc/runtime/src/plugins/ptc/node/worker.rs:383) addresses its reported hang: `starting` is installed after stripping returns, with no await between the settled/closed check and installation. This review was read-only; cargo was not run.
+
+integrate after blockers
+EXIT 0

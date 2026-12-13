@@ -1,0 +1,1247 @@
+{
+ "steps": [
+  {
+   "seq": 0,
+   "frame": {
+    "type": "start",
+    "attemptId": "a1",
+    "revision": 1,
+    "turn": 1,
+    "step": 1
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 2,
+    "index": 0,
+    "time": 100,
+    "chunk": {
+     "type": "block-start",
+     "index": 0,
+     "blockType": "reasoning"
+    }
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 3,
+    "index": 1,
+    "time": 101,
+    "chunk": {
+     "type": "reasoning-delta",
+     "index": 0,
+     "text": "think"
+    }
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 4,
+    "index": 2,
+    "time": 103,
+    "chunk": {
+     "type": "reasoning-delta",
+     "index": 0,
+     "text": "ing"
+    }
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 5,
+    "index": 3,
+    "time": 103,
+    "chunk": {
+     "type": "text-delta",
+     "index": 1,
+     "text": "he"
+    }
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 6,
+    "index": 4,
+    "time": 105,
+    "chunk": {
+     "type": "text-delta",
+     "index": 1,
+     "text": "llo"
+    }
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 7,
+    "index": 5,
+    "time": 104,
+    "chunk": {
+     "type": "text-delta",
+     "index": 1,
+     "text": " back"
+    }
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 8,
+    "index": 6,
+    "time": 106,
+    "chunk": {
+     "type": "text-delta",
+     "index": 2,
+     "text": "other index"
+    }
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 9,
+    "index": 7,
+    "time": 107,
+    "chunk": {
+     "type": "tool-call-delta",
+     "index": 3,
+     "id": "call-1",
+     "name": "read",
+     "argumentsDelta": "{\"a\""
+    }
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 10,
+    "index": 8,
+    "time": 109,
+    "chunk": {
+     "type": "tool-call-delta",
+     "index": 3,
+     "id": "call-1",
+     "name": "read",
+     "argumentsDelta": ":1}"
+    }
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 11,
+    "index": 9,
+    "time": 110,
+    "chunk": {
+     "type": "tool-call-delta",
+     "index": 3,
+     "id": "call-1",
+     "argumentsDelta": "!"
+    }
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 12,
+    "index": 10,
+    "time": 111,
+    "chunk": {
+     "type": "tool-call-delta",
+     "index": 4,
+     "id": "",
+     "argumentsDelta": "raw"
+    }
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 13,
+    "index": 12,
+    "time": 112,
+    "chunk": {
+     "type": "text-delta",
+     "index": 1,
+     "text": "index gap"
+    }
+   }
+  },
+  {
+   "seq": 0,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 14,
+    "index": 11,
+    "time": 113,
+    "chunk": {
+     "type": "text-delta",
+     "index": 1,
+     "text": "after drop"
+    }
+   }
+  },
+  {
+   "seq": 2,
+   "frame": {
+    "type": "end",
+    "attemptId": "a1",
+    "revision": 15,
+    "index": 11,
+    "outcome": {
+     "kind": "committed",
+     "eventType": "assistant/message",
+     "seq": 1
+    }
+   }
+  },
+  {
+   "seq": 2,
+   "frame": {
+    "type": "start",
+    "attemptId": "a2",
+    "revision": 16,
+    "turn": 1,
+    "step": 2
+   }
+  },
+  {
+   "seq": 2,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "other",
+    "revision": 17,
+    "index": 0,
+    "time": 120,
+    "chunk": {
+     "type": "text-delta",
+     "index": 0,
+     "text": "wrong attempt"
+    }
+   }
+  },
+  {
+   "seq": 3,
+   "frame": {
+    "type": "start",
+    "attemptId": "a3",
+    "revision": 18,
+    "turn": 2,
+    "step": 1
+   }
+  },
+  {
+   "seq": 3,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a3",
+    "revision": 20,
+    "index": 0,
+    "time": 130,
+    "chunk": {
+     "type": "text-delta",
+     "index": 0,
+     "text": "x"
+    }
+   }
+  },
+  {
+   "seq": 3,
+   "frame": {
+    "type": "start",
+    "attemptId": "a4",
+    "revision": 1,
+    "turn": 2,
+    "step": 2
+   }
+  },
+  {
+   "seq": 3,
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a4",
+    "revision": 2,
+    "index": 0,
+    "time": 140,
+    "chunk": {
+     "type": "text-delta",
+     "index": 0,
+     "text": "fresh"
+    }
+   }
+  },
+  {
+   "seq": 4,
+   "frame": {
+    "type": "end",
+    "attemptId": "a4",
+    "revision": 3,
+    "index": 1,
+    "outcome": {
+     "kind": "abandoned"
+    }
+   }
+  }
+ ],
+ "folds": [
+  {
+   "revision": 1,
+   "activeAttempt": {
+    "attemptId": "a1",
+    "startedAfterSeq": -1,
+    "turn": 1,
+    "step": 1,
+    "nextIndex": 0,
+    "stream": []
+   }
+  },
+  {
+   "revision": 2,
+   "activeAttempt": {
+    "attemptId": "a1",
+    "startedAfterSeq": -1,
+    "turn": 1,
+    "step": 1,
+    "nextIndex": 1,
+    "stream": [
+     {
+      "type": "chunk",
+      "time": 100,
+      "chunk": {
+       "type": "block-start",
+       "index": 0,
+       "blockType": "reasoning"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "revision": 3,
+   "activeAttempt": {
+    "attemptId": "a1",
+    "startedAfterSeq": -1,
+    "turn": 1,
+    "step": 1,
+    "nextIndex": 2,
+    "stream": [
+     {
+      "type": "chunk",
+      "time": 100,
+      "chunk": {
+       "type": "block-start",
+       "index": 0,
+       "blockType": "reasoning"
+      }
+     },
+     {
+      "type": "reasoning-chunks",
+      "time0": 101,
+      "index": 0,
+      "dt": [],
+      "texts": [
+       "think"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "revision": 4,
+   "activeAttempt": {
+    "attemptId": "a1",
+    "startedAfterSeq": -1,
+    "turn": 1,
+    "step": 1,
+    "nextIndex": 3,
+    "stream": [
+     {
+      "type": "chunk",
+      "time": 100,
+      "chunk": {
+       "type": "block-start",
+       "index": 0,
+       "blockType": "reasoning"
+      }
+     },
+     {
+      "type": "reasoning-chunks",
+      "time0": 101,
+      "index": 0,
+      "dt": [
+       2
+      ],
+      "texts": [
+       "think",
+       "ing"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "revision": 5,
+   "activeAttempt": {
+    "attemptId": "a1",
+    "startedAfterSeq": -1,
+    "turn": 1,
+    "step": 1,
+    "nextIndex": 4,
+    "stream": [
+     {
+      "type": "chunk",
+      "time": 100,
+      "chunk": {
+       "type": "block-start",
+       "index": 0,
+       "blockType": "reasoning"
+      }
+     },
+     {
+      "type": "reasoning-chunks",
+      "time0": 101,
+      "index": 0,
+      "dt": [
+       2
+      ],
+      "texts": [
+       "think",
+       "ing"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 103,
+      "index": 1,
+      "dt": [],
+      "texts": [
+       "he"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "revision": 6,
+   "activeAttempt": {
+    "attemptId": "a1",
+    "startedAfterSeq": -1,
+    "turn": 1,
+    "step": 1,
+    "nextIndex": 5,
+    "stream": [
+     {
+      "type": "chunk",
+      "time": 100,
+      "chunk": {
+       "type": "block-start",
+       "index": 0,
+       "blockType": "reasoning"
+      }
+     },
+     {
+      "type": "reasoning-chunks",
+      "time0": 101,
+      "index": 0,
+      "dt": [
+       2
+      ],
+      "texts": [
+       "think",
+       "ing"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 103,
+      "index": 1,
+      "dt": [
+       2
+      ],
+      "texts": [
+       "he",
+       "llo"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "revision": 7,
+   "activeAttempt": {
+    "attemptId": "a1",
+    "startedAfterSeq": -1,
+    "turn": 1,
+    "step": 1,
+    "nextIndex": 6,
+    "stream": [
+     {
+      "type": "chunk",
+      "time": 100,
+      "chunk": {
+       "type": "block-start",
+       "index": 0,
+       "blockType": "reasoning"
+      }
+     },
+     {
+      "type": "reasoning-chunks",
+      "time0": 101,
+      "index": 0,
+      "dt": [
+       2
+      ],
+      "texts": [
+       "think",
+       "ing"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 103,
+      "index": 1,
+      "dt": [
+       2,
+       -1
+      ],
+      "texts": [
+       "he",
+       "llo",
+       " back"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "revision": 8,
+   "activeAttempt": {
+    "attemptId": "a1",
+    "startedAfterSeq": -1,
+    "turn": 1,
+    "step": 1,
+    "nextIndex": 7,
+    "stream": [
+     {
+      "type": "chunk",
+      "time": 100,
+      "chunk": {
+       "type": "block-start",
+       "index": 0,
+       "blockType": "reasoning"
+      }
+     },
+     {
+      "type": "reasoning-chunks",
+      "time0": 101,
+      "index": 0,
+      "dt": [
+       2
+      ],
+      "texts": [
+       "think",
+       "ing"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 103,
+      "index": 1,
+      "dt": [
+       2,
+       -1
+      ],
+      "texts": [
+       "he",
+       "llo",
+       " back"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 106,
+      "index": 2,
+      "dt": [],
+      "texts": [
+       "other index"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "revision": 9,
+   "activeAttempt": {
+    "attemptId": "a1",
+    "startedAfterSeq": -1,
+    "turn": 1,
+    "step": 1,
+    "nextIndex": 8,
+    "stream": [
+     {
+      "type": "chunk",
+      "time": 100,
+      "chunk": {
+       "type": "block-start",
+       "index": 0,
+       "blockType": "reasoning"
+      }
+     },
+     {
+      "type": "reasoning-chunks",
+      "time0": 101,
+      "index": 0,
+      "dt": [
+       2
+      ],
+      "texts": [
+       "think",
+       "ing"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 103,
+      "index": 1,
+      "dt": [
+       2,
+       -1
+      ],
+      "texts": [
+       "he",
+       "llo",
+       " back"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 106,
+      "index": 2,
+      "dt": [],
+      "texts": [
+       "other index"
+      ]
+     },
+     {
+      "type": "tool-call-chunks",
+      "time0": 107,
+      "index": 3,
+      "dt": [],
+      "id": "call-1",
+      "name": "read",
+      "args": [
+       "{\"a\""
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "revision": 10,
+   "activeAttempt": {
+    "attemptId": "a1",
+    "startedAfterSeq": -1,
+    "turn": 1,
+    "step": 1,
+    "nextIndex": 9,
+    "stream": [
+     {
+      "type": "chunk",
+      "time": 100,
+      "chunk": {
+       "type": "block-start",
+       "index": 0,
+       "blockType": "reasoning"
+      }
+     },
+     {
+      "type": "reasoning-chunks",
+      "time0": 101,
+      "index": 0,
+      "dt": [
+       2
+      ],
+      "texts": [
+       "think",
+       "ing"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 103,
+      "index": 1,
+      "dt": [
+       2,
+       -1
+      ],
+      "texts": [
+       "he",
+       "llo",
+       " back"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 106,
+      "index": 2,
+      "dt": [],
+      "texts": [
+       "other index"
+      ]
+     },
+     {
+      "type": "tool-call-chunks",
+      "time0": 107,
+      "index": 3,
+      "dt": [
+       2
+      ],
+      "id": "call-1",
+      "name": "read",
+      "args": [
+       "{\"a\"",
+       ":1}"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "revision": 11,
+   "activeAttempt": {
+    "attemptId": "a1",
+    "startedAfterSeq": -1,
+    "turn": 1,
+    "step": 1,
+    "nextIndex": 10,
+    "stream": [
+     {
+      "type": "chunk",
+      "time": 100,
+      "chunk": {
+       "type": "block-start",
+       "index": 0,
+       "blockType": "reasoning"
+      }
+     },
+     {
+      "type": "reasoning-chunks",
+      "time0": 101,
+      "index": 0,
+      "dt": [
+       2
+      ],
+      "texts": [
+       "think",
+       "ing"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 103,
+      "index": 1,
+      "dt": [
+       2,
+       -1
+      ],
+      "texts": [
+       "he",
+       "llo",
+       " back"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 106,
+      "index": 2,
+      "dt": [],
+      "texts": [
+       "other index"
+      ]
+     },
+     {
+      "type": "tool-call-chunks",
+      "time0": 107,
+      "index": 3,
+      "dt": [
+       2
+      ],
+      "id": "call-1",
+      "name": "read",
+      "args": [
+       "{\"a\"",
+       ":1}"
+      ]
+     },
+     {
+      "type": "tool-call-chunks",
+      "time0": 110,
+      "index": 3,
+      "dt": [],
+      "id": "call-1",
+      "args": [
+       "!"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "revision": 12,
+   "activeAttempt": {
+    "attemptId": "a1",
+    "startedAfterSeq": -1,
+    "turn": 1,
+    "step": 1,
+    "nextIndex": 11,
+    "stream": [
+     {
+      "type": "chunk",
+      "time": 100,
+      "chunk": {
+       "type": "block-start",
+       "index": 0,
+       "blockType": "reasoning"
+      }
+     },
+     {
+      "type": "reasoning-chunks",
+      "time0": 101,
+      "index": 0,
+      "dt": [
+       2
+      ],
+      "texts": [
+       "think",
+       "ing"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 103,
+      "index": 1,
+      "dt": [
+       2,
+       -1
+      ],
+      "texts": [
+       "he",
+       "llo",
+       " back"
+      ]
+     },
+     {
+      "type": "text-chunks",
+      "time0": 106,
+      "index": 2,
+      "dt": [],
+      "texts": [
+       "other index"
+      ]
+     },
+     {
+      "type": "tool-call-chunks",
+      "time0": 107,
+      "index": 3,
+      "dt": [
+       2
+      ],
+      "id": "call-1",
+      "name": "read",
+      "args": [
+       "{\"a\"",
+       ":1}"
+      ]
+     },
+     {
+      "type": "tool-call-chunks",
+      "time0": 110,
+      "index": 3,
+      "dt": [],
+      "id": "call-1",
+      "args": [
+       "!"
+      ]
+     },
+     {
+      "type": "chunk",
+      "time": 111,
+      "chunk": {
+       "type": "tool-call-delta",
+       "index": 4,
+       "id": "",
+       "argumentsDelta": "raw"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "revision": 13
+  },
+  {
+   "revision": 14
+  },
+  {
+   "revision": 15
+  },
+  {
+   "revision": 16,
+   "activeAttempt": {
+    "attemptId": "a2",
+    "startedAfterSeq": 1,
+    "turn": 1,
+    "step": 2,
+    "nextIndex": 0,
+    "stream": []
+   }
+  },
+  {
+   "revision": 17
+  },
+  {
+   "revision": 18,
+   "activeAttempt": {
+    "attemptId": "a3",
+    "startedAfterSeq": 2,
+    "turn": 2,
+    "step": 1,
+    "nextIndex": 0,
+    "stream": []
+   }
+  },
+  {
+   "revision": 20
+  },
+  {
+   "revision": 1,
+   "activeAttempt": {
+    "attemptId": "a4",
+    "startedAfterSeq": 2,
+    "turn": 2,
+    "step": 2,
+    "nextIndex": 0,
+    "stream": []
+   }
+  },
+  {
+   "revision": 2,
+   "activeAttempt": {
+    "attemptId": "a4",
+    "startedAfterSeq": 2,
+    "turn": 2,
+    "step": 2,
+    "nextIndex": 1,
+    "stream": [
+     {
+      "type": "text-chunks",
+      "time0": 140,
+      "index": 0,
+      "dt": [],
+      "texts": [
+       "fresh"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "revision": 3
+  }
+ ],
+ "cut": 7,
+ "opening": {
+  "revision": 7,
+  "activeAttempt": {
+   "attemptId": "a1",
+   "startedAfterSeq": -1,
+   "turn": 1,
+   "step": 1,
+   "nextIndex": 6,
+   "stream": [
+    {
+     "type": "chunk",
+     "time": 100,
+     "chunk": {
+      "type": "block-start",
+      "index": 0,
+      "blockType": "reasoning"
+     }
+    },
+    {
+     "type": "reasoning-chunks",
+     "time0": 101,
+     "index": 0,
+     "dt": [
+      2
+     ],
+     "texts": [
+      "think",
+      "ing"
+     ]
+    },
+    {
+     "type": "text-chunks",
+     "time0": 103,
+     "index": 1,
+     "dt": [
+      2,
+      -1
+     ],
+     "texts": [
+      "he",
+      "llo",
+      " back"
+     ]
+    }
+   ]
+  }
+ },
+ "frames": [
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 8,
+    "index": 6,
+    "time": 106,
+    "chunk": {
+     "type": "text-delta",
+     "index": 2,
+     "text": "other index"
+    }
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 9,
+    "index": 7,
+    "time": 107,
+    "chunk": {
+     "type": "tool-call-delta",
+     "index": 3,
+     "id": "call-1",
+     "name": "read",
+     "argumentsDelta": "{\"a\""
+    }
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 10,
+    "index": 8,
+    "time": 109,
+    "chunk": {
+     "type": "tool-call-delta",
+     "index": 3,
+     "id": "call-1",
+     "name": "read",
+     "argumentsDelta": ":1}"
+    }
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 11,
+    "index": 9,
+    "time": 110,
+    "chunk": {
+     "type": "tool-call-delta",
+     "index": 3,
+     "id": "call-1",
+     "argumentsDelta": "!"
+    }
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 12,
+    "index": 10,
+    "time": 111,
+    "chunk": {
+     "type": "tool-call-delta",
+     "index": 4,
+     "id": "",
+     "argumentsDelta": "raw"
+    }
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 13,
+    "index": 12,
+    "time": 112,
+    "chunk": {
+     "type": "text-delta",
+     "index": 1,
+     "text": "index gap"
+    }
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a1",
+    "revision": 14,
+    "index": 11,
+    "time": 113,
+    "chunk": {
+     "type": "text-delta",
+     "index": 1,
+     "text": "after drop"
+    }
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "end",
+    "attemptId": "a1",
+    "revision": 15,
+    "index": 11,
+    "outcome": {
+     "kind": "committed",
+     "eventType": "assistant/message",
+     "seq": 1
+    }
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "start",
+    "attemptId": "a2",
+    "revision": 16,
+    "turn": 1,
+    "step": 2,
+    "startedAfterSeq": 1
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "chunk",
+    "attemptId": "other",
+    "revision": 17,
+    "index": 0,
+    "time": 120,
+    "chunk": {
+     "type": "text-delta",
+     "index": 0,
+     "text": "wrong attempt"
+    }
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "start",
+    "attemptId": "a3",
+    "revision": 18,
+    "turn": 2,
+    "step": 1,
+    "startedAfterSeq": 2
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a3",
+    "revision": 20,
+    "index": 0,
+    "time": 130,
+    "chunk": {
+     "type": "text-delta",
+     "index": 0,
+     "text": "x"
+    }
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "start",
+    "attemptId": "a4",
+    "revision": 1,
+    "turn": 2,
+    "step": 2,
+    "startedAfterSeq": 2
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "chunk",
+    "attemptId": "a4",
+    "revision": 2,
+    "index": 0,
+    "time": 140,
+    "chunk": {
+     "type": "text-delta",
+     "index": 0,
+     "text": "fresh"
+    }
+   }
+  },
+  {
+   "type": "assistant-stream",
+   "frame": {
+    "type": "end",
+    "attemptId": "a4",
+    "revision": 3,
+    "index": 1,
+    "outcome": {
+     "kind": "abandoned"
+    }
+   }
+  }
+ ]
+}

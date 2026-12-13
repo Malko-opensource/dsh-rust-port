@@ -1,0 +1,6 @@
+**BLOCKER — `worker.rs:389, 742, 569–571`:** The `starting` latch is installed before `host.confine(...).await`. If confinement never resolves, a deadline or abort settles the evaluation, but cleanup waits on that latch forever. `dispose()` waits too. The latch fix protects type stripping, but leaves this startup wait unbounded.
+
+The round 6 helper fix checks `abandoned` before both start attempts, so the timed-out request does not restart the helper. I found no further blocker in the reviewed RPC and process paths. This was a read-only review; I did not run cargo.
+
+integrate after blockers
+EXIT 0

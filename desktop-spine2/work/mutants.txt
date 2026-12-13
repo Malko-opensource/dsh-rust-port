@@ -1,0 +1,13 @@
+M1 account origin check CAUGHT restored
+M2 signed-out signal CAUGHT restored
+M3 credentials facts cwd/env CAUGHT restored
+M4 hide recorded shapes CAUGHT restored
+M5 refuse segmented store CAUGHT restored
+M6 prompt receipts SURVIVED restored
+M7 continuation gate CAUGHT restored
+M8 cancel CAUGHT restored
+M9 selection validation CAUGHT restored
+M10 create flush CAUGHT restored
+M11 roster running CAUGHT restored
+M12 prompt part reader CAUGHT restored
+M13 steer target CAUGHT restored

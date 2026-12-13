@@ -1,0 +1,12 @@
+0 node/wire.rs: SURVIVED [plugins::ptc::node::tests::wire_round_trips]
+1 node/worker.rs: CAUGHT [plugins::ptc::node::tests::bindings_are_validated]
+2 node/worker.rs: CAUGHT [plugins::ptc::node::tests::preserves_state_after]
+3 node/config.rs: CAUGHT [plugins::ptc::node::tests::execution_modes_match]
+4 node/mod.rs: CAUGHT [plugins::ptc::node::tests::rejects_overlapping_runs]
+5 node/wire.rs: SURVIVED [plugins::ptc::node::tests::json_byte_accounting]
+6 workflow/engine.rs: CAUGHT [plugins::ptc::workflow::tests::validate_meta]
+7 workflow/engine.rs: CAUGHT [plugins::ptc::workflow::tests::cancellation_settles]
+8 workflow/engine.rs: CAUGHT [plugins::ptc::workflow::tests::runs_a_script_end_to_end]
+9 workflow/tool.rs: CAUGHT [plugins::ptc::workflow::tests::renders_results]
+10 registry/ts_types.rs: CAUGHT [plugins::ptc::registry::tests::json_schema_to_ts_maps]
+restored all; done

@@ -1,0 +1,10 @@
+## Review findings
+
+- **BLOCKER — Account model prompts are rejected by the API-key provider.** [desktop_sessions.rs](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine2/runtime/src/desktop_sessions.rs:226) resolves every selected model through `DeepSeekApiKeyProvider`, including a selection for the landed DeepSeek account route. [native_session.rs](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine2/desktop/src/native_session.rs:124) also requires that provider before admitting a prompt. An account-only desktop therefore cannot use its account route, and selecting that route can fail before the spine receives the message. Admission needs to use the root’s selected model route.
+
+- **SHOULD-FIX — A rejected credential can act through an unmounted account instance.** [desktop_account.rs](/Users/potato-m6/factory/dsh-rust-port-checks/desktop-spine2/runtime/src/desktop_account.rs:258) falls back to the instance that issued the credential when no account is mounted. The pinned `resolveRequestCredential` skips rejection in that case. The fallback can delete a stored grant and emit expiry after its service has been unloaded.
+
+The Round 2 schedule wake runs after durable flush and posts Agent access to the host thread. The partial-root path keeps owner commands on LiveAgents, and teardown disposes the retained root before signals and streams close. I found no further blocker in those fixes.
+
+**integrate after blockers**
+EXIT 0

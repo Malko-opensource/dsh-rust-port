@@ -1,0 +1,24 @@
+/// <reference types="react" preserve="true" />
+import type {} from "../../../ui-settings/src/client/config-form.js";
+import type {} from "../../../../../../client-modules/packages/client/ui-settings/src/client/contract/slots.js";
+import type {} from "../../../ui-context-menu/src/client/index.js";
+import type {} from "../../../ui-file-drag/src/client/index.js";
+import type {} from "../../../../../../client-modules/packages/client/product-analytics/src/client/index.js";
+import type {} from "../../../../../../gateway/declarations/packages/api/remotes/src/client/index.js";
+import type {} from "../../../ui-sidebar-right/src/client/index.js";
+import type {} from "../../../ui-sidebar-browser/src/client/index.js";
+import type {} from "../../../ui-input-trigger/src/client/index.js";
+import type {} from "../../../ui-sidebar-documentpreview/src/client/index.js";
+import type {} from "../../../locale/src/client/index.js";
+import type {} from "../../../ui-conversation/src/client/index.js";
+import type {} from "../../../ui-layout/src/client/index.js";
+import type {} from "../../../ui-renderer/src/client/index.js";
+import type {} from "../../../ui-session/src/client/index.js";
+export {};
+import type {} from "../../../ui-workspace/src/client/index.js";
+import type { Context } from "../../../../../../gateway/declarations/vendor/cordis/src/context.js";
+import type { ChatFlowInjected, ChatNodeInjected } from "../../../../../../client-modules/packages/client/ui-chat/src/client/contract/slots.js";
+export declare const CHAT_FLOW_INJECT: ChatFlowInjected;
+export declare const CHAT_NODE_INJECT: ChatNodeInjected;
+export declare const inject: string[];
+export declare function apply(ctx: Context): void;

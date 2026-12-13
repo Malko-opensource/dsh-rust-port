@@ -1,0 +1,2570 @@
+{
+ "node": "v26.13.1",
+ "sqlite": "3.54.1",
+ "scenarios": [
+  {
+   "name": "phrase",
+   "config": {
+    "defaultLimit": 10,
+    "maxLimit": 10,
+    "snippetChars": 5
+   },
+   "sessions": [
+    {
+     "header": {
+      "version": 4,
+      "id": "a",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 10,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "😀😀 alpha beta BRAID 😀😀"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "23638f80-c2c0-4289-8b24-7a2a6e6e830f"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015818971,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "b",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 10,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "alpha beta"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "b0c71251-d001-4acb-ae91-edad2aad84ef"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015818972,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "c",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 10,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "alpha middle beta"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "c378cad0-b700-4d6a-9c68-2af0b8d08e80"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015818972,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "d",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 10,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "alpha beta"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "f8a81253-0d20-4f82-b28e-3a211a2bb9d3"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015818972,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "only",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 10,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "needle only"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "2bad2eeb-b587-4b8a-b3a9-6545566e09a7"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015818972,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "operator",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 10,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "needle OR absent"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "27b58fb9-455e-4542-a836-10f6b432dbea"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015818972,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "quote",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 10,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "say \"needle\" exactly"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "1efc2c6e-5df9-4ac0-959a-d5df0de38b70"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015818972,
+       "data": {}
+      }
+     ]
+    }
+   ],
+   "results": [
+    {
+     "request": {
+      "query": "alpha beta"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "b",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "b",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "alph…"
+         }
+        },
+        {
+         "header": "d",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "d",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "alph…"
+         }
+        },
+        {
+         "header": "a",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "a",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "… al…"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "AI"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle OR absent"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "operator",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "operator",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "need…"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "say \"needle\""
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "quote",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "quote",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "say …"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "*"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "  NEEDLE\n  only "
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "only",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "only",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "need…"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "only",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "only",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "need…"
+         }
+        },
+        {
+         "header": "operator",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "operator",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "need…"
+         }
+        },
+        {
+         "header": "quote",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "quote",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "…\"ne…"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "\"needle"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "only",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "only",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "need…"
+         }
+        },
+        {
+         "header": "operator",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "operator",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "need…"
+         }
+        },
+        {
+         "header": "quote",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "quote",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "…\"ne…"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle\" exactly"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "quote",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "quote",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "…\"ne…"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "unicode-and-reasoning",
+   "config": {
+    "snippetChars": 20
+   },
+   "sessions": [
+    {
+     "header": {
+      "version": 4,
+      "id": "cjk",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 11,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "日本語のテキスト 검색 테스트 ÉCOLE"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "1b1f93f8-4c76-4a27-99fa-57018624ea6d"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015818986,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "live",
+      "createdAt": 10,
+      "cwd": "/work",
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 5,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "inherited context"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "0539191d-eaf0-48f1-9e3e-23bc78550f4e"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "user/message",
+       "seq": 1,
+       "time": 6,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "An AI helper"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "f123a075-45c8-4993-b96a-8e2be2bdc832"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 2,
+       "time": 1797015818986,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "reasoning",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "assistant/message",
+       "seq": 0,
+       "time": 7,
+       "surfaceOp": "append",
+       "data": {
+        "stream": [],
+        "turn": 1,
+        "step": 1,
+        "message": {
+         "role": "assistant",
+         "content": [
+          {
+           "type": "reasoning",
+           "text": "private-chain-marker"
+          },
+          {
+           "type": "text",
+           "text": "visible-answer-marker"
+          }
+         ],
+         "source": {
+          "kind": "model",
+          "provider": "mock",
+          "model": "mock"
+         },
+         "id": "9ee8daee-0f43-4f9b-8fd1-173284621a95"
+        }
+       }
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015818986,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "snippet",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 10,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "long long long—café,\nnext value"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "c49a4eee-7eb1-46ba-b937-cc807eaa1b64"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015818986,
+       "data": {}
+      }
+     ]
+    }
+   ],
+   "results": [
+    {
+     "request": {
+      "query": "AI"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "live",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "live",
+          "seq": 1,
+          "type": "user/message",
+          "time": 6,
+          "surface": "current",
+          "snippet": "An AI helper"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "private-chain-marker"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "visible-answer-marker"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "reasoning",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "reasoning",
+          "seq": 0,
+          "type": "assistant/message",
+          "time": 7,
+          "surface": "current",
+          "snippet": "visible-answer-mark…"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "CAFE",
+      "limit": 5
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "snippet",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "snippet",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "… long—café, next v…"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "école"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "cjk",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "cjk",
+          "seq": 0,
+          "type": "user/message",
+          "time": 11,
+          "surface": "current",
+          "snippet": "…語のテキスト 검색 테스트 ÉCOLE"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "검색"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "cjk",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "cjk",
+          "seq": 0,
+          "type": "user/message",
+          "time": 11,
+          "surface": "current",
+          "snippet": "…語のテキスト 검색 테스트 ÉCOLE"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "日本語のテキスト"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "cjk",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "cjk",
+          "seq": 0,
+          "type": "user/message",
+          "time": 11,
+          "surface": "current",
+          "snippet": "日本語のテキスト 검색 테스트 ÉCO…"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "surfaces-and-filters",
+   "config": {
+    "defaultLimit": 10,
+    "maxLimit": 20
+   },
+   "sessions": [
+    {
+     "header": {
+      "version": 4,
+      "id": "a",
+      "createdAt": 20,
+      "cwd": "/a",
+      "parentSession": "parent",
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 10,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "needle original"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "0f1c8dda-c198-4481-9397-04b880c0f7b9"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "assistant/attempt",
+       "seq": 1,
+       "time": 11,
+       "data": {
+        "turn": 1,
+        "step": 1,
+        "stream": [
+         {
+          "type": "text-chunks",
+          "time0": 11,
+          "index": 0,
+          "dt": [],
+          "texts": [
+           "needle raw"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "type": "user/message",
+       "seq": 2,
+       "time": 12,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "needle summary"
+         }
+        ],
+        "source": {
+         "kind": "test"
+        },
+        "role": "user",
+        "id": "082d8cd3-70dd-453d-9072-482260f6c705"
+       },
+       "surfaceOp": {
+        "op": "replace",
+        "startSeq": 0,
+        "endSeq": 0
+       },
+       "sourceEventSeqs": [
+        0
+       ]
+      },
+      {
+       "type": "turn/end",
+       "seq": 3,
+       "time": 13,
+       "data": {
+        "turn": 1,
+        "reason": {
+         "kind": "error",
+         "error": {
+          "message": "needle failure",
+          "code": "UNKNOWN"
+         }
+        }
+       }
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 4,
+       "time": 1797015818991,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "b",
+      "createdAt": 20,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 12,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "needle peer"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "0418a33d-f827-411f-b69d-bd4b9bea98cb"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015818991,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "c",
+      "createdAt": 30,
+      "cwd": "/c",
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 14,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "needle needle third"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "5d27a18b-93a0-4a71-a94d-e23173b3ed4e"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015818991,
+       "data": {}
+      }
+     ]
+    }
+   ],
+   "results": [
+    {
+     "request": {
+      "query": "needle"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "c",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "c",
+          "seq": 0,
+          "type": "user/message",
+          "time": 14,
+          "surface": "current",
+          "snippet": "needle needle third"
+         }
+        },
+        {
+         "header": "b",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "b",
+          "seq": 0,
+          "type": "user/message",
+          "time": 12,
+          "surface": "current",
+          "snippet": "needle peer"
+         }
+        },
+        {
+         "header": "a",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "a",
+          "seq": 2,
+          "type": "user/message",
+          "time": 12,
+          "surface": "current",
+          "snippet": "needle summary"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "eventFilters": [
+       {
+        "kind": "surface",
+        "values": [
+         "shadowed"
+        ]
+       }
+      ]
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "a",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "a",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "shadowed",
+          "snippet": "needle original"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "eventFilters": [
+       {
+        "kind": "surface",
+        "values": [
+         "log-only"
+        ]
+       }
+      ]
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "a",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "a",
+          "seq": 3,
+          "type": "turn/end",
+          "time": 13,
+          "surface": "log-only",
+          "snippet": "error needle failure"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "eventFilters": [
+       {
+        "kind": "type",
+        "values": [
+         "user/message",
+         "assistant/message"
+        ]
+       },
+       {
+        "kind": "surface",
+        "values": [
+         "current"
+        ]
+       }
+      ]
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "c",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "c",
+          "seq": 0,
+          "type": "user/message",
+          "time": 14,
+          "surface": "current",
+          "snippet": "needle needle third"
+         }
+        },
+        {
+         "header": "b",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "b",
+          "seq": 0,
+          "type": "user/message",
+          "time": 12,
+          "surface": "current",
+          "snippet": "needle peer"
+         }
+        },
+        {
+         "header": "a",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "a",
+          "seq": 2,
+          "type": "user/message",
+          "time": 12,
+          "surface": "current",
+          "snippet": "needle summary"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "sessionFilters": [
+       {
+        "kind": "id",
+        "values": [
+         "a"
+        ]
+       },
+       {
+        "kind": "cwd",
+        "values": [
+         "/a"
+        ]
+       },
+       {
+        "kind": "created-at",
+        "from": 20,
+        "to": 20
+       },
+       {
+        "kind": "parent",
+        "values": [
+         "parent"
+        ]
+       },
+       {
+        "kind": "availability",
+        "values": [
+         "live"
+        ]
+       }
+      ],
+      "eventFilters": [
+       {
+        "kind": "surface",
+        "values": [
+         "shadowed"
+        ]
+       }
+      ]
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "a",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "a",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "shadowed",
+          "snippet": "needle original"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "sessionFilters": [
+       {
+        "kind": "cwd",
+        "values": [
+         null
+        ]
+       }
+      ]
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "b",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "b",
+          "seq": 0,
+          "type": "user/message",
+          "time": 12,
+          "surface": "current",
+          "snippet": "needle peer"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "sessionFilters": [
+       {
+        "kind": "cwd",
+        "values": [
+         null,
+         "/c"
+        ]
+       }
+      ]
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "c",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "c",
+          "seq": 0,
+          "type": "user/message",
+          "time": 14,
+          "surface": "current",
+          "snippet": "needle needle third"
+         }
+        },
+        {
+         "header": "b",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "b",
+          "seq": 0,
+          "type": "user/message",
+          "time": 12,
+          "surface": "current",
+          "snippet": "needle peer"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "sessionFilters": [
+       {
+        "kind": "parent",
+        "values": []
+       }
+      ]
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "sessionFilters": [
+       {
+        "kind": "availability",
+        "values": [
+         "persisted"
+        ]
+       }
+      ]
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "sessionFilters": [
+       {
+        "kind": "availability",
+        "values": [
+         "live",
+         "persisted"
+        ]
+       }
+      ]
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "c",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "c",
+          "seq": 0,
+          "type": "user/message",
+          "time": 14,
+          "surface": "current",
+          "snippet": "needle needle third"
+         }
+        },
+        {
+         "header": "b",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "b",
+          "seq": 0,
+          "type": "user/message",
+          "time": 12,
+          "surface": "current",
+          "snippet": "needle peer"
+         }
+        },
+        {
+         "header": "a",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "a",
+          "seq": 2,
+          "type": "user/message",
+          "time": 12,
+          "surface": "current",
+          "snippet": "needle summary"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "eventFilters": [
+       {
+        "kind": "seq",
+        "from": 2
+       },
+       {
+        "kind": "time",
+        "to": 13
+       }
+      ]
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "a",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "a",
+          "seq": 2,
+          "type": "user/message",
+          "time": 12,
+          "surface": "current",
+          "snippet": "needle summary"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "sessionFilters": [
+       {
+        "kind": "created-at",
+        "from": 25
+       }
+      ]
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "c",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "c",
+          "seq": 0,
+          "type": "user/message",
+          "time": 14,
+          "surface": "current",
+          "snippet": "needle needle third"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "sessionFilters": [
+       {
+        "kind": "availability",
+        "values": [
+         "remote"
+        ]
+       }
+      ]
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_FILTER",
+       "message": "session availability filter contains unknown value \"remote\"",
+       "string": "SessionQueryError: session availability filter contains unknown value \"remote\""
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "sessionFilters": [
+       {
+        "kind": "future"
+       }
+      ]
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_FILTER",
+       "message": "session unknown filter kind \"future\"",
+       "string": "SessionQueryError: session unknown filter kind \"future\""
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "sessionFilters": [
+       {}
+      ]
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_FILTER",
+       "message": "session unknown filter kind (missing)",
+       "string": "SessionQueryError: session unknown filter kind (missing)"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "eventFilters": [
+       {
+        "kind": "future"
+       }
+      ]
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_FILTER",
+       "message": "session filter contains unknown kind \"future\"",
+       "string": "SessionQueryError: session filter contains unknown kind \"future\""
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "eventFilters": [
+       {}
+      ]
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_FILTER",
+       "message": "session filter contains unknown kind (missing)",
+       "string": "SessionQueryError: session filter contains unknown kind (missing)"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "eventFilters": [
+       {
+        "kind": "text",
+        "text": "needle"
+       }
+      ]
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_FILTER",
+       "message": "session-search metadata filters do not accept text clauses",
+       "string": "SessionQueryError: session-search metadata filters do not accept text clauses"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "eventFilters": [
+       {
+        "kind": "seq",
+        "from": 2,
+        "to": 1
+       }
+      ]
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_FILTER",
+       "message": "session seq filter from must be less than or equal to to",
+       "string": "SessionQueryError: session seq filter from must be less than or equal to to"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "eventFilters": [
+       {
+        "kind": "time",
+        "from": 5,
+        "to": 1
+       }
+      ]
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_FILTER",
+       "message": "session time filter from must be less than or equal to to",
+       "string": "SessionQueryError: session time filter from must be less than or equal to to"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "sessionFilters": [
+       {
+        "kind": "created-at",
+        "from": 5,
+        "to": 1
+       }
+      ]
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_FILTER",
+       "message": "session created-at filter from must be less than or equal to to",
+       "string": "SessionQueryError: session created-at filter from must be less than or equal to to"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "eventFilters": [
+       {
+        "kind": "surface",
+        "values": [
+         "future"
+        ]
+       }
+      ]
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_FILTER",
+       "message": "session surface filter contains unknown value \"future\"",
+       "string": "SessionQueryError: session surface filter contains unknown value \"future\""
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "limit": 0
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_LIMIT",
+       "message": "session-search limit must be an integer between 1 and 20",
+       "string": "SessionQueryError: session-search limit must be an integer between 1 and 20"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "limit": 21
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_LIMIT",
+       "message": "session-search limit must be an integer between 1 and 20",
+       "string": "SessionQueryError: session-search limit must be an integer between 1 and 20"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "limit": 1.5
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_LIMIT",
+       "message": "session-search limit must be an integer between 1 and 20",
+       "string": "SessionQueryError: session-search limit must be an integer between 1 and 20"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": ""
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_QUERY",
+       "message": "session-search query must contain non-whitespace text",
+       "string": "SessionQueryError: session-search query must contain non-whitespace text"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": " \n "
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_QUERY",
+       "message": "session-search query must contain non-whitespace text",
+       "string": "SessionQueryError: session-search query must contain non-whitespace text"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "bad\u0000query"
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_QUERY",
+       "message": "session-search query must not contain NUL",
+       "string": "SessionQueryError: session-search query must not contain NUL"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "eventFilters": [
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       }
+      ]
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_FILTER",
+       "message": "session-search request exceeds the supported SQLite FTS5 outer-predicate budget of 14; reduce filters",
+       "string": "SessionQueryError: session-search request exceeds the supported SQLite FTS5 outer-predicate budget of 14; reduce filters"
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "needle",
+      "eventFilters": [
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       },
+       {
+        "kind": "type",
+        "values": [
+         "user/message"
+        ]
+       }
+      ]
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "c",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "c",
+          "seq": 0,
+          "type": "user/message",
+          "time": 14,
+          "surface": "current",
+          "snippet": "needle needle third"
+         }
+        },
+        {
+         "header": "b",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "b",
+          "seq": 0,
+          "type": "user/message",
+          "time": 12,
+          "surface": "current",
+          "snippet": "needle peer"
+         }
+        },
+        {
+         "header": "a",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "a",
+          "seq": 2,
+          "type": "user/message",
+          "time": 12,
+          "surface": "current",
+          "snippet": "needle summary"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "ties-and-paging",
+   "config": {
+    "defaultLimit": 2,
+    "maxLimit": 5,
+    "snippetChars": 30
+   },
+   "sessions": [
+    {
+     "header": {
+      "version": 4,
+      "id": "long",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 30,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler filler tie after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after after "
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "f7dbb1d0-b9cf-4c32-b298-57db839371fa"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015819000,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "v",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 5,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "tie tie word"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "f5cf6843-a6bd-4de3-b424-742669174b43"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "user/message",
+       "seq": 1,
+       "time": 6,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "tie"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "c7cb0512-888a-438c-ba94-72a7481de3e1"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 2,
+       "time": 1797015819000,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "w",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 5,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "tie word"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "b33046c3-9823-47c3-a476-4ace6ade0bdb"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015819000,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "x",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 20,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "tie word here"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "9193259b-dd3f-4c8b-8918-5c19ea056881"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015819000,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "y",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 10,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "tie word here"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "0af1fb7c-a781-479e-815c-a8eb510efac5"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015819000,
+       "data": {}
+      }
+     ]
+    },
+    {
+     "header": {
+      "version": 4,
+      "id": "z",
+      "createdAt": 1,
+      "isSeeded": false
+     },
+     "events": [
+      {
+       "type": "user/message",
+       "seq": 0,
+       "time": 10,
+       "data": {
+        "content": [
+         {
+          "type": "text",
+          "text": "tie word here"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "aee5bd8e-6fab-40a9-bf52-25347916894a"
+       },
+       "surfaceOp": "append"
+      },
+      {
+       "type": "session/end-seed",
+       "seq": 1,
+       "time": 1797015819000,
+       "data": {}
+      }
+     ]
+    }
+   ],
+   "results": [
+    {
+     "request": {
+      "query": "tie",
+      "limit": 5
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "v",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "v",
+          "seq": 0,
+          "type": "user/message",
+          "time": 5,
+          "surface": "current",
+          "snippet": "tie tie word"
+         }
+        },
+        {
+         "header": "w",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "w",
+          "seq": 0,
+          "type": "user/message",
+          "time": 5,
+          "surface": "current",
+          "snippet": "tie word"
+         }
+        },
+        {
+         "header": "x",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "x",
+          "seq": 0,
+          "type": "user/message",
+          "time": 20,
+          "surface": "current",
+          "snippet": "tie word here"
+         }
+        },
+        {
+         "header": "y",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "y",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "tie word here"
+         }
+        },
+        {
+         "header": "z",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "z",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "tie word here"
+         }
+        }
+       ],
+       "hasNext": true
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "tie"
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "v",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "v",
+          "seq": 0,
+          "type": "user/message",
+          "time": 5,
+          "surface": "current",
+          "snippet": "tie tie word"
+         }
+        },
+        {
+         "header": "w",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "w",
+          "seq": 0,
+          "type": "user/message",
+          "time": 5,
+          "surface": "current",
+          "snippet": "tie word"
+         }
+        }
+       ],
+       "hasNext": true
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "tie word",
+      "limit": 5
+     },
+     "outcome": {
+      "ok": true,
+      "value": {
+       "items": [
+        {
+         "header": "w",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "w",
+          "seq": 0,
+          "type": "user/message",
+          "time": 5,
+          "surface": "current",
+          "snippet": "tie word"
+         }
+        },
+        {
+         "header": "v",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "v",
+          "seq": 0,
+          "type": "user/message",
+          "time": 5,
+          "surface": "current",
+          "snippet": "tie tie word"
+         }
+        },
+        {
+         "header": "x",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "x",
+          "seq": 0,
+          "type": "user/message",
+          "time": 20,
+          "surface": "current",
+          "snippet": "tie word here"
+         }
+        },
+        {
+         "header": "y",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "y",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "tie word here"
+         }
+        },
+        {
+         "header": "z",
+         "live": true,
+         "persisted": false,
+         "bestMatch": {
+          "sessionId": "z",
+          "seq": 0,
+          "type": "user/message",
+          "time": 10,
+          "surface": "current",
+          "snippet": "tie word here"
+         }
+        }
+       ],
+       "hasNext": false
+      }
+     }
+    },
+    {
+     "request": {
+      "query": "tie",
+      "cursor": "not-json"
+     },
+     "outcome": {
+      "ok": false,
+      "error": {
+       "code": "SESSION_QUERY_INVALID_CURSOR",
+       "message": "session-search cursor is invalid",
+       "string": "SessionQueryError: session-search cursor is invalid"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "cursor",
+   "pages": [
+    {
+     "ids": [
+      "p3"
+     ],
+     "hasNext": true
+    },
+    {
+     "ids": [
+      "p2"
+     ],
+     "hasNext": true
+    }
+   ],
+   "otherRequest": {
+    "code": "SESSION_QUERY_INVALID_CURSOR",
+    "message": "session-search cursor is invalid",
+    "string": "SessionQueryError: session-search cursor is invalid"
+   },
+   "stale": {
+    "code": "SESSION_QUERY_STALE_CURSOR",
+    "message": "session-search cursor is stale because its relevant corpus changed",
+    "string": "SessionQueryError: session-search cursor is stale because its relevant corpus changed"
+   }
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+import type { JsonValue } from "../../../../../gateway/declarations/packages/util/values/src/index.js";
+import type { DraftEntry, DraftProblem, ServerDraft } from "../../../../../gateway/declarations/packages/experimental/client-ui-connectors/src/types.js";
+export type { AuthKind, DraftEntry, DraftProblem, DraftRow, ServerDraft, Transport } from "../../../../../gateway/declarations/packages/experimental/client-ui-connectors/src/types.js";
+export declare function emptyDraft(): ServerDraft;
+export declare function credentialRef(server: string, field: string): string;
+export declare function holdsExpression(value: JsonValue | undefined): boolean;
+export declare function draftFromEntry(name: string, raw: Readonly<Record<string, JsonValue>>): ServerDraft;
+export declare function validateDraft(draft: ServerDraft, taken: readonly string[], raw?: Readonly<Record<string, JsonValue>>): DraftProblem[];
+export declare function entryFromDraft(draft: ServerDraft, raw?: Readonly<Record<string, JsonValue>>): DraftEntry;
+export declare function entryRefs(raw: Readonly<Record<string, JsonValue>>): string[];
+export declare function ownedRefs(name: string, raw: Readonly<Record<string, JsonValue>>): string[];

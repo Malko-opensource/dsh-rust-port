@@ -1,0 +1,1 @@
+export const HOVER_CHANGE_REQUEST_LIMIT = 3;
