@@ -12,7 +12,7 @@ use super::types::{CreateTaskRequest, TaskAction, UpdateTaskRequest};
 use crate::plugin_host::context::Effect;
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::agents::{AgentCreated, AgentDisposed, SessionEvent};
-use crate::plugin_host::registries::system_prompt::{AssembleContext, PromptSection, SystemPrompt, Text};
+use crate::plugin_host::registries::system_prompt::{AssembleContext, PromptSection, SectionLifecycle, SystemPrompt, Text};
 use crate::plugin_host::registries::tools::{ToolDefinition, ToolErrorInfo, ToolHandler, ToolInvocation, ToolOutcome, Tools};
 use crate::plugin_host::registries::AgentRef;
 use crate::plugin_host::{BoxFuture, Context};
@@ -39,8 +39,7 @@ Use the names returned by subagent, subagent_fork, or list_agents as owner when 
 
 Task changes do not end wait_agent calls, add inbox messages, or start idle agents. Use send_message when another agent needs to act on a task.";
 
-/// The section's `retirement` text (not applied: the host's system prompt
-/// has no section retirement yet, spine ask 10).
+/// The section's `retirement` text.
 pub const TEAM_POLICY_RETIREMENT: &str = "The shared task board is no longer available. Its instructions no longer apply.";
 
 /// Names of the Team tools added for Agents in Team mode.
@@ -502,7 +501,7 @@ impl Plugin for ToolAgentTeamPlugin {
         }
         {
             let team = team.clone();
-            prompt.section(
+            prompt.section_with(
                 ctx,
                 PromptSection {
                     name: "team:policy".into(),
@@ -510,6 +509,7 @@ impl Plugin for ToolAgentTeamPlugin {
                     text: Text::Fallible(Arc::new(move |context: &AssembleContext| team.policy(context))),
                     interpolate: true,
                 },
+                SectionLifecycle { retirement: Some(TEAM_POLICY_RETIREMENT.into()), ..SectionLifecycle::default() },
             )?;
         }
         {

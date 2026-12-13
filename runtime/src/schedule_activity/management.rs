@@ -33,6 +33,9 @@ pub struct ScheduleTargets {
     /// Wakes the live Agent of a Session a reminder was written to through
     /// its writer (the desktop's spine Agents, which are not `LiveAgents`).
     pub(super) wake: Option<Arc<dyn Fn(&crate::wire::WireText) + Send + Sync>>,
+    /// Whether the live Agent of a Session written through its writer is
+    /// running (the busy check `LiveAgent::is_idle` gives `LiveAgents`).
+    pub(super) running: Option<Arc<dyn Fn(&crate::wire::WireText) -> bool + Send + Sync>>,
 }
 
 impl ScheduleTargets {
@@ -50,12 +53,21 @@ impl ScheduleTargets {
             writers: None,
             title_max_bytes: None,
             wake: None,
+            running: None,
         }
     }
 
     /// Wake the Agent of a Session whose reminder went through its writer.
     pub fn with_wake(mut self, wake: Option<Arc<dyn Fn(&crate::wire::WireText) + Send + Sync>>) -> Self {
         self.wake = wake;
+        self
+    }
+
+    /// Report whether the Agent of a Session whose reminder went through its
+    /// writer is running; a delivery to it is held until it is idle and the
+    /// reminder has left its inbox.
+    pub fn with_running(mut self, running: Option<Arc<dyn Fn(&crate::wire::WireText) -> bool + Send + Sync>>) -> Self {
+        self.running = running;
         self
     }
 

@@ -107,6 +107,8 @@ struct Entry {
     /// agent only, shadowing a global command of the same name.
     receiver: Option<String>,
     definition: CommandDefinition,
+    /// `input.hint`, advertised to capable clients.
+    hint: Option<String>,
 }
 
 pub struct Commands {
@@ -132,6 +134,27 @@ impl Commands {
         ctx: &Context,
         definition: CommandDefinition,
     ) -> Result<Effect, String> {
+        self.register_entry(ctx, definition, None)
+    }
+
+    /// [`Self::register`] with the free-form input hint (`input.hint`) that
+    /// descriptors advertise, with `attachments: true` when the definition
+    /// accepts attachments.
+    pub fn register_with_input(
+        self: &Arc<Self>,
+        ctx: &Context,
+        definition: CommandDefinition,
+        hint: &str,
+    ) -> Result<Effect, String> {
+        self.register_entry(ctx, definition, Some(hint.to_owned()))
+    }
+
+    fn register_entry(
+        self: &Arc<Self>,
+        ctx: &Context,
+        definition: CommandDefinition,
+        hint: Option<String>,
+    ) -> Result<Effect, String> {
         crate::debug_assert_host_thread!();
         let valid = definition
             .name
@@ -149,6 +172,12 @@ impl Commands {
         if definition.description.trim().is_empty() {
             return Err(format!(
                 "command \"{}\" description must not be empty",
+                definition.name
+            ));
+        }
+        if hint.as_ref().is_some_and(|hint| hint.trim().is_empty()) {
+            return Err(format!(
+                "command \"{}\" input hint must not be empty",
                 definition.name
             ));
         }
@@ -173,6 +202,7 @@ impl Commands {
                 id,
                 receiver,
                 definition,
+                hint,
             });
         }
         let commands = Arc::downgrade(self);
@@ -239,10 +269,21 @@ impl Commands {
             .into_iter()
             .map(|entry| {
                 let d = &entry.definition;
-                let mut value = json!({"name": d.name, "description": d.description});
+                let mut value = serde_json::Map::new();
                 if let Some(id) = &d.definition_id {
-                    value["definitionId"] = id.clone().into();
+                    value.insert("definitionId".into(), id.clone().into());
                 }
+                value.insert("name".into(), d.name.clone().into());
+                value.insert("description".into(), d.description.clone().into());
+                if let Some(hint) = &entry.hint {
+                    let mut input = serde_json::Map::new();
+                    input.insert("hint".into(), hint.clone().into());
+                    if d.accepts_attachments {
+                        input.insert("attachments".into(), true.into());
+                    }
+                    value.insert("input".into(), input.into());
+                }
+                let value = Value::Object(value);
                 (d.name.clone(), value)
             })
             .collect();
@@ -339,5 +380,47 @@ impl Commands {
                 Err(error)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod input_tests {
+    //! packages/interaction/commands: `input.hint` descriptors.
+    use super::*;
+    use crate::plugins::context::testkit;
+    use std::collections::HashMap;
+
+    fn definition(name: &str, attachments: bool) -> CommandDefinition {
+        CommandDefinition {
+            definition_id: Some(format!("test.{name}")),
+            name: name.into(),
+            description: "Does it.".into(),
+            accepts_attachments: attachments,
+            record_input: true,
+            handler: Arc::new(|_| Box::pin(async { Ok(CommandResult::Success { text: None, source_event_seq: None }) })),
+        }
+    }
+
+    #[test]
+    fn descriptors_advertise_input_hints_in_the_original_key_order() {
+        let dir = testkit::scratch("commands-input");
+        let ctx = testkit::root_at(dir.path(), HashMap::new());
+        let commands = Commands::new();
+        commands.register_with_input(&ctx, definition("goal", false), "<objective>").unwrap();
+        commands.register_with_input(&ctx, definition("look", true), "[question]").unwrap();
+        commands.register(&ctx, definition("plain", true)).unwrap();
+        assert_eq!(
+            serde_json::to_string(&commands.list()).unwrap(),
+            concat!(
+                r#"[{"definitionId":"test.goal","name":"goal","description":"Does it.","input":{"hint":"<objective>"}},"#,
+                r#"{"definitionId":"test.look","name":"look","description":"Does it.","input":{"hint":"[question]","attachments":true}},"#,
+                r#"{"definitionId":"test.plain","name":"plain","description":"Does it."}]"#
+            )
+        );
+        assert_eq!(
+            commands.register_with_input(&ctx, definition("blank", false), " \t").err().unwrap(),
+            "command \"blank\" input hint must not be empty"
+        );
+        assert!(commands.find("blank").is_none());
     }
 }

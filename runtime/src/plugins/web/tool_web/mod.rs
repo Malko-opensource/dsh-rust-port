@@ -13,8 +13,7 @@
 //! - Known differences: `timeoutMs` is declared metadata in the original,
 //!   consumed only by programmatic tool calling, and the Rust
 //!   `ToolDefinition` has no slot for it; output-schema validation of the
-//!   tools' own values is not repeated; guidance retirement text has no
-//!   host slot (spine ask 10); per-agent tool visibility is spine ask 24
+//!   tools' own values is not repeated; per-agent tool visibility is spine ask 24
 //!   (see [`readiness`]).
 pub mod dom;
 pub mod fetch;
@@ -23,7 +22,7 @@ pub mod search;
 pub mod turndown;
 
 use crate::plugin_host::fiber::{Inject, Plugin};
-use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
+use crate::plugin_host::registries::system_prompt::{PromptSection, SectionLifecycle, SystemPrompt, Text};
 use crate::plugin_host::registries::tools::{ToolErrorInfo, ToolOutcome, Tools};
 use crate::plugin_host::Context;
 use crate::plugins::fs::schema;
@@ -208,7 +207,7 @@ pub fn install(ctx: &Context, config: &Value) -> Result<Arc<Mounted>, String> {
         tools.register(ctx, definition, Some(Arc::new(fetch::FetchHandler(tool.clone()))))?;
         mounted.fetch_tool = Some(tool);
         let offered = readiness.clone();
-        prompt.section(
+        prompt.section_with(
             ctx,
             PromptSection {
                 name: "tool:web_fetch".into(),
@@ -222,6 +221,7 @@ pub fn install(ctx: &Context, config: &Value) -> Result<Arc<Mounted>, String> {
                 })),
                 interpolate: false,
             },
+            SectionLifecycle { retirement: Some("The web_fetch tool is no longer available. Its guidance no longer applies.".into()), ..SectionLifecycle::default() },
         )?;
         fetch_offered = Some(readiness);
     }
@@ -248,7 +248,7 @@ pub fn install(ctx: &Context, config: &Value) -> Result<Arc<Mounted>, String> {
         mounted.search_tool = Some(tool);
         let offered = readiness.clone();
         let fetch = fetch_offered.clone();
-        prompt.section(
+        prompt.section_with(
             ctx,
             PromptSection {
                 name: "tool:web_search".into(),
@@ -265,6 +265,7 @@ pub fn install(ctx: &Context, config: &Value) -> Result<Arc<Mounted>, String> {
                 })),
                 interpolate: false,
             },
+            SectionLifecycle { retirement: Some("The web_search tool is no longer available. Its guidance no longer applies.".into()), ..SectionLifecycle::default() },
         )?;
         mounted.search = Some(readiness);
     }

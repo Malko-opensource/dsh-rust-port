@@ -372,11 +372,7 @@ export function apply(ctx) {
     let chunks = drain(llm.stream(&h.ctx, broken)).await;
     assert_eq!(
         chunks,
-        [failure_chunk(
-            "llm/stream listener failed: listener broke",
-            "UNKNOWN",
-            false
-        )]
+        [crate::plugin_host::registries::llm::thrown_chunk("llm/stream listener failed: listener broke")]
     );
     // A consumer that stops early closes the Node side.
     let mut stream = llm.stream(&h.ctx, options("s1"));

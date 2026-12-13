@@ -780,11 +780,10 @@ impl ChunkStream for JsStream {
                 Ok(chunk) => Some(chunk),
                 Err(error) => {
                     self.finish();
-                    Some(failure_chunk(
-                        &format!("llm/stream listener failed: {error}"),
-                        "UNKNOWN",
-                        false,
-                    ))
+                    // A throwing listener throws out of the stream.
+                    Some(crate::plugin_host::registries::llm::thrown_chunk(&format!(
+                        "llm/stream listener failed: {error}"
+                    )))
                 }
             }
         })

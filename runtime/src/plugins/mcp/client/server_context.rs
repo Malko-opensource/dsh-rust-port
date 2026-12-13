@@ -1,5 +1,5 @@
 //! Connection-owned resources and server instructions (server-context.ts).
-use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
+use crate::plugin_host::registries::system_prompt::{PromptSection, SectionLifecycle, SystemPrompt, Text};
 use crate::plugin_host::{BoxFuture, Context};
 use crate::plugins::mcp::resources::McpResources;
 use crate::plugins::mcp::wire::error::ErrorValue;
@@ -41,8 +41,7 @@ pub trait ServerContext: Send + Sync {
 ///
 /// Known difference: the services must already be mounted when the
 /// instance starts (the original's `ctx.inject` also waits for a later
-/// mount), and the section's replacement/retirement notices have no slot in
-/// the port's prompt registry.
+/// mount).
 pub fn register_server_context(ctx: &Context, server: &str, connection: Arc<dyn ServerContext>) -> Result<(), String> {
     if let Some(resources) = ctx.get::<McpResources>("mcpResources") {
         resources.register(ctx, server, connection.resources())?;
@@ -50,7 +49,13 @@ pub fn register_server_context(ctx: &Context, server: &str, connection: Arc<dyn 
     if let Some(prompt) = ctx.get::<SystemPrompt>("systemPrompt") {
         let order = crate::plugins::core::section_order("MCP_SERVERS")?;
         let source = Arc::downgrade(&connection);
-        prompt.section(
+        // A connection without instructions yields empty text, so the
+        // replacement notice also has to read correctly alone.
+        let superseded = format!(
+            "The earlier instructions supplied by MCP server {} no longer apply.",
+            serde_json::to_string(server).map_err(|error| error.to_string())?
+        );
+        prompt.section_with(
             ctx,
             PromptSection {
                 name: format!("mcp:{server}"),
@@ -60,6 +65,7 @@ pub fn register_server_context(ctx: &Context, server: &str, connection: Arc<dyn 
                 })),
                 interpolate: false,
             },
+            SectionLifecycle { replacement: Some(superseded.clone()), retirement: Some(superseded), ..SectionLifecycle::default() },
         )?;
     }
     Ok(())

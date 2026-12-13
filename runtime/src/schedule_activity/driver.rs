@@ -303,15 +303,17 @@ impl Driver {
             )?
         };
         let queued = target.queue(&text)?;
-        if let Some(agent) = target.agent() {
+        if target.holder().is_some() {
             let mut executions = self.activity.deliveries.lock().await;
             for entry in &deliveries {
-                if entry.candidate.timing().destination != Destination::New {
+                if let (true, Some(holder)) =
+                    (entry.candidate.timing().destination != Destination::New, target.holder())
+                {
                     executions.hold(
                         entry.candidate.timing().id.clone(),
                         target.session.clone(),
                         queued.message_id().clone(),
-                        agent,
+                        holder,
                     );
                 }
             }

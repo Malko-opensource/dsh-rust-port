@@ -14,7 +14,7 @@ use super::{
 use crate::job_output_ring::{AppendOptions, Channel};
 use crate::local_jobs::{Hooks, JobRequest, Outcome, TerminalStatus, ToolCall};
 use crate::plugin_host::fiber::{Inject, Plugin};
-use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
+use crate::plugin_host::registries::system_prompt::{PromptSection, SectionLifecycle, SystemPrompt, Text};
 use crate::plugin_host::registries::tools::{ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, Tools};
 use crate::plugin_host::registries::AgentRef;
 use crate::plugin_host::{BoxFuture, Context};
@@ -445,7 +445,7 @@ impl Plugin for ToolWorkflowPlugin {
             }))?;
         }
         let name = config.tool_name.clone();
-        prompt.section(
+        prompt.section_with(
             ctx,
             PromptSection {
                 name: format!("tool:{name}"),
@@ -454,6 +454,10 @@ impl Plugin for ToolWorkflowPlugin {
                     "Use the {name} tool ONLY when the user explicitly asks for a workflow or for large multi-agent orchestration: you write a JavaScript script (the tool description documents the exact format) that fans work out across many subagents with phases and structured results. For one or two delegations, prefer plain subagent calls."
                 )),
                 interpolate: false,
+            },
+            SectionLifecycle {
+                retirement: Some(format!("The {name} tool is no longer available. Its instructions no longer apply.")),
+                ..SectionLifecycle::default()
             },
         )?;
         let definition = definition(&config);

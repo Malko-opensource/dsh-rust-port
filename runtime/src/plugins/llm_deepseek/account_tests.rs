@@ -51,7 +51,11 @@ impl AgentHandle for FakeAgent {
         AgentStatusKind::Running
     }
     fn model_current(&self) -> Option<ModelSelection> {
-        Some(ModelSelection { provider: self.provider.into(), model: "deepseek-flash".into(), reasoning_effort: None })
+        // The selection moved on after the request; the bound request context decides.
+        Some(ModelSelection { provider: "another-route".into(), model: "deepseek-flash".into(), reasoning_effort: None })
+    }
+    fn request_context(&self) -> Option<Value> {
+        Some(serde_json::json!({"provider": self.provider, "model": "deepseek-flash"}))
     }
     fn cancel(&self, cause: CancelCause, keep_inbox: bool) -> Result<(), String> {
         let reason = match cause {

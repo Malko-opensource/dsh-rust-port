@@ -149,6 +149,9 @@ pub struct Agent {
     /// Registered and visible through `agents.get/list` (after setup).
     listed: std::sync::atomic::AtomicBool,
     request: Mutex<crate::step_request::RequestState>,
+    /// This instance logged its own `request/header` (`requestHeaderLogged`):
+    /// later steps seed their controls from it, not from the options.
+    header_logged: std::sync::atomic::AtomicBool,
     projection: Mutex<crate::runtime_context::Projection>,
     /// The current activity (`phase`): wake, cancel and disposal change it
     /// under this lock.
@@ -586,6 +589,53 @@ impl Agent {
         self.send(message, InboxTarget::NextStep, true)
     }
 
+    /// Edit, remove or steer one queued inbox item (session-controller
+    /// `updateQueue`: `inbox.replace`, `inbox.remove`, and `inbox.remove` +
+    /// `steer` as one durable change). Steering needs a next-turn item and a
+    /// running Agent; it lands where `steer` would deliver now and wakes the
+    /// loop. Returns the owner request (`rpcId`) of a removed owner prompt.
+    pub(crate) fn update_queue(
+        &self,
+        id: &WireText,
+        action: &crate::live_agents::QueueAction,
+    ) -> Result<Option<WireText>, crate::session_inbox::QueueError> {
+        use crate::live_agents::QueueAction;
+        use crate::session_inbox::{QueueChange, QueueError};
+        crate::debug_assert_host_thread!();
+        self.refuse_reentry().map_err(QueueError::Storage)?;
+        let parts;
+        let change = match action {
+            QueueAction::Edit { content } => {
+                parts = content.iter().map(Box::as_ref).collect::<Vec<_>>();
+                QueueChange::Edit(&parts)
+            }
+            QueueAction::Remove => QueueChange::Remove,
+            QueueAction::Steer => {
+                let running = AgentHandle::status(self) == AgentStatusKind::Running;
+                // As `send`: waking input cannot join an aborted activity.
+                let aborted = self.running.lock().unwrap().running && *self.caller.borrow();
+                QueueChange::Steer {
+                    running,
+                    destination: if aborted { InboxTarget::NextTurn } else { InboxTarget::NextStep },
+                }
+            }
+        };
+        let removed = self.session.update_queue(id, change)?;
+        self.pump();
+        if matches!(action, QueueAction::Steer) {
+            self.wake();
+        }
+        Ok(removed)
+    }
+
+    /// Whether a queued inbox item `id` is still pending.
+    pub fn has_queued(&self, id: &WireText) -> Result<bool, String> {
+        let inbox = self.session.inbox()?;
+        Ok([InboxTarget::NextTurn, InboxTarget::NextStep]
+            .into_iter()
+            .any(|target| inbox.queue(target).iter().any(|message| message.id() == id)))
+    }
+
     /// Start the loop unless it is running; a running activity latches the
     /// wake, so its driver restarts once it ends with input pending. The
     /// shutdown check and arming happen under the activity lock.
@@ -950,6 +1000,23 @@ impl Agent {
         self.append("model/selection", data, None, false).map(drop)
     }
 
+    /// `prepareRequest`'s seed: the options' maxTokens until this instance
+    /// logged a header, then the persisted header's, unless the model filled
+    /// it (`requestProposal`).
+    fn proposed_max_tokens(&self) -> Result<Option<u64>, String> {
+        if !self.header_logged.load(std::sync::atomic::Ordering::SeqCst) {
+            return Ok(self.options.lock().unwrap().max_tokens);
+        }
+        let Some(raw) = self.session.request_header()? else {
+            return Ok(self.options.lock().unwrap().max_tokens);
+        };
+        let header: Value = serde_json::from_str(raw.get()).map_err(|error| error.to_string())?;
+        if header["adapterDefaults"]["maxTokens"] == true {
+            return Ok(None);
+        }
+        Ok(header["config"]["maxTokens"].as_u64())
+    }
+
     fn assemble_context(&self) -> AssembleContext {
         let (provider, model) = self.route();
         AssembleContext {
@@ -972,7 +1039,10 @@ impl Agent {
             .map_err(settlement)?;
         let context = self.assemble_context();
         let assembly = match self.ctx.get::<SystemPrompt>("systemPrompt") {
-            Some(prompt) => Some(prompt.assemble(&context).map_err(settlement)?),
+            Some(prompt) => {
+                let admitted = self.session.admitted_system_sections().map_err(settlement)?;
+                Some(prompt.assemble_admitted(&context, Some(&admitted)).map_err(settlement)?)
+            }
             None => None,
         };
         let input = Arc::new(PreStep {
@@ -1022,14 +1092,8 @@ impl Agent {
             .map(inbox_message)
             .collect::<Result<Vec<_>, _>>()
             .map_err(settlement)?;
-        let system_prompt = assembly.map(|assembly| {
-            crate::system_prompt::Presentation::from_sections(
-                assembly
-                    .sections
-                    .into_iter()
-                    .map(|section| (section.name, section.order, section.text)),
-            )
-        });
+        let system_prompt = assembly
+            .map(|assembly| crate::system_prompt::Presentation::from_admission(assembly.admission));
         Ok(StepAdmission::Enter {
             messages,
             system_prompt,
@@ -1104,16 +1168,50 @@ impl Agent {
                     defer_loading: tool.defer_loading,
                 })
                 .collect();
+            // `prepareRequest`: the selection's effort and the options'
+            // maxTokens, resolved against the model (`prepareCall`), which
+            // fills the adapter defaults and marks them (`adapterDefaults`).
+            let proposed = crate::plugin_host::registries::llm::CallConfig {
+                provider: provider.clone(),
+                model: model.clone(),
+                reasoning_effort: self
+                    .current_selection()
+                    .filter(|selection| selection.provider == provider && selection.model == model)
+                    .and_then(|selection| selection.reasoning_effort),
+                max_tokens: self.proposed_max_tokens().map_err(settlement)?,
+            };
+            let (call, adapter_defaults) = match llm.resolve_call_config(&proposed, &self.caller.subscribe()) {
+                Ok(resolved) => {
+                    let mut marked = Map::new();
+                    if proposed.reasoning_effort.is_none() && resolved.reasoning_effort.is_some() {
+                        marked.insert("reasoningEffort".into(), true.into());
+                    }
+                    if proposed.max_tokens.is_none() && resolved.max_tokens.is_some() {
+                        marked.insert("maxTokens".into(), true.into());
+                    }
+                    (resolved, Value::Object(marked))
+                }
+                // Middleware may serve an unregistered route.
+                Err(failure) if failure.code == "NO_ADAPTER" => (
+                    proposed,
+                    if info.defaults.is_object() { info.defaults.clone() } else { json!({}) },
+                ),
+                Err(failure) if failure.code == "ABORTED" => return Err(canceled()),
+                Err(failure) => return Err(settlement(failure)),
+            };
+            let mut call_json = Map::new();
+            call_json.insert("provider".into(), provider.clone().into());
+            call_json.insert("model".into(), model.clone().into());
+            if let Some(effort) = &call.reasoning_effort {
+                call_json.insert("reasoningEffort".into(), effort.clone().into());
+            }
+            if let Some(max_tokens) = call.max_tokens {
+                call_json.insert("maxTokens".into(), max_tokens.into());
+            }
             let config: T_LlmCallConfig =
-                serde_json::from_value(json!({"provider": provider, "model": model}))
-                    .map_err(settlement)?;
+                serde_json::from_value(Value::Object(call_json.clone())).map_err(settlement)?;
             let defaults: T_LlmCallConfigAdapterDefaults =
-                serde_json::from_value(if info.defaults.is_object() {
-                    info.defaults.clone()
-                } else {
-                    json!({})
-                })
-                .map_err(settlement)?;
+                serde_json::from_value(adapter_defaults).map_err(settlement)?;
             let resolved = crate::step_request::ResolvedStepRequest {
                 config: &config,
                 defaults: &defaults,
@@ -1142,6 +1240,7 @@ impl Agent {
                     )
                     .map_err(settlement)?;
                 *self.request.lock().unwrap() = state;
+                self.header_logged.store(true, std::sync::atomic::Ordering::SeqCst);
                 history
             };
             self.pump();
@@ -1156,13 +1255,14 @@ impl Agent {
             let options = GenerateOptions {
                 provider: provider.clone(),
                 model: model.clone(),
-                body: json!({
-                    "provider": provider,
-                    "model": model,
-                    "messages": messages,
-                    "tools": tools,
-                    "sessionId": self.id,
-                }),
+                body: {
+                    // `{...header.config, messages, tools, sessionId}`.
+                    let mut body = call_json;
+                    body.insert("messages".into(), messages.into());
+                    body.insert("tools".into(), tools.into());
+                    body.insert("sessionId".into(), self.id.clone().into());
+                    Value::Object(body)
+                },
                 session_id: self.id.clone(),
                 signal: self.caller.subscribe(),
             };
@@ -1186,7 +1286,11 @@ impl Agent {
                 self.pump();
                 let Some(chunk) = next else { break };
                 let time = super::now_ms();
-                let pushed = attempt.push(time, &chunk);
+                let pushed = match crate::plugin_host::registries::llm::thrown_error(&chunk) {
+                    // Thrown out of the stream: no finish, no request-error.
+                    Some(error) => Err(error),
+                    None => attempt.push(time, &chunk),
+                };
                 if pushed.is_ok() {
                     self.chunk_frame(&mut live, time, &chunk);
                 }
@@ -1724,6 +1828,10 @@ impl AgentHandle for Agent {
     fn cancel_cause(&self) -> Option<CancelCause> {
         Agent::cancel_cause(self)
     }
+    fn request_context(&self) -> Option<Value> {
+        let raw = self.session.request_context().ok().flatten()?;
+        serde_json::from_str(raw.get()).ok()
+    }
 }
 
 /// A notification read from the log, delivered by [`Agent::pump`].
@@ -2042,6 +2150,7 @@ impl Agents {
             options: Mutex::new(options),
             listed: Default::default(),
             request: Mutex::new(request),
+            header_logged: std::sync::atomic::AtomicBool::new(false),
             projection: Mutex::default(),
             running: Mutex::new(Activity::default()),
             idle: watch::channel(true).0,
@@ -2774,6 +2883,224 @@ mod tests {
         fn reminder(text: &str) -> Value {
             let message = InboxMessage::schedule_reminder(&WireText::from(text)).unwrap();
             serde_json::from_str(message.json().get()).unwrap()
+        }
+
+        /// The `llm/stream` error channel: a middleware's thrown chunk
+        /// settles the started attempt and fails the turn with its message,
+        /// without a provider finish.
+        #[tokio::test]
+        async fn a_thrown_stream_fails_the_turn_after_settling_the_attempt() {
+            use crate::plugin_host::registries::llm::{thrown_chunk, Chunks, LlmStream, StreamNext};
+            let host = host();
+            host.ctx
+                .on::<LlmStream>(Arc::new(|_options: Arc<GenerateOptions>, _next: StreamNext| {
+                    Box::new(Chunks(vec![thrown_chunk("disk unavailable")].into()))
+                        as crate::plugin_host::registries::llm::BoxStream
+                }))
+                .unwrap();
+            let errors = Arc::new(Mutex::new(Vec::<String>::new()));
+            let seen = errors.clone();
+            host.ctx
+                .on::<AgentError>(Arc::new(move |_: &AgentRef, _: u64, _: u64, error: &str| {
+                    seen.lock().unwrap().push(error.to_owned());
+                }))
+                .unwrap();
+            let cwd = host._dir.path().to_string_lossy().into_owned();
+            let agent = host.agents().create("x1", &cwd, "unregistered", "m").await.unwrap();
+            agent.followup(reminder("go")).unwrap();
+            agent.when_idle().await;
+            let errors = errors.lock().unwrap().clone();
+            assert_eq!(errors.len(), 1, "{errors:?}");
+            assert!(errors[0].contains("disk unavailable"), "{errors:?}");
+            let types: Vec<String> = agent
+                .session()
+                .logical_events()
+                .unwrap()
+                .iter()
+                .map(|text| serde_json::from_str::<Value>(text).unwrap()["type"].as_str().unwrap().to_owned())
+                .collect();
+            assert!(types.iter().any(|kind| kind == "assistant/attempt"), "{types:?}");
+            assert!(!types.iter().any(|kind| kind == "assistant/message"), "{types:?}");
+        }
+
+        /// Ask A6: the step resolves its call config (`prepareCall`): the
+        /// selected effort, else the model's default effort and maxTokens,
+        /// reach `GenerateOptions.body` and the request header marks the
+        /// adapter-filled ones; an unsupported effort fails the step unsent.
+        #[tokio::test]
+        async fn resolved_call_config_reaches_the_request_body() {
+            use crate::plugin_host::registries::agents::{AgentMeta, AgentOptions, CreateAgentOptions, ModelSelection};
+            use crate::plugin_host::registries::llm::{ModelInfo, ReasoningInfo};
+            struct Capture(Arc<Mutex<Vec<Value>>>);
+            impl crate::plugin_host::registries::llm::Adapter for Capture {
+                fn model_info(&self, _: &str, _: &str) -> Result<ModelInfo, String> {
+                    Ok(ModelInfo {
+                        default_max_tokens: Some(512),
+                        reasoning: Some(ReasoningInfo {
+                            efforts: vec!["low".into(), "high".into()],
+                            default_effort: Some("low".into()),
+                        }),
+                        ..ModelInfo::default()
+                    })
+                }
+                fn stream(&self, options: GenerateOptions) -> crate::plugin_host::registries::llm::BoxStream {
+                    self.0.lock().unwrap().push(options.body.clone());
+                    Box::new(crate::plugin_host::registries::llm::Chunks(
+                        vec![json!({"type": "finish", "reason": {"kind": "stop"}})].into(),
+                    ))
+                }
+            }
+            let host = host();
+            let bodies = Arc::new(Mutex::new(Vec::new()));
+            let llm = host.ctx.get::<Llm>("llm").unwrap();
+            let _adapter = llm
+                .register_adapter(&host.ctx, vec!["cap".into()], Arc::new(Capture(bodies.clone())))
+                .unwrap();
+            let cwd = host._dir.path().to_string_lossy().into_owned();
+            let agent = host.agents().create("c1", &cwd, "cap", "m").await.unwrap();
+            let controls = |body: &Value| (body["reasoningEffort"].clone(), body["maxTokens"].clone());
+            let headers = || -> Vec<Value> {
+                agent
+                    .session()
+                    .logical_events()
+                    .unwrap()
+                    .iter()
+                    .map(|text| serde_json::from_str::<Value>(text).unwrap())
+                    .filter(|event| event["type"] == "request/header")
+                    .map(|event| event["data"]["header"].clone())
+                    .collect()
+            };
+            agent.followup(reminder("one")).unwrap();
+            agent.when_idle().await;
+            assert_eq!(controls(&bodies.lock().unwrap()[0]), (json!("low"), json!(512)));
+            let header = headers().last().cloned().unwrap();
+            assert_eq!(header["adapterDefaults"], json!({"reasoningEffort": true, "maxTokens": true}));
+            assert_eq!(header["config"]["reasoningEffort"], "low");
+            // Ask A5: the latest bound request route.
+            assert_eq!(
+                AgentHandle::request_context(&*agent).map(|context| context["provider"].clone()),
+                Some(json!("cap"))
+            );
+            let select = |effort: &str| ModelSelection {
+                provider: "cap".into(),
+                model: "m".into(),
+                reasoning_effort: Some(effort.into()),
+            };
+            agent.select_model(&select("high")).unwrap();
+            agent.followup(reminder("two")).unwrap();
+            agent.when_idle().await;
+            assert_eq!(controls(&bodies.lock().unwrap()[1]), (json!("high"), json!(512)));
+            assert_eq!(headers().last().unwrap()["adapterDefaults"], json!({"maxTokens": true}));
+            agent.select_model(&select("max")).unwrap();
+            agent.followup(reminder("three")).unwrap();
+            agent.when_idle().await;
+            assert_eq!(bodies.lock().unwrap().len(), 2, "an unsupported effort is not sent");
+            // An explicit maxTokens seeds the first request, then persists
+            // through the logged header (not re-filled by the model).
+            let explicit = host
+                .agents()
+                .create_with(
+                    &host.ctx,
+                    CreateAgentOptions {
+                        session_id: "c2".into(),
+                        meta: AgentMeta { cwd: Some(cwd.clone()), ..AgentMeta::default() },
+                        agent_options: AgentOptions {
+                            provider: Some("cap".into()),
+                            model: Some("m".into()),
+                            max_tokens: Some(64),
+                            ..AgentOptions::default()
+                        },
+                        ..CreateAgentOptions::default()
+                    },
+                )
+                .await
+                .unwrap();
+            for text in ["four", "five"] {
+                explicit.followup(reminder(text)).unwrap();
+                explicit.when_idle().await;
+            }
+            let bodies = bodies.lock().unwrap();
+            assert_eq!(bodies.len(), 4);
+            assert_eq!((controls(&bodies[2]), controls(&bodies[3])), ((json!("low"), json!(64)), (json!("low"), json!(64))));
+        }
+
+        /// Ask 10: a disposed section's retirement reaches the Session that
+        /// admitted it, once, through the agent loop's admission.
+        #[tokio::test]
+        async fn disposed_prompt_sections_retire_in_the_session_log() {
+            use crate::plugin_host::registries::system_prompt::*;
+            let host = host();
+            let fiber = host
+                .ctx
+                .plugin(
+                    package("@deepseek-ai/dsh-system-prompt"),
+                    json!({"includeHarnessIdentity": false}),
+                    Scope::default(),
+                )
+                .unwrap();
+            assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+            let llm = host.ctx.get::<Llm>("llm").unwrap();
+            let _adapter = llm
+                .register_adapter(&host.ctx, vec!["turns".into()], Arc::new(Turns(Mutex::default())))
+                .unwrap();
+            let prompt = host.ctx.get::<SystemPrompt>("systemPrompt").unwrap();
+            let section = prompt
+                .section_with(
+                    &host.ctx,
+                    PromptSection {
+                        name: "plugin".into(),
+                        order: 1.0,
+                        text: Text::Static("Plugin instructions.".into()),
+                        interpolate: true,
+                    },
+                    SectionLifecycle {
+                        retirement: Some("Plugin instructions no longer apply.".into()),
+                        ..SectionLifecycle::default()
+                    },
+                )
+                .unwrap();
+            let cwd = host._dir.path().to_string_lossy().into_owned();
+            let agent = host.agents().create("r1", &cwd, "turns", "m").await.unwrap();
+            agent.followup(reminder("one")).unwrap();
+            agent.when_idle().await;
+            section.dispose();
+            for text in ["two", "three"] {
+                agent.followup(reminder(text)).unwrap();
+                agent.when_idle().await;
+            }
+            let plugin: Vec<Value> = agent
+                .session()
+                .logical_events()
+                .unwrap()
+                .iter()
+                .map(|text| serde_json::from_str::<Value>(text).unwrap())
+                .filter(|event| event["type"] == "system/message")
+                .flat_map(|event| {
+                    let message = &event["data"]["message"];
+                    let content = message["content"].clone();
+                    message["source"]["sections"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter(|section| section["name"] == "plugin")
+                        .map(move |section| {
+                            let index = section["contentIndex"]
+                                .as_u64()
+                                .or_else(|| section["noticeIndex"][0].as_u64())
+                                .unwrap() as usize;
+                            json!([section["state"], content[index]["text"]])
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            assert_eq!(
+                plugin,
+                [
+                    json!(["active", "Plugin instructions."]),
+                    json!(["retired", "Plugin instructions no longer apply."])
+                ]
+            );
         }
 
         /// Blocker 1: racing owners await one teardown, which waits for the

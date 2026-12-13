@@ -3,6 +3,7 @@ use super::{
     field, insert, management::effective_target, DeliveryCandidate, Fields, PendingDelivery,
     RunError, ScheduleActivity, ScheduleTargets, Target,
 };
+use super::delivery::Holder;
 use crate::{
     live_agents::{LiveAgent, QueuedReminder},
     schedule_calendar::{canonical_zone, load_zone, project_local},
@@ -46,6 +47,18 @@ impl ResolvedDelivery {
         match &self.sink {
             Agent(agent) => Some(agent),
             Binding { .. } => None,
+        }
+    }
+
+    /// Who keeps a delivery to this destination busy: its `LiveAgent`, or
+    /// the writer of a Session whose (spine) Agent the schedule wakes.
+    pub(super) fn holder(&self) -> Option<Holder> {
+        match &self.sink {
+            Agent(agent) => Some(Holder::Live(Arc::downgrade(agent))),
+            // A writer the schedule opened itself is released after the
+            // delivery; only a Session's own (bound) writer is held.
+            Binding { writer, owned: None } => self.wake.is_some().then(|| Holder::Spine(Arc::downgrade(writer))),
+            Binding { owned: Some(_), .. } => None,
         }
     }
 
@@ -292,7 +305,7 @@ fn new_header(id: WireText, spec: super::CreateSpec) -> Result<Header, RunError>
     })
 }
 
-fn has_message(inbox: &Inbox, id: &WireText) -> bool {
+pub(super) fn has_message(inbox: &Inbox, id: &WireText) -> bool {
     [InboxTarget::NextTurn, InboxTarget::NextStep]
         .into_iter()
         .any(|target| inbox.queue(target).iter().any(|message| message.id() == id))
@@ -304,7 +317,7 @@ pub(super) async fn outstanding(
     targets: ScheduleTargets,
     session: WireText,
     message: WireText,
-) -> Result<(bool, Option<Arc<LiveAgent>>), RunError> {
+) -> Result<(bool, Option<Holder>), RunError> {
     tokio::task::spawn_blocking(move || {
         if archived(&targets, &session)? {
             return Ok((false, None));
@@ -315,7 +328,7 @@ pub(super) async fn outstanding(
             .and_then(|agents| agents.schedule_agent(&session))
         {
             let waiting = agent.has_reminder(&message).map_err(RunError::Storage)?;
-            return Ok((waiting, Some(agent)));
+            return Ok((waiting, Some(Holder::Live(Arc::downgrade(&agent)))));
         }
         if let Some(writer) = targets
             .writers
@@ -323,7 +336,8 @@ pub(super) async fn outstanding(
             .and_then(|writers| writers.bound(&session))
         {
             let inbox = writer.inbox().map_err(RunError::Storage)?;
-            return Ok((has_message(&inbox, &message), None));
+            let holder = targets.wake.is_some().then(|| Holder::Spine(Arc::downgrade(&writer)));
+            return Ok((has_message(&inbox, &message), holder));
         }
         let check = || -> Result<bool, String> {
             let store = targets.sessions.as_ref().map_err(Clone::clone)?;
