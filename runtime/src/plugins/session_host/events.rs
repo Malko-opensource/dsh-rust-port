@@ -77,12 +77,11 @@ impl SessionHost {
         let host = self.clone();
         Some(async move {
             while let Some(signal) = subscription.next().await {
-                // Summaries read storage; keep them off the async workers, in order.
-                // (Thread policy: the live-writer reads move to the runtime
-                // thread in the thread-policy pass.)
-                let reader = host.clone();
-                let events = crate::offthread::blocking(move || reader.remote_events(&signal)).await;
-                for (event, args) in events {
+                // Summarized here, on the task that polls the forwarder (the
+                // host thread): every summary folds what the signal carried
+                // and the Agent roster, never storage, as the original's
+                // synchronous listeners do (thread policy layer A).
+                for (event, args) in host.remote_events(&signal) {
                     // An unavailable event source drops the event, as a Remote emit without listeners does.
                     let _ = emit(event, &args);
                 }

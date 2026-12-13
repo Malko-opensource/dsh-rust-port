@@ -688,6 +688,10 @@ fn initialize_desktop(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Er
 }
 
 fn main() {
+    // The Windows ACL runner (`--sandbox-acl-runner`) runs before any other init.
+    if let Some(code) = ported_runtime::plugins::permissions::windows_acl::runner::dispatch() {
+        std::process::exit(code);
+    }
     if let Some(code) = operation_report_job::worker_mode() { std::process::exit(code); }
     #[cfg(windows)]
     {
@@ -811,6 +815,8 @@ fn main() {
             native_session::session_select_model,
             native_session::session_model_catalog,
             native_session::session_file_upload,
+            native_session::session_host_request,
+            native_session::session_host_cancel,
             native_upload::file_upload_begin,
             native_upload::file_upload_chunk,
             native_upload::file_upload_end,

@@ -158,6 +158,13 @@ impl HostThread {
         }))
     }
 
+    /// The thread's mailbox: the plugin-host root's `hostMailbox`
+    /// (`ported_runtime::desktop_root`).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn mailbox(&self) -> Mailbox {
+        self.mailbox.clone()
+    }
+
     /// Queue a synchronous job without waiting for it.
     pub(crate) fn post(&self, job: impl FnOnce() + Send + 'static) -> Result<(), HostJobError> {
         self.mailbox.post(move |_| job()).map_err(HostJobError::from)

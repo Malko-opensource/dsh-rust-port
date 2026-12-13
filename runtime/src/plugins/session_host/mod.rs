@@ -121,7 +121,22 @@ impl SessionHost {
 
     /// Every Session header: the store's, then live Sessions whose logs are not stored yet.
     pub fn headers(&self) -> Result<Vec<Header>, String> {
-        let mut headers = self.store.headers()?;
+        Ok(self.with_live_headers(self.store.headers()?))
+    }
+
+    /// [`Self::headers`] for a caller on the host thread: the store's headers
+    /// are listed on the blocking pool from the store handle alone.
+    pub async fn headers_on_host(&self) -> Result<Vec<Header>, String> {
+        let store = self.store.clone();
+        let stored = crate::offthread::blocking(move || store.headers()).await?;
+        Ok(self.with_live_headers(stored))
+    }
+
+    /// `stored`, then the live Sessions whose logs are not stored yet.
+    fn with_live_headers(&self, stored: Vec<Header>) -> Vec<Header> {
+        // Thread policy layer A: the live registry is host state.
+        crate::debug_assert_host_thread!();
+        let mut headers = stored;
         if let Some(live) = &self.live {
             for header in live.bound_headers() {
                 if !headers.iter().any(|stored| stored.id == header.id) {
@@ -129,7 +144,7 @@ impl SessionHost {
                 }
             }
         }
-        Ok(headers)
+        headers
     }
 
     /// `sessionQuery.observeSession`: read one Session without activating it.
@@ -142,14 +157,11 @@ impl SessionHost {
         id: &WireText,
         read: impl FnOnce(&Header, &Snapshot, Source) -> Result<R, HostError>,
     ) -> Result<R, HostError> {
-        self.observe_with(id, read).map_err(|failure| match failure {
-            ObserveFailure::NotFound => HostError::session_not_found(id),
-            ObserveFailure::Header(error) | ObserveFailure::Read(error) => HostError::internal(error),
-            ObserveFailure::Callback(error) => error,
-        })
+        self.observe_with(id, read).map_err(|failure| failure.into_host(id))
     }
 
     /// [`Self::observe`] with the failure kept by stage, for `sessionQuery` codes.
+    /// Synchronous: a cold read runs on the calling thread.
     pub(crate) fn observe_with<R>(
         &self,
         id: &WireText,
@@ -158,40 +170,119 @@ impl SessionHost {
         let mut read = Some(read);
         // A writer that is closing still occupies its id until its dispose
         // returns; it is not a fresher owner to retry.
-        let mut closed: Option<Arc<crate::sqlite_sessions::BufferedSessionEvents>> = None;
+        let mut closed = None;
         loop {
-            let header = self.header(id).map_err(ObserveFailure::Header)?.ok_or(ObserveFailure::NotFound)?;
-            if let Some((live, writer)) = self.live.as_ref().and_then(|live| Some((live, live.bound(id)?))) {
-                // A writer closed but still bound is served from its final
-                // log, as the original's registered in-memory Session.
-                let observed = live.observe_bound(&writer, |snapshot| {
-                    (read.take().expect("read once"))(&header, snapshot, Source::Live)
-                });
-                match observed {
-                    Ok(result) => return result.map_err(ObserveFailure::Callback),
-                    Err(_) => closed = Some(writer),
-                }
+            if let Some(result) = self.observe_live(id, &mut read, &mut closed) {
+                return result;
             }
-            #[cfg(test)]
-            let snapshot = if self.cold_closers {
-                cold_snapshot(self.store.as_ref(), &header)
-            } else {
-                self.store.read_history(&header)
-            };
-            #[cfg(not(test))]
-            let snapshot = cold_snapshot(self.store.as_ref(), &header);
-            let snapshot = snapshot.map_err(ObserveFailure::Read)?;
-            let attached = self.live.as_ref().and_then(|live| live.bound(id));
-            if attached.is_some_and(|writer| !closed.as_ref().is_some_and(|stale| Arc::ptr_eq(stale, &writer))) {
+            let (header, snapshot) = self.cold_job(id)();
+            let (header, snapshot) = (header?, snapshot?);
+            if self.fresher_writer(id, closed.as_ref()) {
                 continue;
             }
             return (read.take().expect("read once"))(&header, &snapshot, Source::Prepared)
                 .map_err(ObserveFailure::Callback);
         }
     }
+
+    /// [`Self::observe_with`] for a caller on the host thread: the live
+    /// registry and the live log are read here, and only the cold read (the
+    /// store handle and the id, plain data) runs on the blocking pool (thread
+    /// policy layer A). `read` runs here, after the await.
+    pub(crate) async fn observe_async<R>(
+        &self,
+        id: &WireText,
+        read: impl FnOnce(&Header, &Snapshot, Source) -> Result<R, HostError>,
+    ) -> Result<R, ObserveFailure> {
+        let mut read = Some(read);
+        let mut closed = None;
+        loop {
+            if let Some(result) = self.observe_live(id, &mut read, &mut closed) {
+                return result;
+            }
+            let (header, snapshot) = crate::offthread::blocking(self.cold_job(id)).await;
+            let (header, snapshot) = (header?, snapshot?);
+            if self.fresher_writer(id, closed.as_ref()) {
+                continue;
+            }
+            return (read.take().expect("read once"))(&header, &snapshot, Source::Prepared)
+                .map_err(ObserveFailure::Callback);
+        }
+    }
+
+    /// [`Self::observe`] through [`Self::observe_async`].
+    pub async fn observe_on_host<R>(
+        &self,
+        id: &WireText,
+        read: impl FnOnce(&Header, &Snapshot, Source) -> Result<R, HostError>,
+    ) -> Result<R, HostError> {
+        self.observe_async(id, read).await.map_err(|failure| failure.into_host(id))
+    }
+
+    /// The live step: `id`'s bound writer read under its lock (a writer
+    /// closed but still bound serves its final log). `None` goes cold;
+    /// `closed` then holds a bound writer that could not be read.
+    fn observe_live<R, F>(
+        &self,
+        id: &WireText,
+        read: &mut Option<F>,
+        closed: &mut Option<Arc<crate::sqlite_sessions::BufferedSessionEvents>>,
+    ) -> Option<Result<R, ObserveFailure>>
+    where
+        F: FnOnce(&Header, &Snapshot, Source) -> Result<R, HostError>,
+    {
+        // Thread policy layer A: the live registry is host state.
+        crate::debug_assert_host_thread!();
+        let live = self.live.as_ref()?;
+        let writer = live.bound(id)?;
+        let header = live.bound_headers().into_iter().find(|header| &header.id == id)?;
+        match live.observe_bound(&writer, |snapshot| (read.take().expect("read once"))(&header, snapshot, Source::Live)) {
+            Ok(result) => Some(result.map_err(ObserveFailure::Callback)),
+            Err(_) => {
+                *closed = Some(writer);
+                None
+            }
+        }
+    }
+
+    /// The cold read of `id` as a job that owns only the store handle, the
+    /// id and the test seam: `readColdSessionLog` (stat, then the stored log
+    /// plus `interruptedTurnClosers`). Failures by stage.
+    #[allow(clippy::type_complexity)]
+    fn cold_job(
+        &self,
+        id: &WireText,
+    ) -> impl FnOnce() -> (Result<Header, ObserveFailure>, Result<Snapshot, ObserveFailure>) + Send + 'static {
+        let (store, id) = (self.store.clone(), id.clone());
+        #[cfg(test)]
+        let closers = self.cold_closers;
+        #[cfg(not(test))]
+        let closers = true;
+        move || {
+            let header = match store.workspace_file_session(&id, false) {
+                Ok(Some((header, _))) => header,
+                Ok(None) => return (Err(ObserveFailure::NotFound), Err(ObserveFailure::NotFound)),
+                Err(error) => return (Err(ObserveFailure::Header(error.clone())), Err(ObserveFailure::Header(error))),
+            };
+            let snapshot = if closers { cold_snapshot(store.as_ref(), &header) } else { store.read_history(&header) };
+            (Ok(header), snapshot.map_err(ObserveFailure::Read))
+        }
+    }
+
+    /// Whether a writer bound since the live step (other than the one found
+    /// closed there) now owns `id`: the fresher source, so observe again.
+    fn fresher_writer(&self, id: &WireText, closed: Option<&Arc<crate::sqlite_sessions::BufferedSessionEvents>>) -> bool {
+        // Thread policy layer A: the live registry is host state.
+        crate::debug_assert_host_thread!();
+        self.live
+            .as_ref()
+            .and_then(|live| live.bound(id))
+            .is_some_and(|writer| !closed.is_some_and(|stale| Arc::ptr_eq(stale, &writer)))
+    }
 }
 
 /// Where an observation failed.
+#[derive(Debug)]
 pub(crate) enum ObserveFailure {
     NotFound,
     /// Resolving the header (`persistence.stat`).
@@ -200,6 +291,16 @@ pub(crate) enum ObserveFailure {
     Read(String),
     /// The caller's read of the observed cut.
     Callback(HostError),
+}
+
+impl ObserveFailure {
+    fn into_host(self, id: &WireText) -> HostError {
+        match self {
+            Self::NotFound => HostError::session_not_found(id),
+            Self::Header(error) | Self::Read(error) => HostError::internal(error),
+            Self::Callback(error) => error,
+        }
+    }
 }
 
 /// `readColdSessionLog`: the stored log plus `interruptedTurnClosers`, so a

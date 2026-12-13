@@ -284,6 +284,7 @@ async fn host_requests_and_teardown_run_on_the_host_thread_in_shutdown_order() {
         [
             "quit_inspection.dispose",
             "schedule_driver.dispose",
+            "session_signals.close",
             "streams.retire",
             "uploads.close",
             "renderer.reset",

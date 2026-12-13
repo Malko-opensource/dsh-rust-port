@@ -135,6 +135,9 @@ fn searches_only_list_visible_ids_and_current_conversation_messages() {
             limit: Some(20.0),
             cursor: None,
             cancel: Default::default(),
+            // A provider without a detached handle runs on the host thread
+            // and reads its own live writers.
+            live: Default::default(),
         }
     );
 }
@@ -532,6 +535,7 @@ fn request(raw: &Value) -> SearchRequest {
         limit: raw["limit"].as_f64(),
         cursor: raw["cursor"].as_str().map(str::to_string),
         cancel: Default::default(),
+        live: Default::default(),
     }
 }
 

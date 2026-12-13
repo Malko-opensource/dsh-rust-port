@@ -55,6 +55,14 @@ pub(crate) struct Host {
     pub schedule_activity: HostOnly<Result<Option<Arc<ScheduleActivity>>, String>>,
     pub schedule_driver: HostOnly<Option<ScheduleDriver>>,
     pub session_title_max_bytes: Option<usize>,
+    /// Session list, history, follow, control and command endpoints; `None`
+    /// when the profile mounts no Session controller, so none is exported.
+    pub session_host: HostOnly<Option<ported_runtime::plugins::session_host::SessionHost>>,
+    /// Session lifecycle and event signals; closed when the Host stops.
+    pub session_signals: Arc<ported_runtime::session_events::SessionSignals>,
+    /// The `api-session/*` forwarder; awaited on stop so facts published
+    /// before the unload are emitted before the streams retire.
+    pub session_events_task: std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>,
     pub has_session_service: Result<bool, String>,
     pub workspace_sessions: HostOnly<Result<std::sync::Arc<dyn SessionReader>, String>>,
     pub documents_policy: Result<ported_runtime::documents::DocumentsPolicy, String>,
@@ -79,7 +87,85 @@ impl Host {
     }
 }
 
-fn mount(profile: DesktopProfile, paths: &Paths) -> Result<Host, BackendFailure> {
+/// The Session host over this mount's stores; built only when the profile
+/// mounts the Session controller and its store opened.
+fn session_host(
+    store: Arc<dyn SessionReader>,
+    live: Option<Arc<LiveSqliteSessions>>,
+    agents: Option<Arc<LiveAgents>>,
+    projections: Option<ported_runtime::projection_cache::ProjectionRegistry>,
+    signals: Arc<ported_runtime::session_events::SessionSignals>,
+    title_max_bytes: Option<usize>,
+    attachments: Option<ported_runtime::attachment_store::LocalAttachments>,
+    search: Option<Arc<dyn ported_runtime::plugins::session_host::search::SessionSearchProvider>>,
+    thread: Arc<HostThread>,
+) -> ported_runtime::plugins::session_host::SessionHost {
+    use ported_runtime::plugins::session_host::SessionHost;
+    let mut host = SessionHost::new(store.clone());
+    host.live = live;
+    host.projections = projections;
+    host.signals = Some(signals);
+    host.title_max_bytes = title_max_bytes;
+    host.attachments = attachments;
+    host.search = search;
+    if let Some(agents) = &agents {
+        // `follow({activate: true})` resumes the observed cold Session in the
+        // background (the original's `promote(observation)`): it uses the
+        // header the follow observed, never a second lookup, and a failed
+        // resume is `api-session/error`.
+        // The resume touches the Agent registry and the live writers, so it
+        // runs as a local task on the host thread, like every Host request.
+        let (agents, signals) = (agents.clone(), host.signals.clone());
+        host.activator = Some(Arc::new(move |header: &ported_runtime::session_files::Header| {
+            let (agents, signals, header) = (agents.clone(), signals.clone(), header.clone());
+            let posted = thread.post(move || {
+                tokio::task::spawn_local(async move {
+                    if let Err(error) = agents.activate_owner_session(&header).await {
+                        let failure = ported_runtime::plugins::session_host::commands::activation_failure(&header.id, &error);
+                        if let Some(signals) = &signals {
+                            signals.publish(ported_runtime::session_events::SessionSignal::Error {
+                                id: header.id.clone(),
+                                message: String::from_utf16_lossy(&failure.message.0),
+                            });
+                        }
+                    }
+                });
+            });
+            if let Err(error) = posted {
+                eprintln!("Session activation could not start: {error}");
+            }
+        }));
+    }
+    host.agents = agents;
+    host
+}
+
+/// `sessionQuery.searchSessions`: the SQLite search engine when the profile mounts
+/// it. A config or open failure leaves search unmounted, as a failed plugin would.
+fn session_search(
+    profile: &DesktopProfile,
+    home: &std::path::Path,
+    store: Arc<dyn SessionReader>,
+    live: Option<Arc<LiveSqliteSessions>>,
+) -> Option<Arc<dyn ported_runtime::plugins::session_host::search::SessionSearchProvider>> {
+    use ported_runtime::plugins::session_host::session_query::{Config, SqliteSearch};
+    let config = match profile.session_search_config(home) {
+        Ok(config) => config?,
+        Err(error) => {
+            eprintln!("Session search is unavailable: {error}");
+            return None;
+        }
+    };
+    match Config::resolve(&config).and_then(|config| SqliteSearch::new(config, store, live)) {
+        Ok(engine) => Some(Arc::new(engine)),
+        Err(error) => {
+            eprintln!("Session search is unavailable: {}", error.message);
+            None
+        }
+    }
+}
+
+fn mount(profile: DesktopProfile, paths: &Paths, thread: Arc<HostThread>) -> Result<Host, BackendFailure> {
     let home = &paths.home;
     let module_bootstrap = profile.module_bootstrap().map_err(BackendFailure::error)?;
     let injections = profile
@@ -94,15 +180,54 @@ fn mount(profile: DesktopProfile, paths: &Paths) -> Result<Host, BackendFailure>
     let tool_result_limit = profile.tool_result_limit().map_err(BackendFailure::error)?;
     let workspace_file = profile.workspace_file(home);
     let session_store = profile.session_store(home);
+    let session_signals = Arc::new(ported_runtime::session_events::SessionSignals::default());
     let live_sessions = session_store
         .as_ref()
         .ok()
-        .map(|store| Arc::new(LiveSqliteSessions::new(store.clone()).with_tool_results(tool_result_limit)));
-    let streams = Arc::new(ported_runtime::host_stream::HostStreams::new(user_home, gateway, events)
-        .with_tool_results(tool_result_limit.and(live_sessions.clone())));
+        .map(|store| Arc::new(LiveSqliteSessions::new(store.clone())
+            .with_tool_results(tool_result_limit)
+            .with_signals(Some(session_signals.clone()))));
     let live_agents = profile.has_agent_service()
         .map(|enabled| enabled.then(|| Arc::new(LiveAgents::new(live_sessions.clone()))));
     let active_agents = live_agents.as_ref().ok().and_then(Option::as_ref);
+    let projection_registry = profile.projection_registry();
+    let session_title_max_bytes = profile.session_title_max_bytes().unwrap_or_else(|error| {
+        eprintln!("Session title configuration unavailable: {error}");
+        None
+    });
+    let attachments = profile.attachment_store(home, &paths.user_home);
+    // The whole Session controller capability is exported only when the
+    // profile mounts it: no routes, unary methods or remote events otherwise.
+    let session_host = match profile.session_controller().and(session_store.clone()) {
+        Ok(store) => Some(session_host(
+            store.clone(),
+            live_sessions.clone(),
+            active_agents.cloned(),
+            projection_registry.as_ref().ok().cloned().flatten(),
+            session_signals.clone(),
+            session_title_max_bytes,
+            attachments.as_ref().ok().cloned(),
+            session_search(&profile, home, store, live_sessions.clone()),
+            thread,
+        )),
+        Err(error) => {
+            eprintln!("Session controller is unavailable: {error}");
+            None
+        }
+    };
+    let streams = {
+        use ported_runtime::plugins::session_host::routes;
+        let mut streams = ported_runtime::host_stream::HostStreams::new(user_home, gateway, events)
+            .with_tool_results(tool_result_limit.and(live_sessions.clone()));
+        if let Some(session_host) = &session_host {
+            streams = streams
+                .with_route(routes::FOLLOW, routes::follow_route(session_host.clone()))
+                .with_route(routes::CONTROL, routes::control_route(session_host.clone()))
+                .with_route(routes::OBSERVE_PROJECTIONS, routes::observe_projections_route(session_host.clone()))
+                .with_route(routes::REMOTE_ACCESS_FOLLOW, routes::remote_access_route(Some(session_signals.clone())));
+        }
+        Arc::new(streams)
+    };
     let local_jobs = profile.local_jobs_config().map(|config| {
         config.map(|config| {
             let owners = active_agents.cloned().map(|agents| agents as Arc<dyn JobOwners>);
@@ -110,10 +235,6 @@ fn mount(profile: DesktopProfile, paths: &Paths) -> Result<Host, BackendFailure>
         })
     });
     let schedule_activity = profile.schedule_activity(home).map(|activity| activity.map(Arc::new));
-    let session_title_max_bytes = profile.session_title_max_bytes().unwrap_or_else(|error| {
-        eprintln!("Session title configuration unavailable: {error}");
-        None
-    });
     let mut quit_inspection = DesktopTasks::new(
         active_agents.cloned().map(|agents| agents as Arc<dyn AgentRoster>),
         local_jobs.as_ref().ok().and_then(Option::as_ref).cloned().map(|jobs| jobs as Arc<dyn JobRoster>),
@@ -161,9 +282,9 @@ fn mount(profile: DesktopProfile, paths: &Paths) -> Result<Host, BackendFailure>
         module_bootstrap,
         injections,
         streams: HostOnly::new("Host.streams", streams),
-        projection_registry: HostOnly::new("Host.projection_registry", profile.projection_registry()),
+        projection_registry: HostOnly::new("Host.projection_registry", projection_registry),
         uploads: crate::native_upload::Uploads::open(),
-        attachments: profile.attachment_store(home, &paths.user_home),
+        attachments,
         file_drag_host,
         document_files,
         office_preview,
@@ -180,12 +301,28 @@ fn mount(profile: DesktopProfile, paths: &Paths) -> Result<Host, BackendFailure>
         schedule_activity: HostOnly::new("Host.schedule_activity", schedule_activity),
         schedule_driver: HostOnly::new("Host.schedule_driver", None),
         session_title_max_bytes,
+        session_host: HostOnly::new("Host.session_host", session_host),
+        session_signals,
+        session_events_task: std::sync::Mutex::new(None),
         environment: profile.launch_environment,
     })
 }
 
 /// Start the schedule time source on the host thread. Its notifications come
 /// from the driver's own thread, so they are posted back to the host thread.
+/// Start the `api-session/*` forwarder on the host thread (its emits touch
+/// the Host's streams); teardown awaits it so facts published before the
+/// unload are emitted before the streams retire.
+fn start_session_events(host: &Host) {
+    let Some(session_host) = host.session_host.as_ref() else { return };
+    let streams = (*host.streams).clone();
+    let emit: ported_runtime::plugins::session_host::events::Emit =
+        Arc::new(move |event, args| streams.emit(event, args));
+    if let Some(task) = session_host.remote_event_task(emit) {
+        *host.session_events_task.lock().unwrap() = Some(tokio::task::spawn_local(task));
+    }
+}
+
 fn start_schedule_driver(host: &mut Host, thread: Arc<HostThread>) {
     let Ok(Some(activity)) = &*host.schedule_activity else { return };
     let streams = host.streams.clone();
@@ -425,9 +562,10 @@ impl BackendHost for NativeHost {
                 let version = crate::client_metadata::desktop_client_version().map_err(|message|
                     BackendFailure::boot_preparation_failure("dsh", BackendFailure::error(message)))?;
                 let profile = profile.with_client_version(version).start_for_host()?;
-                let mut host = mount(profile, &paths)
+                let mut host = mount(profile, &paths, thread.clone())
                     .map_err(|cause| BackendFailure::boot_plugin_failure("dsh", cause))?;
                 start_schedule_driver(&mut host, thread);
+                start_session_events(&host);
                 Ok::<_, BackendFailure>(host)
             })
             .await
@@ -474,6 +612,15 @@ impl NativeHost {
         self.step("schedule_driver.dispose");
         if let Some(driver) = &*host.schedule_driver {
             driver.dispose().await;
+        }
+        // Ends follow, control and remote-access streams and the event forwarder.
+        self.step("session_signals.close");
+        host.session_signals.close();
+        // Drain: the forwarder emits every signal queued before the close
+        // (the hub delivers them, then ends), then the streams retire.
+        let forwarder = host.session_events_task.lock().unwrap().take();
+        if let Some(forwarder) = forwarder {
+            let _ = forwarder.await;
         }
         self.step("streams.retire");
         host.streams.retire();

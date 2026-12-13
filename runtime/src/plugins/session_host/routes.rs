@@ -99,39 +99,45 @@ impl SessionHost {
                     .and_then(|value| success(RawValue::from_string(value).map_err(|e| HostError::internal(e.to_string()))?))
                     .map_err(HostError::into_ipc)
             }
-            _ => {
-                // Storage reads stay off the async workers.
-                let (host, endpoint, request) = (self.clone(), endpoint.to_owned(), request.to_owned());
-                crate::offthread::blocking(move || host.call_blocking(&endpoint, &request, &cancel)).await
-            }
+            // Live registry and host facts are read on this (host) thread;
+            // only the cold store and engine I/O leaves it, with owned data
+            // (thread policy layer A).
+            _ => self.call_on_host(endpoint, request, &cancel).await,
         }
     }
 
-    fn call_blocking(&self, endpoint: &str, request: &str, cancel: &super::search::Cancel) -> Result<String, String> {
+    async fn call_on_host(&self, endpoint: &str, request: &str, cancel: &super::search::Cancel) -> Result<String, String> {
         let result = match endpoint {
             "session/list" => {
                 // `SessionListRequest` is a reserved object; its fields are ignored.
-                request::decode::<serde_json::Map<String, serde_json::Value>>("session/list", request)
-                    .and_then(|_| self.list())
-                    .and_then(success)
+                match request::decode::<serde_json::Map<String, serde_json::Value>>("session/list", request) {
+                    Ok(_) => self.list_on_host().await.and_then(success),
+                    Err(error) => Err(error),
+                }
             }
             "session/page" | "session/events" => {
                 let name = if endpoint == "session/page" { "session/page" } else { "session/events" };
-                request::decode::<PageRequest>(name, request).and_then(|request| {
-                    let page = self.page(&request)?;
-                    let page = RawValue::from_string(page).map_err(|e| HostError::internal(e.to_string()))?;
-                    success(page)
-                })
+                match request::decode::<PageRequest>(name, request) {
+                    Ok(request) => self.page_on_host(&request).await.and_then(|page| {
+                        let page = RawValue::from_string(page).map_err(|e| HostError::internal(e.to_string()))?;
+                        success(page)
+                    }),
+                    Err(error) => Err(error),
+                }
             }
-            "session/projections" => request::decode::<super::projections::ProjectionsRequest>("session/projections", request)
-                .and_then(|request| {
-                    let value = self.projections(&request)?;
-                    let value = RawValue::from_string(value).map_err(|e| HostError::internal(e.to_string()))?;
-                    success(value)
-                }),
-            "session/search" => request::decode::<super::search::SearchWire>("session/search", request)
-                .and_then(|request| self.search(&request.query, cancel))
-                .and_then(success),
+            "session/projections" => {
+                match request::decode::<super::projections::ProjectionsRequest>("session/projections", request) {
+                    Ok(request) => self.projections_on_host(&request).await.and_then(|value| {
+                        let value = RawValue::from_string(value).map_err(|e| HostError::internal(e.to_string()))?;
+                        success(value)
+                    }),
+                    Err(error) => Err(error),
+                }
+            }
+            "session/search" => match request::decode::<super::search::SearchWire>("session/search", request) {
+                Ok(request) => self.search_on_host(&request.query, cancel).await.and_then(success),
+                Err(error) => Err(error),
+            },
             _ => Err(HostError::new(
                 "gateway/invocation-unavailable",
                 format!("typert gateway: {endpoint}: no active Remote method exports this endpoint"),
@@ -143,8 +149,9 @@ impl SessionHost {
     async fn attachment_call(&self, request: &str) -> Result<String, String> {
         let request: super::commands::AttachmentRequest =
             request::decode("session/attachment", request).map_err(HostError::into_ipc)?;
-        let host = self.clone();
-        let value = crate::offthread::blocking(move || host.attachment(&request)).await?;
+        // Only the attachment store (a path) and the owned request cross.
+        let store = self.attachments.clone();
+        let value = crate::offthread::blocking(move || super::commands::read_attachment(store.as_ref(), &request)).await?;
         let value = RawValue::from_string(value).map_err(|e| HostError::internal(e.to_string()).into_ipc())?;
         success(value).map_err(HostError::into_ipc)
     }

@@ -141,3 +141,75 @@ fn host_only_state_reached_off_the_host_thread_panics() {
     assert_eq!(runtime.block_on(host.run(move || shared.len())).unwrap(), 3);
     runtime.block_on(host.shutdown());
 }
+
+/// desktop-on-plugin_host stage 1: the desktop profile mounts as a plugin-host
+/// root on the dsh-host thread, with that thread's mailbox as `hostMailbox`
+/// and the Host's Session store shared; one desktop Session turn runs through
+/// the spine's agent loop there and its writer closes with the root.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_plugin_host_root_runs_a_turn_on_the_host_thread() {
+    use ported_runtime::{
+        desktop_profile::DesktopProfile,
+        desktop_root::{compose_rows, DesktopRoot, DesktopRootParts, RootProfile},
+        plugin_host::registries::llm::{Adapter, BoxStream, Chunks, GenerateOptions, Llm, ModelInfo},
+        plugins::{agent_loop::Agents, session_persistence_jsonl::SessionPersistence},
+        sqlite_sessions::LiveSqliteSessions,
+    };
+    use serde_json::json;
+    struct Scripted;
+    impl Adapter for Scripted {
+        fn model_info(&self, _: &str, _: &str) -> Result<ModelInfo, String> {
+            Ok(ModelInfo::default())
+        }
+        fn stream(&self, _: GenerateOptions) -> BoxStream {
+            Box::new(Chunks(vec![
+                json!({"type": "block-start", "index": 0, "blockType": "text"}),
+                json!({"type": "text-delta", "index": 0, "text": "hi"}),
+                json!({"type": "block-end", "index": 0, "block": {"type": "text", "text": "hi"}}),
+                json!({"type": "finish", "reason": {"kind": "stop"}}),
+            ].into()))
+        }
+    }
+    let host = thread();
+    let home = tempfile::tempdir().unwrap();
+    let home_path = std::fs::canonicalize(home.path()).unwrap();
+    let mailbox = host.mailbox();
+    let outcome = host
+        .spawn(move || async move {
+            let profile = DesktopProfile::open(&home_path)?;
+            let store = profile.jsonl_session_store(&home_path)?.ok_or("no JSONL store")?;
+            let reader = store.clone();
+            let live = Arc::new(LiveSqliteSessions::new(store.clone()));
+            let persistence = Arc::new(SessionPersistence::new(store, live.clone()));
+            let root = DesktopRoot::mount(DesktopRootParts {
+                home: home_path.clone(),
+                profile: RootProfile::of(&profile, &home_path)?,
+                env: profile.launch_environment.process_env(),
+                launch_environment: profile.launch_environment.snapshot.clone(),
+                telemetry_disabled_env: None,
+                mailbox,
+                persistence: Some(persistence),
+                compose: Some(compose_rows()),
+            })?;
+            // The shell publishes its window (`appReady`).
+            root.ready();
+            let ctx = root.context().clone();
+            let llm = ctx.get::<Llm>("llm").ok_or("no llm")?;
+            let _adapter = llm.register_adapter(&ctx, vec!["scripted".into()], Arc::new(Scripted))?;
+            let agents = ctx.get::<Agents>("agents").ok_or("no agents")?;
+            let agent = agents.create("s1", &home_path.to_string_lossy(), "scripted", "m").await?;
+            let on_host = policy::is_host_thread();
+            agent.followup(json!({"role": "user", "id": "m1", "source": {"kind": "user"},
+                "content": [{"type": "text", "text": "hello"}]}))?;
+            agent.when_idle().await;
+            root.dispose().await;
+            let stored = reader.headers()?;
+            Ok::<_, String>((on_host, stored.len()))
+        })
+        .await
+        .unwrap();
+    let (on_host, sessions) = outcome.unwrap();
+    assert!(on_host, "the root's Agents run on the dsh-host thread");
+    assert_eq!(sessions, 1, "the turn's Session is stored in the Host's store");
+    host.shutdown().await;
+}

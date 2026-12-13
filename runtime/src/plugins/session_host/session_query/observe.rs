@@ -78,49 +78,70 @@ fn read_failure(id: &str, error: String) -> ObserveError {
 }
 
 impl SessionHost {
-    /// Synchronous body of [`SessionObserver::observe_session`].
+    /// Synchronous body of [`SessionObserver::observe_session`] (the cold
+    /// read runs on the calling thread).
     pub fn observe_session_now(&self, id: &str) -> Result<SessionObservation, ObserveError> {
         let key = WireText::from(id);
+        let observed = self.observe_with(&key, |header, snapshot, _| self.observation(id, header, snapshot));
+        observed.map_err(|failure| observe_failure(id, failure))
+    }
+
+    /// [`Self::observe_session_now`] for a caller on the host thread: only
+    /// the cold read leaves it.
+    pub async fn observe_session_on_host(&self, id: &str) -> Result<SessionObservation, ObserveError> {
+        let key = WireText::from(id);
+        let observed = self.observe_async(&key, |header, snapshot, _| self.observation(id, header, snapshot)).await;
+        observed.map_err(|failure| observe_failure(id, failure))
+    }
+
+    /// The observation of one cut: its events and the registry's projections.
+    fn observation(
+        &self,
+        id: &str,
+        header: &crate::session_files::Header,
+        snapshot: &crate::session_history::Snapshot,
+    ) -> Result<SessionObservation, HostError> {
         let registry = self.projections.clone();
-        self.observe_with(&key, |header, snapshot, _| {
-            let failed = |e: String| HostError::internal(format!("failed to project session \"{id}\": {e}"));
-            let events = snapshot
-                .event_wires()
-                .map(|raw| serde_json::from_str::<Value>(raw.get()).map(Arc::new))
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|e| HostError::internal(format!("stored session \"{id}\" is corrupt: {e}")))?;
-            let projections = match &registry {
-                None => None,
-                Some(registry) => {
-                    let baseline = registry.replay_snapshot(header, snapshot).map_err(failed)?;
-                    let mut values = BTreeMap::new();
-                    for (key, raw) in baseline.values {
-                        let value = serde_json::from_str(raw.get()).map_err(|e| failed(e.to_string()))?;
-                        values.insert(key.to_string(), value);
-                    }
-                    Some(values)
+        let failed = |e: String| HostError::internal(format!("failed to project session \"{id}\": {e}"));
+        let events = snapshot
+            .event_wires()
+            .map(|raw| serde_json::from_str::<Value>(raw.get()).map(Arc::new))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| HostError::internal(format!("stored session \"{id}\" is corrupt: {e}")))?;
+        let projections = match &registry {
+            None => None,
+            Some(registry) => {
+                let baseline = registry.replay_snapshot(header, snapshot).map_err(failed)?;
+                let mut values = BTreeMap::new();
+                for (key, raw) in baseline.values {
+                    let value = serde_json::from_str(raw.get()).map_err(|e| failed(e.to_string()))?;
+                    values.insert(key.to_string(), value);
                 }
-            };
-            Ok(SessionObservation {
-                header: serde_json::to_value(header).map_err(|e| HostError::internal(e.to_string()))?,
-                events,
-                inherited_event_count: snapshot.inherited_count() as u64,
-                projections,
-            })
-        })
-        .map_err(|failure| match failure {
-            ObserveFailure::NotFound => ObserveError::new(NOT_FOUND, format!("session \"{id}\" not found")),
-            ObserveFailure::Header(error) => {
-                if error.contains("identity mismatch") {
-                    read_failure(id, error)
-                } else {
-                    ObserveError::new(PERSISTENCE_FAILED, format!("failed to observe session \"{id}\": {error}"))
-                }
+                Some(values)
             }
-            ObserveFailure::Read(error) => read_failure(id, error),
-            // Projection and event decoding failures are `SESSION_QUERY_CORRUPT_SESSION`.
-            ObserveFailure::Callback(error) => ObserveError::new(CORRUPT_SESSION, error.message_string()),
+        };
+        Ok(SessionObservation {
+            header: serde_json::to_value(header).map_err(|e| HostError::internal(e.to_string()))?,
+            events,
+            inherited_event_count: snapshot.inherited_count() as u64,
+            projections,
         })
+    }
+}
+
+fn observe_failure(id: &str, failure: ObserveFailure) -> ObserveError {
+    match failure {
+        ObserveFailure::NotFound => ObserveError::new(NOT_FOUND, format!("session \"{id}\" not found")),
+        ObserveFailure::Header(error) => {
+            if error.contains("identity mismatch") {
+                read_failure(id, error)
+            } else {
+                ObserveError::new(PERSISTENCE_FAILED, format!("failed to observe session \"{id}\": {error}"))
+            }
+        }
+        ObserveFailure::Read(error) => read_failure(id, error),
+        // Projection and event decoding failures are `SESSION_QUERY_CORRUPT_SESSION`.
+        ObserveFailure::Callback(error) => ObserveError::new(CORRUPT_SESSION, error.message_string()),
     }
 }
 
@@ -130,10 +151,12 @@ impl SessionObserver for SessionHost {
         let id = id.to_string();
         Box::pin(async move {
             aborted(&signal)?;
-            // The original passes the signal into the persistence stat and
-            // load, so an abort ends a stalled read at once; the blocking
-            // job is left to finish and its result dropped.
-            let read = crate::offthread::blocking(move || host.observe_session_now(&id));
+            // The live registry is read on the task that polls this future;
+            // only the cold read goes to the blocking pool (thread policy
+            // layer A). The original passes the signal into the persistence
+            // stat and load, so an abort ends a stalled read at once; the
+            // blocking job is left to finish and its result dropped.
+            let read = host.observe_session_on_host(&id);
             let mut abort = signal.clone();
             let read = tokio::select! {
                 read = read => read,

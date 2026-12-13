@@ -262,6 +262,15 @@ impl HostEnvironment {
         })
     }
 
+    /// The environment a child of the Host inherits, as text (the plugin
+    /// root's `process.env`); entries that are not Unicode are left out.
+    pub fn process_env(&self) -> std::collections::HashMap<String, String> {
+        self.native
+            .iter()
+            .filter_map(|(name, value)| Some((name.to_str()?.to_owned(), value.to_str()?.to_owned())))
+            .collect()
+    }
+
     pub fn configure_child(&self, command: &mut Command) {
         command
             .env_clear()

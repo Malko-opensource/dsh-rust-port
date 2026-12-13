@@ -594,3 +594,74 @@ pub(crate) async fn session_select_model(
     .await
     .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
 }
+
+/// Unary `session/*` endpoints served by the native Session host
+/// (`ported_runtime::plugins::session_host`). The packet is `{ok:true,value}`
+/// JSON; a failure is Remote failure JSON. `requestId` names the call for
+/// [`session_host_cancel`] (the renderer's `AbortSignal`).
+#[tauri::command]
+pub(crate) async fn session_host_request(
+    webview: Webview,
+    endpoint: String,
+    request: String,
+    request_id: Option<String>,
+) -> Result<String, String> {
+    native_documents::trusted(&webview)?;
+    let host = backend::access(&webview)?;
+    // The reads and commands touch the live writers and the Agent registry:
+    // they run on the host thread, keeping the Host admitted until they settle.
+    host.spawn(move |host| async move {
+        // A profile without the Session controller exports none of its methods.
+        let Some(session_host) = host.session_host.clone() else {
+            return Err(failure(
+                "gateway/invocation-unavailable",
+                &format!("typert gateway: {endpoint}: no active Remote method exports this endpoint"),
+                json!({"endpoint": endpoint}),
+            ));
+        };
+        let cancel = request_id.as_deref().map(|id| session_host.cancellations.begin(id)).unwrap_or_default();
+        let result = session_host.call_with(&endpoint, &request, cancel.clone()).await;
+        if let Some(id) = &request_id {
+            session_host.cancellations.end_entry(id, &cancel);
+        }
+        result
+    })
+    .await
+    .map_err(|error| failure("gateway/internal", &error.to_string(), json!({})))?
+}
+
+/// Cancel one in-flight [`session_host_request`] by its `requestId`.
+#[tauri::command]
+pub(crate) async fn session_host_cancel(webview: Webview, request_id: String) -> Result<(), String> {
+    native_documents::trusted(&webview)?;
+    let host = backend::access(&webview)?;
+    // The registry is Session host state: cancel and clean up on the host thread.
+    let id = request_id.clone();
+    let marked = host
+        .run(move |host| {
+            host.session_host
+                .as_ref()
+                .map(|session_host| session_host.cancellations.cancel_entry(&id))
+        })
+        .await
+        .map_err(|error| error.to_string())?;
+    // The admission is not held across the wait: teardown never waits on it.
+    drop(host);
+    if let Some(marked) = marked {
+        // A cancel for a request that already settled (or never began) leaves
+        // its entry behind: drop that entry, and only that one, a minute later,
+        // if the same Host still runs.
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            let Ok(host) = backend::access(&webview) else { return };
+            let _ = host
+                .run(move |host| {
+                    if let Some(session_host) = host.session_host.as_ref() {
+                        session_host.cancellations.end_entry(&request_id, &marked);
+                    }
+                })
+                .await;
+        });
+    }
+    Ok(())
+}

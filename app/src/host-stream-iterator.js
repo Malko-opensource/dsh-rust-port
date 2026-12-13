@@ -24,6 +24,11 @@ function encodeArguments(endpoint, payload) {
       }
     }
   }
+  if (endpoint === 'session/follow' && keys.length === 1 && keys[0] === 'request') {
+    // The Host validates the follow request against its strict schema.
+    const request = Object.getOwnPropertyDescriptor(args, 'request')?.value;
+    if (plain(request)) return JSON.stringify({args:{request}});
+  }
   return '{"args":{' + keys.map(key => JSON.stringify(String(key)) + ':null').join(',') + '}}';
 }
 

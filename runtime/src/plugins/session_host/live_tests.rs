@@ -865,6 +865,194 @@ fn a_writer_attaching_during_the_cold_read_wins_the_observation() {
     assert_eq!(observed.projections.unwrap()["title"], "attached");
 }
 
+/// GPT desktop-spine2 B1 (thread policy layer A): the unary routes, the
+/// Remote event forwarder and `sessionQuery.observeSession` read the live
+/// registry, the live logs and the Agent roster on the calling (host) task;
+/// only cold store and engine I/O runs in `offthread::blocking` jobs. The
+/// host's live readers assert the host thread, so any of them reached from
+/// a blocking job panics here (debug build).
+#[test]
+fn session_routes_read_live_state_on_the_calling_thread() {
+    use super::session_query::observe::SessionObserver;
+    let mut f = fixture();
+    let rt = runtime();
+    let _context = rt.enter();
+    let stored = f.live.create(&header(&f, "stored", None), None).unwrap().unwrap();
+    stored.append(vec![message("m1", "cold shared")]).unwrap();
+    rt.block_on(f.live.dispose(&stored)).unwrap();
+    let writer = f.live.create(&header(&f, "bound", None), None).unwrap().unwrap();
+    writer.append(vec![message("m2", "live shared")]).unwrap();
+    let mut config = serde_json::Map::new();
+    config.insert("path".into(), json!(":memory:"));
+    let engine = super::session_query::SqliteSearch::new(
+        super::session_query::Config::resolve(&config).unwrap(),
+        f.host.store.clone(),
+        Some(f.live.clone()),
+    )
+    .unwrap();
+    f.host.search = Some(Arc::new(engine));
+    let host = f.host.clone();
+    rt.block_on(async {
+        let call = |endpoint: &'static str, request: String| {
+            let host = host.clone();
+            async move {
+                let packet = host.call(endpoint, &request).await.unwrap_or_else(|e| panic!("{endpoint}: {e}"));
+                serde_json::from_str::<Value>(&packet).unwrap()["value"].clone()
+            }
+        };
+        let list = call("session/list", "{}".into()).await;
+        let ids: Vec<&str> = list["items"].as_array().unwrap().iter().map(|row| row["sessionId"].as_str().unwrap()).collect();
+        assert!(ids.contains(&"bound") && ids.contains(&"stored"), "{list}");
+        for id in ["bound", "stored"] {
+            let address = json!({"address": {"kind": "session", "sessionId": id}}).to_string();
+            assert!(call("session/page", address.clone()).await["records"].is_array());
+            assert!(call("session/events", address).await["records"].is_array());
+            let projections = call("session/projections", json!({"sessionId": id}).to_string()).await;
+            assert_eq!(projections["kind"], "sequenced", "{id}: {projections}");
+        }
+        let found = call("session/search", json!({"query": "shared"}).to_string()).await;
+        let hits: Vec<&str> = found["items"].as_array().unwrap().iter().map(|hit| hit["sessionId"].as_str().unwrap()).collect();
+        assert!(hits.contains(&"bound") && hits.contains(&"stored"), "{found}");
+        let (_abort, signal) = tokio::sync::watch::channel(false);
+        assert_eq!(host.observe_session("bound", signal.clone()).await.unwrap().events.len(), 1);
+        assert_eq!(host.observe_session("stored", signal).await.unwrap().events.len(), 1);
+        // The forwarder summarizes `session/created` on this task.
+        let emitted = Arc::new(Mutex::new(Vec::new()));
+        let emit: super::events::Emit = Arc::new({
+            let emitted = emitted.clone();
+            move |event: &str, _: &[crate::wire_json::WireJson]| {
+                emitted.lock().unwrap().push(event.to_owned());
+                Ok(())
+            }
+        });
+        let forwarder = tokio::spawn(host.remote_event_task(emit).unwrap());
+        let late = f.live.create(&header(&f, "late", None), None).unwrap().unwrap();
+        late.append(vec![title("late")]).unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(emitted.lock().unwrap().iter().any(|event| event == "api-session/added"), "{:?}", emitted.lock().unwrap());
+        forwarder.abort();
+    });
+}
+
+/// The search engine of a host whose store runs `during` (once) inside the
+/// engine's first cold read, on the blocking job's thread.
+fn hooked_search(f: &mut Fixture, during: Box<dyn FnOnce() + Send>) {
+    let store = hooked(f, None);
+    *store.during_read.lock().unwrap() = Some(during);
+    let mut config = serde_json::Map::new();
+    config.insert("path".into(), json!(":memory:"));
+    let engine = super::session_query::SqliteSearch::new(
+        super::session_query::Config::resolve(&config).unwrap(),
+        store.clone(),
+        Some(f.live.clone()),
+    )
+    .unwrap();
+    f.host.store = store as Arc<dyn crate::session_files::SessionReader>;
+    f.host.search = Some(Arc::new(engine));
+}
+
+/// Runs `change` on the host task while the engine's cold read waits for it:
+/// the hook only signals and waits, so no host state leaves the host thread.
+fn during_cold_read(
+    rt: &tokio::runtime::Runtime,
+    change: impl FnOnce() + Send + 'static,
+) -> Box<dyn FnOnce() + Send> {
+    let (start, started) = tokio::sync::oneshot::channel::<()>();
+    let (done, finished) = std::sync::mpsc::channel::<()>();
+    rt.spawn(async move {
+        if started.await.is_ok() {
+            change();
+            let _ = done.send(());
+        }
+    });
+    Box::new(move || {
+        let _ = start.send(());
+        finished.recv_timeout(Duration::from_secs(5)).expect("the host task made its change");
+    })
+}
+
+fn search_hits(f: &Fixture, rt: &tokio::runtime::Runtime) -> (Value, Vec<String>) {
+    let packet = rt.block_on(f.host.call("session/search", &json!({"query": "shared"}).to_string())).unwrap();
+    let found: Value = serde_json::from_str::<Value>(&packet).unwrap()["value"].clone();
+    let hits = found["items"].as_array().unwrap().iter().map(|hit| hit["sessionId"].as_str().unwrap().to_owned()).collect();
+    (found, hits)
+}
+
+/// GPT sh-b1 should-fix: a Session that becomes live while the engine reads
+/// the store off the host thread makes the search retry once with a fresh
+/// live view (the original's `_observeStable` live-membership check), so the
+/// new live owner is searched.
+#[test]
+fn a_search_retries_when_a_writer_binds_during_the_cold_reads() {
+    let mut f = fixture();
+    let rt = runtime();
+    let _context = rt.enter();
+    let stored = f.live.create(&header(&f, "stored", None), None).unwrap().unwrap();
+    stored.append(vec![message("m1", "cold shared")]).unwrap();
+    rt.block_on(f.live.dispose(&stored)).unwrap();
+    let (live, h) = (f.live.clone(), header(&f, "late", None));
+    let during = during_cold_read(&rt, move || {
+        let writer = live.create(&h, None).unwrap().unwrap();
+        writer.append(vec![message("m2", "late shared")]).unwrap();
+    });
+    hooked_search(&mut f, during);
+    let (found, hits) = search_hits(&f, &rt);
+    assert!(hits.iter().any(|id| id == "stored") && hits.iter().any(|id| id == "late"), "{found}");
+}
+
+/// GPT sh-b1 round 2 blocker: a live Session that appends while the engine
+/// reads the store is searched again at its new cut (the original reads live
+/// documents after its cold reads).
+#[test]
+fn a_search_sees_an_append_made_during_the_cold_reads() {
+    let mut f = fixture();
+    let rt = runtime();
+    let _context = rt.enter();
+    let stored = f.live.create(&header(&f, "stored", None), None).unwrap().unwrap();
+    stored.append(vec![message("m1", "cold shared")]).unwrap();
+    rt.block_on(f.live.dispose(&stored)).unwrap();
+    let writer = f.live.create(&header(&f, "bound", None), None).unwrap().unwrap();
+    writer.append(vec![message("m2", "nothing yet")]).unwrap();
+    let during = during_cold_read(&rt, move || {
+        writer.append(vec![message("m3", "appended shared")]).unwrap();
+    });
+    hooked_search(&mut f, during);
+    let (found, hits) = search_hits(&f, &rt);
+    assert!(hits.iter().any(|id| id == "stored") && hits.iter().any(|id| id == "bound"), "{found}");
+}
+
+/// A detached engine handle holds no live writer registry: without a live
+/// view it searches the store alone.
+#[test]
+fn a_detached_search_engine_reads_no_live_writer() {
+    use super::search::{SearchRequest, SessionSearchProvider};
+    let f = fixture();
+    let rt = runtime();
+    let _context = rt.enter();
+    let writer = f.live.create(&header(&f, "bound", None), None).unwrap().unwrap();
+    writer.append(vec![message("m1", "live shared")]).unwrap();
+    let mut config = serde_json::Map::new();
+    config.insert("path".into(), json!(":memory:"));
+    let engine = super::session_query::SqliteSearch::new(
+        super::session_query::Config::resolve(&config).unwrap(),
+        f.host.store.clone(),
+        Some(f.live.clone()),
+    )
+    .unwrap();
+    let ask = || SearchRequest { query: "shared".into(), ..Default::default() };
+    assert_eq!(engine.search_sessions(&ask()).unwrap().items.len(), 1, "the engine reads its live writer");
+    let detached = engine.detached().expect("a detached handle");
+    assert!(detached.search_sessions(&ask()).unwrap().items.is_empty(), "the detached handle has none");
+}
+
+fn message(id: &str, text: &str) -> SessionEventInput {
+    input(&json!({
+        "type": "user/message",
+        "data": {"content": [{"type": "text", "text": text}], "source": {"kind": "user"}, "role": "user", "id": id},
+        "options": {"surfaceOp": "append"},
+    }))
+}
+
 /// GPT sh-landing should-fix: an abort ends an observation whose cold read
 /// is stalled, as the original's signal does inside the persistence load.
 #[test]
