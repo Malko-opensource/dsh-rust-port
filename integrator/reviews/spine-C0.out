@@ -1,0 +1,7 @@
+**No BLOCKER.** Both conclusions match the code, and the patch is limited to one desktop root test.
+
+- The desktop profile starts the base bundle, whose agent-team row resolves through the ported plugin catalog. The new `ctx.has("agentTeams")` assertion checks that the service is mounted. The gateway checks for its bridge before looking up `agentId`, so `gateway/lookup-not-found` for `"missing"` confirms the route is available in this test.
+- The original command execution retains the handler found at lookup, with no registration re-check after attachment admission. It appends `command/run` and invokes that handler; it has no in-flight count. The Rust path likewise retains the found command and invokes its handler without re-checking registration. The reported “neither refused nor counted” conclusion is sound.
+
+**NIT:** The new gateway assertion stops at lookup, so it does not test a successful `setEnabled` invocation in the desktop profile. Its comment accurately describes the narrower claim.
+EXIT 0

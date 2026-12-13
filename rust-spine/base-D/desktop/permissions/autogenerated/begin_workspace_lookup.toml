@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-begin-workspace-lookup"
+description = "Enables the begin_workspace_lookup command without any pre-configured scope."
+commands.allow = ["begin_workspace_lookup"]
+
+[[permission]]
+identifier = "deny-begin-workspace-lookup"
+description = "Denies the begin_workspace_lookup command without any pre-configured scope."
+commands.deny = ["begin_workspace_lookup"]

@@ -1,0 +1,3300 @@
+{
+ "settlements": {
+  "log": [
+   [
+    "forgetRelayAccess",
+    "share-1"
+   ],
+   [
+    "invalidateRelayAccess",
+    "share-1"
+   ],
+   [
+    "invalidateRelayAccess",
+    "share-1"
+   ],
+   [
+    "invalidateRelayAccess",
+    "share-1"
+   ],
+   [
+    "forgetRelayAccess",
+    "share-1"
+   ],
+   [
+    "invalidateRelayAccess",
+    "share-1"
+   ],
+   [
+    "invalidateRelayAccess",
+    "absent"
+   ]
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] share offline share=share-1 reason=relay refused registration status=401"
+   ],
+   [
+    "warn",
+    "[liveshare] share offline share=share-1 reason="
+   ],
+   [
+    "warn",
+    "[liveshare] share offline share=absent reason=boom"
+   ]
+  ],
+  "result": [
+   {
+    "ok": true
+   },
+   {
+    "ok": false,
+    "error": "relay refused registration status=401"
+   },
+   {
+    "ok": false
+   },
+   [
+    {
+     "shareId": "share-1",
+     "online": false,
+     "reconnectStopped": true,
+     "sessionTitle": "Session",
+     "revision": 1
+    }
+   ],
+   [
+    {
+     "shareId": "share-1",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    }
+   ],
+   "999",
+   {
+    "ok": false,
+    "error": "gateway-timeout"
+   },
+   [
+    "a",
+    2000,
+    {
+     "ok": false,
+     "error": "gateway-timeout"
+    }
+   ],
+   [
+    "b",
+    2500,
+    {
+     "ok": false,
+     "error": "gateway-timeout"
+    }
+   ],
+   [
+    [
+     0,
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-1",
+       "sessionIds": [
+        "session-1"
+       ],
+       "sessionTitle": "Session",
+       "accessMode": "open",
+       "relay": "https://relay.example.test/liveshare",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "remove-share",
+      "shareId": "share-1"
+     }
+    ]
+   ],
+   [
+    {
+     "shareId": "share-1",
+     "online": true,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    }
+   ]
+  ],
+  "workers": [
+   {
+    "started": true,
+    "stopped": false
+   }
+  ]
+ },
+ "reconnect marker": {
+  "log": [
+   [
+    "invalidateRelayAccess",
+    "share-1"
+   ],
+   [
+    "invalidateRelayAccess",
+    "share-1"
+   ],
+   [
+    "invalidateRelayAccess",
+    "share-1"
+   ],
+   [
+    "invalidateRelayAccess",
+    "share-1"
+   ],
+   [
+    "forgetRelayAccess",
+    "share-1"
+   ]
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] share offline share=share-1 reason=deadline reached"
+   ],
+   [
+    "warn",
+    "[liveshare] share offline share=share-1 reason=deadline reached"
+   ],
+   [
+    "warn",
+    "[liveshare] share offline share=share-1 reason=x"
+   ],
+   [
+    "warn",
+    "[liveshare] share offline share=share-1 reason=deadline reached"
+   ]
+  ],
+  "result": [
+   [
+    {
+     "shareId": "share-1",
+     "online": false,
+     "reconnectStopped": true,
+     "sessionTitle": "Session",
+     "revision": 1
+    }
+   ],
+   [
+    {
+     "shareId": "share-1",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    }
+   ],
+   [
+    {
+     "shareId": "share-1",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    }
+   ],
+   [
+    {
+     "shareId": "share-1",
+     "online": true,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    }
+   ]
+  ],
+  "workers": [
+   {
+    "started": true,
+    "stopped": false
+   }
+  ]
+ },
+ "viewer requests": {
+  "log": [
+   [
+    "applyRelayAccess",
+    "share-1",
+    {
+     "type": "share-access-state",
+     "registrationToken": "r",
+     "shareId": "share-1",
+     "version": 1,
+     "accessMode": "open",
+     "allowedSubjectIds": [],
+     "sessionMode": "view"
+    }
+   ],
+   [
+    "answer",
+    "share-1",
+    {
+     "op": "call",
+     "path": "/api/session/list",
+     "body": null
+    },
+    {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   ],
+   [
+    "answer",
+    "share-1",
+    {
+     "op": "stream-open",
+     "id": 9007199254740991,
+     "endpoint": "events",
+     "payload": {
+      "a": 1
+     }
+    },
+    {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   ],
+   [
+    "answer",
+    "share-1",
+    {
+     "op": "stream-next",
+     "id": 3
+    },
+    {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   ],
+   [
+    "answer",
+    "share-1",
+    {
+     "op": "stream-cancel",
+     "id": 4
+    },
+    {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   ],
+   [
+    "answer",
+    "share-1",
+    {
+     "op": "asset",
+     "path": ""
+    },
+    {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   ],
+   [
+    "answer",
+    "share-1",
+    {
+     "op": "call",
+     "path": "/api/session/list",
+     "body": {}
+    },
+    {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   ],
+   [
+    "answer",
+    "share-1",
+    {
+     "op": "call",
+     "path": "/api/session/list",
+     "body": {}
+    },
+    {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   ],
+   [
+    "answer",
+    "share-1",
+    {
+     "op": "call",
+     "path": "/api/session/list",
+     "body": {}
+    },
+    {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   ],
+   [
+    "answer",
+    "share-1",
+    {
+     "op": "call",
+     "path": "/api/session/list",
+     "body": {}
+    },
+    {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   ],
+   [
+    "aborted",
+    "share-1",
+    "Relay request ended"
+   ],
+   [
+    "aborted",
+    "share-1",
+    "Relay request ended"
+   ],
+   [
+    "answer",
+    "share-1",
+    {
+     "op": "call",
+     "path": "/api/session/list",
+     "body": {}
+    },
+    {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   ],
+   [
+    "answer",
+    "share-1",
+    {
+     "op": "call",
+     "path": "/api/session/list",
+     "body": {}
+    },
+    {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   ],
+   [
+    "aborted",
+    "share-1",
+    "Relay request ended"
+   ]
+  ],
+  "console": [
+   [
+    "error",
+    "[liveshare] viewer read failed share=share-1: boom"
+   ],
+   [
+    "error",
+    "[liveshare] viewer read failed share=share-1: plain failure"
+   ]
+  ],
+  "result": [
+   [
+    [
+     0,
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-1",
+       "sessionIds": [
+        "session-1"
+       ],
+       "sessionTitle": "Session",
+       "accessMode": "open",
+       "relay": "https://relay.example.test/liveshare",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "bad",
+      "id": 2,
+      "shareId": "share-1",
+      "status": 400,
+      "body": {
+       "error": "invalid viewer request"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "bad",
+      "id": 2,
+      "shareId": "share-1",
+      "status": 400,
+      "body": {
+       "error": "invalid viewer request"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "bad",
+      "id": 2,
+      "shareId": "share-1",
+      "status": 400,
+      "body": {
+       "error": "invalid viewer request"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "bad",
+      "id": 2,
+      "shareId": "share-1",
+      "status": 400,
+      "body": {
+       "error": "invalid viewer request"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "bad",
+      "id": 2,
+      "shareId": "share-1",
+      "status": 400,
+      "body": {
+       "error": "invalid viewer request"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "bad",
+      "id": 2,
+      "shareId": "share-1",
+      "status": 400,
+      "body": {
+       "error": "invalid viewer request"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "bad",
+      "id": 2,
+      "shareId": "share-1",
+      "status": 400,
+      "body": {
+       "error": "invalid viewer request"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "bad",
+      "id": 2,
+      "shareId": "share-1",
+      "status": 400,
+      "body": {
+       "error": "invalid viewer request"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "bad",
+      "id": 2,
+      "shareId": "share-1",
+      "status": 400,
+      "body": {
+       "error": "invalid viewer request"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "bad",
+      "id": 2,
+      "shareId": "share-1",
+      "status": 400,
+      "body": {
+       "error": "invalid viewer request"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "bad",
+      "id": 2,
+      "shareId": "share-1",
+      "status": 400,
+      "body": {
+       "error": "invalid viewer request"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "bad",
+      "id": 2,
+      "shareId": "share-1",
+      "status": 400,
+      "body": {
+       "error": "invalid viewer request"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "ok-0",
+      "id": 10,
+      "shareId": "share-1",
+      "status": 200,
+      "body": {
+       "ok": true
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "ok-1",
+      "id": 11,
+      "shareId": "share-1",
+      "status": 200,
+      "body": {
+       "ok": true
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "ok-2",
+      "id": 12,
+      "shareId": "share-1",
+      "status": 200,
+      "body": {
+       "ok": true
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "ok-3",
+      "id": 13,
+      "shareId": "share-1",
+      "status": 200,
+      "body": {
+       "ok": true
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "ok-4",
+      "id": 14,
+      "shareId": "share-1",
+      "status": 200,
+      "body": {
+       "ok": true
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "e1",
+      "id": 20,
+      "shareId": "share-1",
+      "status": 500,
+      "body": {
+       "error": "viewer-read-failed"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "e2",
+      "id": 21,
+      "shareId": "share-1",
+      "status": 500,
+      "body": {
+       "error": "viewer-read-failed"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "share-rpc-response",
+      "token": "same",
+      "id": 40,
+      "shareId": "share-1",
+      "status": 201,
+      "body": {
+       "id": 40
+      }
+     }
+    ]
+   ]
+  ],
+  "workers": [
+   {
+    "started": true,
+    "stopped": false
+   }
+  ]
+ },
+ "registration payloads": {
+  "log": [],
+  "console": [],
+  "result": [
+   {
+    "shareId": "share-1",
+    "sessionId": "session-1",
+    "sessionTitle": "Session",
+    "accessMode": "open",
+    "relay": "https://relay.example.test/liveshare",
+    "gatewayToken": "gateway-token",
+    "ownerCredential": "relay-token",
+    "ownerProviderId": "owner-p",
+    "ownerTenantId": "owner-t",
+    "ownerDisplayName": "Credential Owner",
+    "dshVersion": "0.2.3-alpha.3",
+    "platform": "macos",
+    "ownerInstanceId": "instance-1",
+    "allowedSubjectIds": [
+     "deployment",
+     "alice"
+    ],
+    "expiresAt": "2030-01-01T00:00:00Z",
+    "allowsFork": true,
+    "sessionMode": "write"
+   },
+   {
+    "shareId": "share-1",
+    "sessionId": "session-1",
+    "sessionTitle": "Session",
+    "accessMode": "open",
+    "relay": "https://relay.example.test/liveshare/",
+    "gatewayToken": "gateway-token",
+    "ownerCredential": "relay-token",
+    "ownerProviderId": "owner-p",
+    "ownerTenantId": "owner-t",
+    "ownerDisplayName": "Credential Owner",
+    "dshVersion": "0.2.3-alpha.3",
+    "platform": "macos",
+    "ownerInstanceId": "instance-1",
+    "allowedSubjectIds": [
+     "deployment"
+    ]
+   },
+   {
+    "shareId": "share-1",
+    "sessionId": "session-1",
+    "sessionTitle": "Session",
+    "accessMode": "open",
+    "relay": "https://other.example.test/liveshare",
+    "gatewayToken": "gateway-token",
+    "ownerProviderId": "owner-p",
+    "ownerTenantId": "owner-t",
+    "ownerDisplayName": "other.example.test",
+    "dshVersion": "0.2.3-alpha.3",
+    "platform": "macos",
+    "ownerInstanceId": "instance-1",
+    "allowedSubjectIds": [
+     "deployment"
+    ]
+   },
+   {
+    "shareId": "share-1",
+    "sessionId": "session-1",
+    "sessionTitle": "Session",
+    "accessMode": "open",
+    "relay": "https://relay.example.test/liveshare",
+    "gatewayToken": "gateway-token",
+    "ownerCredential": "token",
+    "ownerProviderId": "owner-p",
+    "ownerTenantId": "owner-t",
+    "ownerDisplayName": "ou_123",
+    "dshVersion": "0.2.3-alpha.3",
+    "platform": "macos",
+    "ownerInstanceId": "instance-1",
+    "allowedSubjectIds": [
+     "deployment"
+    ]
+   },
+   {
+    "shareId": "share-1",
+    "sessionId": "session-1",
+    "sessionTitle": "Session",
+    "accessMode": "open",
+    "relay": "https://relay.example.test:8443/liveshare",
+    "gatewayToken": "gateway-token",
+    "ownerProviderId": "owner-p",
+    "ownerTenantId": "owner-t",
+    "ownerDisplayName": "relay.example.test:8443",
+    "dshVersion": "0.2.3-alpha.3",
+    "platform": "macos",
+    "ownerInstanceId": "instance-1",
+    "allowedSubjectIds": [
+     "deployment"
+    ]
+   },
+   {
+    "shareId": "share-1",
+    "sessionId": "session-1",
+    "sessionTitle": "Session",
+    "accessMode": "open",
+    "relay": "https://relay.example.test:443/liveshare",
+    "gatewayToken": "gateway-token",
+    "ownerProviderId": "owner-p",
+    "ownerTenantId": "owner-t",
+    "ownerDisplayName": "relay.example.test",
+    "dshVersion": "0.2.3-alpha.3",
+    "platform": "macos",
+    "ownerInstanceId": "instance-1",
+    "allowedSubjectIds": [
+     "deployment"
+    ]
+   },
+   {
+    "shareId": "share-1",
+    "sessionId": "session-1",
+    "sessionTitle": "Session",
+    "accessMode": "open",
+    "relay": "https://relay.example.test/liveshare",
+    "gatewayToken": "gateway-token",
+    "ownerCredential": "old",
+    "ownerProviderId": "owner-p",
+    "ownerTenantId": "owner-t",
+    "ownerDisplayName": "relay.example.test",
+    "dshVersion": "0.2.3-alpha.3",
+    "platform": "macos",
+    "ownerInstanceId": "instance-1",
+    "allowedSubjectIds": [
+     "deployment"
+    ]
+   },
+   [
+    "throws",
+    "Error: a share must carry at least one source Session"
+   ],
+   [
+    "throws",
+    "Error: liveshare relayUrl must be an absolute URL"
+   ],
+   {
+    "shareId": "share-1",
+    "sessionId": "session-1",
+    "sessionTitle": "Session",
+    "accessMode": "open",
+    "relay": "https://relay.example.test/liveshare",
+    "gatewayToken": "gateway-token",
+    "ownerProviderId": "owner-p",
+    "ownerTenantId": "owner-t",
+    "ownerDisplayName": "relay.example.test",
+    "dshVersion": "0.2.3-alpha.3",
+    "ownerInstanceId": "instance-1",
+    "allowedSubjectIds": [
+     "deployment"
+    ]
+   }
+  ],
+  "workers": []
+ },
+ "reregister offline shares": {
+  "log": [],
+  "console": [],
+  "result": [
+   [
+    [
+     0,
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "offline",
+       "sessionId": "session-1",
+       "sessionTitle": "Session",
+       "accessMode": "open",
+       "relay": "https://relay.example.test/liveshare",
+       "gatewayToken": "gateway-token",
+       "ownerCredential": "token",
+       "ownerProviderId": "owner-p",
+       "ownerTenantId": "owner-t",
+       "ownerDisplayName": "Owner",
+       "dshVersion": "0.2.3-alpha.3",
+       "platform": "macos",
+       "ownerInstanceId": "instance-1",
+       "allowedSubjectIds": [
+        "deployment"
+       ],
+       "allowsFork": false,
+       "sessionMode": "view"
+      }
+     }
+    ],
+    [
+     0,
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "second",
+       "sessionId": "session-1",
+       "sessionTitle": "Session",
+       "accessMode": "open",
+       "relay": "https://relay.example.test/liveshare",
+       "gatewayToken": "gateway-token",
+       "ownerCredential": "token",
+       "ownerProviderId": "owner-p",
+       "ownerTenantId": "owner-t",
+       "ownerDisplayName": "Owner",
+       "dshVersion": "0.2.3-alpha.3",
+       "platform": "macos",
+       "ownerInstanceId": "instance-1",
+       "allowedSubjectIds": [
+        "deployment"
+       ],
+       "expiresAt": "2030-01-01T00:00:00Z",
+       "allowsFork": false,
+       "sessionMode": "view"
+      }
+     }
+    ]
+   ],
+   [
+    {
+     "shareId": "offline",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    },
+    {
+     "shareId": "online",
+     "online": true,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    },
+    {
+     "shareId": "other",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    },
+    {
+     "shareId": "second",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    }
+   ],
+   2
+  ],
+  "workers": [
+   {
+    "started": true,
+    "stopped": false
+   }
+  ]
+ },
+ "credentials and identity": {
+  "log": [],
+  "console": [],
+  "result": [
+   null,
+   "fresh",
+   "forever",
+   null,
+   "token",
+   null,
+   [
+    "throws",
+    "Error: liveshare relayUrl must use http or https"
+   ],
+   {
+    "state": "verified",
+    "relay": "https://relay.example.test/liveshare",
+    "displayName": "Owner",
+    "subjectId": "s",
+    "avatarUrl": "https://a/x.png",
+    "expiresAt": "2030-01-01T00:00:00Z"
+   },
+   {
+    "state": "relay-unsupported",
+    "relay": "https://relay.example.test/liveshare",
+    "displayName": "Owner",
+    "subjectId": "s",
+    "avatarUrl": "https://a/x.png",
+    "expiresAt": "2030-01-01T00:00:00Z"
+   },
+   {
+    "state": "verified",
+    "relay": "https://relay.example.test/liveshare",
+    "displayName": "Owner",
+    "subjectId": "s",
+    "avatarUrl": "https://a/x.png",
+    "expiresAt": "2030-01-01T00:00:00Z",
+    "renewed": false,
+    "claim": {
+     "claimed": 2,
+     "skipped": 1
+    }
+   },
+   {
+    "state": "verified",
+    "relay": "https://relay.example.test/liveshare",
+    "displayName": "Owner",
+    "subjectId": "s",
+    "avatarUrl": "https://a/x.png",
+    "expiresAt": "2030-01-01T00:00:00Z",
+    "renewed": true,
+    "claim": {
+     "claimed": 1,
+     "skipped": 0
+    }
+   },
+   {
+    "state": "unverified",
+    "relay": "https://other.example.test/liveshare"
+   },
+   {
+    "state": "expired",
+    "relay": "https://relay.example.test/liveshare",
+    "displayName": "Owner",
+    "subjectId": "s",
+    "avatarUrl": "https://a/x.png",
+    "expiresAt": "2000-01-01T00:00:00Z",
+    "claim": {
+     "claimed": 2,
+     "skipped": 1
+    }
+   },
+   {
+    "state": "unverified",
+    "relay": "https://relay.example.test/liveshare",
+    "claim": {
+     "claimed": 2,
+     "skipped": 1
+    }
+   }
+  ],
+  "workers": []
+ },
+ "expiry": {
+  "log": [
+   [
+    "cancelShareTurn",
+    "far"
+   ],
+   [
+    "cancelChildTurns",
+    "far"
+   ],
+   [
+    "closeShare",
+    "far"
+   ],
+   [
+    "reconcileSourceAccess",
+    "session-1"
+   ],
+   [
+    "accessChanged"
+   ]
+  ],
+  "console": [],
+  "result": [
+   [
+    "at 59999",
+    0
+   ],
+   [
+    "at 60000",
+    [
+     [
+      "cancelShareTurn",
+      "share-1"
+     ],
+     [
+      "cancelChildTurns",
+      "share-1"
+     ],
+     [
+      "closeShare",
+      "share-1"
+     ],
+     [
+      "reconcileSourceAccess",
+      "session-1"
+     ],
+     [
+      "reconcileSourceAccess",
+      "session-2"
+     ],
+     [
+      "accessChanged"
+     ]
+    ]
+   ],
+   [
+    "extended at 120000",
+    0
+   ],
+   [
+    "extended at 180000",
+    [
+     [
+      "cancelShareTurn",
+      "share-2"
+     ],
+     [
+      "cancelChildTurns",
+      "share-2"
+     ],
+     [
+      "closeShare",
+      "share-2"
+     ],
+     [
+      "reconcileSourceAccess",
+      "session-9"
+     ],
+     [
+      "accessChanged"
+     ]
+    ]
+   ],
+   [
+    "removed",
+    [
+     [
+      "cancelShareTurn",
+      "gone"
+     ],
+     [
+      "cancelChildTurns",
+      "gone"
+     ],
+     [
+      "closeShare",
+      "gone"
+     ],
+     [
+      "reconcileSourceAccess",
+      "session-g"
+     ],
+     [
+      "accessChanged"
+     ]
+    ]
+   ],
+   [
+    "past at +0",
+    [
+     [
+      "cancelShareTurn",
+      "past"
+     ],
+     [
+      "cancelChildTurns",
+      "past"
+     ],
+     [
+      "closeShare",
+      "past"
+     ],
+     [
+      "reconcileSourceAccess",
+      "session-1"
+     ],
+     [
+      "accessChanged"
+     ]
+    ]
+   ],
+   [
+    "past at +1",
+    [
+     [
+      "cancelShareTurn",
+      "past"
+     ],
+     [
+      "cancelChildTurns",
+      "past"
+     ],
+     [
+      "closeShare",
+      "past"
+     ],
+     [
+      "reconcileSourceAccess",
+      "session-1"
+     ],
+     [
+      "accessChanged"
+     ]
+    ]
+   ],
+   [
+    "others",
+    [
+     [
+      "cancelShareTurn",
+      "past"
+     ],
+     [
+      "cancelChildTurns",
+      "past"
+     ],
+     [
+      "closeShare",
+      "past"
+     ],
+     [
+      "reconcileSourceAccess",
+      "session-1"
+     ],
+     [
+      "accessChanged"
+     ]
+    ]
+   ],
+   [
+    "far -1",
+    0,
+    1
+   ],
+   [
+    "far",
+    [
+     [
+      "cancelShareTurn",
+      "far"
+     ],
+     [
+      "cancelChildTurns",
+      "far"
+     ],
+     [
+      "closeShare",
+      "far"
+     ],
+     [
+      "reconcileSourceAccess",
+      "session-1"
+     ],
+     [
+      "accessChanged"
+     ]
+    ]
+   ]
+  ],
+  "workers": []
+ },
+ "relay rows": {
+  "log": [],
+  "console": [],
+  "result": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   [
+    "rows",
+    [
+     [
+      "fetch",
+      0,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=share+1%2F%C3%BC",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer token"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      5000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=share+1%2F%C3%BC",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer token"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      10000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=share+1%2F%C3%BC",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer token"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      15000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=share+1%2F%C3%BC",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer token"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      20000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=share+1%2F%C3%BC",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer token"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      25000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=share+1%2F%C3%BC",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer token"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      30000,
+      {
+       "url": "https://relay.example.test/liveshare?q=1%2F__liveshare%2Fshare&shareId=x",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer token"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ]
+    ]
+   ],
+   [
+    "backoff",
+    [
+     [
+      "fetch",
+      30000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=old",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t1"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      30000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      60000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=old",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t1"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      60000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      120000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=old",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t1"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      120000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      240000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=old",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t1"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      240000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      480000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=old",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t1"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      480000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      960000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=old",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t1"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      960000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      1920000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=old",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t1"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      1920000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      3720000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=old",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t1"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      3720000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "persist"
+     ],
+     [
+      "fetch",
+      3750000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      3810000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      3930000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      4170000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      4650000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      5610000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      7410000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      9210000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      11010000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      12810000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      14610000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      16410000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      18210000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      20010000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ]
+    ],
+    [
+     "odd"
+    ]
+   ],
+   [
+    "reset",
+    [
+     [
+      "fetch",
+      21630000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "fetch",
+      21630000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=third",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t3"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ],
+     [
+      "persist"
+     ],
+     [
+      "fetch",
+      21660000,
+      {
+       "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=odd",
+       "method": "DELETE",
+       "headers": {
+        "authorization": "Bearer t2"
+       },
+       "body": null,
+       "redirect": null,
+       "signal": true
+      }
+     ]
+    ],
+    [
+     "odd"
+    ]
+   ],
+   [
+    "armed twice",
+    1
+   ],
+   [
+    "disposed",
+    0
+   ],
+   [
+    "empty",
+    0
+   ],
+   [
+    "flush empty",
+    []
+   ]
+  ],
+  "workers": []
+ },
+ "connected flushes": {
+  "log": [
+   [
+    "forgetRelayAccess",
+    "share-1"
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/share?shareId=old",
+     "method": "DELETE",
+     "headers": {
+      "authorization": "Bearer t"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "persist"
+   ]
+  ],
+  "console": [],
+  "result": [
+   [
+    {
+     "shareId": "share-1",
+     "online": true,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    }
+   ],
+   []
+  ],
+  "workers": [
+   {
+    "started": true,
+    "stopped": false
+   }
+  ]
+ },
+ "titles": {
+  "log": [
+   [
+    "invalidateRelayAccess",
+    "share-1"
+   ],
+   [
+    "persist"
+   ],
+   [
+    "invalidateRelayAccess",
+    "share-2"
+   ],
+   [
+    "persist"
+   ]
+  ],
+  "console": [],
+  "result": [
+   [
+    {
+     "shareId": "share-1",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    }
+   ],
+   [
+    {
+     "shareId": "share-1",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Renamed",
+     "revision": 2
+    },
+    {
+     "shareId": "share-2",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    },
+    {
+     "shareId": "share-3",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    },
+    {
+     "shareId": "share-4",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    },
+    {
+     "shareId": "share-5",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    }
+   ],
+   [
+    [
+     0,
+     {
+      "type": "remove-share",
+      "shareId": "share-1"
+     }
+    ],
+    [
+     0,
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-1",
+       "sessionTitle": "Renamed",
+       "accessMode": "open",
+       "relay": "https://relay.example.test/liveshare",
+       "gatewayToken": "gateway-token",
+       "ownerProviderId": "owner-p",
+       "ownerTenantId": "owner-t",
+       "ownerDisplayName": "relay.example.test",
+       "dshVersion": "0.2.3-alpha.3",
+       "platform": "macos",
+       "ownerInstanceId": "instance-1",
+       "allowedSubjectIds": [
+        "deployment"
+       ],
+       "allowsFork": false,
+       "sessionMode": "view"
+      }
+     }
+    ]
+   ],
+   [
+    "throws",
+    "Error: disk full"
+   ],
+   [
+    {
+     "shareId": "share-1",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Renamed",
+     "revision": 2
+    },
+    {
+     "shareId": "share-2",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Second",
+     "revision": 2
+    },
+    {
+     "shareId": "share-3",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    },
+    {
+     "shareId": "share-4",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    },
+    {
+     "shareId": "share-5",
+     "online": false,
+     "reconnectStopped": null,
+     "sessionTitle": "Session",
+     "revision": 1
+    }
+   ],
+   4
+  ],
+  "workers": [
+   {
+    "started": true,
+    "stopped": false
+   }
+  ]
+ },
+ "credential probe": {
+  "log": [
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": {
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "setStoredCredential",
+    {
+     "relay": "https://relay.example.test/liveshare",
+     "credential": "token",
+     "expiresAt": "2030-03-17T17:46:40.000Z"
+    }
+   ],
+   [
+    "fetch",
+    5000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": {
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    10000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": {
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    15000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": {
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    20000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": {
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    25000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": {
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    30000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": {
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    35000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": {
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    40000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": {
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    45000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": {
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    50000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": null,
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    50000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": {
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    50000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-credential",
+     "method": "GET",
+     "headers": null,
+     "body": null,
+     "redirect": null,
+     "signal": true
+    }
+   ]
+  ],
+  "console": [],
+  "result": [
+   [
+    true,
+    {
+     "relay": "https://relay.example.test/liveshare",
+     "credential": "token",
+     "expiresAt": "2030-03-17T17:46:40.000Z"
+    }
+   ],
+   [
+    true,
+    {
+     "relay": "https://relay.example.test/liveshare",
+     "credential": "token",
+     "expiresAt": "2030-03-17T17:46:40.000Z"
+    }
+   ],
+   [
+    false,
+    {
+     "relay": "https://relay.example.test/liveshare",
+     "credential": "token",
+     "expiresAt": "2030-03-17T17:46:40.000Z"
+    }
+   ],
+   [
+    true,
+    {
+     "relay": "https://relay.example.test/liveshare",
+     "credential": "token",
+     "expiresAt": "2030-03-17T17:46:40.000Z"
+    }
+   ],
+   [
+    null,
+    {
+     "relay": "https://relay.example.test/liveshare",
+     "credential": "token",
+     "expiresAt": "2030-03-17T17:46:40.000Z"
+    }
+   ],
+   [
+    false,
+    {
+     "relay": "https://relay.example.test/liveshare",
+     "credential": "token",
+     "expiresAt": "2030-03-17T17:46:40.000Z"
+    }
+   ],
+   [
+    null,
+    {
+     "relay": "https://relay.example.test/liveshare",
+     "credential": "token",
+     "expiresAt": "2030-03-17T17:46:40.000Z"
+    }
+   ],
+   [
+    false,
+    {
+     "relay": "https://relay.example.test/liveshare",
+     "credential": "token",
+     "expiresAt": "2030-03-17T17:46:40.000Z"
+    }
+   ],
+   [
+    null,
+    {
+     "relay": "https://relay.example.test/liveshare",
+     "credential": "token",
+     "expiresAt": "2030-03-17T17:46:40.000Z"
+    }
+   ],
+   [
+    null,
+    {
+     "relay": "https://relay.example.test/liveshare",
+     "credential": "token",
+     "expiresAt": "2030-03-17T17:46:40.000Z"
+    }
+   ],
+   [
+    true,
+    {
+     "relay": "https://other.example.test/liveshare",
+     "credential": "other-token"
+    }
+   ],
+   {
+    "relay": "https://relay.example.test/liveshare",
+    "credential": "token",
+    "expiresAt": "2030-03-17T17:46:40.000Z"
+   },
+   null,
+   [
+    "throws",
+    "Error: liveshare relayUrl must use http or https"
+   ]
+  ],
+  "workers": []
+ },
+ "claims": {
+  "log": [
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/share/claim?shareId=a",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ],
+   [
+    "setStoredCredential",
+    {
+     "relay": "https://relay.example.test/liveshare",
+     "credential": "token",
+     "expiresAt": "2032-01-01T00:00:00.000Z"
+    }
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/share/claim?shareId=b%26c",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare//__liveshare/share/claim?shareId=d",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/share/claim?shareId=e",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/share/claim?shareId=f",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/share/claim?shareId=g",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/share/claim?shareId=a",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "other-token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/share/claim?shareId=b%26c",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "other-token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare//__liveshare/share/claim?shareId=d",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "other-token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/share/claim?shareId=e",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "other-token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/share/claim?shareId=f",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "other-token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/share/claim?shareId=g",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "other-token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ],
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/share/claim?shareId=a",
+     "method": "POST",
+     "headers": {
+      "authorization": "Bearer gateway-token",
+      "x-liveshare-owner-credential": "token"
+     },
+     "body": null,
+     "redirect": null,
+     "signal": false
+    }
+   ]
+  ],
+  "console": [],
+  "result": [
+   {
+    "claimed": 1,
+    "skipped": 2
+   },
+   {
+    "relay": "https://relay.example.test/liveshare",
+    "credential": "token",
+    "expiresAt": "2032-01-01T00:00:00.000Z"
+   },
+   {
+    "claimed": 0,
+    "skipped": 0
+   },
+   {
+    "claimed": 1,
+    "skipped": 2
+   },
+   {
+    "relay": "https://relay.example.test/liveshare",
+    "credential": "token",
+    "expiresAt": "2032-01-01T00:00:00.000Z"
+   },
+   {
+    "claimed": 1,
+    "skipped": 0
+   },
+   {
+    "claimed": 0,
+    "skipped": 0
+   }
+  ],
+  "workers": []
+ },
+ "connectivity": {
+  "log": [
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare",
+     "method": "GET",
+     "headers": null,
+     "body": null,
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    5000,
+    {
+     "url": "https://relay.example.test/liveshare",
+     "method": "GET",
+     "headers": null,
+     "body": null,
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    10000,
+    {
+     "url": "https://relay.example.test/liveshare",
+     "method": "GET",
+     "headers": null,
+     "body": null,
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    15000,
+    {
+     "url": "https://relay.example.test/liveshare",
+     "method": "GET",
+     "headers": null,
+     "body": null,
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    20000,
+    {
+     "url": "https://relay.example.test/liveshare",
+     "method": "GET",
+     "headers": null,
+     "body": null,
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    25000,
+    {
+     "url": "https://relay.example.test/liveshare",
+     "method": "GET",
+     "headers": null,
+     "body": null,
+     "redirect": "manual",
+     "signal": true
+    }
+   ]
+  ],
+  "console": [],
+  "result": [
+   {
+    "ok": true,
+    "httpReachable": true,
+    "blocking": false
+   },
+   {
+    "ok": true,
+    "httpReachable": true,
+    "blocking": false
+   },
+   {
+    "ok": false,
+    "httpReachable": false,
+    "blocking": true,
+    "error": "https://relay.example.test/liveshare: ENOTFOUND: getaddrinfo ENOTFOUND relay.example.test"
+   },
+   {
+    "ok": false,
+    "httpReachable": false,
+    "blocking": true,
+    "error": "https://relay.example.test/liveshare: plain failure"
+   },
+   {
+    "ok": false,
+    "httpReachable": false,
+    "blocking": true,
+    "error": "https://relay.example.test/liveshare: no cause"
+   },
+   {
+    "ok": false,
+    "httpReachable": false,
+    "blocking": true,
+    "error": "https://relay.example.test/liveshare: This operation was aborted"
+   }
+  ],
+  "workers": []
+ },
+ "registration check": {
+  "log": [
+   [
+    "fetch",
+    0,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    5000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    10000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    15000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    20000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    25000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    30000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    35000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    40000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    45000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    50000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    55000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    60000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    65000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    70000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    75000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    80000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    85000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    90000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    95000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    100000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    105000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-liveshare-owner-credential": "owner-token"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    110000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    110000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"sessionId\":\"session-1\",\"gatewayTokenDigest\":\"8VrltYmfgyf1J3nAgbeyXVIX9iBCrkttZ3sPJQluIUE=\",\"accessMode\":\"open\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ],
+   [
+    "fetch",
+    110000,
+    {
+     "url": "https://relay.example.test/liveshare/__liveshare/owner-registration-check",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"sessionId\":\"session-x\",\"gatewayTokenDigest\":\"HoPFIgB4SgwLptle4oMtTW1X+qU1XEydFrzm+reb0xQ=\",\"accessMode\":\"selected\"}",
+     "redirect": "manual",
+     "signal": true
+    }
+   ]
+  ],
+  "console": [],
+  "result": [
+   {
+    "ok": true,
+    "blocking": false
+   },
+   {
+    "ok": true,
+    "blocking": false
+   },
+   {
+    "ok": false,
+    "blocking": true,
+    "error": "https://relay.example.test/liveshare: this address did not accept this host's owner credential (relay refused registration code=owner credential required)"
+   },
+   {
+    "ok": false,
+    "blocking": true,
+    "error": "https://relay.example.test/liveshare: this address did not accept this host's owner credential (relay refused registration code=owner credential invalid)"
+   },
+   {
+    "ok": false,
+    "blocking": true,
+    "error": "https://relay.example.test/liveshare: this share's registration token does not match the one the Relay holds (relay refused registration code=gateway authentication required)"
+   },
+   {
+    "ok": false,
+    "blocking": true,
+    "error": "https://relay.example.test/liveshare: the Relay refused this registration (relay refused registration code=share withdrawn)"
+   },
+   {
+    "ok": false,
+    "blocking": true,
+    "error": "https://relay.example.test/liveshare: the Relay refused this registration (relay refused registration code=)"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: relay answered registration-check status=503"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: relay answered registration-check status=500"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: relay answered registration-check status=201"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: relay answered registration-check status=302"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: ENOTFOUND: dns"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: Unexpected token 'o', \"not json\" is not valid JSON"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: Unexpected end of JSON input"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: unrecognized registration-check response"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: unrecognized registration-check response"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: unrecognized registration-check response"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: unrecognized registration-check response"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: unrecognized registration-check response"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: unrecognized registration-check response"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: unrecognized registration-check response"
+   },
+   {
+    "ok": false,
+    "blocking": false,
+    "error": "https://relay.example.test/liveshare: The operation was aborted due to timeout"
+   },
+   {
+    "ok": true,
+    "blocking": false
+   },
+   {
+    "ok": true,
+    "blocking": false
+   },
+   {
+    "ok": true,
+    "blocking": false
+   },
+   0
+  ],
+  "workers": []
+ },
+ "dispose": {
+  "log": [
+   [
+    "answer",
+    "share-1",
+    {
+     "op": "asset",
+     "path": "/a"
+    },
+    {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   ],
+   [
+    "aborted",
+    "share-1",
+    "Host disposed"
+   ],
+   [
+    "closeViewer"
+   ],
+   [
+    "closeViewer again"
+   ],
+   [
+    "invalidateRelayAccess",
+    "share-1"
+   ]
+  ],
+  "console": [],
+  "result": [
+   [
+    "before read settles",
+    false,
+    0
+   ],
+   {
+    "ok": false,
+    "error": "host disposed"
+   },
+   true,
+   0,
+   [
+    [
+     0,
+     {
+      "type": "add-share",
+      "share": {
+       "shareId": "share-1",
+       "sessionId": "session-1",
+       "sessionIds": [
+        "session-1"
+       ],
+       "sessionTitle": "Session",
+       "accessMode": "open",
+       "relay": "https://relay.example.test/liveshare",
+       "gatewayToken": "gateway-token",
+       "ownerDisplayName": "Owner",
+       "allowedSubjectIds": []
+      }
+     }
+    ]
+   ],
+   2
+  ],
+  "workers": [
+   {
+    "started": true,
+    "stopped": true
+   },
+   {
+    "started": true,
+    "stopped": false
+   }
+  ]
+ }
+}

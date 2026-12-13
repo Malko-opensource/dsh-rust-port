@@ -1,0 +1,2001 @@
+--- a/runtime/src/plugin_host/registries/mod.rs
++++ b/runtime/src/plugin_host/registries/mod.rs
+@@ -9,6 +9,7 @@
+ pub mod projections;
+ pub mod skills;
+ pub mod system_prompt;
++pub mod tool_step;
+ pub mod tools;
+ pub mod working_directory;
+ 
+--- a/runtime/src/plugin_host/registries/system_prompt.rs
++++ b/runtime/src/plugin_host/registries/system_prompt.rs
+@@ -13,6 +13,15 @@
+     pub model: String,
+ }
+ 
++impl AssembleContext {
++    /// `AssembleContext.toolStep`: the model step this assembly serves
++    /// (set by the agent loop around its assembly); `None` outside a model
++    /// step, such as an inspection.
++    pub fn tool_step(&self) -> Option<Arc<super::tool_step::ToolStep>> {
++        super::tool_step::assembling_step()
++    }
++}
++
+ pub type TextProvider = dyn Fn(&AssembleContext) -> String + Send + Sync;
+ /// A provider whose failure fails the assembly (and so the step).
+ pub type FallibleTextProvider = dyn Fn(&AssembleContext) -> Result<String, String> + Send + Sync;
+--- /dev/null
++++ b/runtime/src/plugin_host/registries/tool_step.rs
+@@ -0,0 +1,226 @@
++//! Root registries and model steps (packages/core/tools: `registry.ts`
++//! `ToolRegistry`, `step.ts` `ToolStep`, `index.ts` `setRoot`).
++//!
++//! A root registry offers the entries an agent calls directly. Without a
++//! selected root the `tools` service's own registrations are the entries (the
++//! native root); a PTC root offers one program entry and binds the
++//! registrations in programs. A [`ToolStep`] captures the entries one model
++//! step declares: its calls run only those exact entries, and a PTC root pins
++//! the program bindings it declared for the step.
++use super::tools::{ToolDefinition, ToolHandler};
++use indexmap::IndexMap;
++use std::any::Any;
++use std::cell::RefCell;
++use std::collections::HashMap;
++use std::rc::Rc;
++use std::sync::atomic::{AtomicU64, Ordering};
++use std::sync::Arc;
++
++static NEXT_ENTRY: AtomicU64 = AtomicU64::new(1);
++
++/// One directly callable entry: its definition, its handler and the identity
++/// a step compares (`declares` is the original's object identity).
++#[derive(Clone)]
++pub struct ToolEntry {
++    id: u64,
++    pub definition: ToolDefinition,
++    /// `None`: advertised without a native implementation.
++    pub handler: Option<Arc<dyn ToolHandler>>,
++}
++
++impl ToolEntry {
++    /// A new entry with its own identity.
++    pub fn new(definition: ToolDefinition, handler: Option<Arc<dyn ToolHandler>>) -> Self {
++        Self {
++            id: NEXT_ENTRY.fetch_add(1, Ordering::Relaxed),
++            definition,
++            handler,
++        }
++    }
++
++    pub(crate) fn with_id(id: u64, definition: ToolDefinition, handler: Option<Arc<dyn ToolHandler>>) -> Self {
++        Self { id, definition, handler }
++    }
++
++    pub(crate) fn mint() -> u64 {
++        NEXT_ENTRY.fetch_add(1, Ordering::Relaxed)
++    }
++
++    /// The identity of this registration.
++    pub fn id(&self) -> u64 {
++        self.id
++    }
++
++    /// The same registration (not merely an equal definition).
++    pub fn same(&self, other: &ToolEntry) -> bool {
++        self.id == other.id
++    }
++}
++
++impl std::fmt::Debug for ToolEntry {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.debug_struct("ToolEntry").field("id", &self.id).field("name", &self.definition.name).finish()
++    }
++}
++
++/// A root registry (`ToolRegistry` as `ctx.tools.setRoot()` selects it).
++/// It receives the registrations through [`super::tools::Tools::registrations`]
++/// and must not call back into the root lookups of the `tools` service.
++/// Roots are host state: they live on the runtime thread (thread policy
++/// layer C) and are held as `Rc`.
++pub trait ToolRoot {
++    /// `getAll(scope)`: the entries the root offers the viewing agent
++    /// (`None`: the unscoped view), in registration order.
++    fn entries(&self, agent: Option<&str>) -> Vec<ToolEntry>;
++    /// `get(name, scope)`.
++    fn entry(&self, name: &str, agent: Option<&str>) -> Option<ToolEntry> {
++        self.entries(agent).into_iter().find(|entry| entry.definition.name == name)
++    }
++}
++
++/// `ToolRegistryUnavailableError`.
++pub const TOOL_REGISTRY_UNAVAILABLE: &str = "The selected tool registry is unavailable. Load a native or PTC tool registry in this composition before running the agent.";
++
++/// `resolveToolList`: each name once; one entry listed twice is named once,
++/// several different entries under one name fail (`ToolCompositionError`).
++pub fn resolve_tool_list(entries: Vec<ToolEntry>) -> Result<Vec<ToolEntry>, String> {
++    let mut by_name: IndexMap<String, Vec<ToolEntry>> = IndexMap::new();
++    for entry in entries {
++        let candidates = by_name.entry(entry.definition.name.clone()).or_default();
++        if !candidates.iter().any(|candidate| candidate.same(&entry)) {
++            candidates.push(entry);
++        }
++    }
++    by_name
++        .into_iter()
++        .map(|(name, mut candidates)| {
++            if candidates.len() == 1 {
++                return Ok(candidates.remove(0));
++            }
++            let described = candidates
++                .iter()
++                .map(|candidate| serde_json::Value::from(summary_line(&candidate.definition.description)).to_string())
++                .collect::<Vec<_>>()
++                .join(", ");
++            Err(format!(
++                "tool \"{name}\" has several definitions in the scope that decides it (described as {described}); register or include one definition per name"
++            ))
++        })
++        .collect()
++}
++
++fn summary_line(description: &str) -> String {
++    let line = description.split('\n').next().unwrap_or_default();
++    // JavaScript `length`/`slice` count UTF-16 units.
++    let units: Vec<u16> = line.encode_utf16().collect();
++    if units.len() > 80 {
++        format!("{}…", String::from_utf16_lossy(&units[..79]))
++    } else {
++        line.to_owned()
++    }
++}
++
++/// The root entries one model step declares to its model. Calls from that
++/// step execute only the exact declared entries; additions and replacements
++/// made while the model responds take effect in the next step, and a
++/// declared entry that is removed or replaced fails the step's unstarted
++/// calls as `UNKNOWN_TOOL`.
++pub struct ToolStep {
++    id: u64,
++    agent: String,
++    entries: IndexMap<String, ToolEntry>,
++}
++
++thread_local! {
++    /// Per-registry data pinned to a step (the PTC registry's declared
++    /// bindings, the original's `WeakMap<ToolStep, …>`), by step and
++    /// registry key. Host state: the runtime thread only; a step's pins go
++    /// with the step.
++    static PINS: RefCell<HashMap<(u64, u64), Rc<dyn Any>>> = RefCell::new(HashMap::new());
++}
++
++impl Drop for ToolStep {
++    fn drop(&mut self) {
++        let id = self.id;
++        let _ = PINS.try_with(|pins| {
++            if let Ok(mut pins) = pins.try_borrow_mut() {
++                pins.retain(|(step, _), _| *step != id);
++            }
++        });
++    }
++}
++
++impl ToolStep {
++    pub(crate) fn new(agent: &str, declarations: Vec<ToolEntry>) -> Arc<Self> {
++        Arc::new(Self {
++            id: ToolEntry::mint(),
++            agent: agent.to_owned(),
++            entries: declarations
++                .into_iter()
++                .map(|entry| (entry.definition.name.clone(), entry))
++                .collect(),
++        })
++    }
++
++    /// The agent whose model step this is.
++    pub fn agent(&self) -> &str {
++        &self.agent
++    }
++
++    /// Declared root entries in declaration order.
++    pub fn declarations(&self) -> Vec<ToolEntry> {
++        self.entries.values().cloned().collect()
++    }
++
++    /// The declared definitions, in declaration order.
++    pub fn definitions(&self) -> Vec<ToolDefinition> {
++        self.entries.values().map(|entry| entry.definition.clone()).collect()
++    }
++
++    /// Whether this step declared exactly this entry under its name.
++    pub fn declares(&self, entry: &ToolEntry) -> bool {
++        self.entries
++            .get(&entry.definition.name)
++            .is_some_and(|declared| declared.same(entry))
++    }
++
++    /// The data `key` pinned to this step, created by `init` at the first
++    /// query (later queries return the same value). Runtime thread only.
++    pub fn pinned<T: Any>(&self, key: u64, init: impl FnOnce() -> T) -> Rc<T> {
++        crate::debug_assert_host_thread!();
++        let found = PINS.with(|pins| pins.borrow().get(&(self.id, key)).cloned());
++        if let Some(found) = found.and_then(|pin| pin.downcast::<T>().ok()) {
++            return found;
++        }
++        // `init` may read registries; no borrow is held while it runs.
++        let value = Rc::new(init());
++        PINS.with(|pins| pins.borrow_mut().insert((self.id, key), value.clone() as Rc<dyn Any>));
++        value
++    }
++}
++
++thread_local! {
++    static ASSEMBLING: RefCell<Option<Arc<ToolStep>>> = const { RefCell::new(None) };
++}
++
++/// Run a (synchronous) system prompt assembly for `step`: prompt section
++/// providers read it through [`assembling_step`] (the original's
++/// `AssembleContext.toolStep`).
++pub fn assemble_for_step<T>(step: Option<Arc<ToolStep>>, assemble: impl FnOnce() -> T) -> T {
++    struct Restore(Option<Arc<ToolStep>>);
++    impl Drop for Restore {
++        fn drop(&mut self) {
++            let previous = self.0.take();
++            ASSEMBLING.with(|slot| *slot.borrow_mut() = previous);
++        }
++    }
++    let previous = ASSEMBLING.with(|slot| std::mem::replace(&mut *slot.borrow_mut(), step));
++    let _restore = Restore(previous);
++    assemble()
++}
++
++/// The model step whose system prompt is being assembled on this thread;
++/// `None` outside a model step (an inspection).
++pub fn assembling_step() -> Option<Arc<ToolStep>> {
++    ASSEMBLING.with(|slot| slot.borrow().clone())
++}
+--- a/runtime/src/plugin_host/registries/tools.rs
++++ b/runtime/src/plugin_host/registries/tools.rs
+@@ -2,9 +2,16 @@
+ //! definitions advertised to the model and the handlers that run them come
+ //! from the same registration.
+ use super::{AgentRef, Signal};
++pub use super::tool_step::{
++    assemble_for_step, assembling_step, resolve_tool_list, ToolEntry, ToolRoot, ToolStep,
++    TOOL_REGISTRY_UNAVAILABLE,
++};
+ use crate::plugin_host::events::{waterfall, Next, Waterfall};
+ use crate::plugin_host::{BoxFuture, Context, Effect, Event, ServiceBridge};
+ use serde_json::{json, Value};
++use std::cell::RefCell;
++use std::collections::HashMap;
++use std::rc::Rc;
+ use std::sync::{Arc, Mutex};
+ use tokio::sync::watch;
+ 
+@@ -46,9 +53,9 @@
+ }
+ 
+ impl ToolInvocation {
+-    /// `exec.rootCallId` (ask 52): the model-requested call owning this
+-    /// execution tree. The port dispatches no nested (program) calls, so
+-    /// every invocation is its own root.
++    /// `exec.rootCallId` (ask 52) of a model-requested call: its own id. A
++    /// nested (program) call's root and parent are on the execution a
++    /// handler receives through [`ToolHandler::execute_in`].
+     pub fn root_call_id(&self) -> &str {
+         &self.call_id
+     }
+@@ -151,6 +158,31 @@
+         let _ = args;
+         None
+     }
++    /// `ToolDefinition.projectContent(exec, result)`: replace the content of
++    /// a result that still receives `tools/post-execute`, before that policy
++    /// reads it (`None` keeps it). Called at most once per call.
++    fn project_content(&self, exec: &ToolExecution, outcome: &ToolOutcome) -> Option<Vec<Value>> {
++        let _ = (exec, outcome);
++        None
++    }
++    /// `ToolDefinition.output.schema`: the JSON schema of the success value
++    /// (a PTC registry declares it in the program SDK). `None`: undeclared.
++    fn output_schema(&self) -> Option<Value> {
++        None
++    }
++    /// `ToolDefinition.isConcurrencySafe(args)`: whether this call may
++    /// overlap other concurrency-safe calls. Only `true` is parallel.
++    fn is_concurrency_safe(&self, args: &Value) -> bool {
++        let _ = args;
++        false
++    }
++    /// The body with its execution context (`execute(args, exec)`): the
++    /// execution as policy saw it (nested calls: `parent`, `root_call_id`)
++    /// and the model step that admitted it. Defaults to [`Self::execute`].
++    fn execute_in(&self, call: ToolInvocation, scope: ToolScope) -> BoxFuture<'static, ToolOutcome> {
++        let _ = scope;
++        self.execute(call)
++    }
+ }
+ 
+ /// `TOOL_ABORTED`: cancellation superseded the result after the body ran.
+@@ -261,6 +293,67 @@
+     type Listener = dyn Fn(&ToolExecution, &ToolOutcome) + Send + Sync;
+ }
+ 
++/// One settled program sub-dispatch about to be logged (`PtcDispatchLog`):
++/// the enclosing execution (its agent routes the listeners), the sub-call
++/// identity and the rendered content a listener may reshape for the durable
++/// `tool/ptc-dispatch` copy only.
++pub struct PtcDispatchLog {
++    pub exec: Arc<ToolExecution>,
++    pub sub_call_id: String,
++    pub name: String,
++    pub is_error: bool,
++    pub content: Vec<Value>,
++}
++
++/// `tools/ptc-dispatch-log` (waterfall, receiver-filtered): replace the
++/// logged content of one program sub-dispatch; the chain ends in the
++/// settled content. A failing listener is contained
++/// ([`Tools::shape_dispatch_log`]).
++pub struct ToolsPtcDispatchLog;
++impl Event for ToolsPtcDispatchLog {
++    const NAME: &'static str = "tools/ptc-dispatch-log";
++    type Listener = Waterfall<PtcDispatchLog, Vec<Value>>;
++}
++
++/// `tool/ptc-dispatch-start` data: a program sub-dispatch started (the
++/// scheduler entered its pipeline).
++pub fn ptc_dispatch_start_data(exec: &ToolExecution, sub_call_id: &str, name: &str, arguments: &Value) -> Value {
++    json!({
++        "rootCallId": exec.root_call_id,
++        "parentCallId": exec.call_id,
++        "subCallId": sub_call_id,
++        "name": name,
++        "arguments": arguments,
++    })
++}
++
++/// `tool/ptc-dispatch` data: a started sub-dispatch settled, in
++/// `tool/result`'s vocabulary (`content` is the logged copy).
++pub fn ptc_dispatch_data(
++    exec: &ToolExecution,
++    sub_call_id: &str,
++    name: &str,
++    arguments: &Value,
++    result: &ToolOutcome,
++    content: Vec<Value>,
++) -> Result<Value, String> {
++    let mut data = serde_json::Map::new();
++    data.insert("rootCallId".into(), exec.root_call_id.clone().into());
++    data.insert("parentCallId".into(), exec.call_id.clone().into());
++    data.insert("subCallId".into(), sub_call_id.into());
++    data.insert("name".into(), name.into());
++    data.insert("arguments".into(), arguments.clone());
++    data.insert("isError".into(), result.is_error.into());
++    if let Some(info) = result.error.as_ref().and_then(|error| error.info.as_ref()) {
++        data.insert("error".into(), serde_json::to_value(info).map_err(|error| error.to_string())?);
++    }
++    data.insert("content".into(), Value::Array(content));
++    if let Some(meta) = &result.meta {
++        data.insert("meta".into(), meta.clone());
++    }
++    Ok(Value::Object(data))
++}
++
+ /// The approval channel `PreToolDecision::Ask` is routed through
+ /// (`ctx.get('approval')`); set by the permissions package.
+ pub trait ToolApproval: Send + Sync {
+@@ -358,22 +451,206 @@
+     receiver: Option<String>,
+     definition: ToolDefinition,
+     handler: Option<Arc<dyn ToolHandler>>,
++}
++
++/// One `setRoot` selection. An unloaded root stays selected as unavailable,
++/// so its scope's calls cannot fall through to another root.
++struct RootSelection {
++    scope: Option<String>,
++    id: u64,
++    registry: Option<Rc<dyn ToolRoot>>,
++}
++
++thread_local! {
++    /// Root selections by `tools` instance. Host state: roots are
++    /// runtime-thread objects (thread policy layer C).
++    static ROOTS: RefCell<HashMap<u64, Vec<RootSelection>>> = RefCell::new(HashMap::new());
++}
++
++/// The root a scope selects (`selectRoot`).
++#[derive(Clone)]
++enum SelectedRoot {
++    /// No selection: the registrations are the entries.
++    Native,
++    Root(Rc<dyn ToolRoot>),
++    Unavailable,
+ }
+ 
++thread_local! {
++    /// Roots a running batch holds (`execute` settles through the root it
++    /// started with, even once it unloads).
++    static HELD: RefCell<HashMap<u64, Rc<dyn ToolRoot>>> = RefCell::new(HashMap::new());
++}
++
++/// A batch's root, held across awaits without holding the `Rc` itself.
++struct HeldRoot {
++    key: Option<u64>,
++    unavailable: bool,
++}
++
++impl HeldRoot {
++    fn hold(root: SelectedRoot) -> Self {
++        match root {
++            SelectedRoot::Native => Self { key: None, unavailable: false },
++            SelectedRoot::Unavailable => Self { key: None, unavailable: true },
++            SelectedRoot::Root(root) => {
++                let key = ToolEntry::mint();
++                HELD.with(|held| held.borrow_mut().insert(key, root));
++                Self { key: Some(key), unavailable: false }
++            }
++        }
++    }
++
++    fn get(&self) -> SelectedRoot {
++        match self.key {
++            None if self.unavailable => SelectedRoot::Unavailable,
++            None => SelectedRoot::Native,
++            Some(key) => HELD
++                .with(|held| held.borrow().get(&key).cloned())
++                .map_or(SelectedRoot::Unavailable, SelectedRoot::Root),
++        }
++    }
++}
++
++impl Drop for HeldRoot {
++    fn drop(&mut self) {
++        if let Some(key) = self.key {
++            let _ = HELD.try_with(|held| {
++                if let Ok(mut held) = held.try_borrow_mut() {
++                    held.remove(&key);
++                }
++            });
++        }
++    }
++}
++
+ /// The registry. Registrations are withdrawn with their fiber.
+ #[derive(Default)]
+ pub struct Tools {
+     entries: Mutex<Vec<Entry>>,
++    /// This instance's key in [`ROOTS`].
++    instance: std::sync::OnceLock<u64>,
+     approval: Mutex<Option<Arc<dyn ToolApproval>>>,
+-    next: Mutex<u64>,
+     revision: Mutex<Option<watch::Sender<u64>>>,
+ }
+ 
++impl Drop for Tools {
++    fn drop(&mut self) {
++        if let Some(instance) = self.instance.get().copied() {
++            let _ = ROOTS.try_with(|roots| {
++                if let Ok(mut roots) = roots.try_borrow_mut() {
++                    roots.remove(&instance);
++                }
++            });
++        }
++    }
++}
++
++/// One call entering the pipeline (`ToolExecutionInput`).
++pub struct ToolCall {
++    pub agent: AgentRef,
++    /// `exec.parent`: the enclosing execution's call id, for a nested
++    /// (program) call.
++    pub parent: Option<String>,
++    /// `rootCallId`; `None` for a model-requested call (its own id).
++    pub root_call_id: Option<String>,
++    pub turn: u64,
++    pub step: u64,
++    pub call_id: String,
++    pub name: String,
++    /// Parsed arguments.
++    pub arguments: Value,
++    /// Sequence number of the `tool/call` event (a nested call: its
++    /// enclosing call's).
++    pub call_seq: u64,
++    pub signal: Signal,
++    /// The model step whose declarations admit the call.
++    pub tool_step: Option<Arc<ToolStep>>,
++}
++
++/// What a handler sees beside its invocation ([`ToolHandler::execute_in`]):
++/// the execution as policy saw it (`parent`, `root_call_id`) and the model
++/// step that admitted it (`exec.toolStep`).
++pub struct ToolScope {
++    pub exec: Arc<ToolExecution>,
++    pub tool_step: Option<Arc<ToolStep>>,
++}
++
++enum Stage {
++    /// Policy allowed the call: around-dispatch and the body come next.
++    Dispatch,
++    /// A result that still receives post-execute.
++    Post(ToolOutcome),
++    /// A final result (no post-execute).
++    Final(ToolOutcome),
++}
++
++/// A call after [`Tools::prepare`] (`ScheduledToolPreparation`), carried
++/// through [`Tools::dispatch`] to [`Tools::complete`].
++pub struct PreparedCall {
++    exec: Arc<ToolExecution>,
++    entry: Option<ToolEntry>,
++    tool_step: Option<Arc<ToolStep>>,
++    invoked: Arc<std::sync::atomic::AtomicBool>,
++    stage: Stage,
++}
++
++impl PreparedCall {
++    pub fn exec(&self) -> &Arc<ToolExecution> {
++        &self.exec
++    }
++
++    /// Whether the call still runs around-dispatch and its body.
++    pub fn dispatches(&self) -> bool {
++        matches!(self.stage, Stage::Dispatch)
++    }
++}
++
++/// The scheduling class of a pending call (`ToolExecutionMode`).
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum ExecutionMode {
++    Parallel,
++    Exclusive,
++}
++
++/// `ToolNotFoundError`: `UNKNOWN_TOOL`, naming the entries the caller can
++/// call directly when the name is reachable only through them.
++pub fn tool_not_found(name: &str, callable: &[String]) -> ToolOutcome {
++    let message = if callable.is_empty() {
++        format!("unknown tool \"{name}\"")
++    } else {
++        format!("unknown tool \"{name}\"; tools you can call directly: {}", callable.join(", "))
++    };
++    ToolOutcome::failure(
++        message,
++        Some(ToolErrorInfo {
++            name: "ToolNotFoundError".into(),
++            code: "UNKNOWN_TOOL".into(),
++            reason: None,
++        }),
++    )
++}
++
++/// `executionMode`: only a handler answering exactly `true` is parallel;
++/// an unknown tool, one without a handler, or a panicking classifier is
++/// exclusive.
++pub fn execution_mode(entry: Option<&ToolEntry>, arguments: &Value) -> ExecutionMode {
++    let Some(handler) = entry.and_then(|entry| entry.handler.as_ref()) else {
++        return ExecutionMode::Exclusive;
++    };
++    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler.is_concurrency_safe(arguments))) {
++        Ok(true) => ExecutionMode::Parallel,
++        _ => ExecutionMode::Exclusive,
++    }
++}
++
+ impl Tools {
+     pub fn new() -> Arc<Self> {
+         Arc::new(Self {
++            entries: Mutex::default(),
++            instance: std::sync::OnceLock::new(),
++            approval: Mutex::default(),
+             revision: Mutex::new(Some(watch::channel(0).0)),
+-            ..Self::default()
+         })
+     }
+ 
+@@ -383,7 +660,7 @@
+         }
+     }
+ 
+-    /// Observe registration changes.
++    /// Observe registration and root changes.
+     pub fn subscribe(&self) -> watch::Receiver<u64> {
+         self.revision
+             .lock()
+@@ -402,11 +679,7 @@
+         handler: Option<Arc<dyn ToolHandler>>,
+     ) -> Result<Effect, String> {
+         crate::debug_assert_host_thread!();
+-        let id = {
+-            let mut next = self.next.lock().unwrap();
+-            *next += 1;
+-            *next
+-        };
++        let id = ToolEntry::mint();
+         {
+             let mut entries = self.entries.lock().unwrap();
+             let receiver = ctx.receiver().map(str::to_owned);
+@@ -436,63 +709,171 @@
+         })
+     }
+ 
+-    /// Current definitions, by name.
+-    pub fn definitions(&self) -> Vec<ToolDefinition> {
+-        self.visible(None)
++    /// Select `root` as the root registry of `ctx`'s scope (`setRoot`); an
++    /// unscoped context selects the root of every scope without its own.
++    /// The root reads the registrations through [`Tools::registrations`].
++    /// Unloading keeps the selection, unavailable, until another root
++    /// replaces it.
++    pub fn set_root(self: &Arc<Self>, ctx: &Context, root: Rc<dyn ToolRoot>) -> Result<Effect, String> {
++        crate::debug_assert_host_thread!();
++        let scope = ctx.receiver().map(str::to_owned);
++        let instance = self.instance();
++        if self.with_roots(|roots| {
++            roots.iter().any(|selection| selection.scope == scope && selection.registry.is_some())
++        }) {
++            return Err("Only one root tool registry may be installed in each scope".into());
++        }
++        // The root's own entries must resolve before it is selected.
++        resolve_tool_list(root.entries(scope.as_deref()))?;
++        let id = ToolEntry::mint();
++        self.with_roots(|roots| {
++            roots.retain(|selection| selection.scope != scope);
++            roots.push(RootSelection {
++                scope,
++                id,
++                registry: Some(root),
++            });
++        });
++        self.bump();
++        let tools = Arc::downgrade(self);
++        // Keep an unloaded selection so calls cannot fall through to
++        // another root. The disposer runs on the runtime thread.
++        let effect = ctx.effect(move || {
++            let _ = ROOTS.try_with(|roots| {
++                if let Some(selections) = roots.borrow_mut().get_mut(&instance) {
++                    for selection in selections.iter_mut() {
++                        if selection.id == id {
++                            selection.registry = None;
++                        }
++                    }
++                }
++            });
++            if let Some(tools) = tools.upgrade() {
++                tools.bump();
++            }
++        });
++        if effect.is_err() {
++            self.with_roots(|roots| roots.retain(|selection| selection.id != id));
++            self.bump();
++        }
++        effect
+     }
+ 
+-    /// The definitions one agent sees (ask 24): global registrations plus
+-    /// those scoped to it; a scoped registration shadows a global one of
+-    /// the same name.
+-    pub fn definitions_for(&self, agent: &str) -> Vec<ToolDefinition> {
+-        self.visible(Some(agent))
++    fn instance(&self) -> u64 {
++        *self.instance.get_or_init(ToolEntry::mint)
+     }
+ 
+-    fn visible(&self, agent: Option<&str>) -> Vec<ToolDefinition> {
++    fn with_roots<T>(&self, f: impl FnOnce(&mut Vec<RootSelection>) -> T) -> T {
++        let instance = self.instance();
++        ROOTS.with(|roots| f(roots.borrow_mut().entry(instance).or_default()))
++    }
++
++    fn select(&self, agent: Option<&str>) -> SelectedRoot {
++        let Some(instance) = self.instance.get().copied() else {
++            return SelectedRoot::Native;
++        };
++        ROOTS.with(|roots| {
++            let roots = roots.borrow();
++            let Some(roots) = roots.get(&instance) else {
++                return SelectedRoot::Native;
++            };
++            let scoped = agent.and_then(|agent| roots.iter().find(|selection| selection.scope.as_deref() == Some(agent)));
++            match scoped.or_else(|| roots.iter().find(|selection| selection.scope.is_none())) {
++                None => SelectedRoot::Native,
++                Some(RootSelection { registry: Some(root), .. }) => SelectedRoot::Root(root.clone()),
++                Some(_) => SelectedRoot::Unavailable,
++            }
++        })
++    }
++
++    /// The registrations one agent sees, in registration order: global ones
++    /// plus those scoped to it; a scoped registration shadows a global one
++    /// of the same name. This is what a selected root includes.
++    pub fn registrations(&self, agent: Option<&str>) -> Vec<ToolEntry> {
+         let entries = self.entries.lock().unwrap();
+-        let mut out: Vec<ToolDefinition> = Vec::new();
++        let mut out = Vec::new();
+         for entry in entries.iter() {
+-            match (&entry.receiver, agent) {
+-                (None, _) => {
+-                    let shadowed = agent.is_some_and(|agent| {
+-                        entries.iter().any(|other| {
+-                            other.receiver.as_deref() == Some(agent)
+-                                && other.definition.name == entry.definition.name
+-                        })
+-                    });
+-                    if !shadowed {
+-                        out.push(entry.definition.clone());
+-                    }
+-                }
+-                (Some(own), Some(agent)) if own == agent => out.push(entry.definition.clone()),
+-                _ => {}
++            let visible = match (&entry.receiver, agent) {
++                (None, _) => !agent.is_some_and(|agent| {
++                    entries.iter().any(|other| {
++                        other.receiver.as_deref() == Some(agent)
++                            && other.definition.name == entry.definition.name
++                    })
++                }),
++                (Some(own), Some(agent)) => own == agent,
++                _ => false,
++            };
++            if visible {
++                out.push(ToolEntry::with_id(entry.id, entry.definition.clone(), entry.handler.clone()));
+             }
+         }
+-        out.sort_by(|a, b| a.name.cmp(&b.name));
+         out
+     }
+ 
+-    fn handler(&self, name: &str, agent: Option<&str>) -> Option<Option<Arc<dyn ToolHandler>>> {
+-        let entries = self.entries.lock().unwrap();
+-        let scoped = agent.and_then(|agent| {
+-            entries.iter().find(|entry| {
+-                entry.definition.name == name && entry.receiver.as_deref() == Some(agent)
+-            })
+-        });
+-        scoped
+-            .or_else(|| {
+-                entries
+-                    .iter()
+-                    .find(|entry| entry.definition.name == name && entry.receiver.is_none())
+-            })
+-            .map(|entry| entry.handler.clone())
++    fn registered(&self, name: &str, agent: Option<&str>) -> Option<ToolEntry> {
++        self.registrations(agent).into_iter().find(|entry| entry.definition.name == name)
+     }
+ 
+-    /// `tools.get(name)?.presentCall?.(args)` for the registration `agent`
+-    /// sees (a scoped one shadows a global one): `None` when no tool has the
+-    /// name, it has no handler, or it presents no card.
++    fn root_entries(&self, root: &SelectedRoot, agent: Option<&str>) -> Result<Vec<ToolEntry>, String> {
++        match root {
++            SelectedRoot::Native => Ok(self.registrations(agent)),
++            SelectedRoot::Root(root) => resolve_tool_list(root.entries(agent)),
++            SelectedRoot::Unavailable => Err(TOOL_REGISTRY_UNAVAILABLE.into()),
++        }
++    }
++
++    fn root_entry(&self, root: &SelectedRoot, name: &str, agent: Option<&str>) -> Result<Option<ToolEntry>, String> {
++        match root {
++            SelectedRoot::Native => Ok(self.registered(name, agent)),
++            SelectedRoot::Root(root) => Ok(root.entry(name, agent)),
++            SelectedRoot::Unavailable => Err(TOOL_REGISTRY_UNAVAILABLE.into()),
++        }
++    }
++
++    /// `ctx.tools.getAll(scope)`: the entries of the root `agent` selects.
++    pub fn entries_for(&self, agent: Option<&str>) -> Result<Vec<ToolEntry>, String> {
++        self.root_entries(&self.select(agent), agent)
++    }
++
++    /// `ctx.tools.get(name, scope)`.
++    pub fn entry_for(&self, name: &str, agent: Option<&str>) -> Result<Option<ToolEntry>, String> {
++        self.root_entry(&self.select(agent), name, agent)
++    }
++
++    /// `ToolStep.capture(ctx.tools, agent)`: the entries one model step of
++    /// `agent` declares.
++    pub fn capture_step(&self, agent: &str) -> Result<Arc<ToolStep>, String> {
++        Ok(ToolStep::new(agent, self.entries_for(Some(agent))?))
++    }
++
++    /// Current root entries, by name (empty while the root is unavailable).
++    pub fn definitions(&self) -> Vec<ToolDefinition> {
++        self.visible(None)
++    }
++
++    /// The definitions one agent's root offers it (ask 24: with the native
++    /// root, global registrations plus those scoped to it, a scoped
++    /// registration shadowing a global one of the same name), by name.
++    pub fn definitions_for(&self, agent: &str) -> Vec<ToolDefinition> {
++        self.visible(Some(agent))
++    }
++
++    fn visible(&self, agent: Option<&str>) -> Vec<ToolDefinition> {
++        let mut out: Vec<ToolDefinition> = self
++            .entries_for(agent)
++            .unwrap_or_default()
++            .into_iter()
++            .map(|entry| entry.definition)
++            .collect();
++        out.sort_by(|a, b| a.name.cmp(&b.name));
++        out
++    }
++
++    /// `tools.get(name)?.presentCall?.(args)` for the entry `agent` sees (a
++    /// scoped registration shadows a global one): `None` when no entry has
++    /// the name, it has no handler, or it presents no card.
+     pub fn present_call(&self, name: &str, agent: Option<&str>, args: &Value) -> Option<Value> {
+-        self.handler(name, agent).flatten()?.present_call(args)
++        self.entry_for(name, agent).ok().flatten()?.handler?.present_call(args)
+     }
+ 
+     /// Route `PreToolDecision::Ask` through this approval channel.
+@@ -500,8 +881,48 @@
+         *self.approval.lock().unwrap() = approval;
+     }
+ 
+-    fn entry(&self, name: &str, agent: &str) -> Option<Option<Arc<dyn ToolHandler>>> {
+-        self.handler(name, Some(agent))
++    /// The entry a root batch runs for `name` and, for a registered tool the
++    /// root does not offer directly (a program binding), its refusal.
++    fn lookup(
++        &self,
++        root: &SelectedRoot,
++        name: &str,
++        agent: &str,
++        step: Option<&ToolStep>,
++    ) -> (Option<ToolEntry>, Option<ToolOutcome>) {
++        let current = match self.root_entry(root, name, Some(agent)) {
++            Ok(current) => current,
++            Err(error) => return (None, Some(ToolOutcome::failure(error, None))),
++        };
++        if let Some(entry) = current {
++            let declared = step.is_none_or(|step| step.declares(&entry));
++            return (declared.then_some(entry), None);
++        }
++        if matches!(root, SelectedRoot::Native) || self.registered(name, Some(agent)).is_none() {
++            return (None, None);
++        }
++        // A step's declarations count only while the batch's root still
++        // offers them.
++        let callable: Vec<ToolEntry> = match step {
++            None => self.root_entries(root, Some(agent)).unwrap_or_default(),
++            Some(step) => step
++                .declarations()
++                .into_iter()
++                .filter(|entry| {
++                    self.root_entry(root, &entry.definition.name, Some(agent))
++                        .ok()
++                        .flatten()
++                        .is_some_and(|current| current.same(entry))
++                })
++                .collect(),
++        };
++        let mut names: Vec<String> = Vec::new();
++        for entry in callable {
++            if !names.contains(&entry.definition.name) {
++                names.push(entry.definition.name);
++            }
++        }
++        (None, Some(tool_not_found(name, &names)))
+     }
+ 
+     /// Run the tool calls of one assistant message in order, recording each
+@@ -509,6 +930,7 @@
+     /// policy (and approval) -> `tools/execute` around the body ->
+     /// `tools/post-execute` -> `finalizeContent` -> `tools/result`. Queued
+     /// `additionalContexts` go to the next step once the batch settles.
++    /// Calls resolve the root's current entries.
+     pub async fn execute(
+         &self,
+         agent: &AgentRef,
+@@ -517,7 +939,27 @@
+         calls: &[Value],
+         signal: &Signal,
+     ) -> Result<ToolBatchResult, String> {
++        self.execute_step(agent, turn, step, calls, signal, None).await
++    }
++
++    /// [`Tools::execute`] for one model step: a call runs only the exact
++    /// entry `tool_step` declared, and the root `agent` selects at the start
++    /// settles the whole batch.
++    pub async fn execute_step(
++        &self,
++        agent: &AgentRef,
++        turn: u64,
++        step: u64,
++        calls: &[Value],
++        signal: &Signal,
++        tool_step: Option<Arc<ToolStep>>,
++    ) -> Result<ToolBatchResult, String> {
+         crate::debug_assert_host_thread!();
++        let id = agent.id();
++        let root = HeldRoot::hold(self.select(Some(&id)));
++        if root.unavailable {
++            return Err(TOOL_REGISTRY_UNAVAILABLE.into());
++        }
+         let mut contexts = Vec::new();
+         let mut batch = ToolBatchResult::default();
+         for call in calls {
+@@ -553,39 +995,35 @@
+                 agent.append("tool/result", data, Some(vec![call_seq]), true)?;
+                 continue;
+             }
+-            let exec = Arc::new(ToolExecution {
+-                agent: Some(agent.clone()),
+-                parent: None,
+-                root_call_id: call_id.clone(),
+-                turn,
+-                step,
+-                call_id: call_id.clone(),
+-                name: name.clone(),
+-                arguments,
+-                call_seq,
+-                signal: signal.clone(),
++            // A failing root lookup fails only this call, before policy.
++            let (entry, refusal) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++                self.lookup(&root.get(), &name, &id, tool_step.as_deref())
++            }))
++            .unwrap_or_else(|_| {
++                let failure = format!("tool \"{name}\" lookup failed in the root tool registry");
++                (None, Some(ToolOutcome::failure(failure, None)))
+             });
+-            let entry = self.entry(&name, &agent.id());
+-            let handler = entry.clone().flatten();
+-            let outcome = self.run(agent, &exec, entry).await;
+-            let outcome = match handler
+-                .as_ref()
+-                .and_then(|handler| handler.finalize_content(&exec, &outcome))
+-            {
+-                Some(content) => ToolOutcome { content, ..outcome },
+-                None => outcome,
+-            };
+-            let ctx = agent.context();
+-            for listener in ctx.listeners_for::<ToolsResult>(&agent.id()) {
+-                let call = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+-                    listener(&exec, &outcome)
+-                }));
+-                if call.is_err() {
+-                    ctx.warn(format!(
+-                        "tool \"{name}\" ({call_id}): tools/result observer failed"
+-                    ));
+-                }
+-            }
++            let prepared = self
++                .prepare(
++                    ToolCall {
++                        agent: agent.clone(),
++                        parent: None,
++                        root_call_id: None,
++                        turn,
++                        step,
++                        call_id: call_id.clone(),
++                        name: name.clone(),
++                        arguments,
++                        call_seq,
++                        signal: signal.clone(),
++                        tool_step: tool_step.clone(),
++                    },
++                    entry,
++                    refusal,
++                )
++                .await;
++            let prepared = self.dispatch(prepared).await;
++            let outcome = self.complete(prepared).await;
+             let message = json!({
+                 "role": "tool",
+                 "source": {"kind": "tool", "callId": call_id},
+@@ -611,19 +1049,41 @@
+         Ok(batch)
+     }
+ 
+-    /// One call through policy, dispatch and post-execute.
+-    async fn run(
+-        &self,
+-        agent: &AgentRef,
+-        exec: &Arc<ToolExecution>,
+-        entry: Option<Option<Arc<dyn ToolHandler>>>,
+-    ) -> ToolOutcome {
++    /// The ordered first stage (`prepare`): a refused call settles before
++    /// policy; otherwise `tools/pre-execute` (and approval) decides whether
++    /// the call dispatches. `entry` is the definition the caller's source
++    /// resolved (`None`: unknown, failing at dispatch after policy).
++    pub async fn prepare(&self, call: ToolCall, entry: Option<ToolEntry>, refusal: Option<ToolOutcome>) -> PreparedCall {
+         let fired = |exec: &ToolExecution| *exec.signal.borrow();
+-        if fired(exec) {
+-            return aborted_before_dispatch(None);
++        let exec = Arc::new(ToolExecution {
++            agent: Some(call.agent.clone()),
++            parent: call.parent,
++            root_call_id: call.root_call_id.unwrap_or_else(|| call.call_id.clone()),
++            turn: call.turn,
++            step: call.step,
++            call_id: call.call_id,
++            name: call.name,
++            arguments: call.arguments,
++            call_seq: call.call_seq,
++            signal: call.signal,
++        });
++        let prepared = |entry: Option<ToolEntry>, stage: Stage| PreparedCall {
++            exec: exec.clone(),
++            entry,
++            tool_step: call.tool_step.clone(),
++            invoked: Arc::new(std::sync::atomic::AtomicBool::new(false)),
++            stage,
++        };
++        if let Some(refused) = refusal {
++            // A refused call carries no definition; cancellation wins.
++            let result = if fired(&exec) { aborted_before_dispatch(None) } else { refused };
++            return prepared(None, Stage::Final(result));
+         }
+-        let ctx = agent.context();
+-        let id = agent.id();
++        if fired(&exec) {
++            return prepared(entry, Stage::Final(aborted_before_dispatch(None)));
++        }
++        let ctx = call.agent.context();
++        let id = call.agent.id();
+         // Policy.
+         let inner: Next<PreToolDecision> =
+             Box::new(|| Box::pin(async { Ok(PreToolDecision::Allow) }));
+@@ -635,116 +1095,179 @@
+         .await
+         {
+             Ok(gate) => gate,
+-            Err(error) => return ToolOutcome::failure(error, None),
++            Err(error) => return prepared(entry, Stage::Final(ToolOutcome::failure(error, None))),
+         };
+         let (decision, approval_cancelled) = match gate {
+             PreToolDecision::Ask {
+                 reason,
+                 display_reason,
+-            } => match self.ask(exec, reason, display_reason).await {
++            } => match self.ask(&exec, reason, display_reason).await {
+                 Ok(resolved) => resolved,
+                 // A throwing approval request fails the call (no policy).
+-                Err(error) => return ToolOutcome::failure(error, None),
++                Err(error) => return prepared(entry, Stage::Final(ToolOutcome::failure(error, None))),
+             },
+             other => (other, false),
+         };
+         let early = match decision {
+-            _ if fired(exec) && approval_cancelled => Some(aborted_before_dispatch(None)),
++            _ if fired(&exec) && approval_cancelled => Some(aborted_before_dispatch(None)),
+             PreToolDecision::Cancel => Some(aborted_before_dispatch(None)),
+             PreToolDecision::Deny { reason, info } => Some(ToolOutcome::failure(reason, info)),
+-            _ if fired(exec) => Some(aborted_before_dispatch(None)),
++            _ if fired(&exec) => Some(aborted_before_dispatch(None)),
+             _ => None,
+         };
+-        let result = match early {
+-            Some(result) => result,
+-            None => {
+-                let invoked = Arc::new(std::sync::atomic::AtomicBool::new(false));
+-                let body_invoked = invoked.clone();
+-                // Dispatch through `tools/execute` around the body.
+-                let body_exec = exec.clone();
+-                let name = exec.name.clone();
+-                let body: Next<ToolOutcome> = Box::new(move || {
+-                    Box::pin(async move {
+-                        if *body_exec.signal.borrow() {
+-                            return Ok(aborted_before_dispatch(None));
+-                        }
+-                        let handler = match entry {
+-                            Some(Some(handler)) => Some(handler),
+-                            Some(None) => {
+-                                return Ok(ToolOutcome::error(format!(
+-                                    "tool \"{name}\" has no native implementation in this runtime"
+-                                )))
+-                            }
+-                            None => None,
+-                        };
+-                        let Some(handler) = handler else {
+-                            return Ok(ToolOutcome::failure(
+-                                format!("unknown tool \"{name}\""),
+-                                Some(ToolErrorInfo {
+-                                    name: "ToolNotFoundError".into(),
+-                                    code: "UNKNOWN_TOOL".into(),
+-                                    reason: None,
+-                                }),
+-                            ));
+-                        };
+-                        let call = ToolInvocation {
+-                            agent: body_exec.agent.clone().expect("agent call"),
+-                            turn: body_exec.turn,
+-                            step: body_exec.step,
+-                            call_id: body_exec.call_id.clone(),
+-                            name: body_exec.name.clone(),
+-                            arguments: body_exec.arguments.clone(),
+-                            call_seq: body_exec.call_seq,
+-                            signal: body_exec.signal.clone(),
+-                        };
+-                        body_invoked.store(true, std::sync::atomic::Ordering::SeqCst);
+-                        let result = handler.execute(call).await;
+-                        Ok(if *body_exec.signal.borrow() && !result.is_error {
+-                            aborted_after_dispatch(&result)
+-                        } else {
+-                            result
+-                        })
+-                    })
+-                });
+-                let ran = || invoked.load(std::sync::atomic::Ordering::SeqCst);
+-                let dispatched =
+-                    match waterfall(ctx.listeners_for::<ToolsExecute>(&id), exec.clone(), body)
+-                        .await
+-                    {
+-                        Ok(result) => result,
+-                        // A wrapper failure skips post-execute; after the
+-                        // caller's abort it is that cancellation.
+-                        Err(error) if fired(exec) => {
+-                            let code = if ran() {
+-                                TOOL_ABORTED
+-                            } else {
+-                                TOOL_ABORTED_BEFORE_DISPATCH
+-                            };
+-                            return ToolOutcome::failure(
+-                                error,
+-                                Some(ToolErrorInfo {
+-                                    name: "AbortError".into(),
+-                                    code: code.into(),
+-                                    reason: None,
+-                                }),
+-                            );
+-                        }
+-                        Err(error) => return ToolOutcome::failure(error, None),
+-                    };
+-                if fired(exec) && !dispatched.is_error {
+-                    // A wrapper that returned without running the body ends
+-                    // before dispatch.
+-                    if ran() {
+-                        aborted_after_dispatch(&dispatched)
+-                    } else {
+-                        aborted_before_dispatch(Some(&dispatched))
+-                    }
++        match early {
++            Some(result) => prepared(entry, Stage::Post(result)),
++            None => prepared(entry, Stage::Dispatch),
++        }
++    }
++
++    /// The concurrent stage (`dispatch`): `tools/execute` around the body.
++    /// A call that does not dispatch passes through unchanged.
++    pub async fn dispatch(&self, mut prepared: PreparedCall) -> PreparedCall {
++        if !prepared.dispatches() {
++            return prepared;
++        }
++        let exec = prepared.exec.clone();
++        let fired = |exec: &ToolExecution| *exec.signal.borrow();
++        let agent = exec.agent.clone().expect("agent call");
++        let ctx = agent.context();
++        let id = agent.id();
++        let invoked = prepared.invoked.clone();
++        let body_invoked = invoked.clone();
++        // Dispatch through `tools/execute` around the body.
++        let body_exec = exec.clone();
++        let name = exec.name.clone();
++        let entry = prepared.entry.clone();
++        let tool_step = prepared.tool_step.clone();
++        let body: Next<ToolOutcome> = Box::new(move || {
++            Box::pin(async move {
++                if *body_exec.signal.borrow() {
++                    return Ok(aborted_before_dispatch(None));
++                }
++                let Some(entry) = entry else {
++                    return Ok(tool_not_found(&name, &[]));
++                };
++                let Some(handler) = entry.handler else {
++                    return Ok(ToolOutcome::error(format!(
++                        "tool \"{name}\" has no native implementation in this runtime"
++                    )));
++                };
++                let call = ToolInvocation {
++                    agent: body_exec.agent.clone().expect("agent call"),
++                    turn: body_exec.turn,
++                    step: body_exec.step,
++                    call_id: body_exec.call_id.clone(),
++                    name: body_exec.name.clone(),
++                    arguments: body_exec.arguments.clone(),
++                    call_seq: body_exec.call_seq,
++                    signal: body_exec.signal.clone(),
++                };
++                body_invoked.store(true, std::sync::atomic::Ordering::SeqCst);
++                let scope = ToolScope {
++                    exec: body_exec.clone(),
++                    tool_step,
++                };
++                let result = handler.execute_in(call, scope).await;
++                Ok(if *body_exec.signal.borrow() && !result.is_error {
++                    aborted_after_dispatch(&result)
+                 } else {
+-                    dispatched
++                    result
++                })
++            })
++        });
++        let ran = || invoked.load(std::sync::atomic::Ordering::SeqCst);
++        let dispatched =
++            match waterfall(ctx.listeners_for::<ToolsExecute>(&id), exec.clone(), body).await {
++                Ok(result) => result,
++                // A wrapper failure skips post-execute; after the caller's
++                // abort it is that cancellation.
++                Err(error) if fired(&exec) => {
++                    let code = if ran() {
++                        TOOL_ABORTED
++                    } else {
++                        TOOL_ABORTED_BEFORE_DISPATCH
++                    };
++                    prepared.stage = Stage::Final(ToolOutcome::failure(
++                        error,
++                        Some(ToolErrorInfo {
++                            name: "AbortError".into(),
++                            code: code.into(),
++                            reason: None,
++                        }),
++                    ));
++                    return prepared;
+                 }
++                Err(error) => {
++                    prepared.stage = Stage::Final(ToolOutcome::failure(error, None));
++                    return prepared;
++                }
++            };
++        let result = if fired(&exec) && !dispatched.is_error {
++            // A wrapper that returned without running the body ends before
++            // dispatch.
++            if ran() {
++                aborted_after_dispatch(&dispatched)
++            } else {
++                aborted_before_dispatch(Some(&dispatched))
+             }
++        } else {
++            dispatched
+         };
+-        // Post-execute policy.
++        prepared.stage = Stage::Post(result);
++        prepared
++    }
++
++    /// The ordered last stage (`complete`): `tools/post-execute` when the
++    /// result still needs it, then `finalizeContent` and `tools/result`.
++    /// A call still waiting for dispatch is dispatched first.
++    pub async fn complete(&self, prepared: PreparedCall) -> ToolOutcome {
++        let prepared = if prepared.dispatches() { self.dispatch(prepared).await } else { prepared };
++        let PreparedCall { exec, entry, stage, .. } = prepared;
++        let handler = entry.and_then(|entry| entry.handler);
++        let result = match stage {
++            Stage::Final(result) => result,
++            Stage::Post(result) => {
++                // `projectContent` reshapes the content post-execute reads;
++                // a failing projector skips post-execute.
++                match handler.as_ref().map(|handler| {
++                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler.project_content(&exec, &result)))
++                }) {
++                    Some(Err(_)) => ToolOutcome::failure(format!("tool \"{}\" content projection failed", exec.name), None),
++                    Some(Ok(Some(content))) => self.post_execute(&exec, ToolOutcome { content, ..result }).await,
++                    _ => self.post_execute(&exec, result).await,
++                }
++            }
++            Stage::Dispatch => unreachable!("dispatched above"),
++        };
++        let outcome = match handler
++            .as_ref()
++            .and_then(|handler| handler.finalize_content(&exec, &result))
++        {
++            Some(content) => ToolOutcome { content, ..result },
++            None => result,
++        };
++        let agent = exec.agent.clone().expect("agent call");
++        let ctx = agent.context();
++        for listener in ctx.listeners_for::<ToolsResult>(&agent.id()) {
++            let call = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++                listener(&exec, &outcome)
++            }));
++            if call.is_err() {
++                ctx.warn(format!(
++                    "tool \"{}\" ({}): tools/result observer failed",
++                    exec.name, exec.call_id
++                ));
++            }
++        }
++        outcome
++    }
++
++    /// Post-execute policy over a dispatched (or pre-dispatch policy) result.
++    async fn post_execute(&self, exec: &Arc<ToolExecution>, result: ToolOutcome) -> ToolOutcome {
++        let fired = |exec: &ToolExecution| *exec.signal.borrow();
++        let agent = exec.agent.clone().expect("agent call");
++        let ctx = agent.context();
++        let id = agent.id();
+         let input = Arc::new(PostExecute {
+             exec: exec.clone(),
+             result: result.clone(),
+@@ -814,6 +1337,29 @@
+         }
+     }
+ 
++    /// `ctx.waterfall(scope, 'tools/ptc-dispatch-log', …)` with the
++    /// original's containment: a failing listener logs the settled content
++    /// unchanged and warns.
++    pub async fn shape_dispatch_log(&self, dispatch: PtcDispatchLog) -> Vec<Value> {
++        let Some(agent) = dispatch.exec.agent.clone() else {
++            return dispatch.content;
++        };
++        let ctx = agent.context();
++        let content = dispatch.content.clone();
++        let name = dispatch.name.clone();
++        let inner: Next<Vec<Value>> = Box::new(move || Box::pin(async move { Ok(content) }));
++        let fallback = dispatch.content.clone();
++        match waterfall(ctx.listeners_for::<ToolsPtcDispatchLog>(&agent.id()), Arc::new(dispatch), inner).await {
++            Ok(content) => content,
++            Err(error) => {
++                ctx.warn(format!(
++                    "tools: ptc-dispatch-log listener failed for {name}: {error}; logging the original settled content"
++                ));
++                fallback
++            }
++        }
++    }
++
+     async fn ask(
+         &self,
+         exec: &ToolExecution,
+--- a/runtime/src/plugins/agent_loop.rs
++++ b/runtime/src/plugins/agent_loop.rs
+@@ -153,6 +153,9 @@
+     /// later steps seed their controls from it, not from the options.
+     header_logged: std::sync::atomic::AtomicBool,
+     projection: Mutex<crate::runtime_context::Projection>,
++    /// The entries the current model step declared (`ToolStep.capture` in
++    /// preStep): its model request lists them and its calls run only them.
++    tool_step: Mutex<Option<Arc<crate::plugin_host::registries::tools::ToolStep>>>,
+     /// The current activity (`phase`): wake, cancel and disposal change it
+     /// under this lock.
+     running: Mutex<Activity>,
+@@ -1037,11 +1040,22 @@
+             .map(|message| serde_json::from_str::<Value>(message.json().get()))
+             .collect::<Result<Vec<_>, _>>()
+             .map_err(settlement)?;
++        // `ToolStep.capture` before the assembly, whose sections read it.
++        let tool_step = match self.ctx.get::<Tools>("tools") {
++            Some(tools) => Some(tools.capture_step(&self.id).map_err(settlement)?),
++            None => None,
++        };
++        *self.tool_step.lock().unwrap() = tool_step.clone();
+         let context = self.assemble_context();
+         let assembly = match self.ctx.get::<SystemPrompt>("systemPrompt") {
+             Some(prompt) => {
+                 let admitted = self.session.admitted_system_sections().map_err(settlement)?;
+-                Some(prompt.assemble_admitted(&context, Some(&admitted)).map_err(settlement)?)
++                Some(
++                    crate::plugin_host::registries::tools::assemble_for_step(tool_step, || {
++                        prompt.assemble_admitted(&context, Some(&admitted))
++                    })
++                    .map_err(settlement)?,
++                )
+             }
+             None => None,
+         };
+@@ -1138,11 +1152,17 @@
+                 .ctx
+                 .get::<Llm>("llm")
+                 .ok_or_else(|| settlement("the llm service is unavailable"))?;
+-            let definitions = self
+-                .ctx
+-                .get::<Tools>("tools")
+-                .map(|tools| tools.definitions_for(&self.id))
+-                .unwrap_or_default();
++            // The step's declarations, by name (the request order).
++            let tool_step = self.tool_step.lock().unwrap().clone();
++            let mut definitions = match &tool_step {
++                Some(step) => step.definitions(),
++                None => self
++                    .ctx
++                    .get::<Tools>("tools")
++                    .map(|tools| tools.definitions_for(&self.id))
++                    .unwrap_or_default(),
++            };
++            definitions.sort_by(|a, b| a.name.cmp(&b.name));
+             let info = llm.model_info(&provider, &model).unwrap_or_default();
+             // Typed request snapshot for `request/header` and `request/context`.
+             let names: Vec<WireText> = definitions
+@@ -1421,8 +1441,9 @@
+                 .ok_or_else(|| settlement("the tools service is unavailable"))?;
+             // Fires on the caller's cancel and on shutdown (dispose sets both).
+             let signal = self.caller.subscribe();
++            let tool_step = self.tool_step.lock().unwrap().clone();
+             let batch = tools
+-                .execute(&self.handle(), turn, step, &calls, &signal)
++                .execute_step(&self.handle(), turn, step, &calls, &signal, tool_step)
+                 .await
+                 .map_err(settlement)?;
+             // A successful `concludesTurn` result ends the turn at its step.
+@@ -2152,6 +2173,7 @@
+             request: Mutex::new(request),
+             header_logged: std::sync::atomic::AtomicBool::new(false),
+             projection: Mutex::default(),
++            tool_step: Mutex::default(),
+             running: Mutex::new(Activity::default()),
+             idle: watch::channel(true).0,
+             shutdown: watch::channel(false).0,
+@@ -3952,9 +3974,578 @@
+             assert_eq!(
+                 host.ctx.listeners_for::<AgentStatus>("any").len(),
+                 before - 1
++            );
++        }
++
++        /// A tool whose body answers fixed text and whose classifier and
++        /// output schema are set (packages/core/tools registry-composition
++        /// spec `tool()`); it records the execution it ran under.
++        struct Reply {
++            text: &'static str,
++            parallel: bool,
++            seen: Arc<Mutex<Vec<(Option<String>, String, bool)>>>,
++        }
++        impl Reply {
++            fn new(text: &'static str) -> Arc<Self> {
++                Arc::new(Self { text, parallel: false, seen: Arc::default() })
++            }
++        }
++        impl crate::plugin_host::registries::tools::ToolHandler for Reply {
++            fn execute(
++                &self,
++                _call: crate::plugin_host::registries::tools::ToolInvocation,
++            ) -> crate::plugin_host::BoxFuture<'static, crate::plugin_host::registries::tools::ToolOutcome> {
++                unreachable!("the pipeline calls execute_in")
++            }
++            fn execute_in(
++                &self,
++                _call: crate::plugin_host::registries::tools::ToolInvocation,
++                scope: crate::plugin_host::registries::tools::ToolScope,
++            ) -> crate::plugin_host::BoxFuture<'static, crate::plugin_host::registries::tools::ToolOutcome> {
++                self.seen.lock().unwrap().push((
++                    scope.exec.parent.clone(),
++                    scope.exec.root_call_id.clone(),
++                    scope.tool_step.is_some(),
++                ));
++                let text = self.text;
++                Box::pin(async move {
++                    crate::plugin_host::registries::tools::ToolOutcome::success(
++                        vec![json!({"type": "text", "text": text})],
++                        json!(text),
++                    )
++                })
++            }
++            fn is_concurrency_safe(&self, _args: &Value) -> bool {
++                self.parallel
++            }
++            fn output_schema(&self) -> Option<Value> {
++                Some(json!({"type": "string"}))
++            }
++        }
++
++        fn tool_definition(name: &str) -> crate::plugin_host::registries::tools::ToolDefinition {
++            crate::plugin_host::registries::tools::ToolDefinition {
++                name: name.into(),
++                description: format!("tool {name}"),
++                parameters: json!({"type": "object", "properties": {}}),
++                defer_loading: false,
++            }
++        }
++
++        /// A root offering fixed entries; it reads the registrations it
++        /// binds through `Tools::registrations`, as `include` receives them.
++        struct ProgramRoot {
++            entries: Vec<crate::plugin_host::registries::tools::ToolEntry>,
++            tools: std::sync::Weak<crate::plugin_host::registries::tools::Tools>,
++            received: Mutex<Vec<Vec<String>>>,
++        }
++        impl crate::plugin_host::registries::tools::ToolRoot for ProgramRoot {
++            fn entries(&self, agent: Option<&str>) -> Vec<crate::plugin_host::registries::tools::ToolEntry> {
++                if let Some(tools) = self.tools.upgrade() {
++                    let names = tools.registrations(agent).into_iter().map(|entry| entry.definition.name).collect();
++                    self.received.lock().unwrap().push(names);
++                }
++                self.entries.clone()
++            }
++        }
++
++        /// A root offering the registrations as entries (a native root).
++        struct NativeRoot(std::sync::Weak<crate::plugin_host::registries::tools::Tools>);
++        impl crate::plugin_host::registries::tools::ToolRoot for NativeRoot {
++            fn entries(&self, agent: Option<&str>) -> Vec<crate::plugin_host::registries::tools::ToolEntry> {
++                self.0.upgrade().map(|tools| tools.registrations(agent)).unwrap_or_default()
++            }
++        }
++
++        fn tool_results(agent: &Agent) -> Vec<Value> {
++            agent
++                .session()
++                .logical_events()
++                .unwrap()
++                .iter()
++                .map(|text| serde_json::from_str::<Value>(text).unwrap())
++                .filter(|event| event["type"] == "tool/result")
++                .map(|event| event["data"].clone())
++                .collect()
++        }
++
++        fn model_call(id: &str, name: &str) -> Value {
++            json!({"id": id, "name": name, "arguments": "{}"})
++        }
++
++        /// registry-composition.spec.ts "selects the nearest root and keeps an
++        /// unloaded root unavailable", "fails as UNKNOWN_TOOL before policy,
++        /// approval, guards, and wrappers", "declares and runs the tools a
++        /// native root's scope sees": a selected root answers the step's
++        /// declarations and the model request; a registration it binds only
++        /// in programs is refused before policy, naming the callable entries;
++        /// an unloaded root stays selected as unavailable until replaced.
++        #[tokio::test]
++        async fn a_selected_root_answers_steps_and_refuses_program_bindings() {
++            use crate::plugin_host::registries::tools::*;
++            let host = host();
++            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
++            let llm = host.ctx.get::<Llm>("llm").unwrap();
++            let call = |id: &str, name: &str, index: u64| {
++                json!({"type": "block-end", "index": index,
++                    "block": {"type": "tool-call", "id": id, "name": name, "arguments": "{}"}})
++            };
++            let requested = Arc::new(Mutex::new(Vec::<Vec<String>>::new()));
++            struct Recording(Arc<Mutex<Vec<Vec<String>>>>, Turns);
++            impl crate::plugin_host::registries::llm::Adapter for Recording {
++                fn model_info(&self, p: &str, m: &str) -> Result<crate::plugin_host::registries::llm::ModelInfo, String> {
++                    self.1.model_info(p, m)
++                }
++                fn stream(&self, options: GenerateOptions) -> crate::plugin_host::registries::llm::BoxStream {
++                    let names = options.body["tools"]
++                        .as_array()
++                        .cloned()
++                        .unwrap_or_default()
++                        .iter()
++                        .filter_map(|tool| tool["name"].as_str().map(str::to_owned))
++                        .collect();
++                    self.0.lock().unwrap().push(names);
++                    self.1.stream(options)
++                }
++            }
++            let _adapter = llm
++                .register_adapter(
++                    &host.ctx,
++                    vec!["turns".into()],
++                    Arc::new(Recording(
++                        requested.clone(),
++                        Turns(Mutex::new(VecDeque::from([
++                            vec![
++                                call("c1", "program", 0),
++                                call("c2", "read", 1),
++                                json!({"type": "finish", "reason": {"kind": "tool-calls"}}),
++                            ],
++                            vec![json!({"type": "finish", "reason": {"kind": "stop"}})],
++                        ]))),
++                    )),
++                )
++                .unwrap();
++            let tools = host.ctx.get::<Tools>("tools").unwrap();
++            let read = Reply::new("ran:read");
++            tools.register(&host.ctx, tool_definition("read"), Some(read.clone())).unwrap();
++            let policy = Arc::new(Mutex::new(Vec::<String>::new()));
++            host.ctx
++                .on::<ToolsPreExecute>(Arc::new({
++                    let policy = policy.clone();
++                    move |exec: Arc<ToolExecution>, next| {
++                        policy.lock().unwrap().push(format!("pre:{}", exec.name));
++                        Box::pin(async move { next().await })
++                    }
++                }))
++                .unwrap();
++            let program = Reply::new("ran:program");
++            let root = std::rc::Rc::new(ProgramRoot {
++                entries: vec![ToolEntry::new(tool_definition("program"), Some(program.clone()))],
++                tools: Arc::downgrade(&tools),
++                received: Mutex::default(),
++            });
++            let selection = tools.set_root(&host.ctx, root.clone()).unwrap();
++            assert_eq!(
++                tools.set_root(&host.ctx, root.clone()).err().as_deref(),
++                Some("Only one root tool registry may be installed in each scope")
+             );
++            let cwd = host._dir.path().to_string_lossy().into_owned();
++            let agent = host.agents().create("p1", &cwd, "turns", "m").await.unwrap();
++            let step = tools.capture_step("p1").unwrap();
++            assert_eq!(step.agent(), "p1");
++            assert_eq!(step.definitions().iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["program"]);
++            assert!(tools.entry_for("read", Some("p1")).unwrap().is_none());
++            assert_eq!(root.received.lock().unwrap().last().unwrap(), &["read"]);
++            agent.followup(reminder("go")).unwrap();
++            agent.when_idle().await;
++            // The model step declared the root's entry only.
++            assert_eq!(requested.lock().unwrap()[0], ["program"]);
++            let results = tool_results(&agent);
++            assert_eq!(results[0]["message"]["content"][0]["text"], "ran:program");
++            assert_eq!(
++                results[1]["message"]["content"][0]["text"],
++                "Error: unknown tool \"read\"; tools you can call directly: program"
++            );
++            assert_eq!(results[1]["error"], json!({"name": "ToolNotFoundError", "code": "UNKNOWN_TOOL"}));
++            // The refusal ran no policy; the root's entry did, under its step.
++            assert_eq!(*policy.lock().unwrap(), ["pre:program"]);
++            assert_eq!(*program.seen.lock().unwrap(), [(None, "c1".to_owned(), true)]);
++            assert!(read.seen.lock().unwrap().is_empty());
++            // A name nothing registers runs policy and fails at dispatch.
++            let signal = crate::plugin_host::registries::never();
++            tools.execute(&agent.handle(), 9, 1, &[model_call("g", "ghost")], &signal).await.unwrap();
++            assert_eq!(tool_results(&agent)[2]["message"]["content"][0]["text"], "Error: unknown tool \"ghost\"");
++            assert_eq!(policy.lock().unwrap().last().unwrap(), "pre:ghost");
++            // Unloaded: still selected, unavailable.
++            selection.dispose();
++            assert_eq!(tools.capture_step("p1").err().as_deref(), Some(TOOL_REGISTRY_UNAVAILABLE));
++            assert_eq!(
++                tools.execute(&agent.handle(), 9, 2, &[model_call("r", "read")], &signal).await.err().as_deref(),
++                Some(TOOL_REGISTRY_UNAVAILABLE)
++            );
++            assert!(tools.definitions_for("p1").is_empty());
++            // A replacement root receives the same registrations.
++            let _native = tools.set_root(&host.ctx, std::rc::Rc::new(NativeRoot(Arc::downgrade(&tools)))).unwrap();
++            assert_eq!(
++                tools.capture_step("p1").unwrap().definitions().iter().map(|d| d.name.as_str()).collect::<Vec<_>>(),
++                ["read"]
++            );
++            host.agents().dispose_agent(&agent).await.unwrap();
+         }
+ 
++        /// registry-composition.spec.ts "executes only the definitions a step
++        /// declared", "names only the step's declarations that the batch's
++        /// root still offers".
++        #[tokio::test]
++        async fn a_step_runs_only_the_entries_it_declared() {
++            use crate::plugin_host::registries::tools::*;
++            let host = host();
++            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
++            let tools = host.ctx.get::<Tools>("tools").unwrap();
++            let agent = host.create("ta").await.unwrap();
++            let scope = host.agents().context_of("ta").unwrap();
++            let old = tools.register(&scope, tool_definition("swap"), Some(Reply::new("old"))).unwrap();
++            let step = tools.capture_step("ta").unwrap();
++            assert!(step.declares(&tools.entry_for("swap", Some("ta")).unwrap().unwrap()));
++            old.dispose();
++            let _new = tools.register(&scope, tool_definition("swap"), Some(Reply::new("new"))).unwrap();
++            let _later = tools.register(&scope, tool_definition("later"), Some(Reply::new("ran:later"))).unwrap();
++            assert!(!step.declares(&tools.entry_for("swap", Some("ta")).unwrap().unwrap()));
++            let signal = crate::plugin_host::registries::never();
++            let calls = [model_call("s", "swap"), model_call("l", "later")];
++            tools.execute_step(&agent.handle(), 1, 1, &calls, &signal, Some(step)).await.unwrap();
++            let next = tools.capture_step("ta").unwrap();
++            tools.execute_step(&agent.handle(), 1, 2, &calls, &signal, Some(next)).await.unwrap();
++            let texts: Vec<Value> = tool_results(&agent)
++                .iter()
++                .map(|data| data["error"]["code"].as_str().map_or_else(|| data["message"]["content"][0]["text"].clone(), |code| json!(code)))
++                .collect();
++            assert_eq!(texts, [json!("UNKNOWN_TOOL"), json!("UNKNOWN_TOOL"), json!("new"), json!("ran:later")]);
++            // The step's declarations count only while the root still offers them.
++            let other = ToolEntry::new(tool_definition("other"), Some(Reply::new("ran:other")));
++            let read = ToolEntry::new(tool_definition("read"), Some(Reply::new("ran:read")));
++            let _global = tools.register(&host.ctx, tool_definition("read"), Some(Reply::new("ran:read"))).unwrap();
++            let step = ToolStep::new("ta", vec![read, other.clone()]);
++            let _root = tools
++                .set_root(&scope, std::rc::Rc::new(ProgramRoot { entries: vec![other], tools: Arc::downgrade(&tools), received: Mutex::default() }))
++                .unwrap();
++            tools.execute_step(&agent.handle(), 1, 3, &[model_call("r", "read")], &signal, Some(step)).await.unwrap();
++            assert_eq!(
++                tool_results(&agent).last().unwrap()["message"]["content"][0]["text"],
++                "Error: unknown tool \"read\"; tools you can call directly: other"
++            );
++            // An accepted batch settles through the root it started with,
++            // even once that root unloads during the batch.
++            struct Unload(Arc<Mutex<Option<crate::plugin_host::Effect>>>);
++            impl ToolHandler for Unload {
++                fn execute(&self, _call: ToolInvocation) -> crate::plugin_host::BoxFuture<'static, ToolOutcome> {
++                    if let Some(selection) = self.0.lock().unwrap().take() {
++                        selection.dispose();
++                    }
++                    Box::pin(async { ToolOutcome::success(vec![json!({"type": "text", "text": "unloaded"})], json!(null)) })
++                }
++            }
++            let slot = Arc::new(Mutex::new(None));
++            let entries = vec![
++                ToolEntry::new(tool_definition("unload"), Some(Arc::new(Unload(slot.clone())))),
++                ToolEntry::new(tool_definition("after"), Some(Reply::new("ran:after"))),
++            ];
++            let other_agent = host.create("tb").await.unwrap();
++            let other_scope = host.agents().context_of("tb").unwrap();
++            *slot.lock().unwrap() = Some(
++                tools
++                    .set_root(&other_scope, std::rc::Rc::new(ProgramRoot { entries, tools: Arc::downgrade(&tools), received: Mutex::default() }))
++                    .unwrap(),
++            );
++            let step = tools.capture_step("tb").unwrap();
++            tools
++                .execute_step(&other_agent.handle(), 1, 1, &[model_call("u", "unload"), model_call("a", "after")], &signal, Some(step))
++                .await
++                .unwrap();
++            assert_eq!(tool_results(&other_agent)[1]["message"]["content"][0]["text"], "ran:after");
++            assert_eq!(tools.capture_step("tb").err().as_deref(), Some(TOOL_REGISTRY_UNAVAILABLE));
++            host.agents().dispose_agent(&other_agent).await.unwrap();
++            host.agents().dispose_agent(&agent).await.unwrap();
++        }
++
++        /// The staged pipeline for nested (program) calls (pipeline.ts
++        /// prepare/dispatch/complete): policy, the body and tools/result see
++        /// the parent and root call ids and the step; no tool/call or
++        /// tool/result is recorded; the classifier is fail-closed.
++        #[tokio::test]
++        async fn nested_calls_run_the_staged_pipeline_without_session_events() {
++            use crate::plugin_host::registries::tools::*;
++            let host = host();
++            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
++            let tools = host.ctx.get::<Tools>("tools").unwrap();
++            let agent = host.create("ta").await.unwrap();
++            let seen = Arc::new(Mutex::new(Vec::<String>::new()));
++            host.ctx
++                .on::<ToolsPreExecute>(Arc::new({
++                    let seen = seen.clone();
++                    move |exec: Arc<ToolExecution>, next| {
++                        seen.lock().unwrap().push(format!("pre:{}:{:?}:{}", exec.call_id, exec.parent, exec.root_call_id));
++                        Box::pin(async move { next().await })
++                    }
++                }))
++                .unwrap();
++            host.ctx
++                .on::<ToolsPostExecute>(Arc::new({
++                    let seen = seen.clone();
++                    move |input: Arc<PostExecute>, next| {
++                        seen.lock().unwrap().push(format!("post:{}", input.exec.call_id));
++                        Box::pin(async move { next().await })
++                    }
++                }))
++                .unwrap();
++            host.ctx
++                .on::<ToolsResult>(Arc::new({
++                    let seen = seen.clone();
++                    move |exec: &ToolExecution, outcome: &ToolOutcome| {
++                        seen.lock().unwrap().push(format!("result:{}:{}", exec.call_id, outcome.is_error));
++                    }
++                }))
++                .unwrap();
++            let body = Arc::new(Reply { text: "v", parallel: true, seen: Arc::default() });
++            let entry = ToolEntry::new(tool_definition("probe"), Some(body.clone()));
++            assert_eq!(execution_mode(Some(&entry), &json!({})), ExecutionMode::Parallel);
++            assert_eq!(execution_mode(None, &json!({})), ExecutionMode::Exclusive);
++            let exclusive = ToolEntry::new(tool_definition("x"), Some(Reply::new("x")));
++            assert_eq!(execution_mode(Some(&exclusive), &json!({})), ExecutionMode::Exclusive);
++            assert_eq!(body.output_schema(), Some(json!({"type": "string"})));
++            let before = agent.session().logical_events().unwrap().len();
++            let step = tools.capture_step("ta").unwrap();
++            let nested = |id: &str, entry: Option<ToolEntry>| {
++                let agent = agent.handle();
++                let tools = tools.clone();
++                let step = step.clone();
++                let id = id.to_owned();
++                async move {
++                    let call = ToolCall {
++                        agent,
++                        parent: Some("run".into()),
++                        root_call_id: Some("root".into()),
++                        turn: 1,
++                        step: 1,
++                        call_id: id.clone(),
++                        name: "probe".into(),
++                        arguments: json!({}),
++                        call_seq: 0,
++                        signal: crate::plugin_host::registries::never(),
++                        tool_step: Some(step),
++                    };
++                    let prepared = tools.prepare(call, entry, None).await;
++                    assert!(prepared.dispatches());
++                    assert_eq!(prepared.exec().parent.as_deref(), Some("run"));
++                    let prepared = tools.dispatch(prepared).await;
++                    tools.complete(prepared).await
++                }
++            };
++            let ok = nested("run:ptc:1", Some(entry)).await;
++            assert_eq!(ok.content, [json!({"type": "text", "text": "v"})]);
++            assert_eq!(ok.value, Some(json!("v")));
++            let unknown = nested("run:ptc:2", None).await;
++            assert_eq!(unknown.error.as_ref().unwrap().message, "unknown tool \"probe\"");
++            assert_eq!(*body.seen.lock().unwrap(), [(Some("run".to_owned()), "root".to_owned(), true)]);
++            assert_eq!(
++                *seen.lock().unwrap(),
++                [
++                    "pre:run:ptc:1:Some(\"run\"):root",
++                    "post:run:ptc:1",
++                    "result:run:ptc:1:false",
++                    "pre:run:ptc:2:Some(\"run\"):root",
++                    "post:run:ptc:2",
++                    "result:run:ptc:2:true",
++                ]
++            );
++            assert_eq!(agent.session().logical_events().unwrap().len(), before);
++            host.agents().dispose_agent(&agent).await.unwrap();
++        }
++
++        /// ptc.ts `shapeDispatchLog` and the `tool/ptc-dispatch(-start)`
++        /// payloads: a listener reshapes the logged copy; a failing listener
++        /// logs the settled content.
++        #[tokio::test]
++        async fn ptc_dispatch_log_shapes_the_logged_copy_and_contains_failures() {
++            use crate::plugin_host::registries::tools::*;
++            let host = host();
++            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
++            let tools = host.ctx.get::<Tools>("tools").unwrap();
++            let agent = host.create("ta").await.unwrap();
++            let exec = Arc::new(ToolExecution {
++                agent: Some(agent.handle()),
++                parent: None,
++                root_call_id: "c1".into(),
++                turn: 1,
++                step: 1,
++                call_id: "c1".into(),
++                name: "run_code".into(),
++                arguments: json!({}),
++                call_seq: 0,
++                signal: crate::plugin_host::registries::never(),
++            });
++            let dispatch = |content: Vec<Value>| PtcDispatchLog {
++                exec: exec.clone(),
++                sub_call_id: "c1:ptc:1".into(),
++                name: "read".into(),
++                is_error: false,
++                content,
++            };
++            let original = vec![json!({"type": "text", "text": "big"})];
++            assert_eq!(tools.shape_dispatch_log(dispatch(original.clone())).await, original);
++            let listener = host
++                .ctx
++                .on::<ToolsPtcDispatchLog>(Arc::new(|input: Arc<PtcDispatchLog>, _next| {
++                    let name = input.name.clone();
++                    Box::pin(async move { Ok(vec![json!({"type": "text", "text": format!("preview of {name}")})]) })
++                }))
++                .unwrap();
++            assert_eq!(
++                tools.shape_dispatch_log(dispatch(original.clone())).await,
++                [json!({"type": "text", "text": "preview of read"})]
++            );
++            listener.dispose();
++            let _failing = host
++                .ctx
++                .on::<ToolsPtcDispatchLog>(Arc::new(|_input: Arc<PtcDispatchLog>, _next| {
++                    Box::pin(async move { Err("spill failed".to_owned()) })
++                }))
++                .unwrap();
++            assert_eq!(tools.shape_dispatch_log(dispatch(original.clone())).await, original);
++            assert_eq!(
++                ptc_dispatch_start_data(&exec, "c1:ptc:1", "read", &json!({"a": 1})),
++                json!({"rootCallId": "c1", "parentCallId": "c1", "subCallId": "c1:ptc:1", "name": "read", "arguments": {"a": 1}})
++            );
++            let failed = ToolOutcome {
++                meta: Some(json!({"m": 1})),
++                ..ToolOutcome::failure("nope", Some(ToolErrorInfo { name: "E".into(), code: "C".into(), reason: None }))
++            };
++            assert_eq!(
++                ptc_dispatch_data(&exec, "c1:ptc:1", "read", &json!({}), &failed, vec![json!({"type": "text", "text": "Error: nope"})]).unwrap(),
++                json!({"rootCallId": "c1", "parentCallId": "c1", "subCallId": "c1:ptc:1", "name": "read", "arguments": {},
++                    "isError": true, "error": {"name": "E", "code": "C"}, "content": [{"type": "text", "text": "Error: nope"}], "meta": {"m": 1}})
++            );
++            host.agents().dispose_agent(&agent).await.unwrap();
++        }
++
++        /// system-prompt: a section's text reads the model step its
++        /// assembly serves (`AssembleContext.toolStep`); an assembly outside
++        /// a model step (an inspection) has none.
++        #[tokio::test]
++        async fn prompt_sections_read_the_step_their_assembly_serves() {
++            use crate::plugin_host::registries::system_prompt::*;
++            use crate::plugin_host::registries::tools::*;
++            let host = host();
++            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
++            host.ctx.plugin(package("@deepseek-ai/dsh-system-prompt"), json!({}), Scope::default()).unwrap();
++            let tools = host.ctx.get::<Tools>("tools").unwrap();
++            let prompt = host.ctx.get::<SystemPrompt>("systemPrompt").unwrap();
++            tools.register(&host.ctx, tool_definition("read"), Some(Reply::new("r"))).unwrap();
++            prompt
++                .section(
++                    &host.ctx,
++                    PromptSection {
++                        name: "tools:probe".into(),
++                        order: 1.0,
++                        text: Text::Provided(Arc::new(|context: &AssembleContext| {
++                            context
++                                .tool_step()
++                                .map(|step| format!("declared: {}", step.definitions().iter().map(|d| d.name.clone()).collect::<Vec<_>>().join(",")))
++                                .unwrap_or_default()
++                        })),
++                        interpolate: false,
++                    },
++                )
++                .unwrap();
++            let context = AssembleContext { agent: None, provider: "p".into(), model: "m".into() };
++            let text = |assembly: Assembly| {
++                assembly.sections.iter().find(|s| s.name == "tools:probe").map(|s| s.text.clone()).unwrap_or_default()
++            };
++            assert_eq!(text(prompt.assemble(&context).unwrap()), "");
++            let step = tools.capture_step("ta").unwrap();
++            let inside = assemble_for_step(Some(step), || prompt.assemble(&context).unwrap());
++            assert_eq!(text(inside), "declared: read");
++            assert!(assembling_step().is_none(), "the step is scoped to its assembly");
++        }
++
++        /// pipeline.ts `complete`: `projectContent` reshapes the content
++        /// post-execute reads (finalizeContent still runs last); a root whose
++        /// lookup fails (here: panics) fails only that call, before policy.
++        #[tokio::test]
++        async fn projected_content_reaches_post_execute_and_root_failures_stay_per_call() {
++            use crate::plugin_host::registries::tools::*;
++            struct Projected;
++            impl ToolHandler for Projected {
++                fn execute(&self, _call: ToolInvocation) -> crate::plugin_host::BoxFuture<'static, ToolOutcome> {
++                    Box::pin(async { ToolOutcome::success(vec![json!({"type": "text", "text": "raw"})], json!(1)) })
++                }
++                fn project_content(&self, exec: &ToolExecution, outcome: &ToolOutcome) -> Option<Vec<Value>> {
++                    if exec.call_id == "f" {
++                        panic!("projector failed");
++                    }
++                    assert_eq!(outcome.content, [json!({"type": "text", "text": "raw"})]);
++                    Some(vec![json!({"type": "text", "text": "projected"})])
++                }
++                fn finalize_content(&self, _exec: &ToolExecution, outcome: &ToolOutcome) -> Option<Vec<Value>> {
++                    let mut content = outcome.content.clone();
++                    content.push(json!({"type": "text", "text": "final"}));
++                    Some(content)
++                }
++            }
++            struct Panicking;
++            impl ToolRoot for Panicking {
++                fn entries(&self, _agent: Option<&str>) -> Vec<ToolEntry> {
++                    Vec::new()
++                }
++                fn entry(&self, name: &str, _agent: Option<&str>) -> Option<ToolEntry> {
++                    if name == "boom" {
++                        panic!("root lookup failed");
++                    }
++                    None
++                }
++            }
++            let host = host();
++            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
++            let tools = host.ctx.get::<Tools>("tools").unwrap();
++            let agent = host.create("ta").await.unwrap();
++            let posted = Arc::new(Mutex::new(Vec::<Vec<Value>>::new()));
++            host.ctx
++                .on::<ToolsPostExecute>(Arc::new({
++                    let posted = posted.clone();
++                    move |input: Arc<PostExecute>, next| {
++                        posted.lock().unwrap().push(input.result.content.clone());
++                        Box::pin(async move { next().await })
++                    }
++                }))
++                .unwrap();
++            let _projected = tools.register(&host.ctx, tool_definition("projected"), Some(Arc::new(Projected))).unwrap();
++            let signal = crate::plugin_host::registries::never();
++            tools.execute(&agent.handle(), 1, 1, &[model_call("p", "projected")], &signal).await.unwrap();
++            assert_eq!(*posted.lock().unwrap(), [vec![json!({"type": "text", "text": "projected"})]]);
++            assert_eq!(
++                tool_results(&agent)[0]["message"]["content"],
++                json!([{"type": "text", "text": "projected"}, {"type": "text", "text": "final"}])
++            );
++            // A failing projector skips post-execute; finalizeContent still runs.
++            tools.execute(&agent.handle(), 1, 2, &[model_call("f", "projected")], &signal).await.unwrap();
++            assert_eq!(posted.lock().unwrap().len(), 1);
++            assert_eq!(
++                tool_results(&agent)[1]["message"]["content"],
++                json!([{"type": "text", "text": "Error: tool \"projected\" content projection failed"}, {"type": "text", "text": "final"}])
++            );
++            let other = host.create("tb").await.unwrap();
++            let _root = tools.set_root(&host.agents().context_of("tb").unwrap(), std::rc::Rc::new(Panicking)).unwrap();
++            let calls = [model_call("b", "boom"), model_call("q", "quiet")];
++            tools.execute(&other.handle(), 1, 1, &calls, &signal).await.unwrap();
++            let results = tool_results(&other);
++            assert_eq!(results[0]["message"]["content"][0]["text"], "Error: tool \"boom\" lookup failed in the root tool registry");
++            assert_eq!(results[1]["message"]["content"][0]["text"], "Error: unknown tool \"quiet\"");
++            // The refused call reached no policy.
++            assert_eq!(posted.lock().unwrap().len(), 2);
++            host.agents().dispose_agent(&other).await.unwrap();
++            host.agents().dispose_agent(&agent).await.unwrap();
++        }
++
+         /// Ask 24: a tool registered through an agent's context is visible
+         /// and callable only for that agent, shadowing a global one.
+         #[tokio::test]

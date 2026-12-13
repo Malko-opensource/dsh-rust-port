@@ -153,6 +153,9 @@ pub struct Agent {
     /// later steps seed their controls from it, not from the options.
     header_logged: std::sync::atomic::AtomicBool,
     projection: Mutex<crate::runtime_context::Projection>,
+    /// The entries the current model step declared (`ToolStep.capture` in
+    /// preStep): its model request lists them and its calls run only them.
+    tool_step: Mutex<Option<Arc<crate::plugin_host::registries::tools::ToolStep>>>,
     /// The current activity (`phase`): wake, cancel and disposal change it
     /// under this lock.
     running: Mutex<Activity>,
@@ -1037,11 +1040,22 @@ impl Agent {
             .map(|message| serde_json::from_str::<Value>(message.json().get()))
             .collect::<Result<Vec<_>, _>>()
             .map_err(settlement)?;
+        // `ToolStep.capture` before the assembly, whose sections read it.
+        let tool_step = match self.ctx.get::<Tools>("tools") {
+            Some(tools) => Some(tools.capture_step(&self.id).map_err(settlement)?),
+            None => None,
+        };
+        *self.tool_step.lock().unwrap() = tool_step.clone();
         let context = self.assemble_context();
         let assembly = match self.ctx.get::<SystemPrompt>("systemPrompt") {
             Some(prompt) => {
                 let admitted = self.session.admitted_system_sections().map_err(settlement)?;
-                Some(prompt.assemble_admitted(&context, Some(&admitted)).map_err(settlement)?)
+                Some(
+                    crate::plugin_host::registries::tools::assemble_for_step(tool_step, || {
+                        prompt.assemble_admitted(&context, Some(&admitted))
+                    })
+                    .map_err(settlement)?,
+                )
             }
             None => None,
         };
@@ -1138,11 +1152,17 @@ impl Agent {
                 .ctx
                 .get::<Llm>("llm")
                 .ok_or_else(|| settlement("the llm service is unavailable"))?;
-            let definitions = self
-                .ctx
-                .get::<Tools>("tools")
-                .map(|tools| tools.definitions_for(&self.id))
-                .unwrap_or_default();
+            // The step's declarations, by name (the request order).
+            let tool_step = self.tool_step.lock().unwrap().clone();
+            let mut definitions = match &tool_step {
+                Some(step) => step.definitions(),
+                None => self
+                    .ctx
+                    .get::<Tools>("tools")
+                    .map(|tools| tools.definitions_for(&self.id))
+                    .unwrap_or_default(),
+            };
+            definitions.sort_by(|a, b| a.name.cmp(&b.name));
             let info = llm.model_info(&provider, &model).unwrap_or_default();
             // Typed request snapshot for `request/header` and `request/context`.
             let names: Vec<WireText> = definitions
@@ -1421,8 +1441,9 @@ impl Agent {
                 .ok_or_else(|| settlement("the tools service is unavailable"))?;
             // Fires on the caller's cancel and on shutdown (dispose sets both).
             let signal = self.caller.subscribe();
+            let tool_step = self.tool_step.lock().unwrap().clone();
             let batch = tools
-                .execute(&self.handle(), turn, step, &calls, &signal)
+                .execute_step(&self.handle(), turn, step, &calls, &signal, tool_step)
                 .await
                 .map_err(settlement)?;
             // A successful `concludesTurn` result ends the turn at its step.
@@ -2152,6 +2173,7 @@ impl Agents {
             request: Mutex::new(request),
             header_logged: std::sync::atomic::AtomicBool::new(false),
             projection: Mutex::default(),
+            tool_step: Mutex::default(),
             running: Mutex::new(Activity::default()),
             idle: watch::channel(true).0,
             shutdown: watch::channel(false).0,
@@ -3953,6 +3975,575 @@ mod tests {
                 host.ctx.listeners_for::<AgentStatus>("any").len(),
                 before - 1
             );
+        }
+
+        /// A tool whose body answers fixed text and whose classifier and
+        /// output schema are set (packages/core/tools registry-composition
+        /// spec `tool()`); it records the execution it ran under.
+        struct Reply {
+            text: &'static str,
+            parallel: bool,
+            seen: Arc<Mutex<Vec<(Option<String>, String, bool)>>>,
+        }
+        impl Reply {
+            fn new(text: &'static str) -> Arc<Self> {
+                Arc::new(Self { text, parallel: false, seen: Arc::default() })
+            }
+        }
+        impl crate::plugin_host::registries::tools::ToolHandler for Reply {
+            fn execute(
+                &self,
+                _call: crate::plugin_host::registries::tools::ToolInvocation,
+            ) -> crate::plugin_host::BoxFuture<'static, crate::plugin_host::registries::tools::ToolOutcome> {
+                unreachable!("the pipeline calls execute_in")
+            }
+            fn execute_in(
+                &self,
+                _call: crate::plugin_host::registries::tools::ToolInvocation,
+                scope: crate::plugin_host::registries::tools::ToolScope,
+            ) -> crate::plugin_host::BoxFuture<'static, crate::plugin_host::registries::tools::ToolOutcome> {
+                self.seen.lock().unwrap().push((
+                    scope.exec.parent.clone(),
+                    scope.exec.root_call_id.clone(),
+                    scope.tool_step.is_some(),
+                ));
+                let text = self.text;
+                Box::pin(async move {
+                    crate::plugin_host::registries::tools::ToolOutcome::success(
+                        vec![json!({"type": "text", "text": text})],
+                        json!(text),
+                    )
+                })
+            }
+            fn is_concurrency_safe(&self, _args: &Value) -> bool {
+                self.parallel
+            }
+            fn output_schema(&self) -> Option<Value> {
+                Some(json!({"type": "string"}))
+            }
+        }
+
+        fn tool_definition(name: &str) -> crate::plugin_host::registries::tools::ToolDefinition {
+            crate::plugin_host::registries::tools::ToolDefinition {
+                name: name.into(),
+                description: format!("tool {name}"),
+                parameters: json!({"type": "object", "properties": {}}),
+                defer_loading: false,
+            }
+        }
+
+        /// A root offering fixed entries; it reads the registrations it
+        /// binds through `Tools::registrations`, as `include` receives them.
+        struct ProgramRoot {
+            entries: Vec<crate::plugin_host::registries::tools::ToolEntry>,
+            tools: std::sync::Weak<crate::plugin_host::registries::tools::Tools>,
+            received: Mutex<Vec<Vec<String>>>,
+        }
+        impl crate::plugin_host::registries::tools::ToolRoot for ProgramRoot {
+            fn entries(&self, agent: Option<&str>) -> Vec<crate::plugin_host::registries::tools::ToolEntry> {
+                if let Some(tools) = self.tools.upgrade() {
+                    let names = tools.registrations(agent).into_iter().map(|entry| entry.definition.name).collect();
+                    self.received.lock().unwrap().push(names);
+                }
+                self.entries.clone()
+            }
+        }
+
+        /// A root offering the registrations as entries (a native root).
+        struct NativeRoot(std::sync::Weak<crate::plugin_host::registries::tools::Tools>);
+        impl crate::plugin_host::registries::tools::ToolRoot for NativeRoot {
+            fn entries(&self, agent: Option<&str>) -> Vec<crate::plugin_host::registries::tools::ToolEntry> {
+                self.0.upgrade().map(|tools| tools.registrations(agent)).unwrap_or_default()
+            }
+        }
+
+        fn tool_results(agent: &Agent) -> Vec<Value> {
+            agent
+                .session()
+                .logical_events()
+                .unwrap()
+                .iter()
+                .map(|text| serde_json::from_str::<Value>(text).unwrap())
+                .filter(|event| event["type"] == "tool/result")
+                .map(|event| event["data"].clone())
+                .collect()
+        }
+
+        fn model_call(id: &str, name: &str) -> Value {
+            json!({"id": id, "name": name, "arguments": "{}"})
+        }
+
+        /// registry-composition.spec.ts "selects the nearest root and keeps an
+        /// unloaded root unavailable", "fails as UNKNOWN_TOOL before policy,
+        /// approval, guards, and wrappers", "declares and runs the tools a
+        /// native root's scope sees": a selected root answers the step's
+        /// declarations and the model request; a registration it binds only
+        /// in programs is refused before policy, naming the callable entries;
+        /// an unloaded root stays selected as unavailable until replaced.
+        #[tokio::test]
+        async fn a_selected_root_answers_steps_and_refuses_program_bindings() {
+            use crate::plugin_host::registries::tools::*;
+            let host = host();
+            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
+            let llm = host.ctx.get::<Llm>("llm").unwrap();
+            let call = |id: &str, name: &str, index: u64| {
+                json!({"type": "block-end", "index": index,
+                    "block": {"type": "tool-call", "id": id, "name": name, "arguments": "{}"}})
+            };
+            let requested = Arc::new(Mutex::new(Vec::<Vec<String>>::new()));
+            struct Recording(Arc<Mutex<Vec<Vec<String>>>>, Turns);
+            impl crate::plugin_host::registries::llm::Adapter for Recording {
+                fn model_info(&self, p: &str, m: &str) -> Result<crate::plugin_host::registries::llm::ModelInfo, String> {
+                    self.1.model_info(p, m)
+                }
+                fn stream(&self, options: GenerateOptions) -> crate::plugin_host::registries::llm::BoxStream {
+                    let names = options.body["tools"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default()
+                        .iter()
+                        .filter_map(|tool| tool["name"].as_str().map(str::to_owned))
+                        .collect();
+                    self.0.lock().unwrap().push(names);
+                    self.1.stream(options)
+                }
+            }
+            let _adapter = llm
+                .register_adapter(
+                    &host.ctx,
+                    vec!["turns".into()],
+                    Arc::new(Recording(
+                        requested.clone(),
+                        Turns(Mutex::new(VecDeque::from([
+                            vec![
+                                call("c1", "program", 0),
+                                call("c2", "read", 1),
+                                json!({"type": "finish", "reason": {"kind": "tool-calls"}}),
+                            ],
+                            vec![json!({"type": "finish", "reason": {"kind": "stop"}})],
+                        ]))),
+                    )),
+                )
+                .unwrap();
+            let tools = host.ctx.get::<Tools>("tools").unwrap();
+            let read = Reply::new("ran:read");
+            tools.register(&host.ctx, tool_definition("read"), Some(read.clone())).unwrap();
+            let policy = Arc::new(Mutex::new(Vec::<String>::new()));
+            host.ctx
+                .on::<ToolsPreExecute>(Arc::new({
+                    let policy = policy.clone();
+                    move |exec: Arc<ToolExecution>, next| {
+                        policy.lock().unwrap().push(format!("pre:{}", exec.name));
+                        Box::pin(async move { next().await })
+                    }
+                }))
+                .unwrap();
+            let program = Reply::new("ran:program");
+            let root = std::rc::Rc::new(ProgramRoot {
+                entries: vec![ToolEntry::new(tool_definition("program"), Some(program.clone()))],
+                tools: Arc::downgrade(&tools),
+                received: Mutex::default(),
+            });
+            let selection = tools.set_root(&host.ctx, root.clone()).unwrap();
+            assert_eq!(
+                tools.set_root(&host.ctx, root.clone()).err().as_deref(),
+                Some("Only one root tool registry may be installed in each scope")
+            );
+            let cwd = host._dir.path().to_string_lossy().into_owned();
+            let agent = host.agents().create("p1", &cwd, "turns", "m").await.unwrap();
+            let step = tools.capture_step("p1").unwrap();
+            assert_eq!(step.agent(), "p1");
+            assert_eq!(step.definitions().iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["program"]);
+            assert!(tools.entry_for("read", Some("p1")).unwrap().is_none());
+            assert_eq!(root.received.lock().unwrap().last().unwrap(), &["read"]);
+            agent.followup(reminder("go")).unwrap();
+            agent.when_idle().await;
+            // The model step declared the root's entry only.
+            assert_eq!(requested.lock().unwrap()[0], ["program"]);
+            let results = tool_results(&agent);
+            assert_eq!(results[0]["message"]["content"][0]["text"], "ran:program");
+            assert_eq!(
+                results[1]["message"]["content"][0]["text"],
+                "Error: unknown tool \"read\"; tools you can call directly: program"
+            );
+            assert_eq!(results[1]["error"], json!({"name": "ToolNotFoundError", "code": "UNKNOWN_TOOL"}));
+            // The refusal ran no policy; the root's entry did, under its step.
+            assert_eq!(*policy.lock().unwrap(), ["pre:program"]);
+            assert_eq!(*program.seen.lock().unwrap(), [(None, "c1".to_owned(), true)]);
+            assert!(read.seen.lock().unwrap().is_empty());
+            // A name nothing registers runs policy and fails at dispatch.
+            let signal = crate::plugin_host::registries::never();
+            tools.execute(&agent.handle(), 9, 1, &[model_call("g", "ghost")], &signal).await.unwrap();
+            assert_eq!(tool_results(&agent)[2]["message"]["content"][0]["text"], "Error: unknown tool \"ghost\"");
+            assert_eq!(policy.lock().unwrap().last().unwrap(), "pre:ghost");
+            // Unloaded: still selected, unavailable.
+            selection.dispose();
+            assert_eq!(tools.capture_step("p1").err().as_deref(), Some(TOOL_REGISTRY_UNAVAILABLE));
+            assert_eq!(
+                tools.execute(&agent.handle(), 9, 2, &[model_call("r", "read")], &signal).await.err().as_deref(),
+                Some(TOOL_REGISTRY_UNAVAILABLE)
+            );
+            assert!(tools.definitions_for("p1").is_empty());
+            // A replacement root receives the same registrations.
+            let _native = tools.set_root(&host.ctx, std::rc::Rc::new(NativeRoot(Arc::downgrade(&tools)))).unwrap();
+            assert_eq!(
+                tools.capture_step("p1").unwrap().definitions().iter().map(|d| d.name.as_str()).collect::<Vec<_>>(),
+                ["read"]
+            );
+            host.agents().dispose_agent(&agent).await.unwrap();
+        }
+
+        /// registry-composition.spec.ts "executes only the definitions a step
+        /// declared", "names only the step's declarations that the batch's
+        /// root still offers".
+        #[tokio::test]
+        async fn a_step_runs_only_the_entries_it_declared() {
+            use crate::plugin_host::registries::tools::*;
+            let host = host();
+            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
+            let tools = host.ctx.get::<Tools>("tools").unwrap();
+            let agent = host.create("ta").await.unwrap();
+            let scope = host.agents().context_of("ta").unwrap();
+            let old = tools.register(&scope, tool_definition("swap"), Some(Reply::new("old"))).unwrap();
+            let step = tools.capture_step("ta").unwrap();
+            assert!(step.declares(&tools.entry_for("swap", Some("ta")).unwrap().unwrap()));
+            old.dispose();
+            let _new = tools.register(&scope, tool_definition("swap"), Some(Reply::new("new"))).unwrap();
+            let _later = tools.register(&scope, tool_definition("later"), Some(Reply::new("ran:later"))).unwrap();
+            assert!(!step.declares(&tools.entry_for("swap", Some("ta")).unwrap().unwrap()));
+            let signal = crate::plugin_host::registries::never();
+            let calls = [model_call("s", "swap"), model_call("l", "later")];
+            tools.execute_step(&agent.handle(), 1, 1, &calls, &signal, Some(step)).await.unwrap();
+            let next = tools.capture_step("ta").unwrap();
+            tools.execute_step(&agent.handle(), 1, 2, &calls, &signal, Some(next)).await.unwrap();
+            let texts: Vec<Value> = tool_results(&agent)
+                .iter()
+                .map(|data| data["error"]["code"].as_str().map_or_else(|| data["message"]["content"][0]["text"].clone(), |code| json!(code)))
+                .collect();
+            assert_eq!(texts, [json!("UNKNOWN_TOOL"), json!("UNKNOWN_TOOL"), json!("new"), json!("ran:later")]);
+            // The step's declarations count only while the root still offers them.
+            let other = ToolEntry::new(tool_definition("other"), Some(Reply::new("ran:other")));
+            let read = ToolEntry::new(tool_definition("read"), Some(Reply::new("ran:read")));
+            let _global = tools.register(&host.ctx, tool_definition("read"), Some(Reply::new("ran:read"))).unwrap();
+            let step = ToolStep::new("ta", vec![read, other.clone()]);
+            let _root = tools
+                .set_root(&scope, std::rc::Rc::new(ProgramRoot { entries: vec![other], tools: Arc::downgrade(&tools), received: Mutex::default() }))
+                .unwrap();
+            tools.execute_step(&agent.handle(), 1, 3, &[model_call("r", "read")], &signal, Some(step)).await.unwrap();
+            assert_eq!(
+                tool_results(&agent).last().unwrap()["message"]["content"][0]["text"],
+                "Error: unknown tool \"read\"; tools you can call directly: other"
+            );
+            // An accepted batch settles through the root it started with,
+            // even once that root unloads during the batch.
+            struct Unload(Arc<Mutex<Option<crate::plugin_host::Effect>>>);
+            impl ToolHandler for Unload {
+                fn execute(&self, _call: ToolInvocation) -> crate::plugin_host::BoxFuture<'static, ToolOutcome> {
+                    if let Some(selection) = self.0.lock().unwrap().take() {
+                        selection.dispose();
+                    }
+                    Box::pin(async { ToolOutcome::success(vec![json!({"type": "text", "text": "unloaded"})], json!(null)) })
+                }
+            }
+            let slot = Arc::new(Mutex::new(None));
+            let entries = vec![
+                ToolEntry::new(tool_definition("unload"), Some(Arc::new(Unload(slot.clone())))),
+                ToolEntry::new(tool_definition("after"), Some(Reply::new("ran:after"))),
+            ];
+            let other_agent = host.create("tb").await.unwrap();
+            let other_scope = host.agents().context_of("tb").unwrap();
+            *slot.lock().unwrap() = Some(
+                tools
+                    .set_root(&other_scope, std::rc::Rc::new(ProgramRoot { entries, tools: Arc::downgrade(&tools), received: Mutex::default() }))
+                    .unwrap(),
+            );
+            let step = tools.capture_step("tb").unwrap();
+            tools
+                .execute_step(&other_agent.handle(), 1, 1, &[model_call("u", "unload"), model_call("a", "after")], &signal, Some(step))
+                .await
+                .unwrap();
+            assert_eq!(tool_results(&other_agent)[1]["message"]["content"][0]["text"], "ran:after");
+            assert_eq!(tools.capture_step("tb").err().as_deref(), Some(TOOL_REGISTRY_UNAVAILABLE));
+            host.agents().dispose_agent(&other_agent).await.unwrap();
+            host.agents().dispose_agent(&agent).await.unwrap();
+        }
+
+        /// The staged pipeline for nested (program) calls (pipeline.ts
+        /// prepare/dispatch/complete): policy, the body and tools/result see
+        /// the parent and root call ids and the step; no tool/call or
+        /// tool/result is recorded; the classifier is fail-closed.
+        #[tokio::test]
+        async fn nested_calls_run_the_staged_pipeline_without_session_events() {
+            use crate::plugin_host::registries::tools::*;
+            let host = host();
+            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
+            let tools = host.ctx.get::<Tools>("tools").unwrap();
+            let agent = host.create("ta").await.unwrap();
+            let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+            host.ctx
+                .on::<ToolsPreExecute>(Arc::new({
+                    let seen = seen.clone();
+                    move |exec: Arc<ToolExecution>, next| {
+                        seen.lock().unwrap().push(format!("pre:{}:{:?}:{}", exec.call_id, exec.parent, exec.root_call_id));
+                        Box::pin(async move { next().await })
+                    }
+                }))
+                .unwrap();
+            host.ctx
+                .on::<ToolsPostExecute>(Arc::new({
+                    let seen = seen.clone();
+                    move |input: Arc<PostExecute>, next| {
+                        seen.lock().unwrap().push(format!("post:{}", input.exec.call_id));
+                        Box::pin(async move { next().await })
+                    }
+                }))
+                .unwrap();
+            host.ctx
+                .on::<ToolsResult>(Arc::new({
+                    let seen = seen.clone();
+                    move |exec: &ToolExecution, outcome: &ToolOutcome| {
+                        seen.lock().unwrap().push(format!("result:{}:{}", exec.call_id, outcome.is_error));
+                    }
+                }))
+                .unwrap();
+            let body = Arc::new(Reply { text: "v", parallel: true, seen: Arc::default() });
+            let entry = ToolEntry::new(tool_definition("probe"), Some(body.clone()));
+            assert_eq!(execution_mode(Some(&entry), &json!({})), ExecutionMode::Parallel);
+            assert_eq!(execution_mode(None, &json!({})), ExecutionMode::Exclusive);
+            let exclusive = ToolEntry::new(tool_definition("x"), Some(Reply::new("x")));
+            assert_eq!(execution_mode(Some(&exclusive), &json!({})), ExecutionMode::Exclusive);
+            assert_eq!(body.output_schema(), Some(json!({"type": "string"})));
+            let before = agent.session().logical_events().unwrap().len();
+            let step = tools.capture_step("ta").unwrap();
+            let nested = |id: &str, entry: Option<ToolEntry>| {
+                let agent = agent.handle();
+                let tools = tools.clone();
+                let step = step.clone();
+                let id = id.to_owned();
+                async move {
+                    let call = ToolCall {
+                        agent,
+                        parent: Some("run".into()),
+                        root_call_id: Some("root".into()),
+                        turn: 1,
+                        step: 1,
+                        call_id: id.clone(),
+                        name: "probe".into(),
+                        arguments: json!({}),
+                        call_seq: 0,
+                        signal: crate::plugin_host::registries::never(),
+                        tool_step: Some(step),
+                    };
+                    let prepared = tools.prepare(call, entry, None).await;
+                    assert!(prepared.dispatches());
+                    assert_eq!(prepared.exec().parent.as_deref(), Some("run"));
+                    let prepared = tools.dispatch(prepared).await;
+                    tools.complete(prepared).await
+                }
+            };
+            let ok = nested("run:ptc:1", Some(entry)).await;
+            assert_eq!(ok.content, [json!({"type": "text", "text": "v"})]);
+            assert_eq!(ok.value, Some(json!("v")));
+            let unknown = nested("run:ptc:2", None).await;
+            assert_eq!(unknown.error.as_ref().unwrap().message, "unknown tool \"probe\"");
+            assert_eq!(*body.seen.lock().unwrap(), [(Some("run".to_owned()), "root".to_owned(), true)]);
+            assert_eq!(
+                *seen.lock().unwrap(),
+                [
+                    "pre:run:ptc:1:Some(\"run\"):root",
+                    "post:run:ptc:1",
+                    "result:run:ptc:1:false",
+                    "pre:run:ptc:2:Some(\"run\"):root",
+                    "post:run:ptc:2",
+                    "result:run:ptc:2:true",
+                ]
+            );
+            assert_eq!(agent.session().logical_events().unwrap().len(), before);
+            host.agents().dispose_agent(&agent).await.unwrap();
+        }
+
+        /// ptc.ts `shapeDispatchLog` and the `tool/ptc-dispatch(-start)`
+        /// payloads: a listener reshapes the logged copy; a failing listener
+        /// logs the settled content.
+        #[tokio::test]
+        async fn ptc_dispatch_log_shapes_the_logged_copy_and_contains_failures() {
+            use crate::plugin_host::registries::tools::*;
+            let host = host();
+            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
+            let tools = host.ctx.get::<Tools>("tools").unwrap();
+            let agent = host.create("ta").await.unwrap();
+            let exec = Arc::new(ToolExecution {
+                agent: Some(agent.handle()),
+                parent: None,
+                root_call_id: "c1".into(),
+                turn: 1,
+                step: 1,
+                call_id: "c1".into(),
+                name: "run_code".into(),
+                arguments: json!({}),
+                call_seq: 0,
+                signal: crate::plugin_host::registries::never(),
+            });
+            let dispatch = |content: Vec<Value>| PtcDispatchLog {
+                exec: exec.clone(),
+                sub_call_id: "c1:ptc:1".into(),
+                name: "read".into(),
+                is_error: false,
+                content,
+            };
+            let original = vec![json!({"type": "text", "text": "big"})];
+            assert_eq!(tools.shape_dispatch_log(dispatch(original.clone())).await, original);
+            let listener = host
+                .ctx
+                .on::<ToolsPtcDispatchLog>(Arc::new(|input: Arc<PtcDispatchLog>, _next| {
+                    let name = input.name.clone();
+                    Box::pin(async move { Ok(vec![json!({"type": "text", "text": format!("preview of {name}")})]) })
+                }))
+                .unwrap();
+            assert_eq!(
+                tools.shape_dispatch_log(dispatch(original.clone())).await,
+                [json!({"type": "text", "text": "preview of read"})]
+            );
+            listener.dispose();
+            let _failing = host
+                .ctx
+                .on::<ToolsPtcDispatchLog>(Arc::new(|_input: Arc<PtcDispatchLog>, _next| {
+                    Box::pin(async move { Err("spill failed".to_owned()) })
+                }))
+                .unwrap();
+            assert_eq!(tools.shape_dispatch_log(dispatch(original.clone())).await, original);
+            assert_eq!(
+                ptc_dispatch_start_data(&exec, "c1:ptc:1", "read", &json!({"a": 1})),
+                json!({"rootCallId": "c1", "parentCallId": "c1", "subCallId": "c1:ptc:1", "name": "read", "arguments": {"a": 1}})
+            );
+            let failed = ToolOutcome {
+                meta: Some(json!({"m": 1})),
+                ..ToolOutcome::failure("nope", Some(ToolErrorInfo { name: "E".into(), code: "C".into(), reason: None }))
+            };
+            assert_eq!(
+                ptc_dispatch_data(&exec, "c1:ptc:1", "read", &json!({}), &failed, vec![json!({"type": "text", "text": "Error: nope"})]).unwrap(),
+                json!({"rootCallId": "c1", "parentCallId": "c1", "subCallId": "c1:ptc:1", "name": "read", "arguments": {},
+                    "isError": true, "error": {"name": "E", "code": "C"}, "content": [{"type": "text", "text": "Error: nope"}], "meta": {"m": 1}})
+            );
+            host.agents().dispose_agent(&agent).await.unwrap();
+        }
+
+        /// system-prompt: a section's text reads the model step its
+        /// assembly serves (`AssembleContext.toolStep`); an assembly outside
+        /// a model step (an inspection) has none.
+        #[tokio::test]
+        async fn prompt_sections_read_the_step_their_assembly_serves() {
+            use crate::plugin_host::registries::system_prompt::*;
+            use crate::plugin_host::registries::tools::*;
+            let host = host();
+            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
+            host.ctx.plugin(package("@deepseek-ai/dsh-system-prompt"), json!({}), Scope::default()).unwrap();
+            let tools = host.ctx.get::<Tools>("tools").unwrap();
+            let prompt = host.ctx.get::<SystemPrompt>("systemPrompt").unwrap();
+            tools.register(&host.ctx, tool_definition("read"), Some(Reply::new("r"))).unwrap();
+            prompt
+                .section(
+                    &host.ctx,
+                    PromptSection {
+                        name: "tools:probe".into(),
+                        order: 1.0,
+                        text: Text::Provided(Arc::new(|context: &AssembleContext| {
+                            context
+                                .tool_step()
+                                .map(|step| format!("declared: {}", step.definitions().iter().map(|d| d.name.clone()).collect::<Vec<_>>().join(",")))
+                                .unwrap_or_default()
+                        })),
+                        interpolate: false,
+                    },
+                )
+                .unwrap();
+            let context = AssembleContext { agent: None, provider: "p".into(), model: "m".into() };
+            let text = |assembly: Assembly| {
+                assembly.sections.iter().find(|s| s.name == "tools:probe").map(|s| s.text.clone()).unwrap_or_default()
+            };
+            assert_eq!(text(prompt.assemble(&context).unwrap()), "");
+            let step = tools.capture_step("ta").unwrap();
+            let inside = assemble_for_step(Some(step), || prompt.assemble(&context).unwrap());
+            assert_eq!(text(inside), "declared: read");
+            assert!(assembling_step().is_none(), "the step is scoped to its assembly");
+        }
+
+        /// pipeline.ts `complete`: `projectContent` reshapes the content
+        /// post-execute reads (finalizeContent still runs last); a root whose
+        /// lookup fails (here: panics) fails only that call, before policy.
+        #[tokio::test]
+        async fn projected_content_reaches_post_execute_and_root_failures_stay_per_call() {
+            use crate::plugin_host::registries::tools::*;
+            struct Projected;
+            impl ToolHandler for Projected {
+                fn execute(&self, _call: ToolInvocation) -> crate::plugin_host::BoxFuture<'static, ToolOutcome> {
+                    Box::pin(async { ToolOutcome::success(vec![json!({"type": "text", "text": "raw"})], json!(1)) })
+                }
+                fn project_content(&self, exec: &ToolExecution, outcome: &ToolOutcome) -> Option<Vec<Value>> {
+                    if exec.call_id == "f" {
+                        panic!("projector failed");
+                    }
+                    assert_eq!(outcome.content, [json!({"type": "text", "text": "raw"})]);
+                    Some(vec![json!({"type": "text", "text": "projected"})])
+                }
+                fn finalize_content(&self, _exec: &ToolExecution, outcome: &ToolOutcome) -> Option<Vec<Value>> {
+                    let mut content = outcome.content.clone();
+                    content.push(json!({"type": "text", "text": "final"}));
+                    Some(content)
+                }
+            }
+            struct Panicking;
+            impl ToolRoot for Panicking {
+                fn entries(&self, _agent: Option<&str>) -> Vec<ToolEntry> {
+                    Vec::new()
+                }
+                fn entry(&self, name: &str, _agent: Option<&str>) -> Option<ToolEntry> {
+                    if name == "boom" {
+                        panic!("root lookup failed");
+                    }
+                    None
+                }
+            }
+            let host = host();
+            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
+            let tools = host.ctx.get::<Tools>("tools").unwrap();
+            let agent = host.create("ta").await.unwrap();
+            let posted = Arc::new(Mutex::new(Vec::<Vec<Value>>::new()));
+            host.ctx
+                .on::<ToolsPostExecute>(Arc::new({
+                    let posted = posted.clone();
+                    move |input: Arc<PostExecute>, next| {
+                        posted.lock().unwrap().push(input.result.content.clone());
+                        Box::pin(async move { next().await })
+                    }
+                }))
+                .unwrap();
+            let _projected = tools.register(&host.ctx, tool_definition("projected"), Some(Arc::new(Projected))).unwrap();
+            let signal = crate::plugin_host::registries::never();
+            tools.execute(&agent.handle(), 1, 1, &[model_call("p", "projected")], &signal).await.unwrap();
+            assert_eq!(*posted.lock().unwrap(), [vec![json!({"type": "text", "text": "projected"})]]);
+            assert_eq!(
+                tool_results(&agent)[0]["message"]["content"],
+                json!([{"type": "text", "text": "projected"}, {"type": "text", "text": "final"}])
+            );
+            // A failing projector skips post-execute; finalizeContent still runs.
+            tools.execute(&agent.handle(), 1, 2, &[model_call("f", "projected")], &signal).await.unwrap();
+            assert_eq!(posted.lock().unwrap().len(), 1);
+            assert_eq!(
+                tool_results(&agent)[1]["message"]["content"],
+                json!([{"type": "text", "text": "Error: tool \"projected\" content projection failed"}, {"type": "text", "text": "final"}])
+            );
+            let other = host.create("tb").await.unwrap();
+            let _root = tools.set_root(&host.agents().context_of("tb").unwrap(), std::rc::Rc::new(Panicking)).unwrap();
+            let calls = [model_call("b", "boom"), model_call("q", "quiet")];
+            tools.execute(&other.handle(), 1, 1, &calls, &signal).await.unwrap();
+            let results = tool_results(&other);
+            assert_eq!(results[0]["message"]["content"][0]["text"], "Error: tool \"boom\" lookup failed in the root tool registry");
+            assert_eq!(results[1]["message"]["content"][0]["text"], "Error: unknown tool \"quiet\"");
+            // The refused call reached no policy.
+            assert_eq!(posted.lock().unwrap().len(), 2);
+            host.agents().dispose_agent(&other).await.unwrap();
+            host.agents().dispose_agent(&agent).await.unwrap();
         }
 
         /// Ask 24: a tool registered through an agent's context is visible

@@ -13,6 +13,15 @@ pub struct AssembleContext {
     pub model: String,
 }
 
+impl AssembleContext {
+    /// `AssembleContext.toolStep`: the model step this assembly serves
+    /// (set by the agent loop around its assembly); `None` outside a model
+    /// step, such as an inspection.
+    pub fn tool_step(&self) -> Option<Arc<super::tool_step::ToolStep>> {
+        super::tool_step::assembling_step()
+    }
+}
+
 pub type TextProvider = dyn Fn(&AssembleContext) -> String + Send + Sync;
 /// A provider whose failure fails the assembly (and so the step).
 pub type FallibleTextProvider = dyn Fn(&AssembleContext) -> Result<String, String> + Send + Sync;

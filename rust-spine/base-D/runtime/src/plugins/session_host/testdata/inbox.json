@@ -1,0 +1,1916 @@
+{
+ "node": "v26.13.1",
+ "key": "inbox",
+ "stateVersion": 3,
+ "summary": true,
+ "init": {
+  "queues": {
+   "next-turn": [],
+   "next-step": []
+  },
+  "claim": {
+   "pending": [],
+   "interrupted": []
+  }
+ },
+ "transitions": [
+  {
+   "name": "insert into next-turn extends the queue and leaves the claim alone",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "c"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-c",
+       "time": 1
+      }
+     ],
+     "interrupted": []
+    }
+   },
+   "event": {
+    "type": "agent/inbox/spliced",
+    "seq": 0,
+    "time": 1797012773432,
+    "data": {
+     "start": 1,
+     "inserted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "target": "next-turn"
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      },
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "c"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-c",
+       "time": 1
+      }
+     ],
+     "interrupted": []
+    }
+   },
+   "sameState": false,
+   "sameView": false
+  },
+  {
+   "name": "insert into next-step extends that queue only",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "event": {
+    "type": "agent/inbox/spliced",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "start": 0,
+     "inserted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "target": "next-step"
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ]
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "sameState": false,
+   "sameView": false
+  },
+  {
+   "name": "removal without an outcome is a claim",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      },
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "c"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-c",
+       "time": 1
+      }
+     ],
+     "interrupted": []
+    }
+   },
+   "event": {
+    "type": "agent/inbox/spliced",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "start": 0,
+     "inserted": [],
+     "target": "next-turn",
+     "removedCount": 2
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "c"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-c",
+       "time": 1
+      },
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      },
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "interrupted": []
+    }
+   },
+   "sameState": false,
+   "sameView": false
+  },
+  {
+   "name": "canceled removal discards from the queue and both claim lists",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      },
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "event": {
+    "type": "agent/inbox/spliced",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "start": 0,
+     "inserted": [],
+     "target": "next-turn",
+     "removedCount": 2,
+     "outcome": "canceled"
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "sameState": false,
+   "sameView": false
+  },
+  {
+   "name": "canceled replacement under the same identity keeps the claim lists",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "event": {
+    "type": "agent/inbox/spliced",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "start": 0,
+     "inserted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a edited"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "target": "next-turn",
+     "removedCount": 1,
+     "outcome": "canceled"
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a edited"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "sameState": false,
+   "sameView": false
+  },
+  {
+   "name": "canceled replacement under a new identity discards the claim",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "event": {
+    "type": "agent/inbox/spliced",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "start": 0,
+     "inserted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "target": "next-turn",
+     "removedCount": 1,
+     "outcome": "canceled"
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "sameState": false,
+   "sameView": false
+  },
+  {
+   "name": "step/start settles the pending claim and keeps the interrupted one",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "c"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-c",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "event": {
+    "type": "step/start",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "turn": 1,
+     "step": 1
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "c"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-c",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "sameState": false,
+   "sameView": true
+  },
+  {
+   "name": "turn/end interrupted moves the pending claim to interrupted",
+   "from": {
+    "queues": {
+     "next-turn": [],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "c"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-c",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "event": {
+    "type": "turn/end",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "turn": 1,
+     "reason": {
+      "kind": "interrupted"
+     }
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "sameState": false,
+   "sameView": true
+  },
+  {
+   "name": "turn/end with any other reason drops both claim lists",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "c"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-c",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "event": {
+    "type": "turn/end",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "turn": 1,
+     "reason": {
+      "kind": "aborted",
+      "reason": {
+       "kind": "user"
+      }
+     }
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "sameState": false,
+   "sameView": true
+  },
+  {
+   "name": "an inherited seed cut keeps the parent queue and drops the parent claims",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "c"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-c",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "event": {
+    "type": "session/end-seed",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "inherited": true
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "sameState": false,
+   "sameView": true
+  },
+  {
+   "name": "step/start without a pending claim",
+   "from": {
+    "queues": {
+     "next-turn": [],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "event": {
+    "type": "step/start",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "turn": 1,
+     "step": 1
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "sameState": true,
+   "sameView": true
+  },
+  {
+   "name": "turn/end without any claim",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "event": {
+    "type": "turn/end",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "turn": 1,
+     "reason": {
+      "kind": "completed"
+     }
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "sameState": true,
+   "sameView": true
+  },
+  {
+   "name": "an inherited seed cut without claims",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "event": {
+    "type": "session/end-seed",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "inherited": true
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "sameState": true,
+   "sameView": true
+  },
+  {
+   "name": "a resume seed marker",
+   "from": {
+    "queues": {
+     "next-turn": [],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "event": {
+    "type": "session/end-seed",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {}
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ]
+    }
+   },
+   "sameState": true,
+   "sameView": true
+  },
+  {
+   "name": "an unrelated event",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "interrupted": []
+    }
+   },
+   "event": {
+    "type": "turn/start",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "turn": 1
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "interrupted": []
+    }
+   },
+   "sameState": true,
+   "sameView": true
+  },
+  {
+   "name": "start past the queue end",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "event": {
+    "type": "agent/inbox/spliced",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "start": 2,
+     "inserted": [],
+     "target": "next-turn"
+    }
+   },
+   "ok": false,
+   "error": "invalid persisted inbox splice at session seq 0"
+  },
+  {
+   "name": "removal past the queue end",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "event": {
+    "type": "agent/inbox/spliced",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "start": 0,
+     "inserted": [],
+     "target": "next-turn",
+     "removedCount": 2
+    }
+   },
+   "ok": false,
+   "error": "invalid persisted inbox splice at session seq 0"
+  },
+  {
+   "name": "a negative start",
+   "from": {
+    "queues": {
+     "next-turn": [],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "event": {
+    "type": "agent/inbox/spliced",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "start": -1,
+     "inserted": [],
+     "target": "next-turn"
+    }
+   },
+   "ok": false,
+   "error": "invalid persisted inbox splice at session seq 0"
+  },
+  {
+   "name": "an identity already pending in the other queue",
+   "from": {
+    "queues": {
+     "next-turn": [],
+     "next-step": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ]
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "event": {
+    "type": "agent/inbox/spliced",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "start": 0,
+     "inserted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "target": "next-turn"
+    }
+   },
+   "ok": false,
+   "error": "invalid persisted inbox splice at session seq 0"
+  },
+  {
+   "name": "a claim-only change keeps the queue object",
+   "from": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-a",
+       "time": 1
+      }
+     ],
+     "interrupted": []
+    }
+   },
+   "event": {
+    "type": "step/start",
+    "seq": 0,
+    "time": 1797012773433,
+    "data": {
+     "turn": 1,
+     "step": 1
+    }
+   },
+   "ok": true,
+   "to": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-b",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": []
+    }
+   },
+   "sameState": false,
+   "sameView": true
+  }
+ ],
+ "replays": [
+  {
+   "name": "interrupted turn recovers the claims after the last started step",
+   "events": [
+    {
+     "type": "agent/inbox/spliced",
+     "seq": 0,
+     "time": 1797012773433,
+     "data": {
+      "target": "next-turn",
+      "start": 0,
+      "inserted": [
+       {
+        "content": [
+         {
+          "type": "text",
+          "text": "queued"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "msg-queued",
+        "time": 1
+       }
+      ]
+     }
+    },
+    {
+     "type": "turn/start",
+     "seq": 1,
+     "time": 1797012773433,
+     "data": {
+      "turn": 1
+     }
+    },
+    {
+     "type": "agent/inbox/spliced",
+     "seq": 2,
+     "time": 1797012773433,
+     "data": {
+      "target": "next-turn",
+      "start": 0,
+      "removedCount": 1,
+      "inserted": []
+     }
+    },
+    {
+     "type": "step/start",
+     "seq": 3,
+     "time": 1797012773433,
+     "data": {
+      "turn": 1,
+      "step": 1
+     }
+    },
+    {
+     "type": "step/end",
+     "seq": 4,
+     "time": 1797012773433,
+     "data": {
+      "turn": 1,
+      "step": 1
+     }
+    },
+    {
+     "type": "agent/inbox/spliced",
+     "seq": 5,
+     "time": 1797012773433,
+     "data": {
+      "target": "next-step",
+      "start": 0,
+      "inserted": [
+       {
+        "content": [
+         {
+          "type": "text",
+          "text": "next step"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "msg-next",
+        "time": 1
+       }
+      ]
+     }
+    },
+    {
+     "type": "agent/inbox/spliced",
+     "seq": 6,
+     "time": 1797012773433,
+     "data": {
+      "target": "next-step",
+      "start": 0,
+      "removedCount": 1,
+      "inserted": []
+     }
+    },
+    {
+     "type": "turn/end",
+     "seq": 7,
+     "time": 1797012773433,
+     "data": {
+      "turn": 1,
+      "reason": {
+       "kind": "interrupted"
+      }
+     }
+    }
+   ],
+   "state": {
+    "queues": {
+     "next-turn": [],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "next step"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-next",
+       "time": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "an interrupted claim returned to the queue",
+   "events": [
+    {
+     "type": "agent/inbox/spliced",
+     "seq": 0,
+     "time": 1797012773433,
+     "data": {
+      "target": "next-turn",
+      "start": 0,
+      "inserted": [
+       {
+        "content": [
+         {
+          "type": "text",
+          "text": "queued"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "msg-queued",
+        "time": 1
+       }
+      ]
+     }
+    },
+    {
+     "type": "turn/start",
+     "seq": 1,
+     "time": 1797012773433,
+     "data": {
+      "turn": 1
+     }
+    },
+    {
+     "type": "agent/inbox/spliced",
+     "seq": 2,
+     "time": 1797012773433,
+     "data": {
+      "target": "next-turn",
+      "start": 0,
+      "removedCount": 1,
+      "inserted": []
+     }
+    },
+    {
+     "type": "turn/end",
+     "seq": 3,
+     "time": 1797012773433,
+     "data": {
+      "turn": 1,
+      "reason": {
+       "kind": "interrupted"
+      }
+     }
+    },
+    {
+     "type": "agent/inbox/spliced",
+     "seq": 4,
+     "time": 1797012773433,
+     "data": {
+      "target": "next-turn",
+      "start": 0,
+      "inserted": [
+       {
+        "content": [
+         {
+          "type": "text",
+          "text": "queued"
+         }
+        ],
+        "source": {
+         "kind": "user"
+        },
+        "role": "user",
+        "id": "msg-queued",
+        "time": 1
+       }
+      ]
+     }
+    }
+   ],
+   "state": {
+    "queues": {
+     "next-turn": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "queued"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-queued",
+       "time": 1
+      }
+     ],
+     "next-step": []
+    },
+    "claim": {
+     "pending": [],
+     "interrupted": [
+      {
+       "content": [
+        {
+         "type": "text",
+         "text": "queued"
+        }
+       ],
+       "source": {
+        "kind": "user"
+       },
+       "role": "user",
+       "id": "msg-queued",
+       "time": 1
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

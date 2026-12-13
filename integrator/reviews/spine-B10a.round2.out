@@ -1,0 +1,4 @@
+**SHOULD-FIX** — A panicking `project_content` still sends its failure result through `tools/post-execute` in [tools.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B10a/runtime/src/plugin_host/registries/tools.rs:1223). In the pinned `pipeline.ts`, a projector failure jumps to `finish`, skipping post-execute. A post-execute listener can therefore observe or replace a result it should never receive. Return the failure through finalization and `tools/result` directly, and add a test asserting that post-execute is skipped.
+
+**No BLOCKER.** The new root lookup catch contains a panic to one call before policy, as intended. The existing projection test confirms successful projection order, but does not cover the panic path above.
+EXIT 0

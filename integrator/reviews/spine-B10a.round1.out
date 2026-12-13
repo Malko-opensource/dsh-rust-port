@@ -1,0 +1,6 @@
+**SHOULD-FIX** — The patch changes the post-execute stage’s input. In the original, `complete()` applies `projectContent` before `tools/post-execute`, then applies `finalizeContent` afterward. The Rust `complete()` sends the unprojected result to post-execute and calls only `finalize_content` afterward ([tools.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B10a/runtime/src/plugin_host/registries/tools.rs:1209)). A post-execute listener can therefore inspect or replace different content from the pinned implementation. Preserve the separate projection stage before post-execute.
+
+**SHOULD-FIX** — Root lookup is not protected against a root implementation panicking. The original treats a throwing lookup as a refusal for that call before policy (`pipeline.ts`, `createExecution`); Rust calls `root.entry()` directly in `root_entry()` ([tools.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B10a/runtime/src/plugin_host/registries/tools.rs:821)). A panicking host root can unwind the batch instead of producing a tool result. Contain that failure at the lookup boundary.
+
+I found no **BLOCKER** in the reviewed paths. The step identity check, refusal before policy, held root across a batch, and thread-local cleanup on ordinary drop align with the pinned behavior.
+EXIT 0
