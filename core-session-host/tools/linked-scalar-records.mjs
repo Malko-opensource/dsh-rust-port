@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/linked-scalar-records.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/linked-scalar-records.mjs

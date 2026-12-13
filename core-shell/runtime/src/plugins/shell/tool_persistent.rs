@@ -23,7 +23,7 @@ use crate::plugin_host::{BoxFuture, Context};
 use crate::plugins::terminal::{
     ReadRequest, ReadResult, SendRequest, SessionStatus, SpawnRequest, TerminalError, TerminalSessionService, WaitReason,
 };
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

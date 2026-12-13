@@ -281,6 +281,15 @@ export const parityCases=[
       children:{reactElement:R=>R.createElement('button',{type:'button',onClick:event=>log.push('own click:'+event.button)},'anchor'),svelte:undefined}}),
     steps:[['secondary click',secondaryAt('button')],['primary click pins',mouseAt('button','click')],
       ['secondary click while pinned',secondaryAt('button')],['primary click unpins',mouseAt('button','click')]]},
+  // The anchor's own onClickCapture stays on it under the tooltip (React cloneElement keeps it); a secondary click
+  // runs neither phase.
+  {name:'Tooltip anchor click capture',original:'Tooltip.tsx',port:()=>import('./primitives-parity-tooltip-probe.svelte'),
+    props:log=>{
+      const onAnchorClick=event=>log.push('own click:'+event.button), onAnchorClickCapture=event=>log.push('own capture:'+event.button);
+      return {label:'Why',onAnchorClick,onAnchorClickCapture,
+        children:{reactElement:R=>R.createElement('button',{type:'button',onClick:onAnchorClick,onClickCapture:onAnchorClickCapture},'anchor'),svelte:undefined}};
+    },
+    steps:[['primary click',mouseAt('button','click')],['secondary click',secondaryAt('button')]]},
   {name:'Tooltip closed',original:'Tooltip.tsx',port:()=>import('./primitives-parity-tooltip-probe.svelte'),
     props:()=>({label:'Tip',shortcutKeys:['Ctrl','K'],children:{reactElement:R=>R.createElement('button',{type:'button'},'anchor'),svelte:undefined}})},
   // Keyboard focus on a control inside a wrapper anchor raises the bubble (React onFocus is focusin).

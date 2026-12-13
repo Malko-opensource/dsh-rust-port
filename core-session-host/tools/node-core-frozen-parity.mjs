@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/node-core-frozen-parity.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/node-core-frozen-parity.mjs

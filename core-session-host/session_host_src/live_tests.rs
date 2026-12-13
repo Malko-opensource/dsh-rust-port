@@ -941,27 +941,121 @@ fn observe_projections_reports_a_session_bound_between_subscribe_and_fold() {
     });
 }
 
-/// Grok sesshost3 #6: a framing error (here a sequence gap) fails the
-/// projection stream instead of silently dropping the Session.
+/// Grok sesshost3 #6 / sesshost4 should-fix 3: a framing error (here a
+/// sequence gap) neither fails the stream nor drops the Session: its cursor is
+/// reseeded from the bound writer and one `projection` frame at the writer's
+/// seq carries every value; later events drive frames as before. The
+/// original's projections are one Host-wide registry, so its streams never
+/// fail on one Session (`control.ts` ends only on abort).
 #[test]
-fn a_framing_error_fails_the_projection_stream() {
+fn a_framing_error_resyncs_the_projection_stream() {
     let f = fixture();
     let rt = runtime();
     let _context = rt.enter();
     let watched = f.live.create(&header(&f, "watched", None), None).unwrap().unwrap();
     watched.append(vec![title("before")]).unwrap();
     let mut stream = f.host.observe_projections(&WireText::from("watched")).unwrap();
+    let mut control = f.host.control().unwrap();
+    f.signals.publish(gap("watched"));
+    rt.block_on(async {
+        assert_eq!(next(&mut stream).await, json!({"type": "ready"}));
+        let baseline = next(&mut control).await;
+        let all = baseline["value"]["projections"]["watched"]["values"].as_object().unwrap().len();
+        assert!(all > 1, "{baseline}");
+        let mut sources: [(&str, &mut dyn crate::host_stream::FrameSource); 2] =
+            [("observeProjections", &mut stream), ("control", &mut control)];
+        for (label, source) in sources.iter_mut() {
+            let resync = labeled(*source, label).await;
+            assert_eq!((resync["type"].clone(), resync["seq"].clone()), (json!("projection"), json!(0)), "{label}: {resync}");
+            assert_eq!(resync.get("sessionId").is_some(), *label == "control", "{label}: {resync}");
+            let changes = resync["changes"].as_array().unwrap();
+            assert_eq!(changes.len(), all, "{label}: every value: {resync}");
+            assert!(changes.iter().any(|c| c["key"] == "title" && c["val"] == "before"), "{label}: {resync}");
+        }
+        // The reseeded cursor drives the next event as usual.
+        watched.append(vec![title("after")]).unwrap();
+        for (label, source) in sources.iter_mut() {
+            let change = labeled(*source, label).await;
+            assert_eq!((change["type"].clone(), change["seq"].clone()), (json!("projection"), json!(1)), "{label}: {change}");
+            let changes = change["changes"].as_array().unwrap();
+            assert!(changes.iter().any(|c| c["key"] == "title" && c["val"] == "after"), "{label}: {change}");
+            assert!(changes.len() < all, "{label}: only the changed values: {change}");
+            quiet(*source).await;
+        }
+    });
+}
+
+/// A `session/event` whose event skips seqs 1..5 of `id`'s log.
+fn gap(id: &str) -> SessionSignal {
     let gap = serde_json::value::RawValue::from_string(
         json!({"type": "session/title", "seq": 5, "time": 1, "data": {"title": "gap", "messageSeqs": [], "source": {"kind": "user"}}}).to_string(),
     )
     .unwrap();
-    f.signals.publish(SessionSignal::Published { id: WireText::from("watched"), count: 6, activity: Vec::new(), events: Arc::from(vec![gap]) });
+    SessionSignal::Published { id: WireText::from(id), count: 6, activity: Vec::new(), events: Arc::from(vec![gap]) }
+}
+
+/// Grok sesshost4 should-fix 2: the id is disposed and rebound between the
+/// subscription and the fold, with an event of the old generation still
+/// queued. The new writer is seeded by its queued creation, not folded up to
+/// the old generation's seq, so the old event drives no frame of the new log.
+#[test]
+fn observe_projections_skips_the_fold_of_a_session_rebound_after_subscribing() {
+    let mut f = fixture();
+    let rt = runtime();
+    let _context = rt.enter();
+    let h = header(&f, "watched", None);
+    let first = f.live.create(&h, None).unwrap().unwrap();
+    first.append(vec![title("one")]).unwrap();
+    rt.block_on(f.live.dispose(&first)).unwrap();
+    let (live, signals) = (f.live.clone(), f.signals.clone());
+    f.host.after_subscribe = Some(Arc::new(move || {
+        // The old generation's last event (seq 1) and its disposal, still queued.
+        let old = serde_json::value::RawValue::from_string(
+            json!({"type": "session/title", "seq": 1, "time": 1, "data": {"title": "old", "messageSeqs": [], "source": {"kind": "user"}}}).to_string(),
+        )
+        .unwrap();
+        signals.publish(SessionSignal::Published { id: WireText::from("watched"), count: 2, activity: Vec::new(), events: Arc::from(vec![old]) });
+        signals.publish(SessionSignal::Disposed { id: WireText::from("watched") });
+        let writer = live.open(&h).unwrap().unwrap();
+        writer.append(vec![title("two")]).unwrap();
+    }));
+    let mut stream = f.host.observe_projections(&WireText::from("watched")).unwrap();
     rt.block_on(async {
         assert_eq!(next(&mut stream).await, json!({"type": "ready"}));
-        let failure = tokio::time::timeout(Duration::from_secs(5), stream.next_frame()).await.unwrap().unwrap().unwrap_err();
-        assert!(failure.contains("expected event sequence 1"), "{failure}");
-        assert!(tokio::time::timeout(Duration::from_secs(5), stream.next_frame()).await.unwrap().is_none(), "the stream ends");
+        let change = next(&mut stream).await;
+        assert_eq!((change["type"].clone(), change["seq"].clone()), (json!("projection"), json!(1)), "{change}");
+        assert!(change["changes"].as_array().unwrap().iter().any(|c| c["key"] == "title" && c["val"] == "two"), "{change}");
+        quiet(&mut stream).await;
     });
+}
+
+/// Grok sesshost4 should-fix 1: a writer closed but still bound (between
+/// `close_writer` and `release`) is served as the live in-memory Session:
+/// the observation is `Live` (so `follow({activate: true})` does not promote
+/// it) and its final log is read as is, without the cold read's
+/// interrupted-turn closers; `session/list` and `session/control` count it
+/// live. Once released it reads cold.
+#[test]
+fn a_closed_but_bound_writer_is_served_as_the_live_log() {
+    let f = fixture();
+    let rt = runtime();
+    let _context = rt.enter();
+    let id = WireText::from("closing");
+    let writer = f.live.create(&header(&f, "closing", None), None).unwrap().unwrap();
+    writer.append(vec![title("last")]).unwrap();
+    writer.append(vec![input(&json!({"type": "turn/start", "data": {"turn": 1}}))]).unwrap();
+    rt.block_on(f.live.close_writer(&writer)).unwrap();
+    let observed = || f.host.observe(&id, |_, snapshot, source| Ok((source, snapshot.event_wires().count()))).unwrap();
+    assert_eq!(observed(), (super::Source::Live, 2));
+    assert!(f.host.summary_for(&id).is_some(), "listed live");
+    let mut control = f.host.control().unwrap();
+    let baseline = rt.block_on(next(&mut control));
+    assert_eq!(baseline["value"]["projections"]["closing"]["values"]["title"], "last", "{baseline}");
+    f.live.release(&writer);
+    let (source, count) = observed();
+    assert_eq!(source, super::Source::Prepared);
+    assert!(count > 2, "the cold read closes the open turn");
+    assert!(f.host.summary_for(&id).is_none());
 }
 
 /// Grok sesshost2 blocker 1: a change committed after `observeProjections`

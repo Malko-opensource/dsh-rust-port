@@ -1,1 +1,1 @@
-../../../../dsh-rust-port/runtime/src/gateway_protocol.rs
+/Users/potato-m6/factory/dsh-rust-port/runtime/src/gateway_protocol.rs

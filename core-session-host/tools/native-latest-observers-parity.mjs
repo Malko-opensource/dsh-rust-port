@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/native-latest-observers-parity.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/native-latest-observers-parity.mjs

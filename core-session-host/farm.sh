@@ -4,7 +4,10 @@ DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust
 # host_stream/ replaced by this worker's copy (work in progress).
 C=$DSH_FACTORY/dsh-rust-port-checks/core-session-host; R=$DSH_FACTORY/dsh-rust-port
 for e in $R/runtime/*; do n=$(basename $e); [ "$n" = src -o "$n" = target -o "$n" = Cargo.toml -o "$n" = Cargo.lock ] && continue; ln -sfn $e $C/runtime/$n; done
-for e in $R/runtime/src/*; do n=$(basename $e); [ "$n" = plugins ] && continue; ln -sfn $e $C/runtime/src/$n; done
+for e in $R/runtime/src/*; do n=$(basename $e); [ "$n" = plugins ] && continue
+  # A real directory here holds overrides: add missing shared entries instead of nesting a link inside it.
+  if [ -d $C/runtime/src/$n ] && [ ! -L $C/runtime/src/$n ]; then for s in $e/*; do [ -e $C/runtime/src/$n/$(basename $s) ] || ln -sfn $s $C/runtime/src/$n/$(basename $s); done; continue; fi
+  ln -sfn $e $C/runtime/src/$n; done
 for e in $R/runtime/src/plugins/*; do n=$(basename $e); [ "$n" = mod.rs -o "$n" = session_host ] && continue; ln -sfn $e $C/runtime/src/plugins/$n; done
 for f in $C/runtime/src/* $C/runtime/src/plugins/*; do [ -L "$f" ] && [ ! -e "$f" ] && rm "$f"; done
 ln -sfn $C/session_host_src $C/runtime/src/plugins/session_host

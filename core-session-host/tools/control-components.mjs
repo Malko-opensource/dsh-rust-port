@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/control-components.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/control-components.mjs

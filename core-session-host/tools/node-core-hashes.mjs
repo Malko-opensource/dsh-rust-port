@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/node-core-hashes.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/node-core-hashes.mjs

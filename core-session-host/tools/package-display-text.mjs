@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/package-display-text.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/package-display-text.mjs

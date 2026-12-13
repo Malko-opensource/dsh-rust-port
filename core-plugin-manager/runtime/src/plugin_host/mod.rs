@@ -25,14 +25,17 @@ pub mod context;
 pub mod events;
 pub mod expr;
 pub mod fiber;
+pub mod initiator;
 pub mod invocation;
 pub mod loader;
 pub mod registries;
 pub mod remote_error;
+pub mod remote_stream;
 
 pub use context::{Context, Effect, Root, RootFacts, ServiceBridge};
 pub use events::Event;
 pub use fiber::{Fiber, FiberState, Inject, Plugin};
+pub use initiator::Initiator;
 pub use invocation::Invocation;
 
 /// A boxed, sendable future.

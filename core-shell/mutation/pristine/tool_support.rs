@@ -136,6 +136,10 @@ pub struct ToolError {
     pub message: String,
     /// `{ name, code }` for harness errors (`ToolErrorInfo`).
     pub info: Option<(String, String)>,
+    /// The thrown value is a cancellation without identity of its own: the
+    /// caller signal's reason or an `Error` named `AbortError`
+    /// (`isUnclassifiedCancellation`). See [`ToolError::after_body`].
+    pub cancellation: bool,
 }
 
 impl ToolError {
@@ -143,6 +147,7 @@ impl ToolError {
         Self {
             message: message.into(),
             info: None,
+            cancellation: false,
         }
     }
 
@@ -150,6 +155,28 @@ impl ToolError {
         Self {
             message: message.into(),
             info: Some((name.into(), code.into())),
+            cancellation: false,
+        }
+    }
+
+    /// A thrown cancellation with no identity of its own (an `AbortError`
+    /// or the caller's abort reason), keeping its message.
+    pub fn cancellation(message: impl Into<String>) -> Self {
+        Self {
+            cancellation: true,
+            ..Self::plain(message)
+        }
+    }
+
+    /// The pipeline's classification of a body failure (`dispatchToolBody`):
+    /// once the caller aborted, an unclassified cancellation keeps its
+    /// message and gains `{ AbortError, ABORTED }`; a harness error and any
+    /// other failure stay unchanged.
+    pub fn after_body(self, caller_aborted: bool) -> Self {
+        if caller_aborted && self.cancellation && self.info.is_none() {
+            Self::harness("AbortError", TOOL_ABORTED, self.message)
+        } else {
+            self
         }
     }
 

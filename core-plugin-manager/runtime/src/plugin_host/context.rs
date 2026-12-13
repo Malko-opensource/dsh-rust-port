@@ -36,6 +36,20 @@ pub trait ServiceBridge: Send + Sync {
     ) -> BoxFuture<'static, Result<Value, String>> {
         Box::pin(async move { Err(format!("{method}() is not available to JavaScript plugins")) })
     }
+    /// Open one stream-mode Remote method (`@Remote({ mode: 'stream' })`,
+    /// ask 55) on behalf of `caller`; `signal` aborts it.
+    fn open(
+        &self,
+        _caller: Context,
+        method: String,
+        _args: Vec<Value>,
+        _signal: super::registries::Signal,
+    ) -> BoxFuture<
+        'static,
+        Result<super::remote_stream::BoxRemoteStream, super::remote_error::RemoteError>,
+    > {
+        Box::pin(async move { Err(super::remote_stream::unavailable(&method)) })
+    }
 }
 
 pub(super) struct Provision {
@@ -44,6 +58,7 @@ pub(super) struct Provision {
     label: String,
     value: Arc<AnyValue>,
     bridge: Option<Arc<dyn ServiceBridge>>,
+    owner: std::sync::Weak<Fiber>,
 }
 
 struct Hook {
@@ -140,10 +155,17 @@ impl Root {
             .unwrap()
             .iter()
             .find(|p| p.name == name && p.label == label)
+            // A provider still activating asynchronously does not serve.
+            .filter(|p| {
+                p.owner
+                    .upgrade()
+                    .map_or(true, |fiber| !fiber.deferring.load(Ordering::SeqCst))
+            })
             .map(|p| Bound {
                 id: p.id,
                 value: p.value.clone(),
                 bridge: p.bridge.clone(),
+                owner: p.owner.clone(),
             })
     }
 
@@ -313,9 +335,9 @@ impl Context {
     /// bound at activation while the fiber holds it, else the live one.
     fn resolve(&self, name: &str) -> Option<Bound> {
         if let Some(bound) = self.fiber.bound.lock().unwrap().get(name) {
-            return Some(bound.clone());
+            return bound.live().then(|| bound.clone());
         }
-        self.root.find(name, &self.label(name))
+        self.root.find(name, &self.label(name)).filter(Bound::live)
     }
 
     pub fn has(&self, name: &str) -> bool {
@@ -362,6 +384,7 @@ impl Context {
                 label,
                 value,
                 bridge,
+                owner: Arc::downgrade(&self.fiber),
             });
         }
         let root = Arc::downgrade(&self.root);
@@ -420,6 +443,16 @@ impl Context {
             })
             .map(|hook| hook.listener.clone())
             .collect()
+    }
+
+    /// Async activation (ask 23): the fiber stays `Loading` (its services
+    /// unserved, its dependents pending) until `work` resolves; an `Err`
+    /// fails the fiber and unloads it. Only while `apply` runs.
+    pub fn defer_activation(
+        &self,
+        work: BoxFuture<'static, Result<(), String>>,
+    ) -> Result<(), String> {
+        self.fiber.defer(work)
     }
 
     /// `scopeOf(ctx)` with ancestry (ask 2): this context's fiber id and its

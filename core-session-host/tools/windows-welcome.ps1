@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/windows-welcome.ps1
+/Users/potato-m6/factory/dsh-rust-port/tools/windows-welcome.ps1

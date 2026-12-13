@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/configured-host-plugins.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/configured-host-plugins.mjs

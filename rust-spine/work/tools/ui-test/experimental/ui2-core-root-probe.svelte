@@ -2,7 +2,7 @@
      'main.conversation', apply.ts:289-345) and the transcript's Chat node calls (SessionTranscript renderChatNode):
      `content` renders the `conversation.content` Factory for the current Session; `chat` renders one assistant step
      (with its reasoning row) and one Turn tail through the keyed `conversation.chat.node` slot; `sidechat` renders the
-     `sidechat.conversation` slot as SidechatTab does. -->
+     `sidechat.conversation` slot as SidechatTab does; `main` renders the 'conversation' `main` entry as MainPanel does. -->
 <script>
   import ForwardSlot from '../../../app/src/ForwardSlot.svelte';
   import FactoryOutlet from '../../../app/src/FactoryOutlet.svelte';
@@ -17,4 +17,5 @@
   request={renderSlot('conversation.chat.node', {node:{kind:'assistant-step', key:'7', data:{blocks:[]}}, content, useDisclosure,
   useTurnData:() => undefined}, {entryKey:'assistant-step'})} /></div><div data-probe-tail=""><ForwardSlot
   request={renderSlot('conversation.chat.node', tail, {entryKey:'turn-tail'})} /></div>{:else if mode === 'sidechat'}<ForwardSlot
-  request={renderSlot('sidechat.conversation', {})} />{/if}
+  request={renderSlot('sidechat.conversation', {})} />{:else if mode === 'main'}<ForwardSlot
+  request={renderSlot('main', {}, {entryKey:'conversation'})} />{/if}

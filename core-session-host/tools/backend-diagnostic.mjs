@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/backend-diagnostic.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/backend-diagnostic.mjs

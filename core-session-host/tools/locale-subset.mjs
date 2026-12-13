@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/locale-subset.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/locale-subset.mjs

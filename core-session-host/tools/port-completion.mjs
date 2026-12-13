@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/port-completion.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/port-completion.mjs

@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/predicate-consumers.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/predicate-consumers.mjs

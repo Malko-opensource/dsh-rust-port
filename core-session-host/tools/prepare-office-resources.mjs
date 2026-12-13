@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/prepare-office-resources.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/prepare-office-resources.mjs

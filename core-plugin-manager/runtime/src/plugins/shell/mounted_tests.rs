@@ -224,24 +224,21 @@ async fn a_notice_newer_than_the_read_snapshot_is_kept() {
         "job": {"id": id, "owner": agent.id(), "kind": "bash", "label": "sleep 30",
                 "status": "completed", "exitCode": 0, "output": {"total": 0, "earliest": 0}},
     });
-    let landing: Arc<std::sync::Mutex<Option<std::thread::JoinHandle<()>>>> = Arc::default();
+    let landing: Arc<std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>> = Arc::default();
     {
         let landing = landing.clone();
         super::tool_jobs::read_hooks::after_read(
             &id,
             Box::new(move |publish| {
-                let thread = super::tool_jobs::read_hooks::publish_concurrently(
-                    publish,
-                    settled,
-                    Duration::from_millis(300),
-                );
-                *landing.lock().unwrap() = Some(thread);
+                let task = super::tool_jobs::read_hooks::publish_after(publish, settled);
+                *landing.lock().unwrap() = Some(task);
             }),
         );
     }
     let read = h.call(&agent, "job_output", json!({"job_id": id})).await;
     assert!(read.text.ends_with("[status: running]"), "{}", read.text);
-    landing.lock().unwrap().take().expect("the hook ran").join().unwrap();
+    let task = landing.lock().unwrap().take().expect("the hook ran");
+    task.await.unwrap();
     let notices = tool_jobs_notices(&live);
     assert_eq!(notices.len(), 1, "the settlement after the snapshot keeps its notice");
     h.call(&agent, "job_kill", json!({"job_id": id})).await;
@@ -438,6 +435,70 @@ async fn controllers_and_subscriptions_are_scoped_to_their_receiver() {
     all.sort();
     assert_eq!(all, ["agent-a", "agent-b"]);
     drop((controller_a, controller_b));
+}
+
+/// Codex shell3–shell6 preset ancestry: a preset mount (a receiver that
+/// names no agent) is the scope parent of the agents composed under it
+/// (`bindScopeParent`): its controller admits their jobs and its
+/// `{ owners: 'scope' }` subscription observes them, while an agent created
+/// elsewhere, and another preset's controller, stay outside that chain.
+#[tokio::test]
+async fn a_preset_mount_serves_the_agents_composed_under_it() {
+    use crate::plugin_host::registries::agents::{AgentMeta, AgentOptions, CreateAgentOptions};
+    let h = host_with(None);
+    let preset = scoped_context(&h.ctx, "preset-one");
+    let other_preset = scoped_context(&h.ctx, "preset-two");
+    let jobs = h.ctx.get::<super::jobs::JobsService>("jobs").unwrap();
+    let seen_by_preset: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+    let _preset_events = {
+        let seen = seen_by_preset.clone();
+        jobs.subscribe(&preset, move |event: &crate::local_jobs::JobEvent| {
+            let event = serde_json::to_value(event).unwrap();
+            if event["type"] == "settled" {
+                seen.lock().unwrap().push(event["job"]["owner"].as_str().unwrap_or_default().to_owned());
+            }
+        })
+        .unwrap()
+    };
+    let other_controller = jobs.attach_controller(&other_preset);
+    let cwd = dunce::canonicalize(h.dir.path()).unwrap().to_string_lossy().into_owned();
+    let agents = h.ctx.get::<Agents>("agents").unwrap();
+    let composed: AgentRef = agents
+        .create_with(
+            &preset,
+            CreateAgentOptions {
+                session_id: "agent-composed".into(),
+                meta: AgentMeta {
+                    cwd: Some(cwd),
+                    agent_preset: Some("preset-one".into()),
+                    ..AgentMeta::default()
+                },
+                agent_options: AgentOptions {
+                    provider: Some("mock".into()),
+                    model: Some("mock".into()),
+                    ..AgentOptions::default()
+                },
+                ..CreateAgentOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    let outside = h.agent("agent-outside").await;
+
+    let refused = quick_job(&jobs, &composed.id()).err().expect("another preset's controller does not serve it");
+    assert_eq!(refused.info.map(|(_, code)| code), Some("JOB_CONTROLLER_UNAVAILABLE".to_owned()));
+    let controller = jobs.attach_controller(&preset);
+    let served = quick_job(&jobs, &composed.id()).expect("the preset's controller serves its agent");
+    let refused = quick_job(&jobs, &outside.id()).err().expect("an agent outside the preset is not served");
+    assert_eq!(refused.info.map(|(_, code)| code), Some("JOB_CONTROLLER_UNAVAILABLE".to_owned()));
+    let global = jobs.attach_controller(&h.ctx);
+    let elsewhere = quick_job(&jobs, &outside.id()).unwrap();
+    for (job, owner) in [(&served, &composed), (&elsewhere, &outside)] {
+        jobs.wait(job, 5_000.0, Some(&owner.id()), None).await.unwrap();
+    }
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(*seen_by_preset.lock().unwrap(), ["agent-composed"], "the preset observes only its own agents");
+    drop((controller, other_controller, global));
 }
 
 /// Codex shell1/shell2 agent-disposal finding: disposing one agent awaits

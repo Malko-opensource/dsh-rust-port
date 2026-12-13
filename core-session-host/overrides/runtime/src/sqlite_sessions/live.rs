@@ -22,7 +22,7 @@ struct State {
     /// The final log of a bound writer closed by [`LiveSqliteSessions::close_writer`]
     /// and not yet released: the original's in-memory Session, still
     /// registered and readable after its stored handle closed.
-    closed_logs: HashMap<WireText, (Binding, crate::session_events::EventWires, u64)>,
+    closed_logs: HashMap<WireText, (Binding, Arc<crate::session_history::Snapshot>)>,
 }
 
 pub struct LiveSqliteSessions {
@@ -236,23 +236,42 @@ impl LiveSqliteSessions {
             }
             (writer, state.headers.get(id)?.clone())
         };
-        let observed = writer.observe(|snapshot| {
-            let events: crate::session_events::EventWires = snapshot.event_wires().map(ToOwned::to_owned).collect();
-            (events, snapshot.inherited_count() as u64)
-        });
-        let (events, inherited) = match observed {
-            Ok(observed) => observed,
-            // Closed but still registered: its final log.
-            Err(_) => {
-                let state = self.state.lock().unwrap();
-                let (closed, events, inherited) = state.closed_logs.get(id)?;
-                if !Arc::ptr_eq(closed, &writer) {
-                    return None;
-                }
-                (events.clone(), *inherited)
-            }
-        };
+        let (events, inherited) = self
+            .observe_bound(&writer, |snapshot| {
+                let events: crate::session_events::EventWires = snapshot.event_wires().map(ToOwned::to_owned).collect();
+                (events, snapshot.inherited_count() as u64)
+            })
+            .ok()?;
         Some(Arc::new(crate::session_events::AgentSession { header: Arc::new(header), inherited, events, running }))
+    }
+
+    /// Read `writer`'s log: its live log while open, then, while it is closed
+    /// but still bound (between [`Self::close_writer`] and [`Self::release`]),
+    /// its final log: the original's in-memory Session stays registered and
+    /// readable until `detachSession`. `Err` once the writer is gone.
+    pub fn observe_bound<R>(
+        &self,
+        writer: &Binding,
+        read: impl FnOnce(&crate::session_history::Snapshot) -> R,
+    ) -> Result<R, String> {
+        let read = match writer.try_observe(read) {
+            Ok(result) => return Ok(result),
+            Err(read) => read,
+        };
+        // `close_writer` takes the live log and records it under this lock, so
+        // a log already gone from the handle is recorded by the time it is free.
+        let closed = {
+            let state = self.state.lock().unwrap();
+            state
+                .closed_logs
+                .get(&writer.owner)
+                .filter(|(closed, _)| Arc::ptr_eq(closed, writer))
+                .map(|(_, log)| log.clone())
+        };
+        match closed {
+            Some(log) => Ok(read(&log)),
+            None => Err(super::buffer::HANDLE_CLOSED.into()),
+        }
     }
 
     /// Close the exact session's handle, even if its id is reused later.
@@ -269,14 +288,16 @@ impl LiveSqliteSessions {
     /// (`agent/disposed` still sees the registered Session), then the Session.
     pub async fn close_writer(&self, writer: &Binding) -> Result<(), String> {
         crate::debug_assert_host_thread!();
-        if let Ok((events, inherited)) = writer.observe(|snapshot| {
-            let events: crate::session_events::EventWires = snapshot.event_wires().map(ToOwned::to_owned).collect();
-            (events, snapshot.inherited_count() as u64)
-        }) {
+        {
+            // Taken under the state lock, so `observe_bound` finds the final
+            // log as soon as the handle reads as closed: no append can land
+            // between the last live read and the record.
             let mut state = self.state.lock().unwrap();
-            let id = &writer.owner;
-            if !state.closing && state.writers.get(id).is_some_and(|current| Arc::ptr_eq(current, writer)) {
-                state.closed_logs.insert(id.clone(), (writer.clone(), events, inherited));
+            if let Some(log) = writer.take_live_log() {
+                let id = &writer.owner;
+                if !state.closing && state.writers.get(id).is_some_and(|current| Arc::ptr_eq(current, writer)) {
+                    state.closed_logs.insert(id.clone(), (writer.clone(), Arc::new(log)));
+                }
             }
         }
         writer.close().await

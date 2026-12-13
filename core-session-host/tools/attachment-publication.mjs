@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/attachment-publication.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/attachment-publication.mjs

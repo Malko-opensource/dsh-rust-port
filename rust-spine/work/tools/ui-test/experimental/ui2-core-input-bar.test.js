@@ -13,8 +13,14 @@ import {InputBar as Original} from '../../../../dsh-rust-port-checks/original-84
 import ComposerBar from '../../../app/src/composer/ComposerBar.svelte';
 import {inputBarChildren} from '../../../app/src/client-modules/packages/client/ui-conversation/src/client/contract/slots.js';
 import {en} from '../../../app/src/ported/packages/client/ui-conversation/src/client/locales.ts';
+import {SessionInputShell as OriginalShell} from '../../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-conversation/src/client/input/facade.ts';
+import {createDraftPool} from '../../../app/src/composer/draft-pool.js';
+import {createConversationSession} from '../../../app/src/composer/conversation-session.js';
 
 const MODULE='@deepseek-ai/dsh-client-ui-conversation';
+// jsdom Ranges have no layout; the original's DOM test setup gives them empty rects.
+Range.prototype.getBoundingClientRect??=function(){return {x:0,y:0,width:0,height:0,top:0,left:0,right:0,bottom:0,toJSON(){}};};
+Range.prototype.getClientRects??=function(){return [];};
 const t=translator(en);
 let resize;
 afterEach(()=>{resize?.restore();document.body.replaceChildren();});
@@ -127,4 +133,57 @@ it('locks the editor and the primary action like the original, and makes the ine
   await compareSurface({input:undefined});
   const trigger=await compareSurface({owner:{disabled:true,placeholder:en['placeholder.workspace'],workspacePickerOpen:false,onRequestWorkspace(){}}});
   expect(trigger).toMatchObject({trigger:true,disabled:false,haspopup:'menu',expanded:'false',label:en['hero.chooseWorkspace']});
+});
+
+// The editor surface itself (DraftEditor.tsx / ComposerContentEditable.tsx / DecoratorPortals.tsx and the chip faces):
+// the original InputBar over the original input shell, the product bar over the product's port of that shell, the
+// same document in both (text, a reference chip, a command chip), compared as normalized DOM of the scrollport.
+const REFERENCE={source:'reference',ref:'@x.md',offset:4,length:5,label:'x.md',appearance:'file',clipboardText:'@x.md'};
+const CLAIM={name:'deploy',token:'/deploy ',submit:async()=>({kind:'success'})};
+const shellDeps={defaultSink:async()=>({kind:'success'}),commandAttachments:{serialize:async()=>[],release(){},unsupportedNotice:token=>token}};
+async function compareEditor(write) {
+  resize=recordResizeObservers();
+  // Each case starts from an unsaved Session draft (the product shell restores the persisted draft, hub.ts:235).
+  localStorage.clear();
+  const original=new OriginalShell(shellDeps);
+  // The hub seeds every shell with the Session's saved draft before anything else (hub.ts:235), as the product does.
+  original.setDraft({text:'',references:[]});
+  write(original);
+  const pool=createDraftPool({uploads:()=>undefined,cancel:async()=>({ok:true}),prompt:()=>new Promise(()=>{})});
+  const shared=createConversationSession({sessionId:'s1',draft:pool.forSession('s1'),composer:{language:'en'}});
+  const unpublish=shared.publish();
+  write(shared.keyboard);
+  try {
+    const s=scenario({});
+    const props=(framework,log,React)=>{
+      const base=s.props(framework,log,React);
+      if(framework==='svelte') return {...base,useInput:observe(shared.keyboard.state,framework,React),inputActions:shared.inputActions};
+      return {...base,keyboard:original,useInput:observe(original.state,framework,React)};
+    };
+    // The placeholder's chain host element comes from the test kit's slot fixtures (React vs Svelte); its text is compared.
+    const scroll=target=>{
+      const clone=byClass(target,'scroll').cloneNode(true);
+      const placeholder=clone.querySelector('[data-composer-placeholder]');
+      if(placeholder) placeholder.replaceChildren(placeholder.textContent);
+      return stableIds(normalize(clone));
+    };
+    const [expected,actual]=await both(Original,ComposerBar,props,[['editor',async({target,log})=>{log.push(scroll(target));}]],
+      {svelte:{context:s.context}});
+    if(process.env.EDITOR_DEBUG) console.log(JSON.stringify({expected:expected.at(-1).log,actual:actual.at(-1).log}));
+    expect(actual.at(-1).log).toEqual(expected.at(-1).log);
+    return expected.at(-1).log[0];
+  } finally {unpublish();pool.dispose();original.dispose();}
+}
+
+it('renders the editor surface like the original: paragraphs, the reference chip and the command chip',async()=>{
+  const references=await compareEditor(shell=>shell.setDraft({text:'see @x.md please',references:[REFERENCE]}));
+  expect(JSON.stringify(references)).toContain('x.md');
+  const command=await compareEditor(shell=>{
+    shell.setDraft('/deploy fix');
+    expect(shell.beginCommand(CLAIM,{start:0,end:7,draftRev:shell.snapshot.draftRev})).toBe(true);
+  });
+  expect(JSON.stringify(command)).toContain('/deploy');
+  // The empty editor shows the placeholder through the Session's placeholder chain (its fallback here).
+  const empty=await compareEditor(shell=>shell.setDraft(''));
+  expect(JSON.stringify(empty)).toContain(en['placeholder.default']);
 });

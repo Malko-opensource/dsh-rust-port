@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/desktop-ipc-contract.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/desktop-ipc-contract.mjs

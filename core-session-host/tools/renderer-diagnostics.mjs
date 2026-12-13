@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/renderer-diagnostics.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/renderer-diagnostics.mjs

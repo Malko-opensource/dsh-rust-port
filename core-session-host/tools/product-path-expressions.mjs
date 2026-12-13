@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/product-path-expressions.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/product-path-expressions.mjs

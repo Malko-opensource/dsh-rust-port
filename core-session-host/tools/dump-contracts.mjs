@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/dump-contracts.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/dump-contracts.mjs

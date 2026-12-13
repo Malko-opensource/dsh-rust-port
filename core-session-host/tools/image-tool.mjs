@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/image-tool.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/image-tool.mjs

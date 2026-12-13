@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/scalar-string-parts.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/scalar-string-parts.mjs

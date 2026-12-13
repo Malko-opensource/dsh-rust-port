@@ -4,7 +4,8 @@ DSH_FACTORY=$(cd "$(dirname "$0")/../.." && pwd -P)  # parent folder of dsh-rust
 # run the named tests through cargo-q, report whether they failed, then restore.
 # Usage: mutate.sh <file relative to session_host_src> <perl s/// expr> <test filter...>
 C=$DSH_FACTORY/dsh-rust-port-checks/core-session-host
-file=$C/session_host_src/$1; expr=$2; shift 2
+# <file> is relative to session_host_src, or to core-session-host when it starts with overrides/.
+case $1 in overrides/*) file=$C/$1;; *) file=$C/session_host_src/$1;; esac; expr=$2; shift 2
 cp "$file" "$C/work/mutant.bak"
 perl -0pi -e "$expr" "$file"
 if cmp -s "$file" "$C/work/mutant.bak"; then echo "MUTATION DID NOT APPLY: $expr"; exit 2; fi

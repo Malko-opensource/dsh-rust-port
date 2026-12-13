@@ -24,9 +24,9 @@ impl SessionHost {
             // `{kind: 'sequenced', asOfSeq, values}`: the baseline already starts with asOfSeq.
             Ok::<_, HostError>(format!(r#"{{"kind":"sequenced",{}"#, &text[1..]))
         };
-        if let Some(writer) = self.live.as_ref().and_then(|live| live.bound(id)) {
+        if let Some((live, writer)) = self.live.as_ref().and_then(|live| Some((live, live.bound(id)?))) {
             if let Some(header) = self.header(id).map_err(failed)? {
-                if let Ok(baseline) = writer.observe(|snapshot| registry.replay_snapshot(&header, snapshot)) {
+                if let Ok(baseline) = live.observe_bound(&writer, |snapshot| registry.replay_snapshot(&header, snapshot)) {
                     return sequenced(baseline.map_err(failed)?);
                 }
             }

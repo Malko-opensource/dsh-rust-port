@@ -9,7 +9,7 @@
 //! interpolates its configuration when its injections resolve.
 use super::context::{Context, Scope};
 use super::expr;
-use super::fiber::{Fiber, FiberState, Plugin};
+use super::fiber::{ConfigUpdate, Fiber, FiberState, Plugin};
 use super::BoxFuture;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -291,6 +291,16 @@ fn mount_tree(
     }
 }
 
+/// Whether two entries' own options differ at most in `config`.
+fn same_except_config(old: &Value, new: &Value) -> bool {
+    let strip = |options: &Value| {
+        let mut options = options.as_object().cloned().unwrap_or_default();
+        options.remove("config");
+        options
+    };
+    strip(old) == strip(new)
+}
+
 fn children_of(map: &serde_json::Map<String, Value>) -> Vec<Value> {
     map.get("config")
         .and_then(Value::as_array)
@@ -335,7 +345,7 @@ pub struct LiveLoader {
     entries: Mutex<Vec<MountedEntry>>,
 }
 
-/// The outcome of [`LiveLoader::recompose`].
+/// The outcome of [`LiveLoader::recompose_settled`].
 #[derive(Default, Debug)]
 pub struct Recomposed {
     pub errors: Vec<String>,
@@ -369,14 +379,9 @@ impl LiveLoader {
     }
 
     /// Apply a recomposed tree; `required` names entry ids (`include:<id>`)
-    /// that must end active.
-    pub fn recompose(&self, rows: &[Value], required: &[String]) -> Recomposed {
-        crate::debug_assert_host_thread!();
-        let (report, _) = self.walk(rows, None);
-        self.finish(report, required)
-    }
-
-    /// [`LiveLoader::recompose`] in the original's order (spine7 review):
+    /// that must end active. Unchanged entries keep their fiber; changed
+    /// ones restart with their subtree, new ones start, removed or newly
+    /// disabled ones stop. In the original's order (spine7 review):
     /// a changed row's replacement mounts only after the old fiber's
     /// asynchronous disposers settled (cordis `Fiber.restart`, awaited by
     /// `Entry.update`), and it resolves only after the rows the new tree
@@ -391,7 +396,7 @@ impl LiveLoader {
         Box::pin(async move {
             crate::debug_assert_host_thread!();
             let mut deferral = Deferral::default();
-            let (mut report, removed) = this.walk(&rows, Some(&mut deferral));
+            let (mut report, removed) = this.walk(&rows, &mut deferral);
             for fiber in deferral.stopped.iter().chain(&removed) {
                 this.ctx.root().settle_scope(fiber.id).await;
             }
@@ -421,7 +426,7 @@ impl LiveLoader {
     fn walk(
         &self,
         rows: &[Value],
-        deferral: Option<&mut Deferral>,
+        deferral: &mut Deferral,
     ) -> (MountReport, Vec<Arc<Fiber>>) {
         let old: Vec<MountedEntry> = self.entries();
         let mut report = MountReport::default();
@@ -501,7 +506,7 @@ impl LiveLoader {
         kept: &mut Vec<String>,
         report: &mut MountReport,
         tree: &str,
-        mut deferral: Option<&mut Deferral>,
+        deferral: &mut Deferral,
     ) {
         let base_url = self.base_url.as_deref();
         for row in rows {
@@ -540,29 +545,51 @@ impl LiveLoader {
                         kept,
                         report,
                         &entry_id,
-                        deferral.as_deref_mut(),
+                        deferral,
                     );
                 } else if group {
                     record_disabled(&children_of(map), base_url, report, &entry_id);
                 }
                 continue;
             }
+            // Only the config changed and only in volatile values: the
+            // running fiber takes it in place (ask 56, cordis Entry.update).
+            if let Some(entry) = previous.filter(|entry| {
+                !group
+                    && enabled
+                    && entry.enabled
+                    && entry.tree_entry_id.as_deref() == Some(tree)
+                    && same_except_config(&entry.options, &own_options(map))
+            }) {
+                let raw = map
+                    .get("config")
+                    .cloned()
+                    .unwrap_or_else(|| Value::Object(Default::default()));
+                if let Some(fiber) = &entry.fiber {
+                    if fiber.update_config(ctx, raw) == ConfigUpdate::Kept {
+                        kept.push(entry_id.clone());
+                        report.entries.push(MountedEntry {
+                            options: own_options(map),
+                            ..entry.clone()
+                        });
+                        continue;
+                    }
+                }
+            }
             // Changed or new: the previous fiber (and its subtree) stops
             // before the row mounts again.
             if previous.is_some() {
                 let stopped = self.stop_subtree(old, &entry_id);
-                if let Some(deferral) = deferral.as_deref_mut() {
-                    // Cordis Fiber.restart: the reload waits for the old
-                    // fiber's disposal (fiber.ts:790-795).
-                    deferral.stopped.extend(stopped);
-                    deferral.pending.push(Pending {
-                        ctx: ctx.clone(),
-                        row: row.clone(),
-                        tree: tree.to_owned(),
-                        at: report.entries.len(),
-                    });
-                    continue;
-                }
+                // Cordis Fiber.restart: the reload waits for the old
+                // fiber's disposal (fiber.ts:790-795).
+                deferral.stopped.extend(stopped);
+                deferral.pending.push(Pending {
+                    ctx: ctx.clone(),
+                    row: row.clone(),
+                    tree: tree.to_owned(),
+                    at: report.entries.len(),
+                });
+                continue;
             }
             mount_tree(
                 ctx,
@@ -879,7 +906,9 @@ mod tests {
             json!({"id": "e", "name": "probe"}),
             json!({"id": "f", "name": "missing"}),
         ];
-        let outcome = loader.recompose(&next, &["include:e".into(), "include:f".into()]);
+        let outcome = loader
+            .recompose_settled(next, vec!["include:e".into(), "include:f".into()])
+            .await;
         let entries = loader.entries();
         assert!(
             Arc::ptr_eq(&fiber(&entries, "include:a").unwrap(), &a0),
@@ -896,5 +925,120 @@ mod tests {
             FiberState::Active
         );
         assert_eq!(outcome.warnings, vec!["include:f is not active".to_owned()]);
+    }
+
+    /// A plugin with a volatile `servers` field: it logs every apply, every
+    /// `loader/volatile-update` its own fiber hears, and rejects a candidate
+    /// whose servers carry `bad` (its `internal/config` validator).
+    struct Servers(Log);
+    impl Plugin for Servers {
+        fn name(&self) -> &str {
+            "servers"
+        }
+        fn volatile_paths(&self) -> Vec<Vec<String>> {
+            vec![vec!["servers".into()]]
+        }
+        fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
+            let log = self.0.clone();
+            let tag = config["tag"].as_str().unwrap_or_default().to_owned();
+            log.lock().unwrap().push(format!("apply {tag}"));
+            ctx.on::<super::super::events::LoaderVolatileUpdate>(Arc::new(
+                move |paths: &[Vec<String>], config: &Value| {
+                    log.lock().unwrap().push(format!("update {tag} {paths:?} {}", config["servers"]));
+                },
+            ))?;
+            ctx.on::<super::super::events::InternalConfig>(Arc::new(|config: &Value| {
+                match config["servers"].get("bad") {
+                    Some(_) => Err("bad server".into()),
+                    None => Ok(()),
+                }
+            }))?;
+            Ok(())
+        }
+    }
+    struct ServersCatalog(Log);
+    impl Catalog for ServersCatalog {
+        fn resolve(&self, _ctx: &Context, name: &str) -> Result<Arc<dyn Plugin>, String> {
+            match name {
+                "servers" => Ok(Arc::new(Servers(self.0.clone()))),
+                "probe" => Ok(Arc::new(Probe)),
+                other => Err(format!("unknown {other}")),
+            }
+        }
+    }
+
+    /// Ask 56 (cordis Entry.update + `_commitVolatile`): a config change
+    /// confined to volatile values keeps the running fiber, commits the new
+    /// config and tells only that fiber's listeners; an ordinary change, a
+    /// non-config option change or a plugin without volatile fields
+    /// restarts; a candidate its validator rejects keeps the old values.
+    #[tokio::test]
+    async fn volatile_config_changes_update_the_running_fiber() {
+        let ctx = root();
+        let log: Log = Arc::default();
+        let row = |id: &str, tag: &str, servers: Value| {
+            json!({"id": id, "name": "servers", "config": {"tag": tag, "servers": servers}})
+        };
+        let probe = |v: u64| json!({"id": "p", "name": "probe", "config": {"v": v}});
+        let rows = vec![row("x", "x", json!({"a": 1})), row("y", "y", json!({"a": 1})), probe(1)];
+        let (loader, _) = LiveLoader::mount(&ctx, &rows, Arc::new(ServersCatalog(log.clone())), None);
+        let fiber = |id: &str| {
+            loader
+                .entries()
+                .into_iter()
+                .find(|e| e.id == id)
+                .and_then(|e| e.fiber)
+                .unwrap()
+        };
+        let (x0, y0, p0) = (fiber("include:x"), fiber("include:y"), fiber("include:p"));
+        let take = || std::mem::take(&mut *log.lock().unwrap());
+        assert_eq!(take(), vec!["apply x", "apply y"]);
+
+        // Volatile only: kept, committed, heard by x's own listener alone.
+        let rows = vec![row("x", "x", json!({"b": 2})), row("y", "y", json!({"a": 1})), probe(2)];
+        let outcome = loader.recompose_settled(rows, vec![]).await;
+        assert!(outcome.errors.is_empty() && outcome.warnings.is_empty());
+        assert!(Arc::ptr_eq(&fiber("include:x"), &x0), "volatile change restarted");
+        assert!(Arc::ptr_eq(&fiber("include:y"), &y0));
+        assert!(!Arc::ptr_eq(&fiber("include:p"), &p0), "a plugin without volatile fields keeps its fiber");
+        assert_eq!(take(), vec![r#"update x [["servers"]] {"b":2}"#]);
+        assert_eq!(x0.config().unwrap()["servers"], json!({"b": 2}));
+        assert_eq!(x0.raw_config()["servers"], json!({"b": 2}));
+        let options = loader.entries().into_iter().find(|e| e.id == "include:x").unwrap().options;
+        assert_eq!(options["config"]["servers"], json!({"b": 2}));
+
+        // Rejected by the validator: kept, the running values unchanged.
+        let rows = vec![row("x", "x", json!({"bad": 1})), row("y", "y", json!({"a": 1})), probe(2)];
+        loader.recompose_settled(rows, vec![]).await;
+        assert!(Arc::ptr_eq(&fiber("include:x"), &x0));
+        assert!(take().is_empty());
+        assert_eq!(x0.config().unwrap()["servers"], json!({"b": 2}));
+
+        // An ordinary value changed with the volatile one: restart.
+        let rows = vec![row("x", "x2", json!({"c": 3})), row("y", "y", json!({"a": 1})), probe(2)];
+        loader.recompose_settled(rows, vec![]).await;
+        assert!(!Arc::ptr_eq(&fiber("include:x"), &x0), "ordinary change kept the fiber");
+        assert_eq!(x0.state(), FiberState::Disposed);
+        assert_eq!(take(), vec!["apply x2"]);
+
+        // A non-config option changed: restart.
+        let x1 = fiber("include:x");
+        let mut moved = row("x", "x2", json!({"d": 4}));
+        moved["inject"] = json!([]);
+        loader.recompose_settled(vec![moved, row("y", "y", json!({"a": 1})), probe(2)], vec![]).await;
+        assert!(!Arc::ptr_eq(&fiber("include:x"), &x1), "an option change kept the fiber");
+        assert_eq!(take(), vec!["apply x2"]);
+    }
+
+    #[test]
+    fn equal_except_volatile_masks_fixed_paths_only() {
+        use super::super::fiber::equal_except_volatile as eq;
+        let paths = vec![vec!["a".to_owned(), "v".to_owned()]];
+        assert!(eq(&json!({"a": {"v": 1, "o": 1}}), &json!({"a": {"v": 2, "o": 1}}), &paths));
+        assert!(!eq(&json!({"a": {"v": 1, "o": 1}}), &json!({"a": {"v": 1, "o": 2}}), &paths));
+        assert!(eq(&json!({}), &json!({"a": {"v": 3}}), &paths), "absent object is empty");
+        assert!(!eq(&json!({"b": 1}), &json!({"b": 2}), &paths));
+        assert!(!eq(&json!({"a": [1]}), &json!({"a": [2]}), &paths));
+        assert!(eq(&json!(1), &json!(2), &[vec![]]), "an empty path is the whole config");
     }
 }

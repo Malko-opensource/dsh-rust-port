@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/local-watch-extract.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/local-watch-extract.mjs

@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/client-anchored-inference.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/client-anchored-inference.mjs

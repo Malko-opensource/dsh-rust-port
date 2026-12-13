@@ -164,11 +164,11 @@ impl SessionHost {
 
     /// `summaryFor` for one Session id when it is attached.
     pub fn summary_for(&self, id: &WireText) -> Option<SummaryRow> {
-        let writer = self.live.as_ref()?.bound(id)?;
+        let live = self.live.as_ref()?;
+        let writer = live.bound(id)?;
         let header = self.header(id).ok()??;
         let agents = self.agent_facts();
-        writer
-            .observe(|snapshot| self.live_summary(&header, snapshot, &agents))
+        live.observe_bound(&writer, |snapshot| self.live_summary(&header, snapshot, &agents))
             .ok()
     }
 
@@ -179,10 +179,9 @@ impl SessionHost {
         let mut live = Vec::new();
         let mut cold = Vec::new();
         for header in headers {
-            let writer = self.live.as_ref().and_then(|live| live.bound(&header.id));
-            let row = writer.and_then(|writer| {
-                writer
-                    .observe(|snapshot| self.live_summary(&header, snapshot, &agents))
+            let row = self.live.as_ref().and_then(|live| {
+                let writer = live.bound(&header.id)?;
+                live.observe_bound(&writer, |snapshot| self.live_summary(&header, snapshot, &agents))
                     .ok()
             });
             match row {

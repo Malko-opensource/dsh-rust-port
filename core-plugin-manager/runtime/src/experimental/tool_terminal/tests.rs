@@ -574,3 +574,41 @@ fn finalize_for_test(tool: &TerminalTool, outcome: &ToolOutcome) -> Vec<Value> {
     let _ = tool;
     vec![serde_json::json!({ "type": "text", "text": render::bound_terminal_text(&raw, tool.config.max_result_bytes) })]
 }
+
+/// A send refused as aborted before its write keeps `{ AbortError, ABORTED }` once the call is cancelled
+/// (`isUnclassifiedCancellation`), and stays identity-less while the call is live.
+#[tokio::test]
+async fn an_aborted_send_keeps_its_cancellation_identity() {
+    let make = || {
+        let script = serde_json::json!({ "startError": { "error": "PTY send aborted before write", "name": "AbortError" } });
+        TerminalTool {
+            services: Services {
+                terminals: Arc::new(Script { script, log: Arc::default(), abort: None }),
+                working_directory: Arc::new(Directory),
+                jobs: None,
+            },
+            config: Config::from_value(&Value::Null).unwrap(),
+        }
+    };
+    for (cancelled, want) in [(true, Some(("AbortError", "ABORTED"))), (false, None)] {
+        let (_abort, signal) = tokio::sync::watch::channel(cancelled);
+        let outcome = crate::plugin_host::registries::tools::ToolHandler::execute(
+            &make(),
+            crate::plugin_host::registries::tools::ToolInvocation {
+                agent: Arc::new(Owner("agent-1".into())),
+                turn: 1,
+                step: 1,
+                call_id: "call-1".into(),
+                name: "terminal_send".into(),
+                arguments: serde_json::json!({ "sessionId": "pty-1", "text": "ls" }),
+                call_seq: 1,
+                signal,
+            },
+        )
+        .await;
+        assert!(outcome.is_error);
+        let failure = outcome.error.unwrap();
+        assert_eq!(failure.message, "PTY send aborted before write");
+        assert_eq!(failure.info.map(|info| (info.name, info.code)), want.map(|(n, c)| (n.to_string(), c.to_string())));
+    }
+}

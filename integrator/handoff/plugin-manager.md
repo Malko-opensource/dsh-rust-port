@@ -42,3 +42,32 @@
 2. Run the area tests and expect 147 passed.
 3. Run mutation checks for the 7 pm2 fixes, one batch per file group, with work/mut/mutations.py as the template. Restore with `shutil.copy` (new mtimes) and diff against a pristine copy.
 4. Then the open items above, in the integrator's order.
+
+## 2026-12-13 (new Mac) — check crate recreated, pm2 mutation checks, three tests strengthened
+
+### Check crate
+- core-plugin-manager/runtime was refreshed from ~/factory/dsh-rust-port/runtime with `rsync -a --delete`, excluding `target`, `src/plugins/mod.rs`, `src/plugins/skill_check` and `src/plugins/context_stub` (the check-only files, kept). Before the refresh the four area dirs were already identical with shared, and the shared plugins/mod.rs differed from the check one only by the check-only lines.
+- `runtime/target` -> `~/dsh-build/core-plugin-manager`.
+- Area run after the refresh: 147 passed (work/test-newmac.log). After the new test: **148 passed, 0 failed** (work/test-newmac-2.log).
+
+### Mutation checks for the 7 pm2 fixes
+Script: work/mut/mutations-pm2.py (batches a–e), runner work/mut/run-pm2.sh. Logs: work/mut/log-{a..e}.txt. Pristine copy of the four dirs: work/mut/pristine-newmac (taken after the refresh; its creation_kind/tests.rs updated to the strengthened tests). After every batch the mutated files were restored with `shutil.copy` and compared byte for byte with the pristine copy: identical each time; no backup left in work/mut/bak.
+- a (bundle_detail, yaml_nodes): HTTP chunk bound removed -> caught (`stops_a_body_without_a_length_at_its_bound`); both local-file bound checks removed -> caught (`refuses_a_local_file_over_the_bound`); map tag not recorded -> caught (`refuses_custom_tags_on_collections_and_accepts_core_ones`).
+- b (creation_kind): create ignores a failed append -> caught; undo listing failure ignored -> caught; workspace 0o755 -> caught; drain without the write lock -> caught; `under_creator` returns false on a match -> caught.
+- c: sequence tag not recorded -> caught; list_bundles not exempted -> caught; **act without the read guard -> survived**; **a rejected removal ignored -> survived**.
+- d: every tag treated as custom (core tags refused) -> caught; **the pre-execute listener drops the guard's denial -> survived**.
+- Fixes, then batch e re-run of the three survivors: all **caught**.
+  - `unloading_waits_for_an_in_flight_undo` now also asserts `undo.is_finished()` right after the drain.
+  - New test `an_undo_whose_removal_fails_rejects_and_keeps_the_decision`: disposes the manager so `removeBundle` rejects ("the manager is disposed"), expects that error and an unchanged decision. A failing pnpm run is not a rejection (it settles as `application: failed`), so it cannot be used for this.
+  - `the_creator_guard_allows_only_listing_under_a_running_creator` now also runs the installed `tools/pre-execute` waterfall (`listeners_for::<ToolsPreExecute>` + `events::waterfall`): an allowed install is denied with the guard's reason, a listing stays allowed, an inner denial is kept.
+- Not separately killable: the local-file size check before the read and the re-check after it cover each other (only a file growing between the two tells them apart), so they were mutated together.
+
+### Shared tree
+- Only recommendations/creation_kind/tests.rs changed. The four area dirs were rsynced to ~/factory/dsh-rust-port; `diff -r` identical.
+- Shared `cargo-q.sh check --offline --manifest-path runtime/Cargo.toml --lib --tests`: exit 0 (the four dirs are still not declared in the shared plugins/mod.rs, so the shared check does not compile them; the check crate does).
+
+### Detail-file route (open item), registration lines only
+The Rust plugin_host has no Connection fetch registry yet (the original registers through `scope.connection.fetch.register({ path: '/api/plugin-manager/detail-file', methods: ['GET'], requestBody: 'buffered', fetch })` under `ctx.inject(['connection'])`). The lines are in the report to the integrator of this date.
+
+### Open items (unchanged otherwise)
+RecordGuard drop/finish ignoring run.json removal errors; proxyEnvironmentForChild; ancestor-fiber stopping check in action cards; child cleanup on host exit; the Creator adapter; mounting the detail-file route (needs the connection fetch registry); agentPresets provider; registration in the shared plugins/mod.rs.

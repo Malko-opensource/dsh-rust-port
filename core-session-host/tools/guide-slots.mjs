@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/guide-slots.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/guide-slots.mjs

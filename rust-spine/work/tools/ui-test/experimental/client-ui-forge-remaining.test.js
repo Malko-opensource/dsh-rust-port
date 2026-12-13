@@ -244,6 +244,14 @@ describe('ChangedFiles',()=>{
       ['query match',async({update})=>update({state:{query:'b',collapsed:{src:true},selected:null}})],
     ]);
   });
+  it('draws a deleted file beside the added directory of the same path, at the top and inside a directory',async()=>{
+    const files=[file('config',{status:'deleted'}),file('config/main',{status:'added'}),file('lib/config',{status:'deleted'}),file('lib/config/x.ts',{status:'added'}),file('lib/y.ts')];
+    const records=await compare('ChangedFiles','ChangedFiles.tsx',props({files,state:{query:'',collapsed:{},selected:null}}),[
+      ['collapse',async({update})=>update({state:{query:'',collapsed:{config:true,'lib/config':true},selected:null}})],
+    ]);
+    // Two rows named `config` at the top, and two inside `lib`.
+    expect(JSON.stringify(records[0].root).match(/"config"/g)?.length).toBeGreaterThanOrEqual(4);
+  });
   it('dismisses a renamed row\'s hover text when the row is clicked, and jumps',async()=>{
     vi.useFakeTimers();
     const renamedRow=({queryAll})=>queryAll('button').find(n=>n.getAttribute('aria-label')?.includes('src/b.ts'));

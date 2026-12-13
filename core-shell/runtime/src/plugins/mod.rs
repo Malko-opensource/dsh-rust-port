@@ -100,5 +100,4 @@ pub mod permissions;
 pub mod fs;
 pub mod subprocess_terminal;
 pub mod terminal_controller;
-#[path = "terminal_check/mod.rs"]
 pub mod terminal;

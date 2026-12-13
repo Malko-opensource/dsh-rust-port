@@ -636,18 +636,25 @@ impl TerminalSessionService {
         let me = self.me.clone();
         let done = operation.done();
         let id = id.to_string();
-        tokio::spawn(async move {
-            let _ = done.await;
-            if let Some(me) = me.upgrade() {
-                let mut state = me.state.lock().unwrap();
-                if let Some(record) = state.sessions.iter_mut().find(|record| record.id == id) {
-                    if record.active.as_ref().is_some_and(|(active, _)| *active == token) {
-                        record.active = None;
-                    }
-                }
-            }
-        });
-        Ok(operation)
+        {
+            let me = me.clone();
+            let id = id.clone();
+            tokio::spawn(async move {
+                let _ = done.await;
+                release_send(&me, &id, token);
+            });
+        }
+        // `operation.done.then(() => { record.active = undefined })` is
+        // registered before the caller can await `done`, so the release runs
+        // first: a caller that sends again right after `done` settles is not
+        // refused with SEND_ACTIVE. The spawned release above covers callers
+        // that never await `done`.
+        Ok(Arc::new(ReleasedSend {
+            inner: operation,
+            service: me,
+            id,
+            token,
+        }))
     }
 
     /// `read(owner, id, request)`.
@@ -826,6 +833,45 @@ fn snapshot(record: &Record) -> SessionSnapshot {
         pid: record.session.pid(),
         status: record.session.status(),
         motd: None,
+    }
+}
+
+/// Clear a session's active send if it is still `token`.
+fn release_send(service: &Weak<TerminalSessionService>, id: &str, token: u64) {
+    if let Some(me) = service.upgrade() {
+        let mut state = me.state.lock().unwrap();
+        if let Some(record) = state.sessions.iter_mut().find(|record| record.id == id) {
+            if record.active.as_ref().is_some_and(|(active, _)| *active == token) {
+                record.active = None;
+            }
+        }
+    }
+}
+
+/// The operation `startSend` returns: its `done` releases the active send
+/// before it settles for the caller.
+struct ReleasedSend {
+    inner: Arc<dyn SendOperation>,
+    service: Weak<TerminalSessionService>,
+    id: String,
+    token: u64,
+}
+
+impl SendOperation for ReleasedSend {
+    fn done(&self) -> BoxFuture<'static, Result<SendResult, TerminalError>> {
+        let done = self.inner.done();
+        let (service, id, token) = (self.service.clone(), self.id.clone(), self.token);
+        Box::pin(async move {
+            let result = done.await;
+            release_send(&service, &id, token);
+            result
+        })
+    }
+    fn read_output(&self) -> (String, bool) {
+        self.inner.read_output()
+    }
+    fn cancel(&self) -> bool {
+        self.inner.cancel()
     }
 }
 

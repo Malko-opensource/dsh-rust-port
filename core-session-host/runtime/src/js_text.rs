@@ -1,1 +1,1 @@
-../../../../dsh-rust-port/runtime/src/js_text.rs
+/Users/potato-m6/factory/dsh-rust-port/runtime/src/js_text.rs

@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/native-string-comparisons-reference.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/native-string-comparisons-reference.mjs

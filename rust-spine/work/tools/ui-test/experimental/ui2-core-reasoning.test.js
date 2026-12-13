@@ -1,6 +1,6 @@
 // ui2-core step 2: parity of the ui-chat reasoning row, reasoning content and turn tail. The ORIGINAL React
 // ReasoningRow, ReasoningContent and TurnTailNodeView (packages/client/ui-chat/src/client/chat/*.tsx @ 841f76d) and
-// the ports (app/src/transcript-reasoning/ReasoningRow.svelte, ReasoningContent.svelte, TurnTail.svelte) get the same
+// the ports (app/src/transcript-reasoning/ReasoningRow.svelte, ReasoningContent.svelte, TurnTailNode.svelte over TurnTail.svelte) get the same
 // props. Child slots (`conversation.chat.reasoning.body`, `conversation.chat.turnTail`,
 // `conversation.chat.assistant-actions`) have probe occupants (ui2-core-kit.js). The original reads its turn facts
 // through `useChat` over a Chat snapshot; the port takes the same facts as props, computed by the transcript.
@@ -12,7 +12,7 @@ import {ReasoningContent as OriginalContent} from '../../../../dsh-rust-port-che
 import {TurnTailNodeView as OriginalTail} from '../../../../dsh-rust-port-checks/original-841f76d/packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx';
 import ReasoningRow from '../../../app/src/transcript-reasoning/ReasoningRow.svelte';
 import ReasoningContent from '../../../app/src/transcript-reasoning/ReasoningContent.svelte';
-import TurnTail from '../../../app/src/transcript-reasoning/TurnTail.svelte';
+import TurnTailNode from '../../../app/src/transcript-reasoning/TurnTailNode.svelte';
 import {presentationPolicyFor} from '../../../app/src/client-modules/packages/client/ui-chat/src/client/presentation-policy.js';
 import {en} from '../../../app/src/ported/packages/client/ui-chat/src/client/locale.ts';
 import {markdownLabels} from '../../../app/src/client-modules/packages/client/ui-chat/src/client/markdown-labels.js';
@@ -73,7 +73,7 @@ function tailScenario({data={turn:1,seq:10,time:Date.UTC(2026,0,2,3,5),closing,b
     ...(tails?{'conversation.chat.turnTail':[{label:'tail',keys:['turn','seq']}]}:{}),
     'conversation.chat.assistant-actions':[{label:'read-aloud',keys:['messageId']}],
   });
-  // The original's Chat snapshot carrying the same turn facts the port receives as props.
+  // The Chat snapshot both read the turn facts from.
   const finalSeq=data.closing?.finalNode.seq ?? data.seq;
   const nodes=new Map([
     ['a',{kind:'assistant-step',anchorSeq:finalSeq,data:{blocks:endsWithResponse?[{kind:'text',text:'Answer'}]:[{kind:'reasoning',text:'x'}]}}],
@@ -85,16 +85,16 @@ function tailScenario({data={turn:1,seq:10,time:Date.UTC(2026,0,2,3,5),closing,b
     const kit=framework==='react'?fixture.react(React):fixture.svelte();
     const base={t,renderSlot:kit.renderSlot,openFile:()=>{},forkAt:seq=>log.push(['forkAt',seq]),
       useAccess:action=>action==='session/fork'?fork:undefined,usePerformanceUsage:fixed('summary')};
-    // A later row also ends the Turn on that row, so the reply is no longer its last content.
-    if(framework==='svelte') return {...base,data,endsWithResponse:endsWithResponse && !hasLaterChatNode,hasLaterChatNode};
-    return {...base,node:{kind:'turn-tail',location:{kind:'turn',turn:data.turn},data},useChat:select=>select(chat)};
+    // Both read the same projected node (its location is a TurnLocation) and Chat snapshot.
+    return {...base,node:{kind:'turn-tail',location:{kind:'turn',turn:{turn:data.turn,status:'closed',end:{seq:data.seq}}},data},
+      useChat:select=>select(chat)};
   };
   return {props,context:fixture.context()};
 }
 
 it('TurnTailNodeView renders the tail list and the closing reply actions with the assistant-actions slot',async()=>{
   const s=tailScenario();
-  const result=await both(OriginalTail,TurnTail,s.props,[['branch',click('[data-turn-tail] button[aria-label="'+en['message.branch']+'"]')]],{svelte:{context:s.context}});
+  const result=await both(OriginalTail,TurnTailNode,s.props,[['branch',click('[data-turn-tail] button[aria-label="'+en['message.branch']+'"]')]],{svelte:{context:s.context}});
   same(result);
   expect(JSON.stringify(result[0][0].root)).toContain('"data-entry":"read-aloud"');
   expect(result[0].at(-1).log).toEqual([['forkAt',10]]);
@@ -104,11 +104,31 @@ it('TurnTailNodeView reveals on hover, locks branching after later rows, and omi
   for(const options of [{endsWithResponse:false},{hasLaterChatNode:true},{fork:false},
     {data:{turn:2,seq:12,time:0,closing:{...closing,finalNode:{seq:11}},branchUnavailable:true}}]) {
     const s=tailScenario(options);
-    same(await both(OriginalTail,TurnTail,s.props,[],{svelte:{context:s.context}}));
+    same(await both(OriginalTail,TurnTailNode,s.props,[],{svelte:{context:s.context}}));
   }
 });
 
 it('TurnTailNodeView keeps only the tail list for a Turn without a closing reply',async()=>{
   const s=tailScenario({data:{turn:3,seq:20,time:0,closing:null,branchUnavailable:true}});
-  same(await both(OriginalTail,TurnTail,s.props,[],{svelte:{context:s.context}}));
+  same(await both(OriginalTail,TurnTailNode,s.props,[],{svelte:{context:s.context}}));
+});
+
+it('useDisclosure offers setExpanded and collapses when the reset generation advances (use-disclosure.ts)',async()=>{
+  const {bindDisclosure}=await import('../../../app/src/transcript-reasoning/disclosure.svelte.js');
+  const {Observable}=await import('../../../app/src/composer/conversation-session.js');
+  const reset=new Observable(0);
+  const use=bindDisclosure(reset);
+  const first=use(),second=use();
+  expect(first.expanded).toBe(false);
+  first.setExpanded(true);
+  expect([first.expanded,second.expanded]).toEqual([true,false]);
+  second.toggle();
+  expect(second.expanded).toBe(true);
+  first.setExpanded(false);
+  expect(first.expanded).toBe(false);
+  first.toggle();
+  reset.set(1);
+  expect([first.expanded,second.expanded]).toEqual([false,false]);
+  first.toggle();
+  expect(first.expanded).toBe(true);
 });

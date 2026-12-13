@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/office-kit-engine-extract.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/office-kit-engine-extract.mjs

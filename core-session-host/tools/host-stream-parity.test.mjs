@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/host-stream-parity.test.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/host-stream-parity.test.mjs

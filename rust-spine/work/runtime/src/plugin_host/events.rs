@@ -60,6 +60,13 @@ impl Context {
             .collect()
     }
 
+    /// Listeners of `E` registered by the fiber `fiber` itself (a Cordis
+    /// emit whose `Context.filter` is `owner.fiber === fiber`).
+    pub fn listeners_owned<E: Event>(&self, fiber: u64) -> Vec<Arc<E::Listener>> {
+        crate::debug_assert_host_thread!();
+        Self::typed::<E>(self.hooks_owned(E::NAME, fiber))
+    }
+
     /// Whether `E` has any listener.
     pub fn handles<E: Event>(&self) -> bool {
         !self.hooks(E::NAME, None).is_empty()
@@ -89,4 +96,25 @@ pub fn waterfall<I: Send + Sync + 'static, O: 'static>(
         next = Box::new(move || listener(input, rest));
     }
     next()
+}
+
+/// `loader/volatile-update` (vendor/loader config/entry.ts `_commitVolatile`,
+/// ask 56): an active fiber took a config change that touched only its
+/// volatile values (see [`super::Plugin::volatile_paths`]) in place, without
+/// a restart. Delivered only to listeners its own fiber registered, with the
+/// volatile paths whose value changed and the fiber's new resolved config.
+pub struct LoaderVolatileUpdate;
+impl Event for LoaderVolatileUpdate {
+    const NAME: &'static str = "loader/volatile-update";
+    type Listener = dyn Fn(&[Vec<String>], &serde_json::Value) + Send + Sync;
+}
+
+/// `internal/config` as a validator (cordis `Fiber.resolveConfig`): checks
+/// a candidate resolved config of the listener's own fiber before a
+/// volatile update commits it. An `Err` leaves the running values
+/// unchanged (the update is logged and skipped, not restarted).
+pub struct InternalConfig;
+impl Event for InternalConfig {
+    const NAME: &'static str = "internal/config";
+    type Listener = dyn Fn(&serde_json::Value) -> Result<(), String> + Send + Sync;
 }

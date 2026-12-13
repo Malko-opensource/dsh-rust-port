@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/reference-config-dump.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/reference-config-dump.mjs

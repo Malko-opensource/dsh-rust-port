@@ -85,6 +85,8 @@ pub struct Core {
     links: HashMap<(String, String), u32>,
     next_link_id: u32,
     pub title: String,
+    /// Host replies (`onData` of device reports), collected only when enabled.
+    pub replies: Option<Vec<String>>,
 }
 
 impl Core {
@@ -115,6 +117,7 @@ impl Core {
             links: HashMap::new(),
             next_link_id: 1,
             title: String::new(),
+            replies: None,
         }
     }
 
@@ -300,6 +303,12 @@ impl Core {
         }
     }
 
+    fn reply(&mut self, data: String) {
+        if let Some(replies) = self.replies.as_mut() {
+            replies.push(data);
+        }
+    }
+
     fn csi_dispatch(&mut self, ident: u32) {
         const Q: u32 = b'?' as u32;
         const SP: u32 = b' ' as u32;
@@ -357,6 +366,32 @@ impl Core {
             x if x == id(u32::from(b'\''), b'}') => self.insert_columns(),
             x if x == id(u32::from(b'\''), b'~') => self.delete_columns(),
             x if x == id(u32::from(b'"'), b'q') => self.select_protected(),
+            // Device reports (`sendDeviceAttributesPrimary/Secondary`, `deviceStatus`, `deviceStatusPrivate`) for the
+            // default `termName` 'xterm'.
+            x if x == u32::from(b'c') => {
+                if self.params.at(0) <= 0 {
+                    self.reply("\x1b[?1;2c".into());
+                }
+            }
+            x if x == id(u32::from(b'>'), b'c') => {
+                if self.params.at(0) <= 0 {
+                    self.reply("\x1b[>0;276;0c".into());
+                }
+            }
+            x if x == u32::from(b'n') => match self.params.at(0) {
+                5 => self.reply("\x1b[0n".into()),
+                6 => {
+                    let (x, y) = (self.buf().x + 1, self.buf().y + 1);
+                    self.reply(format!("\x1b[{y};{x}R"));
+                }
+                _ => {}
+            },
+            x if x == id(Q, b'n') => {
+                if self.params.at(0) == 6 {
+                    let (x, y) = (self.buf().x + 1, self.buf().y + 1);
+                    self.reply(format!("\x1b[?{y};{x}R"));
+                }
+            }
             _ => {}
         }
     }

@@ -1,1 +1,1 @@
-../../../../dsh-rust-port/runtime/src/terminal_session_output_contract.rs
+/Users/potato-m6/factory/dsh-rust-port/runtime/src/terminal_session_output_contract.rs

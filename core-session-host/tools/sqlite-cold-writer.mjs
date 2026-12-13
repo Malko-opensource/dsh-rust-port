@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/sqlite-cold-writer.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/sqlite-cold-writer.mjs

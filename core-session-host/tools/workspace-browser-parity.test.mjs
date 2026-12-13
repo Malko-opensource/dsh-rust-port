@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/workspace-browser-parity.test.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/workspace-browser-parity.test.mjs

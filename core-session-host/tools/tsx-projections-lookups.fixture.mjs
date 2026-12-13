@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/tsx-projections-lookups.fixture.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/tsx-projections-lookups.fixture.mjs

@@ -64,6 +64,15 @@ export const ports = {
 /** The vi.mock factory of an original module: its port, or itself for the baseline. */
 export const swap = (path, importOriginal) => baseline ? importOriginal() : ports[path]();
 /** The ported copy of a CSS module maps to the original's classes, which the specs select by. */
-export const originalCss = file => import(/* @vite-ignore */ ORIGINAL_PACKAGE + 'src/client/' + file).then(module => ({ default: module.default }));
+// Vite serves a file outside the project only once it is reachable through the module graph (server.fs.allow, or an
+// import that import analysis resolved); a computed `import()` of the original stylesheet is neither, and only loaded
+// while a cached transform of it remained. The glob makes every original stylesheet a resolved import of this module.
+const ORIGINAL_STYLES = import.meta.glob('../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/src/client/**/*.module.css');
+const STYLES_PREFIX = '../../../../dsh-rust-port-checks/original-841f76d/packages/experimental/client-ui-office-frame-forwarding/src/client/';
+export const originalCss = (file) => {
+  const load = ORIGINAL_STYLES[STYLES_PREFIX + file];
+  if (load === undefined) throw new Error('no original stylesheet ' + file);
+  return load().then(module => ({ default: module.default }));
+};
 /** The vi.mock factory of @testing-library/react. */
 export const testing = async importOriginal => baseline ? importOriginal() : testingLibrary(await importOriginal());

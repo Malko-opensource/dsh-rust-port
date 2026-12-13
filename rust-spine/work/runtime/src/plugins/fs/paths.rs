@@ -197,11 +197,7 @@ fn win32_relative(from_orig: &str, to_orig: &str) -> String {
             }
             return String::new();
         }
-        return format!(
-            "{}{}",
-            "..\\".repeat(from_split.len() - i),
-            to_split[i..].join("\\")
-        );
+        return format!("{}{}", "..\\".repeat(from_split.len() - i), to_split[i..].join("\\"));
     }
     let back = b'\\' as u16;
     let mut from_start = 0usize;
@@ -268,10 +264,7 @@ fn win32_relative(from_orig: &str, to_orig: &str) -> String {
     }
     let mut start = (to_start as isize + last_common_sep) as usize;
     if !out.is_empty() {
-        return format!(
-            "{out}{}",
-            String::from_utf16_lossy(&to_orig_u[start..to_end])
-        );
+        return format!("{out}{}", String::from_utf16_lossy(&to_orig_u[start..to_end]));
     }
     if to_orig_u.get(start) == Some(&back) {
         start += 1;
@@ -302,9 +295,7 @@ pub fn homedir() -> String {
         return value.to_string_lossy().into_owned();
     }
     #[allow(deprecated)]
-    std::env::home_dir()
-        .map(|path| path.to_string_lossy().into_owned())
-        .unwrap_or_default()
+    std::env::home_dir().map(|path| path.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 /// `path.toNamespacedPath(path)` (Windows long-path form; identity elsewhere).
@@ -334,11 +325,7 @@ pub fn path_to_file_url(path: &str) -> String {
     if resolved.ends_with(sep()) {
         keep_trailing = false;
     }
-    let mut spelled = if WINDOWS {
-        resolved.replace('\\', "/")
-    } else {
-        resolved
-    };
+    let mut spelled = if WINDOWS { resolved.replace('\\', "/") } else { resolved };
     if keep_trailing {
         spelled.push('/');
     }

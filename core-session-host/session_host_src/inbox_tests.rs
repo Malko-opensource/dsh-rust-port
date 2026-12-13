@@ -26,7 +26,6 @@ fn state(value: &Value) -> inbox::InboxState {
             messages(&value["claim"]["pending"]),
             messages(&value["claim"]["interrupted"]),
         ),
-        failure: None,
     }
 }
 
@@ -81,8 +80,9 @@ fn inbox_transitions_replay_the_recorded_original_folds() {
         } else {
             let error = outcome.expect_err(name);
             assert!(error.starts_with(case["error"].as_str().unwrap()), "{name}: {error}");
-            // A failed fold stays failed, as the original's thrown cell does.
-            assert!(unit.apply(&mut native, &json!({"type": "turn/start", "seq": 1, "data": {"turn": 1}})).is_err());
+            // A rejected fold leaves the state as it was (`try_apply`); the
+            // registry stops folding the unit (see `projection_fold`).
+            assert_eq!(encode(native.downcast_ref().unwrap()), case["from"], "{name}: state kept");
         }
     }
 }
@@ -164,7 +164,6 @@ fn a_fold_failure_freezes_the_failing_unit_and_later_ones_only() {
         summary: false,
         view: |count: &u64| json!(count),
         view_changed: |before, after, _| before != after,
-        failure: |_| None,
         cached_view: |_| None,
         reads: |_| true,
     };

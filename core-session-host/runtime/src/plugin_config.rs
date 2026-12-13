@@ -1,1 +1,1 @@
-../../../../dsh-rust-port/runtime/src/plugin_config.rs
+/Users/potato-m6/factory/dsh-rust-port/runtime/src/plugin_config.rs

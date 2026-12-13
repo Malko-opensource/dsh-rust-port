@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/desktop-welcome-runtime-oracle.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/desktop-welcome-runtime-oracle.mjs

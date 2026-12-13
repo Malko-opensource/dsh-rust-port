@@ -2,12 +2,12 @@
 //! port of `@deepseek-ai/dsh-terminal` (`TerminalSessionService`), with the
 //! spec's scripted PTY backend, real agents and their scopes.
 use super::*;
+use serde_json::json;
 use crate::plugin_host::context::Scope;
 use crate::plugin_host::fiber::Fiber;
 use crate::plugin_host::{FiberState, Root, RootFacts};
 use crate::plugins::agent_loop::{Agent, Agents};
 use crate::plugins::terminal::{Backend, BackendSession, BackendSpawnSpec, OwnerHooks, SendOperation, SendResult};
-use std::collections::HashMap as Map;
 
 const CHECKS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 const MOTD: &str = "stub> ";
@@ -432,6 +432,9 @@ struct StubBackend {
     /// Copied into the next spawned session.
     next_abort_then_throw: Mutex<Option<(watch::Sender<bool>, String)>>,
     next_fail_close: Mutex<Option<String>>,
+    /// The signal of the latest spawn: the tests wait on it before releasing a gated spawn,
+    /// because a caller abort reaches it through the host's bridge tasks, not synchronously.
+    last_signal: Mutex<Option<watch::Receiver<bool>>>,
 }
 
 impl StubBackend {
@@ -445,6 +448,7 @@ impl StubBackend {
             scripts: Mutex::default(),
             next_abort_then_throw: Mutex::default(),
             next_fail_close: Mutex::default(),
+            last_signal: Mutex::default(),
         })
     }
 
@@ -454,6 +458,16 @@ impl StubBackend {
 
     fn count(&self) -> usize {
         self.sessions.lock().unwrap().len()
+    }
+
+    /// Wait until the latest spawn's signal reports the caller's abort (the original's
+    /// AbortSignal propagates synchronously; here it crosses spawned bridge tasks).
+    async fn spawn_signal_aborted(&self) {
+        let mut signal = self.last_signal.lock().unwrap().clone().expect("a spawn ran");
+        tokio::time::timeout(Duration::from_secs(2), signal.wait_for(|aborted| *aborted))
+            .await
+            .expect("the caller's abort never reached the spawn signal")
+            .expect("the spawn signal closed");
     }
 }
 
@@ -474,6 +488,7 @@ impl Backend for StubBackend {
             stub
         });
         let sessions = self.sessions.clone();
+        *self.last_signal.lock().unwrap() = Some(spec.signal.clone());
         Box::pin(async move {
             let mut signal = spec.signal.clone();
             let abort = || TerminalError::named_error("AbortError", "This operation was aborted");
@@ -568,8 +583,9 @@ fn base() -> (Context, tempfile::TempDir) {
 static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 struct Rig {
-    ctx: Context,
-    dir: tempfile::TempDir,
+    /// Held for the rig's lifetime (the host and its working directory).
+    _ctx: Context,
+    _dir: tempfile::TempDir,
     dialect: Dialect,
     terminals: Arc<TerminalSessionService>,
     backend: Arc<StubBackend>,
@@ -599,8 +615,8 @@ async fn rig_with(dialect: Dialect, config: Value, initial: Mode, spawn_error: b
     let tool = Arc::new(PersistentTool::new(shells.clone()));
     let owner = agent_in(&ctx, dir.path()).await;
     Rig {
-        ctx,
-        dir,
+        _ctx: ctx,
+        _dir: dir,
         dialect,
         terminals,
         backend,
@@ -635,10 +651,6 @@ fn info(outcome: &ToolOutcome) -> Option<(String, String)> {
 }
 
 impl Rig {
-    async fn agent(&self) -> AgentRef {
-        agent_in(&self.ctx, self.dir.path()).await
-    }
-
     fn invocation(&self, owner: &AgentRef, command: &str, signal: watch::Receiver<bool>) -> ToolInvocation {
         ToolInvocation {
             agent: owner.clone(),
@@ -963,6 +975,7 @@ async fn settles_cancellation_during_the_first_spawn_and_releases_queued_work() 
     let queued = r.spawn_call("after cancellation", never());
     started_seen.wait_for(|started| *started).await.unwrap();
     abort.send_replace(true);
+    r.backend.spawn_signal_aborted().await;
     release.send_replace(true);
     let result = cancelled.await.unwrap();
     assert_eq!(text(&result), "Error: tool call aborted");
@@ -989,8 +1002,12 @@ async fn waits_for_rollback_when_a_cancelled_spawn_returns_a_shell() {
     let cancelled = r.spawn_call("never initialized", signal);
     started_seen.wait_for(|started| *started).await.unwrap();
     abort.send_replace(true);
+    r.backend.spawn_signal_aborted().await;
     finish_spawn.send_replace(true);
-    closing_seen.wait_for(|closing| *closing).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(2), closing_seen.wait_for(|closing| *closing))
+        .await
+        .expect("the returned shell is rolled back")
+        .unwrap();
     tokio::time::sleep(Duration::from_millis(20)).await;
     assert!(!cancelled.is_finished(), "the call settles only after the rollback");
     assert_eq!(session.sends(), 0);

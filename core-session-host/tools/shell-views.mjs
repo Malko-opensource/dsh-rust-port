@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/shell-views.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/shell-views.mjs

@@ -448,11 +448,16 @@ fn rejection_message(rejection: &Rejection) -> String {
     }
 }
 
-/// The thrown value as a tool failure, after `subprocessSpawnFailure` classification.
-fn launch_failure(rejection: &Rejection, program: &str) -> ToolError {
-    match rejection {
-        Rejection::Error(error) => tool_error(&spawn_failure(error, program)),
-        Rejection::Aborted(reason) => ToolError::plain(rejection_message(&Rejection::Aborted(reason.clone()))),
+/// `launchFailure(error, exec.signal)`: the caller's own abort reason passes
+/// through unclassified (the pipeline then stamps it `ABORTED`); anything
+/// else after `subprocessSpawnFailure` classification.
+fn launch_failure(rejection: &Rejection, signal: &AbortSignal, program: &str) -> ToolError {
+    match (rejection, signal.reason()) {
+        (Rejection::Aborted(reason), Some(current)) if *reason == current => {
+            ToolError::cancellation(rejection_message(rejection))
+        }
+        (Rejection::Error(error), _) => tool_error(&spawn_failure(error, program)),
+        (Rejection::Aborted(_), _) => ToolError::plain(rejection_message(rejection)),
     }
 }
 
@@ -464,6 +469,7 @@ pub fn tool_error(error: &ErrorValue) -> ToolError {
         (Some(code), name) if name != "Error" && name != "AbortError" => {
             ToolError::harness(name, code, error.message.clone())
         }
+        (_, "AbortError") => ToolError::cancellation(error.message.clone()),
         _ => ToolError::plain(error.message.clone()),
     }
 }
@@ -1033,6 +1039,7 @@ impl BashTool {
         jobs: &JobsService,
         attached: StartedJob,
         call: &ToolInvocation,
+        exec_signal: &AbortSignal,
         spec: &ShellExecSpec,
     ) -> Result<ToolOutcome, ToolError> {
         let owner = call.agent.id();
@@ -1109,13 +1116,13 @@ impl BashTool {
             let failure = attached.failure.lock().unwrap().clone();
             return Err(match failure {
                 None => ToolError::plain(view["detail"].as_str().unwrap_or("undefined")),
-                Some(failure) => launch_failure(&failure, self.shared.flavor.tool()),
+                Some(failure) => launch_failure(&failure, exec_signal, self.shared.flavor.tool()),
             });
         };
         let result = process
             .result()
             .await
-            .map_err(|error| launch_failure(&error, self.shared.flavor.tool()))?;
+            .map_err(|error| launch_failure(&error, exec_signal, self.shared.flavor.tool()))?;
         let stopped = attached.stopped.lock().unwrap().clone();
         Ok(self.foreground(Foreground::of(result, &spec.workdir, stopped)))
     }
@@ -1246,7 +1253,7 @@ impl BashTool {
                 ..request.clone()
             })?;
             match self.start_job(jobs, &args, &call, &spec) {
-                Ok(attached) => return self.wait_on_job(jobs, attached, &call, &spec).await,
+                Ok(attached) => return self.wait_on_job(jobs, attached, &call, &exec_signal, &spec).await,
                 Err(error) => shared.ctx.warn(format!(
                     "{}: job registration refused, running in the foreground with the timeout kill instead: Error: {}",
                     flavor.tool(),
@@ -1263,25 +1270,15 @@ impl BashTool {
             .0
             .execute(spec.clone())
             .await
-            .map_err(|error| foreground_failure(&error, &exec_signal, flavor.tool()))?;
+            .map_err(|error| launch_failure(&error, &exec_signal, flavor.tool()))?;
         let result = execution
             .result()
             .await
-            .map_err(|error| foreground_failure(&error, &exec_signal, flavor.tool()))?;
+            .map_err(|error| launch_failure(&error, &exec_signal, flavor.tool()))?;
         if result.aborted {
             return Err(ToolError::aborted());
         }
         Ok(self.foreground(Foreground::of(result, &spec.workdir, None)))
-    }
-}
-
-/// `launchFailure(error, exec.signal)`: the caller's own abort reason passes through unclassified.
-fn foreground_failure(rejection: &Rejection, signal: &AbortSignal, program: &str) -> ToolError {
-    match (rejection, signal.reason()) {
-        (Rejection::Aborted(reason), Some(current)) if *reason == current => {
-            ToolError::plain(rejection_message(rejection))
-        }
-        _ => launch_failure(rejection, program),
     }
 }
 
@@ -1291,7 +1288,12 @@ impl ToolHandler for BashTool {
             shared: self.shared.clone(),
             jobs: self.jobs.clone(),
         };
-        Box::pin(async move { tool.run(call).await.unwrap_or_else(|error| error.outcome()) })
+        let caller = call.signal.clone();
+        Box::pin(async move {
+            tool.run(call)
+                .await
+                .unwrap_or_else(|error| error.after_body(*caller.borrow()).outcome())
+        })
     }
 }
 
@@ -1656,6 +1658,7 @@ mod tests {
                 code: Some("EACCES".into()),
                 ..ErrorValue::default()
             }),
+            &AbortSignal::never(),
             Flavor::Pwsh.tool(),
         );
         assert_eq!(failure.outcome().content[0]["text"], "Error: cannot start \"pwsh\": spawn pwsh EACCES");

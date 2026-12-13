@@ -5,9 +5,8 @@
 //! The Creator runs through a [`Creator`] seam provided under
 //! [`CREATOR`]: at integration an adapter over
 //! `subagent::SubagentRuntime::start_activation` (provider `spawn`, preset
-//! `cordis`, delivery `caller`) provides it. Known difference: no
-//! `tools.guard` (the port's tool pipeline has no guards), so Creator
-//! profile mutations are not blocked.
+//! `cordis`, delivery `caller`) provides it. The Creator guard runs as the
+//! outermost `tools/pre-execute` listener (the port has no `tools.guard`).
 use super::generated_bundle::validate_generated_bundle;
 use crate::plugin_host::registries::agents::{AgentCreated, AgentDisposed};
 use crate::plugin_host::registries::{AgentRef, Signal};
@@ -140,8 +139,7 @@ fn refused(reason: &str) -> Value {
 
 struct Job {
     parent: AgentRef,
-    /// The Creator child (`underCreator` of the guard, which has no port).
-    #[allow(dead_code)]
+    /// The Creator child (`underCreator` of the guard).
     child_id: String,
     card: PageCard,
     abort: watch::Sender<Option<&'static str>>,
@@ -159,6 +157,8 @@ pub struct PersonalizedPages {
     profile_cwd: String,
     /// The live agent of a Session id (`ctx.agents.get`).
     live: Box<dyn Fn(&str) -> Option<AgentRef> + Send + Sync>,
+    /// Card reconciliations and actions in flight (`operations`).
+    operations: tokio::sync::RwLock<()>,
 }
 
 fn same(a: &AgentRef, b: &AgentRef) -> bool {
@@ -179,11 +179,10 @@ impl PersonalizedPages {
         *self.stopped.borrow() || self.ctx.fiber().state() != crate::plugin_host::FiberState::Active
     }
 
-    fn record(&self, agent: &AgentRef, card: &PageCard) {
+    /// `record(agent, card)`: a failed append fails the caller, as the original's throws.
+    fn record(&self, agent: &AgentRef, card: &PageCard) -> Result<(), String> {
         let decision = json!({"cardId": card.card_id, "action": ACTION, "phase": card.phase, "data": card.fields()});
-        if let Err(error) = self.cards.record(agent, decision) {
-            self.ctx.warn(error);
-        }
+        self.cards.record(agent, decision)
     }
 
     fn cards_of(&self, agent: &AgentRef) -> Vec<PageCard> {
@@ -227,16 +226,16 @@ impl PersonalizedPages {
                         bundle_name: installed["name"].as_str().map(str::to_owned),
                         application: (!ok).then(|| "failed".to_owned()),
                     },
-                );
+                )?;
             } else if matches!(card.phase.as_str(), "creating" | "installing" | "unconfirmed") {
-                self.record(agent, &card.with_phase("interrupted"));
+                self.record(agent, &card.with_phase("interrupted"))?;
             }
         }
         Ok(())
     }
 
     /// `recoverOnOpen(agent)`.
-    fn recover_on_open(&self, agent: &AgentRef) {
+    fn recover_on_open(&self, agent: &AgentRef) -> Result<(), String> {
         if let Err(error) = self.recover(agent) {
             self.ctx.warn(format!(
                 "Cannot confirm created plugins for session {}: {error}. Card retries recheck the profile before creating anything.",
@@ -246,28 +245,31 @@ impl PersonalizedPages {
                 if ["creating", "installing", "interrupted", "cancelled", "failed"].contains(&card.phase.as_str())
                     && !self.jobs.lock().unwrap().contains_key(&Self::key(agent, &card.card_id))
                 {
-                    self.record(agent, &card.with_phase("unconfirmed"));
+                    self.record(agent, &card.with_phase("unconfirmed"))?;
                 }
             }
         }
+        Ok(())
     }
 
     async fn until_stopped<T>(&self, change: impl std::future::Future<Output = T>) -> Option<T> {
         let mut stopped = self.stopped.subscribe();
+        // A settled change wins over a stop that is ready at the same time (`Promise.race`).
         tokio::select! {
+            biased;
             value = change => Some(value),
             _ = stopped.wait_for(|s| *s) => None,
         }
     }
 
     /// `decide(agent, proposal, verb, payload)`.
-    async fn decide(self: Arc<Self>, agent: AgentRef, proposal: Value, verb: String, payload: Option<Value>) -> Value {
+    async fn decide(self: Arc<Self>, agent: AgentRef, proposal: Value, verb: String, payload: Option<Value>) -> Result<Value, String> {
         let location = payload.as_ref().and_then(|p| Some((slot_ok(p.get("slot"))?, custom_location(p.get("customLocation"))?)));
         if verb == "create" && location.is_none() {
-            return refused("invalid-location");
+            return Ok(refused("invalid-location"));
         }
         if self.is_stopping() {
-            return refused("closing");
+            return Ok(refused("closing"));
         }
         let card_id = proposal["cardId"].as_str().unwrap_or_default().to_owned();
         let previous = self.card_of(&agent, &card_id);
@@ -278,29 +280,30 @@ impl PersonalizedPages {
                 let _ = abort.send(Some("cancelled"));
                 let _ = done.wait_for(|d| *d).await;
             }
-            return json!({"status": "accepted"});
+            return Ok(json!({"status": "accepted"}));
         }
         if let Some(previous) = previous.as_ref().filter(|p| p.phase == "installed" || p.phase == "kept") {
             if verb != "undo" {
-                return previous.settled();
+                return Ok(previous.settled());
             }
-            let Some(name) = previous.bundle_name.clone() else { return refused("unavailable") };
+            let Some(name) = previous.bundle_name.clone() else { return Ok(refused("unavailable")) };
             let bundle = match self.installed(&name) {
                 Ok(bundle) => bundle,
-                Err(error) => return json!({"status": "refused", "reason": error}),
+                // A listing failure rejects the action and leaves the decision as it was.
+                Err(error) => return Err(error),
             };
             if self.is_stopping() {
-                return refused("closing");
+                return Ok(refused("closing"));
             }
             let result = match bundle {
                 None => None,
                 Some(_) => match self.until_stopped(self.manager.remove_bundle(&name)).await {
-                    None => return json!({"status": "unconfirmed", "reason": "closing"}),
+                    None => return Ok(json!({"status": "unconfirmed", "reason": "closing"})),
                     Some(result) => Some(result),
                 },
             };
             if self.is_stopping() {
-                return json!({"status": "unconfirmed", "reason": "closing"});
+                return Ok(json!({"status": "unconfirmed", "reason": "closing"}));
             }
             let card = match result {
                 None => PageCard { phase: "removed".into(), application: Some("applied".into()), ..previous.clone() },
@@ -308,33 +311,31 @@ impl PersonalizedPages {
                     let application = result["application"].as_str().unwrap_or("failed").to_owned();
                     PageCard { phase: if application == "applied" { "removed".into() } else { previous.phase.clone() }, application: Some(application), ..previous.clone() }
                 }
-                Some(Err(error)) => {
-                    self.ctx.warn(format!("Removing {name} was rejected: {error}"));
-                    PageCard { application: Some("failed".into()), ..previous.clone() }
-                }
+                // A rejected removal rejects the action and leaves the decision as it was.
+                Some(Err(error)) => return Err(error.message()),
             };
-            self.record(&agent, &card);
-            return card.settled();
+            self.record(&agent, &card)?;
+            return Ok(card.settled());
         }
         if let Some(previous) = previous.as_ref().filter(|p| p.phase == "removed") {
             if verb == "restore" {
                 return self.restore(&agent, previous.clone()).await;
             }
-            return previous.settled();
+            return Ok(previous.settled());
         }
         if verb == "cancel" {
             if let Some(previous) = &previous {
-                return previous.settled();
+                return Ok(previous.settled());
             }
         }
-        let (Some((slot, custom)), "create") = (location, verb.as_str()) else { return refused("unavailable") };
+        let (Some((slot, custom)), "create") = (location, verb.as_str()) else { return Ok(refused("unavailable")) };
         let id = crate::plugins::new_id();
         let directory = self.profile_dir.join("created-plugins").join(&id);
         let cwd = agent.header()["cwd"].as_str().map(str::to_owned).unwrap_or_else(|| self.profile_cwd.clone());
         let source_directory = Path::new(&cwd).join(".dsh-created-plugins").join(&id);
         let bundle_name = format!("{RESERVED_PREFIX}{id}");
         let card = PageCard { card_id: card_id.clone(), phase: "creating".into(), slot, custom_location: custom, bundle_name: Some(bundle_name.clone()), application: None };
-        self.record(&agent, &card);
+        self.record(&agent, &card)?;
         let (abort, abort_rx) = watch::channel(None);
         let (done_tx, done_rx) = watch::channel(false);
         let child_id = crate::plugins::new_id();
@@ -345,7 +346,7 @@ impl PersonalizedPages {
             service.jobs.lock().unwrap().remove(&key);
             let _ = done_tx.send(true);
         });
-        json!({"status": "accepted"})
+        Ok(json!({"status": "accepted"}))
     }
 
     fn prompt(&self, proposal: &Value, card: &PageCard, source_directory: &Path, bundle_name: &str) -> Vec<Value> {
@@ -399,7 +400,7 @@ impl PersonalizedPages {
             if aborted(&abort) {
                 return Err("aborted".into());
             }
-            std::fs::create_dir_all(source_directory).map_err(|e| e.to_string())?;
+            crate::atomic_write::mkdir(source_directory, Some(0o700)).map_err(|e| e.to_string())?;
             let creator = self.ctx.get::<CreatorService>(CREATOR).ok_or("the Creator is unavailable")?;
             let (signal_tx, signal) = watch::channel(false);
             let mut watch_abort = abort.clone();
@@ -459,49 +460,51 @@ impl PersonalizedPages {
                 None => "failed",
             };
             if let Some(current) = self.current_root(&agent.id()) {
-                self.record(&current, &card.with_phase(phase));
+                if let Err(error) = self.record(&current, &card.with_phase(phase)) {
+                    self.ctx.warn(format!("Cannot record the creation outcome: {error}"));
+                }
             }
         }
     }
 
     /// `restore(agent, previous)`.
-    async fn restore(&self, agent: &AgentRef, previous: PageCard) -> Value {
-        let Some(name) = previous.bundle_name.clone() else { return refused("unavailable") };
+    async fn restore(&self, agent: &AgentRef, previous: PageCard) -> Result<Value, String> {
+        let Some(name) = previous.bundle_name.clone() else { return Ok(refused("unavailable")) };
         let directory = self.profile_dir.join("created-plugins").join(name.strip_prefix(RESERVED_PREFIX).unwrap_or(&name));
         if let Err(error) = validate_generated_bundle(&directory, &name) {
             self.ctx.warn(format!("Cannot restore {name} from its profile copy: {error}"));
-            return refused("source-missing");
+            return Ok(refused("source-missing"));
         }
         let installed = match self.installed(&name) {
             Ok(installed) => installed.is_some(),
-            Err(error) => return json!({"status": "refused", "reason": error}),
+            Err(error) => return Err(error),
         };
         if self.is_stopping() {
-            return refused("closing");
+            return Ok(refused("closing"));
         }
         let receipt = PageCard { application: None, ..previous };
         if installed {
             let card = receipt.with_phase("installed");
-            self.record(agent, &card);
-            return card.settled();
+            self.record(agent, &card)?;
+            return Ok(card.settled());
         }
         match self.install_profile_copy(agent, &receipt, &directory).await {
-            Ok(Some(outcome)) => outcome.settled(),
-            Ok(None) => json!({"status": "unconfirmed", "reason": "closing"}),
+            Ok(Some(outcome)) => Ok(outcome.settled()),
+            Ok(None) => Ok(json!({"status": "unconfirmed", "reason": "closing"})),
             Err(error) => {
                 self.ctx.warn(format!("Restoring {name} failed: {error}"));
                 let current = if self.is_stopping() { None } else { self.current_root(&agent.id()) };
-                let Some(current) = current else { return json!({"status": "unconfirmed", "reason": "closing"}) };
+                let Some(current) = current else { return Ok(json!({"status": "unconfirmed", "reason": "closing"})) };
                 let outcome = receipt.with_phase("failed");
-                self.record(&current, &outcome);
-                outcome.settled()
+                self.record(&current, &outcome)?;
+                Ok(outcome.settled())
             }
         }
     }
 
     /// `installProfileCopy(agent, card, directory)`.
     async fn install_profile_copy(&self, agent: &AgentRef, card: &PageCard, directory: &Path) -> Result<Option<PageCard>, String> {
-        self.record(agent, &card.with_phase("installing"));
+        self.record(agent, &card.with_phase("installing"))?;
         let spec = directory.to_string_lossy().into_owned();
         let Some(result) = self.until_stopped(self.manager.install_bundle(&spec, InstallOptions::default())).await else { return Ok(None) };
         let result = result.map_err(|e| e.message())?;
@@ -515,7 +518,7 @@ impl PersonalizedPages {
             application: result["application"].as_str().map(str::to_owned),
             ..card.clone()
         };
-        self.record(&current, &outcome);
+        self.record(&current, &outcome)?;
         Ok(Some(outcome))
     }
 }
@@ -589,13 +592,102 @@ impl ActionCardKind for Kind {
         }
         Some(Value::Object(out))
     }
+    // Reconciliations and actions are tracked: unloading waits for them.
     fn reconcile(&self, agent: AgentRef, _proposal: Value) -> Option<BoxFuture<'static, Result<(), String>>> {
         let service = self.0.clone();
-        Some(Box::pin(async move { service.recover(&agent) }))
+        Some(Box::pin(async move {
+            let _tracked = service.operations.read().await;
+            service.recover(&agent)
+        }))
     }
     fn act(&self, agent: AgentRef, proposal: Value, verb: String, payload: Option<Value>) -> BoxFuture<'static, Result<Value, String>> {
-        let decided = self.0.clone().decide(agent, proposal, verb, payload);
-        Box::pin(async move { Ok(decided.await) })
+        let service = self.0.clone();
+        Box::pin(async move {
+            let _tracked = service.operations.read().await;
+            service.clone().decide(agent, proposal, verb, payload).await
+        })
+    }
+}
+
+/// The Creator guard (`ctx.tools.guard`): while a job runs, an agent under
+/// that Creator may only list through `plugin_manager`. The port's tool
+/// pipeline has no guard hook, so the denial is applied after every other
+/// `tools/pre-execute` listener, where guards run in the original.
+fn install_guard(ctx: &Context, service: &Arc<PersonalizedPages>) -> Result<(), String> {
+    use crate::plugin_host::registries::tools::{PreToolDecision, ToolExecution, ToolsPreExecute};
+    let guarded = Arc::downgrade(service);
+    ctx.on_prepend::<ToolsPreExecute>(Arc::new(move |exec: Arc<ToolExecution>, next| {
+        let service = guarded.upgrade();
+        Box::pin(async move {
+            let decision = next().await?;
+            let (Some(service), PreToolDecision::Allow) = (service, &decision) else { return Ok(decision) };
+            Ok(match service.guard(&exec) {
+                Some(reason) => PreToolDecision::Deny { reason, info: None },
+                None => decision,
+            })
+        })
+    }))?;
+    Ok(())
+}
+
+impl PersonalizedPages {
+    /// The unload drain: stop, abort the jobs, wait for in-flight undo,
+    /// restore and recovery, then for the jobs.
+    pub async fn drain(&self) {
+        let _ = self.stopped.send(true);
+        let jobs: Vec<_> = self.jobs.lock().unwrap().values().map(|job| (job.abort.clone(), job.done.clone())).collect();
+        for (abort, _) in &jobs {
+            let _ = abort.send(Some("closing"));
+        }
+        let _ = self.operations.write().await;
+        for (_, mut done) in jobs {
+            let _ = done.wait_for(|d| *d).await;
+        }
+    }
+
+    /// The guard's denial for one execution, if any.
+    fn guard(&self, exec: &crate::plugin_host::registries::tools::ToolExecution) -> Option<String> {
+        let agent = exec.agent.as_ref()?;
+        if exec.name != "plugin_manager" || self.jobs.lock().unwrap().is_empty() {
+            return None;
+        }
+        let action = exec.arguments.get("action").and_then(Value::as_str);
+        // `z.object({ action: z.enum([...]) })` ignores other fields.
+        if matches!(action, Some("list_plugins" | "list_bundles" | "list_version_exemptions")) {
+            return None;
+        }
+        self.under_creator(agent).then(|| "Generate the new bundle files only. The caller installs them after validation.".to_owned())
+    }
+
+    /// `underCreator(agent)`: walks subagent parents while they are live.
+    fn under_creator(&self, agent: &AgentRef) -> bool {
+        if !(self.live)(&agent.id()).is_some_and(|live| same(&live, agent)) {
+            return false;
+        }
+        let creators: Vec<String> = self
+            .jobs
+            .lock()
+            .unwrap()
+            .values()
+            .filter(|job| (self.live)(&job.parent.id()).is_some_and(|live| same(&live, &job.parent)))
+            .map(|job| job.child_id.clone())
+            .collect();
+        let mut current = Some(agent.clone());
+        let mut seen: Vec<String> = Vec::new();
+        while let Some(agent) = current {
+            let header = agent.header();
+            let id = agent.id();
+            if header["origin"] != "subagent" || seen.contains(&id) {
+                break;
+            }
+            seen.push(id.clone());
+            let parent = header["parentSession"].as_str().map(str::to_owned);
+            if creators.contains(&id) || parent.as_ref().is_some_and(|p| creators.contains(p)) {
+                return true;
+            }
+            current = parent.and_then(|p| (self.live)(&p));
+        }
+        false
     }
 }
 
@@ -628,27 +720,19 @@ pub fn start_with(
         profile_dir,
         profile_cwd,
         live,
+        operations: tokio::sync::RwLock::new(()),
     });
     cards.register(ctx, Arc::new(Kind(service.clone())))?;
     let draining = service.clone();
     ctx.effect_async(move || {
-        Box::pin(async move {
-            let _ = draining.stopped.send(true);
-            let jobs: Vec<_> = draining.jobs.lock().unwrap().values().map(|job| (job.abort.clone(), job.done.clone())).collect();
-            for (abort, _) in &jobs {
-                let _ = abort.send(Some("closing"));
-            }
-            for (_, mut done) in jobs {
-                let _ = done.wait_for(|d| *d).await;
-            }
-        })
+        Box::pin(async move { draining.drain().await })
     })?;
     let opened = service.clone();
     ctx.on::<AgentCreated>(Arc::new(move |agent: AgentRef| {
         let service = opened.clone();
         Box::pin(async move {
-            service.recover_on_open(&agent);
-            Ok(())
+            let _tracked = service.operations.read().await;
+            service.recover_on_open(&agent)
         })
     }))?;
     let leaving = service.clone();
@@ -657,17 +741,20 @@ pub fn start_with(
         for job in jobs.values() {
             if same(&job.parent, agent) && leaving.card_of(agent, &job.card.card_id).map(|c| c.phase) != Some("installing".into()) {
                 let _ = job.abort.send(Some("closing"));
-                leaving.record(agent, &job.card.with_phase("interrupted"));
+                if let Err(error) = leaving.record(agent, &job.card.with_phase("interrupted")) {
+                    leaving.ctx.warn(format!("Cannot record the interrupted creation: {error}"));
+                }
             }
         }
     }))?;
     if let Some(agents) = service.agents() {
         for agent in agents.list() {
             if agent.header()["origin"] != "subagent" {
-                service.recover_on_open(&agent);
+                service.recover_on_open(&agent)?;
             }
         }
     }
+    install_guard(ctx, &service)?;
     Ok(service)
 }
 

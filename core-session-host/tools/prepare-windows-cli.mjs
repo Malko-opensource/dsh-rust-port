@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/prepare-windows-cli.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/prepare-windows-cli.mjs

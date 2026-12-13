@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/session-artifacts.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/session-artifacts.mjs

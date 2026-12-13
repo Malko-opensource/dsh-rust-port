@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/browser-style-owners.test.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/browser-style-owners.test.mjs

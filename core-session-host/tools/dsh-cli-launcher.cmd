@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/dsh-cli-launcher.cmd
+/Users/potato-m6/factory/dsh-rust-port/tools/dsh-cli-launcher.cmd

@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/tsx-external-store.fixture.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/tsx-external-store.fixture.mjs

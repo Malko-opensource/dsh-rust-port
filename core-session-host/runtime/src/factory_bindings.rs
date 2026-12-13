@@ -1,1 +1,1 @@
-../../../../dsh-rust-port/runtime/src/factory_bindings.rs
+/Users/potato-m6/factory/dsh-rust-port/runtime/src/factory_bindings.rs

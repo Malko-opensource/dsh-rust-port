@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/generate-v3-session-vocabulary.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/generate-v3-session-vocabulary.mjs

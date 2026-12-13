@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/guide-cards.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/guide-cards.mjs

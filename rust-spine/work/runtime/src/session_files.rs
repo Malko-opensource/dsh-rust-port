@@ -428,7 +428,14 @@ impl SessionStore {
     }
 
     fn artifacts(&self) -> Result<Vec<(Header, PathBuf)>, String> {
+        Ok(self.listing()?.0)
+    }
+
+    /// The readable listed Sessions, and the selected generation path of every
+    /// Session directory, readable or not (`listArtifacts`' `revisions`).
+    fn listing(&self) -> Result<(Vec<(Header, PathBuf)>, Vec<PathBuf>), String> {
         let mut result = Vec::new();
+        let mut generations = Vec::new();
         let mut ids = HashSet::new();
         for project in entries(&self.root, true)? {
             if !kind(&project)?.is_dir() {
@@ -453,6 +460,7 @@ impl SessionStore {
                 let Some((v, path)) = selected(&dir.path(), self.encoding)? else {
                     continue;
                 };
+                generations.push(path.clone());
                 if let Some(header) = read_header(&self.root, &path, v, self.encoding)? {
                     if !ids.insert(header.id.0.clone()) {
                         return Err(format!("duplicate JSONL session id in {}", path.display()));
@@ -461,7 +469,7 @@ impl SessionStore {
                 }
             }
         }
-        Ok(result)
+        Ok((result, generations))
     }
 }
 
@@ -469,6 +477,13 @@ pub trait SessionReader: Send + Sync {
     fn workspace_file_session(&self, id: &WireText, directory_projection: bool)
         -> Result<Option<(Header, Option<WireText>)>, String>;
     fn headers(&self) -> Result<Vec<Header>, String>;
+    /// `SessionPersistence.list()` with revisions: every stored Session,
+    /// including a create not materialized yet, with an opaque token that
+    /// changes whenever its durable log changes. `None` where the backend
+    /// keeps no revision (readers then compare content).
+    fn revisions(&self) -> Result<Vec<(Header, Option<String>)>, String> {
+        Ok(self.headers()?.into_iter().map(|header| (header, None)).collect())
+    }
     fn read_history(&self, header: &Header) -> Result<crate::session_history::Snapshot, String>;
     fn open_jsonl_session(
         &self,
@@ -527,7 +542,87 @@ pub trait SessionReader: Send + Sync {
     fn summarize(&self, headers: Vec<Header>) -> Vec<Summary>;
 }
 
+/// The original's stat-derived JSONL revision (`fileRevision`:
+/// `dev:ino:size:mtimeNs:ctimeNs`): file metadata, not a checksum, so a log
+/// replaced by a new file with the same bytes still moves it. `None` when
+/// the file is gone. Without stable inode numbers off Unix, the token is
+/// size, modification and creation time.
+fn file_revision(path: &Path) -> Result<Option<String>, String> {
+    let metadata = match fs::metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(format!("{}: {error}", path.display())),
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let ns = |seconds: i64, nanos: i64| i128::from(seconds) * 1_000_000_000 + i128::from(nanos);
+        Ok(Some(format!(
+            "{}:{}:{}:{}:{}",
+            metadata.dev(),
+            metadata.ino(),
+            metadata.size(),
+            ns(metadata.mtime(), metadata.mtime_nsec()),
+            ns(metadata.ctime(), metadata.ctime_nsec()),
+        )))
+    }
+    #[cfg(not(unix))]
+    {
+        let ns = |time: io::Result<std::time::SystemTime>| {
+            time.ok()
+                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |elapsed| elapsed.as_nanos())
+        };
+        Ok(Some(format!("{}:{}:{}", metadata.len(), ns(metadata.modified()), ns(metadata.created()))))
+    }
+}
+
 impl SessionReader for SessionStore {
+    /// `JsonlSessionPersistence.list` revisions: each listed log's file
+    /// revision; a log stored in an older format also carries the digest of
+    /// the whole listed corpus (`corpusDigest`), since its migration reads
+    /// beyond its own file.
+    fn revisions(&self) -> Result<Vec<(Header, Option<String>)>, String> {
+        use sha2::{Digest, Sha256};
+        let (artifacts, generations) = self.listing()?;
+        let mut listed = Vec::new();
+        for (header, path) in artifacts {
+            let revision = file_revision(&path)?;
+            listed.push((header, path, revision));
+        }
+        let corpus = match listed.iter().any(|(header, ..)| header.stored_version < CURRENT) {
+            // Every generation path counts, including one whose header is
+            // unreadable (not listed) and one that vanished (`missing`).
+            true => Some({
+                let mut entries = Vec::new();
+                for path in &generations {
+                    let revision = file_revision(path)?.unwrap_or_else(|| "missing".to_owned());
+                    entries.push((path.to_string_lossy().into_owned(), revision));
+                }
+                entries
+            }),
+            false => None,
+        };
+        let corpus = corpus.map(|mut entries| {
+            entries.sort();
+            let mut hash = Sha256::new();
+            for entry in &entries {
+                hash.update(serde_json::to_string(entry).unwrap_or_default().as_bytes());
+            }
+            hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect::<String>()
+        });
+        Ok(listed
+            .into_iter()
+            .map(|(header, _, revision)| {
+                let revision = match (&corpus, header.stored_version < CURRENT) {
+                    (Some(corpus), true) => revision.map(|revision| format!("{revision}:{corpus}")),
+                    _ => revision,
+                };
+                (header, revision)
+            })
+            .collect())
+    }
+
     fn workspace_file_session(
         &self,
         id: &WireText,

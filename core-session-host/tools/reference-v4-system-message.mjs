@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/reference-v4-system-message.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/reference-v4-system-message.mjs

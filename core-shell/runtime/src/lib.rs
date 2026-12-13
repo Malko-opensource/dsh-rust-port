@@ -113,6 +113,7 @@ pub mod session_files;
 
 pub mod home_paths;
 pub mod literal_sets;
+pub mod session_events;
 pub mod session_history;
 pub mod system_prompt;
 mod runtime_context;

@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/node-core-frozen-types.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/node-core-frozen-types.mjs

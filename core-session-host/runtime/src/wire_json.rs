@@ -1,1 +1,1 @@
-../../../../dsh-rust-port/runtime/src/wire_json.rs
+/Users/potato-m6/factory/dsh-rust-port/runtime/src/wire_json.rs

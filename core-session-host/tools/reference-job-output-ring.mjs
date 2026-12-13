@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/reference-job-output-ring.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/reference-job-output-ring.mjs

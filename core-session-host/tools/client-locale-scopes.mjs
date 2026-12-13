@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/client-locale-scopes.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/client-locale-scopes.mjs

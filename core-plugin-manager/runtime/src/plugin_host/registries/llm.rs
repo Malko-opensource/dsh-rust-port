@@ -45,6 +45,48 @@ pub struct ModelInfo {
 pub trait Adapter: Send + Sync {
     fn model_info(&self, provider: &str, model: &str) -> Result<ModelInfo, String>;
     fn stream(&self, options: GenerateOptions) -> BoxStream;
+    /// Route-owned request-image pricing (`imageRequestPricing`, ask 14);
+    /// synchronous and without I/O. The default declares none.
+    fn image_request_pricing(
+        &self,
+        _provider: &str,
+        _model: &str,
+    ) -> Option<Box<dyn ImageRequestPricing>> {
+        None
+    }
+}
+
+/// `LlmImageRequestPricing`.
+pub trait ImageRequestPricing {
+    /// One price (`LlmImageRequestPrice`) per image occurrence, aligned by
+    /// index with `images` (surface image blocks in request order).
+    fn price_images(&self, images: &[Value]) -> Vec<Value>;
+}
+
+/// Resolves a durable file reference to the read-only path the current
+/// execution environment can read (`fileReadPath`).
+pub type FileReadPath = Arc<dyn Fn(&Value) -> Option<String> + Send + Sync>;
+
+/// `fileHandleText(ref, readonlyPath)` (llm content.ts): the text one file
+/// occurrence contributes to a provider request.
+pub fn file_handle_text(file: &Value, readonly_path: Option<&str>) -> String {
+    let quoted = |text: &str| serde_json::to_string(text).unwrap_or_default();
+    let id = file["attachmentId"].as_str().unwrap_or_default();
+    let digest: String = id.chars().skip("sha256:".len()).take(8).collect();
+    let bytes = match &file["bytes"] {
+        Value::Number(number) => number
+            .as_f64()
+            .map_or_else(|| number.to_string(), crate::scalar_ops::number_text),
+        other => other.to_string(),
+    };
+    let identity = format!(
+        "File {} ({bytes} bytes, sha256:{digest})",
+        quoted(file["name"].as_str().unwrap_or_default())
+    );
+    match readonly_path {
+        None => format!("[{identity} was uploaded, but the current execution environment cannot access a readable path. Report that limitation if its contents are needed; do not claim to have read it.]"),
+        Some(path) => format!("[{identity}: verbatim read-only copy saved at {}. Read that path with your file tools when its contents are needed; copy it to a writable location before modifying it. When delegating file work, include this saved path in the delegation prompt; only subagents sharing this execution environment can read it.]", quoted(path)),
+    }
 }
 
 pub type StreamNext = Box<dyn FnOnce() -> BoxStream + Send>;
@@ -89,6 +131,7 @@ struct Registration {
 pub struct Llm {
     adapters: Mutex<Vec<Registration>>,
     next: Mutex<u64>,
+    file_read_path: Mutex<Option<FileReadPath>>,
 }
 
 impl Llm {
@@ -134,6 +177,44 @@ impl Llm {
             .ok_or_else(|| format!("no LLM adapter is registered for provider \"{provider}\""))
     }
 
+    /// `llm.imageRequestPricing(provider, model)` (ask 14): `None` when the
+    /// route is unregistered or declares none (callers price durable history
+    /// whose route may be gone).
+    pub fn image_request_pricing(
+        &self,
+        provider: &str,
+        model: &str,
+    ) -> Option<Box<dyn ImageRequestPricing>> {
+        self.adapter(provider)
+            .ok()?
+            .image_request_pricing(provider, model)
+    }
+
+    /// `llm.fileRequestText(ref)` (ask 14): the handle text one durable
+    /// file occurrence contributes to every request here.
+    pub fn file_request_text(&self, file: &Value) -> String {
+        let resolver = self.file_read_path.lock().unwrap().clone();
+        let path = resolver.and_then(|resolve| resolve(file));
+        file_handle_text(file, path.as_deref())
+    }
+
+    /// Install the attachments/fs path mapping that `fileRequestText`
+    /// consults (the original reads `attachments.fileHostPath` and
+    /// `fs.processPathFromHostPath`); withdrawn with `ctx`.
+    pub fn set_file_read_path(
+        self: &Arc<Self>,
+        ctx: &Context,
+        resolve: FileReadPath,
+    ) -> Result<Effect, String> {
+        *self.file_read_path.lock().unwrap() = Some(resolve);
+        let this = Arc::downgrade(self);
+        ctx.effect(move || {
+            if let Some(this) = this.upgrade() {
+                *this.file_read_path.lock().unwrap() = None;
+            }
+        })
+    }
+
     pub fn has_provider(&self, provider: &str) -> bool {
         self.adapter(provider).is_ok()
     }
@@ -162,5 +243,26 @@ impl Llm {
             next = Box::new(move || listener(options, rest));
         }
         next()
+    }
+}
+
+#[cfg(test)]
+mod request_text_tests {
+    use super::*;
+
+    /// Ask 14: the handle text matches fileHandleText in both forms.
+    #[test]
+    fn file_request_text_matches_the_handle_text() {
+        let llm = Llm::new();
+        let file =
+            json!({"name": "a \"b\".txt", "bytes": 12, "attachmentId": "sha256:0123456789abcdef"});
+        assert_eq!(
+            llm.file_request_text(&file),
+            "[File \"a \\\"b\\\".txt\" (12 bytes, sha256:01234567) was uploaded, but the current execution environment cannot access a readable path. Report that limitation if its contents are needed; do not claim to have read it.]"
+        );
+        assert!(file_handle_text(&file, Some("/r/a.txt")).starts_with(
+            "[File \"a \\\"b\\\".txt\" (12 bytes, sha256:01234567): verbatim read-only copy saved at \"/r/a.txt\". Read that path"
+        ));
+        assert!(llm.image_request_pricing("none", "m").is_none());
     }
 }

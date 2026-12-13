@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/electron-ipc-contracts.test.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/electron-ipc-contracts.test.mjs

@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/linked-array-consumers.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/linked-array-consumers.mjs

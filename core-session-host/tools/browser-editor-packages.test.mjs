@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/browser-editor-packages.test.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/browser-editor-packages.test.mjs

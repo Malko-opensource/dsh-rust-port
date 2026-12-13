@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/public-type-compositions.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/public-type-compositions.mjs

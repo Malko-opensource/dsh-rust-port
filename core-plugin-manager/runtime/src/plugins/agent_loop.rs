@@ -616,8 +616,12 @@ impl Agent {
         }
         self.set_status(AgentStatusKind::Running);
         let agent = self.me.upgrade().expect("live agent");
-        // The driver keeps the waker's invocation (`withInitiator`).
-        crate::plugin_host::Invocation::spawn(async move { agent.drive().await });
+        // The driver keeps the waker's invocation and runs as its own
+        // agent (`agents.withInitiator(this, kick)`, agent.ts:252).
+        crate::plugin_host::Invocation::spawn(async move {
+            let id = agent.id.clone();
+            crate::plugin_host::Initiator::with(&id, agent.drive()).await
+        });
     }
 
     /// A fresh cancel signal for the next run (call under the activity lock).
@@ -1927,6 +1931,27 @@ impl Agents {
             .cloned()
     }
 
+    /// `agents.turnBoundaryOf(session)` (ask 22) for the live agent `id`:
+    /// the turn and step positions of its committed events.
+    pub fn turn_boundary_of(
+        &self,
+        id: &str,
+    ) -> Option<crate::plugin_host::registries::agents::TurnBoundary> {
+        let agent = self.get(id)?;
+        let mut boundary = crate::plugin_host::registries::agents::TurnBoundary::default();
+        for event in AgentHandle::snapshot_events(&*agent, 0, None) {
+            boundary.apply(&event);
+        }
+        Some(boundary)
+    }
+
+    /// The agent-scoped context of the live agent `id` (ask 54): what its
+    /// own plugins register through, so a plugin can register agent-only
+    /// tools for agents it did not create.
+    pub fn context_of(&self, id: &str) -> Option<Context> {
+        self.get(id).map(|agent| agent.scope.clone())
+    }
+
     /// Any registered agent under `id`, listed or still being set up.
     fn claimed(&self, id: &str) -> bool {
         self.agents
@@ -3075,7 +3100,7 @@ mod tests {
                 Box::pin(async move {
                     crate::plugin_host::registries::tools::ToolOutcome::success(
                         vec![json!({"type": "text", "text": "raw"})],
-                        json!({"echo": call.arguments}),
+                        json!({"echo": call.arguments, "initiator": crate::plugin_host::Initiator::current()}),
                     )
                 })
             }
@@ -3225,7 +3250,11 @@ mod tests {
                     json!({"type": "text", "text": "final"})
                 ]
             );
-            assert_eq!(results[0].2, Some(json!({"echo": {"x": 1}})));
+            // Ask 13: the tool ran under the driver's initiator.
+            assert_eq!(
+                results[0].2,
+                Some(json!({"echo": {"x": 1}, "initiator": "p1"}))
+            );
             assert_eq!(
                 results[1].1[0],
                 json!({"type": "text", "text": "Error: not allowed"})
@@ -3476,7 +3505,31 @@ mod tests {
                 (json!("session/end-seed"), json!({"inherited": true}))
             );
             assert_eq!(AgentHandle::inherited_event_count(&*agent), 2);
+            assert_eq!(
+                host.agents().turn_boundary_of("k7"),
+                Some(Default::default())
+            );
+            assert!(host.agents().turn_boundary_of("absent").is_none());
             host.agents().dispose_agent(&agent).await.unwrap();
+            // Ask 8: the durable log answers stat and ranged reads.
+            let persistence = host
+                .ctx
+                .get::<SessionPersistence>("sessionPersistence")
+                .unwrap();
+            let stat = persistence.stat("k7").unwrap().expect("a stored session");
+            assert_eq!(stat["header"]["id"], "k7");
+            assert_eq!(stat["formatStatus"], "current");
+            assert_eq!(stat["location"]["kind"], "jsonl");
+            assert!(stat["revision"]
+                .as_str()
+                .is_some_and(|r| r.split(':').count() == 5));
+            assert!(persistence.stat("absent").unwrap().is_none());
+            let (header, events) = persistence.read_events("k7", 1, 2).unwrap();
+            assert_eq!(header["id"], "k7");
+            assert_eq!(events.len(), 2);
+            assert_eq!(events[0]["data"]["title"], "b");
+            assert_eq!(events[1]["type"], "session/end-seed");
+            assert!(persistence.read_events("absent", 0, 1).is_err());
         }
 
         /// Ask 34: a fiber's listeners stay registered until its newer
@@ -3543,7 +3596,14 @@ mod tests {
                 .register(&host.ctx, definition("global"), None)
                 .unwrap();
             tools
-                .register(&a.context(), definition("scoped"), None)
+                .register(
+                    &host
+                        .agents()
+                        .context_of("ta")
+                        .expect("context of a live agent"),
+                    definition("scoped"),
+                    None,
+                )
                 .unwrap();
             let seen = |id: &str| -> Vec<String> {
                 tools

@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/desktop-language-preference.test.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/desktop-language-preference.test.mjs

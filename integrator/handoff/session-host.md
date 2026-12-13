@@ -464,3 +464,40 @@ This is the Grok sesshost4 BLOCKER. The spine applies it; then run session-host'
 3. Re-run the tests, the desktop farm check (core-session-host/desktop, `--target-dir /Users/potatoclone/dsh-build/core-session-host-runtime`; app → shared app symlink), and the patch dry-runs.
 4. Report to the integrator with SendMessage (hand-backs were not reaching it); the copy-back of session_host waits for the integrator's go.
 5. Spine ask 25 landed as `ProjectionDefinition::try_apply`: consider replacing the state-carried failure workaround in projection_native.rs.
+
+## 2026-12-13 (new Mac) — farm relink, sesshost4 should-fixes 1-3, ask 25
+
+### Farm
+- `farm.sh` re-run against ~/factory/dsh-rust-port. Fixed a farm bug: a real directory under runtime/src (one holding overrides: experimental/, host_stream/, live_agents/, sqlite_sessions/) got a nested self-link (`experimental/experimental` etc.) and never picked up new shared entries (experimental/terminal_panel, tool_terminal were missing). farm.sh now fills missing shared entries into such directories instead. Every farm dir now lists exactly the shared entries (plugins/ plus session_host).
+- Links: runtime/target -> ~/dsh-build/core-session-host; desktop/target -> ~/dsh-build/core-session-host-runtime.
+- No mutant was applied (work/mutant.bak equalled control.rs). All bases/ equal shared (no drift, so no 3-way merge needed). New bases for session_events.rs and session_events_tests.rs (shared copies of today); buffer.rs and live.rs bases already equalled shared.
+- desktop/src/{backend,main,native_session}.rs equal shared + patch; overrides desktop_profile.rs equals shared + runtime_src_desktop_profile.rs.patch.
+
+### Should-fix 1 (closed-but-bound writer is the live log)
+- buffer.rs: `HANDLE_CLOSED` pub(super); `try_observe(read) -> Result<R, F>` (gives `read` back when closed); `take_live_log() -> Option<Snapshot>`.
+- live.rs: `closed_logs` holds `(Binding, Arc<Snapshot>)`. `close_writer` takes the live log under the state lock and records it (no append can slip between the last live read and the record), then `writer.close()`. New `pub fn observe_bound(&writer, read)`: live log while open, the final log while closed-but-bound, `Err` once released. `agent_session` uses it.
+- session_host: `observe_with` (served as Source::Live, so follow `activate` no longer promotes it), control.rs baseline and observeProjections fold, list.rs `summary_for`/`list`, projections.rs, session_query/mod.rs live observations all use `observe_bound`.
+- Test: live_tests `a_closed_but_bound_writer_is_served_as_the_live_log`.
+
+### Should-fix 2 (queued fold limit)
+- session_events.rs: `first_queued_seq` replaced by `queued_fold(id) -> QueuedFold { Whole, Before(seq), Skip }`. `Skip` when a `Created` for the id is queued anywhere (the bound writer was bound after subscribing; every Published before that Created belongs to the old generation; the Created seeds it). This is stricter than the plan's "stop at Disposed/Created before the first Published": that rule still folds the new log up to an old generation's seq when the old Published is queued ahead of Disposed+Created. A queued Disposed without a Created leaves the limit at the first Published (the closed-but-bound writer's last events still drive frames, then Disposed drops the cursor).
+- Tests: session_events_tests `queued_fold_stops_at_the_first_event_and_skips_a_rebound_id`; live_tests `observe_projections_skips_the_fold_of_a_session_rebound_after_subscribing`.
+
+### Should-fix 3 (framing error -> resync)
+- control.rs: `Control` keeps `live`. A framing error from `apply` no longer fails session/control or observeProjections: `resync` logs it, drops the cursor, reseeds from the bound writer (`observe_bound` + `cursor_snapshot`) and queues one `projection` frame at the baseline's asOfSeq carrying every value (sessionId only on control). With no bound writer, or if the log does not fold, the Session is no longer tracked (logged); its next Created attaches it. Unit fold failures are unchanged.
+- Test: `a_framing_error_fails_the_projection_stream` replaced by `a_framing_error_resyncs_the_projection_stream` (both streams).
+
+### Ask 25 (`ProjectionDefinition::try_apply`)
+- projection_native.rs: `NativeUnit.failure` removed; `NativeUnit::apply` calls `definition.try_apply(state, event)?`. `InboxState` is just `{inbox}`; `InboxDefinition::try_apply` folds a clone and commits on Ok (state unchanged on Err); `apply` = `try_apply` with the error ignored. The freeze after a failure stays the registry's job (projection_fold `frozen_from`). Test helpers in tests.rs/inbox_tests.rs dropped `failure:`; the inbox transitions test now asserts the state is kept on a rejected fold. No shared file uses `failure:` (shared session_host_binding.rs only calls `subagent_identity(definition, view)`, unchanged).
+
+### Checks
+- Tests: 84 passed, 0 failed, 26 ignored (`cd core-session-host/runtime && cargo-q.sh test --offline --lib -- session_events plugins::session_host sqlite_sessions projection_cache session_history`; was 81 before).
+- Mutants: work/mutants9.sh -> work/mutants9-result.txt, 12 mutants, all killed (one needed the wider filter `live_tests::observe_projections`). Restore checked with cmp against work/mutant.bak; no mutated text left.
+- Desktop farm: `cd core-session-host/desktop && cargo-q.sh check --offline --target-dir ~/dsh-build/core-session-host-runtime` exit 0.
+- Patch dry-runs against shared: all 7 clean.
+- mutate.sh now also accepts paths starting with `overrides/`.
+
+### Still held (copy-back waits for the integrator)
+- session_host_src/ -> runtime/src/plugins/session_host/ (`pub mod session_host;` in plugins/mod.rs).
+- Overrides differing from shared: session_events.rs, session_events_tests.rs, sqlite_sessions/buffer.rs, sqlite_sessions/live.rs (new today), plus session_history.rs, projection_native.rs (new file), projection_fold.rs, projection_cache.rs, session_inbox.rs, sqlite_sessions.rs, host_stream/mod.rs, desktop_profile.rs. Never copy host_stream/contract.rs or tool_results_contract.rs.
+- Spine BLOCKER (agent_loop.rs run_teardown) not touched here; after it lands, add the `api-session/added` before `api-session/removed` assertion to the spine end-to-end test.

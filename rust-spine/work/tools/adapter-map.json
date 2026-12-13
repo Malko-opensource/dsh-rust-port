@@ -603,7 +603,8 @@
     "path": "packages/client/ui-primitives/src/client/Button.tsx",
     "track": "ui",
     "targets": [
-      "app/src/primitives/Button.svelte"
+      "app/src/primitives/Button.svelte",
+      "app/src/primitives/control-dom.js"
     ],
     "scope": "Source-generated variants, sizes, children, icon, native ref and existing Svelte trigger bindings. Native events used by ported callers are supported. Broader React event and form action contracts remain open.",
     "rules": [
@@ -623,7 +624,8 @@
     "path": "packages/client/ui-primitives/src/client/useModalLayer.ts",
     "track": "ui",
     "targets": [
-      "app/src/primitives/modal-layer.ts"
+      "app/src/primitives/modal-layer.ts",
+      "app/src/primitives/hooks.svelte.js"
     ],
     "scope": "mounted modal stack, keyboard ownership, composition and focus restoration; retained-but-hidden dialog consumers pending"
   },
@@ -1349,7 +1351,8 @@
     "path": "packages/client/ui-primitives/src/client/UserMessageBubble.tsx",
     "track": "ui",
     "targets": [
-      "app/src/primitives/UserMessageBubble.svelte"
+      "app/src/primitives/UserMessageBubble.svelte",
+      "app/src/primitives/UserMessageBubble.svelte.d.ts"
     ],
     "scope": "Generated native div wrapper with original CSS, caller content and forwarded attributes. The open React DOM attribute and event surface is only partly covered.",
     "rules": [
@@ -2073,7 +2076,8 @@
     "track": "ui",
     "targets": [
       "app/src/ported/packages/client/ui-primitives/src/client/row-drag-preview.js",
-      "app/src/WorkspaceSessions.svelte"
+      "app/src/WorkspaceSessions.svelte",
+      "app/src/primitives/hooks.svelte.js"
     ],
     "scope": "ref cells and memoized DOM preview owned per mounted row, inert clone and native fallback until end, replacement or disposal, including forwarded source row",
     "rules": [
@@ -4738,26 +4742,52 @@
     "path": "packages/util/time/src/rrule.ts",
     "track": "runtime",
     "coverage": "partial",
-    "targets": ["runtime/src/schedule_rrule.rs", "runtime/src/schedule_rrule/occurrence.rs", "runtime/src/schedule_activity.rs"],
+    "targets": [
+      "runtime/src/schedule_rrule.rs",
+      "runtime/src/schedule_rrule/occurrence.rs",
+      "runtime/src/schedule_activity.rs",
+      "app/src/experimental/shared/util-time/rrule.js"
+    ],
     "scope": "Validate and normalize DTSTART and RRULE, expand aligned local-clock periods with calendar and positional selectors, and compute latest due and next future instants with distinct COUNT, inclusive UTC UNTIL and DST handling. Windows parity remains pending.",
-    "rules": ["wire-record", "numbers-and-missing-values"]
+    "rules": [
+      "wire-record",
+      "numbers-and-missing-values"
+    ]
   },
   {
     "path": "packages/util/time/src/cron.ts",
     "track": "runtime",
     "coverage": "partial",
-    "retainScalarDeclarations": ["CRON_SEARCH_HORIZON_YEARS"],
-    "targets": ["runtime/src/schedule_cron.rs", "runtime/src/schedule_calendar.rs", "runtime/src/schedule_activity.rs"],
+    "retainScalarDeclarations": [
+      "CRON_SEARCH_HORIZON_YEARS"
+    ],
+    "targets": [
+      "runtime/src/schedule_cron.rs",
+      "runtime/src/schedule_calendar.rs",
+      "runtime/src/schedule_activity.rs",
+      "app/src/experimental/shared/util-time/cron.js"
+    ],
     "scope": "Parse and canonicalize the strict five-field numeric grammar, preserve Vixie star flags and Sunday folding, skip nonexistent wall-clock minutes, and search for the latest due and next future occurrence within a Gregorian cycle. Native storage reads validate the canonical expression. Windows parity remains pending.",
-    "rules": ["wire-record", "numbers-and-missing-values"]
+    "rules": [
+      "wire-record",
+      "numbers-and-missing-values"
+    ]
   },
   {
     "path": "packages/util/time/src/instant.ts",
     "track": "runtime",
     "coverage": "partial",
-    "targets": ["runtime/src/schedule_calendar.rs", "runtime/src/schedule_zone_names.tsv", "tools/generate-schedule-zone-names.mjs"],
+    "targets": [
+      "runtime/src/schedule_calendar.rs",
+      "runtime/src/schedule_zone_names.tsv",
+      "tools/generate-schedule-zone-names.mjs",
+      "app/src/experimental/shared/util-time/instant.js"
+    ],
     "scope": "Parse strict local calendar values and RFC 3339 offsets, canonicalize IANA names with the reference Intl mapping, reject wall-clock gaps, and pick the earlier instant in overlaps.",
-    "rules": ["numbers-and-missing-values", "wire-record"]
+    "rules": [
+      "numbers-and-missing-values",
+      "wire-record"
+    ]
   },
   {
     "path": "packages/schedule/schedule/src/delivery-history.ts",
@@ -6117,7 +6147,8 @@
     "path": "packages/client/ui-primitives/src/client/InspectButton.tsx",
     "track": "ui",
     "targets": [
-      "app/src/primitives/InspectButton.svelte"
+      "app/src/primitives/InspectButton.svelte",
+      "app/src/primitives/InspectButton.svelte.d.ts"
     ],
     "scope": "Localized inspector action, callback, placement and original inspection glyph.",
     "rules": [
@@ -6176,7 +6207,8 @@
     "path": "packages/client/ui-primitives/src/client/RiskConfirmation.tsx",
     "track": "ui",
     "targets": [
-      "app/src/primitives/RiskConfirmation.svelte"
+      "app/src/primitives/RiskConfirmation.svelte",
+      "app/src/primitives/RiskConfirmation.svelte.d.ts"
     ],
     "scope": "Original warning modal, acknowledgement checkbox, cancel, confirm, disabled state and footer.",
     "rules": [
@@ -7194,7 +7226,7 @@
     "targets": [
       "app/src/primitives/Input.svelte"
     ],
-    "scope": "Public text input, wrapper, optional icon, forwarded element and original attribute order. The theme supplies native keyboard and blur callbacks. Generalized React form-event compatibility is partial.",
+    "scope": "Public input, wrapper, optional icon, forwarded element and original attribute order, with React onChange semantics: text edits and unseen change-event values (value tracker), checkbox/radio reports on click with controlled restore (also after a throwing handler), radio-group restore, controlled value write-back. Known difference: an input event with an already-seen value still reports.",
     "rules": [
       "theme-client",
       "control-component"
@@ -8090,7 +8122,8 @@
       "app/src/markdown/Markdown.svelte",
       "app/src/markdown/Mounted.svelte",
       "app/src/markdown/Nodes.svelte",
-      "app/src/SessionTranscript.svelte"
+      "app/src/SessionTranscript.svelte",
+      "app/src/primitives/MarkdownText.svelte"
     ],
     "rules": [
       "markdown-view"
@@ -8154,7 +8187,8 @@
     "track": "ui",
     "coverage": "full",
     "targets": [
-      "app/src/markdown/generated/CodeBlock.js"
+      "app/src/markdown/generated/CodeBlock.js",
+      "app/src/primitives/CodeBlock.svelte"
     ],
     "rules": [
       "markdown-view"
@@ -8166,7 +8200,9 @@
     "track": "ui",
     "coverage": "full",
     "targets": [
-      "app/src/markdown/generated/FenceBlocks.js"
+      "app/src/markdown/generated/FenceBlocks.js",
+      "app/src/primitives/FenceCodeBlock.svelte",
+      "app/src/primitives/FenceMathBlock.svelte"
     ],
     "rules": [
       "markdown-view"
@@ -8211,7 +8247,9 @@
     "track": "ui",
     "coverage": "full",
     "targets": [
-      "app/src/markdown/generated/LinkIcon.js"
+      "app/src/markdown/generated/LinkIcon.js",
+      "app/src/primitives/LinkIconMedium.svelte",
+      "app/src/primitives/LinkIconRegular.svelte"
     ],
     "rules": [
       "markdown-view"
@@ -9274,7 +9312,8 @@
     "path": "packages/client/ui-primitives/src/client/ZoomControls.tsx",
     "track": "ui",
     "targets": [
-      "app/src/documents/ZoomControls.svelte"
+      "app/src/documents/ZoomControls.svelte",
+      "app/src/primitives/ZoomControls.svelte"
     ],
     "rules": [
       "svelte-markup",
@@ -9676,7 +9715,8 @@
     "track": "ui",
     "coverage": "full",
     "targets": [
-      "app/src/documents/outside-pointer.js"
+      "app/src/documents/outside-pointer.js",
+      "app/src/primitives/hooks.svelte.js"
     ],
     "rules": [
       "document-preview"
@@ -12344,7 +12384,10 @@
       "app/src/markdown/FileLinkPreview.svelte",
       "app/src/SessionTranscript.svelte",
       "app/src/markdown/SessionImagePreview.svelte",
-      "app/src/markdown/session-image-hover.js"
+      "app/src/markdown/session-image-hover.js",
+      "app/src/primitives/MarkdownDelegateProvider.svelte",
+      "app/src/primitives/markdown-delegate.js",
+      "app/src/primitives/FenceSnippet.svelte"
     ],
     "scope": "Existing file-link preview handling and lease-scoped native image reads from the transcript. Broader delegate coverage remains."
   },
@@ -12354,7 +12397,8 @@
     "coverage": "partial",
     "targets": [
       "app/src/markdown/FileLinkPreview.svelte",
-      "app/src/markdown/Nodes.svelte"
+      "app/src/markdown/Nodes.svelte",
+      "app/src/primitives/HoverCard.svelte"
     ],
     "scope": "Focus, configurable pointer delay, keyboard dismissal and disposal for inline file and Statistics previews. Other shared hover-card consumers remain."
   },
@@ -12583,5 +12627,643 @@
       "app/src/desktop-update-channel.js"
     ],
     "scope": "The stable/nightly channel type: renderer choices are accepted only through Channel::parse (\"desktop update: unsupported channel\")."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/DisclosureRow.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/DisclosureRow.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/AnimatedRows.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/AnimatedRows.svelte",
+      "app/src/primitives/Content.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/TextShimmer.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/TextShimmer.svelte",
+      "app/src/primitives/ShimmerScope.svelte",
+      "app/src/primitives/ShimmerText.svelte",
+      "app/src/primitives/text-shimmer-context.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/document-zoom.ts",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/document-zoom.ts"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/InlineEditor.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/InlineEditor.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/useAnchoredMaxHeight.ts",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/hooks.svelte.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/HoverCardGroup.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/HoverCardGroup.svelte",
+      "app/src/primitives/hover-card-group.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/user-text.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/ReferenceChip.svelte",
+      "app/src/primitives/UserTextRun.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/settings-form/SettingsForm.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/SettingsForm.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/settings-form/fields.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/SettingsSecretField.svelte",
+      "app/src/primitives/SettingsValueField.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/code-highlighting.ts",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/code-highlighting.svelte.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/TerminalBlock.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/TerminalBlock.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/CommandText.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/CommandText.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/DiffBlock.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/DiffBlock.svelte",
+      "app/src/primitives/line-patch.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/SearchBlock.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/SearchBlock.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/WebBlock.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/WebBlock.svelte",
+      "app/src/primitives/svg-markup.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/DetailDocument.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/DetailDocument.svelte",
+      "app/src/primitives/detail-document-labels.svelte.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/QuotePreview.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/QuotePreview.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/ConfigField.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/ConfigField.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/FoldToggle.tsx",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/ported/packages/client/ui-primitives/src/client/FoldToggle.svelte"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-primitives/src/client/ansi.ts",
+    "track": "ui",
+    "coverage": "full",
+    "targets": [
+      "app/src/primitives/ansi.js",
+      "app/src/primitives/anser-json.js"
+    ],
+    "scope": "Hand-ported Svelte primitive; props, behaviour and parity cases in tools/ui-primitive-adapters.json (parityCases) and tools/ui-test/primitives-*parity*.test.js."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/register.js"
+    ],
+    "scope": "Plugin entry: catalogs, task tab, Tasks page, turn card, header catalog, session row mark/hover, delete toast."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/DeleteToast.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleDeleteToast.svelte",
+      "app/src/experimental/ui-schedule/delete-toast.js"
+    ],
+    "scope": "Deletion toast and its source."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/SessionScheduleMark.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/SessionScheduleMark.svelte"
+    ],
+    "scope": "Session row reminder mark."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/SessionScheduleHover.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/SessionScheduleHover.svelte"
+    ],
+    "scope": "Session row hover reminder list."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/CatalogFeedback.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/CatalogFeedback.svelte"
+    ],
+    "scope": "Catalog loading/failure feedback."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/NewSessionLimit.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/NewSessionLimit.svelte"
+    ],
+    "scope": "Effective new-session delivery interval (deliveryLimits)."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/PickerPopover.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/PickerPopover.svelte"
+    ],
+    "scope": "Anchored picker popover."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ClockPicker.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ClockPicker.svelte"
+    ],
+    "scope": "Clock picker."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/DatePicker.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/DatePicker.svelte"
+    ],
+    "scope": "Date picker."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ScheduleCreateCard.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleCreateCard.svelte",
+      "app/src/experimental/ui-schedule/CurrentScheduleCards.svelte"
+    ],
+    "scope": "schedule_create tool card."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ScheduleTurnCard.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleTurnCard.svelte"
+    ],
+    "scope": "Created-task card under a Turn."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ScheduleCatalogAction.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleCatalogAction.svelte",
+      "app/src/experimental/ui-schedule/SessionScheduleCatalog.svelte"
+    ],
+    "scope": "Session header reminder catalog."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/TaskMenu.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/TaskMenu.svelte"
+    ],
+    "scope": "Task actions menu."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/RuleSelectRow.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/RuleSelectRow.svelte",
+      "app/src/experimental/ui-schedule/RuleZoneRow.svelte",
+      "app/src/experimental/ui-schedule/system-zone.svelte.js"
+    ],
+    "scope": "Rule select rows and the searchable zone menu; system zone resampled on clock refresh."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/TaskRuleControls.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/RuleWeekdayRow.svelte",
+      "app/src/experimental/ui-schedule/RuleStepper.svelte",
+      "app/src/experimental/ui-schedule/controlled.js"
+    ],
+    "scope": "Weekday row and whole-number stepper (controlled native fields)."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/TaskEditorFields.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/TaskEditorFields.svelte",
+      "app/src/experimental/ui-schedule/task-editor-draft.js"
+    ],
+    "scope": "Task editor fields and draft helpers."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/TaskDetail.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/TaskDetail.svelte",
+      "app/src/experimental/ui-schedule/TaskDetailView.svelte",
+      "app/src/experimental/ui-schedule/SavedPrompt.svelte",
+      "app/src/experimental/ui-schedule/task-detail.svelte.js"
+    ],
+    "scope": "Task detail, selection state keyed by task id."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/DeliveryHistory.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/DeliveryHistory.svelte"
+    ],
+    "scope": "Delivery history records."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/TaskManagerPage.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/TaskManagerPage.svelte"
+    ],
+    "scope": "Tasks page."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ScheduleTaskTab.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleTaskTab.svelte"
+    ],
+    "scope": "Right-sidebar task tab body."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/task-tab-target.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/task-tab-target.svelte.js"
+    ],
+    "scope": "Task tab target resolution."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ScheduleTaskTabTitle.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleTaskTabTitle.svelte"
+    ],
+    "scope": "Task tab title."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/ScheduleRecommendations.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/ScheduleRecommendations.svelte"
+    ],
+    "scope": "Recommended tasks."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/relative-clock.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/relative-clock.svelte.js"
+    ],
+    "scope": "Relative-time clock (also resamples the system zone)."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/editor-timing.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/editor-timing.js"
+    ],
+    "scope": "Editor timing logic."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/schedule-create-card.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/schedule-create-card.js"
+    ],
+    "scope": "Create-card logic."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/schedule-format.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/schedule-format.js"
+    ],
+    "scope": "Formatting."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/schedule-turn.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/schedule-turn.js"
+    ],
+    "scope": "Turn-card definition."
+  },
+  {
+    "path": "packages/client/ui-schedule/src/client/task-cron.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-schedule/task-cron.js"
+    ],
+    "scope": "Cron helpers."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/register.js"
+    ],
+    "scope": "Plugin entry."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/OpenTargetButton.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/OpenTargetButton.svelte",
+      "app/src/experimental/ui-open-in-app/ApplicationIcon.svelte",
+      "app/src/experimental/ui-open-in-app/open-target-gesture.js"
+    ],
+    "scope": "Open target split button."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/FileRouteAction.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/FileRouteAction.svelte",
+      "app/src/experimental/ui-open-in-app/file-route.js"
+    ],
+    "scope": "File route action."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/OpenInAppAction.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/OpenInAppAction.svelte"
+    ],
+    "scope": "Open workspace in app."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/OpenPathAction.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/OpenPathAction.svelte",
+      "app/src/experimental/ui-open-in-app/FileOpenTarget.svelte"
+    ],
+    "scope": "Open path action."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/OpenPathEmptyAction.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/OpenPathEmptyAction.svelte"
+    ],
+    "scope": "Unpreviewable document action."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/context-menus.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/context-menus.js",
+      "app/src/experimental/ui-open-in-app/ContextMenuApplicationIcon.svelte"
+    ],
+    "scope": "Path and URL menu contributions."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/file-applications.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/file-applications.js",
+      "app/src/experimental/ui-open-in-app/file-applications.svelte.js"
+    ],
+    "scope": "File application associations."
+  },
+  {
+    "path": "packages/client/ui-open-in-app/src/client/open-toast.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-open-in-app/open-toast.js",
+      "app/src/experimental/ui-open-in-app/OpenInAppToast.svelte"
+    ],
+    "scope": "Open outcome toast."
+  },
+  {
+    "path": "packages/client/ui-shortcuts/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-shortcuts/register.js"
+    ],
+    "scope": "Plugin entry."
+  },
+  {
+    "path": "packages/client/ui-shortcuts/src/client/Reference.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-shortcuts/ShortcutReference.svelte",
+      "app/src/experimental/ui-shortcuts/ShortcutsRow.svelte"
+    ],
+    "scope": "Shortcut reference and settings row."
+  },
+  {
+    "path": "packages/client/ui-shortcuts/src/client/Editor.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-shortcuts/ShortcutEditor.svelte"
+    ],
+    "scope": "Shortcut editor."
+  },
+  {
+    "path": "packages/client/ui-shortcuts/src/client/Icons.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-shortcuts/ShortcutIcon.svelte"
+    ],
+    "scope": "Shortcut icons."
+  },
+  {
+    "path": "packages/client/ui-settings-session-log/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-settings-session-log/register.js"
+    ],
+    "scope": "General settings companion of the Session-log upload configuration."
+  },
+  {
+    "path": "packages/client/ui-settings-session-log/src/client/UploadRow.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-settings-session-log/UploadRow.svelte",
+      "app/src/experimental/ui-settings-session-log/UploadToast.svelte"
+    ],
+    "scope": "Upload row and save notice."
+  },
+  {
+    "path": "packages/client/ui-file-actions/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-file-actions/register.js"
+    ],
+    "scope": "fileActions service, menu icons."
+  },
+  {
+    "path": "packages/client/ui-file-actions/src/client/context-menus.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-file-actions/context-menus.js"
+    ],
+    "scope": "File and image menu contributions."
+  },
+  {
+    "path": "packages/client/ui-brand-official/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-brand-official/register.js"
+    ],
+    "scope": "Profile-gated sidebar brand slots and home whale frame."
+  },
+  {
+    "path": "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/ui-brand-official/PixelWhale.svelte",
+      "app/src/experimental/ui-brand-official/assets/breach-atlas.webp"
+    ],
+    "scope": "Home whale frame layer (the atlas is a byte copy of src/client/assets/breach-atlas.webp)."
+  },
+  {
+    "path": "packages/client/remote-connection/src/client/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/remote-connection/register.js"
+    ],
+    "scope": "Desktop profile only: mounts the Remote; browser-profile settings, toasts, pairing and QR deferred.",
+    "coverage": "partial"
+  },
+  {
+    "path": "packages/util/time/src/duration.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/shared/util-time/duration.js"
+    ],
+    "scope": "util-time JS port for the client UI (ui-schedule)."
+  },
+  {
+    "path": "packages/util/time/src/index.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/shared/util-time/index.js"
+    ],
+    "scope": "util-time JS port for the client UI (ui-schedule)."
+  },
+  {
+    "path": "packages/util/time/src/recurrence.ts",
+    "track": "ui",
+    "targets": [
+      "app/src/experimental/shared/util-time/recurrence.js"
+    ],
+    "scope": "util-time JS port for the client UI (ui-schedule)."
   }
 ]

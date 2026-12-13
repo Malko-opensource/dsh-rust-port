@@ -8,7 +8,7 @@
   | 'hovercard-mouse-owner' | 'file-link-preview-mouse-owner' | 'hovercard-nested-capture' | 'hovercard-nested-crossing'
   | 'modal-mouse-owner' | 'animated-rows-portal-arm' | 'modal-secondary-click-capture' | 'animated-rows-portal-key'
   | 'animated-rows-modal-stop' | 'hovercard-inline-nested-blur' | 'modal-secondary-click-translated'
-  | 'plain-svelte-root' | 'hovercard-inline-nested-blur-stopped'
+  | 'plain-svelte-root' | 'hovercard-inline-nested-blur-stopped' | 'input-checkbox-throws' | 'input-text-throws'
 -->
 <script>
 import Menu from '../../app/src/primitives/Menu.svelte';
@@ -59,6 +59,10 @@ const declineB = event => { log(event.type + ':' + event.target.value + ':' + ev
 <Input aria-label="count" type="number" value={1} onChange={event => { log(event.type + ':' + event.target.value); }} />
 {:else if scenario === 'input-checkbox'}
 <Input aria-label="flag" type="checkbox" checked={checked} onChange={event => { log(event.type + ':' + event.target.checked); }} />
+{:else if scenario === 'input-checkbox-throws'}
+<Input aria-label="flag" type="checkbox" checked={false} onChange={event => { log(event.type + ':' + event.target.checked); throw new Error('change failed'); }} />
+{:else if scenario === 'input-text-throws'}
+<Input aria-label="name" value="a" onChange={event => { log(event.type + ':' + event.target.value); throw new Error('change failed'); }} />
 {:else if scenario === 'input-checkbox-reset'}
 <form><Input aria-label="flag" type="checkbox" checked={true} onChange={change} /></form>
 {:else if scenario === 'input-checkbox-prevented'}

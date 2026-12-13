@@ -456,6 +456,8 @@ struct ReplayRoute {
     ctx: Context,
     replay: Replay,
     models: HashMap<(String, String), Value>,
+    /// The configured provider rows, in order (`listModels`).
+    providers: Vec<Value>,
     /// `providerRetryPolicy`: each provider's resolved `retryPolicy`, when
     /// configured.
     retry_policies: HashMap<String, Value>,
@@ -542,7 +544,41 @@ impl Adapter for ReplayRoute {
             system_updates_in_history: configured.get("systemPromptUpdate").is_some(),
             defaults: Value::Object(defaults),
             retry_policy: self.retry_policies.get(provider).cloned(),
+            input_modalities: strings(configured.get("inputModalities")),
+            default_max_tokens: configured.get("defaultMaxTokens").and_then(Value::as_u64),
+            reasoning: strings(configured.get("reasoningEfforts")).map(|efforts| {
+                crate::plugin_host::registries::llm::ReasoningInfo {
+                    efforts,
+                    default_effort: configured
+                        .get("defaultReasoningEffort")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                }
+            }),
         })
+    }
+    /// llm-replay `listModels` (index.ts:879): the configured models of
+    /// the route, `name` defaulting to the id.
+    fn list_models(&self, provider: &str) -> BoxFuture<'static, Result<Vec<Value>, String>> {
+        let models = self
+            .providers
+            .iter()
+            .filter(|row| row["id"].as_str() == Some(provider))
+            .flat_map(|row| row["models"].as_array().cloned().unwrap_or_default())
+            .map(|model| {
+                let mut info = serde_json::Map::new();
+                info.insert("provider".into(), provider.into());
+                info.insert("id".into(), model["id"].clone());
+                info.insert("name".into(), model.get("name").unwrap_or(&model["id"]).clone());
+                for key in ["description", "inputModalities", "badge"] {
+                    if let Some(value) = model.get(key) {
+                        info.insert(key.into(), value.clone());
+                    }
+                }
+                Value::Object(info)
+            })
+            .collect();
+        Box::pin(async move { Ok(models) })
     }
     fn stream(&self, options: GenerateOptions) -> BoxStream {
         ReplayRoute::stream(self, options)
@@ -578,6 +614,7 @@ fn apply(ctx: &Context, config: Value) -> Result<(), String> {
         ctx: ctx.clone(),
         replay,
         models,
+        providers: providers.clone(),
         retry_policies,
     });
     if providers.is_empty() {
@@ -605,4 +642,8 @@ pub(super) fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
             apply,
         }) as Arc<dyn Plugin>
     })
+}
+
+fn strings(value: Option<&Value>) -> Option<Vec<String>> {
+    value?.as_array().map(|items| items.iter().filter_map(Value::as_str).map(str::to_owned).collect())
 }

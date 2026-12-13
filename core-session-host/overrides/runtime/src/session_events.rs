@@ -104,6 +104,17 @@ impl SessionSignal {
     }
 }
 
+/// See [`Subscription::queued_fold`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QueuedFold {
+    /// Nothing is queued for the id: fold the whole log.
+    Whole,
+    /// Fold the events before this seq; the queued ones drive the rest.
+    Before(usize),
+    /// Fold nothing: a queued `session/created` seeds the bound writer.
+    Skip,
+}
+
 /// One consumer's ordered, unbounded queue.
 pub struct Subscription {
     inner: Mutex<Queue>,
@@ -142,14 +153,30 @@ impl Subscription {
         self.notify.notify_one();
     }
 
-    /// The first seq of the earliest `session/event` already queued for `id`.
-    /// A reader that folds a live log after subscribing stops its fold there,
-    /// so the queued events still drive changes instead of vanishing into it.
-    pub fn first_queued_seq(&self, id: &WireText) -> Option<usize> {
-        self.queue().signals.iter().find_map(|signal| match signal {
-            SessionSignal::Published { id: queued, count, events, .. } if queued == id => Some(count - events.len()),
-            _ => None,
-        })
+    /// How far a reader that folds `id`'s bound log after subscribing may
+    /// fold: up to the earliest `session/event` already queued for `id`, so
+    /// the queued events still drive changes instead of vanishing into it.
+    ///
+    /// A `session/created` queued for `id` means the bound writer was bound
+    /// after the subscription (a dispose and rebind in between): every
+    /// `session/event` queued before it belongs to the previous generation,
+    /// and the queued creation seeds the bound one, so the reader folds
+    /// nothing ([`QueuedFold::Skip`]).
+    pub fn queued_fold(&self, id: &WireText) -> QueuedFold {
+        let queue = self.queue();
+        let mut fold = QueuedFold::Whole;
+        for signal in &queue.signals {
+            match signal {
+                SessionSignal::Created { id: queued, .. } if queued == id => return QueuedFold::Skip,
+                SessionSignal::Published { id: queued, count, events, .. }
+                    if queued == id && fold == QueuedFold::Whole =>
+                {
+                    fold = QueuedFold::Before(count - events.len());
+                }
+                _ => {}
+            }
+        }
+        fold
     }
 
     /// Pop the next queued signal without waiting.

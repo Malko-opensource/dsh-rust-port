@@ -161,8 +161,10 @@ impl SessionHost {
         let mut closed: Option<Arc<crate::sqlite_sessions::BufferedSessionEvents>> = None;
         loop {
             let header = self.header(id).map_err(ObserveFailure::Header)?.ok_or(ObserveFailure::NotFound)?;
-            if let Some(writer) = self.live.as_ref().and_then(|live| live.bound(id)) {
-                let observed = writer.observe(|snapshot| {
+            if let Some((live, writer)) = self.live.as_ref().and_then(|live| Some((live, live.bound(id)?))) {
+                // A writer closed but still bound is served from its final
+                // log, as the original's registered in-memory Session.
+                let observed = live.observe_bound(&writer, |snapshot| {
                     (read.take().expect("read once"))(&header, snapshot, Source::Live)
                 });
                 match observed {

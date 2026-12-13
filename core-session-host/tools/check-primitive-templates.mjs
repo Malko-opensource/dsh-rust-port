@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/check-primitive-templates.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/check-primitive-templates.mjs

@@ -33,12 +33,7 @@ for m in subprocess_terminal terminal_controller; do
     grep -q "^pub mod $m;" $C/runtime/src/plugins/mod.rs || printf 'pub mod %s;\n' $m >> $C/runtime/src/plugins/mod.rs
   fi
 done
-# terminal: a REAL mirror directory whose mod.rs is the check-crate override (startSend release
-# ordering); everything else symlinks the shared files. Warn when the shared mod.rs moved on.
-T=$C/runtime/src/plugins/terminal_check
-if [ -L "$T" ]; then echo "ERROR: $T is a symlink; refusing to write"; exit 1; fi
-mkdir -p "$T"
-for f in $P/runtime/src/plugins/terminal/*; do b=$(basename $f); [ $b = mod.rs ] && continue; ln -sfn $f "$T/$b"; done
-cmp -s $P/runtime/src/plugins/terminal/mod.rs $C/overrides/terminal/mod.rs.base || echo "WARN: shared terminal/mod.rs changed since the override was cut"
-rm -f "$T/mod.rs"; cp $C/overrides/terminal/mod.rs "$T/mod.rs"
-grep -q 'terminal_check/mod.rs' $C/runtime/src/plugins/mod.rs || printf '#[path = "terminal_check/mod.rs"]\npub mod terminal;\n' >> $C/runtime/src/plugins/mod.rs
+# terminal: the shared directory as is (the startSend release-ordering override was dropped on
+# 2026-12-13 once the shared mod.rs carried the fix).
+rm -rf $C/runtime/src/plugins/terminal_check
+if [ -e $P/runtime/src/plugins/terminal ]; then grep -q '^pub mod terminal;' $C/runtime/src/plugins/mod.rs || printf 'pub mod terminal;\n' >> $C/runtime/src/plugins/mod.rs; fi

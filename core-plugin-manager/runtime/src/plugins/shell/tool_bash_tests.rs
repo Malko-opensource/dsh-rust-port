@@ -5,6 +5,8 @@ use crate::local_jobs::{JobConfig, JobOwners, LiveJobOwner, LocalJobs};
 use crate::plugin_host::{Root, RootFacts};
 use crate::plugins::shell::bash_local::{BashConfig, LocalBashExecutor};
 use crate::plugins::shell::jobs::{AgentJournal, JobsService};
+use crate::plugins::shell::shell::ShellExecutor;
+use crate::plugins::shell::signal::AbortController;
 use crate::plugins::shell::subprocess::{LocalSubprocess, SubprocessService};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -387,4 +389,77 @@ async fn background_requests_without_jobs_or_with_bad_arguments_fail() {
     assert_eq!(text_of(&missing), "Error: invalid arguments: missing required property \"description\"");
     let blank = h.call(json!({"command": "  ", "description": "d"})).await;
     assert_eq!(text_of(&blank), "Error: invalid arguments: invalid command: expected a non-empty string");
+}
+
+/// A shell whose launch rejects with the call's own abort reason before any
+/// spawn, as a sandbox preparation cancelled by the caller does.
+struct RejectsOnAbort(LocalBashExecutor);
+
+impl ShellExecutor for RejectsOnAbort {
+    fn resolve(&self, request: ShellExecRequest) -> Result<ShellExecSpec, ErrorValue> {
+        self.0.resolve(request)
+    }
+    fn execute(&self, spec: ShellExecSpec) -> BoxFuture<'static, Result<ShellExecution, Rejection>> {
+        Box::pin(async move {
+            let signal = spec.signal.clone().expect("the call's signal");
+            Err(Rejection::Aborted(signal.wait().await))
+        })
+    }
+}
+
+/// Grok shell6 should-fix: a job-less foreground launch rejected with the
+/// caller's own abort reason (`launchFailure` returns the reason) is the
+/// pipeline's `AbortError` / `ABORTED`, keeping its message; another
+/// abort reason or an uncancelled call stays unclassified.
+#[tokio::test]
+async fn a_launch_rejected_by_the_callers_abort_is_an_abort_error() {
+    let h = harness(false, true);
+    let executor = LocalBashExecutor::new(
+        Arc::new(SubprocessService(LocalSubprocess::new())),
+        BashConfig::default(),
+    );
+    let shared = &h.tool.shared;
+    let tool = BashTool {
+        shared: Arc::new(Shared {
+            flavor: Flavor::Bash,
+            ctx: shared.ctx.clone(),
+            shell: Arc::new(ShellService(Arc::new(RejectsOnAbort(executor)))),
+            shell_env: shared.shell_env.clone(),
+            working_directory: shared.working_directory.clone(),
+            sandbox_policy: None,
+            background_enabled: true,
+            promote_on_timeout: true,
+            escalation_modes: Vec::new(),
+        }),
+        jobs: None,
+    };
+    let (abort, signal) = watch::channel(false);
+    let call = h.call_with(json!({"command": "true", "description": "d"}), signal);
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        abort.send_replace(true);
+        std::mem::forget(abort);
+    });
+    let result = tool.execute(call).await;
+    assert!(result.is_error);
+    assert_eq!(text_of(&result), "Error: AbortError: This operation was aborted");
+    let info = result.error.clone().and_then(|failure| failure.info).expect("an identity");
+    assert_eq!((info.name.as_str(), info.code.as_str()), ("AbortError", "ABORTED"));
+
+    let caller = AbortController::new();
+    caller.abort(AbortReason::Other("AbortError: This operation was aborted".into()));
+    let own = Rejection::Aborted(AbortReason::Other("AbortError: This operation was aborted".into()));
+    let other = Rejection::Aborted(AbortReason::Timeout { code: "BASH_TIMEOUT".into(), timeout_ms: 5.0 });
+    assert_eq!(launch_failure(&own, &AbortSignal::never(), "bash").after_body(true).info, None);
+    assert_eq!(launch_failure(&other, &caller.signal(), "bash").after_body(true).info, None);
+    let named = ErrorValue {
+        name: "AbortError".into(),
+        message: "aborted".into(),
+        ..ErrorValue::default()
+    };
+    assert_eq!(
+        tool_error(&named).after_body(true).info,
+        Some(("AbortError".into(), "ABORTED".into()))
+    );
+    assert_eq!(tool_error(&named).after_body(false).info, None);
 }

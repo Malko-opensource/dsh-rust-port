@@ -181,9 +181,7 @@ fn publishes_after_spawn_fences_owners_and_rejects_conflicts() {
         assert_eq!(code(service.start_send(&a, "pty-1", SendRequest { text: "ls".into(), submit: true, signal: None }).err().unwrap()), "SEND_ACTIVE");
         bash.sessions.lock().unwrap()[0].op.lock().unwrap().as_ref().unwrap().done.send_replace(Some(Ok(SendResult { viewport: String::new(), wait_reason: WaitReason::InferredIdle, session_status: SessionStatus::Running, truncated: false })));
         op.done().await.unwrap();
-        for _ in 0..4 {
-            tokio::task::yield_now().await;
-        }
+        // No yield: the release is ordered before `done` settles for the caller (index.ts:231).
         assert!(service.start_send(&a, "pty-1", SendRequest { text: "ls".into(), submit: true, signal: None }).is_ok(), "a settled send frees the session");
         assert_eq!(service.list(&a).len(), 2);
         assert!(service.list(&b).is_empty());

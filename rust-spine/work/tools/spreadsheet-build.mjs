@@ -49,7 +49,9 @@ export function spreadsheetResources(source) {
     ['const parent = this;', "prepareSpreadsheetPackages(join(import.meta.dirname, '..'));\n            const parent = this;"],
     ["importer?.startsWith(join(import.meta.dirname, 'src'))",
       "importer?.replaceAll('\\\\', '/').startsWith(join(import.meta.dirname, 'src').replaceAll('\\\\', '/') + '/')"],
-    ["{ format: 'iife', minify: true }", "{ format: 'iife', minify: true, banner: excelLicenseBanner() }"],
+    // Rolldown's minifier keeps only the banner's first (legal) comment line, so the notices are
+    // prepended to the minified chunk instead: the Blob then carries the same text as the asset.
+    ["JSON.stringify(chunk.code)", "JSON.stringify(excelLicenseBanner() + '\\n' + chunk.code)"],
     ["if (chunk?.type !== 'chunk')", "if (result.output.length !== 1 || chunk?.type !== 'chunk' || chunk.imports.length || chunk.dynamicImports.length)"],
   ];
   for (const [before, after] of edits) {

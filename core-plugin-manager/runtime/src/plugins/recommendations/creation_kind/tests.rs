@@ -253,6 +253,20 @@ async fn an_undo_whose_listing_fails_rejects_and_keeps_the_decision() {
 }
 
 #[tokio::test]
+async fn an_undo_whose_removal_fails_rejects_and_keeps_the_decision() {
+    let h = harness(true, None);
+    act(&h, "create", Some(json!({"slot": "page"}))).await.unwrap();
+    settled(&h).await;
+    assert_eq!(decision(&h)["phase"], "installed");
+    let before = decision(&h);
+    // A disposed manager still lists, but rejects the removal itself
+    // (a failed pnpm run settles as `application: failed` instead).
+    h.pages.manager.dispose().await;
+    assert_eq!(act(&h, "undo", None).await, Err("plugin-manager: the manager is disposed; retry after the Host reloads it".to_owned()));
+    assert_eq!(decision(&h), before);
+}
+
+#[tokio::test]
 async fn creates_the_creator_workspace_private() {
     use std::os::unix::fs::PermissionsExt;
     let h = harness(true, None);
@@ -280,13 +294,15 @@ async fn unloading_waits_for_an_in_flight_undo() {
     // with `stopped`); the drain then waits until the action has released
     // its tracking before it completes.
     h.pages.drain().await;
+    assert!(undo.is_finished(), "the drain waited for the in-flight undo");
     assert!(h.pages.operations.try_write().is_ok(), "no action is tracked once the drain completed");
     assert_eq!(undo.await.unwrap(), Ok(json!({"status": "unconfirmed", "reason": "closing"})));
 }
 
 #[tokio::test]
 async fn the_creator_guard_allows_only_listing_under_a_running_creator() {
-    use crate::plugin_host::registries::tools::ToolExecution;
+    use crate::plugin_host::events::{waterfall, Next};
+    use crate::plugin_host::registries::tools::{PreToolDecision, ToolExecution, ToolsPreExecute};
     let (release, hold) = watch::channel(false);
     let h = harness(true, Some(hold));
     act(&h, "create", Some(json!({"slot": "page"}))).await.unwrap();
@@ -319,6 +335,20 @@ async fn the_creator_guard_allows_only_listing_under_a_running_creator() {
     assert_eq!(h.pages.guard(&exec(&child, "plugin_manager", json!({"action": "list_bundles", "limit": 5}))), None);
     assert_eq!(h.pages.guard(&exec(&child, "read", json!({}))), None);
     assert_eq!(h.pages.guard(&exec(&h.agent, "plugin_manager", json!({"action": "install_bundle"}))), None);
+    // Through the installed `tools/pre-execute` listener: an allowed call is
+    // denied, a listing stays allowed, an inner denial is kept.
+    let pre = |exec: ToolExecution, inner: PreToolDecision| {
+        let listeners = h.ctx.listeners_for::<ToolsPreExecute>(&child_id);
+        let inner: Next<PreToolDecision> = Box::new(move || Box::pin(async move { Ok(inner) }));
+        waterfall(listeners, Arc::new(exec), inner)
+    };
+    let denied = pre(exec(&child, "plugin_manager", json!({"action": "install_bundle"})), PreToolDecision::Allow).await.unwrap();
+    assert!(matches!(&denied, PreToolDecision::Deny { reason, .. } if Some(reason) == denial.as_ref()));
+    let listed = pre(exec(&child, "plugin_manager", json!({"action": "list_plugins"})), PreToolDecision::Allow).await.unwrap();
+    assert!(matches!(listed, PreToolDecision::Allow));
+    let inner = PreToolDecision::Deny { reason: "inner".into(), info: None };
+    let kept = pre(exec(&child, "plugin_manager", json!({"action": "install_bundle"})), inner).await.unwrap();
+    assert!(matches!(&kept, PreToolDecision::Deny { reason, .. } if reason == "inner"));
     let _ = release.send(true);
     settled(&h).await;
     assert_eq!(h.pages.guard(&exec(&child, "plugin_manager", json!({"action": "install_bundle"}))), None);

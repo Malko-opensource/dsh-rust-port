@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/native-path-expressions-proof.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/native-path-expressions-proof.mjs

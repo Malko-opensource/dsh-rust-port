@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/windows-crash-recovery.ps1
+/Users/potato-m6/factory/dsh-rust-port/tools/windows-crash-recovery.ps1

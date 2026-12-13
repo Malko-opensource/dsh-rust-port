@@ -240,3 +240,86 @@ async fn routes_a_relay_request_to_the_host_and_its_answer_back() {
     })
     .await;
 }
+
+/// A socket the test drives: its state, and what the worker did to it.
+struct FakeSocket {
+    state: Rc<std::cell::Cell<u16>>,
+    log: Rc<RefCell<Vec<String>>>,
+}
+
+impl DriverSocket for FakeSocket {
+    fn ready_state(&self) -> u16 {
+        self.state.get()
+    }
+    fn send(&self, text: String) {
+        self.log.borrow_mut().push(format!("send {text}"));
+    }
+    fn ping(&self) {
+        self.log.borrow_mut().push("ping".into());
+    }
+    fn close(&self, code: u16, reason: &str) {
+        self.log.borrow_mut().push(format!("close {code} {reason}"));
+    }
+    fn terminate(&self) {
+        self.log.borrow_mut().push("terminate".into());
+    }
+}
+
+async fn turn() {
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+}
+
+/// The a12 event-time rule on a paused clock: a pong the socket read at +49.999 s reaches the
+/// worker only after the clock passed the +50 s heartbeat (a late loop turn). The worker sees the
+/// pong first, so the heartbeat finds nothing outstanding and pings again instead of counting a
+/// missed pong.
+#[tokio::test(start_paused = true)]
+async fn a_pong_read_before_a_heartbeat_counts_when_the_loop_reaches_both_late() {
+    local(async {
+        let (input, receiver) = mpsc::unbounded_channel();
+        let outputs: Rc<RefCell<Vec<GatewayOutput>>> = Rc::default();
+        let sink = outputs.clone();
+        let output: Rc<RefCell<dyn FnMut(GatewayOutput)>> =
+            Rc::new(RefCell::new(move |o| sink.borrow_mut().push(o)));
+        let state = Rc::new(std::cell::Cell::new(CONNECTING));
+        let log: Rc<RefCell<Vec<String>>> = Rc::default();
+        let sinks: Rc<RefCell<Vec<Box<dyn FnMut(SocketEvent)>>>> = Rc::default();
+        let (dial_state, dial_log, dial_sinks) = (state.clone(), log.clone(), sinks.clone());
+        let dial: Dialer = Box::new(move |_, _, events| {
+            dial_sinks.borrow_mut().push(events);
+            Box::new(FakeSocket { state: dial_state.clone(), log: dial_log.clone() })
+        });
+        let done = tokio::task::spawn_local(run_gateway_with(receiver, output, dial, Clock::at(1_000_000)));
+        let emit = |event: SocketEvent| (sinks.borrow_mut()[0])(event);
+        input.send(GatewayInput::Command(JsJson::from_plain(add_share(1)))).unwrap();
+        turn().await;
+        assert_eq!(sinks.borrow().len(), 1, "the share dialed its Relay socket");
+        state.set(OPEN);
+        emit(SocketEvent::Open);
+        turn().await;
+        tokio::time::sleep(std::time::Duration::from_millis(25_000)).await;
+        turn().await;
+        assert_eq!(*log.borrow(), ["ping"], "the first heartbeat pings");
+        tokio::time::sleep(std::time::Duration::from_millis(24_999)).await;
+        emit(SocketEvent::Pong(Vec::new()));
+        // The loop reaches the pong only after the clock passed the next heartbeat.
+        tokio::time::advance(std::time::Duration::from_millis(2)).await;
+        turn().await;
+        let warnings: Vec<String> = outputs
+            .borrow()
+            .iter()
+            .filter_map(|o| match o {
+                GatewayOutput::Warn(line) => Some(line.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(warnings, Vec::<String>::new(), "no heartbeat counted the answered ping as missed");
+        assert_eq!(*log.borrow(), ["ping", "ping"], "the +50 s heartbeat found the pong and pinged again");
+        drop(input);
+        turn().await;
+        done.abort();
+    })
+    .await;
+}

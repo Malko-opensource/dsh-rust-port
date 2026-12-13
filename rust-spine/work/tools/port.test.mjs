@@ -1,4 +1,5 @@
 import './desktop-update-download.test.mjs';
+import './thread-policy.test.mjs';
 import './desktop-release-eligibility.test.mjs';
 import './desktop-update-journal.test.mjs';
 import './profile-recomposition.test.mjs';

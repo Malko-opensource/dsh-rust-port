@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/tsx-projections-guarded-views.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/tsx-projections-guarded-views.mjs

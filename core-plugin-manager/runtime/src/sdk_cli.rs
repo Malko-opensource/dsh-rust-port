@@ -194,10 +194,93 @@ fn run(
             ));
         };
         let served = server.serve().await;
-        // Late posts are refused loudly instead of racing teardown.
-        mailbox.shutdown();
-        ctx.dispose_all().await;
-        let _ = host.await;
+        shut_down_host(&mailbox, &ctx, host).await;
         served
     })
+}
+
+/// The launcher's end, in the original's single-loop order (spine7
+/// review): close the mailbox (late posts are refused loudly) and run the
+/// jobs queued so far, then dispose the root, then join the loop and the
+/// `request_async` futures still running.
+async fn shut_down_host(
+    mailbox: &crate::mailbox::Mailbox,
+    ctx: &Context,
+    host: tokio::task::JoinHandle<()>,
+) {
+    mailbox.shutdown();
+    mailbox.stopped().await;
+    ctx.dispose_all().await;
+    mailbox.tasks_settled().await;
+    let _ = host.await;
+}
+
+#[cfg(test)]
+mod shutdown_tests {
+    use super::*;
+    use crate::plugin_host::context::Scope;
+    use crate::plugin_host::RootFacts;
+    use std::collections::HashMap;
+    use std::sync::atomic::{AtomicU8, Ordering};
+
+    struct Provider;
+    impl Plugin for Provider {
+        fn name(&self) -> &str {
+            "provider"
+        }
+        fn apply(&self, ctx: &Context, _config: serde_json::Value) -> Result<(), String> {
+            ctx.provide("svc", Arc::new(()), None).map(drop)
+        }
+    }
+
+    /// spine7 review: jobs queued before shutdown run before the root
+    /// starts disposing (they still see live services).
+    #[test]
+    fn queued_jobs_run_before_root_disposal() {
+        std::thread::Builder::new()
+            .name("sdk_cli::shutdown_tests".into())
+            .spawn(|| {
+                crate::host_thread::enter();
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap();
+                tokio::task::LocalSet::new().block_on(&runtime, async {
+                    let ctx = Root::new(RootFacts {
+                        home: std::env::temp_dir(),
+                        cwd: "/".into(),
+                        env: HashMap::new(),
+                        platform: "darwin",
+                        resolve_package: Box::new(|_| None),
+                    });
+                    ctx.plugin(
+                        Arc::new(Provider),
+                        serde_json::Value::Null,
+                        Scope::default(),
+                    )
+                    .unwrap();
+                    let (mailbox, lane) = crate::mailbox::mailbox("host");
+                    let host = tokio::task::spawn_local(
+                        lane.run(crate::mailbox::HostCx::new(Some(ctx.clone()))),
+                    );
+                    // 1 = the job saw the service, 2 = it ran after teardown.
+                    let seen = Arc::new(AtomicU8::new(0));
+                    let record = seen.clone();
+                    mailbox
+                        .post(move |cx| {
+                            let live = cx
+                                .context()
+                                .is_some_and(|ctx| ctx.get::<()>("svc").is_some());
+                            record.store(if live { 1 } else { 2 }, Ordering::SeqCst);
+                        })
+                        .unwrap();
+                    shut_down_host(&mailbox, &ctx, host).await;
+                    assert_eq!(seen.load(Ordering::SeqCst), 1);
+                    assert!(ctx.get::<()>("svc").is_none());
+                });
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
 }

@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/native-host-modules-parity.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/native-host-modules-parity.mjs

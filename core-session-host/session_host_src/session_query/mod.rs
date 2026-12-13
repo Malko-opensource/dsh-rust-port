@@ -337,7 +337,7 @@ impl SqliteSearch {
                     if let Some((durable, _, _)) = persisted.get(&key) {
                         compatible(&header, durable)?;
                     }
-                    if let Ok(observed) = writer.observe(|snapshot| observe(&header, snapshot)) {
+                    if let Ok(observed) = sessions.observe_bound(&writer, |snapshot| observe(&header, snapshot)) {
                         live.insert(key, observed?);
                     }
                 }

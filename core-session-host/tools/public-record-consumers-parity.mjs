@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/public-record-consumers-parity.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/public-record-consumers-parity.mjs

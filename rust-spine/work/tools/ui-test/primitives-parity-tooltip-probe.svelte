@@ -8,6 +8,6 @@
 import Tooltip from '../../app/src/primitives/Tooltip.svelte';
 import Button from '../../app/src/primitives/Button.svelte';
 import MarqueeText from '../../app/src/primitives/MarqueeText.svelte';
-let { anchorText = 'anchor', anchor = 'button', onAnchorClick, anchorRef, ...props } = $props();
+let { anchorText = 'anchor', anchor = 'button', onAnchorClick, onAnchorClickCapture, anchorRef, ...props } = $props();
 </script>
-<Tooltip {...props}>{#snippet children(attach, events)}{#if anchor === 'MarqueeText'}<MarqueeText attach={attach} ref={anchorRef} className="envName" tabIndex={0} {...events({})}>{anchorText}</MarqueeText>{:else if anchor === 'Button'}<Button attach={attach} ref={anchorRef} {...events({ onClick: onAnchorClick })}>{anchorText}</Button>{:else if anchor === 'wrapper'}<span use:attach {...events({})}><button type="button">{anchorText}</button></span>{:else}<button type="button" use:attach {...events({ onclick: onAnchorClick })}>{anchorText}</button>{/if}{/snippet}</Tooltip>
+<Tooltip {...props}>{#snippet children(attach, events)}{#if anchor === 'MarqueeText'}<MarqueeText attach={attach} ref={anchorRef} className="envName" tabIndex={0} {...events({})}>{anchorText}</MarqueeText>{:else if anchor === 'Button'}<Button attach={attach} ref={anchorRef} {...events({ onClick: onAnchorClick })}>{anchorText}</Button>{:else if anchor === 'wrapper'}<span use:attach {...events({})}><button type="button">{anchorText}</button></span>{:else}<button type="button" use:attach {...events({ onclick: onAnchorClick, onClickCapture: onAnchorClickCapture })}>{anchorText}</button>{/if}{/snippet}</Tooltip>

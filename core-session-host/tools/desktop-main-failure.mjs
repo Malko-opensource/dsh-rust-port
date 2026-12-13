@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/desktop-main-failure.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/desktop-main-failure.mjs

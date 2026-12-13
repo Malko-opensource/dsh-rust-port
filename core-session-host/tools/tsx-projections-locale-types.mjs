@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/tsx-projections-locale-types.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/tsx-projections-locale-types.mjs

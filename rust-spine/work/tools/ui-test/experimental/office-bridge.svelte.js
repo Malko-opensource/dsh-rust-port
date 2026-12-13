@@ -18,8 +18,11 @@ import ReactHost from './ReactHost.svelte';
 
 /** Advances after every React commit of a bridge, so plain accessors are read again. */
 let commits = $state(0);
-const selectorHook = (key, value) => /^use[A-Z]/.test(key) && typeof value === 'function' && value.length > 0;
-const plainHook = (key, value) => /^use[A-Z]/.test(key) && typeof value === 'function' && value.length === 0;
+const selectorHook = (key, value) => /^use[A-Z]/.test(key) && typeof value === 'function' && value.length > 0 && !value[READY];
+const plainHook = (key, value) => /^use[A-Z]/.test(key) && typeof value === 'function' && value.length === 0 && !value[READY];
+const READY = Symbol('svelte-ready hook');
+/** Mark a `useX` prop the bridge hands to Svelte as it is: a function a React wrapper made from values it read in render. */
+export const svelteReady = fn => Object.assign(fn, { [READY]: true });
 
 function bridgeState() {
   let values = $state.raw({});
@@ -137,13 +140,20 @@ export async function reactInSvelte(component) {
   }));
 }
 
-/** @testing-library/react with act and fireEvent flushing Svelte inside the act. */
-export function testingLibrary(rtl) {
+/** @testing-library/react with act and fireEvent flushing Svelte inside the act (after React with `reactFlush`). */
+export function testingLibrary(rtl, { reactFlush } = {}) {
+  const thenable = value => value !== null && typeof value === 'object' && typeof value.then === 'function';
+  // With `reactFlush` (react-dom's flushSync), React first renders what the callback changed (a bridge flushes Svelte in
+  // its commit), so a port that reads a spec's React store hooks sees a store change and its own state change in one
+  // flush, as React's one batched render does; Svelte then flushes what remains, still inside the act.
+  const settle = () => {
+    reactFlush?.(() => {});
+    flushSync();
+  };
   const act = (callback) => rtl.act(() => {
     const result = callback();
-    if (result !== null && typeof result === 'object' && typeof result.then === 'function')
-      return result.then((value) => { flushSync(); return value; });
-    flushSync();
+    if (thenable(result)) return result.then((value) => { settle(); return value; });
+    settle();
     return result;
   });
   const wrap = fire => (...args) => {

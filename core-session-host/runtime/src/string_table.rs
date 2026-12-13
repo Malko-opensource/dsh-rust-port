@@ -1,1 +1,1 @@
-../../../../dsh-rust-port/runtime/src/string_table.rs
+/Users/potato-m6/factory/dsh-rust-port/runtime/src/string_table.rs

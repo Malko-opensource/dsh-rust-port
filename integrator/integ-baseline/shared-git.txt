@@ -1,0 +1,7 @@
+d881e1d141ec3fd20678e3884659f5b9de86e41c
+ M runtime/src/plugins/terminal/mod.rs
+ M runtime/src/plugins/terminal/tests.rs
+?? inventory/replay/newmac-first.json
+2026-12-13 13:18:51
+2026-12-13 13:30:29 resync-1 (shell dir + creation_kind/tests.rs)
+2026-12-13 13:47:03 resync-2 (spine files after spine finished)

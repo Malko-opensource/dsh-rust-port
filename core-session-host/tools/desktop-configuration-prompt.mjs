@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/desktop-configuration-prompt.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/desktop-configuration-prompt.mjs

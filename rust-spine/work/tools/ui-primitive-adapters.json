@@ -3001,7 +3001,7 @@
    "svelteAccepts": "declared props",
    "notes": "React cloneElement(children) → a children snippet (attach, anchorEvents); see snippets.children for the DOM and component anchor forms.",
    "blockedDesktopUses": 31,
-   "parityCases": 5
+   "parityCases": 6
   },
   {
    "export": "pointerModality",

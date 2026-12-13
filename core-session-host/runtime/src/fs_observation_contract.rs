@@ -1,1 +1,1 @@
-../../../../dsh-rust-port/runtime/src/fs_observation_contract.rs
+/Users/potato-m6/factory/dsh-rust-port/runtime/src/fs_observation_contract.rs

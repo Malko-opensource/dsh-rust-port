@@ -748,7 +748,15 @@ mod unix {
             };
             checked(&what, value)?;
         }
-        let cwd = checked("options.cwd", &spec.cwd)?;
+        // unixTerminal.js: `cwd = opt.cwd || process.cwd()`, and the child's `PWD` is that directory.
+        let cwd_text = if spec.cwd.is_empty() {
+            std::env::current_dir()
+                .map(|dir| dir.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        } else {
+            spec.cwd.clone()
+        };
+        let cwd = checked("options.cwd", &cwd_text)?;
         let extras: Vec<(String, Option<String>)> = spec
             .env
             .iter()
@@ -767,6 +775,8 @@ mod unix {
         };
         env.retain(|(key, _)| key != "TERM");
         env.push(("TERM".into(), spec.terminal_type.clone()));
+        env.retain(|(key, _)| key != "PWD");
+        env.push(("PWD".into(), cwd_text.clone()));
         let c_env: Vec<CString> = env
             .iter()
             .filter_map(|(key, value)| CString::new(format!("{key}={value}")).ok())
@@ -825,11 +835,33 @@ mod unix {
                 let report = |prefix: &[u8]| {
                     let errno = *errno_location();
                     libc::write(2, prefix.as_ptr().cast(), prefix.len());
-                    let text = errors
-                        .iter()
-                        .find(|(code, _)| *code == errno)
-                        .map_or(&b"Unknown error"[..], |(_, text)| text.as_bytes());
-                    libc::write(2, text.as_ptr().cast(), text.len());
+                    match errors.iter().find(|(code, _)| *code == errno) {
+                        Some((_, text)) => {
+                            libc::write(2, text.as_ptr().cast(), text.len());
+                        }
+                        None => {
+                            // strerror's "Unknown error: N", formatted without allocating.
+                            let label = b"Unknown error: ";
+                            libc::write(2, label.as_ptr().cast(), label.len());
+                            let mut digits = [0u8; 12];
+                            let mut at = digits.len();
+                            let negative = errno < 0;
+                            let mut value = (errno as i64).unsigned_abs();
+                            loop {
+                                at -= 1;
+                                digits[at] = b'0' + (value % 10) as u8;
+                                value /= 10;
+                                if value == 0 {
+                                    break;
+                                }
+                            }
+                            if negative {
+                                at -= 1;
+                                digits[at] = b'-';
+                            }
+                            libc::write(2, digits[at..].as_ptr().cast(), digits.len() - at);
+                        }
+                    }
                     libc::write(2, b"\n".as_ptr().cast(), 1);
                 };
                 // macOS: node-pty's spawn-helper exits 1 without a message when chdir or execvp fails; Linux: the
@@ -854,7 +886,10 @@ mod unix {
                     }
                     if errno == libc::EACCES {
                         denied = true;
-                    } else if errno != libc::ENOENT && errno != libc::ENOTDIR {
+                    } else if !matches!(
+                        errno,
+                        libc::ENOENT | libc::ENOTDIR | libc::ESTALE | libc::ENODEV | libc::ETIMEDOUT
+                    ) {
                         break;
                     }
                 }
@@ -875,7 +910,8 @@ mod unix {
             if let Some(shell) = &shell {
                 shell.dispose();
             }
-            return Err(TerminalError::error(format!("forkpty(3) failed.: {fork_error}")));
+            let _ = fork_error;
+            return Err(TerminalError::error("forkpty(3) failed."));
         }
         // node-pty fails the spawn when the master cannot be made non-blocking.
         let configured = unsafe {
@@ -894,7 +930,8 @@ mod unix {
             if let Some(shell) = &shell {
                 shell.dispose();
             }
-            return Err(TerminalError::error(format!("Could not set the pty master non-blocking: {error}")));
+            let _ = error;
+            return Err(TerminalError::error("Could not set master fd to nonblocking."));
         }
         let (tx, rx) = mpsc::channel(64);
         let terminal = Arc::new_cyclic(|me| UnixTerminal {
@@ -1580,6 +1617,21 @@ mod tests {
             assert!(outcome.exit_code == Some(143) || outcome.signal.is_some(), "{outcome:?}");
             assert_eq!(handle.inspect_activity().await.unwrap().state, ActivityState::Idle);
             while output.recv().await.is_some() {}
+        });
+    }
+
+    /// `PWD` is the terminal's directory (unixTerminal.js `env.PWD = cwd`), and an empty cwd is the host's.
+    #[test]
+    fn pwd_is_the_terminal_directory() {
+        runtime().block_on(async {
+            let dir = std::env::temp_dir().to_string_lossy().into_owned();
+            let handle = LocalTerminals.spawn_terminal(spec(&["/bin/sh", "-c", "printf '<%s>' \"$PWD\""])).await.unwrap();
+            assert_eq!(read_all(&handle).await, format!("<{dir}>"));
+            let mut here = spec(&["/bin/sh", "-c", "printf '<%s>' \"$PWD\"; pwd -P"]);
+            here.cwd = String::new();
+            let handle = LocalTerminals.spawn_terminal(here).await.unwrap();
+            let current = std::env::current_dir().unwrap().to_string_lossy().into_owned();
+            assert!(read_all(&handle).await.starts_with(&format!("<{current}>")));
         });
     }
 

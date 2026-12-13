@@ -1,0 +1,266 @@
+{
+  "policy": "integrator/briefs/thread-policy.md: host state only on the runtime thread; this file is the layer-A ratchet",
+  "tool": "tools/thread-policy.mjs (--write-baseline rewrites it; tools/thread-policy.test.mjs enforces it)",
+  "mode": "report",
+  "kinds": {
+    "thread": "std::thread::spawn / thread::Builder::new / thread::scope outside offthread.rs",
+    "blocking": "spawn_blocking / block_in_place outside offthread.rs",
+    "runtime": "extra tokio runtimes (Runtime::new, new_multi_thread, new_current_thread)",
+    "block_on": "block_on( outside the main runtime",
+    "send_sync": "Send + Sync bounds in runtime/src/plugin_host (layer C removes them)",
+    "thread_id": "ThreadId reentrancy checks (switch to host_thread::Holder)"
+  },
+  "totals": {
+    "thread": 62,
+    "blocking": 71,
+    "runtime": 4,
+    "block_on": 5,
+    "send_sync": 36,
+    "thread_id": 36,
+    "all": 214
+  },
+  "files": {
+    "desktop/src/backend.rs": {
+      "blocking": 3
+    },
+    "desktop/src/command_management.rs": {
+      "blocking": 1
+    },
+    "desktop/src/file_actions.rs": {
+      "blocking": 5
+    },
+    "desktop/src/file_drag.rs": {
+      "blocking": 5
+    },
+    "desktop/src/main.rs": {
+      "blocking": 2
+    },
+    "desktop/src/mandatory_update_window.rs": {
+      "blocking": 1
+    },
+    "desktop/src/native_documents.rs": {
+      "blocking": 2
+    },
+    "desktop/src/operation_report_job.rs": {
+      "thread": 2
+    },
+    "desktop/src/operation_report_worker.rs": {
+      "thread": 2
+    },
+    "desktop/src/quit.rs": {
+      "blocking": 3
+    },
+    "desktop/src/shell_navigation.rs": {
+      "blocking": 1
+    },
+    "desktop/src/shell_tray.rs": {
+      "blocking": 1
+    },
+    "desktop/src/shell_tray_windows.rs": {
+      "blocking": 1
+    },
+    "desktop/src/shell_window.rs": {
+      "blocking": 1
+    },
+    "desktop/src/shortcut_host.rs": {
+      "blocking": 1
+    },
+    "desktop/src/startup_recovery.rs": {
+      "blocking": 3
+    },
+    "desktop/src/update_channel.rs": {
+      "blocking": 1
+    },
+    "desktop/src/update_configuration.rs": {
+      "blocking": 2
+    },
+    "desktop/src/update_download.rs": {
+      "blocking": 1
+    },
+    "desktop/src/update_feed.rs": {
+      "blocking": 4
+    },
+    "desktop/src/welcome_window.rs": {
+      "blocking": 1
+    },
+    "runtime/src/attachment_store/images.rs": {
+      "blocking": 2
+    },
+    "runtime/src/experimental/cua/held_inputs.rs": {
+      "thread": 1
+    },
+    "runtime/src/experimental/cua/native_wire.rs": {
+      "thread": 4,
+      "thread_id": 8
+    },
+    "runtime/src/experimental/cua_windows/runtime.rs": {
+      "thread": 9
+    },
+    "runtime/src/experimental/environment/daemon.rs": {
+      "thread": 5
+    },
+    "runtime/src/experimental/environment/mod.rs": {
+      "thread": 4
+    },
+    "runtime/src/experimental/hook_protocol/mod.rs": {
+      "thread": 1
+    },
+    "runtime/src/experimental/inspector/server.rs": {
+      "thread": 1
+    },
+    "runtime/src/experimental/webhook/runtime.rs": {
+      "thread": 1
+    },
+    "runtime/src/host_thread.rs": {
+      "thread_id": 8
+    },
+    "runtime/src/local_watch/native.rs": {
+      "thread": 1
+    },
+    "runtime/src/office_kit_engine/process.rs": {
+      "thread": 3
+    },
+    "runtime/src/office_preview/mod.rs": {
+      "blocking": 1
+    },
+    "runtime/src/office_preview/queue.rs": {
+      "thread": 1
+    },
+    "runtime/src/offthread.rs": {
+      "thread": 1,
+      "blocking": 1
+    },
+    "runtime/src/operation_history/journal.rs": {
+      "thread": 1
+    },
+    "runtime/src/plugin_host/context.rs": {
+      "runtime": 1,
+      "block_on": 1,
+      "send_sync": 5
+    },
+    "runtime/src/plugin_host/events.rs": {
+      "send_sync": 3
+    },
+    "runtime/src/plugin_host/fiber.rs": {
+      "send_sync": 1
+    },
+    "runtime/src/plugin_host/loader.rs": {
+      "send_sync": 1
+    },
+    "runtime/src/plugin_host/registries/agents.rs": {
+      "send_sync": 11
+    },
+    "runtime/src/plugin_host/registries/commands.rs": {
+      "send_sync": 1
+    },
+    "runtime/src/plugin_host/registries/llm.rs": {
+      "send_sync": 3
+    },
+    "runtime/src/plugin_host/registries/mod.rs": {
+      "send_sync": 1
+    },
+    "runtime/src/plugin_host/registries/projections.rs": {
+      "send_sync": 3
+    },
+    "runtime/src/plugin_host/registries/system_prompt.rs": {
+      "send_sync": 3
+    },
+    "runtime/src/plugin_host/registries/tools.rs": {
+      "send_sync": 3
+    },
+    "runtime/src/plugin_host/registries/working_directory.rs": {
+      "send_sync": 1
+    },
+    "runtime/src/plugins/agent_loop.rs": {
+      "thread_id": 3
+    },
+    "runtime/src/plugins/agentflow/dispatcher.rs": {
+      "thread_id": 11
+    },
+    "runtime/src/plugins/context/file_reference.rs": {
+      "thread": 1
+    },
+    "runtime/src/plugins/credentials/local.rs": {
+      "thread": 2,
+      "runtime": 1,
+      "block_on": 1
+    },
+    "runtime/src/plugins/fs/tool_fs.rs": {
+      "blocking": 1,
+      "block_on": 1
+    },
+    "runtime/src/plugins/fs/watch.rs": {
+      "thread": 1,
+      "thread_id": 5
+    },
+    "runtime/src/plugins/interim/tool_bash.rs": {
+      "blocking": 1
+    },
+    "runtime/src/plugins/mcp/manager.rs": {
+      "thread": 1,
+      "runtime": 1,
+      "block_on": 1
+    },
+    "runtime/src/plugins/mcp/wire/runtime.rs": {
+      "thread": 1,
+      "runtime": 1,
+      "block_on": 1
+    },
+    "runtime/src/plugins/mcp/wire/stdio.rs": {
+      "thread": 3
+    },
+    "runtime/src/plugins/shell/subprocess.rs": {
+      "thread": 6
+    },
+    "runtime/src/plugins/skill/watch.rs": {
+      "thread": 1,
+      "thread_id": 1
+    },
+    "runtime/src/plugins/spill/local.rs": {
+      "thread": 1,
+      "blocking": 1
+    },
+    "runtime/src/profile_default_model.rs": {
+      "blocking": 1
+    },
+    "runtime/src/read_tool/native.rs": {
+      "blocking": 3
+    },
+    "runtime/src/schedule_activity.rs": {
+      "blocking": 9
+    },
+    "runtime/src/schedule_activity/destination.rs": {
+      "blocking": 4
+    },
+    "runtime/src/schedule_activity/management.rs": {
+      "blocking": 2
+    },
+    "runtime/src/sdk_cli/js_host.rs": {
+      "thread": 1
+    },
+    "runtime/src/sdk_cli/server.rs": {
+      "thread": 1
+    },
+    "runtime/src/session_fork.rs": {
+      "blocking": 2
+    },
+    "runtime/src/sqlite_sessions/buffer.rs": {
+      "blocking": 3
+    },
+    "runtime/src/sqlite_sessions/compaction.rs": {
+      "blocking": 1
+    },
+    "runtime/src/sqlite_sessions/derived.rs": {
+      "thread": 1
+    },
+    "runtime/src/sqlite_sessions/group.rs": {
+      "thread": 1
+    },
+    "runtime/src/workspace_files/changes.rs": {
+      "thread": 1
+    },
+    "runtime/src/workspace_files/search_process.rs": {
+      "thread": 3
+    }
+  }
+}

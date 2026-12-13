@@ -1,1 +1,1 @@
-../../../../dsh-rust-port/runtime/src/system_prompt.rs
+/Users/potato-m6/factory/dsh-rust-port/runtime/src/system_prompt.rs

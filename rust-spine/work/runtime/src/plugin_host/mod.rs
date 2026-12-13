@@ -34,7 +34,7 @@ pub mod remote_stream;
 
 pub use context::{Context, Effect, Root, RootFacts, ServiceBridge};
 pub use events::Event;
-pub use fiber::{Fiber, FiberState, Inject, Plugin};
+pub use fiber::{ConfigUpdate, Fiber, FiberState, Inject, Plugin};
 pub use initiator::Initiator;
 pub use invocation::Invocation;
 

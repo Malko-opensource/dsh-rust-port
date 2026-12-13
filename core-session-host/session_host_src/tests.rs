@@ -303,7 +303,6 @@ fn with_stand_in(host: &mut SessionHost, mode: Option<&'static str>) {
         summary: false,
         view: |state: &Option<Value>| state.clone().unwrap_or(Value::Null),
         view_changed: |before, after, _| before != after,
-        failure: |_| None,
         cached_view: |value| Some(value.clone()),
         reads: |name| name == "subagent/descriptor",
     };

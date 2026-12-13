@@ -42,10 +42,6 @@ pub struct NativeUnit<P: ProjectionDefinition> {
     pub view: fn(&P::State) -> Value,
     /// Whether the raw view result changed by reference across one event.
     pub view_changed: fn(before: &P::State, after: &P::State, event: &Value) -> bool,
-    /// A fold failure the definition recorded in its state (the original `apply` throws).
-    /// The spine's `ProjectionDefinition::apply` cannot fail; this state-carried
-    /// failure stands in until integrator ask 25 (`apply -> Result`) lands.
-    pub failure: fn(&P::State) -> Option<String>,
     /// The view of a persisted checkpoint state value.
     pub cached_view: fn(&Value) -> Option<Value>,
     /// The event types the definition folds; it ignores every other one.
@@ -71,10 +67,9 @@ impl<P: ProjectionDefinition> Unit for NativeUnit<P> {
     fn apply(&self, state: &mut State, event: &Value) -> Result<bool, String> {
         let state = state.downcast_mut::<P::State>().ok_or("native projection state type")?;
         let before = state.clone();
-        self.definition.apply(state, event);
-        if let Some(failure) = (self.failure)(state) {
-            return Err(failure);
-        }
+        // The original's `apply` throws; `try_apply` (ask 25) leaves the state
+        // as it was, and the registry stops folding the unit from there.
+        self.definition.try_apply(state, event)?;
         Ok((self.view_changed)(&before, state, event))
     }
     fn reads(&self, event_type: &str) -> bool {
@@ -95,11 +90,10 @@ pub mod inbox {
     use super::*;
     use crate::session_inbox::{Inbox, InboxTarget};
 
-    /// The inbox fold plus the first splice failure, which the original throws.
+    /// The inbox fold.
     #[derive(Clone, Default)]
     pub struct InboxState {
         pub inbox: Inbox,
-        pub failure: Option<String>,
     }
 
     pub struct InboxDefinition;
@@ -115,19 +109,23 @@ pub mod inbox {
         fn init(&self, _header: &Value, _inherited_event_count: u64) -> InboxState {
             InboxState::default()
         }
+        /// The infallible fold keeps the state of a rejected splice.
         fn apply(&self, state: &mut InboxState, event: &Value) {
-            if state.failure.is_some() {
-                return;
-            }
+            let _ = self.try_apply(state, event);
+        }
+        /// The original rejects an invalid splice by throwing; the state is
+        /// left as it was before the event.
+        fn try_apply(&self, state: &mut InboxState, event: &Value) -> Result<(), String> {
             let name = event["type"].as_str().unwrap_or_default();
             if !matches!(name, "agent/inbox/spliced" | "step/start" | "turn/end" | "session/end-seed") {
-                return;
+                return Ok(());
             }
             let seq = event["seq"].as_u64().unwrap_or_default() as usize;
-            let fields = serde_json::from_str::<crate::session_history::Fields>(&event.to_string()).map_err(|e| e.to_string());
-            if let Err(error) = fields.and_then(|fields| state.inbox.apply(name, &fields, seq)) {
-                state.failure = Some(error);
-            }
+            let fields = serde_json::from_str::<crate::session_history::Fields>(&event.to_string()).map_err(|e| e.to_string())?;
+            let mut next = state.inbox.clone();
+            next.apply(name, &fields, seq)?;
+            state.inbox = next;
+            Ok(())
         }
     }
 
@@ -143,9 +141,8 @@ pub mod inbox {
             summary: true,
             view: |state| queues(&state.inbox),
             // Every splice builds a new queues object; claim-only changes keep it.
-            view_changed: |_, after, event| after.failure.is_none() && event["type"] == "agent/inbox/spliced",
+            view_changed: |_, _, event| event["type"] == "agent/inbox/spliced",
             reads: |name| matches!(name, "agent/inbox/spliced" | "step/start" | "turn/end" | "session/end-seed"),
-            failure: |state| state.failure.clone(),
             // `inboxStateSchema`: `{queues: {next-turn, next-step}, claim:
             // {pending, interrupted}}`, each a list of messages with a string
             // `id`; extra keys are stripped, anything else omits the unit.
@@ -191,7 +188,6 @@ where
             event["type"] == "subagent/descriptor"
                 && (*before != P::State::default() || *after != P::State::default())
         },
-        failure: |_| None,
         reads: |name| name == "subagent/descriptor",
         // Checkpoint state `{identity?}`: the identity, or `null`.
         cached_view: |value| {

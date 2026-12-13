@@ -65,6 +65,9 @@ function ReactOwner({scenario,log}) {
     case 'input-text': return h(O.Input,{'aria-label':'name',value:text,onChange:event=>{log(event.type+':'+event.target.value);const next=event.target.value;if(next!=='skip') setText(next.toUpperCase());}});
     case 'input-number': return h(O.Input,{'aria-label':'count',type:'number',value:1,onChange:event=>{log(event.type+':'+event.target.value);}});
     case 'input-checkbox': return h(O.Input,{'aria-label':'flag',type:'checkbox',checked:false,onChange:event=>{log(event.type+':'+event.target.checked);}});
+    // An onChange that throws: React reports it and still restores the controlled state (restoreStateIfNeeded).
+    case 'input-checkbox-throws': return h(O.Input,{'aria-label':'flag',type:'checkbox',checked:false,onChange:event=>{log(event.type+':'+event.target.checked);throw new Error('change failed');}});
+    case 'input-text-throws': return h(O.Input,{'aria-label':'name',value:'a',onChange:event=>{log(event.type+':'+event.target.value);throw new Error('change failed');}});
     case 'input-checkbox-reset': return h('form',null,h(O.Input,{'aria-label':'flag',type:'checkbox',checked:true,onChange:change}));
     case 'input-checkbox-prevented': return h(O.Input,{'aria-label':'flag',type:'checkbox',checked:false,onClick:prevent,onChange:change});
     case 'checkbox-reset': return h('form',null,h(O.Checkbox,{label:'Use',checked:true,onChange:next=>log('change:'+next)}));
@@ -176,6 +179,17 @@ function state(target,log) {
 const edit=(selector,text)=>({query,dispatch})=>{
   const input=query(selector);
   dispatch(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,text);input.dispatchEvent(new Event('input',{bubbles:true}));});
+};
+// A change event as testing-library's fireEvent.change (or some autofill) sends it: the value is set past React's value
+// tracker (the prototype setter), or with script=true through the element's own value property, which the tracker sees.
+// With no text, a bare change event, as a browser sends on blur after an edit.
+const change=(selector,text,script=false)=>({query,dispatch})=>{
+  const input=query(selector);
+  dispatch(()=>{
+    if(script) input.value=text;
+    else if(text!==undefined) Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,text);
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  });
 };
 const click=selector=>({query,dispatch})=>{const node=query(selector);dispatch(()=>{node.focus();node.click();});};
 const key=(selector,name)=>({query,dispatch})=>{dispatch(()=>query(selector).dispatchEvent(new KeyboardEvent('keydown',{key:name,bubbles:true,cancelable:true})));};
@@ -306,12 +320,18 @@ const scenarios={
   'nested-capture-stop':[['key in menu',key('[role="menuitem"]','ArrowDown')],['key in inner dialog',key('[aria-label="Inner"] button','ArrowDown')],
     ['escape in menu',key('[role="menuitem"]','Escape')]],
   // onChange per edit with React's change event type; the owner transforms the value, then declines an edit.
-  'input-text':[['type b',edit('input','ab')],['type skip',edit('input','skip')]],
+  // A change event reports a value the tracker has not seen (once), not the one an edit already reported, nor one a
+  // script wrote through the element.
+  'input-text':[['type b',edit('input','ab')],['type skip',edit('input','skip')],['change cd',change('input','cd')],
+    ['change CD again',change('input','CD')],['type ef',edit('input','ef')],['blur change',change('input')],
+    ['script gh then change',change('input','gh',true)],['change ij',change('input','ij')]],
   // A number input keeps "1.0" while it equals the controlled 1 (React compares loosely), and restores "2".
   'input-number':[['type 1.0',edit('input','1.0')],['type 2',edit('input','2')]],
   // A controlled checkbox the owner does not update goes back to unchecked.
   'input-checkbox':[['click',click('input')]],
   // A form reset returns a controlled checkbox to its first checked state (React sets defaultChecked from it).
+  'input-checkbox-throws':[['click',click('input')]],
+  'input-text-throws':[['type ab',edit('input','ab')],['change cd',change('input','cd')]],
   'input-checkbox-reset':[['reset',reset]],
   'checkbox-reset':[['reset',reset]],
   // A click whose default an onClick handler prevents still reports the toggled state (click handlers first).
@@ -457,6 +477,91 @@ it('ownerBubble keeps the outer owner during a nested dispatch of the same type,
   child.dispatchEvent(focusoutEvent('stopped'));
   child.dispatchEvent(focusoutEvent('next'));
   expect(calls).toEqual(['inner','outer','next']);
+});
+// Listeners ownerBubble leaves on a document or window, counted by type while fn runs.
+function countingListeners(fn) {
+  const proto=EventTarget.prototype, add=proto.addEventListener, remove=proto.removeEventListener, live=new Set();
+  proto.addEventListener=function(type,listener,options){if(this===document||this===window||this===document.defaultView) live.add([this,type,listener,!!(options===true||options?.capture)].join('|'));return add.call(this,type,listener,options);};
+  proto.removeEventListener=function(type,listener,options){live.delete([this,type,listener,!!(options===true||options?.capture)].join('|'));return remove.call(this,type,listener,options);};
+  try {fn();} finally {proto.addEventListener=add;proto.removeEventListener=remove;}
+  return live.size;
+}
+it('ownerBubble releases a stopped dispatch when its owner goes away',()=>{
+  const portal=document.createElement('div'), child=document.createElement('button'), calls=[];
+  portal.append(child);document.body.append(portal);
+  const owner=ownerBubble(()=>calls.push('owner'));
+  portal.addEventListener('focusout',owner);
+  const left=countingListeners(()=>{
+    const stop=event=>{document.body.removeEventListener('focusout',stop);event.stopPropagation();};
+    document.body.addEventListener('focusout',stop);
+    child.dispatchEvent(focusoutEvent());
+    portal.removeEventListener('focusout',owner);portal.remove();
+    owner.release?.();
+  });
+  expect([left,calls]).toEqual([0,[]]);
+});
+// The portal torn down inside the dispatch, by the body listener that stops it (as a popup closing on outside focus).
+it('ownerBubble releases an owner torn down by the listener that stops its dispatch',()=>{
+  const portal=document.createElement('div'), child=document.createElement('button'), calls=[];
+  portal.append(child);document.body.append(portal);
+  const owner=ownerBubble(()=>calls.push('owner'));
+  portal.addEventListener('focusout',owner);
+  const left=countingListeners(()=>{
+    const stop=event=>{
+      document.body.removeEventListener('focusout',stop);event.stopPropagation();
+      portal.removeEventListener('focusout',owner);portal.remove();owner.release?.();
+    };
+    document.body.addEventListener('focusout',stop);
+    child.dispatchEvent(focusoutEvent());
+  });
+  expect([left,calls]).toEqual([0,[]]);
+});
+// Torn down first and stopped after, in the same listener: the runner goes once the dispatch is over.
+it('ownerBubble releases an owner torn down before the listener stops its dispatch',async()=>{
+  const portal=document.createElement('div'), child=document.createElement('button'), calls=[];
+  portal.append(child);document.body.append(portal);
+  const owner=ownerBubble(()=>calls.push('owner'));
+  portal.addEventListener('focusout',owner);
+  const add=EventTarget.prototype.addEventListener, remove=EventTarget.prototype.removeEventListener;
+  const live=new Set();
+  EventTarget.prototype.addEventListener=function(type,listener,options){if(this===document) live.add(listener);return add.call(this,type,listener,options);};
+  EventTarget.prototype.removeEventListener=function(type,listener,options){if(this===document) live.delete(listener);return remove.call(this,type,listener,options);};
+  try {
+    const stop=event=>{
+      document.body.removeEventListener('focusout',stop);
+      portal.removeEventListener('focusout',owner);portal.remove();owner.release?.();
+      event.stopPropagation();
+    };
+    document.body.addEventListener('focusout',stop);
+    child.dispatchEvent(focusoutEvent());
+    await new Promise(resolve=>setTimeout(resolve,0));
+  } finally {EventTarget.prototype.addEventListener=add;EventTarget.prototype.removeEventListener=remove;}
+  expect([live.size,calls]).toEqual([0,[]]);
+});
+// Torn down inside a dispatch that goes on to the document: the owner still runs, as React collected it before.
+it('ownerBubble still runs an owner torn down during a dispatch that reaches the document',async()=>{
+  const portal=document.createElement('div'), child=document.createElement('button'), calls=[];
+  portal.append(child);document.body.append(portal);
+  const owner=ownerBubble(()=>calls.push('owner'));
+  portal.addEventListener('focusout',owner);
+  const left=countingListeners(()=>{
+    const teardown=()=>{document.body.removeEventListener('focusout',teardown);portal.removeEventListener('focusout',owner);portal.remove();owner.release?.();};
+    document.body.addEventListener('focusout',teardown);
+    child.dispatchEvent(focusoutEvent());
+  });
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect([left,calls]).toEqual([0,['owner']]);
+});
+it('ownerBubble runs the owner of a stopped event dispatched again in another document',()=>{
+  const {child,calls}=bubbleFixture(), event=focusoutEvent();
+  const stop=stopped=>{document.body.removeEventListener('focusout',stop);stopped.stopPropagation();};
+  document.body.addEventListener('focusout',stop);
+  child.dispatchEvent(event);
+  const other=document.implementation.createHTMLDocument('other'), portal=other.createElement('div'), button=other.createElement('button');
+  portal.append(button);other.body.append(portal);
+  portal.addEventListener('focusout',ownerBubble(()=>calls.push('other owner')));
+  button.dispatchEvent(event);
+  expect(calls).toEqual(['other owner']);
 });
 // FileLinkPreview (markdown) is its own port of the HoverCard card: its portal markup differs (role="presentation",
 // a whitespace text node, max-height in place of max-size). Everything else (focus, logs, controls, text) is compared.

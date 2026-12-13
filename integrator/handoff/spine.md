@@ -299,3 +299,59 @@ Upstream also refuses without a loop (`no agent factory registered (load an agen
 
 ### assistant 2026-12-11T21:20:24.831Z
 All 14 pass. Now build dsh-work and run the SDK replay.
+
+## 2026-12-13 (new Mac) — run_teardown order, hmr settled recompose, asks 56 and 19
+
+Work copy `rust-spine/work` was refreshed from shared (rsync, shared wins); its target links to `~/dsh-build/rust-spine`. Shared originals of every file copied back are in `rust-spine/pre-copyback10/`. Mutation scripts: `rust-spine/mut/mutate56.py` (batches D–K, all restored with cmp), `rust-spine/mut/step2/`.
+
+### run_teardown order (pinned agent-loop index.ts:530)
+- `SessionPersistence::close_writer(&session)` and `SessionPersistence::release(&session)` (plugins/session_persistence_jsonl.rs) pass through to session-host's `LiveSqliteSessions::close_writer` / `release`.
+- `Agent::run_teardown`: close_writer (error into failures) → remove the agent from the map → emit `AgentDisposed` → release (`session/disposed`). `agent/disposed` listeners now find the closed Session still bound and read its final log; `SessionSignal::Disposed` follows them.
+- The create/resume rollback paths still use `dispose` (close + release in one step); nothing listens between them.
+- Test `plugins::agent_loop::tests::lifecycle::disposal_closes_then_announces_then_releases`: inside the listener, the Session is bound (`live.agent_session(id, Some(&session))` is Some), the writer is closed, and no `Disposed` signal has been published yet; afterwards `Disposed{o1}` arrives and the binding is gone. No spine-level emitter of `api-session/added`/`removed` exists (session-controller is not ported), so the test asserts the underlying order: AgentDisposed before SessionSignal::Disposed.
+
+### hmr
+- `LiveRecomposer::recompose` (plugins/hmr/live.rs) awaits `self.loader.clone().recompose_settled(rows, required_ids)`.
+- The sync `LiveLoader::recompose` is removed; `walk`/`reconcile` always defer changed rows (the `Option<&mut Deferral>` is now `&mut Deferral`). The loader test that used the sync form awaits `recompose_settled`.
+- hmr is not declared in shared plugins/mod.rs; its 47 tests were run in the check copy with a temporary `pub mod hmr;` (not copied).
+
+### Ask 56: volatile config (vendor/loader config/entry.ts:159-208, cosmokit volatile.ts, loader config/diff.ts)
+- `Plugin::volatile_paths(&self) -> Vec<Vec<String>>` (defaulted empty): fixed object-key paths of `.volatile()` fields; `[]` is the whole config.
+- `Fiber::update_config(self: &Arc<Self>, ctx, raw) -> ConfigUpdate { Kept, Restart }`:
+  - Restart unless the fiber is Active, has volatile paths, and the raw configs are equal except at those paths (`fiber::equal_except_volatile`: absent/null objects above a volatile path compare as empty).
+  - Otherwise it replaces the raw config, resolves expressions, and runs the fiber's own `InternalConfig` validators (`"internal/config"`, `Fn(&Value) -> Result<(), String>`). A failure is warned; the fiber is kept and its values are unchanged.
+  - If an ordinary resolved value changed → Restart.
+  - Otherwise it commits `config()` and emits `LoaderVolatileUpdate` (`"loader/volatile-update"`, `Fn(&[Vec<String>], &Value)`, the changed paths plus the new config) to listeners registered by that fiber only. A listener panic is warned.
+- New: `Fiber::raw_config()` and `Fiber::volatile_paths()`. `raw_config` is now a Mutex.
+- New: `Context::listeners_owned::<E>(fiber_id)`. Hook records its owner fiber id.
+- `LiveLoader` reconcile: for a non-group, enabled, same-tree entry whose own options differ only in `config`, it first offers `update_config`. On Kept, the entry keeps its fiber with the new options.
+- Tests: `plugin_host::loader::tests::volatile_config_changes_update_the_running_fiber` and `equal_except_volatile_masks_fixed_paths_only`.
+- MCP: `McpServerManager` needs its own `Plugin` impl (FnPlugin has no `volatile_paths`) returning `vec![vec!["servers".into()]]`. Its apply registers `LoaderVolatileUpdate` → `reconfigure(&config["servers"])`, and `InternalConfig` → its entry validation.
+
+### Ask 19 (llm index.ts:700-760, 893-950; llm-replay index.ts:879-929)
+- `ModelInfo` gains `input_modalities: Option<Vec<String>>`, `default_max_tokens: Option<u64>` and `reasoning: Option<ReasoningInfo { efforts, default_effort }>`. Every literal already uses `..Default`, except llm_replay, which is updated.
+- `Adapter::list_models(provider) -> BoxFuture<Result<Vec<Value>, String>>` (defaulted to an empty list).
+- `Llm::list_models(provider)` validates the catalog (INVALID_CATALOG).
+- `Llm::is_model_in_catalog(provider, model) -> BoxFuture<Result<bool, LlmFailure>>`: false when the provider is unregistered.
+- `Llm::resolve_model_info(provider, model, &Signal) -> Result<ModelInfo, LlmFailure>`.
+- `Llm::resolve_call_config(&CallConfig, &Signal) -> Result<CallConfig, LlmFailure>`:
+  - fills in `maxTokens` and the default effort;
+  - rejects an unsupported effort with UNSUPPORTED_REASONING_EFFORT and the original text;
+  - NO_ADAPTER uses the original text "no adapter registered for provider \"p\"";
+  - other codes: MODEL_INFO_FAILED (an adapter failure, the port's code) and ABORTED.
+- `CallConfig { provider, model, reasoning_effort, max_tokens }`, `LlmFailure { code: &'static str, message }`.
+- llm_replay now reports `inputModalities`, `defaultMaxTokens`, `reasoningEfforts`/`defaultReasoningEffort`, and lists the configured models (`name` defaults to the id).
+- `agentOptions` (reasoningEffort, maxTokens) on create_with/resume_with were already in `AgentOptions`.
+- Tests: `plugin_host::registries::llm::call_config_tests::*` (2).
+
+### Checks
+- Shared `cargo-q.sh check --offline --manifest-path runtime/Cargo.toml --lib --tests`: exit 0, after each of the two copy-backs.
+- SDK replay `inventory/replay/spine-newmac-teardown.json`: 5/48, the same five scenarios as newmac-first. No dsh processes were left over afterwards.
+
+### Not done
+- E (sessionQuery observe_session): session-host already implements it in its check crate (`plugins/session_host/session_query/observe.rs`, `SessionObserver`), and subagent has an adapter (`session_host_binding.rs`). Building a second one in the spine would duplicate it. The integrator should decide whether the session-host version, which reads the shared LiveSqliteSessions store, is the one to use.
+- 10: not started. Both halves change struct literals owned by other workers:
+  - `CommandDefinition.input_hint` touches 14 literal sites;
+  - `PromptSection` touches 18. Its retirement/replacement also needs per-session retained registrations and `crate::system_prompt` admission work.
+  - Suggested non-breaking route: `SystemPrompt::section_with(ctx, section, SectionLifecycle{replacement, retirement, complete})`, plus `Commands::register_with_input(..)`.
+- 36/48/49/57: unchanged.

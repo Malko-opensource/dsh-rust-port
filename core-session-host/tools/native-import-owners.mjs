@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/native-import-owners.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/native-import-owners.mjs

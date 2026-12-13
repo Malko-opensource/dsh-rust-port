@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/host-project-inputs.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/host-project-inputs.mjs

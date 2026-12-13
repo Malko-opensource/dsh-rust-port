@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/node-core-collection-parity.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/node-core-collection-parity.mjs

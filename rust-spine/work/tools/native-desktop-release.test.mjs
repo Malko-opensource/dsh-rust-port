@@ -23,8 +23,8 @@ test('native release seal binds the shipped archive to the pinned shell and pack
   assert.equal(rust,load(desktopRuntimeTarget).toString());
   assert.throws(()=>nativeDesktopRelease(sources,{version:'0.0.1'},indexBytes,archive),/release identity/);
   const changed=Buffer.from(archive);
-  const {manifest}=index.packages['@deepseek-ai/dsh-desktop-host'];
-  const offset=index.files[manifest][0]+bytes(manifest).indexOf(descriptor.version);
+  const {manifest:hostManifest}=index.packages['@deepseek-ai/dsh-desktop-host'];
+  const offset=index.files[hostManifest][0]+bytes(hostManifest).indexOf(descriptor.version);
   changed[offset]='9'.charCodeAt(0);
   assert.throws(()=>nativeDesktopRelease(sources,descriptor,indexBytes,changed),/release identity/);
 

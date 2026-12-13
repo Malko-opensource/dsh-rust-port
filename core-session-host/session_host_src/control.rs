@@ -14,7 +14,8 @@ use crate::{
     host_stream::FrameSource,
     plugin_host::BoxFuture,
     projection_cache::{ProjectionCursor, ProjectionRegistry},
-    session_events::{SessionSignal, Subscription},
+    session_events::{QueuedFold, SessionSignal, Subscription},
+    sqlite_sessions::LiveSqliteSessions,
     wire::WireText,
 };
 use serde::Serialize;
@@ -32,6 +33,8 @@ pub struct Control {
     only: Option<WireText>,
     subscription: Option<Arc<Subscription>>,
     pending: VecDeque<String>,
+    /// The bound writers a framing error reseeds a Session's cursor from.
+    live: Option<Arc<LiveSqliteSessions>>,
 }
 
 #[derive(Serialize)]
@@ -66,6 +69,7 @@ impl SessionHost {
             only: None,
             subscription,
             pending: VecDeque::new(),
+            live: self.live.clone(),
         };
         // Session ids keep unpaired surrogates, so the record is written by hand.
         let mut blocks = Vec::new();
@@ -73,7 +77,7 @@ impl SessionHost {
             let headers = self.headers().map_err(HostError::internal)?;
             for header in headers {
                 let Some(writer) = live.bound(&header.id) else { continue };
-                let Ok(folded) = writer.observe(|snapshot| control.registry.cursor_snapshot(&header, snapshot)) else {
+                let Ok(folded) = live.observe_bound(&writer, |snapshot| control.registry.cursor_snapshot(&header, snapshot)) else {
                     continue;
                 };
                 let (cursor, baseline) = folded.map_err(HostError::internal)?;
@@ -98,29 +102,33 @@ impl SessionHost {
     /// first; then, under the bound writer's lock (appends publish under it),
     /// the log is folded only up to the first event already queued for this
     /// subscription, so every event committed after the subscription drives a
-    /// frame. A Session whose bound writer is already closing is seeded by its
-    /// replacement's queued `session/created`.
+    /// frame. A writer bound after the subscription is not folded here: its
+    /// queued `session/created` seeds it (see [`Subscription::queued_fold`]).
     pub fn observe_projections(&self, id: &WireText) -> Result<Control, HostError> {
         let registry = self.projections.clone().ok_or_else(super::history::projections_unavailable)?;
         let subscription = self.subscribe_for_projections();
         let mut cursors = HashMap::new();
-        let writer = self.live.as_ref().and_then(|live| live.bound(id));
+        let writer = self.live.as_ref().and_then(|live| Some((live, live.bound(id)?)));
         let header = match &writer {
             Some(_) => self.header(id).map_err(HostError::internal)?,
             None => None,
         };
-        if let (Some(writer), Some(header)) = (writer, header) {
-            // A writer bound after the subscription also has its creation
-            // queued; attaching from it then finds this cursor and keeps it,
-            // which folds the same log.
-            let folded = writer.observe(|snapshot| {
-                let first_queued = subscription.as_ref().and_then(|queue| queue.first_queued_seq(id));
-                let before = snapshot.event_wires().take(first_queued.unwrap_or(usize::MAX));
-                registry.cursor_events(&header, snapshot.inherited_count() as u64, before)
+        if let (Some((live, writer)), Some(header)) = (writer, header) {
+            // Under the writer's lock (appends publish under it), so the
+            // queue read here and the log agree. A closed writer still bound
+            // is folded from its final log.
+            let folded = live.observe_bound(&writer, |snapshot| {
+                let limit = match subscription.as_ref().map(|queue| queue.queued_fold(id)) {
+                    None | Some(QueuedFold::Whole) => usize::MAX,
+                    Some(QueuedFold::Before(seq)) => seq,
+                    Some(QueuedFold::Skip) => return None,
+                };
+                let before = snapshot.event_wires().take(limit);
+                Some(registry.cursor_events(&header, snapshot.inherited_count() as u64, before))
             });
-            // `Err`: the writer is closing; a replacement binds after the
+            // `Err`: the writer is gone; a replacement binds after the
             // subscription, so its `session/created` is queued.
-            if let Ok(folded) = folded {
+            if let Ok(Some(folded)) = folded {
                 let (cursor, _) = folded.map_err(HostError::internal)?;
                 cursors.insert(id.clone(), cursor);
             }
@@ -131,6 +139,7 @@ impl SessionHost {
             only: Some(id.clone()),
             subscription,
             pending: VecDeque::from([r#"{"type":"ready"}"#.to_owned()]),
+            live: self.live.clone(),
         })
     }
 
@@ -230,14 +239,51 @@ impl Control {
                 return std::future::pending().await;
             };
             let signal = subscription.next().await?;
+            let id = signal.session_id().clone();
             if let Err(error) = self.apply(signal) {
-                // A framing error (a sequence gap, an unreadable event): the
-                // projections can no longer be kept exact, so the stream fails
-                // with it, as the original's listener throws out of the stream
-                // (`history/listener.ts`), instead of silently dropping the Session.
-                subscription.close();
-                return Some(Err(error.into_ipc()));
+                self.resync(&id, error);
             }
+        }
+    }
+
+    /// A framing error (a sequence gap, an unreadable event, a log that does
+    /// not fold): this stream's cursor of `id` no longer matches the log. The
+    /// original's projections are one Host-wide registry driven by the
+    /// appender, so its control and projection streams never fail on one
+    /// Session (`control.ts` ends only on abort). The cursor is reseeded from
+    /// the bound writer's current log, and one `projection` frame at its seq
+    /// carries every value, replacing whatever the consumer held. Without a
+    /// bound writer the Session is no longer tracked; its next creation
+    /// attaches it again.
+    fn resync(&mut self, id: &WireText, error: HostError) {
+        eprintln!("Session control projection resync: {}", error.into_ipc());
+        self.cursors.remove(id);
+        let registry = &self.registry;
+        let reseeded = self.live.as_ref().and_then(|live| {
+            let writer = live.bound(id)?;
+            let header = live.bound_headers().into_iter().find(|header| &header.id == id)?;
+            live.observe_bound(&writer, |snapshot| registry.cursor_snapshot(&header, snapshot)).ok()
+        });
+        let (cursor, baseline) = match reseeded {
+            Some(Ok(reseeded)) => reseeded,
+            Some(Err(error)) => {
+                eprintln!("Session control projection resync: {error}");
+                return;
+            }
+            None => return,
+        };
+        let frame = json(&ProjectionFrame {
+            kind: "projection",
+            session_id: self.only.is_none().then_some(id),
+            seq: baseline.as_of_seq,
+            changes: baseline.values.iter().map(|(key, val)| Change { key, val }).collect(),
+        });
+        match frame {
+            Ok(frame) => {
+                self.cursors.insert(id.clone(), cursor);
+                self.pending.push_back(frame);
+            }
+            Err(error) => eprintln!("Session control projection resync: {}", error.into_ipc()),
         }
     }
 }

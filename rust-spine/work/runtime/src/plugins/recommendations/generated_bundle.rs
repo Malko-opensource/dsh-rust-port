@@ -27,7 +27,9 @@ fn contained_file(directory: &Path, file: &str) -> Result<PathBuf, String> {
 fn to_json(node: &Node) -> Result<Value, String> {
     Ok(match node {
         Node::Alias => return Err("Generated patches must use plain YAML without custom tags or includes.".into()),
-        Node::Scalar { tagged: true, .. } => return Err("Generated patches must use plain YAML without custom tags or includes.".into()),
+        Node::Scalar { tagged: true, .. } | Node::Seq { tagged: true, .. } | Node::Map { tagged: true, .. } => {
+            return Err("Generated patches must use plain YAML without custom tags or includes.".into())
+        }
         Node::Scalar { value, plain: false, .. } => Value::String(value.clone()),
         Node::Scalar { value, .. } => match value.as_str() {
             "" | "~" | "null" | "Null" | "NULL" => Value::Null,
@@ -242,6 +244,16 @@ mod tests {
         fs::remove_file(linked.path().join("escape")).unwrap();
         std::os::unix::fs::symlink("index.js", linked.path().join("alias.js")).unwrap();
         validate_generated_bundle(linked.path(), NAME).unwrap();
+    }
+
+    #[test]
+    fn refuses_custom_tags_on_collections_and_accepts_core_ones() {
+        let custom = bundle(&format!("- !custom {{insert: [{{id: '{NAME}:a', name: '{NAME}'}}]}}\n"), manifest(json!({})), &[("index.js", "")]);
+        assert_eq!(validate_generated_bundle(custom.path(), NAME).unwrap_err(), "Generated patches must use plain YAML without custom tags or includes.");
+        let custom_seq = bundle(&format!("- insert: !custom [{{id: '{NAME}:a', name: '{NAME}'}}]\n"), manifest(json!({})), &[("index.js", "")]);
+        assert!(validate_generated_bundle(custom_seq.path(), NAME).is_err());
+        let core = bundle(&format!("- !!map {{insert: !!seq [{{id: '{NAME}:a', name: '{NAME}'}}]}}\n"), manifest(json!({})), &[("index.js", "")]);
+        validate_generated_bundle(core.path(), NAME).unwrap();
     }
 
     #[test]

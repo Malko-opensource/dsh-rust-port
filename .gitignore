@@ -39,3 +39,6 @@ wintarget/
 integrator/cargo-queue/
 *.schemaorig
 *.mutbak
+
+# integration farm (integrator; its patch and report live in integrator/)
+integ/

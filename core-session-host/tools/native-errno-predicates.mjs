@@ -1,1 +1,1 @@
-../../../dsh-rust-port/tools/native-errno-predicates.mjs
+/Users/potato-m6/factory/dsh-rust-port/tools/native-errno-predicates.mjs

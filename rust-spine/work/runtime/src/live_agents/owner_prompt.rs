@@ -657,6 +657,7 @@ impl LiveAgent {
             if let Err(error) = result {
                 if !*signal.borrow() && !self.assistant_attempts.is_stopping() {
                     eprintln!("Session prompt driver: {error}");
+                    self.publish_error(error.to_string());
                 }
             }
         }
