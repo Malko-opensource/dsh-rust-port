@@ -560,7 +560,21 @@ async fn spine_agent_turns_follow_live_through_the_host() {
         assert_eq!(frame["revision"], json!(n + 1));
     }
     assert_eq!(signals.assistant_baseline(&WireText::from("s1")).0, r#"{"revision":6}"#);
+    // Spine teardown order (Grok sesshost4 blocker, spine `run_teardown`):
+    // close the writer, detach the Agent (`agent/disposed` still sees the
+    // bound Session), then release it (`session/disposed`). The Remote events
+    // follow: `api-session/added` with `agentAvailable: false`, then
+    // `api-session/removed`.
+    while availability.try_next().is_some() {}
     agents.dispose("s1").await.unwrap();
+    let teardown: Vec<(&str, Value)> = std::iter::from_fn(|| availability.try_next())
+        .flat_map(|signal| host.remote_events(&signal))
+        .filter(|(name, _)| matches!(*name, "api-session/added" | "api-session/removed"))
+        .map(|(name, args)| (name, serde_json::from_str(&serde_json::to_string(&args).unwrap()).unwrap()))
+        .collect();
+    let names: Vec<&str> = teardown.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, ["api-session/added", "api-session/removed"], "{teardown:?}");
+    assert_eq!(teardown[0].1[0]["agentAvailable"], json!(false), "{teardown:?}");
     assert_eq!(signals.assistant_baseline(&WireText::from("s1")).0, r#"{"revision":0}"#);
 }
 
@@ -849,6 +863,36 @@ fn a_writer_attaching_during_the_cold_read_wins_the_observation() {
     let observed = rt.block_on(f.host.observe_session("late", signal)).unwrap();
     assert_eq!(observed.events.len(), 2);
     assert_eq!(observed.projections.unwrap()["title"], "attached");
+}
+
+/// GPT sh-landing should-fix: an abort ends an observation whose cold read
+/// is stalled, as the original's signal does inside the persistence load.
+#[test]
+fn an_abort_ends_a_stalled_cold_observation() {
+    use super::session_query::observe::{SessionObserver, ABORTED};
+    let mut f = fixture();
+    let rt = runtime();
+    let _context = rt.enter();
+    let writer = f.live.create(&header(&f, "stalled", None), None).unwrap().unwrap();
+    writer.append(vec![title("stored")]).unwrap();
+    rt.block_on(f.live.dispose(&writer)).unwrap();
+    let store = hooked(&f, None);
+    let (release, stalled) = std::sync::mpsc::channel::<()>();
+    *store.during_read.lock().unwrap() = Some(Box::new(move || {
+        let _ = stalled.recv_timeout(Duration::from_secs(10));
+    }));
+    f.host.store = store as Arc<dyn crate::session_files::SessionReader>;
+    let (abort, signal) = tokio::sync::watch::channel(false);
+    let failure = rt.block_on(async {
+        let observation = f.host.observe_session("stalled", signal);
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            abort.send(true).unwrap();
+        });
+        tokio::time::timeout(Duration::from_secs(5), observation).await.expect("ends on abort")
+    });
+    release.send(()).ok();
+    assert_eq!(failure.unwrap_err().code, ABORTED);
 }
 
 /// Codex sesshost1 blocker 12: observe failures carry the `sessionQuery`

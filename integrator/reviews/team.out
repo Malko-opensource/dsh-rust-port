@@ -1,0 +1,10 @@
+**BLOCKER** — [projection.rs:228](/Users/potato-m6/factory/dsh-rust-port-checks/core-team/runtime/src/plugins/team/projection.rs:228): The projection computes the `agentTeam` view, but the registered host unit does not deliver it on the wire or through change feeds. The shared task board can stay empty while tasks exist. This is a silent, observable gap identified in the handoff.
+
+**SHOULD-FIX** — [tool.rs:389](/Users/potato-m6/factory/dsh-rust-port-checks/core-team/runtime/src/plugins/team/tool.rs:389): `sync_all` drops removed agents’ registration effects without disposing them. If an agent leaves the registry while its scope remains live, its Team tool entries can remain registered. Dispose those effects when pruning.
+
+**SHOULD-FIX** — [tool.rs:495](/Users/potato-m6/factory/dsh-rust-port-checks/core-team/runtime/src/plugins/team/tool.rs:495): The original supplies retirement text when Team guidance is withdrawn; this registration supplies none. The handoff records the missing host capability, but the resulting prompt behavior differs when Team turns off.
+
+The task board’s checked error order, call-time queue tickets, task record shape and key order, mode append and flush behavior, persistence-unconfirmed error, projection validation, and host append/flush route otherwise match the inspected source. This was a read-only review; cargo was not run.
+
+do not integrate
+EXIT 0

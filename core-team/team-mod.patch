@@ -1,0 +1,20 @@
+--- /Users/potato-m6/factory/dsh-rust-port/runtime/src/plugins/mod.rs	2026-12-13 16:15:48
++++ runtime/src/plugins/mod.rs	2026-12-13 16:45:13
+@@ -39,6 +39,7 @@
+ pub mod skill;
+ pub mod spill;
+ pub mod subagent;
++pub mod team;
+ pub mod subprocess_terminal;
+ pub mod terminal;
+ pub mod terminal_controller;
+@@ -103,6 +104,9 @@
+     if let Some(plugin) = subagent::plugin(name) {
+         return Some(plugin);
+     }
++    if let Some(plugin) = team::plugin(name) {
++        return Some(plugin);
++    }
+     if let Some(plugin) = web::plugin(name) {
+         return Some(plugin);
+     }

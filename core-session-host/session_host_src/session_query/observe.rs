@@ -130,7 +130,15 @@ impl SessionObserver for SessionHost {
         let id = id.to_string();
         Box::pin(async move {
             aborted(&signal)?;
-            let read = crate::offthread::blocking(move || host.observe_session_now(&id)).await;
+            // The original passes the signal into the persistence stat and
+            // load, so an abort ends a stalled read at once; the blocking
+            // job is left to finish and its result dropped.
+            let read = crate::offthread::blocking(move || host.observe_session_now(&id));
+            let mut abort = signal.clone();
+            let read = tokio::select! {
+                read = read => read,
+                Ok(_) = abort.wait_for(|aborted| *aborted) => return Err(ObserveError::new(ABORTED, "session observation was aborted")),
+            };
             aborted(&signal)?;
             read
         })

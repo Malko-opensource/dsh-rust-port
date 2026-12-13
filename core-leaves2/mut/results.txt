@@ -1,0 +1,30 @@
+COMPILE-ERROR chunked: rollover at 65 ::     plugins::leaves2::chunked_list::tests::keeps_every_prefix_unchanged_across_chunk_rollovers_and_divergent_appends     plugins::leaves2::chunked_list::tests::restores_json_checkpoints_and_appends_at_and_after_rollover 
+COMPILE-ERROR chunked: oversized chunk accepted ::     plugins::leaves2::chunked_list::tests::rejects_an_invalid_checkpoint 
+COMPILE-ERROR chunked: unknown keys accepted ::     plugins::leaves2::chunked_list::tests::rejects_an_invalid_checkpoint 
+COMPILE-ERROR stats: every step/end counts a turn ::     plugins::leaves2::session_stats::tests::counts_distinct_turns_and_closed_steps     plugins::leaves2::session_stats::tests::folds_steps_already_in_the_log_when_the_plugin_mounts_late 
+COMPILE-ERROR stats: turn/end keeps pending calls ::     plugins::leaves2::session_stats::tests::pairs_tool_wall_time_by_call_id_ignores_orphans_and_prunes_at_turn_end 
+COMPILE-ERROR stats: empty delta is a token ::     plugins::leaves2::session_stats::tests::ignores_empty_deltas_non_token_chunks_and_chunks_outside_the_open_step     plugins::leaves2::session_stats::tests::keeps_the_first_attempt_token_boundary_across_an_in_step_retry 
+COMPILE-ERROR stats: retry overwrites first token ::     plugins::leaves2::session_stats::tests::keeps_the_first_attempt_token_boundary_across_an_in_step_retry 
+COMPILE-ERROR stats: negative usage accepted ::     plugins::leaves2::session_stats::tests::skips_decode_for_an_invalid_usage_report_and_ignores_a_duplicate_message 
+COMPILE-ERROR checkpoint: no tool checkpoint ::     plugins::leaves2::checkpoint_policy::tests::awaits_the_checkpoint_before_a_top_level_tool_body     plugins::leaves2::checkpoint_policy::tests::does_not_dispatch_when_cancellation_lands_during_the_tool_checkpoint     plugins::leaves2::checkpoint_policy::tests::rejects_without_running_the_tool_body_when_the_checkpoint_rejects 
+COMPILE-ERROR checkpoint: nested call checkpoints ::     plugins::leaves2::checkpoint_policy::tests::reuses_the_outer_checkpoint_for_a_nested_tool_dispatch 
+COMPILE-ERROR checkpoint: no abort after checkpoint ::     plugins::leaves2::checkpoint_policy::tests::does_not_dispatch_when_cancellation_lands_during_the_tool_checkpoint 
+COMPILE-ERROR checkpoint: no pre-step checkpoint ::     plugins::leaves2::checkpoint_policy::tests::checkpoints_during_pre_step_processing 
+COMPILE-ERROR checkpoint: rejection swallowed ::     plugins::leaves2::checkpoint_policy::tests::does_not_dispatch_the_adapter_when_the_checkpoint_rejects 
+COMPILE-ERROR deliverable: text drift ::     plugins::leaves2::deliverable_file_references::tests::registers_final_response_file_reference_guidance_only_while_mounted 
+COMPILE-ERROR deliverable: order drift ::     plugins::leaves2::deliverable_file_references::tests::registers_final_response_file_reference_guidance_only_while_mounted 
+COMPILE-ERROR present: blocked result recorded ::     plugins::leaves2::tool_present::tests::does_not_publish_deliveries_after_post_execute_blocks_a_successful_declaration 
+COMPILE-ERROR present: maxFiles off by one ::     plugins::leaves2::tool_present::tests::declares_readable_files_outside_the_session_directory 
+COMPILE-ERROR present: symlink accepted ::     plugins::leaves2::tool_present::tests::refuses_a_final_symlink_to_an_ordinary_file 
+COMPILE-ERROR present: closed turn accepted ::     plugins::leaves2::tool_present::tests::requires_an_open_turn 
+COMPILE-ERROR title-llm: byte bound off by one ::     plugins::leaves2::title_llm::tests::enforces_the_exact_multibyte_input_byte_limit_before_logging_or_dispatch 
+COMPILE-ERROR title-llm: failure finish accepted ::     plugins::leaves2::title_llm::tests::preserves_terminal_failure_details 
+COMPILE-ERROR title-llm: output cap dropped ::     plugins::leaves2::title_llm::tests::dispatches_the_prepared_system_and_input_logs_attribution_and_forwards_the_selector     plugins::leaves2::title_llm::tests::forwards_a_different_valid_reasoning_selector     plugins::leaves2::title_llm::tests::keeps_the_title_output_cap_independent_of_the_conversation_cap 
+COMPILE-ERROR title-llm: explicit route ignored ::     plugins::leaves2::title_first_prompt_llm::tests::rejects_tool_call_blocks_and_a_response_with_no_text     plugins::leaves2::title_first_prompt_llm::tests::rejects_tool_calls_and_max_tokens_termination     plugins::leaves2::title_first_prompt_llm::tests::selects_only_the_first_human_message_and_frames_it_as_data 
+COMPILE-ERROR first-prompt: inner marker check dropped ::     plugins::leaves2::title_first_prompt_llm::tests::takes_the_title_from_the_first_non_empty_output_line 
+COMPILE-ERROR first-prompt: all messages framed ::     plugins::leaves2::title_first_prompt_llm::tests::selects_only_the_first_human_message_and_frames_it_as_data 
+COMPILE-ERROR first-prompt: ceiling effort ::     plugins::leaves2::title_first_prompt_llm::tests::selects_the_route_least_supported_reasoning_effort 
+COMPILE-ERROR session-control: self message allowed ::     plugins::leaves2::tool_session_control::tests::refuses_to_message_itself 
+COMPILE-ERROR session-control: no archive recheck ::     plugins::leaves2::tool_session_control::tests::rejects_archived_targets_before_activation_and_after_an_activation_wait 
+COMPILE-ERROR session-control: busy not mapped ::     plugins::leaves2::tool_session_control::tests::reports_subagent_targets_as_unavailable_and_keeps_other_controller_failures 
+DONE

@@ -1,0 +1,29 @@
+chunked_list.rs	s/Some\(head\) if head.values.len\(\) < CHUNK_CAPACITY/Some(head) if head.values.len() <= CHUNK_CAPACITY/	chunked: rollover at 65
+chunked_list.rs	s/values.is_empty\(\) \|\| values.len\(\) > CHUNK_CAPACITY/values.is_empty() || values.len() > CHUNK_CAPACITY + 1/	chunked: oversized chunk accepted
+chunked_list.rs	s/if let Some\(key\) = map.keys\(\).find/if let Some(key) = map.keys().filter(|_| false).find/	chunked: unknown keys accepted
+session_stats.rs	s/if !\(state.last_turn.is_some\(\) && state.last_turn == turn\) \{/if true {/	stats: every step/end counts a turn
+session_stats.rs	s/state.pending_calls.clear\(\);/{}/	stats: turn/end keeps pending calls
+session_stats.rs	s/Some\("text-delta" \| "reasoning-delta"\) => chunk.get\("text"\) != Some\(&json!\(""\)\)/Some("text-delta" | "reasoning-delta") => true/	stats: empty delta is a token
+session_stats.rs	s/if !same_step\(open, data\) \|\| open.first_token_time.is_some\(\) \{/if !same_step(open, data) {/	stats: retry overwrites first token
+session_stats.rs	s/\.filter\(\|value\| value.is_finite\(\) && \*value >= 0.0\)//	stats: negative usage accepted
+checkpoint_policy.rs	s/            agent.flush\(\).await\?;\n            if \*exec.signal.borrow\(\)/            if *exec.signal.borrow()/	checkpoint: no tool checkpoint
+checkpoint_policy.rs	s/\(Some\(agent\), None\) => agent.clone\(\)/(Some(agent), _) => agent.clone()/	checkpoint: nested call checkpoints
+checkpoint_policy.rs	s/            if \*exec.signal.borrow\(\) \{\n                return Ok\(aborted_before_dispatch\(\)\);\n            \}\n//	checkpoint: no abort after checkpoint
+checkpoint_policy.rs	s/            input.agent.flush\(\).await\?;\n//	checkpoint: no pre-step checkpoint
+checkpoint_policy.rs	s/Err\(error\) => return Some\(failure_chunk\(&error, "UNKNOWN", false\)\)/Err(_) => self.phase = Phase::Streaming(Box::new(crate::plugin_host::registries::llm::Chunks(Default::default())))/	checkpoint: rejection swallowed
+deliverable_file_references.rs	s/append :24 or :24\\u\{2013\}30/append :24 or :24-30/	deliverable: text drift
+deliverable_file_references.rs	s/section_order\("DELIVERABLE_FILE_REFERENCES"\)/section_order("STRUCTURED_OUTPUT")/	deliverable: order drift
+tool_present.rs	s/        if result.is_error \{\n            return;\n        \}\n//	present: blocked result recorded
+tool_present.rs	s/requested.len\(\) as u64 > self.max_files/requested.len() as u64 >= self.max_files/	present: maxFiles off by one
+tool_present.rs	s/if entry.is_some_and\(\|entry\| entry.path_type != PathType::File\)/if entry.is_some_and(|entry| entry.path_type == PathType::Other)/	present: symlink accepted
+tool_present.rs	s/if boundary.open_turn_start_seq.is_none\(\) \{/if false {/	present: closed turn accepted
+title_llm.rs	s/if input_bytes > config.max_input_bytes/if input_bytes >= config.max_input_bytes/	title-llm: byte bound off by one
+title_llm.rs	s/Some\("error" \| "aborted"\) => Err/Some("error" | "aborted") if false => Err/	title-llm: failure finish accepted
+title_llm.rs	s/                max_tokens: Some\(max_tokens\),/                max_tokens: None,/	title-llm: output cap dropped
+title_llm.rs	s/    if let Some\(route\) = &config.route \{\n        return Ok\(route.clone\(\)\);\n    \}\n//	title-llm: explicit route ignored
+title_first_prompt_llm.rs	s/Some\(\(marker, inner\)\) if !inner.contains\(marker\) => inner.to_owned\(\)/Some((_marker, inner)) => inner.to_owned()/	first-prompt: inner marker check dropped
+title_first_prompt_llm.rs	s/frame_messages\(&\[first.to_json\(\)\]\)/frame_messages(\&request.messages.iter().map(|m| m.to_json()).collect::<Vec<_>>())/	first-prompt: all messages framed
+title_first_prompt_llm.rs	s/reasoning.efforts.first\(\).cloned\(\)/reasoning.efforts.last().cloned()/	first-prompt: ceiling effort
+tool_session_control.rs	s/        if id == caller \{/        if false {/	session-control: self message allowed
+tool_session_control.rs	s/            return Err\(aborted\(\)\);\n        \}\n        self.archived\(&id\)\?;\n        let message/            return Err(aborted());\n        }\n        let message/	session-control: no archive recheck
+tool_session_control.rs	s/Err\(error\) if error.code == "session\/agent-busy"/Err(error) if error.code == "never"/	session-control: busy not mapped

@@ -1,331 +1,60 @@
-cargo-q: waiting for a build slot (0s)
-   Compiling proc-macro2 v1.0.107
-   Compiling unicode-ident v1.0.27
-   Compiling quote v1.0.47
-   Compiling libc v0.2.191
-   Compiling serde_core v1.0.230
-   Compiling shlex v2.0.1
-   Compiling find-msvc-tools v0.1.17
-   Compiling icu_normalizer_data v2.4.0
-   Compiling icu_properties_data v2.4.0
-   Compiling siphasher v1.0.4
-   Compiling zmij v1.0.23
-   Compiling phf_shared v0.14.0
-   Compiling stable_deref_trait v1.2.1
-   Compiling memchr v2.8.4
-   Compiling cfg-if v1.0.5
-   Compiling fastrand v2.5.0
-   Compiling getrandom v0.4.4
-   Compiling smallvec v1.16.6
-   Compiling phf_generator v0.14.0
-   Compiling dunce v1.0.5
-    Checking writeable v0.6.4
-   Compiling serde v1.0.230
-   Compiling itoa v1.0.19
-   Compiling thiserror v2.0.21
-    Checking utf_types v1.0.0
-    Checking litemap v0.8.3
-   Compiling objc2 v0.6.5
-   Compiling typeid v1.0.3
-   Compiling time-core v0.1.9
-   Compiling num-conv v0.2.2
-    Checking utf8_iter v1.1.0
-    Checking core-foundation-sys v0.8.7
-   Compiling serde_json v1.0.157
-   Compiling bitflags v2.13.2
-    Checking objc2-encode v4.1.0
-   Compiling jobserver v0.1.35
-   Compiling strsim v0.11.1
-   Compiling cc v1.13.0
-   Compiling ident_case v1.0.1
-   Compiling syn v3.0.10
-   Compiling syn v2.0.119
-   Compiling erased-serde v0.4.11
-   Compiling parking_lot_core v0.9.12
-    Checking bytes v1.12.2
-   Compiling scopeguard v1.2.0
-   Compiling objc2-exception-helper v0.1.1
-   Compiling crc32fast v1.5.6
-   Compiling new_debug_unreachable v1.0.6
-   Compiling lock_api v0.4.14
-   Compiling string_cache_codegen v0.11.2
-    Checking utf16_iter v1.1.0
-   Compiling synstructure v0.14.0
-   Compiling zerovec-derive v0.11.7
-   Compiling displaydoc v0.2.7
-   Compiling serde_derive v1.0.230
-   Compiling phf_macros v0.14.0
-   Compiling thiserror-impl v2.0.21
-   Compiling darling_core v0.24.1
-   Compiling zerofrom-derive v0.1.8
-   Compiling yoke-derive v0.8.4
-   Compiling darling_macro v0.24.1
-   Compiling phf v0.14.0
-   Compiling phf_codegen v0.14.0
-   Compiling anyhow v1.0.105
-    Checking zerofrom v0.1.8
-   Compiling darling v0.24.1
-   Compiling precomputed-hash v0.1.1
-    Checking write16 v1.0.0
-   Compiling web_atoms v0.3.0
-   Compiling parking_lot v0.12.5
-    Checking percent-encoding v2.3.2
-   Compiling winnow v1.0.5
-   Compiling string_cache v0.11.0
-    Checking http v1.6.0
-   Compiling toml_parser v1.1.7+spec-1.1.0
-    Checking errno v0.3.15
-   Compiling yoke v0.8.4
-   Compiling dtoa v1.0.11
-   Compiling log v0.4.35
-   Compiling serde_with_macros v3.25.0
-   Compiling toml_writer v1.2.0+spec-1.1.0
-    Checking pin-project-lite v0.2.19
-   Compiling dtoa-short v0.3.5
-   Compiling derive_more-impl v2.1.1
-   Compiling cssparser-macros v0.7.1
-   Compiling form_urlencoded v1.2.3
+     Locking 11 packages to highest compatible versions
+      Adding core_detect v1.0.0
+      Adding encoding_rs v0.8.44
+      Adding inotify v0.11.5
+      Adding inotify-sys v0.1.8
+      Adding kqueue v1.2.1
+      Adding kqueue-sys v1.1.2
+      Adding multiversion_no_op v1.0.0
+      Adding notify v8.2.2
+      Adding notify-types v2.3.1
+      Adding objc2-core-services v0.3.2
+      Adding simdutf8 v0.1.5
     Checking objc2-core-foundation v0.3.2
-    Checking block2 v0.6.2
-   Compiling semver v1.0.28
-   Compiling serde_spanned v1.1.3
-   Compiling toml_datetime v1.1.3+spec-1.1.0
-    Checking zerovec v0.11.9
-    Checking zerotrie v0.2.5
-   Compiling toml v1.2.3+spec-1.1.0
-   Compiling uuid v1.29.3
-   Compiling tendril v0.5.1
-   Compiling cmake v0.1.54
-   Compiling tinystr v0.8.5
-    Checking potential_utf v0.1.6
-   Compiling icu_locale_core v2.4.0
-   Compiling aho-corasick v1.1.5
-   Compiling alloc-no-stdlib v3.0.0
-    Checking icu_collections v2.4.0
-    Checking equivalent v1.0.3
-   Compiling fs_extra v1.3.0
-    Checking hashbrown v0.17.2
-   Compiling icu_provider v2.4.0
-   Compiling camino v1.2.6
-    Checking foldhash v0.2.0
-    Checking objc2-foundation v0.3.2
-   Compiling regex-syntax v0.8.12
-   Compiling aws-lc-sys v0.39.1
-   Compiling alloc-stdlib v0.3.0
-    Checking icu_properties v2.4.0
-    Checking icu_normalizer v2.4.0
-    Checking indexmap v2.14.2
-   Compiling derive_more v2.1.1
-   Compiling idna_adapter v1.2.2
-   Compiling regex-automata v0.4.19
-   Compiling idna v1.1.0
-   Compiling url v2.5.9
-   Compiling cssparser v0.38.0
-   Compiling swift-rs v1.0.9
-   Compiling serde_derive_internals v0.29.1
-   Compiling markup5ever v0.40.0
-   Compiling servo_arc v0.5.0
-   Compiling powerfmt v0.2.1
-    Checking simd-adler32 v0.3.10
-   Compiling deranged v0.5.9
-   Compiling web-time v1.1.0
-   Compiling schemars v0.8.22
-   Compiling fnv v1.0.7
-   Compiling rustc-hash v2.1.4
-   Compiling bit-vec v0.10.2
-   Compiling cfb v0.14.0
-   Compiling html5ever v0.40.1
-   Compiling time v0.3.55
-   Compiling bit-set v0.11.1
-   Compiling schemars_derive v0.8.22
-   Compiling selectors v0.41.0
-   Compiling regex v1.13.2
-   Compiling jsonptr v0.8.2
-   Compiling brotli-decompressor v6.4.2
-   Compiling cargo-platform v0.3.3
-    Checking signal-hook-registry v1.4.9
-   Compiling tokio-macros v2.7.2
-    Checking mio v1.2.5
-    Checking socket2 v0.6.5
-   Compiling quick-xml v0.42.0
-    Checking once_cell v1.21.4
-   Compiling dyn-clone v1.0.20
-   Compiling base64 v0.21.7
-    Checking futures-core v0.3.34
-   Compiling pkg-config v0.3.34
-   Compiling base64 v0.23.1
-   Compiling tauri-utils v2.11.0
-   Compiling same-file v1.0.6
-    Checking adler2 v2.0.1
-   Compiling plist v1.10.5
-   Compiling walkdir v2.5.1
-   Compiling json-patch v5.0.0
+    Checking phf_shared v0.14.0
     Checking tokio v1.54.1
-   Compiling brotli v9.1.5
-   Compiling cargo_metadata v0.23.1
-   Compiling dom_query v0.30.0
-   Compiling infer v0.22.0
-   Compiling serde-untagged v0.1.9
-   Compiling urlpattern v0.6.0
-   Compiling serde_with v3.25.0
-    Checking core-foundation v0.10.1
-   Compiling aws-lc-rs v1.16.2
-   Compiling ctor v1.0.14
-   Compiling glob v0.3.4
-    Checking miniz_oxide v0.9.1
-   Compiling time-macros v0.2.32
-    Checking zlib-rs v0.6.9
-   Compiling crossbeam-utils v0.8.23
-   Compiling typenum v1.20.1
-    Checking zeroize v1.8.2
-   Compiling autocfg v1.5.1
-   Compiling num-traits v0.2.19
-   Compiling hybrid-array v0.4.15
-    Checking flate2 v1.1.11
-    Checking dpi v0.1.2
-   Compiling version_check v0.9.5
-    Checking raw-window-handle v0.6.2
-   Compiling cookie v0.18.3
-    Checking rustls-pki-types v1.14.0
-    Checking http-body v1.1.0
-    Checking untrusted v0.9.0
-    Checking futures-task v0.3.34
-   Compiling httparse v1.10.1
-   Compiling system-configuration-sys v0.6.0
-   Compiling rustls v0.23.37
-    Checking slab v0.4.12
-    Checking futures-util v0.3.34
-    Checking crossbeam-channel v0.5.17
-   Compiling crypto-common v0.2.2
-   Compiling block-buffer v0.12.2
-   Compiling miniz_oxide v0.8.9
-   Compiling fdeflate v0.3.7
-   Compiling zstd-sys v2.2.0+zstd.1.6.0
-    Checking tracing-core v0.1.36
-   Compiling tracing-attributes v0.1.31
-   Compiling foreign-types-macros v0.2.4
-    Checking try-lock v0.2.5
-    Checking foreign-types-shared v0.3.1
-    Checking subtle v2.6.1
-   Compiling const-oid v0.10.3
-    Checking tower-service v0.3.3
-   Compiling heck v0.5.0
-   Compiling icu_locale_fallback_data v2.4.0
-    Checking option-ext v0.2.0
-   Compiling digest v0.11.3
-    Checking dirs-sys v0.5.0
-    Checking want v0.3.2
-    Checking foreign-types v0.5.0
-    Checking png v0.18.1
-    Checking tracing v0.1.44
-   Compiling wry v0.58.2
-    Checking objc2-quartz-core v0.3.2
-    Checking core-graphics-types v0.2.0
-   Compiling rustc_version v0.4.1
-    Checking dispatch2 v0.3.1
-    Checking core-foundation v0.9.4
-   Compiling cpufeatures v0.3.1
-   Compiling byteorder v1.5.1
-   Compiling cfg_aliases v0.2.2
-   Compiling muda v0.22.2
-    Checking atomic-waker v1.1.2
-   Compiling tauri-runtime v2.13.0
-   Compiling vcpkg v0.2.15
-    Checking objc2-app-kit v0.3.2
-    Checking hyper v1.13.1
-   Compiling libsqlite3-sys v0.35.0
-   Compiling nix v0.29.0
-   Compiling ico v0.6.0
-   Compiling sha2 v0.11.3
-   Compiling embed-resource v3.0.12
-    Checking system-configuration v0.7.0
-    Checking core-graphics v0.25.0
-    Checking dirs v7.0.0
-    Checking futures-channel v0.3.34
-    Checking sync_wrapper v1.0.3
-    Checking keyboard-types v0.8.3
-    Checking security-framework-sys v2.15.0
-   Compiling tray-icon v0.27.0
-   Compiling icu_collator_data v2.4.0
-   Compiling rustix v1.1.6
-    Checking foldhash v0.1.5
-   Compiling zstd-safe v7.4.2
-   Compiling getrandom v0.3.4
-    Checking pxfm v0.1.30
-   Compiling tauri-runtime-wry v2.13.0
-    Checking ipnet v2.12.3
-   Compiling icu_locale_data v2.4.0
-    Checking tower-layer v0.3.3
-    Checking hyper-util v0.1.21
-    Checking tower v0.5.3
-    Checking moxcms v0.8.1
-    Checking hashbrown v0.15.5
-    Checking security-framework v3.5.1
-    Checking icu_locale_fallback v2.4.0
-   Compiling tauri-winres v0.3.7
-   Compiling cargo_toml v1.0.1
-    Checking hashbrown v0.16.1
-    Checking objc2-core-graphics v0.3.2
-   Compiling serialize-to-javascript-impl v0.1.2
-    Checking byteorder-lite v0.1.0
-    Checking countme v3.0.1
-    Checking text-size v1.1.1
-    Checking hashbrown v0.14.5
-   Compiling static_vcruntime v3.0.0
-    Checking bytemuck v1.25.2
-    Checking rustc-hash v1.1.0
-    Checking hashlink v0.11.1
-    Checking image v0.25.10
-    Checking rowan v0.16.1
-    Checking serialize-to-javascript v0.1.2
-    Checking hashlink v0.10.0
-    Checking tower-http v0.6.11
-    Checking http-body-util v0.1.5
-   Compiling serde_repr v0.1.21
+    Checking scopeguard v1.2.0
+    Checking parking_lot_core v0.9.12
+    Checking new_debug_unreachable v1.0.6
+   Compiling rustversion v1.0.23
+    Checking precomputed-hash v0.1.1
+    Checking notify-types v2.3.1
+    Checking simdutf8 v0.1.5
+   Compiling multiversion_no_op v1.0.0
    Compiling ported-runtime v0.1.0 (/Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/runtime)
-    Checking iana-time-zone v0.1.65
-    Checking cvt v0.1.2
-   Compiling rfd v0.16.1
-    Checking arraydeque v0.5.1
-    Checking jiff-core v0.1.8
-    Checking fallible-iterator v0.3.0
-    Checking mime v0.3.18
-    Checking fallible-streaming-iterator v0.1.9
-    Checking embed_plist v1.2.2
-    Checking tinyvec v1.13.3
-    Checking jiff v0.2.46
-    Checking rusqlite v0.37.0
-    Checking yaml-rust2 v0.11.1
-    Checking unicode-normalization v0.1.26
-    Checking tempfile v3.27.0
-    Checking fs_at v0.2.1
-    Checking chrono v0.4.45
-    Checking icu_locale v2.4.0
-    Checking icu_collator v2.4.1
-    Checking zstd v0.13.6
-    Checking yaml-edit v0.3.6
-    Checking zip v4.6.1
-    Checking roxmltree v0.21.2
-    Checking libloading v0.8.9
-    Checking sys-locale v0.3.2
-    Checking base64 v0.22.1
-    Checking jiff-tzdb v0.1.10
-    Checking ttf-parser v0.25.1
-    Checking sha1_smol v1.0.1
-    Checking open v5.4.4
-    Checking rustls-webpki v0.103.13
+    Checking phf v0.14.0
+    Checking lock_api v0.4.14
+    Checking tendril v0.5.1
+    Checking tauri-utils v2.11.0
+    Checking parking_lot v0.12.5
+    Checking string_cache v0.11.0
+    Checking web_atoms v0.3.0
+    Checking hyper v1.13.1
+    Checking tower v0.5.3
     Checking tokio-rustls v0.26.4
-    Checking rustls-platform-verifier v0.6.2
+    Checking tower-http v0.6.11
+    Checking hyper-util v0.1.21
+   Compiling encoding_rs v0.8.44
+    Checking markup5ever v0.40.0
+    Checking objc2-foundation v0.3.2
+    Checking objc2-core-graphics v0.3.2
+    Checking objc2-core-services v0.3.2
+    Checking html5ever v0.40.1
+    Checking notify v8.2.2
     Checking hyper-rustls v0.27.7
     Checking reqwest v0.13.5
-   Compiling tauri-codegen v2.8.0
-   Compiling tauri-build v2.8.0
+    Checking objc2-quartz-core v0.3.2
+    Checking objc2-app-kit v0.3.2
     Checking objc2-web-kit v0.3.2
+    Checking muda v0.22.2
     Checking tao v0.38.0
     Checking window-vibrancy v0.8.1
-   Compiling tauri v2.13.0
-   Compiling tauri-macros v2.8.0
-   Compiling ported-desktop v0.1.0 (/Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/desktop)
+    Checking rfd v0.16.1
+    Checking tray-icon v0.27.0
+    Checking wry v0.58.2
+    Checking tauri-runtime v2.13.0
+    Checking tauri-runtime-wry v2.13.0
+    Checking tauri v2.13.0
     Checking tauri-plugin-single-instance v2.5.5
 warning: unused import: `every`
  --> /Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/runtime/src/native_value_bodies/mod.rs:2:84
@@ -1904,6 +1633,29 @@ warning: unused import: `ScheduleInstant`
 9 |         due_groups, next_wakeup, Destination, Occurrence, ScheduleInstant, TimeSource,
   |                                                           ^^^^^^^^^^^^^^^
 
+warning: variable does not need to be mutable
+  --> /Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/runtime/src/plugins/terminal/bash/sanitize.rs:61:13
+   |
+61 |         let mut append = |value: &str, tracking: bool, text: &mut String, tail: &mut String| {
+   |             ----^^^^^^
+   |             |
+   |             help: remove this `mut`
+   |
+   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `Package` is more private than the item `BundleDir::Embedded::0`
+  --> /Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/runtime/src/plugins/plugin_manager/profile.rs:97:14
+   |
+97 |     Embedded(&'static crate::package_resources::Package),
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `BundleDir::Embedded::0` is reachable at visibility `pub`
+   |
+note: but type `Package` is only usable at visibility `pub(crate)`
+  --> /Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/runtime/src/package_resources.rs:17:1
+   |
+17 | pub(crate) struct Package {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: `#[warn(private_interfaces)]` on by default
+
 warning: function `truthy` is never used
   --> /Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/runtime/src/predicate_consumers/mod.rs:15:4
    |
@@ -2382,7 +2134,34 @@ warning: associated items `stdout`, `write`, `notify`, `result`, and `error` are
 27 |     pub fn error(&self, id: &Value, code: i64, message: &str) {
    |            ^^^^^
 
-warning: `ported-runtime` (lib) generated 335 warnings (run `cargo fix --lib -p ported-runtime` to apply 5 suggestions)
+warning: field `affected_paths` is never read
+   --> /Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/runtime/src/plugins/fs/patch.rs:713:9
+    |
+710 | pub struct PatchValue {
+    |            ---------- field in this struct
+...
+713 |     pub affected_paths: Vec<String>,
+    |         ^^^^^^^^^^^^^^
+    |
+    = note: `PatchValue` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: method `watch_modules` is never used
+   --> /Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/runtime/src/plugins/hmr/mod.rs:754:14
+    |
+386 | impl Hmr {
+    | -------- method in this implementation
+...
+754 |     async fn watch_modules(&self) -> Result<(), String> {
+    |              ^^^^^^^^^^^^^
+
+warning: function `plugin` is never used
+  --> /Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/runtime/src/plugins/skill/mod.rs:16:15
+   |
+16 | pub(super) fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
+   |               ^^^^^^
+
+warning: `ported-runtime` (lib) generated 340 warnings (run `cargo fix --lib -p ported-runtime` to apply 6 suggestions)
+    Checking ported-desktop v0.1.0 (/Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/desktop)
 warning: unused import: `Manager`
  --> src/renderer_diagnostics.rs:4:13
   |
@@ -2830,4 +2609,4 @@ warning: constant `MAX_DURATION` is never used
   |                  ^^^^^^^^^^^^
 
 warning: `ported-desktop` (bin "ported-desktop") generated 59 warnings (run `cargo fix --bin "ported-desktop" -p ported-desktop` to apply 7 suggestions)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 51.98s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 44.25s

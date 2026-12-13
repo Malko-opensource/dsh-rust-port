@@ -198,6 +198,7 @@ impl Inbox {
     }
 
     /// An inbox from its queues and claim lists (the projection state `{queues, claim}`).
+    #[cfg(test)]
     pub(crate) fn from_parts(
         next_turn: Vec<InboxMessage>,
         next_step: Vec<InboxMessage>,
@@ -208,6 +209,7 @@ impl Inbox {
     }
 
     /// The claim lists: `(pending, interrupted)`.
+    #[cfg(test)]
     pub(crate) fn claims(&self) -> (&[InboxMessage], &[InboxMessage]) {
         (&self.pending, &self.interrupted)
     }

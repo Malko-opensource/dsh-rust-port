@@ -1,0 +1,18 @@
+### Findings
+
+- **BLOCKER — `sessionStats` has no client delivery.** [session_stats.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-leaves2/runtime/src/plugins/leaves2/session_stats.rs:14) registers a fold, but the known host gap means clients cannot receive the original’s `sessionStats` view, snapshot, or change feed. The plugin can appear active while its main observable result is absent. The Rust tests check the internal state, so they cannot catch this gap.
+
+- **BLOCKER — a successful `present` result can lose its delivery record.** [tool_present.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-leaves2/runtime/src/plugins/leaves2/tool_present.rs:243) warns and continues if appending `deliverables/presented` fails. The original propagates that failure. This can report success without the durable event, and no test covers the append failure.
+
+- **SHOULD-FIX — title failure identity is dropped at the provider seam.** [title_first_prompt_llm.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-leaves2/runtime/src/plugins/leaves2/title_first_prompt_llm.rs:185) converts `TitleLlmError` to its message. `SESSION_TITLE_TIMEOUT`, `timeoutMs`, `NO_ADAPTER`, and terminal failure codes therefore do not survive a call through `sessionTitle`, although the library’s direct tests assert them.
+
+- **SHOULD-FIX — null configuration values are accepted differently.** [title_llm.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-leaves2/runtime/src/plugins/leaves2/title_llm.rs:66) treats a null `provider` or `model` as absent; the original treats it as supplied and rejects the invalid pair. [tool_present.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-leaves2/runtime/src/plugins/leaves2/tool_present.rs:82) defaults a null `maxFiles` to 8, whereas the original schema rejects it. Add boundary tests for both.
+
+- **SHOULD-FIX — cancellation can cancel controller resolution itself.** [tool_session_control.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-leaves2/runtime/src/plugins/leaves2/tool_session_control.rs:137) drops the `resolve_agent` future when cancellation wins `select!`. The original stops waiting on a shared restoration without cancelling that work. The current test establishes that no message is steered after cancellation, but does not establish that restoration remains owned.
+
+The checkpoint ordering, stats fold rules, first-token handling of packed runs, and `present` path checks match the inspected originals. The documented checkpoint stream failure is visible as an error finish and prevents adapter dispatch; the missing session controller keeps its plugin pending. The absent prompt retirement text and tool call card remain host gaps with observable effects on unload and presentation.
+
+Read-only review; Cargo was not run.
+
+do not integrate
+EXIT 0

@@ -1,0 +1,138 @@
+//! `sessionQuery.observeSession` (`session-query/src/observation.ts`
+//! `SessionObservationReader.read`): one live-preferred exact cut of a Session.
+//!
+//! A bound live writer is read under its lock; otherwise the stored log is
+//! read cold without making the Session live. Projection values are the
+//! registry's baseline of that cut (every unit the registry has registered).
+use super::super::{error::HostError, ObserveFailure, SessionHost};
+use crate::wire::WireText;
+use serde_json::Value;
+use std::{collections::BTreeMap, future::Future, pin::Pin, sync::Arc};
+
+/// Same shape as `plugin_host::BoxFuture`.
+pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+/// Same shape as `plugin_host::registries::Signal`: `true` once aborted.
+pub type Signal = tokio::sync::watch::Receiver<bool>;
+
+/// `SessionObservation` (projection mode `all`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SessionObservation {
+    pub header: Value,
+    pub events: Vec<Arc<Value>>,
+    pub inherited_event_count: u64,
+    /// `None` when no projection registry is mounted (`ctx.get('sessionProjections')` absent).
+    pub projections: Option<BTreeMap<String, Value>>,
+}
+
+/// A `SessionQueryError` from `observeSession`: its code and message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ObserveError {
+    /// One of the `SESSION_QUERY_*` codes below.
+    pub code: &'static str,
+    pub message: String,
+}
+
+pub const NOT_FOUND: &str = "SESSION_QUERY_SESSION_NOT_FOUND";
+pub const ABORTED: &str = "SESSION_QUERY_ABORTED";
+pub const CORRUPT_SESSION: &str = "SESSION_QUERY_CORRUPT_SESSION";
+pub const SOURCE_CONFLICT: &str = "SESSION_QUERY_SOURCE_CONFLICT";
+pub const PERSISTENCE_FAILED: &str = "SESSION_QUERY_PERSISTENCE_FAILED";
+
+impl ObserveError {
+    fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self { code, message: message.into() }
+    }
+}
+
+impl std::fmt::Display for ObserveError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for ObserveError {}
+
+/// The observation face of `sessionQuery`, for consumers such as the subagent worker.
+pub trait SessionObserver: Send + Sync {
+    fn observe_session(&self, id: &str, signal: Signal) -> BoxFuture<'static, Result<SessionObservation, ObserveError>>;
+}
+
+fn aborted(signal: &Signal) -> Result<(), ObserveError> {
+    if *signal.borrow() {
+        return Err(ObserveError::new(ABORTED, "session observation was aborted"));
+    }
+    Ok(())
+}
+
+/// Rust persistence reports failures as text; I/O failures keep their OS
+/// cause, an identity mismatch names it, and everything else is a log the
+/// stored-read validation rejected (the original's restore failure).
+fn read_failure(id: &str, error: String) -> ObserveError {
+    if error.contains("identity mismatch") {
+        ObserveError::new(SOURCE_CONFLICT, format!("session persistence returned another session for \"{id}\": {error}"))
+    } else if error.contains("(os error") || error.contains("database is locked") || error.contains("unable to open") {
+        ObserveError::new(PERSISTENCE_FAILED, format!("failed to observe session \"{id}\": {error}"))
+    } else {
+        ObserveError::new(CORRUPT_SESSION, format!("stored session \"{id}\" is corrupt: {error}"))
+    }
+}
+
+impl SessionHost {
+    /// Synchronous body of [`SessionObserver::observe_session`].
+    pub fn observe_session_now(&self, id: &str) -> Result<SessionObservation, ObserveError> {
+        let key = WireText::from(id);
+        let registry = self.projections.clone();
+        self.observe_with(&key, |header, snapshot, _| {
+            let failed = |e: String| HostError::internal(format!("failed to project session \"{id}\": {e}"));
+            let events = snapshot
+                .event_wires()
+                .map(|raw| serde_json::from_str::<Value>(raw.get()).map(Arc::new))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| HostError::internal(format!("stored session \"{id}\" is corrupt: {e}")))?;
+            let projections = match &registry {
+                None => None,
+                Some(registry) => {
+                    let baseline = registry.replay_snapshot(header, snapshot).map_err(failed)?;
+                    let mut values = BTreeMap::new();
+                    for (key, raw) in baseline.values {
+                        let value = serde_json::from_str(raw.get()).map_err(|e| failed(e.to_string()))?;
+                        values.insert(key.to_string(), value);
+                    }
+                    Some(values)
+                }
+            };
+            Ok(SessionObservation {
+                header: serde_json::to_value(header).map_err(|e| HostError::internal(e.to_string()))?,
+                events,
+                inherited_event_count: snapshot.inherited_count() as u64,
+                projections,
+            })
+        })
+        .map_err(|failure| match failure {
+            ObserveFailure::NotFound => ObserveError::new(NOT_FOUND, format!("session \"{id}\" not found")),
+            ObserveFailure::Header(error) => {
+                if error.contains("identity mismatch") {
+                    read_failure(id, error)
+                } else {
+                    ObserveError::new(PERSISTENCE_FAILED, format!("failed to observe session \"{id}\": {error}"))
+                }
+            }
+            ObserveFailure::Read(error) => read_failure(id, error),
+            // Projection and event decoding failures are `SESSION_QUERY_CORRUPT_SESSION`.
+            ObserveFailure::Callback(error) => ObserveError::new(CORRUPT_SESSION, error.message_string()),
+        })
+    }
+}
+
+impl SessionObserver for SessionHost {
+    fn observe_session(&self, id: &str, signal: Signal) -> BoxFuture<'static, Result<SessionObservation, ObserveError>> {
+        let host = self.clone();
+        let id = id.to_string();
+        Box::pin(async move {
+            aborted(&signal)?;
+            let read = crate::offthread::blocking(move || host.observe_session_now(&id)).await;
+            aborted(&signal)?;
+            read
+        })
+    }
+}

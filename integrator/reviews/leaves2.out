@@ -1,0 +1,8 @@
+### Remaining finding
+
+- **BLOCKER — title errors lose their observable identity.** [title_first_prompt_llm.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-leaves2/runtime/src/plugins/leaves2/title_first_prompt_llm.rs:185) converts `TitleLlmError` to a message before returning through the `sessionTitle` provider seam. The original propagates errors with codes such as `NO_ADAPTER` and `SESSION_TITLE_TIMEOUT`, including `timeoutMs`. The Rust tests assert these fields only for direct calls to `title_llm`; they cannot catch the loss through the registered provider. Recording this as a known difference does not make it harmless.
+
+The other round-one responses check out against the inspected code and original: `sessionStats` registration is withheld, the original tools pipeline logs a `tools/result` observer failure while preserving the result, null configuration handling was corrected, and the controller contract explicitly requires restoration to outlive a cancelled waiter. This was a read-only review; Cargo was not run.
+
+integrate after blockers
+EXIT 0

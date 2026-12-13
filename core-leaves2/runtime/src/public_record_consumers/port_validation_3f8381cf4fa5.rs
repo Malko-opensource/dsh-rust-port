@@ -1,0 +1,3 @@
+#![allow(non_snake_case,unused_parens)]
+
+pub fn F_wireId<Marker>(a0:&crate::public_types::Unknown,a1:&crate::wire::WireText)->Result<crate::brand::BrandedString<Marker>,super::Rejection>{match a0{crate::public_types::Unknown::Text(value)=>crate::public_record_consumers::port_identity_2fe58ab20584::F_inspectorId::<Marker>(value,a1),_=>Err(super::Rejection{name:"Error",message:{let mut text=Vec::new();text.extend_from_slice(&[105,110,115,112,101,99,116,111,114,32,112,114,111,116,111,99,111,108,58,32]);text.extend_from_slice(&a1.0);text.extend_from_slice(&[32,109,117,115,116,32,98,101,32,97,32,115,116,114,105,110,103]);crate::wire::WireText(text)}})}}

@@ -16,3 +16,4 @@ KILLED: s/next\.apply\(name, &fields, seq\)\?;
             state\.inbox = next;/let _ = next.apply(name, &fields, seq);
             state.inbox = next;/ -> test plugins::session_host::inbox_tests::a_fold_failure_freezes_the_failing_unit_and_later_ones_only ... FAILED test plugins::session_host::inbox_tests::inbox_transitions_replay_the_recorded_original_folds ... FAILED test result: FAILED. 3 passed; 2 failed; 0 ignored; 0 measured; 997 filtered out; finished in 0.01s 
 RERUN (wider filter plugins::session_host::live_tests::observe_projections): KILLED by observe_projections_reports_a_session_bound_between_subscribe_and_fold
+KILLED (sh-landing): observe.rs abort.wait_for(|_| false) -> an_abort_ends_a_stalled_cold_observation

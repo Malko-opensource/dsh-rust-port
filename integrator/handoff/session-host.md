@@ -501,3 +501,26 @@ This is the Grok sesshost4 BLOCKER. The spine applies it; then run session-host'
 - session_host_src/ -> runtime/src/plugins/session_host/ (`pub mod session_host;` in plugins/mod.rs).
 - Overrides differing from shared: session_events.rs, session_events_tests.rs, sqlite_sessions/buffer.rs, sqlite_sessions/live.rs (new today), plus session_history.rs, projection_native.rs (new file), projection_fold.rs, projection_cache.rs, session_inbox.rs, sqlite_sessions.rs, host_stream/mod.rs, desktop_profile.rs. Never copy host_stream/contract.rs or tool_results_contract.rs.
 - Spine BLOCKER (agent_loop.rs run_teardown) not touched here; after it lands, add the `api-session/added` before `api-session/removed` assertion to the spine end-to-end test.
+
+## 2026-12-13 (new Mac) — session-host landing patch (integrator go)
+
+- Re-farmed against shared after integ batch 1 and the spine's run_teardown / asks 56 and 19. No base drift: every bases/ file still equals shared, so no 3-way merge was needed. Check crate: 85 passed, because one shared permissions test now matches the filter. The desktop farm check exits 0.
+- Landing copy: core-session-host/landing (runtime is a real copy of shared runtime; target -> ~/dsh-build/sh-landing; tools/thread-policy.mjs, raster-native.mjs and inventory baseline are copies; the rest are links). Patch: integrator/session-host-landing.patch, 41 files, `git apply --check -p1` clean in dsh-rust-port.
+- Contents:
+  - plugins/session_host/ (new);
+  - `pub mod session_host;` after `pub mod agent_loop;` in plugins/mod.rs;
+  - `pub mod session_host_binding;` in plugins/subagent/mod.rs (ask E: SessionObserver behind sessionQuery);
+  - overrides: session_events{,_tests}.rs (queued_fold), session_history.rs, session_inbox.rs (from_parts/claims now cfg(test)), sqlite_sessions.rs, sqlite_sessions/{buffer,live}.rs, projection_{cache,fold,native}.rs, host_stream/mod.rs.
+- Not in the landing (desktop-on-plugin_host step):
+  - desktop_profile.rs (= runtime_src_desktop_profile.rs.patch, used only by the desktop patches) and its identity-unit patch;
+  - desktop_src_*.patch;
+  - app_src_host-stream*.js.patch.
+  - No native() arm: SessionHost has no plugin wrapper yet. The SDK bundles never mount dsh-api-session-controller. A native dsh-session-query-sqlite arm would also need the projection registry composition (attach_spine and enabled units), which belongs to the desktop-on-plugin_host step.
+- New since the last section: live_tests spine test asserts teardown emits `api-session/added` (agentAvailable false) before `api-session/removed`; a mutant that swaps release before the AgentDisposed listeners in agent_loop.rs fails it. GPT review sh-landing: "integrate", 0 blockers, 2 SHOULD-FIX:
+  1. abort during a stalled cold read: fixed (observe.rs races the blocking read with the signal; test `an_abort_ends_a_stalled_cold_observation`, mutant killed);
+  2. unrecognized persistence failure classified CORRUPT instead of PERSISTENCE_FAILED: not fixed. Rust persistence reports text errors; typed corruption errors from the store are needed to classify like mapPersistenceFailure.
+- Landing results:
+  - check --lib --tests rc 0; 343 warnings, none new in the landed files except `buffer.rs len` (already in shared);
+  - tests 165 passed, 0 failed, 27 ignored (area + plugins::agent_loop + sdk_cli + subagent::session_host_binding);
+  - thread-policy 213, equal to shared.
+- SDK replay (dsh built in the landing copy, `node landing/replay.mjs runtime/target/debug/dsh sh-landing snapshots/sdk`): 5/48 passed, the same five as integ-batch-1b; report landing/inventory/replay/sh-landing.json. An earlier run without the snapshots/sdk filter (31/323) is not comparable; the filtered run overwrote it.

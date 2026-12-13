@@ -1,0 +1,8 @@
+error: test failed, to rerun pass `--lib`
+caught: blocked_claims_report_their_reason
+caught: appended_task_records_keep_the_original_shape
+caught: concurrent_commits_are_serialized_in_call_order
+caught: a_flush_without_a_durability_listener_is_unconfirmed
+caught: projection_folds_match_the_original
+caught: deep_descendants_are_assignable_and_rosters_are_not
+test result: FAILED. 39 passed; 6 failed; 0 ignored; 0 measured; 2023 filtered out; finished in 0.07s

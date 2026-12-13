@@ -1,303 +1,146 @@
-//! `session/control` (`control.ts` `SessionControlController`): one complete
-//! baseline of every attached Session's projections, then one `projection`
-//! frame per committed event that changed at least one unit's view.
+//! `sessionQuery.observeSession` (`session-query/src/observation.ts`
+//! `SessionObservationReader.read`): one live-preferred exact cut of a Session.
 //!
-//! The original drives one Host-wide registry and broadcasts its event
-//! changes. Here each stream keeps its own projection cursors, seeded from the
-//! attached writers' logs after it subscribes, and drives them with the events
-//! each `Published` signal carries, skipping seqs the cursor already covers,
-//! so the cut between the baseline and the first frame is exact. A Session
-//! bound later is seeded from the log its `Created` signal carries; no
-//! signal is resolved against whichever writer owns the id at poll time.
-use super::{error::HostError, SessionHost};
-use crate::{
-    host_stream::FrameSource,
-    plugin_host::BoxFuture,
-    projection_cache::{ProjectionCursor, ProjectionRegistry},
-    session_events::{QueuedFold, SessionSignal, Subscription},
-    sqlite_sessions::LiveSqliteSessions,
-    wire::WireText,
-};
-use serde::Serialize;
-use serde_json::value::RawValue;
-use std::{
-    collections::{HashMap, VecDeque},
-    sync::Arc,
-};
+//! A bound live writer is read under its lock; otherwise the stored log is
+//! read cold without making the Session live. Projection values are the
+//! registry's baseline of that cut (every unit the registry has registered).
+use super::super::{error::HostError, ObserveFailure, SessionHost};
+use crate::wire::WireText;
+use serde_json::Value;
+use std::{collections::BTreeMap, future::Future, pin::Pin, sync::Arc};
 
-/// One open `session/control` stream.
-pub struct Control {
-    registry: ProjectionRegistry,
-    cursors: HashMap<WireText, ProjectionCursor>,
-    /// `session/observeProjections`: the one Session followed; its frames omit `sessionId`.
-    only: Option<WireText>,
-    subscription: Option<Arc<Subscription>>,
-    pending: VecDeque<String>,
-    /// The bound writers a framing error reseeds a Session's cursor from.
-    live: Option<Arc<LiveSqliteSessions>>,
+/// Same shape as `plugin_host::BoxFuture`.
+pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+/// Same shape as `plugin_host::registries::Signal`: `true` once aborted.
+pub type Signal = tokio::sync::watch::Receiver<bool>;
+
+/// `SessionObservation` (projection mode `all`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SessionObservation {
+    pub header: Value,
+    pub events: Vec<Arc<Value>>,
+    pub inherited_event_count: u64,
+    /// `None` when no projection registry is mounted (`ctx.get('sessionProjections')` absent).
+    pub projections: Option<BTreeMap<String, Value>>,
 }
 
-#[derive(Serialize)]
-struct Change<'a> {
-    key: &'static str,
-    val: &'a RawValue,
+/// A `SessionQueryError` from `observeSession`: its code and message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ObserveError {
+    /// One of the `SESSION_QUERY_*` codes below.
+    pub code: &'static str,
+    pub message: String,
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ProjectionFrame<'a> {
-    #[serde(rename = "type")]
-    kind: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    session_id: Option<&'a WireText>,
-    seq: i64,
-    changes: Vec<Change<'a>>,
+pub const NOT_FOUND: &str = "SESSION_QUERY_SESSION_NOT_FOUND";
+pub const ABORTED: &str = "SESSION_QUERY_ABORTED";
+pub const CORRUPT_SESSION: &str = "SESSION_QUERY_CORRUPT_SESSION";
+pub const SOURCE_CONFLICT: &str = "SESSION_QUERY_SOURCE_CONFLICT";
+pub const PERSISTENCE_FAILED: &str = "SESSION_QUERY_PERSISTENCE_FAILED";
+
+impl ObserveError {
+    fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self { code, message: message.into() }
+    }
 }
 
-fn json<T: Serialize + ?Sized>(value: &T) -> Result<String, HostError> {
-    serde_json::to_string(value).map_err(|error| HostError::internal(error.to_string()))
+impl std::fmt::Display for ObserveError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
 }
 
-impl SessionHost {
-    /// Open one generation of Host-wide live control state.
-    pub fn control(&self) -> Result<Control, HostError> {
-        let registry = self.projections.clone().ok_or_else(super::history::projections_unavailable)?;
-        let subscription = self.signals.as_ref().map(|signals| signals.subscribe());
-        let mut control = Control {
-            registry,
-            cursors: HashMap::new(),
-            only: None,
-            subscription,
-            pending: VecDeque::new(),
-            live: self.live.clone(),
-        };
-        // Session ids keep unpaired surrogates, so the record is written by hand.
-        let mut blocks = Vec::new();
-        if let Some(live) = &self.live {
-            let headers = self.headers().map_err(HostError::internal)?;
-            for header in headers {
-                let Some(writer) = live.bound(&header.id) else { continue };
-                let Ok(folded) = live.observe_bound(&writer, |snapshot| control.registry.cursor_snapshot(&header, snapshot)) else {
-                    continue;
-                };
-                let (cursor, baseline) = folded.map_err(HostError::internal)?;
-                control.cursors.insert(header.id.clone(), cursor);
-                blocks.push(format!("{}:{}", json(&header.id)?, json(&baseline)?));
-            }
-        }
-        control.pending.push_back(format!(
-            r#"{{"type":"baseline","value":{{"projections":{{{}}}}}}}"#,
-            blocks.join(",")
-        ));
-        Ok(control)
+impl std::error::Error for ObserveError {}
+
+/// The observation face of `sessionQuery`, for consumers such as the subagent worker.
+pub trait SessionObserver: Send + Sync {
+    fn observe_session(&self, id: &str, signal: Signal) -> BoxFuture<'static, Result<SessionObservation, ObserveError>>;
+}
+
+fn aborted(signal: &Signal) -> Result<(), ObserveError> {
+    if *signal.borrow() {
+        return Err(ObserveError::new(ABORTED, "session observation was aborted"));
+    }
+    Ok(())
+}
+
+/// Rust persistence reports failures as text; I/O failures keep their OS
+/// cause, an identity mismatch names it, and everything else is a log the
+/// stored-read validation rejected (the original's restore failure).
+fn read_failure(id: &str, error: String) -> ObserveError {
+    if error.contains("identity mismatch") {
+        ObserveError::new(SOURCE_CONFLICT, format!("session persistence returned another session for \"{id}\": {error}"))
+    } else if error.contains("(os error") || error.contains("database is locked") || error.contains("unable to open") {
+        ObserveError::new(PERSISTENCE_FAILED, format!("failed to observe session \"{id}\": {error}"))
+    } else {
+        ObserveError::new(CORRUPT_SESSION, format!("stored session \"{id}\" is corrupt: {error}"))
     }
 }
 
 impl SessionHost {
-    /// `session/observeProjections` (`HistoryController.observeProjections`):
-    /// `ready`, then one change frame per committed event of `id` that
-    /// changed a projection, without a baseline. The original's Host-wide
-    /// registry already tracks a live Session, so every event committed after
-    /// the listener registers reports its change. Here the stream subscribes
-    /// first; then, under the bound writer's lock (appends publish under it),
-    /// the log is folded only up to the first event already queued for this
-    /// subscription, so every event committed after the subscription drives a
-    /// frame. A writer bound after the subscription is not folded here: its
-    /// queued `session/created` seeds it (see [`Subscription::queued_fold`]).
-    pub fn observe_projections(&self, id: &WireText) -> Result<Control, HostError> {
-        let registry = self.projections.clone().ok_or_else(super::history::projections_unavailable)?;
-        let subscription = self.subscribe_for_projections();
-        let mut cursors = HashMap::new();
-        let writer = self.live.as_ref().and_then(|live| Some((live, live.bound(id)?)));
-        let header = match &writer {
-            Some(_) => self.header(id).map_err(HostError::internal)?,
-            None => None,
-        };
-        if let (Some((live, writer)), Some(header)) = (writer, header) {
-            // Under the writer's lock (appends publish under it), so the
-            // queue read here and the log agree. A closed writer still bound
-            // is folded from its final log.
-            let folded = live.observe_bound(&writer, |snapshot| {
-                let limit = match subscription.as_ref().map(|queue| queue.queued_fold(id)) {
-                    None | Some(QueuedFold::Whole) => usize::MAX,
-                    Some(QueuedFold::Before(seq)) => seq,
-                    Some(QueuedFold::Skip) => return None,
-                };
-                let before = snapshot.event_wires().take(limit);
-                Some(registry.cursor_events(&header, snapshot.inherited_count() as u64, before))
-            });
-            // `Err`: the writer is gone; a replacement binds after the
-            // subscription, so its `session/created` is queued.
-            if let Ok(Some(folded)) = folded {
-                let (cursor, _) = folded.map_err(HostError::internal)?;
-                cursors.insert(id.clone(), cursor);
+    /// Synchronous body of [`SessionObserver::observe_session`].
+    pub fn observe_session_now(&self, id: &str) -> Result<SessionObservation, ObserveError> {
+        let key = WireText::from(id);
+        let registry = self.projections.clone();
+        self.observe_with(&key, |header, snapshot, _| {
+            let failed = |e: String| HostError::internal(format!("failed to project session \"{id}\": {e}"));
+            let events = snapshot
+                .event_wires()
+                .map(|raw| serde_json::from_str::<Value>(raw.get()).map(Arc::new))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| HostError::internal(format!("stored session \"{id}\" is corrupt: {e}")))?;
+            let projections = match &registry {
+                None => None,
+                Some(registry) => {
+                    let baseline = registry.replay_snapshot(header, snapshot).map_err(failed)?;
+                    let mut values = BTreeMap::new();
+                    for (key, raw) in baseline.values {
+                        let value = serde_json::from_str(raw.get()).map_err(|e| failed(e.to_string()))?;
+                        values.insert(key.to_string(), value);
+                    }
+                    Some(values)
+                }
+            };
+            Ok(SessionObservation {
+                header: serde_json::to_value(header).map_err(|e| HostError::internal(e.to_string()))?,
+                events,
+                inherited_event_count: snapshot.inherited_count() as u64,
+                projections,
+            })
+        })
+        .map_err(|failure| match failure {
+            ObserveFailure::NotFound => ObserveError::new(NOT_FOUND, format!("session \"{id}\" not found")),
+            ObserveFailure::Header(error) => {
+                if error.contains("identity mismatch") {
+                    read_failure(id, error)
+                } else {
+                    ObserveError::new(PERSISTENCE_FAILED, format!("failed to observe session \"{id}\": {error}"))
+                }
             }
-        }
-        Ok(Control {
-            registry,
-            cursors,
-            only: Some(id.clone()),
-            subscription,
-            pending: VecDeque::from([r#"{"type":"ready"}"#.to_owned()]),
-            live: self.live.clone(),
+            ObserveFailure::Read(error) => read_failure(id, error),
+            // Projection and event decoding failures are `SESSION_QUERY_CORRUPT_SESSION`.
+            ObserveFailure::Callback(error) => ObserveError::new(CORRUPT_SESSION, error.message_string()),
         })
     }
-
-    fn subscribe_for_projections(&self) -> Option<Arc<crate::session_events::Subscription>> {
-        let subscription = self.signals.as_ref().map(|signals| signals.subscribe());
-        #[cfg(test)]
-        if let Some(hook) = &self.after_subscribe {
-            hook();
-        }
-        subscription
-    }
 }
 
-impl Control {
-    /// Start tracking a Session attached after the baseline, at the log its
-    /// creation carried; later events drive frames, as the original's eager
-    /// drive reports every event committed after creation.
-    fn attach(
-        &mut self,
-        id: &WireText,
-        header: &crate::session_files::Header,
-        inherited: u64,
-        seed: &[Box<RawValue>],
-    ) -> Result<(), HostError> {
-        if self.cursors.contains_key(id) {
-            return Ok(());
-        }
-        let (cursor, _) = self
-            .registry
-            .cursor_events(header, inherited, seed.iter().map(AsRef::as_ref))
-            .map_err(HostError::internal)?;
-        self.cursors.insert(id.clone(), cursor);
-        Ok(())
-    }
-
-    /// Drive the carried events (first seq `first`) after the cursor.
-    fn drive(&mut self, id: &WireText, first: usize, events: &[Box<RawValue>]) -> Result<(), HostError> {
-        let Some(cursor) = self.cursors.get_mut(id) else {
-            return Ok(());
-        };
-        let registry = &self.registry;
-        let pending = &mut self.pending;
-        let only = &self.only;
-        let result = (|| {
-            for (offset, event) in events.iter().enumerate() {
-                if ((first + offset) as i64) <= cursor.seq() {
-                    continue;
-                }
-                let changes = registry.advance(cursor, event).map_err(HostError::internal)?;
-                if let Some(failure) = cursor.take_failure() {
-                    // The original's drive throws this to the appender; the units
-                    // before the failing one keep folding.
-                    eprintln!("Session control projection: {failure}");
-                }
-                if changes.is_empty() {
-                    continue;
-                }
-                pending.push_back(json(&ProjectionFrame {
-                    kind: "projection",
-                    session_id: only.is_none().then_some(id),
-                    seq: cursor.seq(),
-                    changes: changes.iter().map(|(key, val)| Change { key, val }).collect(),
-                })?);
-            }
-            Ok(())
-        })();
-        if result.is_err() {
-            self.cursors.remove(id);
-        }
-        result
-    }
-
-    fn apply(&mut self, signal: SessionSignal) -> Result<(), HostError> {
-        if self.only.as_ref().is_some_and(|only| only != signal.session_id()) {
-            return Ok(());
-        }
-        match signal {
-            SessionSignal::Created { id, header, inherited, seed, .. } => self.attach(&id, &header, inherited, &seed),
-            SessionSignal::Published { id, count, events, .. } => {
-                self.drive(&id, count.saturating_sub(events.len()), &events)
-            }
-            SessionSignal::Disposed { id } => {
-                self.cursors.remove(&id);
-                Ok(())
-            }
-            _ => Ok(()),
-        }
-    }
-
-    /// The next frame; `None` when the Host closes the stream source.
-    pub async fn next_frame(&mut self) -> Option<Result<String, String>> {
-        loop {
-            if let Some(frame) = self.pending.pop_front() {
-                return Some(Ok(frame));
-            }
-            let Some(subscription) = self.subscription.clone() else {
-                return std::future::pending().await;
+impl SessionObserver for SessionHost {
+    fn observe_session(&self, id: &str, signal: Signal) -> BoxFuture<'static, Result<SessionObservation, ObserveError>> {
+        let host = self.clone();
+        let id = id.to_string();
+        Box::pin(async move {
+            aborted(&signal)?;
+            // The original passes the signal into the persistence stat and
+            // load, so an abort ends a stalled read at once; the blocking
+            // job is left to finish and its result dropped.
+            let read = crate::offthread::blocking(move || host.observe_session_now(&id));
+            let mut abort = signal.clone();
+            let read = tokio::select! {
+                read = read => read,
+                Ok(_) = abort.wait_for(|aborted| *aborted) => return Err(ObserveError::new(ABORTED, "session observation was aborted")),
             };
-            let signal = subscription.next().await?;
-            let id = signal.session_id().clone();
-            if let Err(error) = self.apply(signal) {
-                self.resync(&id, error);
-            }
-        }
-    }
-
-    /// A framing error (a sequence gap, an unreadable event, a log that does
-    /// not fold): this stream's cursor of `id` no longer matches the log. The
-    /// original's projections are one Host-wide registry driven by the
-    /// appender, so its control and projection streams never fail on one
-    /// Session (`control.ts` ends only on abort). The cursor is reseeded from
-    /// the bound writer's current log, and one `projection` frame at its seq
-    /// carries every value, replacing whatever the consumer held. Without a
-    /// bound writer the Session is no longer tracked; its next creation
-    /// attaches it again.
-    fn resync(&mut self, id: &WireText, error: HostError) {
-        eprintln!("Session control projection resync: {}", error.into_ipc());
-        self.cursors.remove(id);
-        let registry = &self.registry;
-        let reseeded = self.live.as_ref().and_then(|live| {
-            let writer = live.bound(id)?;
-            let header = live.bound_headers().into_iter().find(|header| &header.id == id)?;
-            live.observe_bound(&writer, |snapshot| registry.cursor_snapshot(&header, snapshot)).ok()
-        });
-        let (cursor, baseline) = match reseeded {
-            Some(Ok(reseeded)) => reseeded,
-            Some(Err(error)) => {
-                eprintln!("Session control projection resync: {error}");
-                return;
-            }
-            None => return,
-        };
-        let frame = json(&ProjectionFrame {
-            kind: "projection",
-            session_id: self.only.is_none().then_some(id),
-            seq: baseline.as_of_seq,
-            changes: baseline.values.iter().map(|(key, val)| Change { key, val }).collect(),
-        });
-        match frame {
-            Ok(frame) => {
-                self.cursors.insert(id.clone(), cursor);
-                self.pending.push_back(frame);
-            }
-            Err(error) => eprintln!("Session control projection resync: {}", error.into_ipc()),
-        }
-    }
-}
-
-impl Drop for Control {
-    fn drop(&mut self) {
-        if let Some(subscription) = &self.subscription {
-            subscription.close();
-        }
-    }
-}
-
-impl FrameSource for Control {
-    fn next(&mut self) -> BoxFuture<'_, Option<Result<String, String>>> {
-        Box::pin(self.next_frame())
+            aborted(&signal)?;
+            read
+        })
     }
 }

@@ -1,0 +1,8 @@
+**SHOULD-FIX** — [session_host/session_query/observe.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/landing/runtime/src/plugins/session_host/session_query/observe.rs:128): cancellation is checked only before and after the blocking observation. An abort during a stalled cold read cannot complete until that read returns. The pinned `observation.ts` passes the signal into persistence stat and load, so this changes observable abort behavior.
+
+**SHOULD-FIX** — [session_host/session_query/observe.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-session-host/landing/runtime/src/plugins/session_host/session_query/observe.rs:78): error codes are inferred from message substrings. A persistence failure without one of the recognized strings becomes `SESSION_QUERY_CORRUPT_SESSION`; the original classifies an unrecognized persistence failure as `SESSION_QUERY_PERSISTENCE_FAILED`.
+
+I found no blocker in the override merges, close and release ordering, queued generation fold, resync frame shape, or `try_apply` handling. The declarations register the modules; the held desktop hookup leaves session-host routes unserved for now, but does not hide a defect in this landing. No native provider is required at this step. This was a read-only review; cargo was not run.
+
+integrate
+EXIT 0

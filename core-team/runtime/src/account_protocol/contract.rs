@@ -1,0 +1,25 @@
+// Generated from the pinned account provider, client metadata and build version.
+pub(super) const CLIENT_VERSION: &str = "0.2.3-alpha.3";
+pub(super) const TOKEN_HEADER: &str = "x-dsh-auth-token";
+pub(super) const INIT: &str = "/auth-api/v0/dsh/auth_init";
+pub(super) const EXCHANGE: &str = "/auth-api/v0/dsh/auth_exchange";
+pub(super) const CANCEL: &str = "/auth-api/v0/dsh/auth_cancel";
+pub(super) const AUTHORIZE: &str = "/dsh/authorize";
+pub(super) const AUTHORIZED: &str = "/dsh/authorized";
+pub(super) const CURRENT: &str = "/auth-api/v0/users/current";
+pub(super) const SUMMARY: &str = "/api/v0/users/get_user_summary";
+pub(super) const LIST: &str = "/api/v0/users/notifications/list";
+pub(super) const CONTENT_PREFIX: &str = "/api/v0/users/notifications/content?id=";
+pub(super) const EVENT: &str = "/api/v0/users/notifications/events";
+pub(super) const LOGOUT: &str = "/auth-api/v0/users/logout";
+pub(super) const WINDOWS: &str = "desktop-win";
+pub(super) const MAC: &str = "desktop-mac";
+pub(super) const ZH: &str = "zh_CN";
+pub(super) const EN: &str = "en_US";
+pub(super) const DISPLAYED: &str = "displayed";
+pub(super) const CTA_CLICKED: &str = "cta_clicked";
+pub(super) const DISMISSED: &str = "dismissed";
+pub(super) const RESERVED: &[&str] = &["authorization", "x-dsh-auth-token", "host", "content-length", "transfer-encoding", "connection", "content-type"];
+pub(super) const BODY_LIMIT: usize = 65536;
+pub const REQUEST_TIMEOUT_MS: u64 = 30000;
+pub const ATTEMPT_TIMEOUT_MS: u64 = 600000;
