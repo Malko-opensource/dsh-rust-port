@@ -1,0 +1,9 @@
+{
+  "report": "inventory/replay/spine-sdk.json",
+  "rule": "A scenario counts as assisted when a fixture plugin run by the Rust JS host imports an original runtime package that implements the feature under test.",
+  "assisted": [],
+  "notes": "Plugin-host skeleton (rework steps 1+4): 5/48, the same five as the pre-rework baseline (V3 restore, bash-tool, max-tokens-continue, multi-turn, text-turn). None assisted: their fixture plugins are test code that calls Rust-implemented services only.",
+  "passed": 5,
+  "total": 48,
+  "build": "plugin_host skeleton (rework steps 1+4), 2026-12-12"
+}

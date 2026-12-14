@@ -5,6 +5,8 @@ use gpui_spike::host::SpikeHost;
 fn print_frames() {
     let dir = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR").to_owned() + "/work").unwrap();
     let home = dunce::canonicalize(dir.path()).unwrap();
+    // SAFETY: the only test in this binary; set before any Host thread starts.
+    unsafe { std::env::set_var("DSH_HOME", &home) };
     let host = SpikeHost::start().unwrap();
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     rt.block_on(async {

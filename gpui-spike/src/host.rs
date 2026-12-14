@@ -1,41 +1,31 @@
-//! The toolkit-free half of the spike: the `dsh-host` runtime thread, the
-//! desktop root mounted on it (the subset of `desktop/src/backend.rs::mount`
-//! the conversation needs), and the calls a shell makes into it.
+//! The toolkit-free half of the spike, over `desktop-core` (gpui-migration.md
+//! step 1): the same Backend controller, Host mount and owner Session
+//! commands the Tauri shell runs, adapted to the calls the GPUI shell makes.
 //!
-//! Nothing here names a GPUI type. It is the shape `desktop-core` should
-//! take (gpui-migration.md step 1): the Tauri shell and the GPUI shell both
-//! hold a [`SpikeHost`] and call it from their own threads.
+//! Nothing here names a GPUI type. The Backend mounts the desktop profile on
+//! its `dsh-host` thread (desktop_core::host_thread) exactly as `desktop/`
+//! does; its controller and detached request work run on a small tokio
+//! runtime this host owns (the Tauri shell lends Tauri's).
 //!
 //! Thread policy (integrator/briefs/thread-policy.md): Host state lives on
-//! the `dsh-host` thread only. Every method here posts a job through the
-//! runtime's [`Mailbox`] and returns a future that resolves on whatever
-//! executor awaits it (GPUI's foreground executor in the app). Live frames
+//! the `dsh-host` thread only. Every method admits one request
+//! ([`Backend::acquire`]) and awaits a future that resolves on whatever
+//! executor polls it (GPUI's foreground executor in the app). Live frames
 //! leave the host thread through an unbounded channel whose receiver is
 //! runtime-agnostic, so GPUI never polls tokio and tokio never touches GPUI.
+use desktop_core::backend::{Backend, BackendShell, HostUse, Paths};
+use desktop_core::native_session;
 use ported_runtime::{
-    attachment_store::LocalAttachments,
-    deepseek_messages::DeepSeekApiKeyProvider,
-    desktop_profile::DesktopProfile,
-    desktop_root::{compose_rows, DesktopRoot, DesktopRootParts, RootProfile},
-    desktop_sessions::{default_selection, DesktopSessions, SpineSessionAgents},
-    live_agents::{OwnerPrompt, OwnerPromptPart},
-    mailbox::{self, HostCx, Mailbox},
+    desktop_backend::BackendState,
+    desktop_sessions::default_selection,
+    plugin_host::BoxFuture,
     plugin_host::registries::llm::{Adapter, BoxStream, ChunkStream, GenerateOptions, Llm, ModelInfo},
-    plugin_host::{BoxFuture, Effect},
-    plugins::session_host::{request::FollowRequest, SessionAgents, SessionHost},
-    plugins::session_persistence_jsonl::SessionPersistence,
-    session_events::SessionSignals,
-    session_files::{SessionReader, SessionStore},
-    session_inbox::InboxTarget,
-    sqlite_sessions::LiveSqliteSessions,
-    wire::WireText,
-    workspaces::WorkspaceFile,
+    plugins::session_host::request::FollowRequest,
 };
 use serde_json::{json, Value};
 use std::{
-    path::{Path, PathBuf},
-    rc::Rc,
-    sync::{Arc, Mutex},
+    path::PathBuf,
+    sync::{Arc, Mutex, OnceLock},
 };
 use tokio::sync::mpsc;
 
@@ -47,147 +37,163 @@ pub type Frame = Result<String, String>;
 #[derive(Debug, Clone)]
 pub struct MountFacts {
     pub home: PathBuf,
-    /// Root rows that failed to start (empty when the root is complete).
+    /// Root rows that failed to start, or why the root did not mount (empty
+    /// when the root is complete).
     pub root_errors: Vec<String>,
     /// The default model selection the desktop profile resolves.
     pub default_model: Option<String>,
 }
 
-/// Host state, on the host thread only (`Rc`, never crosses).
-struct Mounted {
-    root: Arc<DesktopRoot>,
-    /// `Err` when the root is partial: owner Sessions must not run on an
-    /// incomplete composition (backend::mount_root keeps them off it too).
-    sessions: Result<Arc<DesktopSessions>, String>,
-    session_host: SessionHost,
-    store: Arc<SessionStore>,
-    workspace: WorkspaceFile,
-    provider: Option<Arc<DeepSeekApiKeyProvider>>,
-    attachments: Option<LocalAttachments>,
-    /// The loopback model's registration (kept for the root's life).
-    _model: Option<Effect>,
+/// The spike's [`BackendShell`]: no renderer requests to reset; a Host
+/// failure is printed (the shell shows the mount error it returns).
+struct SpikeShell;
+
+impl BackendShell for SpikeShell {
+    fn backend_state(&self, state: BackendState) {
+        if let BackendState::Error { message, .. } = state {
+            eprintln!("Desktop Host failed: {}", String::from_utf16_lossy(&message.0));
+        }
+    }
+    fn reset_requests(&self) {}
 }
 
-/// The sending side of the host thread (`Send + Sync`).
+/// The shell's handle on the desktop Backend (`Send + Sync`).
 pub struct SpikeHost {
-    mailbox: Mailbox,
-    thread: Mutex<Option<std::thread::JoinHandle<()>>>,
+    /// Runs the Backend controller and detached request work (uploads,
+    /// cancellation clean-up, blocking jobs). Stopped after the Backend closed.
+    runtime: Mutex<Option<tokio::runtime::Runtime>>,
+    backend: OnceLock<Backend>,
 }
 
 impl SpikeHost {
-    /// Start the `dsh-host` thread: a tokio current_thread runtime and a
-    /// `LocalSet` running the mailbox loop (as desktop/src/host_thread.rs).
+    /// Start the shell's tokio runtime. The Backend (and its `dsh-host`
+    /// thread) starts with [`SpikeHost::mount`].
     pub fn start() -> std::io::Result<Arc<Self>> {
-        let (mailbox, lane) = mailbox::mailbox("dsh-host");
-        // thread-policy: allow(runtime, thread, block_on) the shell's one host thread (thread-policy.md).
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-        let thread = std::thread::Builder::new().name("dsh-host".into()).spawn(move || {
-            ported_runtime::host_thread::enter();
-            let local = tokio::task::LocalSet::new();
-            local.block_on(&runtime, lane.run(HostCx::new(None)));
-            drop(local);
-            drop(runtime);
-        })?;
-        Ok(Arc::new(Self { mailbox, thread: Mutex::new(Some(thread)) }))
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("dsh-shell-rt")
+            .enable_all()
+            .build()?;
+        Ok(Arc::new(Self { runtime: Mutex::new(Some(runtime)), backend: OnceLock::new() }))
     }
 
-    /// Mount the desktop profile under `home` on the plugin root. With
-    /// `loopback`, a scripted model shadows the desktop route
-    /// (`deepseek-official`), so no request leaves the process.
+    /// Mount the desktop profile under `home` through the Backend, as the
+    /// Tauri shell does at startup, then fire the root's `appReady` (the
+    /// shell's window is up). With `loopback`, a scripted model shadows the
+    /// desktop route (`deepseek-official`), so no request leaves the process.
+    /// The Host's plugins resolve `$DSH_HOME` from the process environment,
+    /// as in the Tauri shell: the binary sets it from `--home`.
     pub async fn mount(&self, home: PathBuf, loopback: bool) -> Result<MountFacts, String> {
-        let mailbox = self.mailbox.clone();
-        self.mailbox
-            .request(move |cx: &HostCx| {
-                let mounted = mount(&home, mailbox, loopback)?;
-                let facts = MountFacts {
-                    home: home.clone(),
-                    root_errors: mounted.root.report().errors.clone(),
-                    default_model: mounted.provider.as_deref().and_then(default_selection).map(|s| s.model),
-                };
-                cx.insert(Rc::new(mounted));
-                Ok(facts)
-            })
-            .await
-            .map_err(|error| error.to_string())?
+        let runtime = self.runtime.lock().unwrap().as_ref().ok_or("the shell has shut down")?.handle().clone();
+        let paths = Paths {
+            data: home.join("shell-data"),
+            user_home: home.clone(),
+            resources: home.join("resources"),
+            home: home.clone(),
+            migrate_legacy: false,
+        };
+        for path in [&paths.home, &paths.data, &paths.resources] {
+            std::fs::create_dir_all(path).map_err(|error| error.to_string())?;
+        }
+        if self.backend.set(Backend::new(Arc::new(SpikeShell), runtime, paths)).is_err() {
+            return Err("the desktop Host is already mounted".into());
+        }
+        let backend = self.backend.get().expect("set above");
+        backend.start().await.map_err(|failure| failure.message_string())?;
+        let host = self.access()?;
+        host.run(move |host| {
+            let root_errors = match &*host.plugin_root {
+                Ok(root) => {
+                    // `appReady`: the window is published (the Tauri shell
+                    // posts it on workspace selection); hmr waits for it.
+                    root.ready();
+                    if loopback {
+                        // The registration is a root fiber effect: it lives
+                        // as long as the root, the handle is not needed.
+                        let _ = register_loopback(root)?;
+                    }
+                    root.report().errors.clone()
+                }
+                Err(error) => vec![error.clone()],
+            };
+            let default_model = host
+                .deepseek_api_key
+                .as_ref()
+                .ok()
+                .and_then(Option::as_deref)
+                .and_then(default_selection)
+                .map(|selection| selection.model);
+            Ok(MountFacts { home, root_errors, default_model })
+        })
+        .await
+        .map_err(|error| error.to_string())?
     }
 
-    /// Run `job` with the mounted Host on the host thread.
-    async fn with<T, F, Fut>(&self, job: F) -> Result<T, String>
-    where
-        T: Send + 'static,
-        F: FnOnce(Rc<Mounted>) -> Fut + Send + 'static,
-        Fut: std::future::Future<Output = Result<T, String>> + 'static,
-    {
-        self.mailbox
-            .request_async(move |cx: &HostCx| {
-                let mounted = cx.get::<Rc<Mounted>>();
-                async move { job(mounted.ok_or("Desktop Host is not mounted")?).await }
-            })
-            .await
-            .map_err(|error| error.to_string())?
+    /// Admit one request against the mounted Host.
+    fn access(&self) -> Result<HostUse, String> {
+        self.backend
+            .get()
+            .and_then(Backend::acquire)
+            .ok_or_else(|| "Desktop Host is unavailable".into())
     }
 
     /// A unary Session host method (`session/list`, `session/page`, ...):
     /// the `{ok: true, value}` packet, or the IPC failure text. The same
     /// JSON contract the Svelte app and webview islands use.
     pub async fn call(&self, endpoint: String, request: String) -> Result<String, String> {
-        self.with(move |host| async move { host.session_host.call(&endpoint, &request).await }).await
+        native_session::session_host_request(|| self.access(), endpoint, request, None).await
     }
 
-    /// `session/create` through `desktop_sessions` (cwd under the home).
+    /// `session/create` (cwd under the home), as the Tauri command runs it.
     pub async fn create_session(&self, cwd: PathBuf) -> Result<String, String> {
-        self.with(move |host| async move {
-            std::fs::create_dir_all(&cwd).map_err(|error| error.to_string())?;
-            let request = serde_json::from_str(&json!({ "cwd": cwd }).to_string()).map_err(|e| e.to_string())?;
-            let default = host.provider.as_deref().and_then(default_selection);
-            let sessions = host.sessions.as_ref().map_err(Clone::clone)?;
-            let created = sessions
-                .create(Some(&host.workspace), request, default)
-                .await
-                .map_err(|error| format!("{}: {}", error.code, error.message))?;
-            Ok(String::from_utf16_lossy(&created.f_sessionId.value().0))
-        })
-        .await
+        let host = self.access()?;
+        let dir = cwd.clone();
+        host.blocking(move || std::fs::create_dir_all(dir))
+            .await
+            .map_err(|error| error.to_string())?
+            .map_err(|error| error.to_string())?;
+        let packet = native_session::session_create(|| Ok(host), json!({ "cwd": cwd }).to_string())
+            .await
+            .map_err(|failure| plain(&failure))?;
+        let packet: Value = serde_json::from_str(&packet).map_err(|error| error.to_string())?;
+        packet["value"]["sessionId"]
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| format!("session/create answered no sessionId: {packet}"))
     }
 
-    /// `session/prompt` (mode queue) through `desktop_sessions`.
+    /// `session/prompt` (mode queue), as the Tauri command runs it.
     pub async fn prompt(&self, session_id: String, request_id: String, text: String) -> Result<(), String> {
-        self.with(move |host| async move {
-            let id = WireText::from(session_id.as_str());
-            let (header, _) = host
-                .store
-                .workspace_file_session(&id, false)?
-                .ok_or_else(|| format!("session/not-found: {session_id}"))?;
-            let default = host.provider.as_deref().and_then(default_selection);
-            let sessions = host.sessions.as_ref().map_err(Clone::clone)?;
-            let agent = sessions.resolve(&header, default).await?;
-            let content: Vec<OwnerPromptPart> = serde_json::from_str(&json!([{ "type": "text", "text": text }]).to_string())
-                .map_err(|e| e.to_string())?;
-            let request_id = WireText::from(request_id.as_str());
-            let prompt = OwnerPrompt { request_id: &request_id, target: InboxTarget::NextTurn, content, client_time_zone: None };
-            sessions
-                .prompt(&agent, host.provider.as_deref(), &host.workspace, host.attachments.as_ref(), prompt)
-                .await
-                .map_err(|error| format!("{}: {}", error.code, error.message))
-        })
-        .await
+        let request = json!({
+            "sessionId": session_id,
+            "requestId": request_id,
+            "mode": "queue",
+            "content": [{ "type": "text", "text": text }],
+        });
+        native_session::session_prompt(|| self.access(), request.to_string())
+            .await
+            .map(drop)
+            .map_err(|failure| plain(&failure))
     }
 
     /// Open `session/follow` (with the assistant stream) and pump its frames
     /// into the returned channel from a local task on the host thread. The
-    /// pump ends when the receiver is dropped (next frame) or the Host closes.
+    /// pump ends when the receiver is dropped (next frame) or the Host closes
+    /// the stream (teardown closes the Session signals first).
     pub async fn follow(&self, session_id: String) -> Result<mpsc::UnboundedReceiver<Frame>, String> {
-        self.with(move |host| async move {
+        let host = self.access()?;
+        host.spawn(move |host| async move {
+            let session_host = host.session_host.as_ref().ok_or("the profile mounts no Session controller")?;
             let request: FollowRequest = serde_json::from_value(json!({
                 "address": { "kind": "session", "sessionId": session_id },
                 "assistantStream": true,
             }))
             .map_err(|e| e.to_string())?;
-            let mut follower = host.session_host.follow(&request).map_err(|error| error.into_ipc())?;
+            let mut follower = session_host.follow(&request).map_err(|error| error.into_ipc())?;
             let (sender, receiver) = mpsc::unbounded_channel();
             // Ends when the shell drops the receiver (even while parked on
             // the next frame) or the Host closes the stream; dropping the
-            // follower closes its subscription.
+            // follower closes its subscription. It holds no admission.
             tokio::task::spawn_local(async move {
                 loop {
                     let frame = tokio::select! {
@@ -203,92 +209,32 @@ impl SpikeHost {
             Ok(receiver)
         })
         .await
+        .map_err(|error| error.to_string())?
     }
 
-    /// Unload the root (host thread), then close the mailbox and join.
+    /// Close the Backend (teardown in the desktop's order on the host
+    /// thread, then the thread exits), then stop the shell's runtime.
     pub async fn shutdown(&self) {
-        let _ = self
-            .mailbox
-            .request_async(|cx: &HostCx| {
-                let mounted = cx.get::<Rc<Mounted>>();
-                async move {
-                    if let Some(mounted) = mounted {
-                        mounted.root.dispose().await;
-                    }
-                }
-            })
-            .await;
-        self.mailbox.shutdown();
-        self.mailbox.stopped().await;
-        if let Some(thread) = self.thread.lock().unwrap().take() {
-            let _ = thread.join();
+        if let Some(backend) = self.backend.get() {
+            if let Err(failure) = backend.close().await {
+                eprintln!("Desktop Host cleanup failed: {}", failure.message_string());
+            }
+        }
+        if let Some(runtime) = self.runtime.lock().unwrap().take() {
+            runtime.shutdown_background();
         }
     }
 }
 
-/// The subset of `backend::mount` (desktop/src/backend.rs) the spike needs:
-/// JSONL store + live writers with signals, the root over them, spine
-/// Sessions, the Session host attached to the root. Host thread only.
-fn mount(home: &Path, mailbox: Mailbox, loopback: bool) -> Result<Mounted, String> {
-    ported_runtime::debug_assert_host_thread!();
-    let profile = DesktopProfile::open(home)?;
-    let store = profile.jsonl_session_store(home)?.ok_or("the desktop profile stores no JSONL Sessions")?;
-    let signals = Arc::new(SessionSignals::default());
-    let live = Arc::new(LiveSqliteSessions::new(store.clone()).with_signals(Some(signals.clone())));
-    let persistence = Arc::new(SessionPersistence::new(store.clone(), live.clone()));
-    let workspace = profile.workspace_file(home)?;
-    let provider = profile.deepseek_api_key_provider(home, home, None)?.map(Arc::new);
-    let attachments = profile.attachment_store(home, home).ok();
-    let mut env = profile.launch_environment.process_env();
-    env.insert("DSH_HOME".into(), home.to_string_lossy().into_owned());
-    let root = Arc::new(DesktopRoot::mount(DesktopRootParts {
-        home: home.to_path_buf(),
-        profile: RootProfile::of(&profile, home)?,
-        env,
-        launch_environment: profile.launch_environment.snapshot.clone(),
-        telemetry_disabled_env: None,
-        mailbox,
-        persistence: Some(persistence),
-        compose: Some(compose_rows()),
-    })?);
-    // `appReady`: the shell fires it once its window is published; the spike
-    // has no separate readiness step, and hmr hangs on unload without it.
-    root.ready();
-    let model = if loopback { Some(register_loopback(&root)?) } else { None };
-    let errors = &root.report().errors;
-    let sessions = if errors.is_empty() {
-        DesktopSessions::new(root.context())
-    } else {
-        Err(format!("the desktop root is incomplete; owner Sessions do not run on it: {}", errors.join("; ")))
-    };
-    let spine = match &sessions {
-        Ok(sessions) => {
-            let spine = Arc::new(SpineSessionAgents {
-                sessions: sessions.clone(),
-                default: {
-                    let provider = provider.clone();
-                    Arc::new(move || provider.as_deref().and_then(default_selection))
-                },
-            });
-            use ported_runtime::plugins::leaves2::tool_session_control::{SessionControllerService, CONTROLLER_SERVICE};
-            root.context().provide(CONTROLLER_SERVICE, Arc::new(SessionControllerService(spine.clone())), None)?;
-            Some(spine)
+/// `code: message` of a Remote failure packet (`{code, message, details}`),
+/// or the text as it is.
+fn plain(failure: &str) -> String {
+    match serde_json::from_str::<Value>(failure) {
+        Ok(value) if value["code"].is_string() => {
+            format!("{}: {}", value["code"].as_str().unwrap_or(""), value["message"].as_str().unwrap_or(""))
         }
-        Err(error) => {
-            eprintln!("{error}");
-            None
-        }
-    };
-    let mut session_host = SessionHost::new(store.clone() as Arc<dyn SessionReader>);
-    session_host.live = Some(live);
-    session_host.projections = profile.projection_registry().ok().flatten();
-    session_host.signals = Some(signals);
-    session_host.attachments = attachments.clone();
-    if let Some(spine) = spine {
-        session_host.agents = Some(spine as Arc<dyn SessionAgents>);
-        root.attach_session_host(&mut session_host)?;
+        _ => failure.to_owned(),
     }
-    Ok(Mounted { root, sessions, session_host, store, workspace, provider, attachments, _model: model })
 }
 
 /// The loopback model: echoes the last user text back in a few deltas with
@@ -346,7 +292,7 @@ fn last_user_text(body: &Value) -> Option<String> {
     })
 }
 
-fn register_loopback(root: &DesktopRoot) -> Result<Effect, String> {
+fn register_loopback(root: &ported_runtime::desktop_root::DesktopRoot) -> Result<ported_runtime::plugin_host::Effect, String> {
     let llm = root.context().get::<Llm>("llm").ok_or("the root has no llm registry")?;
     llm.register_adapter(root.context(), vec!["deepseek-official".into()], Arc::new(Loopback))
 }

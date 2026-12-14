@@ -1,0 +1,16 @@
+function usageOutputTokens(usage) {
+    if (typeof usage !== 'object' || usage === null)
+        return null;
+    const value = usage.outputTokens;
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+}
+export function assistantStepReading(node) {
+    const timing = node.timing;
+    const ttftMs = timing !== undefined && timing.stepStartTime !== null && timing.firstTokenTime !== null
+        ? Math.max(0, timing.firstTokenTime - timing.stepStartTime)
+        : null;
+    const decodeMs = timing !== undefined && timing.firstTokenTime !== null
+        ? Math.max(0, timing.completedTime - timing.firstTokenTime)
+        : null;
+    return { ttftMs, decodeMs, outputTokens: usageOutputTokens(node.usage) };
+}

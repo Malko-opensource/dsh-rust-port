@@ -1,0 +1,2799 @@
+{
+  "generatedBy": "tools/desktop-ipc-contract.mjs",
+  "revision": "841f76d3c51966375ebed9b25512ebce4ac02079",
+  "summary": {
+    "channels": 57,
+    "implemented": 36,
+    "replaced": 5,
+    "partial": 7,
+    "broken": 0,
+    "missing": 9,
+    "missingChannels": [
+      "dsh-desktop:windows-menu",
+      "dsh-desktop:shared-texture",
+      "dsh-desktop:shared-texture-imported",
+      "dsh-desktop:shared-texture-released",
+      "dsh-platform:bootstrap",
+      "dsh-platform:locale-changed",
+      "dsh-platform:open",
+      "dsh-platform:bounds",
+      "dsh-platform:close"
+    ]
+  },
+  "channels": [
+    {
+      "channel": "dsh-desktop:file-save",
+      "group": "DESKTOP_IPC",
+      "key": "fileSave",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "file-actions.ts",
+            "line": 100,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "value"
+            ],
+            "senderChecks": [
+              "assertOwner(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "Promise<FileSaveResult>"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 21,
+            "method": "invoke",
+            "exposes": "createProductApi().fileActions.save"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_file_save",
+        "status": "partial",
+        "rust": "desktop/src/file_actions.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/desktop-file-actions.js"
+        ],
+        "partial": "dshDesktop.fileActions is exposed by app/src/browser-host.js, but the ui-file-actions client plugin (packages/client/ui-file-actions/src/client/index.ts) that reads it is not in the port, so no product UI calls it yet. http(s) saves are fetched natively without Chromium session cookies."
+      }
+    },
+    {
+      "channel": "dsh-desktop:clipboard-image-read",
+      "group": "DESKTOP_IPC",
+      "key": "clipboardImageRead",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "file-actions.ts",
+            "line": 136,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "value"
+            ],
+            "senderChecks": [
+              "assertOwner(event)"
+            ],
+            "validation": [
+              "typeof value !== 'string'"
+            ],
+            "errors": [
+              "Invalid image URL",
+              "Invalid image redirect",
+              "Original image unavailable",
+              "Original image exceeds the download limit"
+            ],
+            "reply": "{ bytes: new Uint8Array(Buffer.concat(chunks)), mediaType: response.headers.get('content-type') ?? '' }"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 22,
+            "method": "invoke",
+            "exposes": "createProductApi().fileActions.readClipboardImage"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_clipboard_image_read",
+        "status": "partial",
+        "rust": "desktop/src/file_actions.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/desktop-file-actions.js"
+        ],
+        "partial": "dshDesktop.fileActions is exposed by app/src/browser-host.js, but the ui-file-actions client plugin (packages/client/ui-file-actions/src/client/index.ts) that reads it is not in the port, so no product UI calls it yet. http(s) saves are fetched natively without Chromium session cookies."
+      }
+    },
+    {
+      "channel": "dsh-desktop:shortcuts-input",
+      "group": "DESKTOP_IPC",
+      "key": "shortcutsInput",
+      "declaredIn": "ipc.ts",
+      "direction": "event",
+      "original": {
+        "handlers": [],
+        "mainSends": [
+          {
+            "path": "keyboard.ts",
+            "line": 57,
+            "receiver": "window.webContents"
+          },
+          {
+            "path": "keyboard.ts",
+            "line": 220,
+            "receiver": "window.webContents"
+          },
+          {
+            "path": "keyboard.ts",
+            "line": 286,
+            "receiver": "window.webContents"
+          }
+        ],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 55,
+            "method": "on",
+            "exposes": "createProductApi().keyboard.subscribe"
+          }
+        ]
+      },
+      "port": {
+        "kind": "event",
+        "event": "dsh-desktop:shortcuts-input",
+        "status": "partial",
+        "listener": "app/src/product-keyboard.js",
+        "partial": "Main-document keys are routed in the page (product-keyboard.js) and guest keys arrive on the native browser key channel (browser_keyboard_windows.rs). No Rust code emits this event, so the macOS application-menu Close packet (kind \"menu\") has no producer."
+      }
+    },
+    {
+      "channel": "dsh-desktop:shortcuts-close-window",
+      "group": "DESKTOP_IPC",
+      "key": "shortcutsCloseWindow",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "keyboard.ts",
+            "line": 110,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "expected"
+            ],
+            "senderChecks": [
+              "assertSender(event)"
+            ],
+            "validation": [
+              "expected !== revision || revision === undefined || recording || !window.isFocused() || !window.isEnabled() || overlayInput(window).blocked"
+            ],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 39,
+            "method": "invoke",
+            "exposes": "createProductApi().keyboard.closeWindow"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shortcuts_close_window",
+        "status": "implemented",
+        "rust": "desktop/src/shortcut_host.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/product-keyboard.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:shortcuts-get",
+      "group": "DESKTOP_IPC",
+      "key": "shortcutsGet",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "keyboard.ts",
+            "line": 93,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "input"
+            ],
+            "senderChecks": [
+              "assertSender(event)"
+            ],
+            "validation": [
+              "parseShortcutDefinitions(input)"
+            ],
+            "errors": [],
+            "reply": "persistence.readCurrent()"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 60,
+            "method": "invoke",
+            "exposes": "createProductApi().shortcuts.get"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shortcuts_get",
+        "status": "implemented",
+        "rust": "desktop/src/shortcut_host.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/shortcut-host.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:shortcuts-edit",
+      "group": "DESKTOP_IPC",
+      "key": "shortcutsEdit",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "keyboard.ts",
+            "line": 99,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "input",
+              "expectedRevision"
+            ],
+            "senderChecks": [
+              "assertSender(event)"
+            ],
+            "validation": [
+              "typeof expectedRevision !== 'string'",
+              "parseShortcutEdit(input)"
+            ],
+            "errors": [
+              "desktop shortcuts: invalid revision"
+            ],
+            "reply": "persistence.edit(parseShortcutEdit(input), expectedRevision as ShortcutRevision)"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 61,
+            "method": "invoke",
+            "exposes": "createProductApi().shortcuts.edit"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shortcuts_edit",
+        "status": "implemented",
+        "rust": "desktop/src/shortcut_host.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/shortcut-host.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:shortcuts-changed",
+      "group": "DESKTOP_IPC",
+      "key": "shortcutsChanged",
+      "declaredIn": "ipc.ts",
+      "direction": "event",
+      "original": {
+        "handlers": [],
+        "mainSends": [
+          {
+            "path": "keyboard.ts",
+            "line": 82,
+            "receiver": "window.webContents"
+          }
+        ],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 65,
+            "method": "on",
+            "exposes": "createProductApi().shortcuts.subscribe"
+          }
+        ]
+      },
+      "port": {
+        "kind": "event",
+        "event": "dsh-desktop:shortcuts-changed",
+        "status": "implemented",
+        "emitter": "desktop/src/shortcut_host.rs",
+        "listener": "app/src/shell/electron-cleanup.js"
+      }
+    },
+    {
+      "channel": "dsh-desktop:shortcuts-recording",
+      "group": "DESKTOP_IPC",
+      "key": "shortcutsRecording",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "keyboard.ts",
+            "line": 104,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "active"
+            ],
+            "senderChecks": [
+              "assertSender(event)"
+            ],
+            "validation": [
+              "typeof active !== 'boolean'"
+            ],
+            "errors": [
+              "desktop shortcuts: invalid recording state"
+            ],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 62,
+            "method": "invoke",
+            "exposes": "createProductApi().shortcuts.recording"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shortcuts_recording",
+        "status": "implemented",
+        "rust": "desktop/src/shortcut_host.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/shortcut-host.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:boot",
+      "group": "DESKTOP_IPC",
+      "key": "boot",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 858,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "assertDesktopSender(event, ['app'])"
+            ],
+            "validation": [],
+            "errors": [
+              "Desktop Host is unavailable"
+            ],
+            "reply": "{ injections, streamBaseUrl: new URL(hostUrl).origin }"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 120,
+            "method": "invoke",
+            "exposes": "dshDesktopBoot.ready"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_boot_ready",
+        "status": "implemented",
+        "rust": "desktop/src/renderer_startup.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "desktop/src/renderer_boot.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:enter-workspace",
+      "group": "DESKTOP_IPC",
+      "key": "enterWorkspace",
+      "declaredIn": "ipc.ts",
+      "direction": "event",
+      "original": {
+        "handlers": [],
+        "mainSends": [
+          {
+            "path": "main.ts",
+            "line": 1466,
+            "receiver": "window.webContents"
+          }
+        ],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 100,
+            "method": "on"
+          }
+        ]
+      },
+      "port": {
+        "kind": "eval",
+        "status": "implemented",
+        "rust": "desktop/src/welcome_flow.rs",
+        "script": "desktop/src/welcome_focus.js"
+      }
+    },
+    {
+      "channel": "dsh-desktop:onboarding-active",
+      "group": "DESKTOP_IPC",
+      "key": "onboardingActive",
+      "declaredIn": "ipc.ts",
+      "direction": "send",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 1009,
+            "method": "on",
+            "parameters": [
+              "event",
+              "active"
+            ],
+            "senderChecks": [
+              "fromProductDocument(event)"
+            ],
+            "validation": [
+              "window === undefined || !fromProductDocument(event) || typeof active !== 'boolean'",
+              "active"
+            ],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 98,
+            "method": "send",
+            "exposes": "dshOnboarding.setActive"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_onboarding_active",
+        "status": "implemented",
+        "rust": "desktop/src/shell_window.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "desktop/src/onboarding_bridge.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:onboarding-api-key",
+      "group": "DESKTOP_IPC",
+      "key": "onboardingApiKey",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 1000,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "assertProductSender(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "(await readWelcomeState()).hasApiKey"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 97,
+            "method": "invoke",
+            "exposes": "dshOnboarding.hasApiKey"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_onboarding_api_key",
+        "status": "implemented",
+        "rust": "desktop/src/welcome_flow.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "desktop/src/onboarding_bridge.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:boot-failed",
+      "group": "DESKTOP_IPC",
+      "key": "bootFailed",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 865,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "message"
+            ],
+            "senderChecks": [
+              "assertDesktopSender(event, ['app'])",
+              "inline: event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame"
+            ],
+            "validation": [
+              "typeof message !== 'string'"
+            ],
+            "errors": [
+              "dsh desktop: rejected startup failure from a non-primary frame",
+              "dsh desktop: startup failure must be text"
+            ],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 121,
+            "method": "invoke",
+            "exposes": "dshDesktopBoot.failed"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_boot_failed",
+        "status": "implemented",
+        "rust": "desktop/src/renderer_diagnostics.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "desktop/src/renderer_boot.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:browser-acquire",
+      "group": "DESKTOP_IPC",
+      "key": "browserAcquire",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 874,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "workspace"
+            ],
+            "senderChecks": [
+              "assertProductSender(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "browserGuests.acquire(event.sender, workspace)"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-browser.ts",
+            "line": 20,
+            "method": "invoke",
+            "exposes": "createDesktopBrowserBridge().acquire"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "browser_acquire",
+        "status": "implemented",
+        "rust": "desktop/src/browser_guests.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/browser-host.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:browser-release",
+      "group": "DESKTOP_IPC",
+      "key": "browserRelease",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 878,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "lease"
+            ],
+            "senderChecks": [
+              "assertProductSender(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "browserGuests.release(event.sender, lease)"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-browser.ts",
+            "line": 21,
+            "method": "invoke",
+            "exposes": "createDesktopBrowserBridge().release"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "browser_release",
+        "status": "implemented",
+        "rust": "desktop/src/browser_guests.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/browser-host.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:browser-open-requested",
+      "group": "DESKTOP_IPC",
+      "key": "browserOpenRequested",
+      "declaredIn": "ipc.ts",
+      "direction": "event",
+      "original": {
+        "handlers": [],
+        "mainSends": [
+          {
+            "path": "browser-guests.ts",
+            "line": 116,
+            "receiver": "owner"
+          }
+        ],
+        "renderer": [
+          {
+            "path": "preload-browser.ts",
+            "line": 9,
+            "method": "on",
+            "exposes": "createDesktopBrowserBridge()"
+          }
+        ]
+      },
+      "port": {
+        "kind": "event",
+        "event": "dsh-desktop:browser-open-requested",
+        "status": "implemented",
+        "emitter": "desktop/src/browser_popup_windows.rs",
+        "listener": "app/src/browser-host.js",
+        "platform": "windows"
+      }
+    },
+    {
+      "channel": "dsh-desktop:directory-pick",
+      "group": "DESKTOP_IPC",
+      "key": "directoryPick",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "directory-picker.ts",
+            "line": 12,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "inline: window === undefined || window.isDestroyed() || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame",
+              "assertDesktopSender(event, ['app'])"
+            ],
+            "validation": [],
+            "errors": [
+              "dsh desktop: rejected directory picker from an unowned renderer"
+            ],
+            "reply": "existing | result"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 111,
+            "method": "invoke",
+            "exposes": "__DSH_DIRECTORY_PICKER__.pick"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "pick_directory",
+        "status": "implemented",
+        "rust": "desktop/src/main.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/desktop.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:file-drag-prepare",
+      "group": "DESKTOP_IPC",
+      "key": "fileDragPrepare",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "file-drag.ts",
+            "line": 112,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "source",
+              "requestId"
+            ],
+            "senderChecks": [],
+            "validation": [
+              "typeof requestId !== 'string' || requestId.length === 0 || requestId.length > 128 || preparations.has(requestId)"
+            ],
+            "errors": [
+              "Invalid file preparation identity"
+            ],
+            "reply": "operation"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 27,
+            "method": "invoke",
+            "exposes": "createProductApi().fileDrag.prepare"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "file_drag_prepare",
+        "status": "implemented",
+        "rust": "desktop/src/file_drag.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/desktop-file-drag.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:file-drag-cancel",
+      "group": "DESKTOP_IPC",
+      "key": "fileDragCancel",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "file-drag.ts",
+            "line": 122,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "requestId"
+            ],
+            "senderChecks": [],
+            "validation": [
+              "typeof requestId === 'string'"
+            ],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 29,
+            "method": "invoke",
+            "exposes": "createProductApi().fileDrag.cancel"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "file_drag_cancel",
+        "status": "implemented",
+        "rust": "desktop/src/file_drag.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/shell/electron-cleanup.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:file-drag-start",
+      "group": "DESKTOP_IPC",
+      "key": "fileDragStart",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "file-drag.ts",
+            "line": 126,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "handle"
+            ],
+            "senderChecks": [],
+            "validation": [
+              "icon === undefined || typeof handle !== 'string'"
+            ],
+            "errors": [
+              "File changed before dragging"
+            ],
+            "reply": "false | true"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 32,
+            "method": "invoke",
+            "exposes": "createProductApi().fileDrag.start"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "file_drag_start",
+        "status": "implemented",
+        "rust": "desktop/src/file_drag.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/desktop-file-drag.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:file-drag-release",
+      "group": "DESKTOP_IPC",
+      "key": "fileDragRelease",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "file-drag.ts",
+            "line": 148,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "handle"
+            ],
+            "senderChecks": [],
+            "validation": [
+              "typeof handle === 'string'"
+            ],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 33,
+            "method": "invoke",
+            "exposes": "createProductApi().fileDrag.release"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "file_drag_release",
+        "status": "implemented",
+        "rust": "desktop/src/file_drag.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/shell/electron-cleanup.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:device-info",
+      "group": "DESKTOP_IPC",
+      "key": "deviceInfo",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 996,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "assertProductSender(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "readDeviceInfo()"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 37,
+            "method": "invoke",
+            "exposes": "createProductApi().deviceInfo"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_device_info",
+        "status": "implemented",
+        "rust": "desktop/src/main.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/browser-host.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:locale-bootstrap",
+      "group": "DESKTOP_IPC",
+      "key": "localeBootstrap",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 925,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "inline: event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame || new URL(event.senderFrame.url).origin !== new URL(applica…"
+            ],
+            "validation": [],
+            "errors": [
+              "desktop welcome: rejected locale request from an unowned frame",
+              "desktop welcome: backend unavailable"
+            ],
+            "reply": "{ languages: systemLanguages, preference: await welcomeBackend.readLocalePreference() }"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 138,
+            "method": "invoke",
+            "exposes": "__DSH_LOCALE__.read"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_startup_language",
+        "status": "implemented",
+        "rust": "desktop/src/shell_tray.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/main.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:locale-changed",
+      "group": "DESKTOP_IPC",
+      "key": "localeChanged",
+      "declaredIn": "ipc.ts",
+      "direction": "send",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 933,
+            "method": "on",
+            "parameters": [
+              "event",
+              "next"
+            ],
+            "senderChecks": [
+              "inline: window === undefined || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || typeof next !== 'string'"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 139,
+            "method": "send",
+            "exposes": "__DSH_LOCALE__.onChange"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_tray_language",
+        "status": "implemented",
+        "rust": "desktop/src/shell_tray.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/desktop-language.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:updates-channel-get",
+      "group": "DESKTOP_IPC",
+      "key": "updatesChannelGet",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 945,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "assertProductSender(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "channelState"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 72,
+            "method": "invoke",
+            "exposes": "createProductApi().updates.channels.get"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_update_channel",
+        "status": "implemented",
+        "rust": "desktop/src/update_channel.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/desktop-update-channel.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:updates-channel-set",
+      "group": "DESKTOP_IPC",
+      "key": "updatesChannelSet",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 950,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "channel"
+            ],
+            "senderChecks": [
+              "assertProductSender(event)"
+            ],
+            "validation": [
+              "!isDesktopUpdateChannel(channel)",
+              "isDesktopUpdateChannel(channel)"
+            ],
+            "errors": [
+              "desktop update: unsupported channel",
+              "desktop update: settings are not initialized"
+            ],
+            "reply": "Promise<DesktopChannelChangeResult>"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 73,
+            "method": "invoke",
+            "exposes": "createProductApi().updates.channels.set"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_update_channel_set",
+        "status": "implemented",
+        "rust": "desktop/src/update_channel.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/desktop-update-channel.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:updates-channel-changed",
+      "group": "DESKTOP_IPC",
+      "key": "updatesChannelChanged",
+      "declaredIn": "ipc.ts",
+      "direction": "event",
+      "original": {
+        "handlers": [],
+        "mainSends": [
+          {
+            "path": "main.ts",
+            "line": 806,
+            "receiver": "window.webContents"
+          }
+        ],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 76,
+            "method": "on",
+            "exposes": "createProductApi().updates.channels.subscribe"
+          }
+        ]
+      },
+      "port": {
+        "kind": "event",
+        "event": "dsh-desktop:updates-channel-changed",
+        "status": "implemented",
+        "emitter": "desktop/src/update_channel.rs",
+        "listener": "app/src/desktop-update-channel.js"
+      }
+    },
+    {
+      "channel": "dsh-desktop:updates-status",
+      "group": "DESKTOP_IPC",
+      "key": "updatesStatus",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 992,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "assertProductSender(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "updatePresentation(updates.state)"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 80,
+            "method": "invoke",
+            "exposes": "createProductApi().updates.status"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_update_status",
+        "status": "implemented",
+        "rust": "desktop/src/main.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/browser-host.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:updates-open",
+      "group": "DESKTOP_IPC",
+      "key": "updatesOpen",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 1024,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "assertProductSender(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 81,
+            "method": "invoke",
+            "exposes": "createProductApi().updates.open"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_update_open",
+        "status": "implemented",
+        "rust": "desktop/src/update_configuration.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/browser-host.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:updates-presentation",
+      "group": "DESKTOP_IPC",
+      "key": "updatesPresentation",
+      "declaredIn": "ipc.ts",
+      "direction": "event",
+      "original": {
+        "handlers": [],
+        "mainSends": [
+          {
+            "path": "main.ts",
+            "line": 663,
+            "receiver": "window.webContents"
+          },
+          {
+            "path": "main.ts",
+            "line": 807,
+            "receiver": "window.webContents"
+          }
+        ],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 84,
+            "method": "on",
+            "exposes": "createProductApi().updates.subscribe"
+          }
+        ]
+      },
+      "port": {
+        "kind": "event",
+        "event": "desktop:update-presentation",
+        "status": "implemented",
+        "emitter": "desktop/src/update_feed.rs",
+        "listener": "app/src/browser-host.js"
+      }
+    },
+    {
+      "channel": "dsh-desktop:native-theme-set",
+      "group": "DESKTOP_IPC",
+      "key": "nativeThemeSet",
+      "declaredIn": "ipc.ts",
+      "direction": "send",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 918,
+            "method": "on",
+            "parameters": [
+              "event",
+              "source"
+            ],
+            "senderChecks": [
+              "inline: mainWindow === undefined || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame || !event.senderFrame.url.startsW…"
+            ],
+            "validation": [
+              "source !== 'light' && source !== 'dark' && source !== 'system'"
+            ],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-theme.ts",
+            "line": 24,
+            "method": "send",
+            "exposes": "syncNativeTheme()"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_native_theme",
+        "status": "implemented",
+        "rust": "desktop/src/shell_theme.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "app/src/main.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:window-fullscreen",
+      "group": "DESKTOP_IPC",
+      "key": "windowFullscreen",
+      "declaredIn": "ipc.ts",
+      "direction": "event",
+      "original": {
+        "handlers": [],
+        "mainSends": [
+          {
+            "path": "main.ts",
+            "line": 309,
+            "platform": "process.platform === 'darwin' || process.platform === 'win32'",
+            "receiver": "window.webContents"
+          }
+        ],
+        "renderer": [
+          {
+            "path": "preload-platform.ts",
+            "line": 27,
+            "method": "on",
+            "exposes": "syncWindowFullscreen()"
+          }
+        ]
+      },
+      "port": {
+        "kind": "eval",
+        "status": "implemented",
+        "rust": "desktop/src/shell_window.rs",
+        "script": "desktop/src/primary_fullscreen.js"
+      }
+    },
+    {
+      "channel": "dsh-desktop:windows-appearance",
+      "group": "DESKTOP_IPC",
+      "key": "windowsAppearance",
+      "declaredIn": "ipc.ts",
+      "direction": "send",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 1374,
+            "platform": "process.platform === 'win32'",
+            "method": "on",
+            "parameters": [
+              "event",
+              "_language",
+              "color",
+              "symbolColor"
+            ],
+            "senderChecks": [
+              "inline: mainWindow === undefined || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame",
+              "inline: !event.senderFrame.url.startsWith(`${SCHEME}://app/`)"
+            ],
+            "validation": [
+              "validColor(color) && validColor(symbolColor)"
+            ],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-windows.ts",
+            "line": 45,
+            "method": "send",
+            "exposes": "syncWindowsAppearance()"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "shell_windows_appearance",
+        "status": "implemented",
+        "rust": "desktop/src/shell_caption.rs",
+        "capabilities": [
+          "workspace-window"
+        ],
+        "bridge": [
+          "desktop/src/windows_caption.js"
+        ],
+        "platform": "windows"
+      }
+    },
+    {
+      "channel": "dsh-desktop:windows-menu",
+      "group": "DESKTOP_IPC",
+      "key": "windowsMenu",
+      "declaredIn": "ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 1342,
+            "platform": "process.platform === 'win32'",
+            "method": "handle",
+            "parameters": [
+              "event",
+              "name",
+              "x",
+              "y"
+            ],
+            "senderChecks": [
+              "assertDesktopSender(event, ['app'])",
+              "inline: mainWindow === undefined || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame"
+            ],
+            "validation": [
+              "(name !== 'application' && name !== 'edit') || typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > 100_000 || y > 100_000",
+              "Number.isFinite(x)",
+              "Number.isFinite(y)"
+            ],
+            "errors": [
+              "desktop menu: rejected sender",
+              "desktop menu: invalid popup request"
+            ],
+            "reply": "new Promise<void>((resolve) => { Menu.buildFromTemplate(items).popup({ window, x: Math.round(x * zoom), y: Math.round(y * zoom), callback: resolve }) })"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-menu.ts",
+            "line": 68,
+            "method": "invoke",
+            "exposes": "installWindowsMenu()"
+          }
+        ]
+      },
+      "port": {
+        "kind": "missing",
+        "status": "missing",
+        "reason": "The port keeps the native Windows caption, so the Electron frameless caption menubar (Application/Edit popups that replay editing keys) has no Tauri surface yet."
+      }
+    },
+    {
+      "channel": "dsh-desktop:shared-texture",
+      "group": "DESKTOP_IPC",
+      "key": "sharedTexture",
+      "declaredIn": "ipc.ts",
+      "direction": "event",
+      "original": {
+        "handlers": [],
+        "mainSends": [
+          {
+            "path": "shared-texture/transfer.ts",
+            "line": 146,
+            "receiver": "frame"
+          }
+        ],
+        "renderer": [
+          {
+            "path": "shared-texture/preload.ts",
+            "line": 65,
+            "method": "on",
+            "exposes": "createSharedTextureClientExport()"
+          }
+        ]
+      },
+      "port": {
+        "kind": "missing",
+        "status": "missing",
+        "reason": "Electron sharedTexture import into the renderer has no Tauri/WebView2 equivalent in the port; frame forwarding textures are not presented."
+      }
+    },
+    {
+      "channel": "dsh-desktop:shared-texture-imported",
+      "group": "DESKTOP_IPC",
+      "key": "sharedTextureImported",
+      "declaredIn": "ipc.ts",
+      "direction": "send",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 1018,
+            "method": "on",
+            "parameters": [
+              "event",
+              "id",
+              "result"
+            ],
+            "senderChecks": [
+              "fromProductDocument(event)"
+            ],
+            "validation": [
+              "fromProductDocument(event) && typeof id === 'number'"
+            ],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "shared-texture/preload.ts",
+            "line": 64,
+            "method": "send",
+            "exposes": "createSharedTextureClientExport()"
+          }
+        ]
+      },
+      "port": {
+        "kind": "missing",
+        "status": "missing",
+        "reason": "Renderer import acknowledgement of the shared-texture transfer; see dsh-desktop:shared-texture."
+      }
+    },
+    {
+      "channel": "dsh-desktop:shared-texture-released",
+      "group": "DESKTOP_IPC",
+      "key": "sharedTextureReleased",
+      "declaredIn": "ipc.ts",
+      "direction": "send",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 1021,
+            "method": "on",
+            "parameters": [
+              "event",
+              "id"
+            ],
+            "senderChecks": [
+              "fromProductDocument(event)"
+            ],
+            "validation": [
+              "fromProductDocument(event) && typeof id === 'number'"
+            ],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "shared-texture/preload.ts",
+            "line": 105,
+            "method": "send",
+            "exposes": "createSharedTextureClientExport()"
+          }
+        ]
+      },
+      "port": {
+        "kind": "missing",
+        "status": "missing",
+        "reason": "Renderer release acknowledgement of the shared-texture transfer; see dsh-desktop:shared-texture."
+      }
+    },
+    {
+      "channel": "dsh-desktop:mandatory-status",
+      "group": "MANDATORY_IPC",
+      "key": "status",
+      "declaredIn": "mandatory-update-ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "mandatory-update-window.ts",
+            "line": 77,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "this.assertSender(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "this.view()"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-mandatory-overlay.ts",
+            "line": 70,
+            "method": "invoke",
+            "exposes": "installMandatoryUpdateOverlay()"
+          },
+          {
+            "path": "preload-mandatory.ts",
+            "line": 7,
+            "method": "invoke",
+            "exposes": "status"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "mandatory_update_status",
+        "status": "implemented",
+        "rust": "desktop/src/mandatory_update_window.rs",
+        "capabilities": [
+          "mandatory-update-window"
+        ],
+        "bridge": [
+          "app/src/MandatoryUpdate.svelte"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-desktop:mandatory-state",
+      "group": "MANDATORY_IPC",
+      "key": "state",
+      "declaredIn": "mandatory-update-ipc.ts",
+      "direction": "event",
+      "original": {
+        "handlers": [],
+        "mainSends": [
+          {
+            "path": "mandatory-update-window.ts",
+            "line": 180,
+            "receiver": "window.webContents"
+          },
+          {
+            "path": "mandatory-update-window.ts",
+            "line": 190,
+            "receiver": "this.embeddedParent?.webContents"
+          },
+          {
+            "path": "mandatory-update-window.ts",
+            "line": 200,
+            "receiver": "this.embeddedParent?.webContents"
+          },
+          {
+            "path": "mandatory-update-window.ts",
+            "line": 223,
+            "receiver": "this.window.webContents"
+          },
+          {
+            "path": "mandatory-update-window.ts",
+            "line": 251,
+            "receiver": "this.embeddedParent.webContents"
+          }
+        ],
+        "renderer": [
+          {
+            "path": "preload-mandatory-overlay.ts",
+            "line": 69,
+            "method": "on",
+            "exposes": "installMandatoryUpdateOverlay()"
+          },
+          {
+            "path": "preload-mandatory.ts",
+            "line": 12,
+            "method": "on",
+            "exposes": "subscribe"
+          }
+        ]
+      },
+      "port": {
+        "kind": "native",
+        "status": "replaced",
+        "rust": "desktop/src/mandatory_update_window.rs",
+        "note": "Pushed as a DOM CustomEvent by webview eval into the owned mandatory-update window."
+      }
+    },
+    {
+      "channel": "dsh-desktop:mandatory-action",
+      "group": "MANDATORY_IPC",
+      "key": "action",
+      "declaredIn": "mandatory-update-ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "mandatory-update-window.ts",
+            "line": 78,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "action",
+              "version",
+              "confirmationRevision"
+            ],
+            "senderChecks": [
+              "this.assertSender(event)"
+            ],
+            "validation": [
+              "typeof action !== 'string' || !['refresh', 'download', 'install', 'later', 'page', 'copy'].includes(action)",
+              "['download', 'install', 'later'].includes(action) && typeof version !== 'string'",
+              "action === 'page' || action === 'copy'",
+              "this.confirmation !== undefined && (action === 'install' || action === 'later')",
+              "version !== this.confirmation.version || confirmationRevision !== this.confirmation.revision",
+              "action === 'later' && !this.confirmation.active",
+              "action === 'later'"
+            ],
+            "errors": [
+              "desktop policy: no mandatory decision is active",
+              "desktop policy: invalid action",
+              "desktop policy: missing confirmed version",
+              "desktop policy: stale installation confirmation",
+              "desktop policy: no task deferral is offered",
+              "desktop policy: no installation confirmation"
+            ],
+            "reply": "this.navigate(action) | Promise.resolve() | this.action"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-mandatory-overlay.ts",
+            "line": 57,
+            "method": "invoke",
+            "exposes": "installMandatoryUpdateOverlay()"
+          },
+          {
+            "path": "preload-mandatory.ts",
+            "line": 9,
+            "method": "invoke",
+            "exposes": "action"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "mandatory_update_action",
+        "status": "implemented",
+        "rust": "desktop/src/mandatory_update_window.rs",
+        "capabilities": [
+          "mandatory-update-window"
+        ],
+        "bridge": [
+          "app/src/MandatoryUpdate.svelte"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-platform:bootstrap",
+      "group": "PLATFORM_IPC",
+      "key": "bootstrap",
+      "declaredIn": "platform-ipc.ts",
+      "direction": "send-sync",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 903,
+            "method": "on",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [],
+            "validation": [],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-platform-account.ts",
+            "line": 20,
+            "method": "sendSync"
+          }
+        ]
+      },
+      "port": {
+        "kind": "missing",
+        "status": "missing",
+        "reason": "The Platform account view (usage / top-up WebContentsView with its own preload) is not ported."
+      }
+    },
+    {
+      "channel": "dsh-platform:locale-changed",
+      "group": "PLATFORM_IPC",
+      "key": "localeChanged",
+      "declaredIn": "platform-ipc.ts",
+      "direction": "event",
+      "original": {
+        "handlers": [],
+        "mainSends": [
+          {
+            "path": "platform-view.ts",
+            "line": 212,
+            "receiver": "view.webContents"
+          }
+        ],
+        "renderer": [
+          {
+            "path": "preload-platform-account.ts",
+            "line": 11,
+            "method": "on"
+          }
+        ]
+      },
+      "port": {
+        "kind": "missing",
+        "status": "missing",
+        "reason": "Platform account view locale push; the view is not ported."
+      }
+    },
+    {
+      "channel": "dsh-platform:open",
+      "group": "PLATFORM_IPC",
+      "key": "open",
+      "declaredIn": "platform-ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 907,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "page",
+              "bounds"
+            ],
+            "senderChecks": [
+              "assertMainApplication(event)"
+            ],
+            "validation": [
+              "page !== 'usage' && page !== 'top-up'"
+            ],
+            "errors": [
+              "Invalid Platform page"
+            ],
+            "reply": "platformView.open(owner, page, platformBounds(bounds))"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 124,
+            "method": "invoke",
+            "exposes": "dshPlatform.open"
+          }
+        ]
+      },
+      "port": {
+        "kind": "missing",
+        "status": "missing",
+        "reason": "Platform account view open(page, bounds); the view is not ported."
+      }
+    },
+    {
+      "channel": "dsh-platform:bounds",
+      "group": "PLATFORM_IPC",
+      "key": "bounds",
+      "declaredIn": "platform-ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 912,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "bounds"
+            ],
+            "senderChecks": [
+              "assertMainApplication(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 125,
+            "method": "invoke",
+            "exposes": "dshPlatform.setBounds"
+          }
+        ]
+      },
+      "port": {
+        "kind": "missing",
+        "status": "missing",
+        "reason": "Platform account view bounds; the view is not ported."
+      }
+    },
+    {
+      "channel": "dsh-platform:close",
+      "group": "PLATFORM_IPC",
+      "key": "close",
+      "declaredIn": "platform-ipc.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "main.ts",
+            "line": 916,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "assertMainApplication(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-app.ts",
+            "line": 126,
+            "method": "invoke",
+            "exposes": "dshPlatform.close"
+          }
+        ]
+      },
+      "port": {
+        "kind": "missing",
+        "status": "missing",
+        "reason": "Platform account view close; the view is not ported."
+      }
+    },
+    {
+      "channel": "dsh-update-dialog:status",
+      "group": "UPDATE_DIALOG_IPC",
+      "key": "status",
+      "declaredIn": "update-dialog.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "update-dialog.ts",
+            "line": 75,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "this.owned(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "this.active?.view ?? null"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-update-dialog.ts",
+            "line": 6,
+            "method": "invoke",
+            "exposes": "status"
+          }
+        ]
+      },
+      "port": {
+        "kind": "native",
+        "status": "replaced",
+        "rust": "desktop/src/update_configuration.rs",
+        "note": "The HTML update dialog surface is replaced by owned native task dialogs.",
+        "platform": "windows"
+      }
+    },
+    {
+      "channel": "dsh-update-dialog:changed",
+      "group": "UPDATE_DIALOG_IPC",
+      "key": "changed",
+      "declaredIn": "update-dialog.ts",
+      "direction": "event",
+      "original": {
+        "handlers": [],
+        "mainSends": [
+          {
+            "path": "update-dialog.ts",
+            "line": 119,
+            "receiver": "surface.webContents"
+          },
+          {
+            "path": "update-dialog.ts",
+            "line": 129,
+            "receiver": "surface.webContents"
+          },
+          {
+            "path": "update-dialog.ts",
+            "line": 154,
+            "receiver": "surface.webContents"
+          }
+        ],
+        "renderer": [
+          {
+            "path": "preload-update-dialog.ts",
+            "line": 10,
+            "method": "on",
+            "exposes": "subscribe"
+          }
+        ]
+      },
+      "port": {
+        "kind": "native",
+        "status": "replaced",
+        "rust": "desktop/src/update_configuration.rs",
+        "note": "Native dialogs carry their own choices; no view push is needed.",
+        "platform": "windows"
+      }
+    },
+    {
+      "channel": "dsh-update-dialog:respond",
+      "group": "UPDATE_DIALOG_IPC",
+      "key": "respond",
+      "declaredIn": "update-dialog.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "update-dialog.ts",
+            "line": 76,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "revision",
+              "index"
+            ],
+            "senderChecks": [
+              "this.owned(event)"
+            ],
+            "validation": [
+              "active === undefined || revision !== active.view.revision",
+              "typeof index !== 'number' || !Number.isInteger(index) || (index !== active.view.cancelId && (index < 0 || index >= active.view.buttons.length))",
+              "Number.isInteger(index)"
+            ],
+            "errors": [
+              "desktop update: stale dialog response",
+              "desktop update: invalid dialog response"
+            ],
+            "reply": "active.respond(index)"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-update-dialog.ts",
+            "line": 7,
+            "method": "invoke",
+            "exposes": "respond"
+          }
+        ]
+      },
+      "port": {
+        "kind": "native",
+        "status": "replaced",
+        "rust": "desktop/src/update_configuration.rs",
+        "note": "The native dialog returns the chosen button directly.",
+        "platform": "windows"
+      }
+    },
+    {
+      "channel": "dsh-welcome:save-api-key",
+      "group": "WELCOME_IPC",
+      "key": "saveApiKey",
+      "declaredIn": "welcome-api.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "welcome-window.ts",
+            "line": 96,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "value"
+            ],
+            "senderChecks": [
+              "assertSender(event)"
+            ],
+            "validation": [
+              "typeof value !== 'string' || !/^[\\x21-\\x7e]+$/.test(value)"
+            ],
+            "errors": [],
+            "reply": "{ ok: false } | operations.saveApiKey(value)"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-welcome.ts",
+            "line": 26,
+            "method": "invoke",
+            "exposes": "saveApiKey"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "welcome_action",
+        "status": "implemented",
+        "rust": "desktop/src/welcome_window.rs",
+        "capabilities": [
+          "native-welcome"
+        ],
+        "bridge": [
+          "desktop/src/welcome_preload.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-welcome:analytics",
+      "group": "WELCOME_IPC",
+      "key": "analytics",
+      "declaredIn": "welcome-api.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "welcome-window.ts",
+            "line": 85,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "eventName",
+              "attributes"
+            ],
+            "senderChecks": [
+              "assertSender(event)"
+            ],
+            "validation": [
+              "typeof attributes !== 'object' || attributes === null || Array.isArray(attributes)",
+              "Array.isArray(attributes)",
+              "eventName === 'auth_page_click' && 'button_name' in attributes && Object.keys(attributes).length === 1 && (attributes.button_name === 'sign_in' || attributes.button_name === 'api-key')",
+              "(eventName === 'auth_page_view' || eventName === 'api_key_save_click') && Object.keys(attributes).length === 0"
+            ],
+            "errors": [
+              "desktop welcome: invalid analytics attributes",
+              "desktop welcome: invalid analytics event"
+            ],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-welcome.ts",
+            "line": 14,
+            "method": "invoke",
+            "exposes": "analytics"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "welcome_action",
+        "status": "implemented",
+        "rust": "desktop/src/welcome_window.rs",
+        "capabilities": [
+          "native-welcome"
+        ],
+        "bridge": [
+          "desktop/src/welcome_preload.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-welcome:analytics-enabled",
+      "group": "WELCOME_IPC",
+      "key": "analyticsEnabled",
+      "declaredIn": "welcome-api.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "welcome-window.ts",
+            "line": 81,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "assertSender(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "operations.analyticsEnabled()"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-welcome.ts",
+            "line": 16,
+            "method": "invoke",
+            "exposes": "analyticsEnabled"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "welcome_action",
+        "status": "implemented",
+        "rust": "desktop/src/welcome_window.rs",
+        "capabilities": [
+          "native-welcome"
+        ],
+        "bridge": [
+          "desktop/src/welcome_preload.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-welcome:skip",
+      "group": "WELCOME_IPC",
+      "key": "skip",
+      "declaredIn": "welcome-api.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "welcome-window.ts",
+            "line": 101,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "assertSender(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "void"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-welcome.ts",
+            "line": 27,
+            "method": "invoke",
+            "exposes": "skip"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "welcome_action",
+        "status": "implemented",
+        "rust": "desktop/src/welcome_window.rs",
+        "capabilities": [
+          "native-welcome"
+        ],
+        "bridge": [
+          "desktop/src/welcome_preload.js"
+        ]
+      }
+    },
+    {
+      "channel": "dsh-welcome:start",
+      "group": "WELCOME_IPC",
+      "key": "start",
+      "declaredIn": "welcome-api.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "welcome-window.ts",
+            "line": 105,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "assertSender(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "operations.startSignIn()"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-welcome.ts",
+            "line": 18,
+            "method": "invoke",
+            "exposes": "startSignIn"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "welcome_action",
+        "status": "partial",
+        "rust": "desktop/src/welcome_window.rs",
+        "capabilities": [
+          "native-welcome"
+        ],
+        "bridge": [
+          "desktop/src/welcome_preload.js"
+        ],
+        "partial": "Validated and routed, but welcome_flow.rs stubs the result: start and copy-link reject (no account sign-in service or login link), cancel returns the current account view without a live attempt."
+      }
+    },
+    {
+      "channel": "dsh-welcome:cancel",
+      "group": "WELCOME_IPC",
+      "key": "cancel",
+      "declaredIn": "welcome-api.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "welcome-window.ts",
+            "line": 106,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "id"
+            ],
+            "senderChecks": [
+              "assertSender(event)"
+            ],
+            "validation": [
+              "typeof id !== 'string'"
+            ],
+            "errors": [
+              "desktop welcome: invalid attempt"
+            ],
+            "reply": "operations.cancelSignIn(id as SignInAttemptId)"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-welcome.ts",
+            "line": 19,
+            "method": "invoke",
+            "exposes": "cancelSignIn"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "welcome_action",
+        "status": "partial",
+        "rust": "desktop/src/welcome_window.rs",
+        "capabilities": [
+          "native-welcome"
+        ],
+        "bridge": [
+          "desktop/src/welcome_preload.js"
+        ],
+        "partial": "Validated and routed, but welcome_flow.rs stubs the result: start and copy-link reject (no account sign-in service or login link), cancel returns the current account view without a live attempt."
+      }
+    },
+    {
+      "channel": "dsh-welcome:copy-link",
+      "group": "WELCOME_IPC",
+      "key": "copyLink",
+      "declaredIn": "welcome-api.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "welcome-window.ts",
+            "line": 111,
+            "method": "handle",
+            "parameters": [
+              "event",
+              "id"
+            ],
+            "senderChecks": [
+              "assertSender(event)"
+            ],
+            "validation": [
+              "typeof id !== 'string'"
+            ],
+            "errors": [
+              "desktop welcome: invalid attempt"
+            ],
+            "reply": "operations.copySignInLink(id as SignInAttemptId)"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-welcome.ts",
+            "line": 20,
+            "method": "invoke",
+            "exposes": "copySignInLink"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "welcome_action",
+        "status": "partial",
+        "rust": "desktop/src/welcome_window.rs",
+        "capabilities": [
+          "native-welcome"
+        ],
+        "bridge": [
+          "desktop/src/welcome_preload.js"
+        ],
+        "partial": "Validated and routed, but welcome_flow.rs stubs the result: start and copy-link reject (no account sign-in service or login link), cancel returns the current account view without a live attempt."
+      }
+    },
+    {
+      "channel": "dsh-welcome:state",
+      "group": "WELCOME_IPC",
+      "key": "state",
+      "declaredIn": "welcome-api.ts",
+      "direction": "event",
+      "original": {
+        "handlers": [],
+        "mainSends": [
+          {
+            "path": "main.ts",
+            "line": 582,
+            "receiver": "welcomeWindow.webContents"
+          },
+          {
+            "path": "main.ts",
+            "line": 601,
+            "receiver": "welcomeWindow.webContents"
+          },
+          {
+            "path": "main.ts",
+            "line": 619,
+            "receiver": "welcomeWindow.webContents"
+          }
+        ],
+        "renderer": [
+          {
+            "path": "preload-welcome.ts",
+            "line": 23,
+            "method": "on",
+            "exposes": "onAccountState"
+          }
+        ]
+      },
+      "port": {
+        "kind": "native",
+        "status": "replaced",
+        "rust": "desktop/src/welcome_window.rs",
+        "note": "Pushed by webview eval into the owned Welcome window."
+      }
+    },
+    {
+      "channel": "dsh-welcome:take-notice",
+      "group": "WELCOME_IPC",
+      "key": "takeNotice",
+      "declaredIn": "welcome-api.ts",
+      "direction": "invoke",
+      "original": {
+        "handlers": [
+          {
+            "path": "welcome-window.ts",
+            "line": 95,
+            "method": "handle",
+            "parameters": [
+              "event"
+            ],
+            "senderChecks": [
+              "assertSender(event)"
+            ],
+            "validation": [],
+            "errors": [],
+            "reply": "operations.takeNotice()"
+          }
+        ],
+        "mainSends": [],
+        "renderer": [
+          {
+            "path": "preload-welcome.ts",
+            "line": 17,
+            "method": "invoke",
+            "exposes": "takeNotice"
+          }
+        ]
+      },
+      "port": {
+        "kind": "command",
+        "command": "welcome_action",
+        "status": "partial",
+        "rust": "desktop/src/welcome_window.rs",
+        "capabilities": [
+          "native-welcome"
+        ],
+        "bridge": [
+          "desktop/src/welcome_preload.js"
+        ],
+        "partial": "welcome_flow.rs answers null without clearing a pending notice: no notice is produced until the account watch is ported."
+      }
+    }
+  ],
+  "obligations": [
+    {
+      "id": "main.boot-guest-navigation",
+      "scope": "(a) other boot and guest navigation paths",
+      "status": "partial",
+      "anchors": [
+        {
+          "text": "window.webContents.on('will-navigate'",
+          "present": true
+        },
+        {
+          "text": "browserGuests.bind(window",
+          "present": true
+        }
+      ],
+      "parts": [
+        {
+          "part": "primary document navigation routing (app / external / deny)",
+          "status": "done",
+          "port": [
+            "desktop/src/shell_window.rs"
+          ]
+        },
+        {
+          "part": "new-window requests open the system browser",
+          "status": "done",
+          "port": [
+            "desktop/src/shell_window.rs"
+          ]
+        },
+        {
+          "part": "guest owner navigation events reset guest leases",
+          "status": "done",
+          "port": [
+            "desktop/src/main.rs"
+          ]
+        },
+        {
+          "part": "guest webview will-attach / will-navigate policy for every guest frame",
+          "status": "pending",
+          "port": [],
+          "pending": "Only the primary document and owner events are wired; per-guest navigation policy outside browser_loads.rs is not audited against main.ts."
+        }
+      ]
+    },
+    {
+      "id": "main.test-authentication",
+      "scope": "(b) dedicated test authentication",
+      "status": "partial",
+      "anchors": [
+        {
+          "text": "new DesktopPolicyTestAuth(",
+          "present": true
+        },
+        {
+          "text": "allowTestAuthPopupWindow",
+          "present": true
+        }
+      ],
+      "parts": [
+        {
+          "part": "policy configuration accepts test authentication",
+          "status": "done",
+          "port": [
+            "desktop/src/mandatory_policy.rs"
+          ]
+        },
+        {
+          "part": "DesktopPolicyTestAuth popup window and token exchange",
+          "status": "pending",
+          "port": [],
+          "pending": "No Rust owner for policy-test-auth.ts; the popup consent (allow_test_auth_popup_window) is read but no window opens."
+        }
+      ]
+    },
+    {
+      "id": "main.startup-journal-restart",
+      "scope": "(c) full startup, live management journal production and backend restart",
+      "status": "partial",
+      "anchors": [
+        {
+          "text": "onPluginOperation(record)",
+          "present": true
+        },
+        {
+          "text": "operationJournal.enqueue(",
+          "present": true
+        },
+        {
+          "text": "restartAppHostMenu",
+          "present": true
+        }
+      ],
+      "parts": [
+        {
+          "part": "operation journal is created and drained at shutdown",
+          "status": "done",
+          "port": [
+            "desktop/src/main.rs",
+            "desktop/src/quit.rs"
+          ]
+        },
+        {
+          "part": "Host plugin operations are enqueued into the journal (onPluginOperation)",
+          "status": "pending",
+          "port": [],
+          "pending": "The in-process Host has no plugin-operation callback wired to OperationJournal::enqueue."
+        },
+        {
+          "part": "restart the App Host from the application menu",
+          "status": "pending",
+          "port": [],
+          "pending": "No backend restart entry point; the Windows tray has no restart item."
+        }
+      ]
+    },
+    {
+      "id": "main.sign-in-account-telemetry",
+      "scope": "(d) full sign-in owner, live account and expiry notifications, telemetry delivery",
+      "status": "partial",
+      "anchors": [
+        {
+          "text": "accountBackend.watch(",
+          "present": true
+        },
+        {
+          "text": "track('desktop_app_launch'",
+          "present": true
+        },
+        {
+          "text": "pendingWelcomeNotice = 'session-expired'",
+          "present": true
+        }
+      ],
+      "parts": [
+        {
+          "part": "Welcome sign-in actions (start, cancel, copy link)",
+          "status": "done",
+          "port": [
+            "desktop/src/welcome_window.rs"
+          ]
+        },
+        {
+          "part": "live account watch: sign-out and expiry reopen Welcome; success enters the workspace",
+          "status": "pending",
+          "port": [],
+          "pending": "No account/watch or account/watchExpiry stream consumer in the desktop crate."
+        },
+        {
+          "part": "telemetry delivery (desktop_app_launch, upgrade events)",
+          "status": "pending",
+          "port": [],
+          "pending": "Welcome analytics are forwarded only from the Welcome window; main-process track() events are not produced."
+        }
+      ]
+    }
+  ],
+  "diagnostics": [],
+  "unroutedRoutes": []
+}

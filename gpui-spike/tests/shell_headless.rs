@@ -9,22 +9,31 @@ struct Fixture {
     _dir: tempfile::TempDir,
     home: PathBuf,
     host: Arc<SpikeHost>,
+    /// The Host reads `$DSH_HOME` from the process environment: one fixture
+    /// at a time.
+    _home_env: std::sync::MutexGuard<'static, ()>,
 }
 
+static HOME_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn fixture() -> Fixture {
+    let home_env = HOME_ENV.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let work = concat!(env!("CARGO_MANIFEST_DIR"), "/work");
     std::fs::create_dir_all(work).unwrap();
     let dir = tempfile::Builder::new().prefix("headless-").tempdir_in(work).unwrap();
     let home = dunce::canonicalize(dir.path()).unwrap();
+    // SAFETY: fixtures are serialized by HOME_ENV, and the previous one's
+    // Host has shut down; nothing else in this test binary reads the variable.
+    unsafe { std::env::set_var("DSH_HOME", &home) };
     let host = SpikeHost::start().unwrap();
-    // The mount future is runtime-agnostic (a mailbox reply): block on it here.
+    // The mount future is runtime-agnostic (a watch on the Backend's start): block on it here.
     let facts = tokio::runtime::Builder::new_current_thread()
         .build()
         .unwrap()
         .block_on(host.mount(home.clone(), true))
         .unwrap();
     assert!(facts.root_errors.is_empty(), "{:?}", facts.root_errors);
-    Fixture { _dir: dir, home, host }
+    Fixture { _dir: dir, home, host, _home_env: home_env }
 }
 
 /// Run GPUI until `done` holds; the host thread wakes GPUI tasks from outside.
@@ -42,8 +51,23 @@ fn wait(cx: &mut VisualTestContext, shell: &Entity<Shell>, what: &str, done: imp
     panic!("timed out waiting for {what}: {state}");
 }
 
-fn shutdown(fixture: Fixture) {
-    tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(fixture.host.shutdown());
+/// Shut the Host down while GPUI keeps running: the Shell's detached tasks
+/// may still hold a request (and its Host admission) that the Backend's
+/// teardown drains, so they must be polled to completion meanwhile.
+fn shutdown(fixture: Fixture, cx: &mut VisualTestContext) {
+    let host = fixture.host.clone();
+    let closing = std::thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(host.shutdown());
+    });
+    for _ in 0..2000 {
+        if closing.is_finished() {
+            closing.join().unwrap();
+            return;
+        }
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("the Host did not shut down");
 }
 
 #[gpui::test]
@@ -141,7 +165,7 @@ fn a_prompt_round_trips_through_the_shell(cx: &mut TestAppContext) {
         assert!(tree.contains(label), "a11y tree lacks {label}");
     }
     drop(shell);
-    shutdown(fixture);
+    shutdown(fixture, cx);
 }
 
 /// Two prompts sent before the first Session exists go to one Session, in order.
@@ -167,5 +191,5 @@ fn prompts_before_the_first_session_share_it(cx: &mut TestAppContext) {
     assert_eq!(users, ["one", "two"]);
     wait(cx, &shell, "one listed Session", |shell| shell.sessions.len() == 1);
     drop(shell);
-    shutdown(fixture);
+    shutdown(fixture, cx);
 }

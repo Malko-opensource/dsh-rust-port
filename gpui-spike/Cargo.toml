@@ -24,8 +24,12 @@ gpui_platform = { version = "=0.3.0", features = ["runtime_shaders", "font-kit"]
 wry = { version = "=0.58.2", default-features = false, features = ["os-webview"] }
 raw-window-handle = "0.6.2"
 unicode-segmentation = "1"
-ported-runtime = { path = "../../dsh-rust-port/runtime" }
-tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros"] }
+# desktop-core (gpui-migration.md step 1) and the runtime it links. Until
+# integrator/desktop-core.patch lands in the shared tree they come from the
+# gpui-core farm; afterwards: path = "../../dsh-rust-port/{desktop-core,runtime}".
+desktop-core = { path = "../gpui-core/desktop-core" }
+ported-runtime = { path = "../gpui-core/runtime" }
+tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "sync", "time", "macros"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 dunce = "1"

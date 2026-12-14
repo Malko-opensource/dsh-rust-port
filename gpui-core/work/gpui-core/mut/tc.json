@@ -1,0 +1,28 @@
+{
+ "cwd": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/runtime",
+ "cmd": "$Q test --offline --lib -- raster:: plugins::fs::tests::read_image_cases 2>&1",
+ "mutants": [
+  {
+   "id": "T1",
+   "file": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/runtime/src/raster/codec.rs",
+   "what": "location ignores the new unit layout",
+   "old": "            Some(\"out\") => parent",
+   "new": "            Some(\"out-never\") => parent"
+  },
+  {
+   "id": "T2",
+   "file": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/runtime/src/raster/codec.rs",
+   "what": "location takes any out/ dir as a unit",
+   "old": "                .filter(|build| build.file_name().is_some_and(|dir| dir == \"build\"))\n",
+   "new": "\n"
+  },
+  {
+   "id": "T3",
+   "file": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/runtime/build.rs",
+   "what": "build.rs delivers to nth(3) again",
+   "cmd": "rm -rf ~/dsh-build/gpui-core/debug/raster-codec && $Q test --offline --lib -- plugins::fs::tests::read_image_cases 2>&1",
+   "old": "        .find(|dir| dir.file_name().is_some_and(|name| name == \"build\"))\n        .and_then(Path::parent)",
+   "new": "        .nth(3)"
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+/* Chromium's native window controls overlay is experimental in WebView2.
+   These fixed caption buttons perform the actions on the owning Tauri window. */
+.native-welcome-caption {
+  position: fixed;
+  inset: 0 0 auto auto;
+  display: flex;
+  height: 42px;
+  z-index: 10;
+  app-region: no-drag;
+}
+.native-welcome-caption button {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  width: 46px;
+  height: 100%;
+  background: transparent;
+  color: #0f1115;
+}
+.native-welcome-caption button:where(:not(:disabled)):hover { background: rgb(0 0 0 / 8%); }
+.native-welcome-caption .caption-close:hover { background: #c42b1c; color: white; }
+.native-welcome-caption button:disabled { opacity: .35; }
+.native-welcome-caption button::before {
+  font: 10px "Segoe MDL2 Assets", sans-serif;
+}
+.native-welcome-caption .caption-minimize::before { content: "\e921"; }
+.native-welcome-caption .caption-maximize::before { content: "\e922"; }
+.native-welcome-caption .caption-close::before { content: "\e8bb"; }

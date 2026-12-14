@@ -1,0 +1,7 @@
+**No BLOCKER.**
+
+- **SHOULD-FIX — toolchain install behavior:** The `targets` list in [rust-toolchain.toml](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/rust-toolchain.toml:8) makes rustup try to install every listed target when one is missing, including Linux targets on Windows. The comment that rustup “never fetches here” holds only for machines already set up. Consider keeping the target installation in `SETUP-NEW-MAC.md` and removing the targets from the toolchain file if offline use before setup matters.
+- **NIT — add a regression case:** The [build.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/runtime/build.rs:150) search selects the nearest `build` ancestor, so an earlier `build` component in a custom target path and a cross compilation triple do not redirect delivery. A test for those paths would make that guarantee explicit.
+
+The [codec lookup](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/runtime/src/raster/codec.rs:51) preserves installed binary lookup and lets a sidecar beside the executable win. I found no other `runtime/` or `desktop/` build script or executable resource lookup that assumes the old Cargo test binary layout. This was a read-only review; I did not run the patched tests.
+EXIT 0

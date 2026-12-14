@@ -1,0 +1,8 @@
+**No BLOCKER found** in the step 1 patch review.
+
+**SHOULD-FIX:** `desktop-core/build.rs` reads `../desktop/client-build-version.txt`. That makes the new crate depend on the Tauri shell’s directory even when GPUI is its only consumer. Move the version source to a shared location before retiring `desktop/`. [build.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/desktop-core/build.rs:5)
+
+The Tauri state callback, request reset order, weak references during attempts, and strong shell reference until `close()` appear preserved. The searched Windows-only references resolve through the new imports and re-exports. `desktop-core` has no toolkit type or Tauri dependency in its code or manifest. The GPUI spike already implements `BackendShell` and constructs `Backend` with its own runtime.
+
+This was a read-only source review; I did not run a Windows build, so Windows compilation remains unverified.
+EXIT 0

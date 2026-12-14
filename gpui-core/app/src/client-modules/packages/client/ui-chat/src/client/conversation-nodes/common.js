@@ -1,0 +1,33 @@
+export const CHAT_SYNTHETIC_SEQ_OFFSETS = {
+    interruptedAssistant: -0.9,
+    interruptedFollowup: -0.8,
+    processControl: -0.1,
+    maxTokensNotice: 0.05,
+    finalizedFollowup: 0.1,
+};
+export function contextLocation(context) {
+    return context.start?.location ?? context.matches[0]?.location ?? { kind: 'unresolved' };
+}
+export function locationCoordinates(location) {
+    if (location.kind === 'step')
+        return { turn: location.turn.turn, step: location.step.step };
+    if (location.kind === 'turn')
+        return { turn: location.turn.turn };
+    return {};
+}
+export function chatNode(context, kind, anchorSeq, data, options = {}) {
+    return {
+        key: context.key,
+        kind,
+        id: context.id,
+        target: 'chat',
+        anchorSeq,
+        location: options.location ?? contextLocation(context),
+        visibility: options.visibility ?? 'visible',
+        groupTree: options.groupTree,
+        data,
+    };
+}
+export function coordinate(value) {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}

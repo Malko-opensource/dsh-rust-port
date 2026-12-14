@@ -1,0 +1,39 @@
+== runtime x86_64-pc-windows-msvc EXIT 101: 182 units built
+   1 error: failed to run custom build command for `aws-lc-sys v0.39.1`
+   1 error: failed to run custom build command for `libsqlite3-sys v0.35.0`
+   1 error: failed to run custom build command for `ported-runtime v0.1.0`
+   1 error: failed to run custom build command for `zstd-sys v2.2.0+zstd.1.6.0`
+== desktop-core x86_64-pc-windows-msvc EXIT 101: 15 units built
+   1 error: failed to run custom build command for `aws-lc-sys v0.39.1`
+   1 error: failed to run custom build command for `libsqlite3-sys v0.35.0`
+   1 error: failed to run custom build command for `ported-runtime v0.1.0`
+   1 error: failed to run custom build command for `zstd-sys v2.2.0+zstd.1.6.0`
+== gpui-spike x86_64-pc-windows-msvc EXIT 101: 352 units built
+   1 error: failed to run custom build command for `aws-lc-sys v0.39.1`
+   1 error: failed to run custom build command for `gpui v0.3.0`
+   1 error: failed to run custom build command for `libsqlite3-sys v0.35.0`
+   1 error: failed to run custom build command for `ported-runtime v0.1.0`
+   1 error: failed to run custom build command for `zstd-sys v2.2.0+zstd.1.6.0`
+== runtime x86_64-unknown-linux-gnu EXIT 101: 183 units built
+   1 error: failed to run custom build command for `aws-lc-sys v0.39.1`
+   1 error: failed to run custom build command for `libsqlite3-sys v0.35.0`
+   1 error: failed to run custom build command for `ported-runtime v0.1.0`
+   1 error: failed to run custom build command for `zstd-sys v2.2.0+zstd.1.6.0`
+== desktop-core x86_64-unknown-linux-gnu EXIT 101: 15 units built
+   1 error: failed to run custom build command for `aws-lc-sys v0.39.1`
+   1 error: failed to run custom build command for `libsqlite3-sys v0.35.0`
+   1 error: failed to run custom build command for `ported-runtime v0.1.0`
+   1 error: failed to run custom build command for `zstd-sys v2.2.0+zstd.1.6.0`
+== gpui-spike x86_64-unknown-linux-gnu EXIT 101: 410 units built
+   1 error: failed to run custom build command for `atk-sys v0.19.0`
+   1 error: failed to run custom build command for `aws-lc-sys v0.39.1`
+   1 error: failed to run custom build command for `cairo-sys-rs v0.22.9`
+   1 error: failed to run custom build command for `gdk-pixbuf-sys v0.22.9`
+   1 error: failed to run custom build command for `gdk-sys v0.19.0`
+   1 error: failed to run custom build command for `gio-sys v0.22.11`
+   1 error: failed to run custom build command for `glib-sys v0.22.11`
+   1 error: failed to run custom build command for `gobject-sys v0.22.9`
+   1 error: failed to run custom build command for `javascriptcore-rs-sys v2.1.0`
+   1 error: failed to run custom build command for `libsqlite3-sys v0.35.0`
+   1 error: failed to run custom build command for `pango-sys v0.22.11`
+   1 error: failed to run custom build command for `ported-runtime v0.1.0`

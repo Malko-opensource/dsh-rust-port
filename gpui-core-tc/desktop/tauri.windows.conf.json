@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": {
+      "../node_modules/.dsh-office-kit": "office-kit",
+      "../node_modules/.dsh-ripgrep": "ripgrep",
+      "target/windows-cli/runtime/cli/bin": "runtime/cli/bin"
+    }
+  }
+}

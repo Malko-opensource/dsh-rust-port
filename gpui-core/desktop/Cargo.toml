@@ -1,0 +1,45 @@
+[package]
+name = "ported-desktop"
+default-run = "ported-desktop"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+dirs = "7"
+base64 = "0.22"
+sha2 = "0.11"
+tempfile = "3"
+regex = "1"
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls", "system-proxy"] }
+semver = "=1.0.28"
+yaml-rust2 = { version = "=0.11.1", default-features = false }
+tauri-plugin-single-instance = "2.5.5"
+tauri = { version = "2", features = ["unstable", "tray-icon", "image-ico"] }
+uuid = { version = "1", features = ["v4"] }
+serde_json = "1"
+rfd = "0.16"
+open = "5.4.4"
+tokio = { version = "1", features = ["sync", "time", "rt", "macros", "process", "io-util", "fs"] }
+ported-runtime = { path = "../runtime" }
+desktop-core = { path = "../desktop-core" }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[dependencies.serde]
+version = "1"
+features = ["derive"]
+
+[target.'cfg(windows)'.dependencies]
+tauri-plugin-deep-link = "=2.6.3"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_Registry", "Wdk_System_SystemServices", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust"] }
+ico = "0.6"
+tao = { version = "0.38.0", default-features = false }
+wry = { version = "0.58.2", default-features = false, features = ["os-webview"] }
+webview2-com = "0.39.1"
+windows = { version = "0.62.2", features = ["Win32_Globalization", "Win32_UI_Controls", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_System_Com", "Win32_System_Ole", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }

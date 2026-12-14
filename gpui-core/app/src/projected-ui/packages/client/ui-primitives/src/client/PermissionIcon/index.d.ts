@@ -1,0 +1,11 @@
+import type { Component as ProjectedComponent } from "svelte";
+import type { IconProps } from "../../../../../../../ported/packages/client/ui-primitives/src/client/icons/props.js";
+export declare const PermissionIconReadOnlyRegular: ProjectedComponent<IconProps>;
+export declare const PermissionIconReadOnlyMedium: ProjectedComponent<IconProps>;
+export declare const PermissionIconWorkspaceWriteRegular: ProjectedComponent<IconProps>;
+export declare const PermissionIconWorkspaceWriteMedium: ProjectedComponent<IconProps>;
+export declare const PermissionIconFullAccessRegular: ProjectedComponent<IconProps>;
+export declare const PermissionIconFullAccessMedium: ProjectedComponent<IconProps>;
+export declare const PermissionIconAutoReviewRegular: ProjectedComponent<IconProps>;
+export declare const PermissionIconAutoReviewMedium: ProjectedComponent<IconProps>;
+export {};

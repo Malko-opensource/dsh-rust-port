@@ -1,0 +1,8 @@
+[
+  {
+    "name": "lexical",
+    "version": "0.49.0",
+    "file": "lexical@0.49.0.patch",
+    "sha256": "54c4413db208cf234cb68c6a837f2523d3b319aa17911f1da385af08362e1356"
+  }
+]

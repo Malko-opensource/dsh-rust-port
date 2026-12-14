@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shell-boot-failed"
+description = "Enables the shell_boot_failed command without any pre-configured scope."
+commands.allow = ["shell_boot_failed"]
+
+[[permission]]
+identifier = "deny-shell-boot-failed"
+description = "Denies the shell_boot_failed command without any pre-configured scope."
+commands.deny = ["shell_boot_failed"]

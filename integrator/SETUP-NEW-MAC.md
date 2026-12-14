@@ -4,7 +4,7 @@
 명령은 모두 "터미널" 앱에 붙여 넣는다. 이 파일은 GitHub 웹에서도 읽을 수 있다:
 `https://github.com/Malko-opensource/dsh-rust-port/blob/checks/integrator/SETUP-NEW-MAC.md` (로그인 필요, 비공개 저장소).
 
-옛 Mac의 버전 기준: Node 26.13.1, npm 11.20.0, Rust/cargo 1.99.1, pnpm 11.28.5(원본용), sccache 0.21.0, gh CLI, Grok CLI 2.0.15.
+옛 Mac의 버전 기준: Node 26.13.1, npm 11.20.0, Rust/cargo 1.99.1(2026-12-14부터 1.100.1, 1-4 참고), pnpm 11.28.5(원본용), sccache 0.21.0, gh CLI, Grok CLI 2.0.15.
 
 ---
 
@@ -34,15 +34,24 @@ brew install node gh sccache
 node --version     # v26.x 이면 된다 (원본 요구: ^24.22.3 또는 >=26.13.1)
 ```
 
-### 1-4. Rust (1.99.1로 맞춘다)
+### 1-4. Rust (1.100.1로 맞춘다)
+이식 전체가 Rust 1.100.1을 쓴다(E-202, 2026-12-14). GPUI 0.3.0(gpui-macros)이 1.100 이상을 요구한다.
+제품 저장소 맨 위의 `rust-toolchain.toml`이 1.100.1과 아래 대상(target)을 고정하므로, 그 안에서는
+`cargo`가 저절로 1.100.1을 쓴다. 대상과 구성요소는 여기서 미리 받아 둔다(나중 빌드는 `--offline`).
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 source "$HOME/.cargo/env"
-rustup toolchain install 1.99.1
-rustup default 1.99.1
-rustup target add x86_64-pc-windows-msvc      # Windows 코드 타입 검사용
-cargo --version    # cargo 1.99.1
+rustup toolchain install 1.100.1 --component clippy --component rustfmt
+rustup default 1.100.1
+rustup target add --toolchain 1.100.1 x86_64-pc-windows-msvc     # Windows(PC #3) 타입 검사용
+rustup target add --toolchain 1.100.1 x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu   # Linux 타입 검사용
+cargo --version    # cargo 1.100.1
 ```
+- 예전 1.99.1은 지워도 된다. 남겨 두면 `RUSTUP_TOOLCHAIN=1.99.1`로 비교할 수 있다(`cargo +1.99.1`은
+  `cargo-q.sh`를 거치면 쓸 수 없다: 앞에 `--config`가 붙는다).
+- Windows/Linux 대상 검사(`cargo check --target ...`)는 C 컴파일러가 필요한 crate(rusqlite 등) 앞에서 멈춘다.
+  무엇이 되고 무엇이 막히는지는 `integrator/handoff/gpui.md`의 2026-12-14 desktop-core 절에 있다.
+- macOS의 Metal 셰이더 컴파일러(Xcode의 Metal Toolchain)는 받지 않는다. GPUI는 `runtime_shaders` 기능으로 빌드한다.
 
 ### 1-5. pnpm (원본 설치용)
 Node 25부터 corepack이 Node에 들어 있지 않다. `corepack: command not found`가 나오면 먼저 `brew install corepack`.

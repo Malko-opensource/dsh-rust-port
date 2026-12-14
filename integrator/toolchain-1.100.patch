@@ -1,0 +1,115 @@
+--- /dev/null
++++ b/rust-toolchain.toml
+@@ -0,0 +1,9 @@
++# The port's pinned toolchain (E-202, 2026-12-14). GPUI 0.3.0 (gpui-macros) needs Rust >= 1.100
++# (str::trim_prefix). rustup reads this file from runtime/, desktop/ and desktop-core/ too (it
++# searches parent directories). The targets are the Windows (PC #3) and Linux checks. rustup
++# installs a listed component or target that is missing on first use, which needs the network:
++# set machines up first (integrator/SETUP-NEW-MAC.md 1-4; on PC #3 the same three targets).
++[toolchain]
++channel = "1.100.1"
++components = ["clippy", "rustfmt"]
++targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+--- a/runtime/build.rs
++++ b/runtime/build.rs
+@@ -147,7 +147,15 @@
+         binaries.push(vendor.into());
+     }
+     checked(&mut cmd);
+-    let delivery = out.ancestors().nth(3).unwrap().join("raster-codec");
++    // The profile directory: OUT_DIR is `<profile>/build/<pkg>-<hash>/out`
++    // (cargo <= 1.99) or `<profile>/build/<pkg>/<hash>/out` (cargo 1.100's
++    // build-dir layout). raster/codec.rs looks for the codec there.
++    let profile = out
++        .ancestors()
++        .find(|dir| dir.file_name().is_some_and(|name| name == "build"))
++        .and_then(Path::parent)
++        .expect("OUT_DIR lies under <profile>/build");
++    let delivery = profile.join("raster-codec");
+     fs::create_dir_all(&delivery).unwrap();
+     for file in binaries {
+         copy_asset(&artifacts.join(&file), &delivery.join(file));
+--- a/runtime/src/raster/codec.rs
++++ b/runtime/src/raster/codec.rs
+@@ -2,7 +2,7 @@
+ use std::{
+     ffi::{c_char, c_int, c_void, CStr},
+     io,
+-    path::PathBuf,
++    path::{Path, PathBuf},
+     ptr,
+     sync::{Mutex, OnceLock},
+ };
+@@ -48,19 +48,29 @@
+     }
+ }
+ fn location() -> io::Result<PathBuf> {
+-    let exe = std::env::current_exe()?;
++    location_for(&std::env::current_exe()?)
++}
++/// The codec next to `exe`, or, for a test or example binary that cargo runs
++/// from below the profile directory, the profile's `raster-codec` (where
++/// build.rs delivers it): `<profile>/deps/`, `<profile>/examples/`, or the
++/// unit's `<profile>/build/<pkg>/<hash>/out/` (cargo 1.100's build-dir layout).
++fn location_for(exe: &Path) -> io::Result<PathBuf> {
+     let parent = exe
+         .parent()
+         .ok_or_else(|| io::Error::other("Missing executable directory"))?;
+     let name = libloading::library_filename("atlas_raster");
+     let path = parent.join("raster-codec").join(&name);
+-    if !path.exists()
+-        && matches!(
+-            parent.file_name().and_then(|p| p.to_str()),
+-            Some("examples" | "deps")
+-        )
+-    {
+-        if let Some(profile) = parent.parent() {
++    if !path.exists() {
++        let profile = match parent.file_name().and_then(|p| p.to_str()) {
++            Some("examples" | "deps") => parent.parent(),
++            Some("out") => parent
++                .ancestors()
++                .nth(3)
++                .filter(|build| build.file_name().is_some_and(|dir| dir == "build"))
++                .and_then(Path::parent),
++            _ => None,
++        };
++        if let Some(profile) = profile {
+             return Ok(profile.join("raster-codec").join(name));
+         }
+     }
+@@ -193,3 +203,34 @@
+         Ok((bytes, raw.width, raw.height))
+     }
+ }
++
++#[cfg(test)]
++mod location_tests {
++    use super::location_for;
++
++    #[test]
++    fn test_and_example_binaries_find_the_profile_codec_in_both_cargo_layouts() {
++        let root = tempfile::tempdir().unwrap();
++        let profile = root.path().join("target").join("debug");
++        let name = libloading::library_filename("atlas_raster");
++        let codec = profile.join("raster-codec").join(&name);
++        for exe in [
++            profile.join("deps").join("ported_runtime-0123"),
++            profile.join("examples").join("probe"),
++            profile.join("build").join("ported-runtime").join("0123").join("out").join("ported_runtime-0123"),
++        ] {
++            assert_eq!(location_for(&exe).unwrap(), codec, "{}", exe.display());
++        }
++        // An installed binary keeps its own sidecar directory, and an `out`
++        // directory that is not a cargo unit is not a profile.
++        let installed = root.path().join("app").join("dsh");
++        assert_eq!(location_for(&installed).unwrap(), root.path().join("app").join("raster-codec").join(&name));
++        let stray = root.path().join("x").join("y").join("out").join("dsh");
++        assert_eq!(location_for(&stray).unwrap(), root.path().join("x").join("y").join("out").join("raster-codec").join(&name));
++        // A sidecar next to the binary wins over the profile's copy.
++        let unit = profile.join("build").join("ported-runtime").join("0123").join("out");
++        std::fs::create_dir_all(unit.join("raster-codec")).unwrap();
++        std::fs::write(unit.join("raster-codec").join(&name), b"").unwrap();
++        assert_eq!(location_for(&unit.join("t")).unwrap(), unit.join("raster-codec").join(&name));
++    }
++}

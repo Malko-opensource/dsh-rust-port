@@ -25,6 +25,10 @@ fn main() {
     }
     std::fs::create_dir_all(&home).expect("home");
     let home = dunce::canonicalize(&home).expect("home");
+    // The Host's plugins resolve `$DSH_HOME` from the process environment
+    // (as in the Tauri shell, where the user sets it).
+    // SAFETY: no other thread exists yet.
+    unsafe { std::env::set_var("DSH_HOME", &home) };
     let host = SpikeHost::start().expect("dsh-host thread");
     gpui_platform::application().run(move |cx: &mut App| {
         composer::bind_keys(cx);

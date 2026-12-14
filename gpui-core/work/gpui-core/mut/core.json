@@ -1,0 +1,48 @@
+{
+ "cwd": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/desktop-core",
+ "cmd": "$Q test --offline --lib 2>&1",
+ "mutants": [
+  {
+   "id": "M1",
+   "file": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/desktop-core/src/native_session.rs",
+   "what": "session_fork admits the Host before parsing",
+   "old": "    access: impl FnOnce() -> Result<HostUse, String>,\n    request: String,\n) -> Result<String, String> {\n    let request: T_SessionForkRequest",
+   "new": "    access: impl FnOnce() -> Result<HostUse, String>,\n    request: String,\n) -> Result<String, String> {\n    let _early = access()?;\n    let access = move || Ok::<_, String>(_early);\n    let request: T_SessionForkRequest"
+  },
+  {
+   "id": "M2",
+   "file": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/desktop-core/src/backend.rs",
+   "what": "teardown does not reset the shell requests",
+   "old": ".spawn(ported_runtime::offthread::blocking(move || shell.reset_requests()))",
+   "new": ".spawn(ported_runtime::offthread::blocking(move || drop(shell)))"
+  },
+  {
+   "id": "M3",
+   "file": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/desktop-core/src/backend.rs",
+   "what": "state changes do not reach the shell",
+   "old": "                    shell.backend_state(state);",
+   "new": "                    let _ = (shell, state);"
+  },
+  {
+   "id": "M5",
+   "file": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/desktop-core/src/backend.rs",
+   "what": "close keeps the shell",
+   "old": "        self.shell.lock().unwrap().take();",
+   "new": "        let _ = &self.shell;"
+  },
+  {
+   "id": "M6",
+   "file": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/desktop-core/src/native_upload.rs",
+   "what": "chunk admits the Host before validating",
+   "old": "    let raw_id = raw_id.ok_or_else(|| invalid(\"Missing file upload id\"))?;",
+   "new": "    let _early = access()?;\n    let access = move || Ok::<_, String>(_early);\n    let raw_id = raw_id.ok_or_else(|| invalid(\"Missing file upload id\"))?;"
+  },
+  {
+   "id": "M7",
+   "file": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui-core/desktop-core/src/native_session.rs",
+   "what": "session_host_cancel never re-checks (access called twice up front)",
+   "old": "    let host = access()?;\n    // The registry is Session host state",
+   "new": "    let _ = access();\n    let host = access()?;\n    // The registry is Session host state"
+  }
+ ]
+}
