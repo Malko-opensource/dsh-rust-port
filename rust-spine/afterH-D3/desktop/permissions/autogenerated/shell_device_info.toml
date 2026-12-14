@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shell-device-info"
+description = "Enables the shell_device_info command without any pre-configured scope."
+commands.allow = ["shell_device_info"]
+
+[[permission]]
+identifier = "deny-shell-device-info"
+description = "Denies the shell_device_info command without any pre-configured scope."
+commands.deny = ["shell_device_info"]

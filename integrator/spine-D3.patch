@@ -1,0 +1,372 @@
+--- a/runtime/src/plugins/ptc/node/tests.rs
++++ b/runtime/src/plugins/ptc/node/tests.rs
+@@ -415,23 +415,47 @@
+     need_node!();
+     for (config, _) in modes() {
+         let s = setup(config.clone());
+-        let controller = AbortController::new();
+-        let signal = controller.signal();
+-        let entered = binding(move |_| {
+-            let controller = controller.clone();
+-            Box::pin(async move {
+-                controller.abort(AbortReason::Other("stop now".into()));
+-                Ok(PtcResolution::json(Value::Null))
+-            })
+-        });
+-        let r = s
+-            .run_with("await tools.enter({}); for (;;) {}", PtcRunRequest { bindings: tools(vec![("enter", entered)]), signal: Some(signal), timeout_ms: Some(None), ..Default::default() })
+-            .await;
+-        let error = r.error.unwrap();
+-        assert_eq!(error.kind, PtcFailureKind::Abort);
+         let retained = config["executionMode"] == "persistent-in-memory";
+-        // A non-yielding retained program cannot acknowledge the stop, so it is cleared.
+-        assert_eq!(error.message, if retained { "execution canceled; retained variables were cleared" } else { "stop now" });
++        // The binding aborts the run before it resolves. The original's abort
++        // listener settles the evaluation at once, so the binding answers
++        // "ended" instead of its value, the program settles while it still
++        // awaits, and a retained process is kept (recorded against the
++        // original: per-call "stop now", retained "...preserved", every run).
++        for _ in 0..3 {
++            let controller = AbortController::new();
++            let signal = controller.signal();
++            let entered = binding(move |_| {
++                let controller = controller.clone();
++                Box::pin(async move {
++                    controller.abort(AbortReason::Other("stop now".into()));
++                    Ok(PtcResolution::json(Value::Null))
++                })
++            });
++            let r = s
++                .run_with("await tools.enter({}); for (;;) {}", PtcRunRequest { bindings: tools(vec![("enter", entered)]), signal: Some(signal), timeout_ms: Some(None), ..Default::default() })
++                .await;
++            let error = r.error.unwrap();
++            assert_eq!(error.kind, PtcFailureKind::Abort);
++            assert_eq!(error.message, if retained { "execution canceled; retained variables were preserved" } else { "stop now" });
++        }
++        // runtime.spec.ts "cancels a live program and closes its managed
++        // process": a program in a hot loop cannot settle, so a retained
++        // process is cleared.
++        let controller = AbortController::new();
++        let ready = std::path::Path::new(&s.cwd()).join("entered-loop");
++        let active = s.run_with(
++            "const fs = await import(\"node:fs\"); fs.writeFileSync(\"entered-loop\", \"ready\"); for (;;) {}",
++            PtcRunRequest { signal: Some(controller.signal()), timeout_ms: Some(None), ..Default::default() },
++        );
++        let stop = async {
++            while std::fs::read_to_string(&ready).ok().as_deref() != Some("ready") {
++                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
++            }
++            controller.abort(AbortReason::Other("stop".into()));
++        };
++        let (r, ()) = tokio::join!(active, stop);
++        let error = r.error.unwrap();
++        assert_eq!((error.kind, error.message.as_str()), (PtcFailureKind::Abort, if retained { "execution canceled; retained variables were cleared" } else { "stop" }));
+         s.runtime.dispose().await.unwrap();
+         let after = s.runtime.resolve(PtcRunRequest::default()).unwrap_err();
+         assert_eq!(after.code, Some(PtcRuntimeErrorCode::Unavailable));
+--- a/runtime/src/plugins/ptc/node/worker.rs
++++ b/runtime/src/plugins/ptc/node/worker.rs
+@@ -152,6 +152,18 @@
+     output: Vec<PtcOutput>,
+     ledger: OutputLedger,
+     finish: Option<oneshot::Sender<Finish>>,
++}
++
++impl Evaluation {
++    /// `evaluation.settled` as the original's handlers see it: its abort
++    /// listener settles the evaluation synchronously when the run's signal
++    /// aborts, so an aborted signal counts as settled before the abort
++    /// branch of `ProgramWorker::evaluate` runs `finish`. A binding that aborts
++    /// the run before it resolves therefore answers "PTC evaluation ended
++    /// before the binding completed", as in the original.
++    fn ended(&self) -> bool {
++        self.settled || (self.signal_aborted)()
++    }
+ }
+ 
+ type Eval = Arc<Mutex<Evaluation>>;
+@@ -380,7 +392,7 @@
+             let cwd = spec.cwd.clone();
+             tokio::spawn(async move {
+                 let stripped = super::carrier::strip_types(source).await;
+-                if evaluation.lock().unwrap().settled || worker.closed() {
++                if evaluation.lock().unwrap().ended() || worker.closed() {
+                     return;
+                 }
+                 // Termination awaits only the launch, never the helper: the
+@@ -618,7 +630,7 @@
+         let mut guard = evaluation.lock().unwrap();
+         guard.ledger.truncated = true;
+         let state = self.state.lock().unwrap();
+-        if guard.settled || state.closed {
++        if guard.ended() || state.closed {
+             return;
+         }
+         if let Some(rpc) = state.rpc.as_ref().filter(|rpc| !rpc.closed()) {
+@@ -655,7 +667,7 @@
+             latch.set(read.clone());
+             match read {
+                 Ok(read) => {
+-                    if evaluation.lock().unwrap().settled {
++                    if evaluation.lock().unwrap().ended() {
+                         return;
+                     }
+                     if worker.state.lock().unwrap().pending_initialization.is_some() && read.error.is_none() {
+@@ -672,7 +684,7 @@
+                 Err(error) => {
+                     let current = worker.state.lock().unwrap().active.clone();
+                     let same = current.as_ref().is_some_and(|current| Arc::ptr_eq(current, &evaluation));
+-                    if same && !evaluation.lock().unwrap().settled && !rpc.closed() {
++                    if same && !evaluation.lock().unwrap().ended() && !rpc.closed() {
+                         worker.fail(PtcFailureKind::Protocol, &error);
+                     }
+                 }
+@@ -873,8 +885,7 @@
+                     return refuse("unexpected environment initialization acknowledgement");
+                 };
+                 let ended = {
+-                    let guard = active.lock().unwrap();
+-                    guard.settled || (guard.signal_aborted)()
++                    active.lock().unwrap().ended()
+                 };
+                 if ended {
+                     return reply(Err("PTC evaluation ended before initialization completed".into()));
+@@ -888,7 +899,7 @@
+                     self.fail(PtcFailureKind::Protocol, "invalid program log");
+                     return reply(Ok(Value::Null));
+                 };
+-                if !active.lock().unwrap().settled {
++                if !active.lock().unwrap().ended() {
+                     self.admit(&active, PtcOutput::Text(text));
+                 }
+                 reply(Ok(Value::Null))
+@@ -902,7 +913,7 @@
+                     self.fail(PtcFailureKind::Protocol, "invalid program image");
+                     return reply(Ok(Value::Null));
+                 };
+-                if !active.lock().unwrap().settled {
++                if !active.lock().unwrap().ended() {
+                     self.admit(&active, PtcOutput::Image(image));
+                 }
+                 reply(Ok(Value::Null))
+@@ -919,7 +930,7 @@
+                 let Some(evaluation) = active.filter(|_| ready) else {
+                     return refuse("binding call arrived without an active PTC evaluation");
+                 };
+-                if evaluation.lock().unwrap().settled {
++                if evaluation.lock().unwrap().ended() {
+                     return reply(Err("PTC evaluation ended before the binding completed".into()));
+                 }
+                 let global = args.first().and_then(Value::as_str).unwrap_or_default().to_owned();
+@@ -977,7 +988,7 @@
+                         let mut guard = evaluation.lock().unwrap();
+                         guard.pending -= 1;
+                         guard.pending_bytes -= bytes;
+-                        guard.settled
++                        guard.ended()
+                     };
+                     // A late binding result must not fill the pipe shared with the next evaluation.
+                     let outcome = if settled {
+--- a/runtime/src/plugins/shell/signal.rs
++++ b/runtime/src/plugins/shell/signal.rs
+@@ -35,10 +35,52 @@
+     }
+ }
+ 
++/// One abort state: its reason and the signals fused from it.
++struct Shared {
++    sender: watch::Sender<Option<AbortReason>>,
++    /// [`AbortSignal::any`] signals following this one; they abort with it,
++    /// synchronously, as JavaScript's `AbortSignal.any` does.
++    dependents: std::sync::Mutex<Vec<std::sync::Weak<Shared>>>,
++    /// The states a fused signal follows, kept alive while it lives (an
++    /// intermediate fusion nobody holds still forwards).
++    _sources: Vec<Arc<Shared>>,
++}
++
++impl Shared {
++    fn new(sources: Vec<Arc<Shared>>) -> Arc<Self> {
++        Arc::new(Self {
++            sender: watch::channel(None).0,
++            dependents: Default::default(),
++            _sources: sources,
++        })
++    }
++
++    /// Abort with `reason` unless already aborted (the first reason wins),
++    /// then abort the dependents with the same reason.
++    fn abort(&self, reason: AbortReason) {
++        let first = self.sender.send_if_modified(|current| {
++            if current.is_some() {
++                return false;
++            }
++            *current = Some(reason.clone());
++            true
++        });
++        if !first {
++            return;
++        }
++        let dependents = std::mem::take(&mut *self.dependents.lock().unwrap());
++        for dependent in dependents {
++            if let Some(dependent) = dependent.upgrade() {
++                dependent.abort(reason.clone());
++            }
++        }
++    }
++}
++
+ /// The aborting side of one signal.
+ #[derive(Clone)]
+ pub struct AbortController {
+-    sender: Arc<watch::Sender<Option<AbortReason>>>,
++    shared: Arc<Shared>,
+ }
+ 
+ impl Default for AbortController {
+@@ -49,26 +91,19 @@
+ 
+ impl AbortController {
+     pub fn new() -> Self {
+-        Self {
+-            sender: Arc::new(watch::channel(None).0),
+-        }
++        Self { shared: Shared::new(Vec::new()) }
+     }
+ 
+     pub fn signal(&self) -> AbortSignal {
+         AbortSignal {
+-            receiver: self.sender.subscribe(),
++            receiver: self.shared.sender.subscribe(),
++            shared: self.shared.clone(),
+         }
+     }
+ 
+     /// Abort with `reason` unless already aborted (the first reason wins).
+     pub fn abort(&self, reason: AbortReason) {
+-        self.sender.send_if_modified(|current| {
+-            if current.is_some() {
+-                return false;
+-            }
+-            *current = Some(reason);
+-            true
+-        });
++        self.shared.abort(reason);
+     }
+ }
+ 
+@@ -76,6 +111,7 @@
+ #[derive(Clone)]
+ pub struct AbortSignal {
+     receiver: watch::Receiver<Option<AbortReason>>,
++    shared: Arc<Shared>,
+ }
+ 
+ impl std::fmt::Debug for AbortSignal {
+@@ -111,32 +147,28 @@
+         }
+     }
+ 
+-    /// The first of `signals` to abort, with its reason (`AbortSignal.any`).
++    /// The first of `signals` to abort, with its reason (`AbortSignal.any`):
++    /// the fused signal aborts within the source's `abort` call, so the
++    /// first source to abort gives the reason and every read after it sees
++    /// the abort.
+     pub fn any(signals: Vec<AbortSignal>) -> AbortSignal {
+-        let controller = AbortController::new();
++        let controller = AbortController {
++            shared: Shared::new(signals.iter().map(|signal| signal.shared.clone()).collect()),
++        };
+         let fused = controller.signal();
+         if let Some(reason) = signals.iter().find_map(AbortSignal::reason) {
+             controller.abort(reason);
+             return fused;
+         }
+-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+-            return fused;
+-        };
+-        let watcher = controller.clone();
+-        runtime.spawn(async move {
+-            let waits = signals
+-                .iter()
+-                .map(|signal| Box::pin(signal.wait()))
+-                .collect::<Vec<_>>();
+-            if waits.is_empty() {
+-                return;
+-            }
+-            let closed = watcher.sender.closed();
+-            tokio::select! {
+-                (reason, _, _) = futures_select_all(waits) => watcher.abort(reason),
+-                _ = closed => {}
+-            }
+-        });
++        for signal in &signals {
++            let mut dependents = signal.shared.dependents.lock().unwrap();
++            dependents.retain(|dependent| dependent.strong_count() > 0);
++            dependents.push(Arc::downgrade(&controller.shared));
++        }
++        // A source another thread aborted while the fused signal registered.
++        if let Some(reason) = signals.iter().find_map(AbortSignal::reason) {
++            controller.abort(reason);
++        }
+         fused
+     }
+ 
+@@ -154,7 +186,7 @@
+         let mut upstream = signal.clone();
+         let reason = reason.to_owned();
+         runtime.spawn(async move {
+-            let closed = controller.sender.closed();
++            let closed = controller.shared.sender.closed();
+             tokio::select! {
+                 result = upstream.wait_for(|value| *value) => {
+                     if result.is_ok() {
+@@ -189,23 +221,6 @@
+     }
+ }
+ 
+-/// Await the first of several futures (a minimal `select_all`, no extra crate).
+-async fn futures_select_all<F>(futures: Vec<std::pin::Pin<Box<F>>>) -> (F::Output, usize, ())
+-where
+-    F: std::future::Future,
+-{
+-    let mut futures = futures;
+-    std::future::poll_fn(move |cx| {
+-        for (index, future) in futures.iter_mut().enumerate() {
+-            if let std::task::Poll::Ready(output) = future.as_mut().poll(cx) {
+-                return std::task::Poll::Ready((output, index, ()));
+-            }
+-        }
+-        std::task::Poll::Pending
+-    })
+-    .await
+-}
+-
+ /// A fused deadline: upstream cancellation or the timer, first cause wins
+ /// (`deadline(upstream, timeoutMs, code)`). Dropping it clears the timer.
+ pub struct Deadline {
+@@ -361,4 +376,25 @@
+         b.abort(AbortReason::Other("b".into()));
+         assert_eq!(fused.wait().await, AbortReason::Other("b".into()));
+     }
++
++    /// `AbortSignal.any` aborts within its source's abort: a read right
++    /// after it sees the abort before any task has run, nested fusions
++    /// follow, and the first source to abort keeps its reason.
++    #[test]
++    fn any_aborts_with_its_first_source_synchronously() {
++        let a = AbortController::new();
++        let b = AbortController::new();
++        let fused = AbortSignal::any(vec![a.signal(), b.signal(), AbortSignal::never()]);
++        let nested = AbortSignal::any(vec![fused.clone()]);
++        assert!(!fused.aborted());
++        b.abort(AbortReason::Other("b".into()));
++        a.abort(AbortReason::Other("a".into()));
++        assert_eq!(fused.reason(), Some(AbortReason::Other("b".into())));
++        assert_eq!(nested.reason(), Some(AbortReason::Other("b".into())));
++        // An intermediate fusion nobody holds still forwards.
++        let c = AbortController::new();
++        let outer = AbortSignal::any(vec![AbortSignal::any(vec![c.signal()])]);
++        c.abort(AbortReason::Other("c".into()));
++        assert_eq!(outer.reason(), Some(AbortReason::Other("c".into())));
++    }
+ }

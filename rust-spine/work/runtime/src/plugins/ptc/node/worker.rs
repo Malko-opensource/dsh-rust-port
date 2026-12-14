@@ -154,6 +154,18 @@ struct Evaluation {
     finish: Option<oneshot::Sender<Finish>>,
 }
 
+impl Evaluation {
+    /// `evaluation.settled` as the original's handlers see it: its abort
+    /// listener settles the evaluation synchronously when the run's signal
+    /// aborts, so an aborted signal counts as settled before the abort
+    /// branch of `ProgramWorker::evaluate` runs `finish`. A binding that aborts
+    /// the run before it resolves therefore answers "PTC evaluation ended
+    /// before the binding completed", as in the original.
+    fn ended(&self) -> bool {
+        self.settled || (self.signal_aborted)()
+    }
+}
+
 type Eval = Arc<Mutex<Evaluation>>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -380,7 +392,7 @@ impl ProgramWorker {
             let cwd = spec.cwd.clone();
             tokio::spawn(async move {
                 let stripped = super::carrier::strip_types(source).await;
-                if evaluation.lock().unwrap().settled || worker.closed() {
+                if evaluation.lock().unwrap().ended() || worker.closed() {
                     return;
                 }
                 // Termination awaits only the launch, never the helper: the
@@ -618,7 +630,7 @@ impl ProgramWorker {
         let mut guard = evaluation.lock().unwrap();
         guard.ledger.truncated = true;
         let state = self.state.lock().unwrap();
-        if guard.settled || state.closed {
+        if guard.ended() || state.closed {
             return;
         }
         if let Some(rpc) = state.rpc.as_ref().filter(|rpc| !rpc.closed()) {
@@ -655,7 +667,7 @@ impl ProgramWorker {
             latch.set(read.clone());
             match read {
                 Ok(read) => {
-                    if evaluation.lock().unwrap().settled {
+                    if evaluation.lock().unwrap().ended() {
                         return;
                     }
                     if worker.state.lock().unwrap().pending_initialization.is_some() && read.error.is_none() {
@@ -672,7 +684,7 @@ impl ProgramWorker {
                 Err(error) => {
                     let current = worker.state.lock().unwrap().active.clone();
                     let same = current.as_ref().is_some_and(|current| Arc::ptr_eq(current, &evaluation));
-                    if same && !evaluation.lock().unwrap().settled && !rpc.closed() {
+                    if same && !evaluation.lock().unwrap().ended() && !rpc.closed() {
                         worker.fail(PtcFailureKind::Protocol, &error);
                     }
                 }
@@ -873,8 +885,7 @@ impl ProgramWorker {
                     return refuse("unexpected environment initialization acknowledgement");
                 };
                 let ended = {
-                    let guard = active.lock().unwrap();
-                    guard.settled || (guard.signal_aborted)()
+                    active.lock().unwrap().ended()
                 };
                 if ended {
                     return reply(Err("PTC evaluation ended before initialization completed".into()));
@@ -888,7 +899,7 @@ impl ProgramWorker {
                     self.fail(PtcFailureKind::Protocol, "invalid program log");
                     return reply(Ok(Value::Null));
                 };
-                if !active.lock().unwrap().settled {
+                if !active.lock().unwrap().ended() {
                     self.admit(&active, PtcOutput::Text(text));
                 }
                 reply(Ok(Value::Null))
@@ -902,7 +913,7 @@ impl ProgramWorker {
                     self.fail(PtcFailureKind::Protocol, "invalid program image");
                     return reply(Ok(Value::Null));
                 };
-                if !active.lock().unwrap().settled {
+                if !active.lock().unwrap().ended() {
                     self.admit(&active, PtcOutput::Image(image));
                 }
                 reply(Ok(Value::Null))
@@ -919,7 +930,7 @@ impl ProgramWorker {
                 let Some(evaluation) = active.filter(|_| ready) else {
                     return refuse("binding call arrived without an active PTC evaluation");
                 };
-                if evaluation.lock().unwrap().settled {
+                if evaluation.lock().unwrap().ended() {
                     return reply(Err("PTC evaluation ended before the binding completed".into()));
                 }
                 let global = args.first().and_then(Value::as_str).unwrap_or_default().to_owned();
@@ -977,7 +988,7 @@ impl ProgramWorker {
                         let mut guard = evaluation.lock().unwrap();
                         guard.pending -= 1;
                         guard.pending_bytes -= bytes;
-                        guard.settled
+                        guard.ended()
                     };
                     // A late binding result must not fill the pipe shared with the next evaluation.
                     let outcome = if settled {

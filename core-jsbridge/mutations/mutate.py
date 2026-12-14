@@ -10,7 +10,11 @@ MUTANTS = {
  'm6-existing-agents': ('src/plugins/context/file_reference.rs', "            service.install_prompt(&agent)?;\n", "", 'plugins::context::tests::file_reference_prompt'),
  'm7-retirement': ('src/plugins/context/file_reference.rs', "retirement: Some(FILE_REFERENCE_RETIREMENT.into()),", "retirement: None,", 'plugins::context::tests::file_reference_prompt'),
  'm8-deferred': ('src/plugins/context/file_reference.rs', 'Inject::required(&["systemPrompt"])', 'Inject::required(&[])', 'plugins::context::tests::file_reference_prompt::defers'),
- 'm9-clock-frame': ('resources/sdk-cli-js-host.mjs', "    send({ type: 'clock', replaced: value !== nativeDateNow })\n", "", 'sdk_cli::js_host::tests::a_plugin_that_replaces_date_now'),
+ 'm9-clock-frame': ('resources/sdk-cli-js-host.mjs', "    channel(`${JSON.stringify({ type: 'clock', replaced })}\\n`)\n", "", 'sdk_cli::js_host::tests::a_plugin_that_replaces_date_now'),
+ 'm11-render-array': ('resources/sdk-cli-js-host.mjs', "  if (!Array.isArray(content)) throw", "  if (false) throw", 'sdk_cli::js_host::tests::a_javascript_tool_value'),
+ 'm12-cancel-scope': ('resources/sdk-cli-js-host.mjs', "      if (active?.effects === undefined || active.closed) {", "      if (active?.closed) {", 'sdk_cli::js_host::tests::agent_cancel_outside'),
+ 'm14-event-time': ('src/sqlite_sessions/write.rs', "    u64::try_from(crate::plugins::now_ms()).map_err(|error| error.to_string())", "    SystemTime::now().duration_since(UNIX_EPOCH).map(|elapsed| elapsed.as_millis() as u64).map_err(|error| error.to_string())", 'sdk_cli::js_host::tests::a_plugin_that_replaces_date_now'),
+ 'm13-clock-owner': ('src/sdk_cli/js_host.rs', "    hosts.retain(|entry| entry.strong_count() > 0 && !std::ptr::eq(entry.as_ptr(), Arc::as_ptr(host)));", "    hosts.clear();", 'sdk_cli::js_host::tests::a_failing_date_now'),
  'm10-errors-contained': ('src/sdk_cli/js_host.rs', "        for effect in reply[\"effects\"].as_array().into_iter().flatten() {", "        for effect in reply[\"effects\"].as_array().into_iter().flatten().skip(1) {", 'sdk_cli::js_host::tests::tools_result_listeners'),
 }
 name = sys.argv[1]

@@ -158,7 +158,12 @@ fn set_clock(host: &Arc<JsHost>, replaced: bool) {
 /// (callers of the Rust clock cannot fail). Must not run on the host's
 /// stdout reader thread.
 pub(crate) fn date_now() -> Option<f64> {
-    let host = DATE_NOW.lock().unwrap().iter().find_map(Weak::upgrade)?;
+    // The lock is released before the round trip: the reader thread takes
+    // it for `clock` frames while this thread waits for Node.
+    let host = {
+        let hosts = DATE_NOW.lock().unwrap();
+        hosts.iter().find_map(Weak::upgrade)
+    }?;
     host.date_now()
 }
 

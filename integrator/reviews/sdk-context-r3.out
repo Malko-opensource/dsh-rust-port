@@ -1,0 +1,4 @@
+I withdraw the round 2 deadlock finding. In the stated interleaving, JavaScript `await` yields to Node’s event loop; the `now` handler replies synchronously ([sdk-cli-js-host.mjs](/Users/potato-m6/factory/dsh-rust-port-checks/core-jsbridge/runtime/resources/sdk-cli-js-host.mjs:669)), and the Rust stdout reader settles the blocking waiter independently of the runtime thread ([js_host.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-jsbridge/runtime/src/sdk_cli/js_host.rs:358)). I found no concrete deadlocking interleaving in that path.
+
+**Remaining BLOCKER / SHOULD-FIX findings: none.**
+EXIT 0

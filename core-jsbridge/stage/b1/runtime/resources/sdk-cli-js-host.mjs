@@ -56,9 +56,6 @@ let nextDefinition = 0
 // Keys of commands and tools a plugin registered (one sequence: Rust keeps
 // both in one table).
 let nextRegistration = 0
-// `exec.token` / `exec.parent` of executions `tools/result` has shown, by
-// call id, until that call's own result.
-const executionTokens = new Map()
 
 function send(frame) {
   channel(`${JSON.stringify(frame)}\n`)
@@ -108,20 +105,17 @@ function agentOf(snapshot, current, owner) {
     id: snapshot.id,
     toJSON: () => ({ id: snapshot.id }),
     ctx: agentContext(owner, snapshot.id),
-    // `agent.cancel(cause, { keepInbox })` is synchronous: inside a
-    // `tools/result` listener it is applied by Rust right after the
-    // listeners return (as the original's emit runs it in place); inside a
-    // hook or tool it is a call to Rust.
+    // `agent.cancel(cause, { keepInbox })` is synchronous. Inside a
+    // `tools/result` listener Rust applies it right after the listeners
+    // return, before the pipeline hands the result on (the original's emit
+    // runs it in place). Elsewhere it would land after the caller moved on,
+    // so it fails loudly.
     cancel(cause, options = {}) {
-      const keepInbox = options?.keepInbox === true
       const active = invocation.getStore()
-      if (active?.effects !== undefined) {
-        if (active.closed) throw new Error('agent.cancel() after a tools/result listener returned is not bridged to JavaScript plugins yet')
-        active.effects.push({ agent: snapshot.id, cancel: cause ?? null, keepInbox })
-        return
+      if (active?.effects === undefined || active.closed) {
+        throw new Error('agent.cancel() is bridged to JavaScript plugins only inside a synchronous tools/result listener')
       }
-      call(owner, '$agent', 'cancel', [snapshot.id, cause ?? null, keepInbox])
-        .catch(error => process.stderr.write(`agent.cancel: ${error instanceof Error ? error.message : error}\n`))
+      active.effects.push({ agent: snapshot.id, cancel: cause ?? null, keepInbox: options?.keepInbox === true })
     },
     session: {
       id: snapshot.id,
@@ -267,6 +261,7 @@ function contextFor(index) {
     // Tools registered during apply, sent with the apply result.
     toolRegistrations: [],
     toolDefinitions: new Map(),
+    executionTokens: new Map(),
     applying: false,
     releasing: undefined,
   }
@@ -341,6 +336,7 @@ async function releasePlugin(plugin) {
     plugin.handlers.clear()
     plugin.commandHandlers.clear()
     plugin.toolDefinitions.clear()
+    plugin.executionTokens.clear()
   })()
   await plugin.releasing
 }
@@ -455,24 +451,27 @@ function deepFreeze(value) {
   return value
 }
 
-function tokenOf(callId) {
+// `exec.token` / `exec.parent`: one Symbol per call id among the executions
+// a plugin's `tools/result` listeners have seen, until that call's own
+// result (every pipeline call ends in one) or the plugin's release.
+function tokenOf(tokens, callId) {
   if (callId === undefined || callId === null) return undefined
-  return executionTokens.get(callId) ?? Symbol('dsh.tool.execution')
+  return tokens?.get(callId) ?? Symbol('dsh.tool.execution')
 }
 
 // Members of the original execution the bridge does not carry: reading one
 // fails loudly instead of reading as undefined.
 const UNBRIDGED_EXEC_MEMBERS = new Set(['deferContext', 'toolStep', 'definition', 'schema'])
 
-function execOf(snapshot, agent, signal) {
+function execOf(snapshot, agent, signal, tokens) {
   const exec = {
     callId: snapshot.callId,
     rootCallId: snapshot.rootCallId,
     name: snapshot.name,
     arguments: deepFreeze(structuredClone(snapshot.arguments ?? null)),
     ...agent === undefined ? {} : { agent },
-    ...snapshot.parent === undefined ? {} : { parent: tokenOf(snapshot.parent) },
-    token: tokenOf(snapshot.callId),
+    ...snapshot.parent === undefined ? {} : { parent: tokenOf(tokens, snapshot.parent) },
+    token: tokenOf(tokens, snapshot.callId),
     signal,
   }
   return new Proxy(Object.freeze(exec), {
@@ -502,6 +501,8 @@ async function toolSuccess(definition, args, candidate) {
   }
   const content = lossless(rendered)
   if (content === undefined) throw new ToolOutputError(definition.name, ['output.render returned non-lossless JSON'])
+  // The Rust result carries content blocks only: anything else fails loudly.
+  if (!Array.isArray(content)) throw new ToolOutputError(definition.name, ['output.render must return an array of content blocks'])
   return { content, value }
 }
 
@@ -538,10 +539,11 @@ async function emitToolsResult(frame) {
   }
   const agent = frame.agent === undefined ? undefined : agentOf(frame.agent, current, frame.plugin)
   const signal = frame.exec.aborted ? AbortSignal.abort() : new AbortController().signal
-  if (frame.exec.parent !== undefined && !executionTokens.has(frame.exec.parent)) {
-    executionTokens.set(frame.exec.parent, Symbol('dsh.tool.execution'))
+  const tokens = plugin.executionTokens
+  if (frame.exec.parent !== undefined && !tokens.has(frame.exec.parent)) {
+    tokens.set(frame.exec.parent, Symbol('dsh.tool.execution'))
   }
-  const exec = execOf(frame.exec, agent, signal)
+  const exec = execOf(frame.exec, agent, signal, tokens)
   const result = deepFreeze({
     content: frame.result.content,
     isError: frame.result.isError,
@@ -562,7 +564,7 @@ async function emitToolsResult(frame) {
     }
   })
   current.closed = true
-  executionTokens.delete(frame.exec.callId)
+  tokens.delete(frame.exec.callId)
   return { effects: current.effects, errors }
 }
 

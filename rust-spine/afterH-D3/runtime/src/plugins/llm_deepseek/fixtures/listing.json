@@ -1,0 +1,2897 @@
+[
+ {
+  "body": {
+   "object": "list",
+   "data": [
+    {
+     "id": "deepseek-flash",
+     "object": "model",
+     "owned_by": "deepseek",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "effort": {
+      "supported_levels": [
+       "low",
+       "high",
+       "max"
+      ],
+      "default_level": "high"
+     },
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     }
+    },
+    {
+     "id": "deepseek-v4-pro",
+     "object": "model",
+     "owned_by": "deepseek",
+     "name": "DeepSeek-V4-Pro",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "effort": {
+      "supported_levels": [
+       "low",
+       "high",
+       "max"
+      ],
+      "default_level": "high"
+     },
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "leading-only"
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text",
+        "image"
+       ],
+       "contextWindow": 1048576,
+       "maxOutputTokens": 393216,
+       "systemPromptUpdate": "in-history"
+      }
+     }
+    },
+    {
+     "id": "deepseek-v4-pro",
+     "name": "DeepSeek-V4-Pro",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ],
+       "contextWindow": 1048576,
+       "maxOutputTokens": 393216,
+       "systemPromptUpdate": "leading-only"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    null,
+    1,
+    {
+     "id": ""
+    },
+    {
+     "id": "a",
+     "name": ""
+    },
+    {
+     "id": "a"
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "a",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": false,
+      "reason": "declares no api_capabilities.anthropic_messages"
+     }
+    }
+   ],
+   "skipped": 4
+  }
+ },
+ {
+  "body": {},
+  "result": {
+   "error": {
+    "message": "DeepSeek model listing has no \"data\" array",
+    "code": "INVALID_RESPONSE",
+    "name": "LlmError"
+   }
+  }
+ },
+ {
+  "body": [],
+  "result": {
+   "error": {
+    "message": "DeepSeek model listing has no \"data\" array",
+    "code": "INVALID_RESPONSE",
+    "name": "LlmError"
+   }
+  }
+ },
+ {
+  "body": null,
+  "result": {
+   "error": {
+    "message": "DeepSeek model listing has no \"data\" array",
+    "code": "INVALID_RESPONSE",
+    "name": "LlmError"
+   }
+  }
+ },
+ {
+  "body": {
+   "data": {}
+  },
+  "result": {
+   "error": {
+    "message": "DeepSeek model listing has no \"data\" array",
+    "code": "INVALID_RESPONSE",
+    "name": "LlmError"
+   }
+  }
+ },
+ {
+  "body": {
+   "data": []
+  },
+  "result": {
+   "error": {
+    "message": "DeepSeek model listing contains no model entry",
+    "code": "INVALID_RESPONSE",
+    "name": "LlmError"
+   }
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": ""
+    }
+   ]
+  },
+  "result": {
+   "error": {
+    "message": "DeepSeek model listing contains no model entry",
+    "code": "INVALID_RESPONSE",
+    "name": "LlmError"
+   }
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_requirements": {
+      "other": {
+       "min_version": "9.0.0"
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_requirements": {
+      "deepseek-harness": {}
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "0.2.0-alpha.1"
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "min-version",
+      "version": "0.2.0-alpha.1"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_requirements": "0.2.0"
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "invalid"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_requirements": {
+      "deepseek-harness": "0.2.0"
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "invalid"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": 2
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "invalid"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": ""
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "invalid"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m"
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": false,
+      "reason": "declares no api_capabilities.anthropic_messages"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": "yes"
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": false,
+      "reason": "declares no api_capabilities.anthropic_messages"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "output_modalities": [
+      "image"
+     ]
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": false,
+      "reason": "declares no text output"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "output_modalities": "text"
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": false,
+      "reason": "declares no text output"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "input_modalities": [
+      "audio"
+     ]
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": false,
+      "reason": "declares no input modality DeepSeek Harness supports"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "input_modalities": "text"
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": false,
+      "reason": "declares no input modality DeepSeek Harness supports"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "context_window": 0
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": false,
+      "reason": "declares an invalid context_window or max_output_tokens"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "max_output_tokens": 1.5
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": false,
+      "reason": "declares an invalid context_window or max_output_tokens"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "input_modalities": [
+      "text",
+      "audio",
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "future-mode"
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ],
+       "systemPromptUpdate": "leading-only"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {
+       "tool_update": "addition-only"
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ],
+       "toolUpdate": "addition-only"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {
+       "tool_update": "in-history"
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ],
+       "toolUpdate": "in-history"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {
+       "tool_update": "leading-only"
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ],
+       "toolUpdate": "leading-only"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {
+       "tool_update": "future-mode"
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ],
+       "toolUpdate": "leading-only"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {
+       "tool_update": false
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ],
+       "toolUpdate": "leading-only"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {
+       "tool_update": 1
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ],
+       "toolUpdate": "leading-only"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": null,
+       "tool_update": null
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "1017",
+        "tone": "info"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "badge",
+      "badge": {
+       "text": "1017",
+       "tone": "info"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "  1017 ",
+        "tone": "success"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "badge",
+      "badge": {
+       "text": "1017",
+       "tone": "success"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "十十十十十十十十十十十十",
+        "tone": "warning"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "badge",
+      "badge": {
+       "text": "十十十十十十十十十十十十",
+       "tone": "warning"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "badge",
+      "badge": {
+       "text": "👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽",
+       "tone": "neutral"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "badge",
+      "badge": {
+       "text": "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧",
+       "tone": "neutral"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "Beta"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "badge",
+      "badge": {
+       "text": "Beta",
+       "tone": "neutral"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "Beta",
+        "tone": null
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "badge",
+      "badge": {
+       "text": "Beta",
+       "tone": "neutral"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "Beta",
+        "tone": "accent"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "badge",
+      "badge": {
+       "text": "Beta",
+       "tone": "neutral"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "Beta",
+        "tone": 1
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "badge",
+      "badge": {
+       "text": "Beta",
+       "tone": "neutral"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": {
+         "en": "New",
+         "zh": "新",
+         "zh-hant": " 新 "
+        },
+        "tone": "info"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "badge",
+      "badge": {
+       "text": {
+        "en": "New",
+        "zh": "新",
+        "zh-hant": "新"
+       },
+       "tone": "info"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": {
+         "zh": "新",
+         "en": "New"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "badge",
+      "badge": {
+       "text": {
+        "zh": "新",
+        "en": "New"
+       },
+       "tone": "neutral"
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": null
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {}
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "other": {
+       "badge": {
+        "text": "1017"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": null
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "other_field": 1
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": null
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "badge": {
+      "text": "1017"
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "1017"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": "1017"
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata is not an object"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": [
+      "1017"
+     ]
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata is not an object"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": "1017"
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"] is not an object"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": []
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"] is not an object"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": "1017"
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge is not an object"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": [
+        "1017"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge is not an object"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "tone": "info"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": null
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "   "
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "十十十十十十十十十十十十十"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "line\nbreak"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "\nNew"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "New Model"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "New Model"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "New‮"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "⁦New⁩"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "​"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "‍"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": "️"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": " ­​ "
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": 7
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": {
+         "zh": "新"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": {
+         "en": "New",
+         "ZH": "新"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": {
+         "en": "New",
+         "zh": ""
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": {
+         "en": "New",
+         "zh": "​"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ },
+ {
+  "body": {
+   "data": [
+    {
+     "id": "m",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": {
+         "en": 1
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "result": {
+   "entries": [
+    {
+     "id": "m",
+     "requirement": {
+      "kind": "none"
+     },
+     "capabilities": {
+      "usable": true,
+      "facts": {
+       "inputModalities": [
+        "text"
+       ]
+      }
+     },
+     "badge": {
+      "kind": "invalid",
+      "reason": "client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+     }
+    }
+   ],
+   "skipped": 0
+  }
+ }
+]

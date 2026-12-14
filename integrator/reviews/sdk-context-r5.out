@@ -1,0 +1,2 @@
+No remaining BLOCKER or SHOULD-FIX items found. The explicit scope releases `DATE_NOW` before the Node round trip. The stalled-host behavior described in round 4 matches the synchronous replaced-clock behavior of the original.
+EXIT 0

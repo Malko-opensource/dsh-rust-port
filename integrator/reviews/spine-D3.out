@@ -1,0 +1,6 @@
+**No BLOCKER** found in the round 3 patch.
+
+The binding result now observes an abort before replying, matching the synchronous listener in the pinned `worker.ts`. The fused signal propagates the first abort reason synchronously, including through a dropped intermediate fusion. I found no change to the interruption grace period or disposal flow.
+
+**SHOULD-FIX:** Add a regression test for a source aborting during `AbortSignal::any` registration on another thread. The recheck covers that race, but the current test exercises only sequential aborts. This is a test coverage gap, not a demonstrated divergence.
+EXIT 0

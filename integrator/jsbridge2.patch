@@ -14,7 +14,7 @@
  //! - `agent.ctx.plugin(def)` mounts `def` as a [`JsPlugin`] in the hook
  //!   agent's scope (its registrations are that agent's);
  //! - `commands.find(agent, name)` answers synchronously from the agent's
-@@ -20,15 +21,26 @@
+@@ -20,15 +21,27 @@
  //!   definition registered again (`{ ...found, name }`) reuses its handler;
  //! - `commands.register(def)` during apply registers into the native
  //!   registry under the plugin's fiber; a JavaScript handler runs in Node.
@@ -24,7 +24,8 @@
 +//!   in Node. A plugin that cannot resolve `@deepseek-ai/dsh-tools` gets the
 +//!   original's helpers bundled as `resources/sdk-cli-dsh-tools.js`.
 +//! - `tools/result` listeners run synchronously while the pipeline waits;
-+//!   `exec.agent.cancel(..)` they call is applied when they return.
++//!   `exec.agent.cancel(..)` they call is applied when they return (it is
++//!   refused anywhere else).
  use crate::plugin_host::fiber::{Inject, Plugin};
  use crate::plugin_host::registries::agents::{AgentCreated, AgentTurnStopping};
  use crate::plugin_host::registries::commands::{
@@ -43,7 +44,7 @@
  use crate::plugin_host::{BoxFuture, Context, Effect, FiberState};
  use serde_json::{json, Value};
  use std::collections::HashMap;
-@@ -36,9 +48,13 @@
+@@ -36,9 +49,13 @@
  use std::process::{Child, ChildStdin, Command, Stdio};
  use std::sync::atomic::{AtomicU64, Ordering};
  use std::sync::{Arc, Mutex, Weak};
@@ -57,7 +58,7 @@
  /// Longest control frame accepted from the child.
  const MAX_FRAME: u64 = 64 << 20;
  
-@@ -81,7 +97,7 @@
+@@ -81,7 +98,7 @@
      invocations: Mutex<HashMap<u64, Invoked>>,
      /// Handlers of definitions `commands.find` showed, by token.
      natives: Mutex<HashMap<String, Weak<CommandHandler>>>,
@@ -66,10 +67,12 @@
      registrations: Mutex<HashMap<(u64, u64), Effect>>,
      /// Open `llm/stream` bridges: downstream pulls by call id.
      streams: Mutex<HashMap<u64, mpsc::UnboundedSender<u64>>>,
-@@ -120,6 +136,67 @@
+@@ -118,8 +135,69 @@
+         i += 1;
+     }
      String::from_utf8_lossy(&out).into_owned()
- }
- 
++}
++
 +/// The helpers bundle in the execution world, written once per content.
 +fn dsh_tools_path() -> Result<std::path::PathBuf, String> {
 +    static PATH: std::sync::OnceLock<Result<std::path::PathBuf, String>> = std::sync::OnceLock::new();
@@ -121,8 +124,8 @@
 +        value["parent"] = parent.clone().into();
 +    }
 +    value
-+}
-+
+ }
+ 
 +fn agent_snapshot(agent: &AgentRef) -> Value {
 +    json!({
 +        "id": agent.id(),
@@ -134,7 +137,7 @@
  fn reply_of(message: &Value) -> Reply {
      match message["error"].as_str() {
          Some(error) => Err(error.to_owned()),
-@@ -189,7 +266,13 @@
+@@ -189,7 +267,13 @@
      /// Start the Node.js child; must run inside the Tokio runtime.
      pub fn start() -> Result<Arc<Self>, String> {
          let node = std::env::var("DSH_NODE").unwrap_or_else(|_| "node".into());
@@ -149,41 +152,10 @@
              .args(["--input-type=module", "-e", HOST])
              .stdin(Stdio::piped())
              .stdout(Stdio::piped())
-@@ -388,6 +471,9 @@
-         method: &str,
-         args: &[Value],
-     ) -> Result<Value, String> {
-+        if method == "cancel" {
-+            return self.agent_cancel(invocation, args);
-+        }
-         if method != "plugin" {
-             return Err(format!(
-                 "agent.ctx.{method}() is not bridged to JavaScript plugins yet"
-@@ -435,9 +521,132 @@
-                 .error()
-                 .unwrap_or_else(|| format!("plugin {name} failed to apply"))),
-             _ => Ok(Value::Null),
-+        }
-+    }
-+
-+    /// `agent.cancel(cause, { keepInbox })` from a hook or tool body, for
-+    /// the agent of that invocation.
-+    fn agent_cancel(&self, invocation: u64, args: &[Value]) -> Result<Value, String> {
-+        let agent = self
-+            .invocations
-+            .lock()
-+            .unwrap()
-+            .get(&invocation)
-+            .map(|invoked| invoked.agent.clone())
-+            .ok_or("agent.cancel() is bridged only inside an agent hook, tool or tools/result listener")?;
-+        if args.first().and_then(Value::as_str) != Some(agent.id().as_str()) {
-+            return Err("agent.cancel() is bridged only for the agent of the running invocation".into());
-+        }
-+        let cause = cancel_cause(args.get(1).unwrap_or(&Value::Null))?;
-+        agent.cancel(cause, args.get(2) == Some(&Value::Bool(true)))?;
-+        Ok(Value::Null)
-+    }
-+
+@@ -438,6 +522,111 @@
+         }
+     }
+ 
 +    /// Run a plugin's `tools/result` listeners for one settled call. They
 +    /// run synchronously, as the original's emit does: this thread waits
 +    /// for Node (its stdout reader settles the waiter), then applies their
@@ -221,7 +193,7 @@
 +            if let Some(view) = self.command_view(plugin, agent) {
 +                frame["commands"] = view;
 +            }
-         }
++        }
 +        let reply = match self.request_blocking(frame) {
 +            Ok(reply) => reply,
 +            Err(error) => {
@@ -249,8 +221,8 @@
 +                error.as_str().unwrap_or_default()
 +            ));
 +        }
-     }
- 
++    }
++
 +    /// Register the tools a plugin's apply registered.
 +    fn register_tools(
 +        self: &Arc<Self>,
@@ -292,7 +264,7 @@
      /// The commands `agent` sees, as `commands.find` returns them (the
      /// handler is a token). `None` when the plugin does not inject
      /// `commands`.
-@@ -516,11 +725,7 @@
+@@ -516,11 +705,7 @@
          );
          frame["id"] = id.into();
          frame["plugin"] = plugin.into();
@@ -305,7 +277,7 @@
          frame["payload"] = payload;
          if let Some(view) = self.command_view(plugin, &agent) {
              frame["commands"] = view;
-@@ -885,6 +1090,16 @@
+@@ -885,6 +1070,16 @@
                                  )
                                  .await
                              })
@@ -322,7 +294,7 @@
                          },
                      ))?;
                  }
-@@ -907,10 +1122,71 @@
+@@ -907,10 +1102,74 @@
              }
          }
          let registered = applied["commands"].as_array().cloned().unwrap_or_default();
@@ -330,9 +302,9 @@
 +        self.host.register_commands(ctx, index, &registered)?;
 +        let registered = applied["tools"].as_array().cloned().unwrap_or_default();
 +        self.host.register_tools(ctx, index, &registered)
-+    }
-+}
-+
+     }
+ }
+ 
 +/// A tool a JavaScript plugin registered: its body runs in Node.
 +struct JsTool {
 +    host: Weak<JsHost>,
@@ -350,7 +322,7 @@
 +            let Some(host) = host else {
 +                return ToolOutcome::failure("local plugin host exited", None);
 +            };
-+            let frame = json!({"type": "tool", "key": key, "name": name});
++            let frame = json!({"type": "tool", "key": key, "name": &name});
 +            let signal: Signal = call.signal.clone();
 +            match host.invoke(plugin, frame, call.agent, exec, Some(signal)).await {
 +                Ok(reply) => match reply.get("error") {
@@ -362,17 +334,20 @@
 +                            reason: None,
 +                        }),
 +                    ),
-+                    None => ToolOutcome::success(
-+                        reply["content"].as_array().cloned().unwrap_or_default(),
-+                        reply["value"].clone(),
-+                    ),
++                    None => match reply["content"].as_array() {
++                        Some(content) => ToolOutcome::success(content.clone(), reply["value"].clone()),
++                        None => ToolOutcome::failure(
++                            format!("tool \"{name}\": the local plugin host returned no content"),
++                            None,
++                        ),
++                    },
 +                },
 +                Err(error) => ToolOutcome::failure(error, None),
 +            }
 +        })
-     }
- }
- 
++    }
++}
++
 +impl ToolHandler for JsTool {
 +    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
 +        let exec = json!({
@@ -397,10 +372,11 @@
  mod tests;
 --- a/runtime/src/sdk_cli/js_host_tests.rs
 +++ b/runtime/src/sdk_cli/js_host_tests.rs
-@@ -490,5 +490,278 @@
+@@ -489,6 +489,298 @@
+     let error = h.create("s1").await.err().unwrap();
      assert!(
          error.contains("calling the native handler of command \"permission\" directly is not bridged to JavaScript plugins yet"),
-         "{error}"
++        "{error}"
 +    );
 +}
 +
@@ -478,7 +454,7 @@
 +            "description": "Echo template text such as {{item}}, {{model}}, or {{ item }} without substitution.",
 +            "parameters": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
 +        })
-     );
++    );
 +    assert_eq!(entry.handler.unwrap().output_schema(), Some(json!({"type": "string"})));
 +    let agent = h.create("s1").await.unwrap();
 +    let echoed = run_tool(&h, &agent, "template_echo", json!({"text": "a {{item}}"}), None).await;
@@ -497,7 +473,7 @@
 +    // Unloading the plugin withdraws the tool.
 +    fiber.stop_and_settle(&h.ctx).await;
 +    assert!(tools.entry_for("template_echo", None).unwrap().is_none());
- }
++}
 +
 +#[tokio::test]
 +async fn a_javascript_tool_value_is_validated_and_rendered_as_the_original_pipeline_does() {
@@ -512,6 +488,7 @@
 +  ctx.tools.register(tool('wrong_type', async () => 5))
 +  ctx.tools.register(tool('bad_render', async () => 'x', () => { throw new Error('boom') }))
 +  ctx.tools.register(tool('plain_throw', async () => { throw new Error('plain') }))
++  ctx.tools.register(tool('one_block', async () => 'x', () => ({ type: 'text', text: 'x' })))
 +}
 +"#;
 +    let fiber = h.mount_js("values.mjs", source, json!({}));
@@ -527,6 +504,11 @@
 +    assert_eq!(
 +        render.content,
 +        [json!({"type": "text", "text": "Error: tool \"bad_render\" returned invalid output: output.render failed: boom"})]
++    );
++    let shape = run_tool(&h, &agent, "one_block", json!({}), None).await;
++    assert_eq!(
++        shape.content,
++        [json!({"type": "text", "text": "Error: tool \"one_block\" returned invalid output: output.render must return an array of content blocks"})]
 +    );
 +    let plain = run_tool(&h, &agent, "plain_throw", json!({}), None).await;
 +    assert_eq!(plain.content, [json!({"type": "text", "text": "Error: plain"})]);
@@ -676,6 +658,19 @@
 +        )]
 +    );
 +}
++
++#[tokio::test]
++async fn agent_cancel_outside_a_tools_result_listener_fails_loudly() {
++    let h = harness();
++    let source = "export function apply(ctx) { ctx.on('agent/created', ({ agent }) => agent.cancel({ kind: 'user' })) }\n";
++    let fiber = h.mount_js("cancel-hook.mjs", source, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let error = h.create("s1").await.err().unwrap();
++    assert!(
++        error.contains("agent.cancel() is bridged to JavaScript plugins only inside a synchronous tools/result listener"),
+         "{error}"
+     );
+ }
 --- a/runtime/resources/sdk-cli-js-host.mjs
 +++ b/runtime/resources/sdk-cli-js-host.mjs
 @@ -5,6 +5,7 @@
@@ -718,7 +713,7 @@
  const plugins = new Map()
  const pending = new Map()
  const invocation = new AsyncLocalStorage()
-@@ -27,7 +53,12 @@
+@@ -27,7 +53,9 @@
  const NATIVE = Symbol('dsh.nativeCommand')
  let nextCall = 0
  let nextDefinition = 0
@@ -726,35 +721,29 @@
 +// Keys of commands and tools a plugin registered (one sequence: Rust keeps
 +// both in one table).
 +let nextRegistration = 0
-+// `exec.token` / `exec.parent` of executions `tools/result` has shown, by
-+// call id, until that call's own result.
-+const executionTokens = new Map()
  
  function send(frame) {
    channel(`${JSON.stringify(frame)}\n`)
-@@ -77,6 +108,21 @@
+@@ -77,6 +105,18 @@
      id: snapshot.id,
      toJSON: () => ({ id: snapshot.id }),
      ctx: agentContext(owner, snapshot.id),
-+    // `agent.cancel(cause, { keepInbox })` is synchronous: inside a
-+    // `tools/result` listener it is applied by Rust right after the
-+    // listeners return (as the original's emit runs it in place); inside a
-+    // hook or tool it is a call to Rust.
++    // `agent.cancel(cause, { keepInbox })` is synchronous. Inside a
++    // `tools/result` listener Rust applies it right after the listeners
++    // return, before the pipeline hands the result on (the original's emit
++    // runs it in place). Elsewhere it would land after the caller moved on,
++    // so it fails loudly.
 +    cancel(cause, options = {}) {
-+      const keepInbox = options?.keepInbox === true
 +      const active = invocation.getStore()
-+      if (active?.effects !== undefined) {
-+        if (active.closed) throw new Error('agent.cancel() after a tools/result listener returned is not bridged to JavaScript plugins yet')
-+        active.effects.push({ agent: snapshot.id, cancel: cause ?? null, keepInbox })
-+        return
++      if (active?.effects === undefined || active.closed) {
++        throw new Error('agent.cancel() is bridged to JavaScript plugins only inside a synchronous tools/result listener')
 +      }
-+      call(owner, '$agent', 'cancel', [snapshot.id, cause ?? null, keepInbox])
-+        .catch(error => process.stderr.write(`agent.cancel: ${error instanceof Error ? error.message : error}\n`))
++      active.effects.push({ agent: snapshot.id, cancel: cause ?? null, keepInbox: options?.keepInbox === true })
 +    },
      session: {
        id: snapshot.id,
        header: snapshot.header,
-@@ -132,7 +178,7 @@
+@@ -132,7 +172,7 @@
        if (typeof handler !== 'function') {
          throw new TypeError(`command "${definition?.name}" handler must be a function`)
        }
@@ -763,18 +752,10 @@
        const native = handler[NATIVE]
        if (native === undefined) plugin.commandHandlers.set(key, handler)
        plugin.registrations.push({
-@@ -153,6 +199,54 @@
-         const unsent = plugin.registrations.findIndex(entry => entry.key === key)
-         if (unsent !== -1) plugin.registrations.splice(unsent, 1)
-         // An unloading plugin's registrations end with its Rust fiber.
-+        else if (plugin.releasing === undefined) send({ type: 'unregister', plugin: index, key })
-+      }
-+    },
-+  }, {
-+    get: (target, key) => key in target ? target[key] : typeof key === 'string' ? forward(key) : undefined,
-+  })
-+}
-+
+@@ -161,6 +201,54 @@
+   })
+ }
+ 
 +// Definition members whose host behaviour is not bridged: registering a tool
 +// that carries one fails loudly instead of dropping it.
 +const UNBRIDGED_TOOL_MEMBERS = ['finalizeContent', 'projectContent', 'presentCall', 'presentResult', 'isConcurrencySafe', 'timeoutMs', 'guidance']
@@ -815,20 +796,29 @@
 +        plugin.toolDefinitions.delete(key)
 +        const unsent = plugin.toolRegistrations.findIndex(entry => entry.key === key)
 +        if (unsent !== -1) plugin.toolRegistrations.splice(unsent, 1)
-         else if (plugin.releasing === undefined) send({ type: 'unregister', plugin: index, key })
-       }
-     },
-@@ -170,6 +264,9 @@
++        else if (plugin.releasing === undefined) send({ type: 'unregister', plugin: index, key })
++      }
++    },
++  }, {
++    get: (target, key) => key in target ? target[key] : typeof key === 'string' ? forward(key) : undefined,
++  })
++}
++
+ function contextFor(index) {
+   const plugin = {
+     handlers: new Map(),
+@@ -170,6 +258,10 @@
      // Commands registered during apply, sent with the apply result.
      registrations: [],
      commandHandlers: new Map(),
 +    // Tools registered during apply, sent with the apply result.
 +    toolRegistrations: [],
 +    toolDefinitions: new Map(),
++    executionTokens: new Map(),
      applying: false,
      releasing: undefined,
    }
-@@ -179,6 +276,7 @@
+@@ -179,6 +271,7 @@
        : undefined,
    })
    const commands = commandsFor(index, plugin)
@@ -836,7 +826,7 @@
    plugin.ctx = new Proxy({
      on(event, handler) {
        const list = plugin.handlers.get(event) ?? []
-@@ -214,6 +312,7 @@
+@@ -214,6 +307,7 @@
    }, {
      get: (target, key) => key in target ? target[key]
        : key === 'commands' ? commands
@@ -844,15 +834,16 @@
          : typeof key === 'string' ? serviceProxy(key) : undefined,
    })
    return plugin
-@@ -241,6 +340,7 @@
+@@ -241,6 +335,8 @@
      await Promise.all([...plugin.settling])
      plugin.handlers.clear()
      plugin.commandHandlers.clear()
 +    plugin.toolDefinitions.clear()
++    plugin.executionTokens.clear()
    })()
    await plugin.releasing
  }
-@@ -261,7 +361,11 @@
+@@ -261,7 +357,11 @@
    } finally {
      plugin.applying = false
    }
@@ -865,7 +856,7 @@
  }
  
  // Run `body` as invocation `frame.id` for the frame's agent; the Rust side
-@@ -299,9 +403,169 @@
+@@ -299,9 +399,175 @@
        attachments: frame.payload.attachments ?? [],
        signal,
      })
@@ -921,24 +912,27 @@
 +  return value
 +}
 +
-+function tokenOf(callId) {
++// `exec.token` / `exec.parent`: one Symbol per call id among the executions
++// a plugin's `tools/result` listeners have seen, until that call's own
++// result (every pipeline call ends in one) or the plugin's release.
++function tokenOf(tokens, callId) {
 +  if (callId === undefined || callId === null) return undefined
-+  return executionTokens.get(callId) ?? Symbol('dsh.tool.execution')
++  return tokens?.get(callId) ?? Symbol('dsh.tool.execution')
 +}
 +
 +// Members of the original execution the bridge does not carry: reading one
 +// fails loudly instead of reading as undefined.
 +const UNBRIDGED_EXEC_MEMBERS = new Set(['deferContext', 'toolStep', 'definition', 'schema'])
 +
-+function execOf(snapshot, agent, signal) {
++function execOf(snapshot, agent, signal, tokens) {
 +  const exec = {
 +    callId: snapshot.callId,
 +    rootCallId: snapshot.rootCallId,
 +    name: snapshot.name,
 +    arguments: deepFreeze(structuredClone(snapshot.arguments ?? null)),
 +    ...agent === undefined ? {} : { agent },
-+    ...snapshot.parent === undefined ? {} : { parent: tokenOf(snapshot.parent) },
-+    token: tokenOf(snapshot.callId),
++    ...snapshot.parent === undefined ? {} : { parent: tokenOf(tokens, snapshot.parent) },
++    token: tokenOf(tokens, snapshot.callId),
 +    signal,
 +  }
 +  return new Proxy(Object.freeze(exec), {
@@ -968,6 +962,8 @@
 +  }
 +  const content = lossless(rendered)
 +  if (content === undefined) throw new ToolOutputError(definition.name, ['output.render returned non-lossless JSON'])
++  // The Rust result carries content blocks only: anything else fails loudly.
++  if (!Array.isArray(content)) throw new ToolOutputError(definition.name, ['output.render must return an array of content blocks'])
 +  return { content, value }
 +}
 +
@@ -1004,10 +1000,11 @@
 +  }
 +  const agent = frame.agent === undefined ? undefined : agentOf(frame.agent, current, frame.plugin)
 +  const signal = frame.exec.aborted ? AbortSignal.abort() : new AbortController().signal
-+  if (frame.exec.parent !== undefined && !executionTokens.has(frame.exec.parent)) {
-+    executionTokens.set(frame.exec.parent, Symbol('dsh.tool.execution'))
++  const tokens = plugin.executionTokens
++  if (frame.exec.parent !== undefined && !tokens.has(frame.exec.parent)) {
++    tokens.set(frame.exec.parent, Symbol('dsh.tool.execution'))
 +  }
-+  const exec = execOf(frame.exec, agent, signal)
++  const exec = execOf(frame.exec, agent, signal, tokens)
 +  const result = deepFreeze({
 +    content: frame.result.content,
 +    isError: frame.result.isError,
@@ -1028,14 +1025,14 @@
 +    }
 +  })
 +  current.closed = true
-+  executionTokens.delete(frame.exec.callId)
++  tokens.delete(frame.exec.callId)
 +  return { effects: current.effects, errors }
 +}
 +
  // `llm/stream` (waterfall): the plugin's handlers wrap each other in
  // registration order around the Rust downstream, which is pulled one chunk
  // at a time through `$stream.next` while a pull is outstanding.
-@@ -388,6 +652,8 @@
+@@ -388,6 +654,8 @@
      : frame.type === 'apply' ? applyPlugin(frame)
        : frame.type === 'command' ? command(frame)
          : frame.type === 'pull' ? pull(frame)

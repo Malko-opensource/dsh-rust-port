@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-host-stream-open"
+description = "Enables the host_stream_open command without any pre-configured scope."
+commands.allow = ["host_stream_open"]
+
+[[permission]]
+identifier = "deny-host-stream-open"
+description = "Denies the host_stream_open command without any pre-configured scope."
+commands.deny = ["host_stream_open"]

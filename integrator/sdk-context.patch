@@ -1,44 +1,72 @@
 --- a/runtime/src/sdk_cli/js_host.rs
 +++ b/runtime/src/sdk_cli/js_host.rs
-@@ -134,6 +134,24 @@
+@@ -135,8 +135,55 @@
          i += 1;
      }
      String::from_utf8_lossy(&out).into_owned()
 +}
 +
-+/// The host whose plugins replaced `Date.now`, while they keep it replaced.
-+static DATE_NOW: Mutex<Option<Weak<JsHost>>> = Mutex::new(None);
++/// The hosts whose plugins replaced `Date.now`, while they keep it replaced
++/// (one per process in the product; tests run several hosts).
++static DATE_NOW: Mutex<Vec<Weak<JsHost>>> = Mutex::new(Vec::new());
++
++/// Record whether `host`'s `Date.now` is replaced; each host changes only
++/// its own entry.
++fn set_clock(host: &Arc<JsHost>, replaced: bool) {
++    let mut hosts = DATE_NOW.lock().unwrap();
++    hosts.retain(|entry| entry.strong_count() > 0 && !std::ptr::eq(entry.as_ptr(), Arc::as_ptr(host)));
++    if replaced {
++        hosts.push(Arc::downgrade(host));
++    }
++}
 +
 +/// `Date.now()` of the process as the original's packages see it: a local
 +/// plugin's replacement while one is installed (the snapshot clock pins),
-+/// else `None` (read the system clock). Must not run on the host's stdout
-+/// reader thread.
++/// else `None` (read the system clock). A replacement that throws or
++/// returns a non-number is reported on stderr and the system clock is read
++/// (callers of the Rust clock cannot fail). Must not run on the host's
++/// stdout reader thread.
 +pub(crate) fn date_now() -> Option<f64> {
-+    let host = DATE_NOW.lock().unwrap().as_ref()?.upgrade()?;
-+    match host.request_blocking(json!({"type": "now"})) {
-+        Ok(now) => now.as_f64(),
-+        Err(error) => {
-+            eprintln!("dsh: local plugin host: Date.now(): {error}");
-+            None
-+        }
-+    }
++    // The lock is released before the round trip: the reader thread takes
++    // it for `clock` frames while this thread waits for Node.
++    let host = {
++        let hosts = DATE_NOW.lock().unwrap();
++        hosts.iter().find_map(Weak::upgrade)
++    }?;
++    host.date_now()
  }
  
++impl JsHost {
++    /// This host's `Date.now()`; `None` when it fails or is not a number.
++    fn date_now(&self) -> Option<f64> {
++        match self.request_blocking(json!({"type": "now"})) {
++            Ok(Value::Number(now)) => now.as_f64(),
++            Ok(other) => {
++                eprintln!("dsh: local plugin host: the replaced Date.now() returned {other}, not a number; using the system clock");
++                None
++            }
++            Err(error) => {
++                eprintln!("dsh: local plugin host: the replaced Date.now() failed: {error}; using the system clock");
++                None
++            }
++        }
++    }
++}
++
  /// The helpers bundle in the execution world, written once per content.
-@@ -318,6 +336,10 @@
-                         if let Some(waiter) = waiter {
+ fn dsh_tools_path() -> Result<std::path::PathBuf, String> {
+     static PATH: std::sync::OnceLock<Result<std::path::PathBuf, String>> = std::sync::OnceLock::new();
+@@ -320,6 +367,7 @@
                              waiter.settle(reply_of(&message));
                          }
-+                    }
-+                    Some("clock") => {
-+                        *DATE_NOW.lock().unwrap() =
-+                            (message["replaced"] == true).then(|| Arc::downgrade(&host));
                      }
++                    Some("clock") => set_clock(&host, message["replaced"] == true),
                      Some("call") if message["invocation"].is_null() => {
                          let _ = host.send(&json!({
+                             "type": "reply",
 --- a/runtime/src/sdk_cli/js_host_tests.rs
 +++ b/runtime/src/sdk_cli/js_host_tests.rs
-@@ -764,4 +764,28 @@
+@@ -770,9 +770,73 @@
              true
          )]
      );
@@ -55,43 +83,90 @@
 +}
 +"#;
 +
++/// The clock cases change the process-wide clock: one at a time.
++static CLOCK_TESTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
++
++fn clock_entries(host: &Arc<JsHost>) -> usize {
++    DATE_NOW
++        .lock()
++        .unwrap()
++        .iter()
++        .filter(|entry| std::ptr::eq(entry.as_ptr(), Arc::as_ptr(host)))
++        .count()
++}
++
 +#[tokio::test]
 +async fn a_plugin_that_replaces_date_now_sets_the_process_clock_until_it_unloads() {
++    let _serial = CLOCK_TESTS.lock().await;
 +    let h = harness();
 +    let fiber = h.mount_js("clock.mjs", SNAPSHOT_CLOCK, json!({}));
 +    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
 +    let pinned = (date_now(), crate::plugins::now_ms());
++    // Session events are stamped with the same clock (`time`).
++    let agent = h.create("s1").await.unwrap();
++    agent.append("session/title", json!({"title": "t", "messageSeqs": [], "source": {"kind": "user"}}), None, false).unwrap();
++    let times: Vec<Value> = agent.snapshot_events(0, None).iter().map(|event| event["time"].clone()).collect();
++    assert!(!times.is_empty());
++    assert!(times.iter().all(|time| *time == json!(1792108800000u64)), "{times:?}");
 +    fiber.stop_and_settle(&h.ctx).await;
 +    let restored = date_now();
 +    assert_eq!(pinned, (Some(1792108800000.0), 1792108800000));
 +    assert_eq!(restored, None);
 +    assert_ne!(crate::plugins::now_ms(), 1792108800000);
  }
+ 
+ #[tokio::test]
++async fn a_failing_date_now_replacement_reads_the_system_clock_and_hosts_keep_their_own_entries() {
++    let _serial = CLOCK_TESTS.lock().await;
++    let pinned = harness();
++    let fiber = pinned.mount_js("clock.mjs", SNAPSHOT_CLOCK, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let broken = harness();
++    let source = "export function apply(ctx) {\n  const original = Date.now\n  ctx.effect(() => { Date.now = () => { throw new Error('no clock') }; return () => { Date.now = original } })\n}\n";
++    let other = broken.mount_js("broken-clock.mjs", source, json!({}));
++    assert_eq!(other.state(), FiberState::Active, "{:?}", other.error());
++    assert_eq!((clock_entries(&pinned.host), clock_entries(&broken.host)), (1, 1));
++    assert_eq!(pinned.host.date_now(), Some(1792108800000.0));
++    assert_eq!(broken.host.date_now(), None, "a throwing replacement falls back to the system clock");
++    // Restoring one host's clock leaves the other's entry.
++    other.stop_and_settle(&broken.ctx).await;
++    assert_eq!((clock_entries(&pinned.host), clock_entries(&broken.host)), (1, 0));
++    assert_eq!(date_now(), Some(1792108800000.0));
++    fiber.stop_and_settle(&pinned.ctx).await;
++    assert_eq!(clock_entries(&pinned.host), 0);
++}
++
++#[tokio::test]
+ async fn agent_cancel_outside_a_tools_result_listener_fails_loudly() {
+     let h = harness();
+     let source = "export function apply(ctx) { ctx.on('agent/created', ({ agent }) => agent.cancel({ kind: 'user' })) }\n";
 --- a/runtime/resources/sdk-cli-js-host.mjs
 +++ b/runtime/resources/sdk-cli-js-host.mjs
-@@ -64,6 +64,21 @@
-   channel(`${JSON.stringify(frame)}\n`)
- }
+@@ -57,7 +57,23 @@
+ // both in one table).
+ let nextRegistration = 0
  
 +// `Date.now` is process-wide in the original: a plugin that replaces it
 +// (snapshots/sdk/*/clock.mjs pins it from an effect) changes the clock of
-+// every package. Rust reads this process's Date.now() while it is replaced.
++// every package. The property stays as plugins see it; before each frame
++// to Rust the host reports whether it is replaced, and Rust reads this
++// process's Date.now() while it is.
 +const nativeDateNow = Date.now
-+let dateNow = nativeDateNow
-+Object.defineProperty(Date, 'now', {
-+  configurable: true,
-+  enumerable: false,
-+  get: () => dateNow,
-+  set(value) {
-+    dateNow = value
-+    send({ type: 'clock', replaced: value !== nativeDateNow })
-+  },
-+})
++let clockReplaced = false
 +
- function call(plugin, service, method, args) {
-   const id = ++nextCall
-   const current = invocation.getStore()
-@@ -646,6 +661,16 @@
+ function send(frame) {
++  const replaced = Date.now !== nativeDateNow
++  if (replaced !== clockReplaced) {
++    clockReplaced = replaced
++    if (replaced && typeof Date.now !== 'function') {
++      process.stderr.write('dsh: a local plugin replaced Date.now with a non-function; Rust clock reads will fail\n')
++    }
++    channel(`${JSON.stringify({ type: 'clock', replaced })}\n`)
++  }
+   channel(`${JSON.stringify(frame)}\n`)
+ }
+ 
+@@ -648,6 +664,16 @@
    }
    if (frame.type === 'close') {
      closeStream(frame)
@@ -100,7 +175,7 @@
 +  if (frame.type === 'now') {
 +    let reply
 +    try {
-+      reply = { type: 'done', id: frame.id, result: Number(Date.now()) }
++      reply = { type: 'done', id: frame.id, result: Date.now() ?? null }
 +    } catch (error) {
 +      reply = { type: 'done', id: frame.id, error: toolErrorMessage(error) }
 +    }
@@ -130,11 +205,10 @@
  use crate::plugins::fs::paths;
  use serde_json::{json, Value};
  use std::collections::{HashMap, HashSet};
-@@ -18,6 +21,42 @@
- 
+@@ -19,6 +22,42 @@
  /// `FILE_REFERENCE_PROMPT`.
  pub const FILE_REFERENCE_PROMPT: &str = "Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading. @\"...\" quotes a path containing spaces.";
-+
+ 
 +/// The section's `retirement` notice.
 +pub const FILE_REFERENCE_RETIREMENT: &str = "The instructions for context:file-reference no longer apply.";
 +
@@ -170,9 +244,10 @@
 +        Ok(())
 +    }
 +}
- 
++
  /// Service name.
  pub const SERVICE: &str = "fileReferences";
+ 
 @@ -540,7 +579,7 @@
      ctx: Context,
      config: FileSearchConfig,
@@ -219,15 +294,16 @@
          }
      }
  }
-@@ -617,6 +647,12 @@
+@@ -617,6 +647,13 @@
          searches: Mutex::default(),
          prompts: Mutex::default(),
      });
 +    // Agents live at activation get the section now (`ctx.agents.list()`).
-+    if let Some(agents) = ctx.get::<crate::plugins::agent_loop::Agents>("agents") {
-+        for agent in agents.list() {
-+            service.install_prompt(&agent)?;
-+        }
++    let agents = ctx
++        .get::<crate::plugins::agent_loop::Agents>("agents")
++        .ok_or("file-reference-local: the agents service has no list() in this build")?;
++    for agent in agents.list() {
++        service.install_prompt(&agent)?;
 +    }
      let created = service.clone();
      ctx.on::<AgentCreated>(Arc::new(move |agent: AgentRef| {
@@ -334,3 +410,20 @@
 +        assert!(sections(&ctx, &agent).contains(&guidance()));
 +    }
  }
+--- a/runtime/src/sqlite_sessions/write.rs
++++ b/runtime/src/sqlite_sessions/write.rs
+@@ -788,11 +788,10 @@
+     }
+ }
+ 
++/// The `time` of a Session event or job record: the process clock as the
++/// original's `Date.now()` (a local plugin may replace it).
+ pub(super) fn job_record_time() -> std::result::Result<u64, String> {
+-    SystemTime::now()
+-        .duration_since(UNIX_EPOCH)
+-        .map(|elapsed| elapsed.as_millis() as u64)
+-        .map_err(|error| error.to_string())
++    u64::try_from(crate::plugins::now_ms()).map_err(|error| error.to_string())
+ }
+ 
+ pub(super) fn materialize_job_record(

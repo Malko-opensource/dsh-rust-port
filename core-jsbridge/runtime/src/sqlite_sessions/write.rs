@@ -788,11 +788,10 @@ impl SessionJobJournal for SqliteSessionWriter {
     }
 }
 
+/// The `time` of a Session event or job record: the process clock as the
+/// original's `Date.now()` (a local plugin may replace it).
 pub(super) fn job_record_time() -> std::result::Result<u64, String> {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as u64)
-        .map_err(|error| error.to_string())
+    u64::try_from(crate::plugins::now_ms()).map_err(|error| error.to_string())
 }
 
 pub(super) fn materialize_job_record(

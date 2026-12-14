@@ -1,0 +1,4 @@
+I found no remaining or new **BLOCKER** or **SHOULD-FIX** items in the jsbridge2 parts reviewed.
+
+I withdraw the round 1 deadlock finding: `emitToolsResult` returns its reply after synchronous listeners finish, without awaiting calls they start ([sdk-cli-js-host.mjs](/Users/potato-m6/factory/dsh-rust-port-checks/core-jsbridge/runtime/resources/sdk-cli-js-host.mjs:545)). I cannot identify a concrete interleaving in which the blocked Rust runtime thread is needed to produce that reply. Rust then applies cancellation effects before `tools/result` returns to the pipeline ([js_host.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-jsbridge/runtime/src/sdk_cli/js_host.rs:606), [tools.rs](/Users/potato-m6/factory/dsh-rust-port/runtime/src/plugin_host/registries/tools.rs:1257)).
+EXIT 0

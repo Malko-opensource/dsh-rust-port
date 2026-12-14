@@ -1,0 +1,877 @@
+[
+ {
+  "name": "full",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": "pkg rules",
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules"
+  },
+  "cwd": "repo/pkg/app",
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: AGENTS.md\n\nroot rules\n\nInstructions from: CLAUDE.md\n\nclaude rules\n\nInstructions from: AGENTS.local.md\n\nlocal rules\n\nInstructions from: pkg/AGENTS.md\n\npkg rules\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/AGENTS.md",
+     "AGENTS.md",
+     "root rules"
+    ],
+    [
+     "repo/CLAUDE.md",
+     "CLAUDE.md",
+     "claude rules"
+    ],
+    [
+     "repo/AGENTS.local.md",
+     "AGENTS.local.md",
+     "local rules"
+    ],
+    [
+     "repo/pkg/AGENTS.md",
+     "pkg/AGENTS.md",
+     "pkg rules"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "AGENTS.local.md",
+    "pkg/AGENTS.md"
+   ]
+  },
+  "root": "repo"
+ },
+ {
+  "name": "dedupTrim",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "  root rules\n",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": "pkg rules",
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "home rules\n"
+  },
+  "cwd": "repo/pkg/app",
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: AGENTS.md\n\nroot rules\n\nInstructions from: AGENTS.local.md\n\nlocal rules\n\nInstructions from: pkg/AGENTS.md\n\npkg rules\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "home rules\n"
+    ],
+    [
+     "repo/AGENTS.md",
+     "AGENTS.md",
+     "root rules"
+    ],
+    [
+     "repo/CLAUDE.md",
+     "CLAUDE.md",
+     "  root rules\n"
+    ],
+    [
+     "repo/AGENTS.local.md",
+     "AGENTS.local.md",
+     "local rules"
+    ],
+    [
+     "repo/pkg/AGENTS.md",
+     "pkg/AGENTS.md",
+     "pkg rules"
+    ]
+   ],
+   "deduped": [
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "CLAUDE.md"
+   ],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "AGENTS.md",
+    "AGENTS.local.md",
+    "pkg/AGENTS.md"
+   ]
+  },
+  "root": "repo"
+ },
+ {
+  "name": "dirCandidate",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": "pkg rules",
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules",
+   "repo/pkg/CLAUDE.md/": null
+  },
+  "cwd": "repo/pkg/app",
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: AGENTS.md\n\nroot rules\n\nInstructions from: CLAUDE.md\n\nclaude rules\n\nInstructions from: AGENTS.local.md\n\nlocal rules\n\nInstructions from: pkg/AGENTS.md\n\npkg rules\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/AGENTS.md",
+     "AGENTS.md",
+     "root rules"
+    ],
+    [
+     "repo/CLAUDE.md",
+     "CLAUDE.md",
+     "claude rules"
+    ],
+    [
+     "repo/AGENTS.local.md",
+     "AGENTS.local.md",
+     "local rules"
+    ],
+    [
+     "repo/pkg/AGENTS.md",
+     "pkg/AGENTS.md",
+     "pkg rules"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "AGENTS.local.md",
+    "pkg/AGENTS.md"
+   ]
+  },
+  "root": "repo"
+ },
+ {
+  "name": "gitFile",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": "pkg rules",
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules",
+   "repo/pkg/.git": "gitdir: x"
+  },
+  "cwd": "repo/pkg/app",
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: AGENTS.md\n\npkg rules\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/pkg/AGENTS.md",
+     "AGENTS.md",
+     "pkg rules"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "AGENTS.md"
+   ]
+  },
+  "root": "repo/pkg"
+ },
+ {
+  "name": "noMarker",
+  "tree": {
+   "repo/AGENTS.md": "root",
+   "repo/sub/AGENTS.md": "sub"
+  },
+  "cwd": "repo/sub",
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: AGENTS.md\n\nsub\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "repo/sub/AGENTS.md",
+     "AGENTS.md",
+     "sub"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "AGENTS.md"
+   ]
+  },
+  "root": "repo/sub"
+ },
+ {
+  "name": "sourceCap",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules"
+  },
+  "cwd": "repo/pkg/app",
+  "config": {
+   "maxSourceBytes": 100
+  },
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: AGENTS.md\n\nroot rules\n\nInstructions from: CLAUDE.md\n\nclaude rules\n\nInstructions from: AGENTS.local.md\n\nlocal rules\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/AGENTS.md",
+     "AGENTS.md",
+     "root rules"
+    ],
+    [
+     "repo/CLAUDE.md",
+     "CLAUDE.md",
+     "claude rules"
+    ],
+    [
+     "repo/AGENTS.local.md",
+     "AGENTS.local.md",
+     "local rules"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "AGENTS.local.md"
+   ]
+  },
+  "root": "repo"
+ },
+ {
+  "name": "symlink",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": {
+    "symlink": "target.md"
+   },
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules",
+   "repo/pkg/target.md": "linked rules"
+  },
+  "cwd": "repo/pkg",
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: AGENTS.md\n\nroot rules\n\nInstructions from: CLAUDE.md\n\nclaude rules\n\nInstructions from: AGENTS.local.md\n\nlocal rules\n\nInstructions from: pkg/AGENTS.md\n\nlinked rules\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/AGENTS.md",
+     "AGENTS.md",
+     "root rules"
+    ],
+    [
+     "repo/CLAUDE.md",
+     "CLAUDE.md",
+     "claude rules"
+    ],
+    [
+     "repo/AGENTS.local.md",
+     "AGENTS.local.md",
+     "local rules"
+    ],
+    [
+     "repo/pkg/AGENTS.md",
+     "pkg/AGENTS.md",
+     "linked rules"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "AGENTS.local.md",
+    "pkg/AGENTS.md"
+   ]
+  },
+  "root": "repo"
+ },
+ {
+  "name": "brokenLink",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": {
+    "symlink": "missing.md"
+   },
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules"
+  },
+  "cwd": "repo/pkg",
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: AGENTS.md\n\nroot rules\n\nInstructions from: CLAUDE.md\n\nclaude rules\n\nInstructions from: AGENTS.local.md\n\nlocal rules\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/AGENTS.md",
+     "AGENTS.md",
+     "root rules"
+    ],
+    [
+     "repo/CLAUDE.md",
+     "CLAUDE.md",
+     "claude rules"
+    ],
+    [
+     "repo/AGENTS.local.md",
+     "AGENTS.local.md",
+     "local rules"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "AGENTS.local.md"
+   ]
+  },
+  "root": "repo"
+ },
+ {
+  "name": "agentsGlobalDir",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": "pkg rules",
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules",
+   "repo/agents-global/AGENTS.md": "escaped"
+  },
+  "cwd": "repo/agents-global",
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: AGENTS.md\n\nroot rules\n\nInstructions from: CLAUDE.md\n\nclaude rules\n\nInstructions from: AGENTS.local.md\n\nlocal rules\n\nInstructions from: ./agents-global/AGENTS.md\n\nescaped\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/AGENTS.md",
+     "AGENTS.md",
+     "root rules"
+    ],
+    [
+     "repo/CLAUDE.md",
+     "CLAUDE.md",
+     "claude rules"
+    ],
+    [
+     "repo/AGENTS.local.md",
+     "AGENTS.local.md",
+     "local rules"
+    ],
+    [
+     "repo/agents-global/AGENTS.md",
+     "./agents-global/AGENTS.md",
+     "escaped"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "AGENTS.local.md",
+    "./agents-global/AGENTS.md"
+   ]
+  },
+  "root": "repo"
+ },
+ {
+  "name": "candidatesOrder",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": "pkg rules",
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules"
+  },
+  "cwd": "repo",
+  "config": {
+   "instructionFileCandidates": [
+    "CLAUDE.md",
+    "AGENTS.md"
+   ]
+  },
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: CLAUDE.md\n\nclaude rules\n\nInstructions from: AGENTS.md\n\nroot rules\n\nInstructions from: AGENTS.local.md\n\nlocal rules\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/CLAUDE.md",
+     "CLAUDE.md",
+     "claude rules"
+    ],
+    [
+     "repo/AGENTS.md",
+     "AGENTS.md",
+     "root rules"
+    ],
+    [
+     "repo/AGENTS.local.md",
+     "AGENTS.local.md",
+     "local rules"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "CLAUDE.md",
+    "AGENTS.md",
+    "AGENTS.local.md"
+   ]
+  },
+  "root": "repo"
+ },
+ {
+  "name": "candidatesInvalid",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": "pkg rules",
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules"
+  },
+  "cwd": "repo",
+  "config": {
+   "instructionFileCandidates": [
+    "../AGENTS.md",
+    "pkg/AGENTS.md",
+    ".",
+    "AGENTS.md"
+   ],
+   "localInstructionFileCandidates": []
+  },
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: AGENTS.md\n\nroot rules\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/AGENTS.md",
+     "AGENTS.md",
+     "root rules"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "AGENTS.md"
+   ]
+  },
+  "root": "repo"
+ },
+ {
+  "name": "homeIsRoot",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": "pkg rules",
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules"
+  },
+  "cwd": "repo/pkg",
+  "homes": [
+   "repo",
+   "agents"
+  ],
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nroot rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: CLAUDE.md\n\nclaude rules\n\nInstructions from: AGENTS.local.md\n\nlocal rules\n\nInstructions from: pkg/AGENTS.md\n\npkg rules\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "repo/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "root rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/CLAUDE.md",
+     "CLAUDE.md",
+     "claude rules"
+    ],
+    [
+     "repo/AGENTS.local.md",
+     "AGENTS.local.md",
+     "local rules"
+    ],
+    [
+     "repo/pkg/AGENTS.md",
+     "pkg/AGENTS.md",
+     "pkg rules"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "CLAUDE.md",
+    "AGENTS.local.md",
+    "pkg/AGENTS.md"
+   ]
+  },
+  "root": "repo"
+ },
+ {
+  "name": "budget",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root ",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": "pkg rules",
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules"
+  },
+  "cwd": "repo/pkg/app",
+  "config": {
+   "maxBytes": 420
+  },
+  "result": {
+   "text": "<system-reminder>\nWorkspace instruction budget 420 bytes: omitted AGENTS.md, CLAUDE.md, AGENTS.local.md\n\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: pkg/AGENTS.md\n\npkg rules\n</system-reminder>",
+   "omitted": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "AGENTS.local.md"
+   ],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/AGENTS.md",
+     "AGENTS.md",
+     "root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root root "
+    ],
+    [
+     "repo/CLAUDE.md",
+     "CLAUDE.md",
+     "claude rules"
+    ],
+    [
+     "repo/AGENTS.local.md",
+     "AGENTS.local.md",
+     "local rules"
+    ],
+    [
+     "repo/pkg/AGENTS.md",
+     "pkg/AGENTS.md",
+     "pkg rules"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "pkg/AGENTS.md"
+   ]
+  },
+  "root": "repo"
+ },
+ {
+  "name": "empty",
+  "tree": {
+   "repo/.git/": null
+  },
+  "cwd": "repo",
+  "result": null,
+  "root": "repo"
+ },
+ {
+  "name": "emptyReplace",
+  "tree": {
+   "repo/.git/": null
+  },
+  "cwd": "repo",
+  "replace": true,
+  "result": {
+   "text": "<system-reminder>\nThis complete workspace instruction baseline replaces all earlier workspace instruction baselines. No workspace instructions are currently active.\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [],
+   "deduped": [],
+   "included": []
+  },
+  "root": "repo"
+ },
+ {
+  "name": "customMarker",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": "pkg rules",
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules",
+   "repo/pkg/package.json": "{}"
+  },
+  "cwd": "repo/pkg/app",
+  "config": {
+   "projectRootMarkers": [
+    "package.json"
+   ]
+  },
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: AGENTS.md\n\npkg rules\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/pkg/AGENTS.md",
+     "AGENTS.md",
+     "pkg rules"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "AGENTS.md"
+   ]
+  },
+  "root": "repo/pkg"
+ },
+ {
+  "name": "invalidUtf8",
+  "tree": {
+   "repo/.git/": null,
+   "repo/AGENTS.md": "root rules",
+   "repo/CLAUDE.md": "claude rules",
+   "repo/AGENTS.local.md": "local rules",
+   "repo/pkg/AGENTS.md": {
+    "bytes": [
+     97,
+     255,
+     98,
+     195
+    ]
+   },
+   "repo/pkg/app/": null,
+   "home/AGENTS.md": "home rules",
+   "agents/AGENTS.md": "shared rules"
+  },
+  "cwd": "repo/pkg",
+  "result": {
+   "text": "<system-reminder>\nThe following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.\n\nInstructions from: $DSH_HOME/AGENTS.md\n\nhome rules\n\nInstructions from: $DSH_AGENTS_HOME/AGENTS.md\n\nshared rules\n\nInstructions from: AGENTS.md\n\nroot rules\n\nInstructions from: CLAUDE.md\n\nclaude rules\n\nInstructions from: AGENTS.local.md\n\nlocal rules\n\nInstructions from: pkg/AGENTS.md\n\na�b�\n</system-reminder>",
+   "omitted": [],
+   "truncated": [],
+   "observed": [
+    [
+     "home/AGENTS.md",
+     "$DSH_HOME/AGENTS.md",
+     "home rules"
+    ],
+    [
+     "agents/AGENTS.md",
+     "$DSH_AGENTS_HOME/AGENTS.md",
+     "shared rules"
+    ],
+    [
+     "repo/AGENTS.md",
+     "AGENTS.md",
+     "root rules"
+    ],
+    [
+     "repo/CLAUDE.md",
+     "CLAUDE.md",
+     "claude rules"
+    ],
+    [
+     "repo/AGENTS.local.md",
+     "AGENTS.local.md",
+     "local rules"
+    ],
+    [
+     "repo/pkg/AGENTS.md",
+     "pkg/AGENTS.md",
+     "a�b�"
+    ]
+   ],
+   "deduped": [],
+   "included": [
+    "$DSH_HOME/AGENTS.md",
+    "$DSH_AGENTS_HOME/AGENTS.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "AGENTS.local.md",
+    "pkg/AGENTS.md"
+   ]
+  },
+  "root": "repo"
+ }
+]

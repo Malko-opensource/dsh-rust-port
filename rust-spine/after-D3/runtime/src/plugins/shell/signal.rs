@@ -35,10 +35,52 @@ impl AbortReason {
     }
 }
 
+/// One abort state: its reason and the signals fused from it.
+struct Shared {
+    sender: watch::Sender<Option<AbortReason>>,
+    /// [`AbortSignal::any`] signals following this one; they abort with it,
+    /// synchronously, as JavaScript's `AbortSignal.any` does.
+    dependents: std::sync::Mutex<Vec<std::sync::Weak<Shared>>>,
+    /// The states a fused signal follows, kept alive while it lives (an
+    /// intermediate fusion nobody holds still forwards).
+    _sources: Vec<Arc<Shared>>,
+}
+
+impl Shared {
+    fn new(sources: Vec<Arc<Shared>>) -> Arc<Self> {
+        Arc::new(Self {
+            sender: watch::channel(None).0,
+            dependents: Default::default(),
+            _sources: sources,
+        })
+    }
+
+    /// Abort with `reason` unless already aborted (the first reason wins),
+    /// then abort the dependents with the same reason.
+    fn abort(&self, reason: AbortReason) {
+        let first = self.sender.send_if_modified(|current| {
+            if current.is_some() {
+                return false;
+            }
+            *current = Some(reason.clone());
+            true
+        });
+        if !first {
+            return;
+        }
+        let dependents = std::mem::take(&mut *self.dependents.lock().unwrap());
+        for dependent in dependents {
+            if let Some(dependent) = dependent.upgrade() {
+                dependent.abort(reason.clone());
+            }
+        }
+    }
+}
+
 /// The aborting side of one signal.
 #[derive(Clone)]
 pub struct AbortController {
-    sender: Arc<watch::Sender<Option<AbortReason>>>,
+    shared: Arc<Shared>,
 }
 
 impl Default for AbortController {
@@ -49,26 +91,19 @@ impl Default for AbortController {
 
 impl AbortController {
     pub fn new() -> Self {
-        Self {
-            sender: Arc::new(watch::channel(None).0),
-        }
+        Self { shared: Shared::new(Vec::new()) }
     }
 
     pub fn signal(&self) -> AbortSignal {
         AbortSignal {
-            receiver: self.sender.subscribe(),
+            receiver: self.shared.sender.subscribe(),
+            shared: self.shared.clone(),
         }
     }
 
     /// Abort with `reason` unless already aborted (the first reason wins).
     pub fn abort(&self, reason: AbortReason) {
-        self.sender.send_if_modified(|current| {
-            if current.is_some() {
-                return false;
-            }
-            *current = Some(reason);
-            true
-        });
+        self.shared.abort(reason);
     }
 }
 
@@ -76,6 +111,7 @@ impl AbortController {
 #[derive(Clone)]
 pub struct AbortSignal {
     receiver: watch::Receiver<Option<AbortReason>>,
+    shared: Arc<Shared>,
 }
 
 impl std::fmt::Debug for AbortSignal {
@@ -111,32 +147,28 @@ impl AbortSignal {
         }
     }
 
-    /// The first of `signals` to abort, with its reason (`AbortSignal.any`).
+    /// The first of `signals` to abort, with its reason (`AbortSignal.any`):
+    /// the fused signal aborts within the source's `abort` call, so the
+    /// first source to abort gives the reason and every read after it sees
+    /// the abort.
     pub fn any(signals: Vec<AbortSignal>) -> AbortSignal {
-        let controller = AbortController::new();
+        let controller = AbortController {
+            shared: Shared::new(signals.iter().map(|signal| signal.shared.clone()).collect()),
+        };
         let fused = controller.signal();
         if let Some(reason) = signals.iter().find_map(AbortSignal::reason) {
             controller.abort(reason);
             return fused;
         }
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return fused;
-        };
-        let watcher = controller.clone();
-        runtime.spawn(async move {
-            let waits = signals
-                .iter()
-                .map(|signal| Box::pin(signal.wait()))
-                .collect::<Vec<_>>();
-            if waits.is_empty() {
-                return;
-            }
-            let closed = watcher.sender.closed();
-            tokio::select! {
-                (reason, _, _) = futures_select_all(waits) => watcher.abort(reason),
-                _ = closed => {}
-            }
-        });
+        for signal in &signals {
+            let mut dependents = signal.shared.dependents.lock().unwrap();
+            dependents.retain(|dependent| dependent.strong_count() > 0);
+            dependents.push(Arc::downgrade(&controller.shared));
+        }
+        // A source another thread aborted while the fused signal registered.
+        if let Some(reason) = signals.iter().find_map(AbortSignal::reason) {
+            controller.abort(reason);
+        }
         fused
     }
 
@@ -154,7 +186,7 @@ impl AbortSignal {
         let mut upstream = signal.clone();
         let reason = reason.to_owned();
         runtime.spawn(async move {
-            let closed = controller.sender.closed();
+            let closed = controller.shared.sender.closed();
             tokio::select! {
                 result = upstream.wait_for(|value| *value) => {
                     if result.is_ok() {
@@ -187,23 +219,6 @@ impl AbortSignal {
         }
         receiver
     }
-}
-
-/// Await the first of several futures (a minimal `select_all`, no extra crate).
-async fn futures_select_all<F>(futures: Vec<std::pin::Pin<Box<F>>>) -> (F::Output, usize, ())
-where
-    F: std::future::Future,
-{
-    let mut futures = futures;
-    std::future::poll_fn(move |cx| {
-        for (index, future) in futures.iter_mut().enumerate() {
-            if let std::task::Poll::Ready(output) = future.as_mut().poll(cx) {
-                return std::task::Poll::Ready((output, index, ()));
-            }
-        }
-        std::task::Poll::Pending
-    })
-    .await
 }
 
 /// A fused deadline: upstream cancellation or the timer, first cause wins
@@ -360,5 +375,26 @@ mod tests {
         let fused = AbortSignal::any(vec![a.signal(), b.signal()]);
         b.abort(AbortReason::Other("b".into()));
         assert_eq!(fused.wait().await, AbortReason::Other("b".into()));
+    }
+
+    /// `AbortSignal.any` aborts within its source's abort: a read right
+    /// after it sees the abort before any task has run, nested fusions
+    /// follow, and the first source to abort keeps its reason.
+    #[test]
+    fn any_aborts_with_its_first_source_synchronously() {
+        let a = AbortController::new();
+        let b = AbortController::new();
+        let fused = AbortSignal::any(vec![a.signal(), b.signal(), AbortSignal::never()]);
+        let nested = AbortSignal::any(vec![fused.clone()]);
+        assert!(!fused.aborted());
+        b.abort(AbortReason::Other("b".into()));
+        a.abort(AbortReason::Other("a".into()));
+        assert_eq!(fused.reason(), Some(AbortReason::Other("b".into())));
+        assert_eq!(nested.reason(), Some(AbortReason::Other("b".into())));
+        // An intermediate fusion nobody holds still forwards.
+        let c = AbortController::new();
+        let outer = AbortSignal::any(vec![AbortSignal::any(vec![c.signal()])]);
+        c.abort(AbortReason::Other("c".into()));
+        assert_eq!(outer.reason(), Some(AbortReason::Other("c".into())));
     }
 }

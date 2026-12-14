@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-host-stream-next"
+description = "Enables the host_stream_next command without any pre-configured scope."
+commands.allow = ["host_stream_next"]
+
+[[permission]]
+identifier = "deny-host-stream-next"
+description = "Denies the host_stream_next command without any pre-configured scope."
+commands.deny = ["host_stream_next"]

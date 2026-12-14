@@ -601,6 +601,7 @@ export function apply(ctx) {
   ctx.tools.register(tool('wrong_type', async () => 5))
   ctx.tools.register(tool('bad_render', async () => 'x', () => { throw new Error('boom') }))
   ctx.tools.register(tool('plain_throw', async () => { throw new Error('plain') }))
+  ctx.tools.register(tool('one_block', async () => 'x', () => ({ type: 'text', text: 'x' })))
 }
 "#;
     let fiber = h.mount_js("values.mjs", source, json!({}));
@@ -616,6 +617,11 @@ export function apply(ctx) {
     assert_eq!(
         render.content,
         [json!({"type": "text", "text": "Error: tool \"bad_render\" returned invalid output: output.render failed: boom"})]
+    );
+    let shape = run_tool(&h, &agent, "one_block", json!({}), None).await;
+    assert_eq!(
+        shape.content,
+        [json!({"type": "text", "text": "Error: tool \"one_block\" returned invalid output: output.render must return an array of content blocks"})]
     );
     let plain = run_tool(&h, &agent, "plain_throw", json!({}), None).await;
     assert_eq!(plain.content, [json!({"type": "text", "text": "Error: plain"})]);
@@ -763,5 +769,18 @@ export function apply(ctx) {
             },
             true
         )]
+    );
+}
+
+#[tokio::test]
+async fn agent_cancel_outside_a_tools_result_listener_fails_loudly() {
+    let h = harness();
+    let source = "export function apply(ctx) { ctx.on('agent/created', ({ agent }) => agent.cancel({ kind: 'user' })) }\n";
+    let fiber = h.mount_js("cancel-hook.mjs", source, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let error = h.create("s1").await.err().unwrap();
+    assert!(
+        error.contains("agent.cancel() is bridged to JavaScript plugins only inside a synchronous tools/result listener"),
+        "{error}"
     );
 }

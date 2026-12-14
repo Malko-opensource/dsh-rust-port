@@ -27,7 +27,8 @@
 //!   in Node. A plugin that cannot resolve `@deepseek-ai/dsh-tools` gets the
 //!   original's helpers bundled as `resources/sdk-cli-dsh-tools.js`.
 //! - `tools/result` listeners run synchronously while the pipeline waits;
-//!   `exec.agent.cancel(..)` they call is applied when they return.
+//!   `exec.agent.cancel(..)` they call is applied when they return (it is
+//!   refused anywhere else).
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::agents::{AgentCreated, AgentTurnStopping};
 use crate::plugin_host::registries::commands::{
@@ -471,9 +472,6 @@ impl JsHost {
         method: &str,
         args: &[Value],
     ) -> Result<Value, String> {
-        if method == "cancel" {
-            return self.agent_cancel(invocation, args);
-        }
         if method != "plugin" {
             return Err(format!(
                 "agent.ctx.{method}() is not bridged to JavaScript plugins yet"
@@ -522,24 +520,6 @@ impl JsHost {
                 .unwrap_or_else(|| format!("plugin {name} failed to apply"))),
             _ => Ok(Value::Null),
         }
-    }
-
-    /// `agent.cancel(cause, { keepInbox })` from a hook or tool body, for
-    /// the agent of that invocation.
-    fn agent_cancel(&self, invocation: u64, args: &[Value]) -> Result<Value, String> {
-        let agent = self
-            .invocations
-            .lock()
-            .unwrap()
-            .get(&invocation)
-            .map(|invoked| invoked.agent.clone())
-            .ok_or("agent.cancel() is bridged only inside an agent hook, tool or tools/result listener")?;
-        if args.first().and_then(Value::as_str) != Some(agent.id().as_str()) {
-            return Err("agent.cancel() is bridged only for the agent of the running invocation".into());
-        }
-        let cause = cancel_cause(args.get(1).unwrap_or(&Value::Null))?;
-        agent.cancel(cause, args.get(2) == Some(&Value::Bool(true)))?;
-        Ok(Value::Null)
     }
 
     /// Run a plugin's `tools/result` listeners for one settled call. They
@@ -1145,7 +1125,7 @@ impl JsTool {
             let Some(host) = host else {
                 return ToolOutcome::failure("local plugin host exited", None);
             };
-            let frame = json!({"type": "tool", "key": key, "name": name});
+            let frame = json!({"type": "tool", "key": key, "name": &name});
             let signal: Signal = call.signal.clone();
             match host.invoke(plugin, frame, call.agent, exec, Some(signal)).await {
                 Ok(reply) => match reply.get("error") {
@@ -1157,10 +1137,13 @@ impl JsTool {
                             reason: None,
                         }),
                     ),
-                    None => ToolOutcome::success(
-                        reply["content"].as_array().cloned().unwrap_or_default(),
-                        reply["value"].clone(),
-                    ),
+                    None => match reply["content"].as_array() {
+                        Some(content) => ToolOutcome::success(content.clone(), reply["value"].clone()),
+                        None => ToolOutcome::failure(
+                            format!("tool \"{name}\": the local plugin host returned no content"),
+                            None,
+                        ),
+                    },
                 },
                 Err(error) => ToolOutcome::failure(error, None),
             }

@@ -1,0 +1,4 @@
+**BLOCKER** — `AbortSignal::any` does not retain its source signals. In [signal.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-D3/runtime/src/plugins/shell/signal.rs:150), registration stores only a weak link from each source to the fused signal; the returned signal holds no sources. For example, `AbortSignal::any(vec![AbortSignal::any(vec![controller.signal()])])` loses the intermediate fusion when `any` returns. A later `controller.abort(...)` then never reaches the outer signal. The previous forwarding task retained its sources. Keep source states alive for as long as the fused signal is alive, and add a test that drops an intermediate fusion before aborting.
+
+The `Evaluation::ended()` checks match the pinned `worker.ts` behavior for the reported binding race. I found no separate timeout or disposal change in D3; the signal lifetime issue blocks landing it. This was a read-only review; I did not run tests.
+EXIT 0

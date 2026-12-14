@@ -1,0 +1,4 @@
+**No BLOCKER.** The 23 handler mappings match the recorded default tool names, including the kind based write/edit and job mappings. The `subagent` and `subagent_fork` schemas are identical, so their shared handler maps correctly. The nonfixture changes only add `output_schema()` declarations; `OutputFnTool` retains `FnTool`’s execution behavior.
+
+**SHOULD-FIX:** The coverage test checks the fixture’s names and rendering, but does not check that every registered ported handler returns the intended schema. The reported PTC replay provides that end to end check for this change; keeping a reproducible replay check would guard future handler wiring changes.
+EXIT 0

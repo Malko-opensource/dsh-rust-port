@@ -802,6 +802,12 @@ async fn a_plugin_that_replaces_date_now_sets_the_process_clock_until_it_unloads
     let fiber = h.mount_js("clock.mjs", SNAPSHOT_CLOCK, json!({}));
     assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
     let pinned = (date_now(), crate::plugins::now_ms());
+    // Session events are stamped with the same clock (`time`).
+    let agent = h.create("s1").await.unwrap();
+    agent.append("session/title", json!({"title": "t", "messageSeqs": [], "source": {"kind": "user"}}), None, false).unwrap();
+    let times: Vec<Value> = agent.snapshot_events(0, None).iter().map(|event| event["time"].clone()).collect();
+    assert!(!times.is_empty());
+    assert!(times.iter().all(|time| *time == json!(1792108800000u64)), "{times:?}");
     fiber.stop_and_settle(&h.ctx).await;
     let restored = date_now();
     assert_eq!(pinned, (Some(1792108800000.0), 1792108800000));

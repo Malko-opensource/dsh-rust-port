@@ -1,0 +1,8 @@
+m9-clock-frame CAUGHT test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2494 filtered out; finished in 0.05s
+m9-clock-frame restored (cmp equal)
+m11-render-array CAUGHT test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2494 filtered out; finished in 0.08s
+m11-render-array restored (cmp equal)
+m12-cancel-scope CAUGHT test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2494 filtered out; finished in 0.07s
+m12-cancel-scope restored (cmp equal)
+m13-clock-owner CAUGHT test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2494 filtered out; finished in 0.11s
+m13-clock-owner restored (cmp equal)

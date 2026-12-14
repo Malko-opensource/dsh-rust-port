@@ -1,0 +1,1120 @@
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+
+ RUN  v4.1.11 /Users/potato-m6/factory/dsh-rust-port-checks/original-841f76d
+
+ ❯ snapshots/sdk/sdk.snapshot.ts (48 tests | 9 failed | 39 skipped) 1744ms
+     × replays command-attachments through dsh --profile sdk 129ms
+     × replays command-identity through dsh --profile sdk 198ms
+     × replays desktop-context through dsh --profile sdk 151ms
+     × replays desktop-ptc-context through dsh --profile sdk 138ms
+     × replays desktop-ptc-context-scoped through dsh --profile sdk 137ms
+     × replays goal-rounds through dsh --profile sdk 309ms
+     × replays manual-compact through dsh --profile sdk 241ms
+     × replays permission-switch through dsh --profile sdk 191ms
+     × replays plan-review through dsh --profile sdk 250ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  snapshots/sdk/sdk.snapshot.ts > TypeScript SDK snapshots over the jsonrpc runtime > replays command-attachments through dsh --profile sdk
+JsonRpcResponseError: SDK image prompt requires an attachment store
+ ❯ JsonRpcLineTransport.handleIncomingResponse packages/sdk/protocol/src/transport.ts:252:22
+    250|     if (frame.error && typeof frame.error === 'object') {
+    251|       const error = frame.error as Record<string, unknown>
+    252|       pending.reject(new JsonRpcResponseError(
+       |                      ^
+    253|         typeof error.code === 'number' ? error.code : undefined,
+    254|         typeof error.message === 'string' ? error.message : 'JSON-RPC …
+ ❯ JsonRpcLineTransport.handleLine packages/sdk/protocol/src/transport.ts:224:12
+ ❯ JsonRpcLineTransport.drainLines packages/sdk/protocol/src/transport.ts:193:17
+ ❯ Socket.onData packages/sdk/protocol/src/transport.ts:183:10
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  snapshots/sdk/sdk.snapshot.ts > TypeScript SDK snapshots over the jsonrpc runtime > replays command-identity through dsh --profile sdk
+AssertionError: command-identity: sessions: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+@@ -141,14 +141,10 @@
+              },
+              {
+                "text": "{{system}}",
+                "type": "text",
+              },
+-             {
+-               "text": "{{system}}",
+-               "type": "text",
+-             },
+            ],
+            "id": "{{message:2}}",
+            "role": "system",
+            "source": {
+              "kind": "system-prompt",
+@@ -237,28 +233,22 @@
+                  "order": 2400,
+                  "state": "active",
+                },
+                {
+                  "contentIndex": 14,
+-                 "name": "tool:schedule",
+-                 "order": 2500,
+-                 "state": "active",
+-               },
+-               {
+-                 "contentIndex": 15,
+                  "name": "tool:workflow",
+                  "order": 2600,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 16,
++                 "contentIndex": 15,
+                  "name": "tool:subagent",
+                  "order": 2800,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 17,
++                 "contentIndex": 16,
+                  "name": "ui:deliverable-file-references",
+                  "order": 9000,
+                  "state": "active",
+                },
+              ],
+@@ -804,22 +794,52 @@
+                "name": "subagent:identity",
+                "text": "You are the root agent. Your name is \"lead\".
+
+  To message other agents, use send_message({ agent: \"<agent-name>\", message: \"...\" }).
+  Use list_agents({}) to find your collaborator agents and their names.",
++             },
++           ],
++         },
++       },
++       "surfaceOp": "append",
++       "type": "user/message",
++     },
++     {
++       "data": {
++         "content": [
++           {
++             "text": "<system-reminder>
++ Time sampled while preparing turn 2, step 1: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: UTC. Interpret otherwise-unqualified dates and times in this zone.
++ Elapsed since the preceding model-visible message: 0s.
++ </system-reminder>",
++             "type": "text",
+            },
+          ],
++         "id": "{{message:10}}",
++         "role": "user",
++         "source": {
++           "form": "snapshot",
++           "kind": "time-context",
++           "sections": [
++             {
++               "name": "time-context",
++               "text": "Time sampled while preparing turn 2, step 1: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: UTC. Interpret otherwise-unqualified dates and times in this zone.
++ Elapsed since the preceding model-visible message: 0s.",
+              },
++           ],
+          },
++       },
+        "surfaceOp": "append",
+        "type": "user/message",
+      },
+      {
+        "data": {
+          "sessionFormatVersion": "{{sourceSessionFormatVersion}}",
+          "sessionId": "{{session:1}}",
+-         "throughSeq": 36,
++         "throughSeq": 37,
+        },
+        "type": "session-log-deepseek/delivery-accepted",
+      },
+      {
+        "data": {
+@@ -828,11 +848,11 @@
+              {
+                "text": "SDK_PERMISSION_OK",
+                "type": "text",
+              },
+            ],
+-           "id": "{{message:10}}",
++           "id": "{{message:11}}",
+            "role": "assistant",
+            "source": {
+              "kind": "model",
+              "model": "deepseek-v4-flash",
+              "provider": "deepseek-official",
+
+ ❯ snapshots/sdk/sdk.snapshot.ts:1774:74
+    1772|       const actualSnapshots = normalizeSessionSnapshots(ordered.map(lo…
+    1773|       const expectedSnapshots = normalizeSessionSnapshots(expectedCont…
+    1774|       expect(actualSnapshots.map(records), `${scenario.name}: sessions…
+       |                                                                          ^
+    1775|       await verifyHeaders(scenario, ordered, actualContext, assertions…
+    1776|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  snapshots/sdk/sdk.snapshot.ts > TypeScript SDK snapshots over the jsonrpc runtime > replays desktop-context through dsh --profile sdk
+AssertionError: desktop-context: sessions: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+@@ -141,14 +141,10 @@
+              },
+              {
+                "text": "{{system}}",
+                "type": "text",
+              },
+-             {
+-               "text": "{{system}}",
+-               "type": "text",
+-             },
+            ],
+            "id": "{{message:2}}",
+            "role": "system",
+            "source": {
+              "kind": "system-prompt",
+@@ -237,28 +233,22 @@
+                  "order": 2400,
+                  "state": "active",
+                },
+                {
+                  "contentIndex": 14,
+-                 "name": "tool:schedule",
+-                 "order": 2500,
+-                 "state": "active",
+-               },
+-               {
+-                 "contentIndex": 15,
+                  "name": "tool:workflow",
+                  "order": 2600,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 16,
++                 "contentIndex": 15,
+                  "name": "tool:subagent",
+                  "order": 2800,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 17,
++                 "contentIndex": 16,
+                  "name": "ui:deliverable-file-references",
+                  "order": 9000,
+                  "state": "active",
+                },
+              ],
+
+ ❯ snapshots/sdk/sdk.snapshot.ts:1774:74
+    1772|       const actualSnapshots = normalizeSessionSnapshots(ordered.map(lo…
+    1773|       const expectedSnapshots = normalizeSessionSnapshots(expectedCont…
+    1774|       expect(actualSnapshots.map(records), `${scenario.name}: sessions…
+       |                                                                          ^
+    1775|       await verifyHeaders(scenario, ordered, actualContext, assertions…
+    1776|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  snapshots/sdk/sdk.snapshot.ts > TypeScript SDK snapshots over the jsonrpc runtime > replays desktop-ptc-context through dsh --profile sdk
+AssertionError: desktop-ptc-context: sessions: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+@@ -149,14 +149,10 @@
+              },
+              {
+                "text": "{{system}}",
+                "type": "text",
+              },
+-             {
+-               "text": "{{system}}",
+-               "type": "text",
+-             },
+            ],
+            "id": "{{message:2}}",
+            "role": "system",
+            "source": {
+              "kind": "system-prompt",
+@@ -251,34 +247,28 @@
+                  "order": 2400,
+                  "state": "active",
+                },
+                {
+                  "contentIndex": 15,
+-                 "name": "tool:schedule",
+-                 "order": 2500,
+-                 "state": "active",
+-               },
+-               {
+-                 "contentIndex": 16,
+                  "name": "tool:workflow",
+                  "order": 2600,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 17,
++                 "contentIndex": 16,
+                  "name": "tool:subagent",
+                  "order": 2800,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 18,
++                 "contentIndex": 17,
+                  "name": "tools:sdk",
+                  "order": 5000,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 19,
++                 "contentIndex": 18,
+                  "name": "ui:deliverable-file-references",
+                  "order": 9000,
+                  "state": "active",
+                },
+              ],
+
+ ❯ snapshots/sdk/sdk.snapshot.ts:1774:74
+    1772|       const actualSnapshots = normalizeSessionSnapshots(ordered.map(lo…
+    1773|       const expectedSnapshots = normalizeSessionSnapshots(expectedCont…
+    1774|       expect(actualSnapshots.map(records), `${scenario.name}: sessions…
+       |                                                                          ^
+    1775|       await verifyHeaders(scenario, ordered, actualContext, assertions…
+    1776|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  snapshots/sdk/sdk.snapshot.ts > TypeScript SDK snapshots over the jsonrpc runtime > replays desktop-ptc-context-scoped through dsh --profile sdk
+AssertionError: desktop-ptc-context-scoped: sessions: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+@@ -149,14 +149,10 @@
+              },
+              {
+                "text": "{{system}}",
+                "type": "text",
+              },
+-             {
+-               "text": "{{system}}",
+-               "type": "text",
+-             },
+            ],
+            "id": "{{message:2}}",
+            "role": "system",
+            "source": {
+              "kind": "system-prompt",
+@@ -251,34 +247,28 @@
+                  "order": 2400,
+                  "state": "active",
+                },
+                {
+                  "contentIndex": 15,
+-                 "name": "tool:schedule",
+-                 "order": 2500,
+-                 "state": "active",
+-               },
+-               {
+-                 "contentIndex": 16,
+                  "name": "tool:workflow",
+                  "order": 2600,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 17,
++                 "contentIndex": 16,
+                  "name": "tool:subagent",
+                  "order": 2800,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 18,
++                 "contentIndex": 17,
+                  "name": "tools:sdk",
+                  "order": 5000,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 19,
++                 "contentIndex": 18,
+                  "name": "ui:deliverable-file-references",
+                  "order": 9000,
+                  "state": "active",
+                },
+              ],
+
+ ❯ snapshots/sdk/sdk.snapshot.ts:1774:74
+    1772|       const actualSnapshots = normalizeSessionSnapshots(ordered.map(lo…
+    1773|       const expectedSnapshots = normalizeSessionSnapshots(expectedCont…
+    1774|       expect(actualSnapshots.map(records), `${scenario.name}: sessions…
+       |                                                                          ^
+    1775|       await verifyHeaders(scenario, ordered, actualContext, assertions…
+    1776|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  snapshots/sdk/sdk.snapshot.ts > TypeScript SDK snapshots over the jsonrpc runtime > replays goal-rounds through dsh --profile sdk
+AssertionError: goal-rounds: sessions: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+@@ -141,14 +141,10 @@
+              },
+              {
+                "text": "{{system}}",
+                "type": "text",
+              },
+-             {
+-               "text": "{{system}}",
+-               "type": "text",
+-             },
+            ],
+            "id": "{{message:2}}",
+            "role": "system",
+            "source": {
+              "kind": "system-prompt",
+@@ -237,28 +233,22 @@
+                  "order": 2400,
+                  "state": "active",
+                },
+                {
+                  "contentIndex": 14,
+-                 "name": "tool:schedule",
+-                 "order": 2500,
+-                 "state": "active",
+-               },
+-               {
+-                 "contentIndex": 15,
+                  "name": "tool:workflow",
+                  "order": 2600,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 16,
++                 "contentIndex": 15,
+                  "name": "tool:subagent",
+                  "order": 2800,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 17,
++                 "contentIndex": 16,
+                  "name": "ui:deliverable-file-references",
+                  "order": 9000,
+                  "state": "active",
+                },
+              ],
+@@ -695,20 +685,37 @@
+        "surfaceOp": "append",
+        "type": "user/message",
+      },
+      {
+        "data": {
+-         "header": {
+-           "config": {
+-             "model": "deepseek-v4-flash",
+-             "provider": "deepseek-official",
++         "content": [
++           {
++             "text": "<system-reminder>
++ Time sampled while preparing turn 2, step 1: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times.
++ Elapsed since the preceding model-visible message: 0s.
++ </system-reminder>",
++             "type": "text",
++           },
++         ],
++         "id": "{{message:8}}",
++         "role": "user",
++         "source": {
++           "form": "snapshot",
++           "kind": "time-context",
++           "sections": [
++             {
++               "name": "time-context",
++               "text": "Time sampled while preparing turn 2, step 1: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times.
++ Elapsed since the preceding model-visible message: 0s.",
+              },
+-           "tools": "{{tools}}",
++           ],
+          },
+-         "reason": "series",
+        },
+-       "type": "request/header",
++       "surfaceOp": "append",
++       "type": "user/message",
+      },
+      {
+        "data": {
+          "sessionFormatVersion": "{{sourceSessionFormatVersion}}",
+          "sessionId": "{{session:1}}",
+@@ -723,11 +730,11 @@
+              {
+                "text": "SDK_GOAL_PROGRESS",
+                "type": "text",
+              },
+            ],
+-           "id": "{{message:8}}",
++           "id": "{{message:9}}",
+            "role": "assistant",
+            "source": {
+              "kind": "model",
+              "model": "deepseek-v4-flash",
+              "provider": "deepseek-official",
+@@ -851,11 +858,11 @@
+  Continue working toward the objective in this same session. Treat the current workspace, tool results, and durable session state as authoritative; inspect them instead of assuming earlier narration is still current. Make concrete progress and verify the result. Before claiming completion, gather evidence that the whole objective is achieved, read the current goal, and mark it complete. If work remains, leave the goal active for the next round. Follow the configured goal-tool policy before reporting a blocker.
+  </goal_round>",
+                  "type": "text",
+                },
+              ],
+-             "id": "{{message:9}}",
++             "id": "{{message:10}}",
+              "role": "user",
+              "source": {
+                "goalId": "{{id:1}}",
+                "kind": "goal",
+                "revision": 1,
+@@ -901,11 +908,11 @@
+  Continue working toward the objective in this same session. Treat the current workspace, tool results, and durable session state as authoritative; inspect them instead of assuming earlier narration is still current. Make concrete progress and verify the result. Before claiming completion, gather evidence that the whole objective is achieved, read the current goal, and mark it complete. If work remains, leave the goal active for the next round. Follow the configured goal-tool policy before reporting a blocker.
+  </goal_round>",
+              "type": "text",
+            },
+          ],
+-         "id": "{{message:9}}",
++         "id": "{{message:10}}",
+          "role": "user",
+          "source": {
+            "goalId": "{{id:1}}",
+            "kind": "goal",
+            "revision": 1,
+@@ -915,20 +922,37 @@
+        "surfaceOp": "append",
+        "type": "user/message",
+      },
+      {
+        "data": {
+-         "header": {
+-           "config": {
+-             "model": "deepseek-v4-flash",
+-             "provider": "deepseek-official",
++         "content": [
++           {
++             "text": "<system-reminder>
++ Time sampled while preparing turn 3, step 1: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times.
++ Elapsed since the preceding model-visible message: 0s.
++ </system-reminder>",
++             "type": "text",
+            },
+-           "tools": "{{tools}}",
++         ],
++         "id": "{{message:11}}",
++         "role": "user",
++         "source": {
++           "form": "snapshot",
++           "kind": "time-context",
++           "sections": [
++             {
++               "name": "time-context",
++               "text": "Time sampled while preparing turn 3, step 1: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times.
++ Elapsed since the preceding model-visible message: 0s.",
+              },
+-         "reason": "series",
++           ],
++         },
+        },
+-       "type": "request/header",
++       "surfaceOp": "append",
++       "type": "user/message",
+      },
+      {
+        "data": {
+          "sessionFormatVersion": "{{sourceSessionFormatVersion}}",
+          "sessionId": "{{session:1}}",
+@@ -945,11 +969,11 @@
+                "id": "commands-tool-2",
+                "name": "get_goal",
+                "type": "tool-call",
+              },
+            ],
+-           "id": "{{message:10}}",
++           "id": "{{message:12}}",
+            "role": "assistant",
+            "source": {
+              "kind": "model",
+              "model": "deepseek-v4-flash",
+              "provider": "deepseek-official",
+@@ -1075,11 +1099,11 @@
+              {
+                "text": "{\"goal\":{\"id\":\"{{id:1}}\",\"revision\":1,\"objective\":\"Verify this task over two rounds without changing files.\",\"phase\":\"active\",\"roundsStarted\":2,\"maxGoalRounds\":256},\"activation\":\"armed\"}",
+                "type": "text",
+              },
+            ],
+-           "id": "{{message:11}}",
++           "id": "{{message:13}}",
+            "isError": false,
+            "role": "tool",
+            "source": {
+              "callId": "commands-tool-2",
+              "kind": "tool",
+@@ -1106,16 +1130,46 @@
+        "data": {
+          "step": 2,
+          "turn": 3,
+        },
+        "type": "step/start",
++     },
++     {
++       "data": {
++         "content": [
++           {
++             "text": "<system-reminder>
++ Time sampled while preparing turn 3, step 2: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times.
++ Elapsed since the preceding step context: 0s.
++ </system-reminder>",
++             "type": "text",
++           },
++         ],
++         "id": "{{message:14}}",
++         "role": "user",
++         "source": {
++           "form": "snapshot",
++           "kind": "time-context",
++           "sections": [
++             {
++               "name": "time-context",
++               "text": "Time sampled while preparing turn 3, step 2: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times.
++ Elapsed since the preceding step context: 0s.",
++             },
++           ],
++         },
+        },
++       "surfaceOp": "append",
++       "type": "user/message",
++     },
+      {
+        "data": {
+          "sessionFormatVersion": "{{sourceSessionFormatVersion}}",
+          "sessionId": "{{session:1}}",
+-         "throughSeq": 43,
++         "throughSeq": 44,
+        },
+        "type": "session-log-deepseek/delivery-accepted",
+      },
+      {
+        "data": {
+@@ -1126,11 +1180,11 @@
+                "id": "commands-tool-3",
+                "name": "update_goal",
+                "type": "tool-call",
+              },
+            ],
+-           "id": "{{message:12}}",
++           "id": "{{message:15}}",
+            "role": "assistant",
+            "source": {
+              "kind": "model",
+              "model": "deepseek-v4-flash",
+              "provider": "deepseek-official",
+@@ -1264,38 +1318,11 @@
+          "roundsStarted": 2,
+          "updatedAt": 0,
+          "version": 1,
+        },
+        "type": "goal/change",
+-     },
+-     {
+-       "data": {
+-         "message": {
+-           "content": [
+-             {
+-               "text": "{\"goal\":{\"id\":\"{{id:1}}\",\"revision\":2,\"objective\":\"Verify this task over two rounds without changing files.\",\"phase\":\"complete\",\"roundsStarted\":2,\"maxGoalRounds\":256},\"activation\":\"disarmed\"}",
+-               "type": "text",
+-             },
+-           ],
+-           "id": "{{message:13}}",
+-           "isError": false,
+-           "role": "tool",
+-           "source": {
+-             "callId": "commands-tool-3",
+-             "kind": "tool",
+-           },
+-           "toolCallId": "commands-tool-3",
+-         },
+-         "step": 2,
+-         "turn": 3,
+      },
+-       "sourceEventSeqs": [
+-         46,
+-       ],
+-       "surfaceOp": "append",
+-       "type": "tool/result",
+-     },
+      {
+        "data": {
+          "inserted": [
+            {
+              "content": [
+@@ -1305,11 +1332,11 @@
+  The goal is marked complete and this autonomous run is ending. Write the closing message to the user now: state the outcome, summarize what was done and how it was verified, and point to the concrete results (files, commits, or other artifacts). Report only what earlier rounds and tool results in this session actually establish; when a detail is not in the session, say so instead of inventing it. Note anything the user should review or do next. Address the user directly. Do not call any more tools in this run; further work waits for the user's next instruction.
+  </goal_complete>",
+                  "type": "text",
+                },
+              ],
+-             "id": "{{message:14}}",
++             "id": "{{message:16}}",
+              "role": "user",
+              "source": {
+                "form": "notice",
+                "kind": "tool-goal",
+                "summary": "complete: Verify this task over two rounds without changing files.",
+@@ -1321,10 +1348,37 @@
+        },
+        "type": "agent/inbox/spliced",
+      },
+      {
+        "data": {
++         "message": {
++           "content": [
++             {
++               "text": "{\"goal\":{\"id\":\"{{id:1}}\",\"revision\":2,\"objective\":\"Verify this task over two rounds without changing files.\",\"phase\":\"complete\",\"roundsStarted\":2,\"maxGoalRounds\":256},\"activation\":\"disarmed\"}",
++               "type": "text",
++             },
++           ],
++           "id": "{{message:17}}",
++           "isError": false,
++           "role": "tool",
++           "source": {
++             "callId": "commands-tool-3",
++             "kind": "tool",
++           },
++           "toolCallId": "commands-tool-3",
++         },
++         "step": 2,
++         "turn": 3,
++       },
++       "sourceEventSeqs": [
++         47,
++       ],
++       "surfaceOp": "append",
++       "type": "tool/result",
++     },
++     {
++       "data": {
+          "step": 2,
+          "turn": 3,
+        },
+        "type": "step/end",
+      },
+@@ -1353,26 +1407,56 @@
+  The goal is marked complete and this autonomous run is ending. Write the closing message to the user now: state the outcome, summarize what was done and how it was verified, and point to the concrete results (files, commits, or other artifacts). Report only what earlier rounds and tool results in this session actually establish; when a detail is not in the session, say so instead of inventing it. Note anything the user should review or do next. Address the user directly. Do not call any more tools in this run; further work waits for the user's next instruction.
+  </goal_complete>",
+              "type": "text",
+            },
+          ],
+-         "id": "{{message:14}}",
++         "id": "{{message:16}}",
+          "role": "user",
+          "source": {
+            "form": "notice",
+            "kind": "tool-goal",
+            "summary": "complete: Verify this task over two rounds without changing files.",
++         },
++       },
++       "surfaceOp": "append",
++       "type": "user/message",
++     },
++     {
++       "data": {
++         "content": [
++           {
++             "text": "<system-reminder>
++ Time sampled while preparing turn 3, step 3: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times.
++ Elapsed since the preceding step context: 0s.
++ </system-reminder>",
++             "type": "text",
+            },
++         ],
++         "id": "{{message:18}}",
++         "role": "user",
++         "source": {
++           "form": "snapshot",
++           "kind": "time-context",
++           "sections": [
++             {
++               "name": "time-context",
++               "text": "Time sampled while preparing turn 3, step 3: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times.
++ Elapsed since the preceding step context: 0s.",
++             },
++           ],
+          },
++       },
+        "surfaceOp": "append",
+        "type": "user/message",
+      },
+      {
+        "data": {
+          "sessionFormatVersion": "{{sourceSessionFormatVersion}}",
+          "sessionId": "{{session:1}}",
+-         "throughSeq": 53,
++         "throughSeq": 55,
+        },
+        "type": "session-log-deepseek/delivery-accepted",
+      },
+      {
+        "data": {
+@@ -1381,11 +1465,11 @@
+              {
+                "text": "SDK_GOAL_DONE",
+                "type": "text",
+              },
+            ],
+-           "id": "{{message:15}}",
++           "id": "{{message:19}}",
+            "role": "assistant",
+            "source": {
+              "kind": "model",
+              "model": "deepseek-v4-flash",
+              "provider": "deepseek-official",
+
+ ❯ snapshots/sdk/sdk.snapshot.ts:1774:74
+    1772|       const actualSnapshots = normalizeSessionSnapshots(ordered.map(lo…
+    1773|       const expectedSnapshots = normalizeSessionSnapshots(expectedCont…
+    1774|       expect(actualSnapshots.map(records), `${scenario.name}: sessions…
+       |                                                                          ^
+    1775|       await verifyHeaders(scenario, ordered, actualContext, assertions…
+    1776|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  snapshots/sdk/sdk.snapshot.ts > TypeScript SDK snapshots over the jsonrpc runtime > replays manual-compact through dsh --profile sdk
+AssertionError: manual-compact: sessions: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+@@ -142,14 +142,10 @@
+              },
+              {
+                "text": "{{system}}",
+                "type": "text",
+              },
+-             {
+-               "text": "{{system}}",
+-               "type": "text",
+-             },
+            ],
+            "id": "{{message:2}}",
+            "role": "system",
+            "source": {
+              "kind": "system-prompt",
+@@ -238,28 +234,22 @@
+                  "order": 2400,
+                  "state": "active",
+                },
+                {
+                  "contentIndex": 14,
+-                 "name": "tool:schedule",
+-                 "order": 2500,
+-                 "state": "active",
+-               },
+-               {
+-                 "contentIndex": 15,
+                  "name": "tool:workflow",
+                  "order": 2600,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 16,
++                 "contentIndex": 15,
+                  "name": "tool:subagent",
+                  "order": 2800,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 17,
++                 "contentIndex": 16,
+                  "name": "ui:deliverable-file-references",
+                  "order": 9000,
+                  "state": "active",
+                },
+              ],
+@@ -819,14 +809,10 @@
+              },
+              {
+                "text": "{{system}}",
+                "type": "text",
+              },
+-             {
+-               "text": "{{system}}",
+-               "type": "text",
+-             },
+            ],
+            "id": "{{message:9}}",
+            "role": "system",
+            "source": {
+              "kind": "system-prompt",
+@@ -916,28 +902,22 @@
+                  "order": 2400,
+                  "state": "active",
+                },
+                {
+                  "contentIndex": 14,
+-                 "name": "tool:schedule",
+-                 "order": 2500,
+-                 "state": "active",
+-               },
+-               {
+-                 "contentIndex": 15,
+                  "name": "tool:workflow",
+                  "order": 2600,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 16,
++                 "contentIndex": 15,
+                  "name": "tool:subagent",
+                  "order": 2800,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 17,
++                 "contentIndex": 16,
+                  "name": "ui:deliverable-file-references",
+                  "order": 9000,
+                  "state": "active",
+                },
+              ],
+@@ -1029,44 +1009,30 @@
+      {
+        "data": {
+          "content": [
+            {
+              "text": "<system-reminder>
+- The available skill catalog changed. This complete catalog replaces every earlier available-skills list in this session:
+-
+- <available_skills>
+- - `office`: Create, read, edit, and validate Word, PowerPoint, and Excel files; render Office files and PDFs; convert or recalculate. Load first to enable document_render, document_convert, document_recalculate.
+- - `official-plugins`: Check DSH’s plugins when the user asks how to do something in this app, whether it can, or says a capability is missing or should change: input, thinking or title display, session search, terminals, worktrees, desktop control, automation, access, approvals, badges or signatures, plugin sources; or a task needs Feishu, WeCom, DingTalk, Tencent Meeting, Notion, Tencent Docs or Linear. Not a request to develop DSH, even in its repo: load before reading files. Not for other tasks or quoted wishes.
+- - `personalized-pages`: Plan an optional page or small tool when the user asks for a page, tab, panel, tool or interface in this app (even for one-off use), wants something to keep, revisit or update later, will keep changing data in your answer, or wants a live view of this app’s own data (Sessions, tasks, logs, workspace). Load this before reading any files or source; it says how to submit the proposal. Not for requested files or code, ordinary answers, existing-feature questions, quoted wishes or declined offers.
+- </available_skills>
+-
+- Use only names in this replacement catalog. If the user names a listed skill, or the task clearly matches its description, call the `skill` tool with the exact name before acting.
+- A user may also invoke a skill directly; its <skill_content> block then appears in this conversation. Follow it, and do not call the `skill` tool again for that skill.
++ Time sampled while preparing turn 2, step 1: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: UTC. Interpret otherwise-unqualified dates and times in this zone.
++ Elapsed since the preceding model-visible message: 0s.
+  </system-reminder>",
+              "type": "text",
+            },
+          ],
+          "id": "{{message:11}}",
+          "role": "user",
+          "source": {
+-           "entries": [
++           "form": "snapshot",
++           "kind": "time-context",
++           "sections": [
+              {
+-               "description": "Create, read, edit, and validate Word, PowerPoint, and Excel files; render Office files and PDFs; convert or recalculate. Load first to enable document_render, document_convert, document_recalculate.",
+-               "name": "office",
+-             },
+-             {
+-               "description": "Check DSH’s plugins when the user asks how to do something in this app, whether it can, or says a capability is missing or should change: input, thinking or title display, session search, terminals, worktrees, desktop control, automation, access, approvals, badges or signatures, plugin sources; or a task needs Feishu, WeCom, DingTalk, Tencent Meeting, Notion, Tencent Docs or Linear. Not a request to develop DSH, even in its repo: load before reading files. Not for other tasks or quoted wishes.",
+-               "name": "official-plugins",
+-             },
+-             {
+-               "description": "Plan an optional page or small tool when the user asks for a page, tab, panel, tool or interface in this app (even for one-off use), wants something to keep, revisit or update later, will keep changing data in your answer, or wants a live view of this app’s own data (Sessions, tasks, logs, workspace). Load this before reading any files or source; it says how to submit the proposal. Not for requested files or code, ordinary answers, existing-feature questions, quoted wishes or declined offers.",
+-               "name": "personalized-pages",
++               "name": "time-context",
++               "text": "Time sampled while preparing turn 2, step 1: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: UTC. Interpret otherwise-unqualified dates and times in this zone.
++ Elapsed since the preceding model-visible message: 0s.",
+              },
+            ],
+-           "form": "catalog",
+-           "kind": "skill-catalog",
+-           "update": true,
+          },
+        },
+        "surfaceOp": "append",
+        "type": "user/message",
+      },
+
+ ❯ snapshots/sdk/sdk.snapshot.ts:1774:74
+    1772|       const actualSnapshots = normalizeSessionSnapshots(ordered.map(lo…
+    1773|       const expectedSnapshots = normalizeSessionSnapshots(expectedCont…
+    1774|       expect(actualSnapshots.map(records), `${scenario.name}: sessions…
+       |                                                                          ^
+    1775|       await verifyHeaders(scenario, ordered, actualContext, assertions…
+    1776|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  snapshots/sdk/sdk.snapshot.ts > TypeScript SDK snapshots over the jsonrpc runtime > replays permission-switch through dsh --profile sdk
+AssertionError: permission-switch: sessions: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+@@ -141,14 +141,10 @@
+              },
+              {
+                "text": "{{system}}",
+                "type": "text",
+              },
+-             {
+-               "text": "{{system}}",
+-               "type": "text",
+-             },
+            ],
+            "id": "{{message:2}}",
+            "role": "system",
+            "source": {
+              "kind": "system-prompt",
+@@ -237,28 +233,22 @@
+                  "order": 2400,
+                  "state": "active",
+                },
+                {
+                  "contentIndex": 14,
+-                 "name": "tool:schedule",
+-                 "order": 2500,
+-                 "state": "active",
+-               },
+-               {
+-                 "contentIndex": 15,
+                  "name": "tool:workflow",
+                  "order": 2600,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 16,
++                 "contentIndex": 15,
+                  "name": "tool:subagent",
+                  "order": 2800,
+                  "state": "active",
+                },
+                {
+-                 "contentIndex": 17,
++                 "contentIndex": 16,
+                  "name": "ui:deliverable-file-references",
+                  "order": 9000,
+                  "state": "active",
+                },
+              ],
+@@ -804,22 +794,52 @@
+                "name": "subagent:identity",
+                "text": "You are the root agent. Your name is \"lead\".
+
+  To message other agents, use send_message({ agent: \"<agent-name>\", message: \"...\" }).
+  Use list_agents({}) to find your collaborator agents and their names.",
++             },
++           ],
++         },
++       },
++       "surfaceOp": "append",
++       "type": "user/message",
++     },
++     {
++       "data": {
++         "content": [
++           {
++             "text": "<system-reminder>
++ Time sampled while preparing turn 2, step 1: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: UTC. Interpret otherwise-unqualified dates and times in this zone.
++ Elapsed since the preceding model-visible message: 0s.
++ </system-reminder>",
++             "type": "text",
+            },
+          ],
++         "id": "{{message:10}}",
++         "role": "user",
++         "source": {
++           "form": "snapshot",
++           "kind": "time-context",
++           "sections": [
++             {
++               "name": "time-context",
++               "text": "Time sampled while preparing turn 2, step 1: 2026-10-16T00:00:00+00:00[UTC]
++ Browser time zone for this request: UTC. Interpret otherwise-unqualified dates and times in this zone.
++ Elapsed since the preceding model-visible message: 0s.",
+              },
++           ],
+          },
++       },
+        "surfaceOp": "append",
+        "type": "user/message",
+      },
+      {
+        "data": {
+          "sessionFormatVersion": "{{sourceSessionFormatVersion}}",
+          "sessionId": "{{session:1}}",
+-         "throughSeq": 36,
++         "throughSeq": 37,
+        },
+        "type": "session-log-deepseek/delivery-accepted",
+      },
+      {
+        "data": {
+@@ -828,11 +848,11 @@
+              {
+                "text": "SDK_PERMISSION_OK",
+                "type": "text",
+              },
+            ],
+-           "id": "{{message:10}}",
++           "id": "{{message:11}}",
+            "role": "assistant",
+            "source": {
+              "kind": "model",
+              "model": "deepseek-v4-flash",
+              "provider": "deepseek-official",
+
+ ❯ snapshots/sdk/sdk.snapshot.ts:1774:74
+    1772|       const actualSnapshots = normalizeSessionSnapshots(ordered.map(lo…
+    1773|       const expectedSnapshots = normalizeSessionSnapshots(expectedCont…
+    1774|       expect(actualSnapshots.map(records), `${scenario.name}: sessions…
+       |                                                                          ^
+    1775|       await verifyHeaders(scenario, ordered, actualContext, assertions…
+    1776|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  snapshots/sdk/sdk.snapshot.ts > TypeScript SDK snapshots over the jsonrpc runtime > replays plan-review through dsh --profile sdk
+Error: Command RunResult has no command/run event
+ ❯ collectCommandNotifications snapshots/sdk/sdk.snapshot.ts:733:32
+    731| ): void {
+    732|   const run = result.events.find(event => event.type === 'command/run')
+    733|   if (run === undefined) throw new Error('Command RunResult has no com…
+       |                                ^
+    734|   const commandId = run.data.commandId
+    735|   const done = result.events.find(event => event.type === 'command/don…
+ ❯ runScenario snapshots/sdk/sdk.snapshot.ts:995:11
+ ❯ snapshots/sdk/sdk.snapshot.ts:1285:119
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 39 skipped (48)
+   Start at  14:53:36
+   Duration  2.37s (transform 359ms, setup 15ms, import 545ms, tests 1.74s, environment 0ms)
+

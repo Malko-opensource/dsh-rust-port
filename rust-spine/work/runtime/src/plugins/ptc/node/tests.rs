@@ -415,23 +415,47 @@ async fn cancels_a_live_program_and_disposal_rejects_later_runs() {
     need_node!();
     for (config, _) in modes() {
         let s = setup(config.clone());
-        let controller = AbortController::new();
-        let signal = controller.signal();
-        let entered = binding(move |_| {
-            let controller = controller.clone();
-            Box::pin(async move {
-                controller.abort(AbortReason::Other("stop now".into()));
-                Ok(PtcResolution::json(Value::Null))
-            })
-        });
-        let r = s
-            .run_with("await tools.enter({}); for (;;) {}", PtcRunRequest { bindings: tools(vec![("enter", entered)]), signal: Some(signal), timeout_ms: Some(None), ..Default::default() })
-            .await;
-        let error = r.error.unwrap();
-        assert_eq!(error.kind, PtcFailureKind::Abort);
         let retained = config["executionMode"] == "persistent-in-memory";
-        // A non-yielding retained program cannot acknowledge the stop, so it is cleared.
-        assert_eq!(error.message, if retained { "execution canceled; retained variables were cleared" } else { "stop now" });
+        // The binding aborts the run before it resolves. The original's abort
+        // listener settles the evaluation at once, so the binding answers
+        // "ended" instead of its value, the program settles while it still
+        // awaits, and a retained process is kept (recorded against the
+        // original: per-call "stop now", retained "...preserved", every run).
+        for _ in 0..3 {
+            let controller = AbortController::new();
+            let signal = controller.signal();
+            let entered = binding(move |_| {
+                let controller = controller.clone();
+                Box::pin(async move {
+                    controller.abort(AbortReason::Other("stop now".into()));
+                    Ok(PtcResolution::json(Value::Null))
+                })
+            });
+            let r = s
+                .run_with("await tools.enter({}); for (;;) {}", PtcRunRequest { bindings: tools(vec![("enter", entered)]), signal: Some(signal), timeout_ms: Some(None), ..Default::default() })
+                .await;
+            let error = r.error.unwrap();
+            assert_eq!(error.kind, PtcFailureKind::Abort);
+            assert_eq!(error.message, if retained { "execution canceled; retained variables were preserved" } else { "stop now" });
+        }
+        // runtime.spec.ts "cancels a live program and closes its managed
+        // process": a program in a hot loop cannot settle, so a retained
+        // process is cleared.
+        let controller = AbortController::new();
+        let ready = std::path::Path::new(&s.cwd()).join("entered-loop");
+        let active = s.run_with(
+            "const fs = await import(\"node:fs\"); fs.writeFileSync(\"entered-loop\", \"ready\"); for (;;) {}",
+            PtcRunRequest { signal: Some(controller.signal()), timeout_ms: Some(None), ..Default::default() },
+        );
+        let stop = async {
+            while std::fs::read_to_string(&ready).ok().as_deref() != Some("ready") {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            controller.abort(AbortReason::Other("stop".into()));
+        };
+        let (r, ()) = tokio::join!(active, stop);
+        let error = r.error.unwrap();
+        assert_eq!((error.kind, error.message.as_str()), (PtcFailureKind::Abort, if retained { "execution canceled; retained variables were cleared" } else { "stop" }));
         s.runtime.dispose().await.unwrap();
         let after = s.runtime.resolve(PtcRunRequest::default()).unwrap_err();
         assert_eq!(after.code, Some(PtcRuntimeErrorCode::Unavailable));
