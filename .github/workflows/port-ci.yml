@@ -58,18 +58,19 @@ jobs:
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" dsh-rust-port-checks
           cd dsh-rust-port-checks
           git config core.protectNTFS false
-          git sparse-checkout set --no-cone /gpui-spike/
+          git sparse-checkout set --no-cone gpui-spike/
           git checkout --quiet "$CHECKS_REF"
           ls gpui-spike
 
       # Standard runners for private repositories have about 7 GB of memory; the runtime crate's single rustc needs
       # more, so give the runner swap / a larger page file.
-      - name: Linux swap
+      - name: Linux disk space and swap
         if: runner.os == 'Linux'
         run: |
-          sudo swapoff -a || true
-          sudo fallocate -l 24G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
-          free -g
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          dir=/mnt; [ -w /mnt ] || dir=/
+          sudo fallocate -l 12G "$dir/ci-swap" && sudo chmod 600 "$dir/ci-swap" && sudo mkswap "$dir/ci-swap" && sudo swapon "$dir/ci-swap"
+          free -g; df -h / /mnt || true
       - name: Windows page file
         if: runner.os == 'Windows'
         uses: al-cheb/configure-pagefile-action@9b6da52fb72a3c6147c1aad2df22d8d905681adc # v1.5
