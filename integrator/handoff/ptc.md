@@ -56,3 +56,9 @@ With the registration applied (`core-ptc/dsh-ptc`, `node tools/original-replay.m
 ### Review (GPT, integrator/gpt-review.sh)
 ptc → ptc7. Fixed: strip before deadline (r1), synchronous spawn on the runtime thread (r1), child stored before pipe checks (r1), RPC call/closure race and queued-byte reservation (r2), termination waiting on the helper (r3), unbounded helper requests (r4), helper timeout killing another request's helper / stale pid (r5), abandoned request restarting a helper (r6). Kept with reason: non-'q' frames ignored (birpc does the same, r1); retained admission is atomic on the single host thread (r5). Open r7 "BLOCKER": terminate awaits a confine that never resolves — the same as the original (terminate aborts the controller signal passed to confine, then awaits `starting`); a confine that ignores its signal hangs the original too. Last verdict line: "integrate after blockers" (r7, on that item).
 
+
+## 2026-12-14 (new Mac) — tool-registry-ptc mounts and serves run_code (spine 10b); launcher on the piped spawn (spine 9)
+
+Done by the spine worker (see handoff/spine.md, same date): `spine-B10b.patch` adds `plugins/ptc/registry/{program,calls,images,tests}.rs` + `fixtures/run-code.json`; `@deepseek-ai/dsh-tool-registry-ptc` now selects a run_code root with the PTC-only rule and the SDK section (disabled by default as in the original base bundle). The workflow tool and the bash tool report a nested call's root (`execute_in`). `spine-B9.patch` moves the Node child launch onto `plugins/shell/piped_spawn.rs` (`control: 'pipe'`, streaming stdout/stderr); `process.rs` keeps exited/terminate/aborted. Spine asks 1 and 2 of the 2026-12-13 section are answered; ask 3 (PromptSection retirement) is unchanged.
+
+SDK snapshots after both patches: see the spine.md section (replay spine-B9i).

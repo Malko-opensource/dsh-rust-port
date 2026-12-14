@@ -6,6 +6,7 @@
 pub mod bash_local;
 pub mod collector;
 pub mod jobs;
+pub mod piped_spawn;
 #[cfg(all(test, unix))]
 mod mounted_tests;
 pub mod pwsh_local;

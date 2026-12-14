@@ -1,0 +1,4 @@
+**No BLOCKER.** The round 3 bash change passes `scope.exec.root_call_id` to jobs started by nested calls, while direct `execute()` calls use their own call ID. That matches the pinned original, and the new test covers the nested path.
+
+The round 2 reset fix is also present: an admitted reset aborts the session’s calls before starting `release`, and concurrent resets share the pending result. I found no new SHOULD-FIX or NIT in these changes. This was a read-only review; I did not run tests.
+EXIT 0

@@ -1,0 +1,4 @@
+#![allow(non_upper_case_globals)]
+pub use crate::scalar_declarations::port_config_d269ecbeb651::C_SESSION_QUERY_DEFAULT_PERSISTED_INSPECT_CONCURRENCY as C_SESSION_QUERY_DEFAULT_PERSISTED_INSPECT_CONCURRENCY;
+pub use crate::scalar_declarations::port_config_d269ecbeb651::C_SESSION_QUERY_DEFAULT_PREPARED_SESSION_CACHE_SIZE as C_SESSION_QUERY_DEFAULT_PREPARED_SESSION_CACHE_SIZE;
+pub use crate::scalar_declarations::port_config_d269ecbeb651::C_SESSION_QUERY_READ_WINDOW_MAX as C_SESSION_QUERY_READ_WINDOW_MAX;

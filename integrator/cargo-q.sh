@@ -16,11 +16,14 @@ keep_debug=""; d="$PWD"; while [ "$d" != "/" ]; do [ -e "$d/.keep-debuginfo" ] &
 if [ -z "$keep_debug" ] && [ -z "${CARGO_PROFILE_DEV_DEBUG+x}" ]; then export CARGO_PROFILE_DEV_DEBUG=line-tables-only; fi
 # Third-party dependencies get no debuginfo at all (they're rebuilt identically by every worker).
 deps_cfg=(); if [ -z "$keep_debug" ]; then deps_cfg=(--config 'profile.dev.package."*".debug=false'); fi
-# Low SSD space: sweep idle incremental caches (at most once per 10 min, in the background).
+# Sweep idle build caches in the background: at most once per 30 min, or once per 10 min when the
+# SSD is low. (2026-12-14: the old trigger fired only under 20 GB free, which never happens on a
+# large disk, so ~/dsh-build grew to 340 GB.)
 free_g=$(df -g "$HOME" 2>/dev/null | awk 'NR==2{print $4}')
 mkdir -p "$HOME/dsh-build"
 stamp=$HOME/dsh-build/.last-sweep
-if [ -n "$free_g" ] && [ "$free_g" -lt 20 ] && [ -z "$(find "$stamp" -newermt '-10 minutes' 2>/dev/null)" ]; then touch "$stamp"; ("$D/ssd-sweep.sh" >/dev/null 2>&1 &); fi
+sweep_every=30; [ -n "$free_g" ] && [ "$free_g" -lt 20 ] && sweep_every=10
+if [ -z "$(find "$stamp" -newermt "-$sweep_every minutes" 2>/dev/null)" ]; then touch "$stamp"; ("$D/ssd-sweep.sh" >/dev/null 2>&1 &); fi
 # sccache (2026-12-12, user approved): one shared compile cache on the internal SSD, so the
 # third-party dependencies every worker builds identically are compiled once. Incremental crates
 # (our own) pass through uncached. Same `.keep-debuginfo` opt-out keeps a directory's builds unchanged.

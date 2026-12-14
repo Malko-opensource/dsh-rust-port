@@ -1,0 +1,3039 @@
+--- a/runtime/src/plugin_host/registries/tools.rs
++++ b/runtime/src/plugin_host/registries/tools.rs
+@@ -604,6 +604,15 @@
+     pub fn dispatches(&self) -> bool {
+         matches!(self.stage, Stage::Dispatch)
+     }
++
++    /// The staged result before [`Tools::complete`] (`None` while it still
++    /// dispatches): a scheduler reads what the body or policy produced.
++    pub fn staged(&self) -> Option<&ToolOutcome> {
++        match &self.stage {
++            Stage::Dispatch => None,
++            Stage::Post(result) | Stage::Final(result) => Some(result),
++        }
++    }
+ }
+ 
+ /// The scheduling class of a pending call (`ToolExecutionMode`).
+--- /dev/null
++++ b/runtime/src/plugins/ptc/registry/calls.rs
+@@ -0,0 +1,216 @@
++//! Cancellation and settlement of complete PTC calls, including nested
++//! tools (`ptc-calls.ts` `PtcCalls`): recovery is serialized with complete
++//! calls of the same Session, a committed sandbox-mode change aborts calls
++//! admitted under another mode, and disposal aborts and awaits every call.
++use crate::plugin_host::registries::agents::SessionEvent;
++use crate::plugin_host::registries::AgentRef;
++use crate::plugin_host::{BoxFuture, Context};
++use crate::plugins::permissions::sandbox::SandboxMode;
++use crate::plugins::ptc::node::policy::Latch;
++use crate::plugins::shell::signal::{AbortController, AbortReason, AbortSignal};
++use serde_json::Value;
++use std::collections::HashMap;
++use std::future::Future;
++use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
++use std::sync::{Arc, Mutex};
++
++/// Why [`PtcCalls::run`] refused to admit a call.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub enum Refusal {
++    /// `CodeRunFailedError` with this message and code.
++    Failed { message: String, code: &'static str },
++    /// The caller's signal fired while waiting (`signal.throwIfAborted()`).
++    Aborted,
++}
++
++struct Call {
++    id: u64,
++    mode: Option<SandboxMode>,
++    controller: AbortController,
++    signal: AbortSignal,
++    done: Latch<()>,
++}
++
++struct Reset {
++    done: Latch<Result<(), String>>,
++    settled: AtomicBool,
++}
++
++#[derive(Default)]
++struct State {
++    calls: HashMap<String, Vec<Arc<Call>>>,
++    resets: HashMap<String, Arc<Reset>>,
++}
++
++/// One registry's call coordination.
++#[derive(Default)]
++pub struct PtcCalls {
++    state: Mutex<State>,
++    disposed: AtomicBool,
++    next: AtomicU64,
++}
++
++impl PtcCalls {
++    /// Observe policy changes and dispose with the registry's fiber.
++    pub fn mount(ctx: &Context) -> Result<Arc<Self>, String> {
++        let calls = Arc::new(Self::default());
++        let observer = calls.clone();
++        ctx.on::<SessionEvent>(Arc::new(move |session: &AgentRef, event: &Value| {
++            if event["type"] != "sandbox/mode" {
++                return;
++            }
++            let mode = event["data"]["mode"].as_str().and_then(SandboxMode::parse);
++            for call in observer.session_calls(&session.id()) {
++                if call.mode.is_some() && call.mode != mode {
++                    call.controller.abort(AbortReason::Other("Error: sandbox mode changed".into()));
++                }
++            }
++        }))?;
++        let disposer = calls.clone();
++        ctx.effect_async(move || disposer.dispose())?;
++        Ok(calls)
++    }
++
++    fn session_calls(&self, session: &str) -> Vec<Arc<Call>> {
++        self.state.lock().unwrap().calls.get(session).cloned().unwrap_or_default()
++    }
++
++    fn dispose(self: Arc<Self>) -> BoxFuture<'static, ()> {
++        self.disposed.store(true, Ordering::SeqCst);
++        let (calls, resets): (Vec<Arc<Call>>, Vec<Arc<Reset>>) = {
++            let state = self.state.lock().unwrap();
++            (state.calls.values().flatten().cloned().collect(), state.resets.values().cloned().collect())
++        };
++        for call in &calls {
++            call.controller.abort(AbortReason::Other("Error: PTC tool registry disposed".into()));
++        }
++        Box::pin(async move {
++            // Reset callers report release failures; disposal still waits for every call.
++            for call in calls {
++                call.done.wait().await;
++            }
++            for reset in resets {
++                let _ = reset.done.wait().await;
++            }
++        })
++    }
++
++    /// `run(sessionId, signal, mode, run)`: await canceled predecessors and
++    /// a pending reset before resolving authority and admitting the call.
++    /// `run` receives the call's signal (the caller's, fused with this
++    /// registry's cancellation).
++    pub async fn run<T, F, Fut>(
++        &self,
++        session: &str,
++        signal: &AbortSignal,
++        mode: impl FnOnce() -> Option<SandboxMode>,
++        run: F,
++    ) -> Result<T, Refusal>
++    where
++        F: FnOnce(AbortSignal) -> Fut,
++        Fut: Future<Output = T>,
++    {
++        loop {
++            let reset = self.state.lock().unwrap().resets.get(session).cloned();
++            if let Some(reset) = reset {
++                if let Err(error) = reset.done.wait().await {
++                    return Err(Refusal::Failed {
++                        message: format!(
++                            "Program environment unavailable: {error}. Ask the host to reset it before running more code."
++                        ),
++                        code: "CODE_RUN_FAILED",
++                    });
++                }
++                // A settled reset removes itself before resolving.
++                continue;
++            }
++            let pending: Vec<Arc<Call>> =
++                self.session_calls(session).into_iter().filter(|call| call.signal.aborted()).collect();
++            if pending.is_empty() {
++                break;
++            }
++            for call in pending {
++                call.done.wait().await;
++            }
++        }
++        if signal.aborted() {
++            return Err(Refusal::Aborted);
++        }
++        if self.disposed.load(Ordering::SeqCst) {
++            return Err(Refusal::Failed { message: "PTC tool registry disposed".into(), code: "CODE_RUN_UNAVAILABLE" });
++        }
++        let controller = AbortController::new();
++        let current = AbortSignal::any(vec![signal.clone(), controller.signal()]);
++        let call = Arc::new(Call {
++            id: self.next.fetch_add(1, Ordering::Relaxed),
++            mode: mode(),
++            controller,
++            signal: current.clone(),
++            done: Latch::new(),
++        });
++        self.state.lock().unwrap().calls.entry(session.to_owned()).or_default().push(call.clone());
++        struct Finish<'a>(&'a PtcCalls, &'a str, Arc<Call>);
++        impl Drop for Finish<'_> {
++            fn drop(&mut self) {
++                let mut state = self.0.state.lock().unwrap();
++                if let Some(calls) = state.calls.get_mut(self.1) {
++                    calls.retain(|call| call.id != self.2.id);
++                    if calls.is_empty() {
++                        state.calls.remove(self.1);
++                    }
++                }
++                drop(state);
++                self.2.done.set(());
++            }
++        }
++        let _finish = Finish(self, session, call);
++        Ok(run(current).await)
++    }
++
++    /// `reset(sessionId, release, notify)`: cancel the Session's calls and
++    /// release its environment independently of program cooperation. A
++    /// failed release blocks new calls until a later reset succeeds;
++    /// concurrent resets share one completion. `release` starts only for an
++    /// admitted reset, after its calls were aborted.
++    pub fn reset(
++        self: &Arc<Self>,
++        session: &str,
++        release: Box<dyn FnOnce() -> BoxFuture<'static, Result<(), String>> + Send>,
++        notify: Option<Box<dyn FnOnce() -> Result<(), String> + Send>>,
++    ) -> BoxFuture<'static, Result<(), String>> {
++        if self.disposed.load(Ordering::SeqCst) {
++            return Box::pin(async { Err("PTC tool registry disposed".to_owned()) });
++        }
++        let mut state = self.state.lock().unwrap();
++        if let Some(previous) = state.resets.get(session).filter(|reset| !reset.settled.load(Ordering::SeqCst)).cloned() {
++            return Box::pin(async move { previous.done.wait().await });
++        }
++        let reset = Arc::new(Reset { done: Latch::new(), settled: AtomicBool::new(false) });
++        state.resets.insert(session.to_owned(), reset.clone());
++        let calls = state.calls.get(session).cloned().unwrap_or_default();
++        drop(state);
++        for call in &calls {
++            call.controller.abort(AbortReason::Other("Error: PTC environment reset".into()));
++        }
++        let this = self.clone();
++        let session = session.to_owned();
++        let task = reset.clone();
++        tokio::spawn(async move {
++            // Started once this reset is admitted and its calls were aborted.
++            let released = release().await;
++            for call in calls {
++                call.done.wait().await;
++            }
++            let outcome = released.and_then(|()| notify.map_or(Ok(()), |notify| notify()));
++            task.settled.store(true, Ordering::SeqCst);
++            if outcome.is_ok() {
++                let mut state = this.state.lock().unwrap();
++                if state.resets.get(&session).is_some_and(|current| Arc::ptr_eq(current, &task)) {
++                    state.resets.remove(&session);
++                }
++            }
++            task.done.set(outcome);
++        });
++        Box::pin(async move { reset.done.wait().await })
++    }
++}
+--- /dev/null
++++ b/runtime/src/plugins/ptc/registry/images.rs
+@@ -0,0 +1,89 @@
++//! Program images (`program-images.ts`): tool values that reference their
++//! result images through `{ type: 'image', attachment }` entries, such as
++//! admitted MCP image blocks, reach the program as program images.
++use crate::plugins::ptc::seam::PtcValue;
++use serde_json::Value;
++use std::collections::{HashMap, HashSet};
++
++/// `substituteProgramImages(value, images, image)`: replace each image entry
++/// whose attachment is one of the finalized result images (`images` are the
++/// image blocks of the finalized content). Entries naming another attachment
++/// stay JSON. `image` creates the program value for one finalized reference,
++/// or `None` when the program cannot read it; an `Err` is the original's
++/// throw. Returns `None` unless every finalized image was substituted.
++pub fn substitute_program_images(
++    value: &Value,
++    images: &[Value],
++    image: &mut dyn FnMut(&Value) -> Result<Option<PtcValue>, String>,
++) -> Result<Option<PtcValue>, String> {
++    let refs: HashMap<String, &Value> = images
++        .iter()
++        .map(|block| (attachment_id_text(&block["attachment"]["attachmentId"]), &block["attachment"]))
++        .collect();
++    let mut substituted = HashSet::new();
++    let mut unreadable = HashSet::new();
++    let mapped = map_image_entries(value, &mut |attachment_id| {
++        let Some(reference) = refs.get(attachment_id) else { return Ok(None) };
++        let program_image = image(reference)?;
++        if program_image.is_none() {
++            unreadable.insert(attachment_id.to_owned());
++        } else {
++            substituted.insert(attachment_id.to_owned());
++        }
++        Ok(program_image)
++    })?;
++    Ok((unreadable.is_empty() && substituted.len() == refs.len()).then(|| mapped.unwrap_or_else(|| PtcValue::Json(value.clone()))))
++}
++
++/// `String(block.attachment.attachmentId)`.
++fn attachment_id_text(id: &Value) -> String {
++    match id {
++        Value::String(text) => text.clone(),
++        other => other.to_string(),
++    }
++}
++
++/// `mapImageEntries`: `None` when nothing below `value` was replaced.
++fn map_image_entries(
++    value: &Value,
++    replace: &mut dyn FnMut(&str) -> Result<Option<PtcValue>, String>,
++) -> Result<Option<PtcValue>, String> {
++    match value {
++        Value::Array(items) => {
++            let mut changed = false;
++            let mut out = Vec::with_capacity(items.len());
++            for item in items {
++                match map_image_entries(item, replace)? {
++                    Some(mapped) => {
++                        changed = true;
++                        out.push(mapped);
++                    }
++                    None => out.push(PtcValue::Json(item.clone())),
++                }
++            }
++            Ok(changed.then_some(PtcValue::Array(out)))
++        }
++        Value::Object(object) => {
++            if object.get("type").and_then(Value::as_str) == Some("image") {
++                if let Some(Value::String(id)) = object.get("attachment").and_then(|attachment| attachment.as_object()).and_then(|a| a.get("attachmentId")) {
++                    if let Some(replaced) = replace(id)? {
++                        return Ok(Some(replaced));
++                    }
++                }
++            }
++            let mut changed = false;
++            let mut out = Vec::with_capacity(object.len());
++            for (key, item) in object {
++                match map_image_entries(item, replace)? {
++                    Some(mapped) => {
++                        changed = true;
++                        out.push((key.clone(), mapped));
++                    }
++                    None => out.push((key.clone(), PtcValue::Json(item.clone()))),
++                }
++            }
++            Ok(changed.then_some(PtcValue::Object(out)))
++        }
++        _ => Ok(None),
++    }
++}
+--- a/runtime/src/plugins/ptc/registry/mod.rs
++++ b/runtime/src/plugins/ptc/registry/mod.rs
+@@ -2,14 +2,20 @@
+ //! the PTC tool registry whose one model-facing entry (`run_code`) runs a
+ //! program that calls the registry's tools as `tools.<name>(args)`.
+ //!
+-//! Ported here: the generated TypeScript SDK prompt (`ts-types.ts`
+-//! `jsonSchemaToTs`, `renderToolsSdk`), the program limits (`config.ts`) and
+-//! the error vocabulary (`errors.ts`). The registry itself (`index.ts`,
+-//! `ptc.ts`, `ptc-calls.ts`) needs host APIs the port's tools registry does
+-//! not have yet (spine asks, see [`MISSING_HOST_APIS`]); the plugin is
+-//! disabled in the original's bundles by default, and mounting it here fails
+-//! loudly with that list instead of registering a partial `run_code`.
++//! - [`program`]: the registry (`index.ts`) and the program entry with its
++//!   per-run scheduler (`ptc.ts`);
++//! - [`calls`]: Session-level cancellation, reset and disposal (`ptc-calls.ts`);
++//! - [`images`]: program images (`program-images.ts`);
++//! - [`ts_types`]: the generated TypeScript SDK prompt (`ts-types.ts`);
++//! - here: the program limits (`config.ts`), the error vocabulary
++//!   (`errors.ts`) and the plugin, which selects a `run_code` root in its
++//!   scope. The plugin is disabled in the original's base bundle.
++pub mod calls;
++pub mod images;
++pub mod program;
+ pub mod ts_types;
++#[cfg(test)]
++mod tests;
+ 
+ use crate::plugin_host::fiber::{Inject, Plugin};
+ use crate::plugin_host::Context;
+@@ -55,17 +61,8 @@
+ /// `PTC_ONLY_INSTRUCTION` for the `run_code` entry.
+ pub const PTC_ONLY_INSTRUCTION: &str = "`run_code` is the only tool you can call directly — a tool call naming any other tool fails. Reach every tool the SDK declares below from inside the program.";
+ 
+-/// Host APIs the registry needs that the port does not provide (spine asks).
+-pub const MISSING_HOST_APIS: &[&str] = &[
+-    "tools.setRoot(registry) (a scope-selected root registry replacing the model-facing tool list)",
+-    "a nested tool execution pipeline (ToolExecutionPipeline with exec.parent/rootCallId, pre/post policy and approval per sub-call)",
+-    "tool output schemas on ToolDefinition (definition.output.schema for the SDK declarations)",
+-    "ToolStep.declares(entry) and step-scoped prompt sections (systemPrompt text receiving the toolStep)",
+-    "the tools/ptc-dispatch-log waterfall and tool/ptc-dispatch(-start) session events",
+-];
+-
+-/// The `@deepseek-ai/dsh-tool-registry-ptc` plugin: fails loudly until the
+-/// host APIs above exist.
++/// The `@deepseek-ai/dsh-tool-registry-ptc` plugin (`apply`): a PTC root
++/// with the `run_code` entry in the mounting scope.
+ pub struct ToolRegistryPtcPlugin;
+ 
+ impl Plugin for ToolRegistryPtcPlugin {
+@@ -75,17 +72,18 @@
+     fn inject(&self) -> Inject {
+         Inject::required(&["tools", "systemPrompt", "ptcRuntime"])
+     }
+-    fn apply(&self, _ctx: &Context, config: Value) -> Result<(), String> {
+-        Config::parse(&config)?;
+-        Err(format!(
+-            "@deepseek-ai/dsh-tool-registry-ptc needs host APIs this build does not have yet: {}",
+-            MISSING_HOST_APIS.join("; ")
+-        ))
++    fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
++        let config = Config::parse(&config)?;
++        let registry = program::PtcToolRegistry::new(
++            ctx,
++            program::PtcToolRegistryOptions { name: program::RUN_CODE_NAME.into(), description: None, runtime: None, config },
++        )?;
++        registry.mount_root(ctx)
+     }
+ }
+ 
+ #[cfg(test)]
+-mod tests {
++mod pure_tests {
+     use super::ts_types::{json_schema_to_ts, render_tools_sdk, ToolSdkSchema};
+     use super::*;
+     use crate::plugins::ptc::seam::PtcProgramFormat;
+--- /dev/null
++++ b/runtime/src/plugins/ptc/registry/program.rs
+@@ -0,0 +1,1316 @@
++//! The PTC registry (`index.ts` `PtcToolRegistry`) and its program entry
++//! (`ptc.ts` `createRunCodeTransport`): one directly callable entry whose
++//! programs call the registry's bindings through nested executions of the
++//! tools pipeline, scheduled per run under the native concurrency contract.
++use super::calls::{PtcCalls, Refusal};
++use super::images::substitute_program_images;
++use super::ts_types::{render_tools_sdk, ToolSdkSchema};
++use super::{tool_call_limit_message, Config, PTC_ONLY_INSTRUCTION};
++use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
++use crate::plugin_host::registries::tools::{
++    execution_mode, ptc_dispatch_data, ptc_dispatch_start_data, resolve_tool_list, ExecutionMode, PreparedCall,
++    PtcDispatchLog, ToolCall, ToolDefinition, ToolEntry, ToolErrorInfo, ToolExecution, ToolHandler, ToolInvocation,
++    ToolOutcome, ToolRoot, ToolScope, ToolStep, Tools, TOOL_ABORTED,
++};
++use crate::plugin_host::registries::working_directory::working_directory;
++use crate::plugin_host::registries::AgentRef;
++use crate::plugin_host::{BoxFuture, Context};
++use crate::plugins::permissions::sandbox::{
++    approve_escalation, validate_escalation_args, EscalationApproval, EscalationFailure, EscalationRequest,
++    SandboxEnforcement, SandboxExecutionPolicy, SandboxMode, ESCALATION_TARGETS,
++};
++use crate::plugins::permissions::{ApprovalService, SandboxPolicyService};
++use crate::plugins::ptc::seam::{
++    ptc_runtime, PtcBindingErrorClass, PtcBindingFunction, PtcBindingNamespace, PtcFailureKind, PtcImage,
++    PtcOutput, PtcProgramFormat, PtcResolution, PtcRunRequest, PtcRunResult, PtcRuntimeError, PtcRuntimeHandle,
++    PtcValue, StateOwner,
++};
++use crate::plugins::shell::signal::{js_number, AbortController, AbortReason, AbortSignal};
++use crate::plugins::shell::tool_support::{ToolError, TOOL_CONTEXT_UNAVAILABLE};
++use indexmap::IndexMap;
++use serde_json::{json, Map, Value};
++use std::collections::{HashMap, HashSet, VecDeque};
++use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
++use std::sync::{Arc, LazyLock, Mutex, Weak};
++use tokio::sync::{oneshot, watch, Notify};
++
++/// `RUN_CODE_NAME`.
++pub const RUN_CODE_NAME: &str = "run_code";
++
++const TYPESCRIPT_OUTPUT_INSTRUCTION: &str = "Show selected text and images with inspect(...values).";
++const RUN_CODE_DESCRIPTION_PARAM_DESCRIPTION: &str = "Clear, concise description of what this program does in active voice, 5-10 words (shown in the UI). Examples: \"Count TODO markers across packages\"; \"Read failing test and its fixture\"; \"Rename config key in every cordis.yml\".";
++const ESCALATION_GUIDANCE: &str = " A sandbox escalation approves this complete program for one execution only. Nested tools retain their own policies and approvals. Request wider access only after evidence of a denial. Earlier effects may already have completed: inspect them before explicitly retrying. Programs are never replayed automatically.";
++const TIMEOUT_DESCRIPTION: &str = "Positive elapsed-time budget in milliseconds, capped by the deployment maximum.";
++const SANDBOX_PERMISSIONS_DESCRIPTION: &str =
++    "Wider sandbox mode for this complete program execution; requires justification and approval.";
++const JUSTIFICATION_DESCRIPTION: &str = "Reason this complete program needs wider access, shown to the user for approval. Use the language of the user’s current request.";
++
++/// `runCodeFlavor`: (tool description, `code` description) for one program format.
++fn flavor(format: PtcProgramFormat) -> (String, &'static str) {
++    let (program, code) = match format {
++        PtcProgramFormat::FunctionBody => (
++            "the BODY of an async function (erasable syntax only; top-level `await` and `return` work)",
++            "The program: the body of an async TypeScript function.",
++        ),
++        _ => (
++            "the program to execute",
++            "The TypeScript program to execute, following this tool's execution instructions.",
++        ),
++    };
++    (
++        format!(
++            "Execute a TypeScript program against the available tools. Takes two required arguments: `code`, {program}, and `description`, a short summary of what the program does. Call tools as `await tools.name(args)` per the declarations in the system prompt. {TYPESCRIPT_OUTPUT_INSTRUCTION}"
++        ),
++        code,
++    )
++}
++
++fn escalation_guidance(mode: Option<SandboxMode>) -> &'static str {
++    if mode.is_some() { ESCALATION_GUIDANCE } else { "" }
++}
++
++fn string_param(description: &str) -> Value {
++    json!({"type": "string", "description": description})
++}
++
++/// `parameterSchemaSpecToJsonSchema` of the entry's parameters for one runtime shape.
++fn parameters(format: PtcProgramFormat, timeout: Option<(f64, f64)>, sandbox: bool) -> Value {
++    let mut properties = Map::new();
++    properties.insert("code".into(), string_param(flavor(format).1));
++    properties.insert("description".into(), string_param(RUN_CODE_DESCRIPTION_PARAM_DESCRIPTION));
++    if let Some((default, max)) = timeout {
++        properties.insert(
++            "timeoutMs".into(),
++            json!({"type": "number", "description": format!(
++                "Positive elapsed-time budget in milliseconds, including nested tool and approval waits. Default {}; capped at {}. Zero does not disable the deadline.",
++                js_number(default), js_number(max)
++            )}),
++        );
++    }
++    if sandbox {
++        properties.insert("sandbox_permissions".into(), sandbox_permissions_param());
++        properties.insert("justification".into(), string_param(JUSTIFICATION_DESCRIPTION));
++    }
++    json!({"type": "object", "properties": properties, "required": ["code", "description"]})
++}
++
++fn sandbox_permissions_param() -> Value {
++    json!({
++        "type": "string",
++        "description": SANDBOX_PERMISSIONS_DESCRIPTION,
++        "enum": ESCALATION_TARGETS.iter().map(|mode| mode.as_str()).collect::<Vec<_>>(),
++    })
++}
++
++/// The static specification arguments are validated against (every control).
++static VALIDATION_SCHEMA: LazyLock<Value> = LazyLock::new(|| {
++    let mut schema = parameters(PtcProgramFormat::Script, None, true);
++    schema["properties"]
++        .as_object_mut()
++        .expect("properties")
++        .insert("timeoutMs".into(), json!({"type": "number", "description": TIMEOUT_DESCRIPTION}));
++    schema
++});
++
++fn context_unavailable(message: impl Into<String>) -> ToolError {
++    ToolError::harness("ToolContextUnavailableError", TOOL_CONTEXT_UNAVAILABLE, message)
++}
++
++fn args_error(violation: &str) -> ToolError {
++    ToolError::harness("ToolArgsError", "INVALID_ARGS", format!("invalid arguments: {violation}"))
++}
++
++fn code_run_failed(message: impl Into<String>) -> ToolError {
++    ToolError::harness("CodeRunFailedError", "CODE_RUN_FAILED", message)
++}
++
++/// `requireRuntimeLanguage`.
++fn require_language(runtime: PtcRuntimeHandle) -> Result<PtcRuntimeHandle, ToolError> {
++    if runtime.language() != "typescript" {
++        return Err(context_unavailable(format!(
++            "dsh-tools: unsupported PTC runtime language {}; use a TypeScript provider (language: \"typescript\")",
++            Value::from(runtime.language())
++        )));
++    }
++    Ok(runtime)
++}
++
++/// The state owner of one Agent (`stateOwner: exec.agent`): one identity per
++/// Session, shared by every registry, as the original passes the Agent object.
++fn state_owner(agent: &str) -> StateOwner {
++    static OWNERS: LazyLock<Mutex<HashMap<String, StateOwner>>> = LazyLock::new(Mutex::default);
++    OWNERS.lock().unwrap().entry(agent.to_owned()).or_default().clone()
++}
++
++/// Entry, runtime and limits of one PTC registry (`PtcToolRegistryOptions`).
++pub struct PtcToolRegistryOptions {
++    /// Model-facing program entry name; a root registry uses `run_code`.
++    pub name: String,
++    /// Capability instructions replacing the runtime's default entry description.
++    pub description: Option<String>,
++    /// Fixed runtime; `None` reads the context's `ptcRuntime` for each program.
++    pub runtime: Option<PtcRuntimeHandle>,
++    pub config: Config,
++}
++
++/// What `projectContent` may show for one settled call: its canonical value
++/// or failure and the captured output with images.
++struct Inspection {
++    value: Option<Value>,
++    failure: Option<(String, ToolErrorInfo, Vec<Value>)>,
++    output: Vec<PtcOutput>,
++}
++
++struct Inner {
++    ctx: Context,
++    options: PtcToolRegistryOptions,
++    /// Pin key of this registry's step bindings.
++    id: u64,
++    /// Identity of the program entry.
++    entry_id: u64,
++    tools: Option<Arc<Tools>>,
++    own: Mutex<Vec<ToolEntry>>,
++    includes: Mutex<Vec<(u64, Arc<dyn Fn(Option<&str>) -> Vec<ToolEntry> + Send + Sync>)>>,
++    /// The registrations a root receives from `tools.setRoot`.
++    root: Mutex<Option<Weak<Tools>>>,
++    calls: Arc<PtcCalls>,
++    inspections: Mutex<HashMap<String, Inspection>>,
++    /// (agent, provider) pairs whose release is registered on the Agent.
++    retained: Mutex<HashSet<(String, usize)>>,
++}
++
++/// A PTC registry: one program entry; its registrations and included
++/// entries are bindings programs call, not entries, so a model-direct call
++/// to a binding fails as `UNKNOWN_TOOL`.
++#[derive(Clone)]
++pub struct PtcToolRegistry(Arc<Inner>);
++
++impl PtcToolRegistry {
++    /// `new PtcToolRegistry(ctx, options)`.
++    pub fn new(ctx: &Context, options: PtcToolRegistryOptions) -> Result<Self, String> {
++        if let Some(runtime) = &options.runtime {
++            require_language(runtime.clone()).map_err(|error| error.message)?;
++        }
++        let calls = PtcCalls::mount(ctx)?;
++        Ok(Self(Arc::new(Inner {
++            ctx: ctx.clone(),
++            options,
++            id: ToolEntry::mint(),
++            entry_id: ToolEntry::mint(),
++            tools: ctx.get::<Tools>("tools"),
++            own: Mutex::default(),
++            includes: Mutex::default(),
++            root: Mutex::default(),
++            calls,
++            inspections: Mutex::default(),
++            retained: Mutex::default(),
++        })))
++    }
++
++    pub fn name(&self) -> &str {
++        &self.0.options.name
++    }
++
++    /// `register(tool)`: add one program binding; the returned closure removes it.
++    pub fn register(&self, entry: ToolEntry) -> impl FnOnce() + Send + 'static {
++        let id = entry.id();
++        self.0.own.lock().unwrap().push(entry);
++        let inner = Arc::downgrade(&self.0);
++        move || {
++            if let Some(inner) = inner.upgrade() {
++                inner.own.lock().unwrap().retain(|entry| entry.id() != id);
++            }
++        }
++    }
++
++    /// `include(registry)`: bind another source's entries in programs.
++    pub fn include(&self, source: Arc<dyn Fn(Option<&str>) -> Vec<ToolEntry> + Send + Sync>) -> impl FnOnce() + Send + 'static {
++        let id = ToolEntry::mint();
++        self.0.includes.lock().unwrap().push((id, source));
++        let inner = Arc::downgrade(&self.0);
++        move || {
++            if let Some(inner) = inner.upgrade() {
++                inner.includes.lock().unwrap().retain(|(own, _)| *own != id);
++            }
++        }
++    }
++
++    /// The program entry (`get(name)` / `getAll()`), its schema projected
++    /// from the current runtime.
++    pub fn entry(&self) -> ToolEntry {
++        ToolEntry::with_id(self.0.entry_id, self.0.definition(), Some(Arc::new(RunCode(self.0.clone()))))
++    }
++
++    /// `bindings(scope, toolStep)`: with a model step, the first query pins
++    /// the step's bindings so its declarations and program calls agree.
++    pub fn bindings(&self, agent: Option<&str>, step: Option<&ToolStep>) -> Result<Vec<ToolEntry>, String> {
++        self.0.bindings(agent, step)
++    }
++
++    /// `declaredBy(toolStep)`.
++    pub fn declared_by(&self, step: Option<&ToolStep>) -> bool {
++        self.0.declared_by(step)
++    }
++
++    /// `renderSdk(toolStep)`.
++    pub fn render_sdk(&self, step: &ToolStep) -> Result<String, String> {
++        self.0.render_sdk(step)
++    }
++
++    /// `reset(agent)`: clear one Agent's retained environment without
++    /// executing program code, then queue the model-visible state-loss notice.
++    pub async fn reset(&self, agent: &AgentRef) -> Result<(), ToolError> {
++        let runtime = self.0.runtime()?;
++        let reset_failed = |message: String| ToolError::harness("CodeResetFailedError", "CODE_RESET_FAILED", message);
++        if !runtime.retains_state() {
++            return Err(reset_failed("The PTC runtime does not retain an environment".into()));
++        }
++        let owner = state_owner(&agent.id());
++        let release: Box<dyn FnOnce() -> BoxFuture<'static, Result<(), String>> + Send> =
++            Box::new(move || runtime.release(&owner));
++        let notified = agent.clone();
++        let notify = Box::new(move || {
++            notified.inject(crate::plugins::subagent::continuation_messages::create_user_message(
++                vec![json!({"type": "text", "text": "Program environment reset; retained variables cleared. Completed tool effects remain."})],
++                json!({"kind": "ptc-mode"}),
++            ))
++        });
++        self.0.calls.reset(&agent.id(), release, Some(notify)).await.map_err(|error| {
++            reset_failed(format!(
++                "Program environment reset failed: {error}. State may not be cleared; retry the host reset before running more code."
++            ))
++        })
++    }
++
++    /// `mountRoot()`: select this registry as the root of `ctx`'s scope and
++    /// contribute the PTC-only rule and the SDK section for each step that
++    /// declares its entry. Disposed with `ctx`'s fiber.
++    pub fn mount_root(&self, ctx: &Context) -> Result<(), String> {
++        let tools = ctx.get::<Tools>("tools").ok_or("the tools service is unavailable")?;
++        let prompt = ctx.get::<SystemPrompt>("systemPrompt").ok_or("the systemPrompt service is unavailable")?;
++        *self.0.root.lock().unwrap() = Some(Arc::downgrade(&tools));
++        if let Err(error) = tools.set_root(ctx, std::rc::Rc::new(Root(self.clone()))) {
++            *self.0.root.lock().unwrap() = None;
++            return Err(error);
++        }
++        let registry = self.clone();
++        prompt.section(
++            ctx,
++            PromptSection {
++                name: "tools:ptc-only".into(),
++                order: crate::plugins::core::section_order("PTC_ONLY")?,
++                interpolate: false,
++                text: Text::Provided(Arc::new(move |cx| {
++                    if registry.declared_by(cx.tool_step().as_deref()) { PTC_ONLY_INSTRUCTION.to_owned() } else { String::new() }
++                })),
++            },
++        )?;
++        let registry = self.clone();
++        prompt.section(
++            ctx,
++            PromptSection {
++                name: "tools:sdk".into(),
++                order: crate::plugins::core::section_order("TOOLS_SDK")?,
++                interpolate: false,
++                text: Text::Fallible(Arc::new(move |cx| match cx.tool_step() {
++                    Some(step) if registry.declared_by(Some(&step)) => registry.render_sdk(&step),
++                    _ => Ok(String::new()),
++                })),
++            },
++        )?;
++        Ok(())
++    }
++}
++
++/// The registry as a scope's root: its only entry is the program entry.
++struct Root(PtcToolRegistry);
++
++impl ToolRoot for Root {
++    fn entries(&self, _agent: Option<&str>) -> Vec<ToolEntry> {
++        vec![self.0.entry()]
++    }
++    fn entry(&self, name: &str, _agent: Option<&str>) -> Option<ToolEntry> {
++        (name == self.0.name()).then(|| self.0.entry())
++    }
++}
++
++impl Inner {
++    /// The runtime for the next program (`requirePtcRuntime`).
++    fn runtime(&self) -> Result<PtcRuntimeHandle, ToolError> {
++        if let Some(runtime) = &self.options.runtime {
++            return Ok(runtime.clone());
++        }
++        let runtime = ptc_runtime(&self.ctx).ok_or_else(|| {
++            context_unavailable("dsh-tools: mode \"ptc\" requires a PTC runtime — load a ctx.ptcRuntime implementation (e.g. @deepseek-ai/dsh-ptc-runtime-node) or load @deepseek-ai/dsh-tool-registry-native")
++        })?;
++        require_language(runtime)
++    }
++
++    /// `entry.sandboxMode()`: without failing when no runtime is loaded.
++    fn sandbox_mode(&self) -> Option<SandboxMode> {
++        self.options.runtime.clone().or_else(|| ptc_runtime(&self.ctx)).and_then(|runtime| runtime.sandbox_mode())
++    }
++
++    /// The entry's definition, read from the current runtime (the original's
++    /// `description` / `parameters` getters). Known difference: without a
++    /// runtime the original's getters throw; this projects the default
++    /// function-body flavor without controls.
++    fn definition(&self) -> ToolDefinition {
++        let runtime = self.runtime().ok();
++        let format = runtime.as_ref().map_or(PtcProgramFormat::FunctionBody, |runtime| runtime.program_format());
++        let instructions = runtime.as_ref().map(|runtime| runtime.execution_instructions()).unwrap_or_default();
++        let mode = runtime.as_ref().and_then(|runtime| runtime.sandbox_mode());
++        let mut description = self.options.description.clone().unwrap_or_else(|| flavor(format).0);
++        if !instructions.is_empty() {
++            description.push(' ');
++            description.push_str(&instructions);
++        }
++        description.push_str(" Each program starts in the Session's current directory. Running programs keep their initial directory.");
++        description.push_str(escalation_guidance(mode));
++        ToolDefinition {
++            name: self.options.name.clone(),
++            description,
++            parameters: parameters(format, runtime.as_ref().and_then(|runtime| runtime.timeout()), mode.is_some()),
++            defer_loading: false,
++        }
++    }
++
++    fn entry_key(&self) -> ToolEntry {
++        ToolEntry::with_id(self.entry_id, ToolDefinition {
++            name: self.options.name.clone(),
++            description: String::new(),
++            parameters: Value::Null,
++            defer_loading: false,
++        }, None)
++    }
++
++    fn declared_by(&self, step: Option<&ToolStep>) -> bool {
++        step.is_some_and(|step| step.declares(&self.entry_key()))
++    }
++
++    /// `bindingEntries.resolveAll(scope)`: registrations, then inclusions.
++    fn resolve_all(&self, agent: Option<&str>) -> Result<Vec<ToolEntry>, String> {
++        let mut all = self.own.lock().unwrap().clone();
++        let root = self.root.lock().unwrap().clone();
++        if let Some(tools) = root.and_then(|tools| tools.upgrade()) {
++            all.extend(tools.registrations(agent));
++        }
++        let includes: Vec<_> = self.includes.lock().unwrap().iter().map(|(_, source)| source.clone()).collect();
++        for include in includes {
++            all.extend(include(agent));
++        }
++        resolve_tool_list(all)
++    }
++
++    /// The step's pinned bindings (`declaredBindings`).
++    fn declared(&self, step: &ToolStep) -> Result<IndexMap<String, ToolEntry>, String> {
++        let pinned = step.pinned(self.id, || {
++            self.resolve_all(Some(step.agent()))
++                .map(|entries| entries.into_iter().map(|entry| (entry.definition.name.clone(), entry)).collect::<IndexMap<_, _>>())
++        });
++        (*pinned).clone()
++    }
++
++    fn bindings(&self, agent: Option<&str>, step: Option<&ToolStep>) -> Result<Vec<ToolEntry>, String> {
++        match step {
++            None => self.resolve_all(agent),
++            Some(step) => Ok(self.declared(step)?.into_values().collect()),
++        }
++    }
++
++    /// `binding(name, scope, toolStep)`: the current binding, only while it
++    /// is the one the step pinned.
++    fn binding(&self, name: &str, agent: Option<&str>, step: Option<&ToolStep>) -> Option<ToolEntry> {
++        let current = self.resolve_all(agent).ok()?.into_iter().find(|entry| entry.definition.name == name)?;
++        match step {
++            None => Some(current),
++            Some(step) => self.declared(step).ok()?.get(name).filter(|pinned| pinned.same(&current)).map(|_| current),
++        }
++    }
++
++    fn render_sdk(&self, step: &ToolStep) -> Result<String, String> {
++        let runtime = self.runtime().map_err(|error| error.message)?;
++        let schemas: Vec<ToolSdkSchema> = self
++            .bindings(Some(step.agent()), Some(step))?
++            .into_iter()
++            .map(|entry| ToolSdkSchema {
++                output: entry.handler.as_ref().and_then(|handler| handler.output_schema()).unwrap_or(Value::Null),
++                name: entry.definition.name,
++                description: entry.definition.description,
++                parameters: entry.definition.parameters,
++            })
++            .collect();
++        Ok(render_tools_sdk(&schemas, runtime.program_format()))
++    }
++
++    /// `readableImage(ref)`: a program image when attachment storage exposes
++    /// a path readable in the program filesystem.
++    fn readable_image(&self, attachment: &Value) -> Result<Option<PtcImage>, String> {
++        let (Some(store), Some(fs)) = (
++            crate::plugins::attachments::attachments(&self.ctx),
++            self.ctx.get::<crate::plugins::fs::service::FsService>("fs"),
++        ) else {
++            return Ok(None);
++        };
++        let reference: crate::plugins::attachments::AttachmentRef =
++            serde_json::from_value(attachment.clone()).map_err(|error| error.to_string())?;
++        let Some(host) = store.image_host_path(&reference).map_err(|error| format!("{error:?}"))? else {
++            return Ok(None);
++        };
++        Ok(fs
++            .process_path_from_host_path(&host.to_string_lossy())
++            .map(|path| PtcImage { path, attachment: attachment.clone() }))
++    }
++}
++
++/// The program entry's handler.
++struct RunCode(Arc<Inner>);
++
++impl ToolHandler for RunCode {
++    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
++        Box::pin(run_code(self.0.clone(), call, None))
++    }
++    fn execute_in(&self, call: ToolInvocation, scope: ToolScope) -> BoxFuture<'static, ToolOutcome> {
++        Box::pin(run_code(self.0.clone(), call, Some(scope)))
++    }
++    /// `projectContent`: a call whose output carried images shows them, in
++    /// emission order, while its settled result is still the one it returned.
++    fn project_content(&self, exec: &ToolExecution, outcome: &ToolOutcome) -> Option<Vec<Value>> {
++        let selected = self.0.inspections.lock().unwrap().remove(&exec.call_id)?;
++        if outcome.is_error {
++            let (message, info, content) = selected.failure?;
++            let error = outcome.error.as_ref()?;
++            if error.message != message || error.info.as_ref() != Some(&info) || outcome.content != content {
++                return None;
++            }
++            let mut projected = outcome.content.clone();
++            projected.extend(render_run_output(&RunOutput::default(), "", Some(&selected.output), &self.0.options.name));
++            return Some(projected);
++        }
++        let value = selected.value?;
++        if outcome.value.as_ref() != Some(&value) {
++            return None;
++        }
++        Some(render_run_output(
++            &RunOutput::from_value(&value),
++            escalation_guidance(self.0.sandbox_mode()),
++            Some(&selected.output),
++            &self.0.options.name,
++        ))
++    }
++    /// `presentCall`: the model-authored description titles the execute card.
++    fn present_call(&self, args: &Value) -> Option<Value> {
++        Some(json!({"card": "generic", "title": args["description"], "kind": "execute", "rawInput": args["code"]}))
++    }
++}
++
++/// The canonical value of a run (`RunCodeOutput`).
++#[derive(Default)]
++struct RunOutput {
++    logs: Vec<String>,
++    truncated: bool,
++    sandbox: Option<Value>,
++}
++
++impl RunOutput {
++    fn from_value(value: &Value) -> Self {
++        Self {
++            logs: value["logs"].as_array().into_iter().flatten().filter_map(|log| log.as_str().map(str::to_owned)).collect(),
++            truncated: value["outputTruncated"] == true,
++            sandbox: value.get("sandbox").cloned(),
++        }
++    }
++}
++
++/// `renderRunOutput`: captured text, selected images and the applied file
++/// policy in emission order.
++fn render_run_output(value: &RunOutput, guidance: &str, output: Option<&[PtcOutput]>, tool_name: &str) -> Vec<Value> {
++    let logs: Vec<PtcOutput>;
++    let output = match output {
++        Some(output) => output,
++        None => {
++            logs = value.logs.iter().cloned().map(PtcOutput::Text).collect();
++            &logs
++        }
++    };
++    let mut content = Vec::new();
++    let append = |content: &mut Vec<Value>, text: String| {
++        if !text.is_empty() {
++            content.push(json!({"type": "text", "text": text}));
++        }
++    };
++    let mut remaining = String::new();
++    for block in output {
++        match block {
++            PtcOutput::Text(text) => remaining.push_str(text),
++            image => {
++                append(&mut content, std::mem::take(&mut remaining));
++                content.push(image.to_json());
++            }
++        }
++    }
++    append(&mut content, remaining);
++    let mut details = Vec::new();
++    if value.truncated {
++        details.push("Program completed. Output was truncated; read current state for missing information without repeating completed actions.".to_owned());
++    }
++    if let Some(sandbox) = &value.sandbox {
++        if sandbox["enforcement"] == "partial" {
++            details.push("File sandbox enforcement is partial on this host.".into());
++        }
++        if sandbox["denied"] == true {
++            details.push(format!("The {} file sandbox denied an operation.{guidance}", sandbox["mode"].as_str().unwrap_or_default()));
++        }
++    }
++    append(&mut content, details.join("\n"));
++    if content.is_empty() {
++        vec![json!({"type": "text", "text": format!("({tool_name} completed with no output)")})]
++    } else {
++        content
++    }
++}
++
++fn sandbox_json(result: &PtcRunResult) -> Option<Value> {
++    result.to_json().get("sandbox").cloned()
++}
++
++/// The outer call's execution as the pipeline saw it (a direct `execute`
++/// builds it: the call is its own root).
++fn outer_execution(call: &ToolInvocation, scope: Option<&ToolScope>) -> Arc<ToolExecution> {
++    match scope {
++        Some(scope) => scope.exec.clone(),
++        None => Arc::new(ToolExecution {
++            agent: Some(call.agent.clone()),
++            parent: None,
++            root_call_id: call.call_id.clone(),
++            turn: call.turn,
++            step: call.step,
++            call_id: call.call_id.clone(),
++            name: call.name.clone(),
++            arguments: call.arguments.clone(),
++            call_seq: call.call_seq,
++            signal: call.signal.clone(),
++        }),
++    }
++}
++
++const OUTER_ABORT: &str = "AbortError: This operation was aborted";
++
++async fn run_code(inner: Arc<Inner>, call: ToolInvocation, scope: Option<ToolScope>) -> ToolOutcome {
++    let violations = crate::plugins::agentflow::validate_args(&VALIDATION_SCHEMA, &call.arguments);
++    if !violations.is_empty() {
++        return args_error(&violations.join("; ")).outcome();
++    }
++    if call.arguments["description"].as_str().unwrap_or_default().trim().is_empty() {
++        return args_error("invalid description: expected a non-empty string").outcome();
++    }
++    let runtime = match inner.runtime() {
++        Ok(runtime) => runtime,
++        Err(error) => return error.outcome(),
++    };
++    let exec = outer_execution(&call, scope.as_ref());
++    let tool_step = scope.and_then(|scope| scope.tool_step);
++    let signal = AbortSignal::from_registry(&call.signal, OUTER_ABORT);
++    let session = call.agent.id();
++    let serialized = runtime.sandbox_mode().is_some() || runtime.retains_state();
++    let program = Program { inner: inner.clone(), runtime: runtime.clone(), call, exec, tool_step };
++    let result = if serialized {
++        let mode_inner = inner.clone();
++        let mode_agent = program.call.agent.clone();
++        let mode_runtime = runtime.clone();
++        match inner
++            .calls
++            .run(
++                &session,
++                &signal,
++                move || {
++                    mode_runtime.sandbox_mode()?;
++                    mode_inner.standing_policy(&mode_agent).ok().map(|policy| policy.mode)
++                },
++                |call_signal| program.run(call_signal),
++            )
++            .await
++        {
++            Ok(result) => result,
++            Err(Refusal::Aborted) => Err(ToolError::harness("AbortError", TOOL_ABORTED, "This operation was aborted")),
++            Err(Refusal::Failed { message, code }) => Err(ToolError::harness("CodeRunFailedError", code, message)),
++        }
++    } else {
++        program.run(signal).await
++    };
++    result.unwrap_or_else(|error| error.outcome())
++}
++
++impl Inner {
++    /// `resolveSandboxPolicy`: standing authority for a confining runtime.
++    fn standing_policy(&self, agent: &AgentRef) -> Result<SandboxExecutionPolicy, ToolError> {
++        let service = self
++            .ctx
++            .get::<SandboxPolicyService>("sandboxPolicy")
++            .ok_or_else(|| context_unavailable("dsh-tools: confined PTC runtime requires sandboxPolicy"))?;
++        service
++            .resolve(Some(agent), None)
++            .map_err(|error| ToolError::harness(error.name, error.code, error.message))
++    }
++}
++
++/// One `run_code` call.
++struct Program {
++    inner: Arc<Inner>,
++    runtime: PtcRuntimeHandle,
++    call: ToolInvocation,
++    exec: Arc<ToolExecution>,
++    tool_step: Option<Arc<ToolStep>>,
++}
++
++impl Program {
++    async fn run(self, call_signal: AbortSignal) -> Result<ToolOutcome, ToolError> {
++        let Program { inner, runtime, call, exec, tool_step } = self;
++        let args = &call.arguments;
++        let sandbox_permissions = args.get("sandbox_permissions").and_then(Value::as_str);
++        let justification = args.get("justification").and_then(Value::as_str);
++        let standing_mode = runtime.sandbox_mode();
++        if standing_mode.is_none() && (sandbox_permissions.is_some() || justification.is_some()) {
++            return Err(args_error("sandbox_permissions and justification are not available for this PTC runtime"));
++        }
++        validate_escalation_args(sandbox_permissions, justification)
++            .map_err(|error| ToolError::harness(error.name, error.code, error.message))?;
++        let timeout = args.get("timeoutMs").and_then(Value::as_f64);
++        if timeout.is_some() && runtime.timeout().is_none() {
++            return Err(args_error("timeoutMs is not available for this PTC runtime"));
++        }
++        if timeout.is_some_and(|timeout| !timeout.is_finite() || timeout <= 0.0) {
++            return Err(args_error("invalid timeoutMs: expected a positive finite number"));
++        }
++        let standing = match standing_mode {
++            None => None,
++            Some(_) => Some(inner.standing_policy(&call.agent)?),
++        };
++        let mut policy = standing.clone();
++        if let (Some(requested), Some(justification), Some(confined)) = (sandbox_permissions, justification, &standing) {
++            let mode = approve_escalation(
++                EscalationRequest {
++                    requested_mode: requested.to_owned(),
++                    justification: justification.to_owned(),
++                    effective_mode: confined.mode,
++                    subject: "program".into(),
++                },
++                EscalationApproval {
++                    approver: inner.ctx.get::<ApprovalService>("approval"),
++                    agent: Some(call.agent.clone()),
++                    call_id: call.call_id.clone(),
++                    tool_name: inner.options.name.clone(),
++                    signal: Some(call_signal.to_registry()),
++                },
++            )
++            .await
++            .map_err(|failure| match failure {
++                EscalationFailure::Refused(error) => ToolError::harness(error.name, error.code, error.message),
++                EscalationFailure::Aborted => ToolError::harness("AbortError", TOOL_ABORTED, "This operation was aborted"),
++                EscalationFailure::Approval(message) => ToolError::plain(message),
++            })?;
++            policy = Some(SandboxExecutionPolicy { mode, ..confined.clone() });
++        }
++        let directories = working_directory(&inner.ctx)
++            .ok_or_else(|| context_unavailable("dsh-tools: run_code with an Agent requires workingDirectory"))?;
++        let cwd = directories.ensure(&call.agent, Some(call_signal.to_registry())).await.map_err(ToolError::plain)?;
++        if call_signal.aborted() {
++            return Err(ToolError::harness("AbortError", TOOL_ABORTED, "This operation was aborted"));
++        }
++        let Some(tools) = inner.tools.clone() else {
++            return Err(context_unavailable("dsh-tools: run_code requires the tools service"));
++        };
++        let bindings = inner
++            .bindings(Some(&call.agent.id()), tool_step.as_deref())
++            .map_err(|error| ToolError::harness("ToolCompositionError", "INVALID_TOOL_COMPOSITION", error))?;
++        let run = Run::new(&inner, tools, &call, exec.clone(), tool_step.clone(), &call_signal);
++        let functions: Vec<(String, PtcBindingFunction)> = bindings
++            .iter()
++            .map(|entry| (entry.definition.name.clone(), run.binding(entry.definition.name.clone())))
++            .collect();
++        let agent_id = call.agent.id();
++        // The original provider's release runs when the Agent is disposed.
++        let provider = Arc::as_ptr(&runtime) as *const () as usize;
++        if inner.retained.lock().unwrap().insert((agent_id.clone(), provider)) {
++            let released = runtime.clone();
++            let owner = state_owner(&agent_id);
++            let _ = call.agent.context().effect(move || {
++                let release = released.release(&owner);
++                tokio::spawn(async move {
++                    let _ = release.await;
++                });
++            });
++        }
++        let same_mode = policy.as_ref().map(|policy| policy.mode) == standing.as_ref().map(|policy| policy.mode);
++        let tool_name = inner.options.name.clone();
++        let outcome = async {
++            let spec = runtime
++                .resolve(PtcRunRequest {
++                    program: args["code"].as_str().unwrap_or_default().to_owned(),
++                    discard_completion: true,
++                    state_owner: same_mode.then(|| state_owner(&agent_id)),
++                    bindings: vec![PtcBindingNamespace {
++                        global: "tools".into(),
++                        functions,
++                        error_class: Some(PtcBindingErrorClass {
++                            name: "ToolCallError".into(),
++                            member_name_property: "toolName".into(),
++                        }),
++                    }],
++                    cwd: Some(cwd),
++                    timeout_ms: timeout.map(Some),
++                    sandbox_policy: policy,
++                    signal: Some(run.signal.clone()),
++                })
++                .map_err(runtime_rejection)?;
++            let per_minute = inner.options.config.max_sub_calls_per_minute;
++            run.max_sub_calls.store(
++                spec.timeout_ms.map_or(u64::MAX, |ms| (ms / 60_000.0 * per_minute as f64).floor() as u64),
++                Ordering::SeqCst,
++            );
++            runtime.run(spec).await.map_err(runtime_rejection)
++        }
++        .await;
++        // Abort sub-dispatches and drain every in-flight dispatch before the
++        // call settles (queued-unstarted ones are abandoned unlogged).
++        run.controller.abort(AbortReason::Other(format!("{tool_name} settled")));
++        run.drain().await;
++        let deferred = std::mem::take(&mut *run.deferred.lock().unwrap());
++        let concluded = run.concluded.load(Ordering::SeqCst);
++        let with_contexts = |outcome: ToolOutcome| ToolOutcome {
++            additional_contexts: deferred.clone(),
++            ..outcome
++        };
++        let result = match outcome {
++            Ok(result) => result,
++            Err(error) => return Ok(with_contexts(error.outcome())),
++        };
++        let logs: Vec<String> = result
++            .output
++            .iter()
++            .filter_map(|block| match block {
++                PtcOutput::Text(text) => Some(text.clone()),
++                PtcOutput::Image(_) => None,
++            })
++            .collect();
++        let has_images = result.output.iter().any(|block| matches!(block, PtcOutput::Image(_)));
++        if let Some(error) = &result.error {
++            let limit = run.limit.lock().unwrap().clone();
++            let failure = if error.kind == PtcFailureKind::Abort && *call.signal.borrow() && limit.is_none() {
++                let message = if runtime.retains_state() {
++                    format!("tool call aborted: {}", error.message)
++                } else {
++                    "tool call aborted".to_owned()
++                };
++                ToolError::harness(
++                    "AbortError",
++                    TOOL_ABORTED,
++                    format!("{message}{}", if result.output_truncated { "\nOutput was truncated." } else { "" }),
++                )
++            } else {
++                let logs_text = if !logs.is_empty() && !has_images { format!("\nCaptured output:\n{}", logs.concat()) } else { String::new() };
++                let sandbox_text = result.sandbox.as_ref().map_or(String::new(), |sandbox| {
++                    format!(
++                        "{}File sandbox: {}{}{}.",
++                        if logs_text.ends_with('\n') { "" } else { "\n" },
++                        sandbox.mode.as_str(),
++                        sandbox.enforcement.map_or(String::new(), |enforcement| format!(
++                            "; enforcement: {}",
++                            match enforcement {
++                                SandboxEnforcement::Full => "full",
++                                SandboxEnforcement::Partial => "partial",
++                            }
++                        )),
++                        if sandbox.denied { "; operation denied" } else { "" },
++                    )
++                });
++                let failure_text = match &limit {
++                    Some(limit) if *limit != error.message => format!("{limit}\n{}", error.message),
++                    _ => error.message.clone(),
++                };
++                let denied = result.sandbox.as_ref().is_some_and(|sandbox| sandbox.denied);
++                code_run_failed(format!(
++                    "code run failed ({}): {failure_text}{logs_text}{sandbox_text}{}{}",
++                    error.kind.as_str(),
++                    if denied { escalation_guidance(runtime.sandbox_mode()) } else { "" },
++                    if result.output_truncated { "\nOutput was truncated." } else { "" },
++                ))
++            };
++            let outcome = failure.outcome();
++            if has_images {
++                let (name, code) = failure.info.clone().unwrap_or_default();
++                inner.inspections.lock().unwrap().insert(
++                    call.call_id.clone(),
++                    Inspection {
++                        value: None,
++                        failure: Some((failure.message.clone(), ToolErrorInfo { name, code, reason: None }, outcome.content.clone())),
++                        output: result.output.clone(),
++                    },
++                );
++            }
++            return Ok(with_contexts(outcome));
++        }
++        let mut value = Map::new();
++        value.insert("logs".into(), logs.clone().into());
++        if result.output_truncated {
++            value.insert("outputTruncated".into(), true.into());
++        }
++        if let Some(sandbox) = sandbox_json(&result) {
++            value.insert("sandbox".into(), sandbox);
++        }
++        let value = Value::Object(value);
++        if has_images {
++            inner.inspections.lock().unwrap().insert(
++                call.call_id.clone(),
++                Inspection { value: Some(value.clone()), failure: None, output: result.output.clone() },
++            );
++        }
++        let content = render_run_output(&RunOutput::from_value(&value), escalation_guidance(inner.sandbox_mode()), None, &tool_name);
++        Ok(ToolOutcome {
++            concludes_turn: concluded,
++            ..with_contexts(ToolOutcome::success(content, value))
++        })
++    }
++}
++
++/// A runtime rejection: a coded `PtcRuntimeError` keeps its identity; an
++/// uncoded one becomes `CODE_RUN_FAILED`.
++fn runtime_rejection(error: PtcRuntimeError) -> ToolError {
++    match error.code {
++        Some(code) => ToolError::harness("PtcRuntimeError", code.as_str(), error.message),
++        None => code_run_failed(format!("code run failed: {}", error.message)),
++    }
++}
++
++// ------------------------------------------------------------ the per-run scheduler
++
++/// A settled sub-call as the program receives it.
++struct Settled {
++    is_error: bool,
++    message: String,
++    value: PtcValue,
++    content: Vec<Value>,
++    image_removed: bool,
++}
++
++/// One submitted program call (`PendingDispatch`).
++struct Slot {
++    sub_call_id: String,
++    name: String,
++    /// The dispatched value and its sibling logged copy.
++    arguments: Value,
++    logged: Value,
++    mode: Mutex<Option<ExecutionMode>>,
++    parked: Mutex<Option<PreparedCall>>,
++    /// The parked result before `complete` carried an image.
++    parked_image: AtomicBool,
++    settled: AtomicBool,
++    answer: Mutex<Option<oneshot::Sender<Result<Settled, String>>>>,
++}
++
++impl Slot {
++    fn answer(&self, outcome: Result<Settled, String>) {
++        if let Some(answer) = self.answer.lock().unwrap().take() {
++            let _ = answer.send(outcome);
++        }
++    }
++}
++
++#[derive(Default)]
++struct Lanes {
++    pending: VecDeque<Arc<Slot>>,
++    commit: VecDeque<Arc<Slot>>,
++    in_flight: usize,
++    exclusive: bool,
++    driving: bool,
++}
++
++/// One run's scheduler: starts strictly in submission order, commits in
++/// submission order through the head-of-line cursor, consecutive parallel
++/// calls overlap up to `maxParallelSubCalls`, an exclusive call runs alone
++/// and holds its barrier through its commit. Every ordered stage (start
++/// event, prepare, complete, context deferral, settle) runs in the one
++/// driver lane; only dispatch overlaps.
++struct Run {
++    inner: Arc<Inner>,
++    tools: Arc<Tools>,
++    agent: AgentRef,
++    exec: Arc<ToolExecution>,
++    tool_step: Option<Arc<ToolStep>>,
++    turn: u64,
++    step: u64,
++    call_seq: u64,
++    controller: AbortController,
++    signal: AbortSignal,
++    registry_signal: crate::plugin_host::registries::Signal,
++    attempts: AtomicU64,
++    max_sub_calls: AtomicU64,
++    max_parallel: usize,
++    limit: Mutex<Option<String>>,
++    lanes: Mutex<Lanes>,
++    wake: Notify,
++    driving: watch::Sender<bool>,
++    log_work: watch::Sender<usize>,
++    deferred: Mutex<Vec<Value>>,
++    concluded: AtomicBool,
++}
++
++impl Run {
++    fn new(
++        inner: &Arc<Inner>,
++        tools: Arc<Tools>,
++        call: &ToolInvocation,
++        exec: Arc<ToolExecution>,
++        tool_step: Option<Arc<ToolStep>>,
++        call_signal: &AbortSignal,
++    ) -> Arc<Self> {
++        let controller = AbortController::new();
++        let signal = controller.signal();
++        // The run-scoped abort follows the call's signal in.
++        let follower = controller.clone();
++        let outer = call_signal.clone();
++        let own = signal.clone();
++        tokio::spawn(async move {
++            tokio::select! {
++                reason = outer.wait() => follower.abort(reason),
++                _ = own.wait() => {}
++            }
++        });
++        Arc::new(Self {
++            inner: inner.clone(),
++            tools,
++            agent: call.agent.clone(),
++            exec,
++            tool_step,
++            turn: call.turn,
++            step: call.step,
++            call_seq: call.call_seq,
++            registry_signal: signal.to_registry(),
++            controller,
++            signal,
++            attempts: AtomicU64::new(0),
++            max_sub_calls: AtomicU64::new(u64::MAX),
++            max_parallel: inner.options.config.max_parallel_sub_calls as usize,
++            limit: Mutex::default(),
++            lanes: Mutex::default(),
++            wake: Notify::new(),
++            driving: watch::channel(false).0,
++            log_work: watch::channel(0).0,
++            deferred: Mutex::default(),
++            concluded: AtomicBool::new(false),
++        })
++    }
++
++    fn tool_name(&self) -> &str {
++        &self.inner.options.name
++    }
++
++    fn over_reason(&self) -> Option<String> {
++        self.signal.reason().map(|reason| reason.display())
++    }
++
++    /// The program-side function of one binding.
++    fn binding(self: &Arc<Self>, name: String) -> PtcBindingFunction {
++        let run = Arc::downgrade(self);
++        Arc::new(move |arguments: Value| {
++            let run = run.clone();
++            let name = name.clone();
++            Box::pin(async move {
++                let Some(run) = run.upgrade() else {
++                    return Err(format!("run is over; {name} not dispatched"));
++                };
++                run.call(name, arguments).await
++            })
++        })
++    }
++
++    async fn call(self: Arc<Self>, name: String, arguments: Value) -> Result<PtcResolution, String> {
++        let tool = self.tool_name().to_owned();
++        // FIXME (original): image-producing tools should declare their program result adaptation.
++        let uses_program_image = name == "read_image" || name == "cua";
++        if let Some(reason) = self.over_reason() {
++            return Err(format!("{tool} run is over ({reason}); {name} not dispatched"));
++        }
++        // Counted before queuing so repeated failed calls also exhaust the allowance.
++        let n = self.attempts.fetch_add(1, Ordering::SeqCst) + 1;
++        let max = self.max_sub_calls.load(Ordering::SeqCst);
++        if n > max {
++            let message =
++                tool_call_limit_message(max, n, self.inner.options.config.max_sub_calls_per_minute, &tool);
++            let reason = format!("ToolCallLimitExceededError: {message}");
++            self.controller.abort(AbortReason::Other(reason.clone()));
++            if self.over_reason().as_deref() == Some(reason.as_str()) {
++                *self.limit.lock().unwrap() = Some(message.clone());
++            }
++            return Err(message);
++        }
++        let (answer, settled) = oneshot::channel();
++        let slot = Arc::new(Slot {
++            sub_call_id: format!("{}:ptc:{n}", self.exec.call_id),
++            name: name.clone(),
++            logged: arguments.clone(),
++            arguments,
++            mode: Mutex::default(),
++            parked: Mutex::default(),
++            parked_image: AtomicBool::new(false),
++            settled: AtomicBool::new(false),
++            answer: Mutex::new(Some(answer)),
++        });
++        self.lanes.lock().unwrap().pending.push_back(slot);
++        self.ensure_driver();
++        let outcome = settled
++            .await
++            .unwrap_or_else(|_| Err(format!("{tool} run is over; {name} tool call abandoned")))?;
++        // A budget expiry or outer cancel while this call was in flight
++        // already aborted the dispatch; stop the program now.
++        if let Some(reason) = self.over_reason() {
++            return Err(format!("{tool} run is over ({reason}); {name} result discarded"));
++        }
++        if outcome.is_error {
++            return Err(outcome.message);
++        }
++        if uses_program_image {
++            let images: Vec<&Value> = outcome.content.iter().filter(|block| block["type"] == "image").collect();
++            if images.len() == 1 {
++                return match self.inner.readable_image(&images[0]["attachment"]) {
++                    Ok(Some(image)) => Ok(PtcResolution { value: PtcValue::Image(image), inspection: None }),
++                    _ => Err("Image storage must expose a readable path in the program filesystem".into()),
++                };
++            }
++            if outcome.image_removed {
++                return Err(format!(
++                    "Image output was removed by a tool output policy.\n{}",
++                    text_content(&outcome.content, "\n")
++                ));
++            }
++            if name == "read_image" || images.len() > 1 {
++                return Err("Image-producing tools must return exactly one image".into());
++            }
++        }
++        let is_object = match &outcome.value {
++            PtcValue::Json(value) => value.is_object() || value.is_array(),
++            _ => true,
++        };
++        if is_object && outcome.content.iter().all(|block| block["type"] == "text") {
++            let inspection = outcome.content.iter().map(|block| block["text"].as_str().unwrap_or_default()).collect::<Vec<_>>().join("\n");
++            return Ok(PtcResolution { value: outcome.value, inspection: Some(inspection) });
++        }
++        Ok(PtcResolution { value: outcome.value, inspection: None })
++    }
++
++    /// Start the driver lane unless it runs, and wake it.
++    fn ensure_driver(self: &Arc<Self>) {
++        let start = {
++            let mut lanes = self.lanes.lock().unwrap();
++            let start = !lanes.driving;
++            if start {
++                lanes.driving = true;
++                self.driving.send_replace(true);
++            }
++            start
++        };
++        if start {
++            let run = self.clone();
++            tokio::spawn(async move { run.drive().await });
++        } else {
++            self.wake.notify_one();
++        }
++    }
++
++    /// The single ordered lane: commit the settled head, else start the next
++    /// queued call when its slot is free, else sleep until a body settles or
++    /// a call is submitted; stop at quiescence.
++    async fn drive(self: Arc<Self>) {
++        loop {
++            let head = {
++                let mut lanes = self.lanes.lock().unwrap();
++                if lanes.commit.front().is_some_and(|slot| slot.settled.load(Ordering::SeqCst)) {
++                    lanes.commit.pop_front()
++                } else {
++                    None
++                }
++            };
++            if let Some(slot) = head {
++                self.commit(&slot).await;
++                // The barrier covers post-execute.
++                if *slot.mode.lock().unwrap() == Some(ExecutionMode::Exclusive) {
++                    self.lanes.lock().unwrap().exclusive = false;
++                }
++                continue;
++            }
++            let next = self.lanes.lock().unwrap().pending.front().cloned();
++            if let Some(slot) = next {
++                if let Some(reason) = self.over_reason() {
++                    self.lanes.lock().unwrap().pending.pop_front();
++                    slot.answer(Err(format!("{} run is over ({reason}); {} tool call abandoned", self.tool_name(), slot.name)));
++                    continue;
++                }
++                // Reclassified at start time (fail-closed on registry changes).
++                let entry = self.lookup(&slot.name);
++                let mode = execution_mode(entry.as_ref(), &slot.arguments);
++                let started = {
++                    let mut lanes = self.lanes.lock().unwrap();
++                    let capacity = !lanes.exclusive
++                        && match mode {
++                            ExecutionMode::Exclusive => lanes.in_flight == 0,
++                            ExecutionMode::Parallel => lanes.in_flight < self.max_parallel,
++                        };
++                    if capacity {
++                        if mode == ExecutionMode::Exclusive {
++                            lanes.exclusive = true;
++                        }
++                        lanes.pending.pop_front();
++                        // Joined before start so the commit cursor keeps submission order.
++                        lanes.commit.push_back(slot.clone());
++                    }
++                    capacity
++                };
++                if started {
++                    *slot.mode.lock().unwrap() = Some(mode);
++                    self.start(&slot, entry).await;
++                    continue;
++                }
++            }
++            {
++                let mut lanes = self.lanes.lock().unwrap();
++                if lanes.pending.is_empty() && lanes.commit.is_empty() && lanes.in_flight == 0 {
++                    lanes.driving = false;
++                    self.driving.send_replace(false);
++                    return;
++                }
++            }
++            self.wake.notified().await;
++        }
++    }
++
++    fn lookup(&self, name: &str) -> Option<ToolEntry> {
++        self.inner.binding(name, Some(&self.agent.id()), self.tool_step.as_deref())
++    }
++
++    /// Ordered stage: the start event, then prepare (pre-execute and
++    /// guards); the dispatch it allows is launched to overlap.
++    async fn start(self: &Arc<Self>, slot: &Arc<Slot>, entry: Option<ToolEntry>) {
++        let _ = self.agent.append(
++            "tool/ptc-dispatch-start",
++            ptc_dispatch_start_data(&self.exec, &slot.sub_call_id, &slot.name, &slot.logged),
++            None,
++            false,
++        );
++        let prepared = self
++            .tools
++            .prepare(
++                ToolCall {
++                    agent: self.agent.clone(),
++                    parent: Some(self.exec.call_id.clone()),
++                    root_call_id: Some(self.exec.root_call_id.clone()),
++                    turn: self.turn,
++                    step: self.step,
++                    call_id: slot.sub_call_id.clone(),
++                    name: slot.name.clone(),
++                    arguments: slot.arguments.clone(),
++                    call_seq: self.call_seq,
++                    signal: self.registry_signal.clone(),
++                    tool_step: self.tool_step.clone(),
++                },
++                entry,
++                None,
++            )
++            .await;
++        if !prepared.dispatches() {
++            slot.parked_image.store(has_image(prepared.staged()), Ordering::SeqCst);
++            *slot.parked.lock().unwrap() = Some(prepared);
++            slot.settled.store(true, Ordering::SeqCst);
++            return;
++        }
++        self.lanes.lock().unwrap().in_flight += 1;
++        let run = self.clone();
++        let slot = slot.clone();
++        tokio::spawn(async move {
++            let dispatched = run.tools.dispatch(prepared).await;
++            slot.parked_image.store(has_image(dispatched.staged()), Ordering::SeqCst);
++            *slot.parked.lock().unwrap() = Some(dispatched);
++            slot.settled.store(true, Ordering::SeqCst);
++            run.lanes.lock().unwrap().in_flight -= 1;
++            run.wake.notify_one();
++        });
++    }
++
++    /// Ordered stage: complete (post-execute, finalize, tools/result),
++    /// program images or deferred context, the program's value, the settle
++    /// event as tracked side work.
++    async fn commit(self: &Arc<Self>, slot: &Arc<Slot>) {
++        let Some(parked) = slot.parked.lock().unwrap().take() else { return };
++        let result = self.tools.complete(parked).await;
++        let uses_program_image = slot.name == "read_image" || slot.name == "cua";
++        let images: Vec<Value> = result.content.iter().filter(|block| block["type"] == "image").cloned().collect();
++        let value = result.value.clone().unwrap_or(Value::Null);
++        let mut program_value = None;
++        if !uses_program_image && !result.is_error && !images.is_empty() {
++            // The ordered lane must not fail: a failed substitution keeps the content in model context.
++            let inner = self.inner.clone();
++            let mut image = |reference: &Value| inner.readable_image(reference).map(|image| image.map(PtcValue::Image));
++            match substitute_program_images(&value, &images, &mut image) {
++                Ok(substituted) => program_value = substituted,
++                Err(error) => self.inner.ctx.warn(format!("tools: {} result images stay in model context: {error}", slot.name)),
++            }
++            if program_value.is_none() {
++                self.deferred.lock().unwrap().push(crate::plugins::subagent::continuation_messages::create_user_message(
++                    result.content.clone(),
++                    json!({"kind": "ptc-mode"}),
++                ));
++            }
++        }
++        self.deferred.lock().unwrap().extend(result.additional_contexts.iter().cloned());
++        if result.concludes_turn && !result.is_error {
++            self.concluded.store(true, Ordering::SeqCst);
++        }
++        let image_removed = slot.parked_image.load(Ordering::SeqCst) && images.is_empty();
++        // The program gets its value now; the log listener never delays it.
++        slot.answer(Ok(Settled {
++            is_error: result.is_error,
++            message: result.error.as_ref().map(|error| error.message.clone()).unwrap_or_default(),
++            value: program_value.unwrap_or(PtcValue::Json(value)),
++            content: result.content.clone(),
++            image_removed,
++        }));
++        self.log_work.send_modify(|count| *count += 1);
++        let run = self.clone();
++        let slot = slot.clone();
++        tokio::spawn(async move {
++            let logged = run
++                .tools
++                .shape_dispatch_log(PtcDispatchLog {
++                    exec: run.exec.clone(),
++                    sub_call_id: slot.sub_call_id.clone(),
++                    name: slot.name.clone(),
++                    is_error: result.is_error,
++                    content: result.content.clone(),
++                })
++                .await;
++            if let Ok(data) = ptc_dispatch_data(&run.exec, &slot.sub_call_id, &slot.name, &slot.logged, &result, logged) {
++                let _ = run.agent.append("tool/ptc-dispatch", data, None, false);
++            }
++            run.log_work.send_modify(|count| *count -= 1);
++        });
++        // Backpressure: beyond the pool cap of pending log appends, later
++        // sub-calls cannot start.
++        let max = self.max_parallel;
++        let _ = self.log_work.subscribe().wait_for(|count| *count <= max).await;
++    }
++
++    /// Every dispatch settled and committed, and every settle event appended.
++    async fn drain(self: &Arc<Self>) {
++        self.ensure_driver();
++        let _ = self.driving.subscribe().wait_for(|driving| !driving).await;
++        let _ = self.log_work.subscribe().wait_for(|count| *count == 0).await;
++    }
++}
++
++fn has_image(outcome: Option<&ToolOutcome>) -> bool {
++    outcome.is_some_and(|outcome| outcome.content.iter().any(|block| block["type"] == "image"))
++}
++
++/// `extractTextContent(content, { separator })`.
++fn text_content(content: &[Value], separator: &str) -> String {
++    content.iter().filter(|block| block["type"] == "text").filter_map(|block| block["text"].as_str()).collect::<Vec<_>>().join(separator)
++}
+--- /dev/null
++++ b/runtime/src/plugins/ptc/registry/tests.rs
+@@ -0,0 +1,978 @@
++//! Ported cases of packages/core/tool-registry-ptc/tests/ptc.spec.ts against
++//! an in-repo fake runtime (the original's `FakeRuntime`): the registry is
++//! the scope's root, programs call bindings through the staged tools
++//! pipeline, and the entry schema texts were recorded from the original
++//! (`fixtures/run-code.json`, rust-spine/tmpE/expected/record-run-code.mts).
++use super::images::substitute_program_images;
++use super::program::{PtcToolRegistry, PtcToolRegistryOptions, RUN_CODE_NAME};
++use super::Config;
++use crate::plugin_host::context::Scope;
++use crate::plugin_host::fiber::Plugin;
++use crate::plugin_host::registries::system_prompt::{AssembleContext, Rendered, SystemPrompt};
++use crate::plugin_host::registries::tools::*;
++use crate::plugin_host::registries::{never, AgentRef, Signal};
++use crate::plugin_host::{BoxFuture, Context, FiberState, Root, RootFacts};
++use crate::plugins::agent_loop::{Agent, Agents};
++use crate::plugins::permissions::sandbox::{SandboxEnforcement, SandboxMode};
++use crate::plugins::ptc::seam::*;
++use serde_json::{json, Value};
++use std::collections::HashMap;
++use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
++use std::sync::{Arc, Mutex};
++use std::time::Duration;
++
++type Behavior = Arc<dyn Fn(PtcRunSpec) -> BoxFuture<'static, Result<PtcRunResult, PtcRuntimeError>> + Send + Sync>;
++
++/// A scriptable runtime: each test sets `behavior` to drive the bindings.
++struct Fake {
++    behavior: Mutex<Behavior>,
++    format: PtcProgramFormat,
++    instructions: String,
++    retains: bool,
++    mode: Option<SandboxMode>,
++    timeout: Option<(f64, f64)>,
++    /// The deadline the resolver applies when the call names none.
++    deadline: Option<f64>,
++    released: Mutex<Vec<StateOwner>>,
++    /// Whether the last run's signal had aborted when each release started.
++    aborted_at_release: Mutex<Vec<bool>>,
++    release_fails: AtomicBool,
++    last: Mutex<Option<PtcRunSpec>>,
++}
++
++impl Fake {
++    fn new() -> Self {
++        Self {
++            behavior: Mutex::new(Arc::new(|_| Box::pin(async { Ok(PtcRunResult::default()) }))),
++            format: PtcProgramFormat::FunctionBody,
++            instructions: String::new(),
++            retains: false,
++            mode: None,
++            timeout: None,
++            deadline: Some(120_000.0),
++            released: Mutex::default(),
++            aborted_at_release: Mutex::default(),
++            release_fails: AtomicBool::new(false),
++            last: Mutex::default(),
++        }
++    }
++    fn behave(&self, behavior: impl Fn(PtcRunSpec) -> BoxFuture<'static, Result<PtcRunResult, PtcRuntimeError>> + Send + Sync + 'static) {
++        *self.behavior.lock().unwrap() = Arc::new(behavior);
++    }
++}
++
++impl PtcRuntime for Fake {
++    fn language(&self) -> &str {
++        "typescript"
++    }
++    fn isolation(&self) -> &str {
++        "fake"
++    }
++    fn program_format(&self) -> PtcProgramFormat {
++        self.format
++    }
++    fn retains_state(&self) -> bool {
++        self.retains
++    }
++    fn execution_instructions(&self) -> String {
++        self.instructions.clone()
++    }
++    fn sandbox_mode(&self) -> Option<SandboxMode> {
++        self.mode
++    }
++    fn timeout(&self) -> Option<(f64, f64)> {
++        self.timeout
++    }
++    fn release(&self, owner: &StateOwner) -> BoxFuture<'static, Result<(), String>> {
++        self.released.lock().unwrap().push(owner.clone());
++        let aborted = self.last.lock().unwrap().as_ref().and_then(|spec| spec.signal.as_ref()).is_some_and(|signal| signal.aborted());
++        self.aborted_at_release.lock().unwrap().push(aborted);
++        let fails = self.release_fails.load(Ordering::SeqCst);
++        Box::pin(async move { if fails { Err("cleanup failed".into()) } else { Ok(()) } })
++    }
++    fn resolve(&self, request: PtcRunRequest) -> Result<PtcRunSpec, PtcRuntimeError> {
++        Ok(PtcRunSpec {
++            program: request.program,
++            discard_completion: request.discard_completion,
++            state_owner: request.state_owner,
++            bindings: request.bindings,
++            cwd: request.cwd.unwrap_or_else(|| ".".into()),
++            timeout_ms: request.timeout_ms.unwrap_or(self.deadline),
++            sandbox_policy: request.sandbox_policy,
++            signal: request.signal,
++        })
++    }
++    fn run(&self, spec: PtcRunSpec) -> BoxFuture<'static, Result<PtcRunResult, PtcRuntimeError>> {
++        *self.last.lock().unwrap() = Some(spec.clone());
++        let behavior = self.behavior.lock().unwrap().clone();
++        behavior(spec)
++    }
++}
++
++fn binding(spec: &PtcRunSpec, name: &str) -> PtcBindingFunction {
++    spec.bindings[0].function(name).cloned().unwrap_or_else(|| panic!("no binding {name}"))
++}
++
++fn printed(text: &str) -> PtcRunResult {
++    PtcRunResult { output: vec![PtcOutput::Text(text.into())], ..PtcRunResult::default() }
++}
++
++fn failed(message: String) -> PtcRunResult {
++    PtcRunResult { error: Some(PtcRunFailure::new(PtcFailureKind::Exception, message)), ..PtcRunResult::default() }
++}
++
++fn json_of(value: &PtcValue) -> Value {
++    match value {
++        PtcValue::Json(value) => value.clone(),
++        other => panic!("not plain JSON: {other:?}"),
++    }
++}
++
++/// A binding tool: returns `{tool, args}` and one text block, optionally
++/// after a delay, recording overlap and start/end order.
++struct Probe {
++    name: &'static str,
++    parallel: bool,
++    delay: u64,
++    active: Arc<AtomicUsize>,
++    peak: Arc<AtomicUsize>,
++    order: Arc<Mutex<Vec<String>>>,
++    outcome: Option<ToolOutcome>,
++}
++
++impl Probe {
++    fn new(name: &'static str) -> Self {
++        Self { name, parallel: false, delay: 0, active: Arc::default(), peak: Arc::default(), order: Arc::default(), outcome: None }
++    }
++}
++
++impl ToolHandler for Probe {
++    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
++        let (name, delay, active, peak, order, outcome) =
++            (self.name, self.delay, self.active.clone(), self.peak.clone(), self.order.clone(), self.outcome.clone());
++        Box::pin(async move {
++            let now = active.fetch_add(1, Ordering::SeqCst) + 1;
++            peak.fetch_max(now, Ordering::SeqCst);
++            order.lock().unwrap().push(format!("start:{}", call.call_id));
++            if delay > 0 {
++                let mut signal = call.signal.clone();
++                tokio::select! {
++                    _ = tokio::time::sleep(Duration::from_millis(delay)) => {}
++                    _ = signal.wait_for(|fired| *fired) => {}
++                }
++            }
++            order.lock().unwrap().push(format!("end:{}", call.call_id));
++            active.fetch_sub(1, Ordering::SeqCst);
++            outcome.unwrap_or_else(|| {
++                ToolOutcome::success(
++                    vec![json!({"type": "text", "text": format!("{name} ran")})],
++                    json!({"tool": name, "args": call.arguments}),
++                )
++            })
++        })
++    }
++    fn is_concurrency_safe(&self, _args: &Value) -> bool {
++        self.parallel
++    }
++    fn output_schema(&self) -> Option<Value> {
++        Some(json!({"type": "object", "properties": {"tool": {"type": "string"}}, "required": ["tool"], "additionalProperties": false}))
++    }
++}
++
++fn definition(name: &str) -> ToolDefinition {
++    ToolDefinition {
++        name: name.into(),
++        description: format!("Tool {name}."),
++        parameters: json!({"type": "object", "properties": {"n": {"type": "number"}}}),
++        defer_loading: false,
++    }
++}
++
++struct Setup {
++    ctx: Context,
++    _dir: tempfile::TempDir,
++    tools: Arc<Tools>,
++    registry: PtcToolRegistry,
++    fake: Arc<Fake>,
++    agent: Arc<Agent>,
++    turn: Mutex<u64>,
++}
++
++fn package(name: &str) -> Arc<dyn Plugin> {
++    crate::plugins::core::plugin(name)
++        .or_else(|| crate::plugins::agent_loop::plugin(name))
++        .or_else(|| crate::plugins::session_persistence_jsonl::plugin(name))
++        .or_else(|| crate::plugins::interim::plugin(name))
++        .unwrap_or_else(|| panic!("no plugin {name}"))
++}
++
++fn root() -> (Context, tempfile::TempDir) {
++    let dir = tempfile::tempdir().unwrap();
++    let ctx = Root::new(RootFacts {
++        home: dir.path().to_path_buf(),
++        cwd: dir.path().to_string_lossy().into_owned(),
++        env: HashMap::new(),
++        platform: "darwin",
++        resolve_package: Box::new(|_| None),
++    });
++    (ctx, dir)
++}
++
++async fn setup_with(config: Value, fake: Fake) -> Setup {
++    let (ctx, dir) = root();
++    let sessions = dir.path().join("sessions").to_string_lossy().into_owned();
++    for (name, config) in [
++        ("@deepseek-ai/dsh-session-persistence-jsonl", json!({"root": sessions, "compression": "none"})),
++        ("@deepseek-ai/dsh-llm", json!({})),
++        ("@deepseek-ai/dsh-agent", json!({})),
++        ("@deepseek-ai/dsh-agent-loop", json!({})),
++        ("@deepseek-ai/dsh-system-prompt", json!({})),
++        ("@deepseek-ai/dsh-tools", json!({})),
++        ("@deepseek-ai/dsh-working-directory", json!({})),
++    ] {
++        let fiber = ctx.plugin(package(name), config, Scope::default()).unwrap();
++        assert_eq!(fiber.state(), FiberState::Active, "{name}: {:?}", fiber.error());
++    }
++    let fake = Arc::new(fake);
++    let registry = PtcToolRegistry::new(
++        &ctx,
++        PtcToolRegistryOptions {
++            name: RUN_CODE_NAME.into(),
++            description: None,
++            runtime: Some(fake.clone() as PtcRuntimeHandle),
++            config: Config::parse(&config).unwrap(),
++        },
++    )
++    .unwrap();
++    registry.mount_root(&ctx).unwrap();
++    let tools = ctx.get::<Tools>("tools").unwrap();
++    let cwd = dir.path().to_string_lossy().into_owned();
++    let agent = ctx.get::<Agents>("agents").unwrap().create("ptc", &cwd, "mock", "mock").await.unwrap();
++    Setup { ctx, _dir: dir, tools, registry, fake, agent, turn: Mutex::new(0) }
++}
++
++async fn setup() -> Setup {
++    setup_with(json!({}), Fake::new()).await
++}
++
++impl Setup {
++    fn handle(&self) -> AgentRef {
++        self.agent.clone()
++    }
++    fn register(&self, name: &'static str, handler: Probe) -> crate::plugin_host::Effect {
++        self.tools.register(&self.ctx, definition(name), Some(Arc::new(handler))).unwrap()
++    }
++    fn events(&self) -> Vec<Value> {
++        self.agent.session().logical_events().unwrap().iter().map(|text| serde_json::from_str(text).unwrap()).collect()
++    }
++    /// Queued user messages (inbox events) whose first text block is `text`.
++    fn queued(&self, text: &str) -> Vec<Value> {
++        let mut found = Vec::new();
++        for event in self.events() {
++            let mut stack = vec![event];
++            while let Some(node) = stack.pop() {
++                if node["role"] == "user" && node["content"][0]["text"] == text {
++                    found.push(node);
++                    continue;
++                }
++                match node {
++                    Value::Array(items) => stack.extend(items),
++                    Value::Object(map) => stack.extend(map.into_iter().map(|(_, v)| v)),
++                    _ => {}
++                }
++            }
++        }
++        found
++    }
++    fn of_type(&self, kind: &str) -> Vec<Value> {
++        self.events().into_iter().filter(|event| event["type"] == kind).map(|event| event["data"].clone()).collect()
++    }
++    /// One model step calling `run_code`; returns the recorded `tool/result` data.
++    async fn run(&self, arguments: Value) -> Value {
++        self.run_with(arguments, never()).await.0
++    }
++    async fn run_with(&self, arguments: Value, signal: Signal) -> (Value, ToolBatchResult) {
++        let step = self.tools.capture_step("ptc").unwrap();
++        let turn = {
++            let mut turn = self.turn.lock().unwrap();
++            *turn += 1;
++            *turn
++        };
++        let call = json!({"id": format!("call{turn}"), "name": RUN_CODE_NAME, "arguments": arguments});
++        let batch = self.tools.execute_step(&self.handle(), turn, 1, &[call], &signal, Some(step)).await.unwrap();
++        (self.of_type("tool/result").pop().unwrap(), batch)
++    }
++}
++
++fn program(code: &str) -> Value {
++    json!({"code": code, "description": "Run a test program"})
++}
++
++fn text_of(result: &Value) -> String {
++    result["message"]["content"][0]["text"].as_str().unwrap_or_default().to_owned()
++}
++
++fn tool_limit(limit: u64, call: u64) -> String {
++    super::tool_call_limit_message(limit, call, 1, RUN_CODE_NAME)
++}
++
++// ------------------------------------------------------------ schema and prompt
++
++/// The entry's projected description and parameters per runtime shape, as
++/// recorded from the original (`createRunCodeTransport` getters).
++#[test]
++fn the_entry_projects_the_recorded_original_schema() {
++    let recorded: Value = serde_json::from_str(include_str!("../fixtures/run-code.json")).unwrap();
++    let (ctx, _dir) = root();
++    for case in recorded.as_array().unwrap() {
++        let variant = &case["variant"];
++        let mut fake = Fake::new();
++        fake.format = match variant["programFormat"].as_str().unwrap() {
++            "function-body" => PtcProgramFormat::FunctionBody,
++            "scoped-repl" => PtcProgramFormat::ScopedRepl,
++            _ => PtcProgramFormat::Repl,
++        };
++        fake.instructions = variant["executionInstructions"].as_str().unwrap_or_default().into();
++        fake.mode = variant["sandboxMode"].as_str().and_then(SandboxMode::parse);
++        fake.timeout = variant["timeout"].as_object().map(|t| (t["defaultMs"].as_f64().unwrap(), t["maxMs"].as_f64().unwrap()));
++        let fake: PtcRuntimeHandle = Arc::new(fake);
++        let options = |name: &str, description: Option<&str>| PtcToolRegistryOptions {
++            name: name.into(),
++            description: description.map(str::to_owned),
++            runtime: Some(fake.clone()),
++            config: Config::parse(&Value::Null).unwrap(),
++        };
++        let entry = PtcToolRegistry::new(&ctx, options(RUN_CODE_NAME, None)).unwrap().entry().definition;
++        assert_eq!(entry.description, case["description"].as_str().unwrap(), "{variant}");
++        assert_eq!(entry.parameters.to_string(), case["parameters"].to_string(), "{variant}");
++        let custom = PtcToolRegistry::new(&ctx, options("program", Some("Custom capability text."))).unwrap().entry().definition;
++        assert_eq!(custom.description, case["custom"].as_str().unwrap());
++    }
++}
++
++/// "mode 'ptc' contributes exactly [run_code] plus the SDK section declaring
++/// the other tools", "states the run_code-only rule BEFORE the per-tool
++/// guidance", "fails a program call from a step that did not declare the
++/// entry and renders PTC guidance only for declaring steps", "denies a
++/// model-direct native-tool call under PTC mode as UNKNOWN_TOOL".
++#[tokio::test]
++async fn the_root_declares_run_code_and_the_sdk_only_for_declaring_steps() {
++    let s = setup().await;
++    let _echo = s.register("echo", Probe::new("echo"));
++    assert_eq!(s.tools.definitions_for("ptc").iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), [RUN_CODE_NAME]);
++    let prompt = s.ctx.get::<SystemPrompt>("systemPrompt").unwrap();
++    let assemble = |step: Option<Arc<ToolStep>>| -> Vec<Rendered> {
++        assemble_for_step(step, || {
++            prompt
++                .assemble(&AssembleContext { agent: Some(s.handle()), provider: "mock".into(), model: "mock".into() })
++                .unwrap()
++                .sections
++        })
++    };
++    let step = s.tools.capture_step("ptc").unwrap();
++    let sections = assemble(Some(step.clone()));
++    let names: Vec<&str> = sections.iter().map(|section| section.name.as_str()).collect();
++    let only = names.iter().position(|name| *name == "tools:ptc-only").expect("ptc-only rule");
++    let sdk = names.iter().position(|name| *name == "tools:sdk").expect("sdk");
++    assert!(only < sdk);
++    assert_eq!((sections[only].order, sections[sdk].order), (800.0, 5000.0));
++    assert_eq!(sections[only].text, super::PTC_ONLY_INSTRUCTION);
++    let expected = super::ts_types::render_tools_sdk(
++        &[super::ts_types::ToolSdkSchema {
++            name: "echo".into(),
++            description: "Tool echo.".into(),
++            parameters: definition("echo").parameters,
++            output: Probe::new("echo").output_schema().unwrap(),
++        }],
++        PtcProgramFormat::FunctionBody,
++    );
++    assert_eq!(sections[sdk].text, expected.trim());
++    assert!(sections[sdk].text.contains("  echo: {\n    tool: string;\n  };"));
++    let tool_sections = |sections: Vec<Rendered>| sections.into_iter().filter(|section| section.name.starts_with("tools:") && !section.text.is_empty()).count();
++    assert_eq!(tool_sections(assemble(None)), 0);
++    let foreign = ToolStep::new("ptc", vec![ToolEntry::new(definition("other"), None)]);
++    assert_eq!(tool_sections(assemble(Some(foreign.clone()))), 0);
++    // A step that did not declare the entry cannot run it.
++    let call = json!({"id": "x", "name": RUN_CODE_NAME, "arguments": program("1")});
++    s.tools.execute_step(&s.handle(), 9, 1, &[call], &never(), Some(foreign)).await.unwrap();
++    assert_eq!(s.of_type("tool/result").pop().unwrap()["error"]["code"], "UNKNOWN_TOOL");
++    // The binding itself is not callable directly.
++    let call = json!({"id": "y", "name": "echo", "arguments": {}});
++    s.tools.execute_step(&s.handle(), 9, 2, &[call], &never(), Some(step)).await.unwrap();
++    assert_eq!(text_of(&s.of_type("tool/result").pop().unwrap()), "Error: unknown tool \"echo\"; tools you can call directly: run_code");
++}
++
++/// "pins the bindings a step first declared, so later registrations wait for
++/// the next step", "shares step bindings with the SDK and rejects a binding
++/// replaced after the step pinned it".
++#[tokio::test]
++async fn a_step_pins_its_bindings() {
++    let s = setup().await;
++    let old = s.register("swap", Probe::new("old"));
++    let step = s.tools.capture_step("ptc").unwrap();
++    let names = |step: &ToolStep| -> Vec<String> {
++        s.registry.bindings(Some("ptc"), Some(step)).unwrap().into_iter().map(|e| e.definition.name).collect()
++    };
++    assert_eq!(names(&step), ["swap"]);
++    let _later = s.register("later", Probe::new("later"));
++    old.dispose();
++    let _new = s.register("swap", Probe::new("new"));
++    assert_eq!(names(&step), ["swap"]);
++    assert_eq!(names(&s.tools.capture_step("ptc").unwrap()), ["later", "swap"]);
++    s.fake.behave(|spec| {
++        Box::pin(async move {
++            Ok(match binding(&spec, "swap")(json!({})).await {
++                Ok(value) => printed(&json_of(&value.value).to_string()),
++                Err(error) => failed(error),
++            })
++        })
++    });
++    // A program of the pinned step calls the replaced binding: unknown tool.
++    let call = json!({"id": "p", "name": RUN_CODE_NAME, "arguments": program("swap")});
++    s.tools.execute_step(&s.handle(), 1, 1, &[call], &never(), Some(step)).await.unwrap();
++    assert_eq!(text_of(&s.of_type("tool/result").pop().unwrap()), "Error: code run failed (exception): unknown tool \"swap\"");
++    assert_eq!(text_of(&s.run(program("swap")).await), json!({"tool": "new", "args": {}}).to_string());
++}
++
++// ------------------------------------------------------------ the bridge
++
++/// "bridges tool calls, returns only the curated output, and logs one event
++/// per dispatch", "exposes only an opaque parent token to nested result
++/// observers": nested calls run the pipeline with the parent and root ids,
++/// append ptc-dispatch(-start) pairs and no tool/call of their own.
++#[tokio::test]
++async fn bridges_tool_calls_and_logs_one_event_pair_per_dispatch() {
++    let s = setup().await;
++    let _echo = s.register("echo", Probe::new("echo"));
++    let observed = Arc::new(Mutex::new(Vec::new()));
++    s.ctx
++        .on::<ToolsResult>(Arc::new({
++            let observed = observed.clone();
++            move |exec: &ToolExecution, _: &ToolOutcome| {
++                observed.lock().unwrap().push((exec.call_id.clone(), exec.parent.clone(), exec.root_call_id.clone()));
++            }
++        }))
++        .unwrap();
++    let received = Arc::new(Mutex::new(Vec::new()));
++    let seen = received.clone();
++    s.fake.behave(move |spec| {
++        let seen = seen.clone();
++        Box::pin(async move {
++            let echo = binding(&spec, "echo");
++            for n in [1, 2] {
++                let resolution = echo(json!({"n": n})).await.unwrap();
++                seen.lock().unwrap().push((json_of(&resolution.value), resolution.inspection));
++            }
++            Ok(printed("curated"))
++        })
++    });
++    let result = s.run(program("two calls")).await;
++    assert_eq!(result["message"]["content"], json!([{"type": "text", "text": "curated"}]));
++    assert_eq!(result["message"]["isError"], false);
++    assert_eq!(
++        *received.lock().unwrap(),
++        [
++            (json!({"tool": "echo", "args": {"n": 1}}), Some("echo ran".to_owned())),
++            (json!({"tool": "echo", "args": {"n": 2}}), Some("echo ran".to_owned())),
++        ]
++    );
++    assert_eq!(
++        s.of_type("tool/ptc-dispatch-start")[0],
++        json!({"rootCallId": "call1", "parentCallId": "call1", "subCallId": "call1:ptc:1", "name": "echo", "arguments": {"n": 1}})
++    );
++    let settles = s.of_type("tool/ptc-dispatch");
++    assert_eq!(settles.len(), 2);
++    assert_eq!(
++        settles[1],
++        json!({"rootCallId": "call1", "parentCallId": "call1", "subCallId": "call1:ptc:2", "name": "echo",
++            "arguments": {"n": 2}, "isError": false, "content": [{"type": "text", "text": "echo ran"}]})
++    );
++    let kinds: Vec<String> =
++        s.events().iter().filter_map(|e| e["type"].as_str().map(str::to_owned)).filter(|t| t.starts_with("tool/")).collect();
++    assert_eq!(kinds, ["tool/call", "tool/ptc-dispatch-start", "tool/ptc-dispatch", "tool/ptc-dispatch-start", "tool/ptc-dispatch", "tool/result"]);
++    assert_eq!(
++        *observed.lock().unwrap(),
++        [
++            ("call1:ptc:1".to_owned(), Some("call1".to_owned()), "call1".to_owned()),
++            ("call1:ptc:2".to_owned(), Some("call1".to_owned()), "call1".to_owned()),
++            ("call1".to_owned(), None, "call1".to_owned()),
++        ]
++    );
++}
++
++/// "rejects the program-side call when the tool errors, with the tool error
++/// text", "a tools/pre-execute deny reaches the program as a binding
++/// rejection", "a tool unregistered between binding enumeration and
++/// dispatch fails as unknown tool".
++#[tokio::test]
++async fn nested_failures_reach_the_program_as_rejections() {
++    let s = setup().await;
++    let mut broken = Probe::new("broken");
++    broken.outcome = Some(ToolOutcome::failure("disk on fire", None));
++    let _broken = s.register("broken", broken);
++    let _denied = s.register("denied", Probe::new("denied"));
++    let gone = s.register("gone", Probe::new("gone"));
++    s.ctx
++        .on::<ToolsPreExecute>(Arc::new(|exec: Arc<ToolExecution>, next| {
++            Box::pin(async move {
++                if exec.name == "denied" {
++                    return Ok(PreToolDecision::Deny { reason: "policy says no".into(), info: None });
++                }
++                next().await
++            })
++        }))
++        .unwrap();
++    let slot = Arc::new(Mutex::new(Some(gone)));
++    s.fake.behave(move |spec| {
++        let slot = slot.clone();
++        Box::pin(async move {
++            let mut lines = Vec::new();
++            for name in ["broken", "denied"] {
++                lines.push(binding(&spec, name)(json!({})).await.unwrap_err());
++            }
++            let gone = slot.lock().unwrap().take();
++            if let Some(effect) = gone {
++                effect.dispose();
++            }
++            lines.push(binding(&spec, "gone")(json!({})).await.unwrap_err());
++            Ok(printed(&lines.join("|")))
++        })
++    });
++    assert_eq!(text_of(&s.run(program("failures")).await), "disk on fire|policy says no|unknown tool \"gone\"");
++    let settles = s.of_type("tool/ptc-dispatch");
++    assert_eq!(settles.iter().map(|d| d["isError"].clone()).collect::<Vec<_>>(), [json!(true), json!(true), json!(true)]);
++    assert_eq!(settles[2]["error"], json!({"name": "ToolNotFoundError", "code": "UNKNOWN_TOOL"}));
++}
++
++/// "allows N calls with the timeout-derived allowance, rejects later
++/// attempts, and resets for the next program", "does not impose a finite
++/// call allowance when the runtime resolves no deadline".
++#[tokio::test]
++async fn the_call_allowance_follows_the_timeout() {
++    let s = setup_with(json!({"maxSubCallsPerMinute": 1}), Fake::new()).await;
++    let _echo = s.register("echo", Probe::new("echo"));
++    let attempts = Arc::new(Mutex::new(Vec::new()));
++    let seen = attempts.clone();
++    s.fake.behave(move |spec| {
++        let seen = seen.clone();
++        Box::pin(async move {
++            let echo = binding(&spec, "echo");
++            for _ in 0..3 {
++                let ok = echo(json!({})).await.is_ok();
++                seen.lock().unwrap().push(ok);
++            }
++            // After the limit aborted the run, a further call is not dispatched.
++            let after = echo(json!({})).await.unwrap_err();
++            seen.lock().unwrap().push(after.contains("run is over (ToolCallLimitExceededError: "));
++            Ok(failed(format!("ToolCallError: {}", tool_limit(2, 3))))
++        })
++    });
++    let result = s.run(program("loop")).await;
++    assert_eq!(*attempts.lock().unwrap(), [true, true, false, true]);
++    let limit = tool_limit(2, 3);
++    assert_eq!(text_of(&result), format!("Error: code run failed (exception): {limit}\nToolCallError: {limit}"));
++    assert_eq!(result["error"], json!({"name": "CodeRunFailedError", "code": "CODE_RUN_FAILED"}));
++    assert_eq!(s.of_type("tool/ptc-dispatch-start").len(), 2);
++    // The next program starts with a fresh allowance.
++    attempts.lock().unwrap().clear();
++    assert!(text_of(&s.run(program("again")).await).starts_with("Error: code run failed"));
++    assert_eq!(*attempts.lock().unwrap(), [true, true, false, true]);
++    // No deadline: no finite allowance.
++    let mut unbounded = Fake::new();
++    unbounded.deadline = None;
++    let free = setup_with(json!({"maxSubCallsPerMinute": 1}), unbounded).await;
++    let _echo = free.register("echo", Probe::new("echo"));
++    free.fake.behave(|spec| {
++        Box::pin(async move {
++            for _ in 0..5 {
++                binding(&spec, "echo")(json!({})).await.unwrap();
++            }
++            Ok(printed("five"))
++        })
++    });
++    assert_eq!(text_of(&free.run(program("five")).await), "five");
++}
++
++/// "overlaps concurrency-safe calls under Promise.all and logs a start event
++/// per dispatch", "maxParallelSubCalls caps the overlap window", "an
++/// exclusive call bars overlap: safe calls drain first, it runs alone,
++/// later calls wait", "post-execute and context commitment stay in
++/// submission order under out-of-order completion".
++#[tokio::test]
++async fn the_scheduler_overlaps_safe_calls_and_isolates_exclusive_ones() {
++    let s = setup_with(json!({"maxParallelSubCalls": 2}), Fake::new()).await;
++    let peak = Arc::new(AtomicUsize::new(0));
++    let active = Arc::new(AtomicUsize::new(0));
++    let order = Arc::new(Mutex::new(Vec::new()));
++    let probe = |name: &'static str, parallel: bool, delay: u64| Probe {
++        name,
++        parallel,
++        delay,
++        active: active.clone(),
++        peak: peak.clone(),
++        order: order.clone(),
++        outcome: None,
++    };
++    let _slow = s.register("slow", probe("slow", true, 60));
++    let _fast = s.register("fast", probe("fast", true, 5));
++    let _excl = s.register("excl", probe("excl", false, 5));
++    let commits = Arc::new(Mutex::new(Vec::new()));
++    s.ctx
++        .on::<ToolsPostExecute>(Arc::new({
++            let commits = commits.clone();
++            move |input: Arc<PostExecute>, next| {
++                commits.lock().unwrap().push(input.exec.call_id.clone());
++                Box::pin(async move { next().await })
++            }
++        }))
++        .unwrap();
++    s.fake.behave(|spec| {
++        Box::pin(async move {
++            let calls: Vec<_> = ["slow", "fast", "fast", "excl", "fast"]
++                .into_iter()
++                .map(|name| tokio::spawn(binding(&spec, name)(json!({}))))
++                .collect();
++            let mut ok = true;
++            for call in calls {
++                ok &= call.await.unwrap().is_ok();
++            }
++            Ok(printed(if ok { "all" } else { "some failed" }))
++        })
++    });
++    assert_eq!(text_of(&s.run(program("parallel")).await), "all");
++    assert_eq!(peak.load(Ordering::SeqCst), 2, "the pool caps overlap at maxParallelSubCalls");
++    let order = order.lock().unwrap().clone();
++    let at = |entry: &str| order.iter().position(|e| e == entry).unwrap_or_else(|| panic!("{entry} in {order:?}"));
++    // slow and the first fast overlap; the exclusive call starts after every
++    // earlier call ended, and the next one waits for it.
++    assert!(at("start:call1:ptc:2") < at("end:call1:ptc:1"));
++    for earlier in 1..=3 {
++        assert!(at(&format!("end:call1:ptc:{earlier}")) < at("start:call1:ptc:4"));
++    }
++    assert!(at("end:call1:ptc:4") < at("start:call1:ptc:5"));
++    // Post-execute runs in submission order although fast calls finished first.
++    assert_eq!(*commits.lock().unwrap(), ["call1:ptc:1", "call1:ptc:2", "call1:ptc:3", "call1:ptc:4", "call1:ptc:5", "call1"]);
++}
++
++/// "aborting the outer signal aborts the in-flight sub-dispatch and abandons
++/// queued ones", "a queued-unstarted call abandoned by run settlement logs no
++/// start event", "short-circuits a pre-aborted outer signal before the PTC
++/// runtime".
++#[tokio::test]
++async fn outer_cancellation_aborts_in_flight_and_abandons_queued_calls() {
++    let s = setup().await;
++    let mut hold = Probe::new("hold");
++    hold.delay = 10_000;
++    let _hold = s.register("hold", hold);
++    let (sender, receiver) = tokio::sync::watch::channel(false);
++    let outcomes = Arc::new(Mutex::new(Vec::new()));
++    let seen = outcomes.clone();
++    s.fake.behave(move |spec| {
++        let seen = seen.clone();
++        Box::pin(async move {
++            let first = tokio::spawn(binding(&spec, "hold")(json!({})));
++            let second = tokio::spawn(binding(&spec, "hold")(json!({})));
++            for call in [first, second] {
++                let error = call.await.unwrap().map(|_| ()).unwrap_err();
++                seen.lock().unwrap().push(error);
++            }
++            Ok(PtcRunResult { error: Some(PtcRunFailure::new(PtcFailureKind::Abort, "aborted")), ..PtcRunResult::default() })
++        })
++    });
++    let cancel = tokio::spawn(async move {
++        tokio::time::sleep(Duration::from_millis(50)).await;
++        let _ = sender.send(true);
++        sender
++    });
++    let (result, _) = s.run_with(program("hold"), receiver).await;
++    drop(cancel.await);
++    assert_eq!(text_of(&result), "Error: tool call aborted");
++    assert_eq!(result["error"], json!({"name": "AbortError", "code": "ABORTED"}));
++    let outcomes = outcomes.lock().unwrap().clone();
++    assert!(outcomes[0].ends_with("; hold result discarded"), "{}", outcomes[0]);
++    assert!(outcomes[1].ends_with("; hold tool call abandoned"), "{}", outcomes[1]);
++    // The started call logged its pair; the abandoned one logged nothing.
++    assert_eq!(s.of_type("tool/ptc-dispatch-start").len(), 1);
++    assert_eq!(s.of_type("tool/ptc-dispatch").len(), 1);
++    // A pre-aborted call never reaches the runtime.
++    *s.fake.last.lock().unwrap() = None;
++    let (sender, receiver) = tokio::sync::watch::channel(true);
++    let (result, _) = s.run_with(program("x"), receiver).await;
++    drop(sender);
++    assert!(s.fake.last.lock().unwrap().is_none());
++    assert_eq!(result["error"]["code"], "ABORTED_BEFORE_DISPATCH");
++}
++
++/// "defers sub-call additionalContexts onto the outer run_code result",
++/// "forwards a nested terminal conclusion onto the successful run_code
++/// result", "keeps sub-call contexts when run_code fails after the nested
++/// dispatch".
++#[tokio::test]
++async fn nested_contexts_and_conclusions_reach_the_outer_result() {
++    let s = setup().await;
++    let noting = |name: &'static str| {
++        let mut probe = Probe::new(name);
++        probe.outcome = Some(ToolOutcome {
++            additional_contexts: vec![crate::plugins::subagent::continuation_messages::create_user_message(
++                vec![json!({"type": "text", "text": "note"})],
++                json!({"kind": "ptc-mode"}),
++            )],
++            concludes_turn: true,
++            ..ToolOutcome::success(vec![json!({"type": "text", "text": "noted"})], json!("noted"))
++        });
++        probe
++    };
++    let _first = s.register("noting", noting("noting"));
++    let _second = s.register("noting2", noting("noting2"));
++    let fail = Arc::new(AtomicBool::new(false));
++    let failing = fail.clone();
++    s.fake.behave(move |spec| {
++        let failing = failing.load(Ordering::SeqCst);
++        Box::pin(async move {
++            binding(&spec, if failing { "noting2" } else { "noting" })(json!({})).await.unwrap();
++            Ok(if failing { failed("Error: later".into()) } else { printed("done") })
++        })
++    });
++    let notes = |s: &Setup| s.queued("note").len();
++    let (_, batch) = s.run_with(program("note"), never()).await;
++    assert!(batch.concluded);
++    assert_eq!(notes(&s), 1, "the deferred context was injected");
++    fail.store(true, Ordering::SeqCst);
++    let (result, batch) = s.run_with(program("note"), never()).await;
++    assert_eq!(text_of(&result), "Error: code run failed (exception): Error: later");
++    assert!(!batch.concluded, "a failed run_code cannot conclude the turn");
++    assert_eq!(notes(&s), 2, "contexts survive the failure");
++}
++
++// ------------------------------------------------------------ results and errors
++
++/// "rejects a whitespace-only description with a structured isError",
++/// "classifies runtime rejections, keeping a runtime error code",
++/// "presents the model-authored description as the execute-card title".
++#[tokio::test]
++async fn argument_and_runtime_failures_are_structured() {
++    let s = setup().await;
++    let result = s.run(json!({"code": "1", "description": "   "})).await;
++    assert_eq!(text_of(&result), "Error: invalid arguments: invalid description: expected a non-empty string");
++    assert_eq!(result["error"], json!({"name": "ToolArgsError", "code": "INVALID_ARGS"}));
++    let result = s.run(json!({"code": "1", "description": "d", "timeoutMs": 5})).await;
++    assert_eq!(text_of(&result), "Error: invalid arguments: timeoutMs is not available for this PTC runtime");
++    let result = s.run(json!({"code": "1", "description": "d", "sandbox_permissions": "danger-full-access", "justification": "x"})).await;
++    assert_eq!(text_of(&result), "Error: invalid arguments: sandbox_permissions and justification are not available for this PTC runtime");
++    s.fake.behave(|_| Box::pin(async { Err(PtcRuntimeError::new("conflicting owner", PtcRuntimeErrorCode::Conflict)) }));
++    let result = s.run(program("x")).await;
++    assert_eq!(text_of(&result), "Error: conflicting owner");
++    assert_eq!(result["error"], json!({"name": "PtcRuntimeError", "code": "PTC_RUNTIME_CONFLICT"}));
++    s.fake.behave(|_| Box::pin(async { Err(PtcRuntimeError::plain("unsupported option")) }));
++    let result = s.run(program("x")).await;
++    assert_eq!(text_of(&result), "Error: code run failed: unsupported option");
++    assert_eq!(result["error"], json!({"name": "CodeRunFailedError", "code": "CODE_RUN_FAILED"}));
++    s.fake.behave(|_| Box::pin(async { Ok(PtcRunResult::default()) }));
++    assert_eq!(text_of(&s.run(program("x")).await), "(run_code completed with no output)");
++    assert_eq!(
++        s.registry.entry().handler.unwrap().present_call(&json!({"code": "1+1", "description": "Add"})),
++        Some(json!({"card": "generic", "title": "Add", "kind": "execute", "rawInput": "1+1"}))
++    );
++}
++
++/// The failure text of a failed program (`code run failed (kind): …` with
++/// captured output, file sandbox and truncation), "keeps inspected images
++/// after the failure text of a failed program", and successful output with
++/// images in emission order.
++#[tokio::test]
++async fn failed_programs_render_captured_output_and_images() {
++    let s = setup().await;
++    s.fake.behave(|_| {
++        Box::pin(async {
++            Ok(PtcRunResult {
++                output: vec![PtcOutput::Text("partial\n".into())],
++                output_truncated: true,
++                sandbox: Some(PtcRunSandbox { mode: SandboxMode::ReadOnly, denied: true, enforcement: Some(SandboxEnforcement::Partial) }),
++                error: Some(PtcRunFailure::new(PtcFailureKind::Timeout, "PTC program timed out after 5ms")),
++                value: None,
++            })
++        })
++    });
++    assert_eq!(
++        text_of(&s.run(program("x")).await),
++        "Error: code run failed (timeout): PTC program timed out after 5ms\nCaptured output:\npartial\nFile sandbox: read-only; enforcement: partial; operation denied.\nOutput was truncated."
++    );
++    let image = json!({"attachmentId": "img-1", "mediaType": "image/png"});
++    let shown = image.clone();
++    s.fake.behave(move |_| {
++        let shown = shown.clone();
++        Box::pin(async move {
++            Ok(PtcRunResult {
++                output: vec![PtcOutput::Text("before ".into()), PtcOutput::Image(shown), PtcOutput::Text("after".into())],
++                error: Some(PtcRunFailure::new(PtcFailureKind::Exception, "Error: boom")),
++                ..PtcRunResult::default()
++            })
++        })
++    });
++    assert_eq!(
++        s.run(program("x")).await["message"]["content"],
++        json!([
++            {"type": "text", "text": "Error: code run failed (exception): Error: boom"},
++            {"type": "text", "text": "before "},
++            {"type": "image", "attachment": image},
++            {"type": "text", "text": "after"},
++        ])
++    );
++    let shown = image.clone();
++    s.fake.behave(move |_| {
++        let shown = shown.clone();
++        Box::pin(async move {
++            Ok(PtcRunResult { output: vec![PtcOutput::Image(shown), PtcOutput::Text("x".into())], ..PtcRunResult::default() })
++        })
++    });
++    assert_eq!(s.run(program("x")).await["message"]["content"], json!([{"type": "image", "attachment": image}, {"type": "text", "text": "x"}]));
++}
++
++/// `substituteProgramImages` (program-images.ts): only finalized result
++/// images are substituted, and only when every one is.
++#[test]
++fn program_images_substitute_only_finalized_references() {
++    let a = json!({"type": "image", "attachment": {"attachmentId": "a"}});
++    let b = json!({"type": "image", "attachment": {"attachmentId": "b"}});
++    let other = json!({"type": "image", "attachment": {"attachmentId": "other"}});
++    let value = json!({"items": [a.clone(), other.clone()], "first": b.clone(), "n": 1});
++    let mut readable = |reference: &Value| {
++        Ok(Some(PtcValue::Image(PtcImage { path: format!("/p/{}", reference["attachmentId"].as_str().unwrap()), attachment: reference.clone() })))
++    };
++    let substituted = substitute_program_images(&value, &[a.clone(), b.clone()], &mut readable).unwrap().unwrap();
++    let PtcValue::Object(entries) = substituted else { panic!("object") };
++    assert_eq!(entries[0].0, "items");
++    let PtcValue::Array(items) = &entries[0].1 else { panic!("array") };
++    assert!(matches!(&items[0], PtcValue::Image(image) if image.path == "/p/a"));
++    assert_eq!(items[1], PtcValue::Json(other));
++    assert!(matches!(&entries[1].1, PtcValue::Image(image) if image.path == "/p/b"));
++    assert_eq!(entries[2], ("n".to_owned(), PtcValue::Json(json!(1))));
++    let c = json!({"type": "image", "attachment": {"attachmentId": "c"}});
++    assert!(substitute_program_images(&value, &[a.clone(), c], &mut readable).unwrap().is_none());
++    let mut unreadable = |_: &Value| Ok(None);
++    assert!(substitute_program_images(&value, &[a], &mut unreadable).unwrap().is_none());
++    assert_eq!(substitute_program_images(&json!({"n": 1}), &[], &mut readable).unwrap(), Some(PtcValue::Json(json!({"n": 1}))));
++}
++
++/// "delivers result images the program value does not reference as
++/// deferred context", "a throwing tools/ptc-dispatch-log listener is
++/// contained: the original settled content is logged".
++#[tokio::test]
++async fn unreferenced_result_images_become_deferred_context() {
++    let s = setup().await;
++    let picture = json!({"type": "image", "attachment": {"attachmentId": "pic", "mediaType": "image/png"}});
++    let mut drawing = Probe::new("draw");
++    drawing.outcome = Some(ToolOutcome::success(vec![json!({"type": "text", "text": "drew"}), picture.clone()], json!({"ok": true})));
++    let _draw = s.register("draw", drawing);
++    s.ctx
++        .on::<ToolsPtcDispatchLog>(Arc::new(|_: Arc<PtcDispatchLog>, _next| Box::pin(async { Err("listener failed".to_owned()) })))
++        .unwrap();
++    let inspection = Arc::new(Mutex::new(Some(String::new())));
++    let seen = inspection.clone();
++    s.fake.behave(move |spec| {
++        let seen = seen.clone();
++        Box::pin(async move {
++            let value = binding(&spec, "draw")(json!({})).await.unwrap();
++            *seen.lock().unwrap() = value.inspection;
++            Ok(printed(&json_of(&value.value).to_string()))
++        })
++    });
++    assert_eq!(text_of(&s.run(program("draw")).await), "{\"ok\":true}");
++    assert_eq!(*inspection.lock().unwrap(), None, "content with an image is no inspection text");
++    let deferred = s.queued("drew");
++    assert_eq!(deferred.len(), 1, "deferred image context");
++    assert_eq!(deferred[0]["source"], json!({"kind": "ptc-mode"}));
++    assert_eq!(deferred[0]["content"], json!([{"type": "text", "text": "drew"}, picture]));
++    assert_eq!(s.of_type("tool/ptc-dispatch")[0]["content"], json!([{"type": "text", "text": "drew"}, picture]));
++}
++
++// ------------------------------------------------------------ reset and state
++
++/// "clears the exact Agent owner and queues a model-visible state-loss
++/// notice", "reports failed cleanup, refuses further code, and allows
++/// explicit reset retry".
++#[tokio::test]
++async fn reset_releases_the_owner_and_blocks_code_after_a_failed_cleanup() {
++    let mut fake = Fake::new();
++    fake.retains = true;
++    let s = setup_with(json!({}), fake).await;
++    s.fake.behave(|spec| {
++        let owned = spec.state_owner.is_some();
++        Box::pin(async move { Ok(printed(if owned { "owned" } else { "unowned" })) })
++    });
++    assert_eq!(text_of(&s.run(program("x")).await), "owned");
++    s.registry.reset(&s.handle()).await.unwrap();
++    let owner = s.fake.last.lock().unwrap().as_ref().unwrap().state_owner.clone().unwrap();
++    assert_eq!(*s.fake.released.lock().unwrap(), [owner]);
++    let notice = s.queued("Program environment reset; retained variables cleared. Completed tool effects remain.");
++    assert_eq!(notice[0]["source"], json!({"kind": "ptc-mode"}));
++    s.fake.release_fails.store(true, Ordering::SeqCst);
++    assert_eq!(
++        s.registry.reset(&s.handle()).await.unwrap_err().message,
++        "Program environment reset failed: cleanup failed. State may not be cleared; retry the host reset before running more code."
++    );
++    let result = s.run(program("x")).await;
++    assert_eq!(text_of(&result), "Error: Program environment unavailable: cleanup failed. Ask the host to reset it before running more code.");
++    s.fake.release_fails.store(false, Ordering::SeqCst);
++    s.registry.reset(&s.handle()).await.unwrap();
++    assert_eq!(text_of(&s.run(program("x")).await), "owned");
++    let plain = setup().await;
++    assert_eq!(plain.registry.reset(&plain.handle()).await.unwrap_err().message, "The PTC runtime does not retain an environment");
++}
++
++/// Agent disposal releases the retained environment once per provider
++/// (`agent.ctx.effect(() => () => runtime.release(agent))`).
++#[tokio::test]
++async fn agent_disposal_releases_the_retained_environment() {
++    let mut fake = Fake::new();
++    fake.retains = true;
++    let s = setup_with(json!({}), fake).await;
++    s.fake.behave(|_| Box::pin(async { Ok(printed("x")) }));
++    s.run(program("a")).await;
++    s.run(program("b")).await;
++    assert!(s.fake.released.lock().unwrap().is_empty());
++    s.ctx.get::<Agents>("agents").unwrap().dispose_agent(&s.agent).await.unwrap();
++    for _ in 0..5 {
++        tokio::task::yield_now().await;
++    }
++    assert_eq!(s.fake.released.lock().unwrap().len(), 1);
++}
++
++/// ptc-calls.ts `reset`: the release starts only for the admitted reset,
++/// after the Session's running calls were aborted; a concurrent reset shares
++/// the pending one ("releases a nonresponsive program independently and
++/// waits for started nested-tool cleanup").
++#[tokio::test]
++async fn reset_aborts_running_calls_before_one_shared_release() {
++    let mut fake = Fake::new();
++    fake.retains = true;
++    let s = setup_with(json!({}), fake).await;
++    let mut hold = Probe::new("hold");
++    hold.delay = 10_000;
++    let _hold = s.register("hold", hold);
++    let started = Arc::new(tokio::sync::Notify::new());
++    let entered = started.clone();
++    s.fake.behave(move |spec| {
++        let entered = entered.clone();
++        Box::pin(async move {
++            let call = tokio::spawn(binding(&spec, "hold")(json!({})));
++            entered.notify_one();
++            let _ = call.await;
++            Ok(PtcRunResult { error: Some(PtcRunFailure::new(PtcFailureKind::Abort, "reset")), ..PtcRunResult::default() })
++        })
++    });
++    let s = Arc::new(s);
++    let runner = s.clone();
++    let run = tokio::spawn(async move { runner.run(program("hold")).await });
++    started.notified().await;
++    let agent = s.handle();
++    let (first, second) = (s.registry.reset(&agent), s.registry.reset(&agent));
++    let (first, second) = tokio::join!(first, second);
++    first.unwrap();
++    second.unwrap();
++    // One release for the two concurrent resets (abort propagation to the
++    // run's own signal is asynchronous here, so its state is not asserted).
++    assert_eq!(s.fake.aborted_at_release.lock().unwrap().len(), 1, "one shared release");
++    let result = run.await.unwrap();
++    assert_eq!(result["error"]["code"], "CODE_RUN_FAILED");
++}
+--- a/runtime/src/plugins/ptc/workflow/tool.rs
++++ b/runtime/src/plugins/ptc/workflow/tool.rs
+@@ -15,7 +15,7 @@
+ use crate::local_jobs::{Hooks, JobRequest, Outcome, TerminalStatus, ToolCall};
+ use crate::plugin_host::fiber::{Inject, Plugin};
+ use crate::plugin_host::registries::system_prompt::{PromptSection, SectionLifecycle, SystemPrompt, Text};
+-use crate::plugin_host::registries::tools::{ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, Tools};
++use crate::plugin_host::registries::tools::{ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, ToolScope, Tools};
+ use crate::plugin_host::registries::AgentRef;
+ use crate::plugin_host::{BoxFuture, Context};
+ use crate::plugins::shell::jobs::{text as wire_text, wire, JobsService};
+@@ -229,7 +229,9 @@
+ }
+ 
+ impl WorkflowTool {
+-    async fn execute(self: Arc<Self>, call: ToolInvocation) -> Result<ToolOutcome, ToolError> {
++    /// `root` is `exec.rootCallId`: the model-requested call owning a nested
++    /// (program) call, or the call itself.
++    async fn execute(self: Arc<Self>, call: ToolInvocation, root: String) -> Result<ToolOutcome, ToolError> {
+         let args = call.arguments.clone();
+         let violations = crate::plugins::agentflow::validate_args(&self.definition.parameters, &args);
+         if !violations.is_empty() {
+@@ -250,7 +252,7 @@
+             if !self.config.enable_run_in_background {
+                 return Err(ToolError::args(&["run_in_background is disabled for this tool".into()]));
+             }
+-            return self.start_background(&call, request(None), &name).await;
++            return self.start_background(&call, &root, request(None), &name).await;
+         }
+         // Bridge the step's signal into the engine's cancellation.
+         let controller = AbortController::new();
+@@ -293,7 +295,7 @@
+         Ok(ToolOutcome::success(vec![json!({"type": "text", "text": text})], value))
+     }
+ 
+-    async fn start_background(&self, call: &ToolInvocation, request: WorkflowStartRequest, name: &str) -> Result<ToolOutcome, ToolError> {
++    async fn start_background(&self, call: &ToolInvocation, root: &str, request: WorkflowStartRequest, name: &str) -> Result<ToolOutcome, ToolError> {
+         let Some(jobs) = self.ctx.get::<JobsService>("jobs") else {
+             return Err(ToolError::harness(
+                 "ToolContextUnavailableError",
+@@ -311,7 +313,7 @@
+                 kind: wire("workflow"),
+                 label: wire(name),
+                 owner: Some(wire(&call.agent.id())),
+-                tool_call: Some(ToolCall { call_id: wire(&call.call_id), root_call_id: wire(call.root_call_id()) }),
++                tool_call: Some(ToolCall { call_id: wire(&call.call_id), root_call_id: wire(root) }),
+                 output_limit_bytes: None,
+             },
+             Vec::new(),
+@@ -386,8 +388,14 @@
+ impl ToolHandler for Handler {
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let tool = self.0.clone();
+-        Box::pin(async move { tool.execute(call).await.unwrap_or_else(|error| error.outcome()) })
++        let root = call.call_id.clone();
++        Box::pin(async move { tool.execute(call, root).await.unwrap_or_else(|error| error.outcome()) })
+     }
++    fn execute_in(&self, call: ToolInvocation, scope: ToolScope) -> BoxFuture<'static, ToolOutcome> {
++        let tool = self.0.clone();
++        let root = scope.exec.root_call_id.clone();
++        Box::pin(async move { tool.execute(call, root).await.unwrap_or_else(|error| error.outcome()) })
++    }
+ }
+ 
+ /// The `@deepseek-ai/dsh-tool-workflow` plugin.
+--- a/runtime/src/plugins/shell/tool_bash.rs
++++ b/runtime/src/plugins/shell/tool_bash.rs
+@@ -29,7 +29,7 @@
+ use crate::plugin_host::fiber::{Inject, Plugin};
+ use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
+ use crate::plugin_host::registries::tools::{
+-    ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, Tools,
++    ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, ToolScope, Tools,
+ };
+ use crate::plugin_host::registries::AgentRef;
+ use crate::plugin_host::{BoxFuture, Context, Effect, FiberState};
+@@ -56,12 +56,6 @@
+         .map_err(sandbox_error)
+ }
+ 
+-/// `exec.rootCallId`: the pipeline's root of a nested call chain
+-/// (`exec.rootCallId ?? callId`). Seam: the host's `ToolInvocation` carries no
+-/// root id yet, so every call is its own root until the spine adds it.
+-fn root_call_id(call: &ToolInvocation) -> &str {
+-    &call.call_id
+-}
+ 
+ /// Which model-facing shell tool a fiber registers: `dsh-tool-bash`, or its
+ /// deliberate mirror `dsh-tool-pwsh` (packages/shell/tool-pwsh).
+@@ -943,6 +937,7 @@
+         jobs: &JobsService,
+         args: &BashArgs,
+         call: &ToolInvocation,
++        root: &str,
+         spec: &ShellExecSpec,
+     ) -> Result<StartedJob, ToolError> {
+         let process: Slot = Arc::default();
+@@ -959,7 +954,7 @@
+                 owner: Some(wire(&call.agent.id())),
+                 tool_call: Some(ToolCall {
+                     call_id: wire(&call.call_id),
+-                    root_call_id: wire(root_call_id(&call)),
++                    root_call_id: wire(root),
+                 }),
+                 output_limit_bytes: None,
+             },
+@@ -1135,7 +1130,9 @@
+         )
+     }
+ 
+-    async fn run(&self, call: ToolInvocation) -> Result<ToolOutcome, ToolError> {
++    /// `root` is `exec.rootCallId`: the model-requested call owning a nested
++    /// (program) call, or the call itself.
++    async fn run(&self, call: ToolInvocation, root: String) -> Result<ToolOutcome, ToolError> {
+         let shared = &self.shared;
+         let arguments = parse_arguments(&call.arguments);
+         let violations = validate_args(&self.params(), &arguments);
+@@ -1240,7 +1237,7 @@
+                 on_expiry: Some(Expiry::None),
+                 ..request
+             })?;
+-            let started = self.start_job(jobs, &args, &call, &spec)?;
++            let started = self.start_job(jobs, &args, &call, &root, &spec)?;
+             return Ok(text_outcome(
+                 format!("started background job {}", started.id),
+                 Some(json!({"cwd": spec.workdir})),
+@@ -1252,7 +1249,7 @@
+                 on_expiry: Some(Expiry::None),
+                 ..request.clone()
+             })?;
+-            match self.start_job(jobs, &args, &call, &spec) {
++            match self.start_job(jobs, &args, &call, &root, &spec) {
+                 Ok(attached) => return self.wait_on_job(jobs, attached, &call, &exec_signal, &spec).await,
+                 Err(error) => shared.ctx.warn(format!(
+                     "{}: job registration refused, running in the foreground with the timeout kill instead: Error: {}",
+@@ -1282,18 +1279,30 @@
+     }
+ }
+ 
+-impl ToolHandler for BashTool {
+-    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
++impl BashTool {
++    fn invoke(&self, call: ToolInvocation, root: String) -> BoxFuture<'static, ToolOutcome> {
+         let tool = BashTool {
+             shared: self.shared.clone(),
+             jobs: self.jobs.clone(),
+         };
+         let caller = call.signal.clone();
+         Box::pin(async move {
+-            tool.run(call)
++            tool.run(call, root)
+                 .await
+                 .unwrap_or_else(|error| error.after_body(*caller.borrow()).outcome())
+         })
++    }
++}
++
++impl ToolHandler for BashTool {
++    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
++        let root = call.call_id.clone();
++        self.invoke(call, root)
++    }
++    /// A nested (program) call reports its root call on the job.
++    fn execute_in(&self, call: ToolInvocation, scope: ToolScope) -> BoxFuture<'static, ToolOutcome> {
++        let root = scope.exec.root_call_id.clone();
++        self.invoke(call, root)
+     }
+ }
+ 
+--- a/runtime/src/plugins/shell/tool_bash_tests.rs
++++ b/runtime/src/plugins/shell/tool_bash_tests.rs
+@@ -215,6 +215,30 @@
+     assert_eq!(settled["label"], "echo hello");
+     assert_eq!(settled["toolCall"], json!({"callId": "call-1", "rootCallId": "call-1"}));
+     assert_eq!(&h.kinds()[..2], ["job/registered", "job/settled"]);
++}
++
++/// A nested (program) call reports the model-requested root call on its job
++/// (`exec.rootCallId`), not its own id.
++#[tokio::test]
++async fn nested_calls_report_their_root_call() {
++    use crate::plugin_host::registries::tools::{ToolExecution, ToolScope};
++    let h = harness(true, true);
++    let call = h.call_with(json!({"command": "true", "description": "d"}), crate::plugin_host::registries::never());
++    let exec = std::sync::Arc::new(ToolExecution {
++        agent: Some(call.agent.clone()),
++        parent: Some("outer".into()),
++        root_call_id: "outer".into(),
++        turn: 1,
++        step: 1,
++        call_id: call.call_id.clone(),
++        name: call.name.clone(),
++        arguments: json!({}),
++        call_seq: 0,
++        signal: call.signal.clone(),
++    });
++    let result = h.tool.execute_in(call, ToolScope { exec, tool_step: None }).await;
++    assert!(!result.is_error);
++    assert_eq!(h.settled()["toolCall"], json!({"callId": "call-1", "rootCallId": "outer"}));
+ }
+ 
+ #[tokio::test]
+--- /dev/null
++++ b/runtime/src/plugins/ptc/fixtures/run-code.json
+@@ -0,0 +1,128 @@
++[
++ {
++  "variant": {
++   "programFormat": "function-body"
++  },
++  "description": "Execute a TypeScript program against the available tools. Takes two required arguments: `code`, the BODY of an async function (erasable syntax only; top-level `await` and `return` work), and `description`, a short summary of what the program does. Call tools as `await tools.name(args)` per the declarations in the system prompt. Show selected text and images with inspect(...values). Each program starts in the Session's current directory. Running programs keep their initial directory.",
++  "parameters": {
++   "type": "object",
++   "properties": {
++    "code": {
++     "type": "string",
++     "description": "The program: the body of an async TypeScript function."
++    },
++    "description": {
++     "type": "string",
++     "description": "Clear, concise description of what this program does in active voice, 5-10 words (shown in the UI). Examples: \"Count TODO markers across packages\"; \"Read failing test and its fixture\"; \"Rename config key in every cordis.yml\"."
++    }
++   },
++   "required": [
++    "code",
++    "description"
++   ]
++  },
++  "custom": "Custom capability text. Each program starts in the Session's current directory. Running programs keep their initial directory."
++ },
++ {
++  "variant": {
++   "programFormat": "scoped-repl",
++   "executionInstructions": "Bindings persist between programs."
++  },
++  "description": "Execute a TypeScript program against the available tools. Takes two required arguments: `code`, the program to execute, and `description`, a short summary of what the program does. Call tools as `await tools.name(args)` per the declarations in the system prompt. Show selected text and images with inspect(...values). Bindings persist between programs. Each program starts in the Session's current directory. Running programs keep their initial directory.",
++  "parameters": {
++   "type": "object",
++   "properties": {
++    "code": {
++     "type": "string",
++     "description": "The TypeScript program to execute, following this tool's execution instructions."
++    },
++    "description": {
++     "type": "string",
++     "description": "Clear, concise description of what this program does in active voice, 5-10 words (shown in the UI). Examples: \"Count TODO markers across packages\"; \"Read failing test and its fixture\"; \"Rename config key in every cordis.yml\"."
++    }
++   },
++   "required": [
++    "code",
++    "description"
++   ]
++  },
++  "custom": "Custom capability text. Bindings persist between programs. Each program starts in the Session's current directory. Running programs keep their initial directory."
++ },
++ {
++  "variant": {
++   "programFormat": "function-body",
++   "sandboxMode": "workspace-write",
++   "timeout": {
++    "defaultMs": 120000,
++    "maxMs": 600000
++   }
++  },
++  "description": "Execute a TypeScript program against the available tools. Takes two required arguments: `code`, the BODY of an async function (erasable syntax only; top-level `await` and `return` work), and `description`, a short summary of what the program does. Call tools as `await tools.name(args)` per the declarations in the system prompt. Show selected text and images with inspect(...values). Each program starts in the Session's current directory. Running programs keep their initial directory. A sandbox escalation approves this complete program for one execution only. Nested tools retain their own policies and approvals. Request wider access only after evidence of a denial. Earlier effects may already have completed: inspect them before explicitly retrying. Programs are never replayed automatically.",
++  "parameters": {
++   "type": "object",
++   "properties": {
++    "code": {
++     "type": "string",
++     "description": "The program: the body of an async TypeScript function."
++    },
++    "description": {
++     "type": "string",
++     "description": "Clear, concise description of what this program does in active voice, 5-10 words (shown in the UI). Examples: \"Count TODO markers across packages\"; \"Read failing test and its fixture\"; \"Rename config key in every cordis.yml\"."
++    },
++    "timeoutMs": {
++     "type": "number",
++     "description": "Positive elapsed-time budget in milliseconds, including nested tool and approval waits. Default 120000; capped at 600000. Zero does not disable the deadline."
++    },
++    "sandbox_permissions": {
++     "type": "string",
++     "description": "Wider sandbox mode for this complete program execution; requires justification and approval.",
++     "enum": [
++      "workspace-write",
++      "danger-full-access"
++     ]
++    },
++    "justification": {
++     "type": "string",
++     "description": "Reason this complete program needs wider access, shown to the user for approval. Use the language of the user’s current request."
++    }
++   },
++   "required": [
++    "code",
++    "description"
++   ]
++  },
++  "custom": "Custom capability text. Each program starts in the Session's current directory. Running programs keep their initial directory. A sandbox escalation approves this complete program for one execution only. Nested tools retain their own policies and approvals. Request wider access only after evidence of a denial. Earlier effects may already have completed: inspect them before explicitly retrying. Programs are never replayed automatically."
++ },
++ {
++  "variant": {
++   "programFormat": "repl",
++   "timeout": {
++    "defaultMs": 30000,
++    "maxMs": 90000.5
++   }
++  },
++  "description": "Execute a TypeScript program against the available tools. Takes two required arguments: `code`, the program to execute, and `description`, a short summary of what the program does. Call tools as `await tools.name(args)` per the declarations in the system prompt. Show selected text and images with inspect(...values). Each program starts in the Session's current directory. Running programs keep their initial directory.",
++  "parameters": {
++   "type": "object",
++   "properties": {
++    "code": {
++     "type": "string",
++     "description": "The TypeScript program to execute, following this tool's execution instructions."
++    },
++    "description": {
++     "type": "string",
++     "description": "Clear, concise description of what this program does in active voice, 5-10 words (shown in the UI). Examples: \"Count TODO markers across packages\"; \"Read failing test and its fixture\"; \"Rename config key in every cordis.yml\"."
++    },
++    "timeoutMs": {
++     "type": "number",
++     "description": "Positive elapsed-time budget in milliseconds, including nested tool and approval waits. Default 30000; capped at 90000.5. Zero does not disable the deadline."
++    }
++   },
++   "required": [
++    "code",
++    "description"
++   ]
++  },
++  "custom": "Custom capability text. Each program starts in the Session's current directory. Running programs keep their initial directory."
++ }
++]
+\ No newline at end of file

@@ -604,6 +604,15 @@ impl PreparedCall {
     pub fn dispatches(&self) -> bool {
         matches!(self.stage, Stage::Dispatch)
     }
+
+    /// The staged result before [`Tools::complete`] (`None` while it still
+    /// dispatches): a scheduler reads what the body or policy produced.
+    pub fn staged(&self) -> Option<&ToolOutcome> {
+        match &self.stage {
+            Stage::Dispatch => None,
+            Stage::Post(result) | Stage::Final(result) => Some(result),
+        }
+    }
 }
 
 /// The scheduling class of a pending call (`ToolExecutionMode`).

@@ -18,6 +18,7 @@ Old reports and handoffs still say `/Volumes/Backup/...` and `/Users/potatoclone
 - Reviews on this Mac use GPT (gpt-6-sol, low reasoning) instead of Grok (user decision 2026-12-13): `integrator/gpt-review.sh <name>` reads `reviews/<name>.prompt` read-only and writes `reviews/<name>.out` (last line `EXIT n`; full log `reviews/<name>.log`). Do not run grok-review.sh.
 - No git commands that change state. No commits. Do not touch `dsh-rust-port-checks/lefthook.yml`.
 - Temp files go under your check crate, never /tmp.
+- Build output: reuse an existing `~/dsh-build/<name>` dir (your crate's predecessor's, or the one your brief names) instead of creating new ones; keep built binaries there, never in the checks folder. When your work is finished, delete your own `~/dsh-build/<name>` dirs that nobody will reuse (say which in your report). cargo-q.sh sweeps incremental caches and idle deps/*.o every 30 minutes.
 - Shared mapping files (tools/adapter-map.json, packaged-module-catalog, runtime/src/plugins/mod.rs, captured.rs, core.rs, interim/, plugin_host/, Cargo.toml, lockfiles) stay the integrator's: put the exact lines in your report.
 
 ## Report

@@ -1,0 +1,8 @@
+**SHOULD-FIX** — [piped_spawn.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B9/runtime/src/plugins/shell/piped_spawn.rs:125) silently turns a failed stdout, stderr, or control-stream adoption into `None`. A spawn can therefore succeed while a requested pipe is missing. Return a spawn error and terminate the child if any requested stream cannot be adopted.
+
+**SHOULD-FIX** — [piped_spawn.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B9/runtime/src/plugins/shell/piped_spawn.rs:99) overwrites an explicit `DSH_SUBPROCESS_CONTROL` value. The pinned local provider rejects that reserved key when control is requested. Match that validation before launch.
+
+**NIT** — [process.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B9/runtime/src/plugins/ptc/node/process.rs:49) captures ambient names separately from `child_env`’s later environment read. An environment variable added between those reads could enter the PTC child, despite its startup-only contract. Build the PTC environment from one snapshot.
+
+No BLOCKER found in the fd 7 setup, `pre_exec` calls, or blocking-pool launch path. This was a read-only review; I did not run tests.
+EXIT 0

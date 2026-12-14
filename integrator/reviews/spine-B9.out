@@ -1,0 +1,4 @@
+**No BLOCKER.** The round 3 launch task closes the cancelled-spawn ownership gap: if the caller stops waiting after launch, the unclaimed child’s process group is killed and the exit observer reaps it. I also found no new descriptor inheritance, `pre_exec`, termination, environment, or thread-policy issue in the reviewed sources.
+
+**NIT:** `an_abandoned_spawn_kills_its_child` can pass if the spawned task is aborted before it launches a child. A launch marker or barrier would make the test prove the intended cancellation path. The separate `F_DUPFD` test change avoids closing a descriptor owned by another test thread.
+EXIT 0

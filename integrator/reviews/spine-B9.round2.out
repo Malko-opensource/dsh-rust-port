@@ -1,0 +1,4 @@
+**SHOULD-FIX** — [piped_spawn.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B9/runtime/src/plugins/shell/piped_spawn.rs:127): if the caller cancels `spawn_piped_local` while its blocking launch runs, the blocking job can still spawn a child. Its result is then dropped before the exit observer is installed, leaving a detached child running and unreaped. Make launch completion own cleanup even when the awaiting future is cancelled.
+
+The two round 1 SHOULD-FIX items are resolved: failed stream adoption now kills and reaps the child, and the reserved control marker is checked before launch. I found no BLOCKER in fd 7 setup, `pre_exec`, or the PTC environment. This was a read-only review; I did not run tests.
+EXIT 0

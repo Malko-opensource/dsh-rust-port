@@ -1,0 +1,6 @@
+**No BLOCKER found** in the reviewed scheduler and call paths. The Rust driver preserves submission order for starts and commits, holds the exclusive barrier through completion, and drains queued calls and log work after settlement.
+
+**SHOULD-FIX:** [program.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/after-B10b/runtime/src/plugins/ptc/registry/program.rs:270) calls `runtime.release()` before `PtcCalls::reset` aborts active calls or checks for a reset already in progress. The pinned TypeScript passes a release callback and starts it only after those steps. If a runtime starts release work when called, a concurrent reset can trigger an extra release, and cleanup can begin before active calls receive cancellation. Pass a release callback into `PtcCalls::reset` and invoke it after aborting calls, only for the reset that was admitted.
+
+This was a read-only review; I did not run the patched tests.
+EXIT 0

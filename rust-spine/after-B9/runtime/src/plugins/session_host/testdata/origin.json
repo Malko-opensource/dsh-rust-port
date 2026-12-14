@@ -1,0 +1,565 @@
+{
+ "headers": [
+  {
+   "version": 4,
+   "id": "origin-parent",
+   "createdAt": 1797019559300,
+   "cwd": "/w",
+   "isSeeded": false
+  },
+  {
+   "version": 4,
+   "id": "origin-side",
+   "createdAt": 1797019559302,
+   "cwd": "/w",
+   "parentSession": "origin-parent",
+   "isSeeded": false,
+   "origin": "side"
+  },
+  {
+   "version": 4,
+   "id": "origin-subagent",
+   "createdAt": 1797019559302,
+   "cwd": "/w",
+   "parentSession": "origin-parent",
+   "isSeeded": false,
+   "origin": "subagent"
+  },
+  {
+   "version": 4,
+   "id": "origin-described",
+   "createdAt": 1797019559302,
+   "cwd": "/w",
+   "parentSession": "origin-parent",
+   "isSeeded": false,
+   "origin": "subagent"
+  },
+  {
+   "version": 4,
+   "id": "origin-inherited",
+   "createdAt": 1797019559302,
+   "cwd": "/w",
+   "parentSession": "origin-parent",
+   "isSeeded": true,
+   "origin": "subagent"
+  }
+ ],
+ "inherited": {
+  "origin-parent": 0,
+  "origin-side": 0,
+  "origin-subagent": 0,
+  "origin-described": 0,
+  "origin-inherited": 2
+ },
+ "events": {
+  "origin-parent": [
+   {
+    "type": "user/message",
+    "seq": 0,
+    "time": 1797019559301,
+    "data": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "parent"
+      }
+     ],
+     "source": {
+      "kind": "user"
+     },
+     "id": "1ecb6767-666a-4535-af98-0d1dfdb1833b"
+    },
+    "surfaceOp": "append"
+   }
+  ],
+  "origin-side": [
+   {
+    "type": "user/message",
+    "seq": 0,
+    "time": 1797019559302,
+    "data": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "side"
+      }
+     ],
+     "source": {
+      "kind": "user"
+     },
+     "id": "7550b6ae-3b0d-4019-9cae-155abccdacb1"
+    },
+    "surfaceOp": "append"
+   }
+  ],
+  "origin-subagent": [
+   {
+    "type": "user/message",
+    "seq": 0,
+    "time": 1797019559302,
+    "data": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "child"
+      }
+     ],
+     "source": {
+      "kind": "user"
+     },
+     "id": "812cbb1b-aa67-44b4-a0f9-66cc170179f3"
+    },
+    "surfaceOp": "append"
+   }
+  ],
+  "origin-described": [
+   {
+    "type": "subagent/descriptor",
+    "seq": 0,
+    "time": 1797019559302,
+    "data": {
+     "version": 3,
+     "mode": "one-shot",
+     "provider": "test",
+     "label": "child"
+    }
+   },
+   {
+    "type": "user/message",
+    "seq": 1,
+    "time": 1797019559302,
+    "data": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "described"
+      }
+     ],
+     "source": {
+      "kind": "user"
+     },
+     "id": "b64ff781-777a-4501-a649-e3e192651171"
+    },
+    "surfaceOp": "append"
+   }
+  ],
+  "origin-inherited": [
+   {
+    "type": "subagent/descriptor",
+    "seq": 0,
+    "time": 1797019559302,
+    "data": {
+     "version": 3,
+     "mode": "one-shot",
+     "provider": "test",
+     "label": "child"
+    }
+   },
+   {
+    "type": "user/message",
+    "seq": 1,
+    "time": 1797019559302,
+    "data": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "described"
+      }
+     ],
+     "source": {
+      "kind": "user"
+     },
+     "id": "b64ff781-777a-4501-a649-e3e192651171"
+    },
+    "surfaceOp": "append"
+   },
+   {
+    "type": "session/end-seed",
+    "seq": 2,
+    "time": 1797019559302,
+    "data": {
+     "inherited": true
+    }
+   },
+   {
+    "type": "user/message",
+    "seq": 3,
+    "time": 1797019559303,
+    "data": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "inherited"
+      }
+     ],
+     "source": {
+      "kind": "user"
+     },
+     "id": "8f009103-8c5c-4ec5-8d64-6f48d9bcb012"
+    },
+    "surfaceOp": "append"
+   }
+  ]
+ },
+ "pages": [
+  {
+   "request": {
+    "address": {
+     "kind": "session",
+     "sessionId": "origin-side"
+    }
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "cursor": 0,
+     "records": [
+      {
+       "type": "event",
+       "event": {
+        "type": "user/message",
+        "seq": 0,
+        "time": 1797019559302,
+        "data": {
+         "role": "user",
+         "content": [
+          {
+           "type": "text",
+           "text": "side"
+          }
+         ],
+         "source": {
+          "kind": "user"
+         },
+         "id": "7550b6ae-3b0d-4019-9cae-155abccdacb1"
+        },
+        "surfaceOp": "append"
+       }
+      }
+     ],
+     "hasMore": false
+    }
+   }
+  },
+  {
+   "request": {
+    "address": {
+     "kind": "session",
+     "sessionId": "origin-subagent"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": {
+     "code": "session/agent-busy",
+     "message": "subagent Sessions require their durable parent address",
+     "details": {
+      "reason": "use subagent delivery for this child session"
+     }
+    }
+   }
+  },
+  {
+   "request": {
+    "address": {
+     "kind": "subagent",
+     "parentSessionId": "origin-parent",
+     "childSessionId": "origin-subagent",
+     "mode": "unknown"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": {
+     "code": "subagent/catalog-diagnostic",
+     "message": "subagent descriptor is corrupt",
+     "details": {
+      "parentSessionId": "origin-parent",
+      "childSessionId": "origin-subagent",
+      "reason": "corrupt"
+     }
+    }
+   }
+  },
+  {
+   "request": {
+    "address": {
+     "kind": "subagent",
+     "parentSessionId": "origin-parent",
+     "childSessionId": "origin-side",
+     "mode": "unknown"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": {
+     "code": "subagent/unauthorized",
+     "message": "subagent does not belong to the supplied parent",
+     "details": {
+      "childSessionId": "origin-side"
+     }
+    }
+   }
+  },
+  {
+   "request": {
+    "address": {
+     "kind": "subagent",
+     "parentSessionId": "other",
+     "childSessionId": "origin-subagent",
+     "mode": "unknown"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": {
+     "code": "subagent/unauthorized",
+     "message": "subagent does not belong to the supplied parent",
+     "details": {
+      "childSessionId": "origin-subagent"
+     }
+    }
+   }
+  },
+  {
+   "request": {
+    "address": {
+     "kind": "session",
+     "sessionId": "origin-described"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": {
+     "code": "session/agent-busy",
+     "message": "subagent Sessions require their durable parent address",
+     "details": {
+      "reason": "use subagent delivery for this child session"
+     }
+    }
+   }
+  },
+  {
+   "request": {
+    "address": {
+     "kind": "subagent",
+     "parentSessionId": "origin-parent",
+     "childSessionId": "origin-described",
+     "mode": "unknown"
+    }
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "cursor": 1,
+     "records": [
+      {
+       "type": "event",
+       "event": {
+        "type": "subagent/descriptor",
+        "seq": 0,
+        "time": 1797019559302,
+        "data": {
+         "version": 3,
+         "mode": "one-shot",
+         "provider": "test",
+         "label": "child"
+        }
+       }
+      },
+      {
+       "type": "event",
+       "event": {
+        "type": "user/message",
+        "seq": 1,
+        "time": 1797019559302,
+        "data": {
+         "role": "user",
+         "content": [
+          {
+           "type": "text",
+           "text": "described"
+          }
+         ],
+         "source": {
+          "kind": "user"
+         },
+         "id": "b64ff781-777a-4501-a649-e3e192651171"
+        },
+        "surfaceOp": "append"
+       }
+      }
+     ],
+     "hasMore": false
+    }
+   }
+  },
+  {
+   "request": {
+    "address": {
+     "kind": "subagent",
+     "parentSessionId": "origin-parent",
+     "childSessionId": "origin-described",
+     "mode": "one-shot"
+    }
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "cursor": 1,
+     "records": [
+      {
+       "type": "event",
+       "event": {
+        "type": "subagent/descriptor",
+        "seq": 0,
+        "time": 1797019559302,
+        "data": {
+         "version": 3,
+         "mode": "one-shot",
+         "provider": "test",
+         "label": "child"
+        }
+       }
+      },
+      {
+       "type": "event",
+       "event": {
+        "type": "user/message",
+        "seq": 1,
+        "time": 1797019559302,
+        "data": {
+         "role": "user",
+         "content": [
+          {
+           "type": "text",
+           "text": "described"
+          }
+         ],
+         "source": {
+          "kind": "user"
+         },
+         "id": "b64ff781-777a-4501-a649-e3e192651171"
+        },
+        "surfaceOp": "append"
+       }
+      }
+     ],
+     "hasMore": false
+    }
+   }
+  },
+  {
+   "request": {
+    "address": {
+     "kind": "subagent",
+     "parentSessionId": "origin-parent",
+     "childSessionId": "origin-described",
+     "mode": "continuable"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": {
+     "code": "subagent/unauthorized",
+     "message": "subagent mode does not match the supplied address",
+     "details": {
+      "childSessionId": "origin-described"
+     }
+    }
+   }
+  },
+  {
+   "request": {
+    "address": {
+     "kind": "subagent",
+     "parentSessionId": "origin-parent",
+     "childSessionId": "origin-inherited",
+     "mode": "unknown"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": {
+     "code": "subagent/catalog-diagnostic",
+     "message": "subagent descriptor is unavailable",
+     "details": {
+      "parentSessionId": "origin-parent",
+      "childSessionId": "origin-inherited",
+      "reason": "unsupported"
+     }
+    }
+   }
+  }
+ ],
+ "withoutUnit": [
+  {
+   "request": {
+    "address": {
+     "kind": "subagent",
+     "parentSessionId": "origin-parent",
+     "childSessionId": "origin-described",
+     "mode": "unknown"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": {
+     "code": "subagent/catalog-diagnostic",
+     "message": "subagent descriptor is unavailable",
+     "details": {
+      "parentSessionId": "origin-parent",
+      "childSessionId": "origin-described",
+      "reason": "unsupported"
+     }
+    }
+   }
+  },
+  {
+   "request": {
+    "address": {
+     "kind": "subagent",
+     "parentSessionId": "origin-parent",
+     "childSessionId": "origin-described",
+     "mode": "one-shot"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": {
+     "code": "subagent/catalog-diagnostic",
+     "message": "subagent descriptor is unavailable",
+     "details": {
+      "parentSessionId": "origin-parent",
+      "childSessionId": "origin-described",
+      "reason": "unsupported"
+     }
+    }
+   }
+  },
+  {
+   "request": {
+    "address": {
+     "kind": "session",
+     "sessionId": "origin-described"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": {
+     "code": "session/agent-busy",
+     "message": "subagent Sessions require their durable parent address",
+     "details": {
+      "reason": "use subagent delivery for this child session"
+     }
+    }
+   }
+  }
+ ]
+}

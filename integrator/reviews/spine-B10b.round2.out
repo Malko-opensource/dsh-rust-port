@@ -1,0 +1,4 @@
+**No BLOCKER.** I found no new SHOULD-FIX or NIT in round 2.
+
+The reset fix now admits one reset, aborts that Session’s calls, and starts `runtime.release()` only from the admitted reset task. A concurrent reset shares its completion without starting another release. The driver’s `Notify` retains a wakeup across the condition check and wait, and its start and commit ordering matches the pinned scheduler. I found no new observable mismatch in cancellation or abandonment.
+EXIT 0
