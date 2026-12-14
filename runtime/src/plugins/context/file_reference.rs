@@ -4,13 +4,16 @@
 //!
 //! Known differences: the index builds synchronously on the caller's first
 //! bare query (the original shares one asynchronous traversal and lets a
-//! cancelled caller stop waiting); agents that exist before the plugin mounts
-//! get no prompt section (the Rust `agents` service has no `list`).
+//! cancelled caller stop waiting). The prompt section is installed, as in the
+//! original, on the agents live at activation and on every agent announced
+//! later, each through an agent-scoped fiber that waits for `systemPrompt`.
 use crate::plugin_host::registries::agents::{AgentCreated, AgentDisposed, SessionEvent};
 use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
 use crate::plugin_host::registries::working_directory::working_directory;
 use crate::plugin_host::registries::{AgentRef, Signal};
-use crate::plugin_host::{BoxFuture, Context, Effect, ServiceBridge};
+use crate::plugin_host::fiber::{Inject, Plugin};
+use crate::plugin_host::registries::system_prompt::SectionLifecycle;
+use crate::plugin_host::{BoxFuture, Context, Fiber, ServiceBridge};
 use crate::plugins::fs::paths;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -18,6 +21,42 @@ use std::sync::{Arc, Mutex};
 
 /// `FILE_REFERENCE_PROMPT`.
 pub const FILE_REFERENCE_PROMPT: &str = "Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading. @\"...\" quotes a path containing spaces.";
+
+/// The section's `retirement` notice.
+pub const FILE_REFERENCE_RETIREMENT: &str = "The instructions for context:file-reference no longer apply.";
+
+/// `agent.ctx.inject(['systemPrompt'], ...)` of `installPrompt`: the
+/// guidance section in one agent's scope, applied once `systemPrompt` is
+/// available there.
+struct PromptGuidance;
+
+impl Plugin for PromptGuidance {
+    fn name(&self) -> &str {
+        "@deepseek-ai/dsh-file-reference-local:prompt"
+    }
+    fn inject(&self) -> Inject {
+        Inject::required(&["systemPrompt"])
+    }
+    fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
+        let prompt = ctx
+            .get::<SystemPrompt>("systemPrompt")
+            .ok_or("the systemPrompt service is unavailable")?;
+        prompt.section_with(
+            ctx,
+            PromptSection {
+                name: "context:file-reference".into(),
+                order: crate::plugins::core::section_order("FILE_REFERENCE")?,
+                text: Text::Static(FILE_REFERENCE_PROMPT.into()),
+                interpolate: false,
+            },
+            SectionLifecycle {
+                retirement: Some(FILE_REFERENCE_RETIREMENT.into()),
+                ..SectionLifecycle::default()
+            },
+        )?;
+        Ok(())
+    }
+}
 
 /// Service name.
 pub const SERVICE: &str = "fileReferences";
@@ -540,7 +579,7 @@ pub struct LocalFileReferences {
     ctx: Context,
     config: FileSearchConfig,
     searches: Mutex<HashMap<String, (String, Arc<WorkspaceFileSearch>)>>,
-    prompts: Mutex<HashMap<String, Effect>>,
+    prompts: Mutex<HashMap<String, Arc<Fiber>>>,
 }
 
 impl LocalFileReferences {
@@ -549,20 +588,10 @@ impl LocalFileReferences {
         if self.prompts.lock().unwrap().contains_key(&id) {
             return Ok(());
         }
-        let agent_ctx = agent.context();
-        let Some(prompt) = agent_ctx.get::<SystemPrompt>("systemPrompt") else {
-            return Ok(());
-        };
-        let effect = prompt.section(
-            &agent_ctx,
-            PromptSection {
-                name: "context:file-reference".into(),
-                order: crate::plugins::core::section_order("FILE_REFERENCE")?,
-                text: Text::Static(FILE_REFERENCE_PROMPT.into()),
-                interpolate: false,
-            },
-        )?;
-        self.prompts.lock().unwrap().insert(id, effect);
+        let fiber = agent
+            .context()
+            .plugin(Arc::new(PromptGuidance), json!({}), Default::default())?;
+        self.prompts.lock().unwrap().insert(id, fiber);
         Ok(())
     }
 
@@ -570,8 +599,9 @@ impl LocalFileReferences {
         if let Some((_, search)) = self.searches.lock().unwrap().remove(id) {
             search.dispose();
         }
-        if let Some(effect) = self.prompts.lock().unwrap().remove(id) {
-            effect.dispose();
+        let fiber = self.prompts.lock().unwrap().remove(id);
+        if let Some(fiber) = fiber {
+            fiber.stop(&self.ctx);
         }
     }
 }
@@ -617,6 +647,13 @@ pub fn apply_local(ctx: &Context, config: Value) -> Result<(), String> {
         searches: Mutex::default(),
         prompts: Mutex::default(),
     });
+    // Agents live at activation get the section now (`ctx.agents.list()`).
+    let agents = ctx
+        .get::<crate::plugins::agent_loop::Agents>("agents")
+        .ok_or("file-reference-local: the agents service has no list() in this build")?;
+    for agent in agents.list() {
+        service.install_prompt(&agent)?;
+    }
     let created = service.clone();
     ctx.on::<AgentCreated>(Arc::new(move |agent: AgentRef| {
         let result = created.install_prompt(&agent);

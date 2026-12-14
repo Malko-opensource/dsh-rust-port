@@ -610,3 +610,97 @@ mod file_reference_cases {
         }
     }
 }
+
+// --- file-reference-local/tests/service.spec.ts (prompt guidance) ---
+mod file_reference_prompt {
+    use super::super::file_reference::{FILE_REFERENCE_PROMPT, FILE_REFERENCE_RETIREMENT};
+    use super::*;
+    use crate::plugin_host::loader::Catalog;
+    use crate::plugin_host::registries::system_prompt::{AssembleContext, SystemPrompt};
+    use crate::plugin_host::registries::AgentRef;
+    use crate::plugins::agent_loop::Agents;
+
+    fn host(dir: &std::path::Path, with_prompt: bool) -> Context {
+        let ctx = root_at(dir, HashMap::new());
+        let sessions = dir.join("sessions").to_string_lossy().into_owned();
+        let mount = |name: &str, config: Value| {
+            let plugin = crate::plugins::NativeCatalog.resolve(&ctx, name).unwrap();
+            let fiber = ctx.plugin(plugin, config, Default::default()).unwrap();
+            assert_eq!(fiber.state(), FiberState::Active, "{name}: {:?}", fiber.error());
+        };
+        mount("@deepseek-ai/dsh-session-persistence-jsonl", json!({"root": sessions, "compression": "none"}));
+        for name in ["@deepseek-ai/dsh-llm", "@deepseek-ai/dsh-agent", "@deepseek-ai/dsh-agent-loop", "@deepseek-ai/dsh-tools"] {
+            mount(name, json!({}));
+        }
+        if with_prompt {
+            mount("@deepseek-ai/dsh-system-prompt", json!({}));
+            mount("@deepseek-ai/dsh-working-directory", json!({}));
+        } else {
+            // The original case provides a stub working directory.
+            ctx.provide("workingDirectory", Arc::new(()), None).unwrap();
+        }
+        ctx
+    }
+
+    async fn create(ctx: &Context, dir: &std::path::Path, id: &str) -> AgentRef {
+        let agents = ctx.get::<Agents>("agents").unwrap();
+        agents.create(id, &dir.to_string_lossy(), "mock", "mock").await.unwrap()
+    }
+
+    fn sections(ctx: &Context, agent: &AgentRef) -> Vec<(String, String)> {
+        let prompt = ctx.get::<SystemPrompt>("systemPrompt").unwrap();
+        let context = AssembleContext { agent: Some(agent.clone()), provider: "mock".into(), model: "mock".into() };
+        let assembly = prompt.assemble(&context).unwrap();
+        assembly.sections.into_iter().map(|section| (section.name, section.text)).collect()
+    }
+
+    fn mount_local(ctx: &Context) -> Arc<crate::plugin_host::Fiber> {
+        let plugin = crate::plugins::context::plugin("@deepseek-ai/dsh-file-reference-local").unwrap();
+        let fiber = mount(ctx, plugin, json!({}));
+        assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+        fiber
+    }
+
+    fn guidance() -> (String, String) {
+        ("context:file-reference".to_owned(), FILE_REFERENCE_PROMPT.to_owned())
+    }
+
+    #[tokio::test]
+    async fn installs_file_reference_guidance_for_existing_agents_and_removes_it_on_unload() {
+        let dir = scratch("file-reference-prompt-");
+        let ctx = host(dir.path(), true);
+        let agent = create(&ctx, dir.path(), "existing").await;
+        let fiber = mount_local(&ctx);
+        assert!(sections(&ctx, &agent).contains(&guidance()));
+        // Agents announced after the service get it too.
+        let later = create(&ctx, dir.path(), "later").await;
+        assert!(sections(&ctx, &later).contains(&guidance()));
+        fiber.stop_and_settle(&ctx).await;
+        assert!(!sections(&ctx, &agent).contains(&guidance()));
+        assert!(!sections(&ctx, &later).contains(&guidance()));
+        // The agent whose assembly captured the section is told it retired.
+        let prompt = ctx.get::<SystemPrompt>("systemPrompt").unwrap();
+        let context = AssembleContext { agent: Some(agent.clone()), provider: "mock".into(), model: "mock".into() };
+        let retired: Vec<(String, String)> = prompt
+            .assemble(&context)
+            .unwrap()
+            .admission
+            .into_iter()
+            .filter(|section| section.retire)
+            .map(|section| (section.name, section.text))
+            .collect();
+        assert_eq!(retired, [("context:file-reference".to_owned(), FILE_REFERENCE_RETIREMENT.to_owned())]);
+    }
+
+    #[tokio::test]
+    async fn defers_guidance_until_the_prompt_service_becomes_available() {
+        let dir = scratch("file-reference-deferred-");
+        let ctx = host(dir.path(), false);
+        let _fiber = mount_local(&ctx);
+        let agent = create(&ctx, dir.path(), "deferred").await;
+        let plugin = crate::plugins::NativeCatalog.resolve(&ctx, "@deepseek-ai/dsh-system-prompt").unwrap();
+        let prompt = ctx.plugin(plugin, json!({}), Default::default()).unwrap();
+        assert_eq!(prompt.state(), FiberState::Active, "{:?}", prompt.error());
+        assert!(sections(&ctx, &agent).contains(&guidance()));
+    }
+}

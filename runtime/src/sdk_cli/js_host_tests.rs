@@ -492,3 +492,359 @@ export function apply(ctx) {
         "{error}"
     );
 }
+
+/// packages/core/tools/tests/fixtures/literal-sdk.ts, verbatim (TypeScript;
+/// `@deepseek-ai/dsh-tools` resolves to the bundled helpers here).
+const LITERAL_SDK: &str = r#"/** Tool documentation containing literal template syntax for recorded PTC replay. */
+
+import type { Context } from '@deepseek-ai/cordis'
+import { defineTool } from '@deepseek-ai/dsh-tools'
+
+export const name = 'literal-sdk'
+export const inject = ['tools']
+
+export function apply(ctx: Context): void {
+  ctx.tools.register(defineTool({
+    name: 'template_echo',
+    description: 'Echo template text such as {{item}}, {{model}}, or {{ item }} without substitution.',
+    parameters: { text: { type: 'string', required: true } },
+    output: {
+      schema: { type: 'string' },
+      render: (_args, value) => [{ type: 'text', text: value }],
+    },
+    execute: args => Promise.resolve(args.text),
+  }))
+}
+"#;
+
+/// snapshots/sdk/ptc-cancel/cancel.mjs, verbatim.
+const PTC_CANCEL: &str = r#"/** Cancel after the PTC process completes a nested job_list call. */
+export const name = 'ptc-cancel-fixture'
+export const inject = ['tools']
+export function apply(ctx) {
+  ctx.on('tools/result', (exec) => {
+    if (exec.name === 'job_list' && exec.parent !== undefined && exec.agent !== undefined) {
+      exec.agent.cancel({ kind: 'user' })
+    }
+  })
+}
+"#;
+
+/// Run one call of `name` through the tools pipeline.
+async fn run_tool(h: &Harness, agent: &AgentRef, name: &str, arguments: Value, parent: Option<&str>) -> ToolOutcome {
+    let tools = h.ctx.get::<Tools>("tools").unwrap();
+    let entry = tools.entry_for(name, Some(&agent.id())).unwrap();
+    let call = crate::plugin_host::registries::tools::ToolCall {
+        agent: agent.clone(),
+        parent: parent.map(str::to_owned),
+        root_call_id: parent.map(|_| "root".to_owned()),
+        turn: 1,
+        step: 1,
+        call_id: format!("call-{name}"),
+        name: name.to_owned(),
+        arguments,
+        call_seq: 0,
+        signal: crate::plugin_host::registries::never(),
+        tool_step: None,
+    };
+    let prepared = tools.prepare(call, entry, None).await;
+    let dispatched = tools.dispatch(prepared).await;
+    tools.complete(dispatched).await
+}
+
+#[tokio::test]
+async fn literal_sdk_registers_template_echo_with_its_output_schema() {
+    let h = harness();
+    let fiber = h.mount_js("literal-sdk.ts", LITERAL_SDK, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let tools = h.ctx.get::<Tools>("tools").unwrap();
+    let entry = tools.entry_for("template_echo", None).unwrap().unwrap();
+    // defineTool's projection, recorded by running the original helper.
+    assert_eq!(
+        entry.definition.to_json(),
+        json!({
+            "name": "template_echo",
+            "description": "Echo template text such as {{item}}, {{model}}, or {{ item }} without substitution.",
+            "parameters": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
+        })
+    );
+    assert_eq!(entry.handler.unwrap().output_schema(), Some(json!({"type": "string"})));
+    let agent = h.create("s1").await.unwrap();
+    let echoed = run_tool(&h, &agent, "template_echo", json!({"text": "a {{item}}"}), None).await;
+    assert!(!echoed.is_error, "{:?}", echoed.content);
+    assert_eq!(echoed.content, [json!({"type": "text", "text": "a {{item}}"})]);
+    assert_eq!(echoed.value, Some(json!("a {{item}}")));
+    // defineTool validates its arguments: a HarnessError keeps its identity.
+    let invalid = run_tool(&h, &agent, "template_echo", json!({}), None).await;
+    assert!(invalid.is_error);
+    assert_eq!(
+        invalid.content,
+        [json!({"type": "text", "text": "Error: invalid arguments: missing required property \"text\""})]
+    );
+    let info = invalid.error.unwrap().info.unwrap();
+    assert_eq!((info.name.as_str(), info.code.as_str()), ("ToolArgsError", "INVALID_ARGS"));
+    // Unloading the plugin withdraws the tool.
+    fiber.stop_and_settle(&h.ctx).await;
+    assert!(tools.entry_for("template_echo", None).unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_javascript_tool_value_is_validated_and_rendered_as_the_original_pipeline_does() {
+    let h = harness();
+    let source = r#"
+export const inject = ['tools']
+const tool = (name, execute, render = (_args, value) => [{ type: 'text', text: String(value) }]) => ({
+  name, description: name, parameters: { type: 'object', properties: {} },
+  output: { schema: { type: 'string' }, render }, execute,
+})
+export function apply(ctx) {
+  ctx.tools.register(tool('wrong_type', async () => 5))
+  ctx.tools.register(tool('bad_render', async () => 'x', () => { throw new Error('boom') }))
+  ctx.tools.register(tool('plain_throw', async () => { throw new Error('plain') }))
+  ctx.tools.register(tool('one_block', async () => 'x', () => ({ type: 'text', text: 'x' })))
+}
+"#;
+    let fiber = h.mount_js("values.mjs", source, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let agent = h.create("s1").await.unwrap();
+    let wrong = run_tool(&h, &agent, "wrong_type", json!({}), None).await;
+    assert_eq!(
+        wrong.content,
+        [json!({"type": "text", "text": "Error: tool \"wrong_type\" returned invalid output: \"value\" must be a string"})]
+    );
+    assert_eq!(wrong.error.unwrap().info.unwrap().code, "INVALID_TOOL_OUTPUT");
+    let render = run_tool(&h, &agent, "bad_render", json!({}), None).await;
+    assert_eq!(
+        render.content,
+        [json!({"type": "text", "text": "Error: tool \"bad_render\" returned invalid output: output.render failed: boom"})]
+    );
+    let shape = run_tool(&h, &agent, "one_block", json!({}), None).await;
+    assert_eq!(
+        shape.content,
+        [json!({"type": "text", "text": "Error: tool \"one_block\" returned invalid output: output.render must return an array of content blocks"})]
+    );
+    let plain = run_tool(&h, &agent, "plain_throw", json!({}), None).await;
+    assert_eq!(plain.content, [json!({"type": "text", "text": "Error: plain"})]);
+    assert!(plain.error.unwrap().info.is_none());
+}
+
+#[tokio::test]
+async fn unbridged_tool_members_refuse_the_registration() {
+    let h = harness();
+    let source = r#"
+export const inject = ['tools']
+export function apply(ctx) {
+  ctx.tools.register({
+    name: 'slow', description: '', parameters: {}, timeoutMs: 5,
+    output: { schema: {}, render: () => [] }, execute: async () => null,
+  })
+}
+"#;
+    let fiber = h.mount_js("unbridged-tool.mjs", source, json!({}));
+    assert_eq!(fiber.state(), FiberState::Failed);
+    assert_eq!(
+        fiber.error().as_deref(),
+        Some("tool \"slow\": timeoutMs is not bridged to JavaScript plugins yet")
+    );
+}
+
+/// An agent that records `agent.cancel` (the pipeline runs on its context).
+struct CancelProbe {
+    ctx: Context,
+    cancels: Mutex<Vec<(crate::agent_inbox_driver::CancelCause, bool)>>,
+}
+
+impl crate::plugin_host::registries::AgentHandle for CancelProbe {
+    fn id(&self) -> String {
+        "probe".into()
+    }
+    fn header(&self) -> Value {
+        json!({})
+    }
+    fn cwd(&self) -> String {
+        String::new()
+    }
+    fn context(&self) -> Context {
+        self.ctx.clone()
+    }
+    fn append(&self, _: &str, _: Value, _: Option<Vec<u64>>, _: bool) -> Result<u64, String> {
+        Ok(0)
+    }
+    fn messages(&self) -> Result<Vec<Value>, String> {
+        Ok(Vec::new())
+    }
+    fn inject(&self, _: Value) -> Result<(), String> {
+        Ok(())
+    }
+    fn event_at(&self, _: u64) -> Option<Arc<Value>> {
+        None
+    }
+    fn snapshot_events(&self, _: u64, _: Option<u64>) -> Vec<Arc<Value>> {
+        Vec::new()
+    }
+    fn status(&self) -> crate::plugin_host::registries::AgentStatusKind {
+        crate::plugin_host::registries::AgentStatusKind::Running
+    }
+    fn cancel(&self, cause: crate::agent_inbox_driver::CancelCause, keep_inbox: bool) -> Result<(), String> {
+        self.cancels.lock().unwrap().push((cause, keep_inbox));
+        Ok(())
+    }
+}
+
+fn native_job_list(h: &Harness) {
+    struct JobList;
+    impl ToolHandler for JobList {
+        fn execute(&self, _call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+            Box::pin(async { ToolOutcome::success(vec![json!({"type": "text", "text": "[]"})], json!([])) })
+        }
+    }
+    let tools = h.ctx.get::<Tools>("tools").unwrap();
+    let definition = ToolDefinition {
+        name: "job_list".into(),
+        description: String::new(),
+        parameters: json!({"type": "object", "properties": {}}),
+        defer_loading: false,
+    };
+    tools.register(&h.ctx, definition, Some(Arc::new(JobList))).unwrap();
+}
+
+#[tokio::test]
+async fn ptc_cancel_cancels_the_agent_when_a_nested_job_list_settles() {
+    let h = harness();
+    native_job_list(&h);
+    let fiber = h.mount_js("cancel.mjs", PTC_CANCEL, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let probe = Arc::new(CancelProbe {
+        ctx: h.ctx.clone(),
+        cancels: Mutex::default(),
+    });
+    let agent: AgentRef = probe.clone();
+    // A model-direct call has no parent: no cancellation.
+    let direct = run_tool(&h, &agent, "job_list", json!({}), None).await;
+    assert!(!direct.is_error);
+    assert!(probe.cancels.lock().unwrap().is_empty());
+    // A program call: cancelled with the user cause, before the pipeline
+    // returns its result (the original's emit runs the listener in place).
+    let nested = run_tool(&h, &agent, "job_list", json!({}), Some("outer")).await;
+    assert!(!nested.is_error);
+    assert_eq!(
+        *probe.cancels.lock().unwrap(),
+        [(crate::agent_inbox_driver::CancelCause::User, false)]
+    );
+}
+
+#[tokio::test]
+async fn tools_result_listeners_see_the_execution_and_their_failures_are_contained() {
+    let h = harness();
+    native_job_list(&h);
+    let source = r#"
+export const inject = ['tools']
+export function apply(ctx) {
+  ctx.on('tools/result', (exec, result) => {
+    if (typeof exec.parent !== 'symbol' || typeof exec.token !== 'symbol') throw new Error('tokens')
+    if (exec.callId !== 'call-job_list' || exec.rootCallId !== 'root' || result.isError) throw new Error('exec')
+    if (Object.isFrozen(result) !== true || result.value.length !== 0) throw new Error('result')
+    exec.agent.cancel({ kind: 'hook', reason: 'seen' }, { keepInbox: true })
+    exec.agent.cancel({ kind: 'nope' })
+  })
+  ctx.on('tools/result', () => { throw new Error('second listener fails') })
+  ctx.on('tools/result', (exec) => { exec.deferContext })
+}
+"#;
+    let fiber = h.mount_js("observer.mjs", source, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let probe = Arc::new(CancelProbe {
+        ctx: h.ctx.clone(),
+        cancels: Mutex::default(),
+    });
+    let agent: AgentRef = probe.clone();
+    let nested = run_tool(&h, &agent, "job_list", json!({}), Some("outer")).await;
+    // Listener failures do not change the result; valid cancels apply.
+    assert!(!nested.is_error);
+    assert_eq!(
+        *probe.cancels.lock().unwrap(),
+        [(
+            crate::agent_inbox_driver::CancelCause::Hook {
+                reason: "seen".into()
+            },
+            true
+        )]
+    );
+}
+
+/// snapshots/sdk/desktop-context/clock.mjs, verbatim.
+const SNAPSHOT_CLOCK: &str = r#"/** Pin model-visible time for this isolated recorded-session process. */
+export function apply(ctx) {
+  const original = Date.now
+  ctx.effect(() => {
+    Date.now = () => 1792108800000
+    return () => { Date.now = original }
+  }, 'snapshot clock')
+}
+"#;
+
+/// The clock cases change the process-wide clock: one at a time.
+static CLOCK_TESTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn clock_entries(host: &Arc<JsHost>) -> usize {
+    DATE_NOW
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|entry| std::ptr::eq(entry.as_ptr(), Arc::as_ptr(host)))
+        .count()
+}
+
+#[tokio::test]
+async fn a_plugin_that_replaces_date_now_sets_the_process_clock_until_it_unloads() {
+    let _serial = CLOCK_TESTS.lock().await;
+    let h = harness();
+    let fiber = h.mount_js("clock.mjs", SNAPSHOT_CLOCK, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let pinned = (date_now(), crate::plugins::now_ms());
+    // Session events are stamped with the same clock (`time`).
+    let agent = h.create("s1").await.unwrap();
+    agent.append("session/title", json!({"title": "t", "messageSeqs": [], "source": {"kind": "user"}}), None, false).unwrap();
+    let times: Vec<Value> = agent.snapshot_events(0, None).iter().map(|event| event["time"].clone()).collect();
+    assert!(!times.is_empty());
+    assert!(times.iter().all(|time| *time == json!(1792108800000u64)), "{times:?}");
+    fiber.stop_and_settle(&h.ctx).await;
+    let restored = date_now();
+    assert_eq!(pinned, (Some(1792108800000.0), 1792108800000));
+    assert_eq!(restored, None);
+    assert_ne!(crate::plugins::now_ms(), 1792108800000);
+}
+
+#[tokio::test]
+async fn a_failing_date_now_replacement_reads_the_system_clock_and_hosts_keep_their_own_entries() {
+    let _serial = CLOCK_TESTS.lock().await;
+    let pinned = harness();
+    let fiber = pinned.mount_js("clock.mjs", SNAPSHOT_CLOCK, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let broken = harness();
+    let source = "export function apply(ctx) {\n  const original = Date.now\n  ctx.effect(() => { Date.now = () => { throw new Error('no clock') }; return () => { Date.now = original } })\n}\n";
+    let other = broken.mount_js("broken-clock.mjs", source, json!({}));
+    assert_eq!(other.state(), FiberState::Active, "{:?}", other.error());
+    assert_eq!((clock_entries(&pinned.host), clock_entries(&broken.host)), (1, 1));
+    assert_eq!(pinned.host.date_now(), Some(1792108800000.0));
+    assert_eq!(broken.host.date_now(), None, "a throwing replacement falls back to the system clock");
+    // Restoring one host's clock leaves the other's entry.
+    other.stop_and_settle(&broken.ctx).await;
+    assert_eq!((clock_entries(&pinned.host), clock_entries(&broken.host)), (1, 0));
+    assert_eq!(date_now(), Some(1792108800000.0));
+    fiber.stop_and_settle(&pinned.ctx).await;
+    assert_eq!(clock_entries(&pinned.host), 0);
+}
+
+#[tokio::test]
+async fn agent_cancel_outside_a_tools_result_listener_fails_loudly() {
+    let h = harness();
+    let source = "export function apply(ctx) { ctx.on('agent/created', ({ agent }) => agent.cancel({ kind: 'user' })) }\n";
+    let fiber = h.mount_js("cancel-hook.mjs", source, json!({}));
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let error = h.create("s1").await.err().unwrap();
+    assert!(
+        error.contains("agent.cancel() is bridged to JavaScript plugins only inside a synchronous tools/result listener"),
+        "{error}"
+    );
+}

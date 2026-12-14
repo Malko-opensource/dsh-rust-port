@@ -161,12 +161,15 @@ fn served(name: &str, recorded: bool) -> Option<Arc<dyn Plugin>> {
     if let Some(plugin) = spill::plugin(name) {
         return Some(plugin);
     }
-    // Held: dsh-file-reference-local (spine ask 40) stays unserved; the skill
+    // dsh-file-reference-local is served since the spine's Agents::list and
+    // section_with answered ask 40. The skill
     // packages (dsh-skill, -filesystem, dsh-tool-skill) stay on core.rs,
     // interim and CapturedSkills until ask 38 (skill::plugin is not chained).
     if matches!(
         name,
-        "@deepseek-ai/dsh-time-context" | "@deepseek-ai/dsh-agent-instructions"
+        "@deepseek-ai/dsh-time-context"
+            | "@deepseek-ai/dsh-agent-instructions"
+            | "@deepseek-ai/dsh-file-reference-local"
     ) {
         if let Some(plugin) = context::plugin(name) {
             return Some(plugin);
@@ -215,6 +218,9 @@ pub(crate) const PACKAGED_ROOT: &str = "/$dsh-packaged";
 
 /// Current wall-clock time in milliseconds.
 pub(crate) fn now_ms() -> i64 {
+    if let Some(now) = crate::sdk_cli::js_host::date_now() {
+        return now as i64;
+    }
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_millis() as i64)
