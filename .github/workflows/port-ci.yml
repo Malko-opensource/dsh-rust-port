@@ -2,19 +2,9 @@
 # macOS is checked on the development Mac). No secrets are used.
 name: port-ci
 
+# Manual runs only (private repository: Actions minutes count against the account; Windows costs more).
+# The integrator runs it with `gh workflow run port-ci.yml --ref port/<branch>` after an integration cycle when needed.
 on:
-  push:
-    branches: ['port/**']
-    paths:
-      - 'runtime/**'
-      - 'desktop/**'
-      - 'desktop-core/**'
-      - 'app/**'
-      - 'tools/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'rust-toolchain.toml'
-      - '.github/workflows/port-ci.yml'
   workflow_dispatch:
     inputs:
       checks_ref:
