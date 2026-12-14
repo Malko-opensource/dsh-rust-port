@@ -23,6 +23,11 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: '0'
   RUST_TOOLCHAIN: '1.100.1'
+  # The runtime crate is one very large compilation unit: no debuginfo and few parallel rustc keep it inside
+  # the runners' 16 GB (the first run was killed during `check --lib --tests`).
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  CARGO_BUILD_JOBS: '2'
 
 jobs:
   build:
@@ -45,7 +50,11 @@ jobs:
         with:
           ref: ${{ inputs.checks_ref || 'checks' }}
           path: dsh-rust-port-checks
-          sparse-checkout: gpui-spike
+          # Only gpui-spike: the checks tree holds file names Windows cannot check out (e.g. 'webpack:' paths).
+          filter: blob:none
+          sparse-checkout: |
+            /gpui-spike/
+          sparse-checkout-cone-mode: false
 
       - name: Linux system packages (GTK, WebKitGTK, GPUI/X11/Wayland)
         if: runner.os == 'Linux'
@@ -81,10 +90,6 @@ jobs:
         run: |
           npm ci
           npm run build:ui
-
-      - name: runtime check
-        working-directory: dsh-rust-port
-        run: cargo check --manifest-path runtime/Cargo.toml --lib --tests
 
       - name: runtime lib tests
         working-directory: dsh-rust-port
