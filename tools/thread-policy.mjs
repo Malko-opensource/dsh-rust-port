@@ -1,6 +1,6 @@
 // Thread-policy ratchet (integrator/briefs/thread-policy.md, layer A).
 //
-// Counts, per Rust source file of runtime/src and desktop/src, the code that lets
+// Counts, per Rust source file of runtime/src, desktop-core/src and desktop/src, the code that lets
 // host state leave the runtime thread:
 //   thread     std::thread::spawn / thread::Builder::new / thread::scope
 //   blocking   spawn_blocking / block_in_place
@@ -38,7 +38,7 @@ import {join, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const kinds = ['thread', 'blocking', 'runtime', 'block_on', 'send_sync', 'thread_id'];
-export const roots = ['runtime/src', 'desktop/src'];
+export const roots = ['runtime/src', 'desktop-core/src', 'desktop/src'];
 export const sanctioned = ['runtime/src/offthread.rs', 'runtime/src/mailbox.rs', 'runtime/src/host_thread.rs'];
 export const baselinePath = 'inventory/thread-policy-baseline.json';
 const repo = fileURLToPath(new URL('..', import.meta.url));

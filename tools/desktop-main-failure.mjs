@@ -2,7 +2,7 @@ import ts from 'typescript';
 import {rustString} from './contracts.mjs';
 
 export const desktopMainFailureSource = 'apps/desktop/src/main.ts';
-export const desktopMainFailureTarget = 'desktop/src/main_failure_contract.rs';
+export const desktopMainFailureTarget = 'desktop-core/src/main_failure_contract.rs';
 
 function normalized(source) {
   const tree = ts.createSourceFile('failure.ts', source, ts.ScriptTarget.Latest, true);

@@ -1,12 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod renderer_diagnostics;
-mod main_failure;
+use desktop_core::main_failure;
 mod renderer_startup;
 mod welcome_flow;
 mod welcome_window;
 mod host_stream;
-mod host_thread;
 mod schedule_history;
 mod native_session;
 mod native_upload;
@@ -24,7 +23,7 @@ mod browser_surface;
 mod external_window_contract;
 mod shell_navigation;
 mod shell_window;
-mod client_metadata;
+use desktop_core::client_metadata;
 mod shell_protocol;
 mod shell_theme;
 mod first_workspace;
@@ -671,7 +670,7 @@ fn initialize_desktop(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Er
         resources: app.path().resource_dir()?,
         migrate_legacy: env_home.as_deref().is_none_or(|p| p.as_os_str().is_empty()),
     };
-    let backend = backend::Backend::new(app.handle(), paths);
+    let backend = backend::new(app.handle(), paths);
     app.manage(backend);
     app.manage(renderer_startup::Startup::new(old_data));
     app.manage(welcome_flow::Selection::default());

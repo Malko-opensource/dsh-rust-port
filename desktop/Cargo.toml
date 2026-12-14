@@ -25,6 +25,7 @@ rfd = "0.16"
 open = "5.4.4"
 tokio = { version = "1", features = ["sync", "time", "rt", "macros", "process", "io-util", "fs"] }
 ported-runtime = { path = "../runtime" }
+desktop-core = { path = "../desktop-core" }
 
 [features]
 default = ["custom-protocol"]

@@ -54,7 +54,7 @@ export function verifyElectronCleanupOwners(sources,read){
       caps.some(c=>c!==auth&&c.permissions?.some(p=>(typeof p==='string'?p:p.identifier)===permit)))fail('native command scope '+command);
   }
   if(!/WindowEvent::Destroyed\)\s*\{\s*if window\.label\(\) == "main" \{\s*file_drag::reset\(window\.app_handle\(\)\);/.test(read('desktop/src/main.rs'))||
-    !read('desktop/src/backend.rs').includes('crate::file_drag::reset(app.as_ref());'))fail('native transfer lifetime');
+    !read('desktop/src/backend.rs').includes('crate::file_drag::reset(&self.0);'))fail('native transfer lifetime');
 }
 
 // Render only the checked, ignored-rejection form. The approved caller

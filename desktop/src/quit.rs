@@ -1,7 +1,6 @@
 use crate::{quit_copy, shell_tray};
-use ported_runtime::desktop_tasks::{Inspection, DEADLINE_MS};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::{sync::Mutex, time::Duration};
+use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
 #[derive(Default, PartialEq, Eq)]
@@ -50,37 +49,7 @@ pub(crate) fn completed(app: &AppHandle) -> bool {
     *app.state::<Quit>().0.lock().unwrap() == Phase::Disposed
 }
 
-pub(crate) async fn inspection(
-    host: Option<crate::backend::HostRef>,
-) -> Option<Result<Inspection, String>> {
-    let host = host?;
-    // The task roster is Host state: inspect it on the host thread, where the
-    // deadline also drops an inspection that has not answered.
-    let inspection = host.spawn(|host| async move {
-        tokio::time::timeout(
-            Duration::from_millis(DEADLINE_MS),
-            host.quit_inspection.inspect(),
-        )
-        .await
-    });
-    Some(match inspection.await {
-        Ok(Ok(result)) => result,
-        Ok(Err(_)) => Err("desktop quit: inspection timed out".into()),
-        Err(error) => Err(error.to_string()),
-    })
-}
-pub(crate) fn decision_row(result: Option<Result<Inspection, String>>) -> usize {
-    match result {
-        None => 0,
-        Some(Err(error)) => {
-            eprintln!("desktop quit: task inspection unavailable: {error}");
-            1
-        }
-        Some(Ok(view)) => {
-            2 + usize::from(view.active_tasks) + 2 * usize::from(view.scheduled_tasks)
-        }
-    }
-}
+pub(crate) use desktop_core::quit::{decision_row, inspection};
 
 #[cfg(not(windows))]
 fn show(_: &'static quit_copy::QuitCopy, _: &'static str) -> Result<bool, String> {
