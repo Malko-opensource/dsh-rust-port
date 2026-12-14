@@ -1,0 +1,7 @@
+M1 Enter ignored while composing: caught
+M2 runtime-context shown as user: caught
+M3 assistant stream dropped: caught
+M4 no settle re-list: SURVIVED
+M5 preedit not marked: caught
+M6 selection not exposed: caught
+restored

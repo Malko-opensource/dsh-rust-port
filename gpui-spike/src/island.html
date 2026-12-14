@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Webview island</title>
+<style>
+  body { font: 13px -apple-system, "Segoe UI", sans-serif; margin: 12px; background: #fafafa; color: #2e3440; }
+  button { font: inherit; padding: 4px 10px; }
+  pre { white-space: pre-wrap; font-size: 11px; background: #eceff4; padding: 6px; }
+  input { font: inherit; width: 95%; }
+</style>
+</head>
+<body>
+<h3>Webview island</h3>
+<p>A JS page over the JSON gateway contract.</p>
+<button id="list">session/list</button>
+<p id="count" role="status">no call yet</p>
+<label>Korean IME check (WKWebView): <input id="ime" placeholder="한글 입력"></label>
+<pre id="out"></pre>
+<script>
+  // The island's gateway client: one pending promise per call id.
+  const pending = new Map();
+  let next = 1;
+  window.dsh = {
+    call(endpoint, request) {
+      const id = next++;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        window.ipc.postMessage(JSON.stringify({ id, endpoint, request }));
+      });
+    },
+  };
+  window.__dshReply = (id, ok, text) => {
+    const call = pending.get(id);
+    if (!call) return;
+    pending.delete(id);
+    ok ? call.resolve(JSON.parse(text)) : call.reject(new Error(text));
+  };
+  // Self-check on load: one gateway round trip, reported to the shell log.
+  window.addEventListener('load', async () => {
+    try {
+      const packet = await dsh.call('session/list', {});
+      window.ipc.postMessage(JSON.stringify({ log: `session/list ok: ${packet.value.items.length} item(s)` }));
+    } catch (error) {
+      window.ipc.postMessage(JSON.stringify({ log: `session/list failed: ${error.message}` }));
+    }
+    try {
+      await dsh.call('session/rename', {});
+    } catch (error) {
+      window.ipc.postMessage(JSON.stringify({ log: `write refused: ${error.message}` }));
+    }
+  });
+  document.getElementById('list').onclick = async () => {
+    try {
+      const packet = await dsh.call('session/list', {});
+      document.getElementById('count').textContent = `${packet.value.items.length} session(s)`;
+      document.getElementById('out').textContent = JSON.stringify(packet.value.items.map(i => i.sessionId), null, 1);
+    } catch (error) {
+      document.getElementById('count').textContent = String(error.message);
+    }
+  };
+</script>
+</body>
+</html>

@@ -1641,12 +1641,10 @@ mod tests {
         runtime().block_on(async {
             let path = std::ffi::CString::new("/dev/null").unwrap();
             let low = unsafe { libc::open(path.as_ptr(), libc::O_RDONLY) };
-            // The lowest free descriptor at or above 200: forcing 200 with
-            // dup2 would close a descriptor another test thread owns.
-            let high = unsafe { libc::fcntl(low, libc::F_DUPFD, 200) };
-            assert!(low > 2 && high >= 200);
+            let high = unsafe { libc::dup2(low, 200) };
+            assert!(low > 2 && high == 200);
             let script = format!(
-                "for fd in {low} {high}; do if [ -e /dev/fd/$fd ]; then echo LEAK-$fd; else echo CLEAN-$fd; fi; done"
+                "for fd in {low} 200; do if [ -e /dev/fd/$fd ]; then echo LEAK-$fd; else echo CLEAN-$fd; fi; done"
             );
             let handle = LocalTerminals.spawn_terminal(spec(&["/bin/sh", "-c", &script])).await.unwrap();
             let text = read_all(&handle).await;
@@ -1654,7 +1652,7 @@ mod tests {
                 libc::close(low);
                 libc::close(high);
             }
-            assert!(text.contains(&format!("CLEAN-{low}")) && text.contains(&format!("CLEAN-{high}")), "{text:?}");
+            assert!(text.contains(&format!("CLEAN-{low}")) && text.contains("CLEAN-200"), "{text:?}");
             handle.terminate().await.unwrap();
         });
     }

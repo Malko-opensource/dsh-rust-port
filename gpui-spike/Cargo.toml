@@ -1,0 +1,35 @@
+[package]
+name = "gpui-spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Step 0 spike: GPUI shell over the desktop plugin root (integrator/briefs/gpui-migration.md)"
+
+# A farm of its own: not part of any workspace in the checks folder.
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "gpui-spike"
+path = "src/main.rs"
+
+[dependencies]
+# Pinned (gpui-migration.md section 3): the crates.io release of Zed's GPUI and
+# its platform selector, same version line.
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["runtime_shaders", "font-kit"] }
+# Webview island: the same wry Tauri already uses (in the offline cache).
+wry = { version = "=0.58.2", default-features = false, features = ["os-webview"] }
+raw-window-handle = "0.6.2"
+unicode-segmentation = "1"
+ported-runtime = { path = "../../dsh-rust-port/runtime" }
+tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+dunce = "1"
+
+[dev-dependencies]
+gpui = { version = "=0.3.0", features = ["test-support"] }
+tempfile = "3"

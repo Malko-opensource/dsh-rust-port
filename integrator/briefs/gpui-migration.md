@@ -72,3 +72,50 @@ Webview islands use `wry` (0.58.2 is already in the offline cache because Tauri 
 
 - Step 0 approved, including the one-time network fetch of gpui and its dependencies (then pinned, builds stay offline). A webview for some web screens is enough.
 - Linux is in scope (section 5).
+
+## 10. Step 0 spike report (2026-12-14)
+
+Crate `dsh-rust-port-checks/gpui-spike` (path dependency on the shared `runtime/`, shared tree untouched); notes in `integrator/handoff/gpui.md`. Recommendation: **GO**, with the conditions at the end.
+
+### Pinned versions (and why)
+- `gpui = "=0.3.0"`, `gpui_platform = "=0.3.0"` (features `font-kit`, `runtime_shaders`) from crates.io — a real release of Zed's GPUI (repository zed-industries/gpui), so no git rev is needed. The 0.3 line splits platforms into `gpui_platform_{macos,windows,linux,...}` and renderers (`gpui_renderer_d3d11`, `gpui_renderer_wgpu` 31.0.1 on Linux); all at 0.3.0 in Cargo.lock. Without `font-kit` the macOS platform renders no text (it warns only in a log).
+- No component layer yet. `gpui-component` 0.13.0 depends on a fork (`gpui-pre =0.3.16`), not on `gpui`; mixing would duplicate GPUI. Zed's own `ui` crate is not published (git only, pulls settings/theme). Decision for step 2: plain GPUI + our own small component set, revisit if gpui-component moves to upstream `gpui`.
+- `wry = "=0.58.2"` (`os-webview`), `raw-window-handle 0.6.2` — the ones Tauri already uses.
+- Toolchain: gpui-macros 0.3.0 needs Rust ≥ 1.100 (`str::trim_prefix`); the spike pins `stable` = 1.100.1 in `rust-toolchain.toml`. The shared runtime builds with 1.100.1 (new warnings only). Step 1 must move the port's toolchain to a named 1.100.x and install its msvc/linux std.
+- Cargo.lock: started from desktop/Cargo.lock (runtime/wry versions unchanged), 803 packages; `cargo fetch` fetched every target's tree, so Windows/Linux checks can stay offline once their std is installed.
+
+### What works
+- Mount: `SpikeHost` (toolkit-free) mounts the desktop profile as backend::mount does — JSONL store + LiveSqliteSessions with signals, DesktopRoot over them, `ready()`, DesktopSessions + SpineSessionAgents + `sessionController`, SessionHost attached to the root; a partial root keeps owner Sessions off it (GPT round 1). Loopback model registered under `deepseek-official` (no network, no keys).
+- Session list (`session/list` unary route), one Session's transcript live from `session/follow` frames (snapshot, events, assistant-stream deltas), composer → `desktop_sessions` create/prompt. Headless GPUI tests (TestAppContext + real host thread) cover the round trip, live deltas, list refresh, two prompts before the first Session exists, Korean composition, accessibility labels.
+- Webview island: wry child WKWebView inside the GPUI window, positioned from a GPUI canvas prepaint; its JS calls the Session host through the same JSON packets (`{ok, value}`), read endpoints only. Verified live: `session/list` answered, `session/rename` refused.
+- Live run on this Mac: window, Korean text, transcript, island render correctly at Retina 2x.
+
+### Measurements (this Mac: Apple silicon, 10 cores, macOS 27.2)
+| item | result |
+|---|---|
+| Korean IME (composer) | Headless through GPUI's `EntityInputHandler` (the path NSTextInputClient/TSF/text-input reach): 2-set jamo preedit (ㅎ→하→한), commit on next syllable, backspace inside composition, UTF-16 marked ranges, candidate-window anchor (`bounds_for_range`) non-empty, Enter with a still-marked syllable sends once, macOS order (insertText commit then Enter) sends once, no double input. **Not verified**: a real keyboard run with the macOS Korean input source (it is installed here; the live run was not done in this session — manual check: run `GpuiSpike.app`, switch to 두벌식, type 한글 + Enter in the composer and in the island's input, check candidate position and no doubled last syllable). |
+| HiDPI | Retina 2x: crisp text (checked by screenshot); GPUI and the island both use logical pixels (`set_bounds` with LogicalPosition/Size) so they scale together. Mixed-DPI move between monitors not checked (one display). |
+| Accessibility | GPUI 0.3.0 has AccessKit built in (`.role()`, `.aria_label/value/selected/placeholder`, `Window::debug_a11y_tree_json`). macOS sees our annotated nodes (AXButton "New session", AXTextField "Prompt"; the headless test asserts the Sessions list, Transcript, Prompt and New session labels, a transcript paragraph's text and the selected row in the AccessKit tree; the composer also sets aria value/placeholder). Only elements given a role are exposed: every view must annotate (a lint/test per area). The composer is a custom element: caret/selection/text-range AX attributes are not provided (VoiceOver can read the value, not navigate characters). Windows UIA via accesskit_windows 0.34 compiled in but not run. Electron-level coverage is NOT automatic: known difference to track per area. |
+| Binary size | release `gpui-spike` 50.1 MB, stripped 39.4 MB (runtime + GPUI + wry, macOS arm64). |
+| Cold start (release) | window requested 67–115 ms, first frame 114–313 ms (first run 313 ms incl. runtime shader compile), root mounted 156–410 ms, session list shown 160–424 ms after process start. |
+| Build time | cold release, no sccache, 418 crates: 2 min 42 s wall (878 s CPU). Incremental release rebuild of the spike crate: ~4 s. Headless tests: < 1 s per run. |
+| Windows | Not compiled: the 1.100 toolchain here has no msvc std (`rustup target add x86_64-pc-windows-msvc --toolchain stable` needs a download; 1.99.1's msvc std cannot build gpui-macros). Dependencies are fetched (gpui_platform_windows, gpui_renderer_d3d11, accesskit_windows, webview2 via wry). Check on PC #3 in step 1. |
+| Linux | Not compiled (no linux std installed). From sources: GPUI's Linux backends (Wayland + X11, wgpu renderer) are fetched; **wry `build_as_child` supports X11 only — on Wayland a webview island needs `build_gtk` inside a GTK container, which a GPUI (non-GTK) window does not have**, and webkit2gtk needs `gtk::init` + pumping GTK's loop beside GPUI's. fcitx5/ibus preedit and fractional scaling not checked. This is the largest open platform risk. |
+| macOS build prerequisite | `metal` shader compiler missing (Xcode present, Metal Toolchain component not downloaded): the spike uses `runtime_shaders`. Release builds should install the Metal Toolchain and drop the feature. |
+
+### Risks
+1. Linux webview islands on Wayland (above): options — run islands as separate top-level GTK windows on Wayland, an XWayland-only island mode, or a GTK-hosted overlay; decide before step 5.
+2. Accessibility is opt-in per element and the custom text input lacks text-range AX; screen-reader parity with Electron needs explicit work in every area.
+3. GPUI 0.x API churn (0.2 → 0.3 moved platforms into separate crates, `open_window` returns a Task); upgrades must stay deliberate rounds.
+4. Toolchain bump to ≥ 1.100 for the whole port.
+5. Real IME behaviour (macOS, Windows TSF, fcitx/ibus) still to be confirmed live; the handler path is tested.
+
+### What step 1 must extract into `desktop-core` (toolkit-free)
+- From backend.rs: `mount` and its helpers `mount_root`, `session_host`, `session_search`, `start_session_events`, `start_schedule_driver`, the `Host` struct and `Paths`; `HostUse`/`HostRef` minus `tauri::async_runtime` (`blocking` → `offthread::blocking`; the Backend's runtime handle → a plain tokio handle or none); `Backend::new/start` minus `AppHandle` (callbacks for `renderer_startup`/`startup_recovery`/`file_drag::reset`/`reset_workspace_requests` become a trait the shell implements); `access()` → a shell-provided accessor.
+- host_thread.rs (HostThread, HostOnly, HostJobError) as is.
+- From native_session.rs: the command bodies (prompt/create/cancel/select model/queue/fork/rename) as plain async functions over `HostUse` taking/returning the JSON wire types; the Tauri command wrappers stay in desktop/.
+- native_upload (`Uploads`, Tauri-coupled in 5 places), native_documents' trust check (WebView-specific → per-shell), client_metadata, startup_recovery/renderer_startup reporting (Tauri-coupled), main_failure.
+- The spike's `SpikeHost` API (call/create/prompt/follow/shutdown with mailbox replies and a frame channel) is the shape both shells can call; it is what the GPUI shell needs from desktop-core.
+
+### GO conditions
+Step 1 starts with: toolchain 1.100.x + msvc/linux std installed (one small fetch), Metal Toolchain (or keep runtime shaders), a Windows build on PC #3 and a Linux X11/Wayland run of the spike (to settle risk 1), and a live Korean IME pass on macOS.

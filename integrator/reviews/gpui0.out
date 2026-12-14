@@ -1,0 +1,12 @@
+**No BLOCKER found** in the round 2 spike.
+
+- **SHOULD-FIX — [ui.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/src/ui.rs:228):** Prompts are launched as separate detached tasks. The new queue ensures they share the first Session, but it does not await each prompt before starting the next. The test checks the resulting message order, but does not establish that prompt completion and turn processing are serialized.
+
+- **SHOULD-FIX — [host.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/src/host.rs:208):** Shutdown disposes the root and stops the mailbox without waiting for outstanding `request_async` work. The mailbox explicitly provides `tasks_settled()` for this case. An in-flight create, prompt, or call can be dropped when the host runtime exits.
+
+- **SHOULD-FIX — [tests/shell_headless.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/tests/shell_headless.rs:129):** The idle-row assertion can pass without the post-turn list refresh. The recorded “no settle re-list” mutant survived. Assert a transition from a visible running row to an idle row, or check the refreshed list response directly.
+
+- **NIT — [composer.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/src/composer.rs:734):** The handler tests cover both stated Enter orders, but a live platform IME run remains necessary to establish which events GPUI delivers. The spike records that limit accurately.
+
+The partial-root guard, dropped-receiver follow pump, snapshot cursor reset, and added IME assertions are present as described. The island reply is JSON string encoded before `evaluate_script`, so reply text does not appear to provide script injection.
+EXIT 0

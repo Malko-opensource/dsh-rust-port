@@ -1,0 +1,19 @@
+## BLOCKER
+
+- [host.rs:100](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/src/host.rs:100), [host.rs:247](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/src/host.rs:247): A partial root is reported in `root_errors`, but the spike still creates `DesktopSessions` and lets prompts run through it. `backend::mount_root` treats a partial root as unusable for owner Sessions. The spike needs to refuse Session operations when `report().errors` is nonempty; otherwise copying this mount into desktop-core changes that safety boundary.
+
+## SHOULD-FIX
+
+- [host.rs:185](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/src/host.rs:185): Dropping the UI receiver does not wake a pump parked in `follower.next_frame()`. Each deselected Session can leave a follower subscription and local task alive indefinitely. Select on `sender.closed()` alongside `next_frame()` so cancellation drops the follower promptly.
+
+- [ui.rs:184](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/src/ui.rs:184): Two submissions before the first `create_session` reply both capture `selected = None` and create separate Sessions. Serialize creation/submission or reserve the pending Session before launching the task.
+
+- [composer.rs:734](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/src/composer.rs:734), [shell_headless.rs:96](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/tests/shell_headless.rs:96): Enter submits and clears marked text without testing the platform’s subsequent IME commit callback. The headless test directly invokes the key action, so it can pass while a real commit inserts text into the cleared composer or causes a second submission. Add an event sequence that includes commit after Enter, plus platform IME checks.
+
+- [model.rs:77](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/src/model.rs:77): Live event frames are appended without checking event sequence or cursor. A replayed or overlapping event can duplicate transcript entries; snapshot replacement also leaves `streamed_frames` unchanged. Track the follow cursor and test reconnect/overlap frames.
+
+## NIT
+
+- [island.rs:80](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/src/island.rs:80): The reply text is JSON string encoded before insertion into `evaluate_script`, so I found no direct script injection through reply text. The island’s allow-list limits it to three read routes.
+- [shell_headless.rs:119](/Users/potato-m6/factory/dsh-rust-port-checks/gpui-spike/tests/shell_headless.rs:119): `streamed_frames >= 2` counts any assistant-stream frames, including start and block-start. It would pass if text deltas never reached the UI. Assert the visible streaming text before `assistant/message` commits.
+EXIT 0

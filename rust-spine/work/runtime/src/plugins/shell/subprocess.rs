@@ -12,10 +12,9 @@
 //! exit, abort-signal termination, synchronous spec validation, and disposal
 //! of live ranges with the service.
 //!
-//! Piped output streams and the `control` channel are a separate spec
-//! ([`super::piped_spawn`]). Not ported here (still the original's only):
-//! Linux systemd scopes as managed ranges, the spawn runner process and its
-//! IPC, `stdin: 'pipe'`, `inherit` dispositions, `spawnTerminal`, and the
+//! Not ported here (still the original's only): Linux systemd scopes as
+//! managed ranges, the spawn runner process and its IPC, `control`
+//! channels, `pipe`/`inherit` dispositions, `spawnTerminal`, and the
 //! proxy-environment overlay of `scrubbedParentEnv`. The Windows Job target
 //! is launched in-process with the runner's own steps (libuv-order lookup,
 //! suspended `CreateProcessW`, Job assignment, primary-thread resume).
@@ -173,22 +172,6 @@ impl SubprocessHandle {
 pub trait SubprocessRuntime: Send + Sync {
     /// Start one managed child; throws synchronously for an invalid or pre-aborted spec.
     fn spawn(&self, spec: SpawnSpec) -> Result<SubprocessHandle, ErrorValue>;
-    /// Start one child whose stdout/stderr stream to the caller, with an
-    /// optional control channel ([`super::piped_spawn`]). A provider without
-    /// piped streams refuses.
-    fn spawn_piped(
-        &self,
-        spec: super::piped_spawn::PipedSpawnSpec,
-    ) -> crate::plugin_host::BoxFuture<'static, Result<super::piped_spawn::PipedHandle, ErrorValue>> {
-        let _ = spec;
-        Box::pin(async {
-            Err(ErrorValue::coded(
-                "SubprocessError",
-                "this subprocess provider does not support piped streams",
-                "SUBPROCESS_UNSUPPORTED",
-            ))
-        })
-    }
 }
 
 /// The value provided as `ctx.subprocess`.
@@ -1405,12 +1388,6 @@ where
 }
 
 impl SubprocessRuntime for LocalSubprocess {
-    fn spawn_piped(
-        &self,
-        spec: super::piped_spawn::PipedSpawnSpec,
-    ) -> crate::plugin_host::BoxFuture<'static, Result<super::piped_spawn::PipedHandle, ErrorValue>> {
-        super::piped_spawn::spawn_piped_local(spec)
-    }
     fn spawn(&self, spec: SpawnSpec) -> Result<SubprocessHandle, ErrorValue> {
         validate_spec(&spec)?;
         let runtime = tokio::runtime::Handle::try_current()

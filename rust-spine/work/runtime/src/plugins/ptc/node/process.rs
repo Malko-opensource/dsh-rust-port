@@ -5,9 +5,10 @@
 //! `@deepseek-ai/dsh-subprocess/control` (a duplex socket at fd 7, announced
 //! by `DSH_SUBPROCESS_CONTROL=pipe`).
 //!
-//! The child is launched through the subprocess seam's piped spawn
-//! (`plugins::shell::piped_spawn`, the local provider). Unix only; on other
-//! hosts the launch fails with a `worker-exit` diagnostic.
+//! Spine ask: the port's `subprocess` service has no `control` channel and
+//! no streaming pipes, so this module launches the child itself (as
+//! `sdk_cli::js_host` does). Unix only; on other hosts the launch fails with
+//! a `worker-exit` diagnostic.
 use crate::plugins::shell::signal::AbortSignal;
 use std::time::Duration;
 use tokio::sync::watch;
@@ -43,59 +44,92 @@ pub struct Spawned {
     pub exit: watch::Receiver<Option<Outcome>>,
 }
 
-/// The child environment request: every ambient entry removed except the
-/// startup names (`ELECTRON_RUN_AS_NODE` included in the removal); the
-/// subprocess seam adds the control marker.
-fn env_request() -> Vec<(String, Option<String>)> {
-    std::env::vars_os()
-        .filter_map(|(key, _)| key.into_string().ok())
-        .filter(|key| !STARTUP_ENVIRONMENT_NAMES.contains(&key.to_uppercase().as_str()))
-        .map(|key| (key, None))
-        .collect()
+/// The child environment: every ambient entry removed except the startup
+/// names (`ELECTRON_RUN_AS_NODE` included in the removal), plus the
+/// control marker.
+fn child_env() -> Vec<(String, String)> {
+    let mut env: Vec<(String, String)> = std::env::vars_os()
+        .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)))
+        .filter(|(key, _)| STARTUP_ENVIRONMENT_NAMES.contains(&key.to_uppercase().as_str()))
+        .collect();
+    env.push((CONTROL_ENV.into(), "pipe".into()));
+    env
 }
 
-/// Launch the child through the subprocess seam's piped spawn
-/// (`stdin: 'ignore'`, `stdout`/`stderr`/`control: 'pipe'`, detached group).
+/// Launch the child. `fork`/`exec` runs on the blocking pool (plain data in
+/// and out); the pipes and socket are adopted by the runtime afterwards.
 #[cfg(unix)]
 pub async fn spawn(argv: Vec<String>, cwd: String) -> Result<Spawned, SpawnError> {
-    use crate::plugins::shell::piped_spawn::{spawn_piped_local, PipedSpawnSpec};
-    use crate::plugins::shell::subprocess::StdinMode;
-    let program = argv.first().cloned().unwrap_or_default();
-    let spec = PipedSpawnSpec {
-        argv,
-        cwd,
-        stdin: StdinMode::Ignore,
-        control: true,
-        // The worker runs its own TERM -> KILL ladder ([`terminate`]).
-        grace_ms: 1.0,
-        signal: None,
-        env: env_request(),
-    };
-    let mut handle = spawn_piped_local(spec).await.map_err(|error| SpawnError {
-        message: error.message.clone(),
-        failure: crate::plugins::permissions::sandbox::SpawnFailure {
-            code: error.code.clone(),
-            syscall: error.syscall.clone(),
-            path: error.path.clone().or(Some(program.clone())),
-        },
-    })?;
-    let exit = forward_exit(handle.exit());
-    Ok(Spawned { pid: handle.pid, stdout: handle.stdout.take(), stderr: handle.stderr.take(), control: handle.control.take(), exit })
+    use std::os::fd::OwnedFd;
+    let (mut child, stdout, stderr, host) = crate::offthread::blocking(move || launch(&argv, &cwd)).await?;
+    let pid = child.id() as i32;
+    let pipe = |fd: Option<OwnedFd>| fd.and_then(|fd| tokio::net::unix::pipe::Receiver::from_owned_fd(fd).ok());
+    let stdout = pipe(stdout);
+    let stderr = pipe(stderr);
+    let control = host.set_nonblocking(true).ok().and_then(|_| tokio::net::UnixStream::from_std(host).ok());
+    let (exited, exit) = watch::channel(None);
+    tokio::spawn(async move {
+        let status = crate::offthread::blocking(move || child.wait()).await;
+        let outcome = match status {
+            Ok(status) => outcome_of(status),
+            Err(_) => Outcome { exit_code: None, signal: None },
+        };
+        let _ = exited.send(Some(outcome));
+    });
+    Ok(Spawned { pid, stdout, stderr, control, exit })
 }
 
-/// The seam's exit facts as this module's [`Outcome`].
-fn forward_exit(
-    mut source: watch::Receiver<Option<crate::plugins::shell::subprocess::Outcome>>,
-) -> watch::Receiver<Option<Outcome>> {
-    let (sender, receiver) = watch::channel(None);
-    tokio::spawn(async move {
-        let outcome = match source.wait_for(Option::is_some).await {
-            Ok(outcome) => outcome.clone().map(|outcome| Outcome { exit_code: outcome.exit_code, signal: outcome.signal }),
-            Err(_) => Some(Outcome { exit_code: None, signal: None }),
-        };
-        let _ = sender.send(outcome);
-    });
-    receiver
+#[cfg(unix)]
+type Launched = (
+    std::process::Child,
+    Option<std::os::fd::OwnedFd>,
+    Option<std::os::fd::OwnedFd>,
+    std::os::unix::net::UnixStream,
+);
+
+#[cfg(unix)]
+fn launch(argv: &[String], cwd: &str) -> Result<Launched, SpawnError> {
+    use std::os::fd::{AsRawFd, OwnedFd};
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+    let program = &argv[0];
+    let fail = |error: std::io::Error| SpawnError {
+        message: format!("spawn {program} {}", node_code(&error).unwrap_or_else(|| error.to_string())),
+        failure: crate::plugins::permissions::sandbox::SpawnFailure::of_spawn(program, &error),
+    };
+    let (host, child_end) = std::os::unix::net::UnixStream::pair().map_err(fail)?;
+    let child_fd = child_end.as_raw_fd();
+    let mut command = Command::new(program);
+    command
+        .args(&argv[1..])
+        .current_dir(cwd)
+        .env_clear()
+        .envs(child_env())
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    // SAFETY: only async-signal-safe calls (setsid, dup2, fcntl) run between fork and exec.
+    unsafe {
+        command.pre_exec(move || {
+            if libc::setsid() == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            if child_fd == CONTROL_FD {
+                let flags = libc::fcntl(CONTROL_FD, libc::F_GETFD);
+                if flags == -1 || libc::fcntl(CONTROL_FD, libc::F_SETFD, flags & !libc::FD_CLOEXEC) == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+            } else if libc::dup2(child_fd, CONTROL_FD) == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    let mut child = command.spawn().map_err(fail)?;
+    drop(child_end);
+    let stdout = child.stdout.take().map(OwnedFd::from);
+    let stderr = child.stderr.take().map(OwnedFd::from);
+    Ok((child, stdout, stderr, host))
 }
 
 #[cfg(not(unix))]
@@ -104,6 +138,24 @@ pub async fn spawn(argv: Vec<String>, _cwd: String) -> Result<Spawned, SpawnErro
         message: "PTC Node processes need a Unix host in this build".into(),
         failure: crate::plugins::permissions::sandbox::SpawnFailure { code: None, syscall: None, path: Some(argv[0].clone()) },
     })
+}
+
+#[cfg(unix)]
+fn node_code(error: &std::io::Error) -> Option<String> {
+    match error.raw_os_error() {
+        Some(libc::ENOENT) => Some("ENOENT".into()),
+        Some(libc::EACCES) => Some("EACCES".into()),
+        _ => None,
+    }
+}
+
+#[cfg(unix)]
+fn outcome_of(status: std::process::ExitStatus) -> Outcome {
+    use std::os::unix::process::ExitStatusExt;
+    match status.signal() {
+        Some(signal) => Outcome { exit_code: None, signal: Some(crate::plugins::shell::subprocess::signal_name(signal)) },
+        None => Outcome { exit_code: status.code().map(i64::from), signal: None },
+    }
 }
 
 /// Wait for exit, if it has not happened.

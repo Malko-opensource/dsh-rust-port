@@ -1,0 +1,141 @@
+{
+  "root": "j",
+  "gpui_focus": "i",
+  "active_descendant_focus": null,
+  "frame": {
+    "rendered_at": "2026-12-14T13:01:10.595+09:00",
+    "frame_number": 1,
+    "window_title": null,
+    "node_count": 10,
+    "tab_stop_count": 0,
+    "viewport_size": {
+      "width": 1920.0,
+      "height": 1080.0
+    },
+    "scale_factor": 2.0
+  },
+  "nodes": {
+    "a": {
+      "accesskit_id": "13599432898457014019",
+      "element_id": "Name(\"new-session\")",
+      "view": "gpui_spike::ui::Shell",
+      "source_location": "src/ui.rs:287:17",
+      "aria": {
+        "role": "Button",
+        "on_action": [
+          "Click"
+        ],
+        "label": "New session"
+      }
+    },
+    "b": {
+      "accesskit_id": "5332060970943059795",
+      "element_id": "NamedInteger(\"session\", 0)",
+      "view": "gpui_spike::ui::Shell",
+      "source_location": "src/ui.rs:302:17",
+      "aria": {
+        "role": "ListItem",
+        "on_action": [
+          "Click"
+        ],
+        "label": "hi 한글",
+        "selected": true
+      }
+    },
+    "c": {
+      "accesskit_id": "13226662845783907582",
+      "children": [
+        "a",
+        "b"
+      ],
+      "element_id": "Name(\"session-list\")",
+      "view": "gpui_spike::ui::Shell",
+      "source_location": "src/ui.rs:275:20",
+      "aria": {
+        "role": "List",
+        "label": "Sessions"
+      }
+    },
+    "d": {
+      "accesskit_id": "15790591420860908279",
+      "element_id": "NamedInteger(\"entry\", 0)",
+      "view": "gpui_spike::ui::Shell",
+      "source_location": "src/ui.rs:326:17",
+      "aria": {
+        "role": "Paragraph",
+        "label": "user: hi 한글"
+      }
+    },
+    "e": {
+      "accesskit_id": "9501748466410559715",
+      "element_id": "NamedInteger(\"entry\", 1)",
+      "view": "gpui_spike::ui::Shell",
+      "source_location": "src/ui.rs:326:17",
+      "aria": {
+        "role": "Paragraph",
+        "label": "assistant: Echo: hi 한글"
+      }
+    },
+    "f": {
+      "accesskit_id": "3212905511960211151",
+      "element_id": "NamedInteger(\"entry\", 2)",
+      "view": "gpui_spike::ui::Shell",
+      "source_location": "src/ui.rs:326:17",
+      "aria": {
+        "role": "Paragraph",
+        "label": "user: again 어"
+      }
+    },
+    "g": {
+      "accesskit_id": "15370806631219414202",
+      "element_id": "NamedInteger(\"entry\", 3)",
+      "view": "gpui_spike::ui::Shell",
+      "source_location": "src/ui.rs:326:17",
+      "aria": {
+        "role": "Paragraph",
+        "label": "assistant: Echo: again 어"
+      }
+    },
+    "h": {
+      "accesskit_id": "2085362516360793469",
+      "children": [
+        "d",
+        "e",
+        "f",
+        "g"
+      ],
+      "element_id": "Name(\"transcript\")",
+      "view": "gpui_spike::ui::Shell",
+      "source_location": "src/ui.rs:314:26",
+      "aria": {
+        "role": "Log",
+        "label": "Transcript"
+      }
+    },
+    "i": {
+      "accesskit_id": "3588760328142188199",
+      "element_id": "Name(\"composer\")",
+      "source_location": "src/composer.rs:644:9",
+      "aria": {
+        "role": "TextInput",
+        "on_action": [
+          "Focus"
+        ],
+        "label": "Prompt",
+        "value": "",
+        "placeholder": "Type a prompt, Enter to send"
+      }
+    },
+    "j": {
+      "accesskit_id": "0",
+      "children": [
+        "c",
+        "h",
+        "i"
+      ],
+      "aria": {
+        "role": "Window"
+      }
+    }
+  }
+}

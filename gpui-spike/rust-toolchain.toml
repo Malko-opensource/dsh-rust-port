@@ -1,0 +1,4 @@
+# gpui-macros 0.3.0 uses str::trim_prefix (stable since Rust 1.100); the
+# port's default toolchain is 1.99.1. "stable" here is the installed 1.100.1.
+[toolchain]
+channel = "stable"
