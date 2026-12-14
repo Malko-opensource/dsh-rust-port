@@ -29,7 +29,7 @@ use crate::local_jobs::{Hooks, JobRequest, Outcome, TerminalStatus, ToolCall};
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
 use crate::plugin_host::registries::tools::{
-    ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, Tools,
+    ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, ToolScope, Tools,
 };
 use crate::plugin_host::registries::AgentRef;
 use crate::plugin_host::{BoxFuture, Context, Effect, FiberState};
@@ -56,12 +56,6 @@ fn validate_escalation_args(sandbox_permissions: Option<&str>, justification: Op
         .map_err(sandbox_error)
 }
 
-/// `exec.rootCallId`: the pipeline's root of a nested call chain
-/// (`exec.rootCallId ?? callId`). Seam: the host's `ToolInvocation` carries no
-/// root id yet, so every call is its own root until the spine adds it.
-fn root_call_id(call: &ToolInvocation) -> &str {
-    &call.call_id
-}
 
 /// Which model-facing shell tool a fiber registers: `dsh-tool-bash`, or its
 /// deliberate mirror `dsh-tool-pwsh` (packages/shell/tool-pwsh).
@@ -943,6 +937,7 @@ impl BashTool {
         jobs: &JobsService,
         args: &BashArgs,
         call: &ToolInvocation,
+        root: &str,
         spec: &ShellExecSpec,
     ) -> Result<StartedJob, ToolError> {
         let process: Slot = Arc::default();
@@ -959,7 +954,7 @@ impl BashTool {
                 owner: Some(wire(&call.agent.id())),
                 tool_call: Some(ToolCall {
                     call_id: wire(&call.call_id),
-                    root_call_id: wire(root_call_id(&call)),
+                    root_call_id: wire(root),
                 }),
                 output_limit_bytes: None,
             },
@@ -1135,7 +1130,9 @@ impl BashTool {
         )
     }
 
-    async fn run(&self, call: ToolInvocation) -> Result<ToolOutcome, ToolError> {
+    /// `root` is `exec.rootCallId`: the model-requested call owning a nested
+    /// (program) call, or the call itself.
+    async fn run(&self, call: ToolInvocation, root: String) -> Result<ToolOutcome, ToolError> {
         let shared = &self.shared;
         let arguments = parse_arguments(&call.arguments);
         let violations = validate_args(&self.params(), &arguments);
@@ -1240,7 +1237,7 @@ impl BashTool {
                 on_expiry: Some(Expiry::None),
                 ..request
             })?;
-            let started = self.start_job(jobs, &args, &call, &spec)?;
+            let started = self.start_job(jobs, &args, &call, &root, &spec)?;
             return Ok(text_outcome(
                 format!("started background job {}", started.id),
                 Some(json!({"cwd": spec.workdir})),
@@ -1252,7 +1249,7 @@ impl BashTool {
                 on_expiry: Some(Expiry::None),
                 ..request.clone()
             })?;
-            match self.start_job(jobs, &args, &call, &spec) {
+            match self.start_job(jobs, &args, &call, &root, &spec) {
                 Ok(attached) => return self.wait_on_job(jobs, attached, &call, &exec_signal, &spec).await,
                 Err(error) => shared.ctx.warn(format!(
                     "{}: job registration refused, running in the foreground with the timeout kill instead: Error: {}",
@@ -1282,18 +1279,30 @@ impl BashTool {
     }
 }
 
-impl ToolHandler for BashTool {
-    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+impl BashTool {
+    fn invoke(&self, call: ToolInvocation, root: String) -> BoxFuture<'static, ToolOutcome> {
         let tool = BashTool {
             shared: self.shared.clone(),
             jobs: self.jobs.clone(),
         };
         let caller = call.signal.clone();
         Box::pin(async move {
-            tool.run(call)
+            tool.run(call, root)
                 .await
                 .unwrap_or_else(|error| error.after_body(*caller.borrow()).outcome())
         })
+    }
+}
+
+impl ToolHandler for BashTool {
+    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+        let root = call.call_id.clone();
+        self.invoke(call, root)
+    }
+    /// A nested (program) call reports its root call on the job.
+    fn execute_in(&self, call: ToolInvocation, scope: ToolScope) -> BoxFuture<'static, ToolOutcome> {
+        let root = scope.exec.root_call_id.clone();
+        self.invoke(call, root)
     }
 }
 

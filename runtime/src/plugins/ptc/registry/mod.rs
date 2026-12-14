@@ -2,14 +2,20 @@
 //! the PTC tool registry whose one model-facing entry (`run_code`) runs a
 //! program that calls the registry's tools as `tools.<name>(args)`.
 //!
-//! Ported here: the generated TypeScript SDK prompt (`ts-types.ts`
-//! `jsonSchemaToTs`, `renderToolsSdk`), the program limits (`config.ts`) and
-//! the error vocabulary (`errors.ts`). The registry itself (`index.ts`,
-//! `ptc.ts`, `ptc-calls.ts`) needs host APIs the port's tools registry does
-//! not have yet (spine asks, see [`MISSING_HOST_APIS`]); the plugin is
-//! disabled in the original's bundles by default, and mounting it here fails
-//! loudly with that list instead of registering a partial `run_code`.
+//! - [`program`]: the registry (`index.ts`) and the program entry with its
+//!   per-run scheduler (`ptc.ts`);
+//! - [`calls`]: Session-level cancellation, reset and disposal (`ptc-calls.ts`);
+//! - [`images`]: program images (`program-images.ts`);
+//! - [`ts_types`]: the generated TypeScript SDK prompt (`ts-types.ts`);
+//! - here: the program limits (`config.ts`), the error vocabulary
+//!   (`errors.ts`) and the plugin, which selects a `run_code` root in its
+//!   scope. The plugin is disabled in the original's base bundle.
+pub mod calls;
+pub mod images;
+pub mod program;
 pub mod ts_types;
+#[cfg(test)]
+mod tests;
 
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::Context;
@@ -55,17 +61,8 @@ pub const CODE_RUN_ERROR_CODES: [&str; 2] = ["CODE_RUN_FAILED", "CODE_RUN_UNAVAI
 /// `PTC_ONLY_INSTRUCTION` for the `run_code` entry.
 pub const PTC_ONLY_INSTRUCTION: &str = "`run_code` is the only tool you can call directly — a tool call naming any other tool fails. Reach every tool the SDK declares below from inside the program.";
 
-/// Host APIs the registry needs that the port does not provide (spine asks).
-pub const MISSING_HOST_APIS: &[&str] = &[
-    "tools.setRoot(registry) (a scope-selected root registry replacing the model-facing tool list)",
-    "a nested tool execution pipeline (ToolExecutionPipeline with exec.parent/rootCallId, pre/post policy and approval per sub-call)",
-    "tool output schemas on ToolDefinition (definition.output.schema for the SDK declarations)",
-    "ToolStep.declares(entry) and step-scoped prompt sections (systemPrompt text receiving the toolStep)",
-    "the tools/ptc-dispatch-log waterfall and tool/ptc-dispatch(-start) session events",
-];
-
-/// The `@deepseek-ai/dsh-tool-registry-ptc` plugin: fails loudly until the
-/// host APIs above exist.
+/// The `@deepseek-ai/dsh-tool-registry-ptc` plugin (`apply`): a PTC root
+/// with the `run_code` entry in the mounting scope.
 pub struct ToolRegistryPtcPlugin;
 
 impl Plugin for ToolRegistryPtcPlugin {
@@ -75,17 +72,18 @@ impl Plugin for ToolRegistryPtcPlugin {
     fn inject(&self) -> Inject {
         Inject::required(&["tools", "systemPrompt", "ptcRuntime"])
     }
-    fn apply(&self, _ctx: &Context, config: Value) -> Result<(), String> {
-        Config::parse(&config)?;
-        Err(format!(
-            "@deepseek-ai/dsh-tool-registry-ptc needs host APIs this build does not have yet: {}",
-            MISSING_HOST_APIS.join("; ")
-        ))
+    fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
+        let config = Config::parse(&config)?;
+        let registry = program::PtcToolRegistry::new(
+            ctx,
+            program::PtcToolRegistryOptions { name: program::RUN_CODE_NAME.into(), description: None, runtime: None, config },
+        )?;
+        registry.mount_root(ctx)
     }
 }
 
 #[cfg(test)]
-mod tests {
+mod pure_tests {
     use super::ts_types::{json_schema_to_ts, render_tools_sdk, ToolSdkSchema};
     use super::*;
     use crate::plugins::ptc::seam::PtcProgramFormat;
