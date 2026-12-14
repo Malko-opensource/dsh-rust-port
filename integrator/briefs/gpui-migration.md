@@ -1,6 +1,6 @@
 # Desktop shell: Tauri + Svelte → GPUI (plan)
 
-User decision (2026-12-14, E-172, final — do not ask again): the desktop UI shell moves from Tauri 2 + Svelte (WebView) to GPUI, the Rust GPU UI library of the Zed editor. Some plugin UIs may still attach as JS in a webview. This replaces design decision S-06 (Tauri 2 + system WebView2, Svelte 5).
+User decision (2026-12-14, E-200, final — do not ask again): the desktop UI shell moves from Tauri 2 + Svelte (WebView) to GPUI, the Rust GPU UI library of the Zed editor. Some plugin UIs may still attach as JS in a webview. This replaces design decision S-06 (Tauri 2 + system WebView2, Svelte 5).
 
 ## 1. What stays (reused as is)
 

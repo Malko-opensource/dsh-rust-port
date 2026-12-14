@@ -4,7 +4,7 @@
 
 Check crate: `~/factory/dsh-rust-port-checks/core-ptc` (real copy of `dsh-rust-port/runtime` without target; `runtime/target` → `~/dsh-build/core-ptc`; `tools/` real copy). Patch: `integrator/ptc.patch` (`git apply --check -p1` clean against `~/factory/dsh-rust-port`).
 
-### Decision applied (E-171)
+### Decision applied (E-199)
 Model-written programs (PTC and workflows) run in a Node child exactly as the original runs them. The child executes the original's own runner, not a rewrite:
 - `runtime/resources/ptc-runtime-node-process.js` = `packages/ptc-runtime/ptc-runtime-node/src/process-entry.ts` bundled with the original's tsdown (same options as its `tsdown.config.ts` `process` entry: esm, node, es2024, acorn/acorn-walk/birpc/dsh-subprocess-control inlined; only `node:` imports remain). Rebuild: `cd original-841f76d && DSH_ORIGINAL=$PWD DSH_PTC_OUT=<dir> ./node_modules/.bin/tsdown --config-loader native --config ../core-ptc/bundle/tsdown.ptc.config.ts`.
 - `runtime/resources/workflow-ptc-guest.js` = the original's generated `WORKFLOW_GUEST_SOURCE` (guest-source.ts), verbatim.
