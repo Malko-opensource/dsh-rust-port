@@ -46,15 +46,37 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: dsh-rust-port
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Only gpui-spike from the checks branch. The checks tree holds file names Windows refuses (e.g. 'webpack:'
+      # paths), which actions/checkout rejects even in a sparse checkout, so this clone skips NTFS path checks and
+      # materialises only /gpui-spike/.
+      - name: Checkout gpui-spike from the checks branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKS_REF: ${{ inputs.checks_ref || 'checks' }}
+        run: |
+          git -c core.protectNTFS=false clone --quiet --no-checkout --filter=blob:none --depth 1 --branch "$CHECKS_REF" \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" dsh-rust-port-checks
+          cd dsh-rust-port-checks
+          git config core.protectNTFS false
+          git sparse-checkout set --no-cone /gpui-spike/
+          git checkout --quiet "$CHECKS_REF"
+          ls gpui-spike
+
+      # Standard runners for private repositories have about 7 GB of memory; the runtime crate's single rustc needs
+      # more, so give the runner swap / a larger page file.
+      - name: Linux swap
+        if: runner.os == 'Linux'
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
+          free -g
+      - name: Windows page file
+        if: runner.os == 'Windows'
+        uses: al-cheb/configure-pagefile-action@9b6da52fb72a3c6147c1aad2df22d8d905681adc # v1.5
         with:
-          ref: ${{ inputs.checks_ref || 'checks' }}
-          path: dsh-rust-port-checks
-          # Only gpui-spike: the checks tree holds file names Windows cannot check out (e.g. 'webpack:' paths).
-          filter: blob:none
-          sparse-checkout: |
-            /gpui-spike/
-          sparse-checkout-cone-mode: false
+          minimum-size: 16GB
+          maximum-size: 24GB
+          disk-root: 'C:'
 
       - name: Linux system packages (GTK, WebKitGTK, GPUI/X11/Wayland)
         if: runner.os == 'Linux'
