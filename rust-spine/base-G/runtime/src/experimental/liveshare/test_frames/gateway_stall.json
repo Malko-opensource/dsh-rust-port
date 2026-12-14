@@ -1,0 +1,74 @@
+{
+ "stallMs": 80000,
+ "snapshots": [
+  {
+   "label": "stall ended",
+   "at": 80,
+   "pings": 0,
+   "terminated": false,
+   "readyState": 1,
+   "events": 2
+  },
+  {
+   "label": "stall + 5s",
+   "at": 85,
+   "pings": 1,
+   "terminated": false,
+   "readyState": 1,
+   "events": 2
+  },
+  {
+   "label": "stall + 30s",
+   "at": 110,
+   "pings": 1,
+   "terminated": false,
+   "readyState": 1,
+   "events": 2
+  },
+  {
+   "label": "stall + 55s",
+   "at": 135,
+   "pings": 1,
+   "terminated": true,
+   "readyState": 3,
+   "events": 3
+  }
+ ],
+ "console": [
+  [
+   "warn",
+   "[liveshare] worker refused one owner command",
+   0
+  ],
+  [
+   "warn",
+   "[liveshare] worker refused one owner command",
+   80
+  ],
+  [
+   "warn",
+   "[liveshare] worker heartbeat missed share=share missedPongs=1",
+   105
+  ],
+  [
+   "warn",
+   "[liveshare] worker gateway closed share=share code=1006 reason=heartbeat-timeout missedPongs=2 socketReason= retryMs=500",
+   130
+  ]
+ ],
+ "events": [
+  {
+   "type": "ready"
+  },
+  {
+   "type": "share-connected",
+   "registrationToken": "11111111-1111-4111-8111-111111111111",
+   "shareId": "share"
+  },
+  {
+   "type": "share-closed",
+   "registrationToken": "11111111-1111-4111-8111-111111111111",
+   "shareId": "share"
+  }
+ ]
+}

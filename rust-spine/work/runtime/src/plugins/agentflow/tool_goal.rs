@@ -8,7 +8,7 @@ use super::interim_host::{
 };
 use super::{
     bound_context_summary, js_trim, json_string, safe_integer, text_block, user_message,
-    validate_args, FnTool, HarnessError,
+    validate_args, HarnessError, OutputFnTool,
 };
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::system_prompt::{PromptSection, SectionLifecycle, SystemPrompt, Text};
@@ -349,7 +349,7 @@ fn register(
             parameters,
             defer_loading: false,
         },
-        Some(Arc::new(FnTool(move |call: ToolInvocation| {
+        Some(Arc::new(OutputFnTool(move |call: ToolInvocation| {
             let runtime = runtime.clone();
             let schema = schema.clone();
             Box::pin(async move {
@@ -368,7 +368,7 @@ fn register(
                 })
                 .await
             }) as crate::plugin_host::BoxFuture<'static, ToolOutcome>
-        }))),
+        }, name.to_owned()))),
     )?;
     Ok(())
 }

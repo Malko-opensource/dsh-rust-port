@@ -92,6 +92,10 @@ pub async fn send_message_value(
 }
 
 impl ToolHandler for SendMessage {
+    /// `ToolDefinition.output.schema`: the original's (recorded).
+    fn output_schema(&self) -> Option<serde_json::Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema("send_message")
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let (runtime, host) = (self.runtime.clone(), self.host.clone());
         Box::pin(async move {
@@ -193,6 +197,10 @@ pub struct ListAgents {
 }
 
 impl ToolHandler for ListAgents {
+    /// `ToolDefinition.output.schema`: the original's (recorded).
+    fn output_schema(&self) -> Option<serde_json::Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema("list_agents")
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let (runtime, host) = (self.runtime.clone(), self.host.clone());
         Box::pin(async move {
@@ -456,6 +464,10 @@ impl WaitAgent {
 }
 
 impl ToolHandler for WaitAgent {
+    /// `ToolDefinition.output.schema`: the original's (recorded).
+    fn output_schema(&self) -> Option<serde_json::Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema("wait_agent")
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         // The timeout is checked first, as the original does; then the call
         // is refused while `exec.rootCallId` is not part of the invocation

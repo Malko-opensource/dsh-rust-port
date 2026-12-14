@@ -467,6 +467,15 @@ fn a_reminder_written_through_the_writer_runs_once_woken() {
         tokio::time::timeout(Duration::from_secs(30), agent.when_idle()).await.unwrap();
         assert_eq!(requests.lock().unwrap().len(), 1, "the reminder's turn ran");
         assert!(!sessions.wake(&WireText::from("missing")));
+        // A stored Session no Agent holds is resumed by the wake.
+        root.context().get::<crate::plugins::agent_loop::Agents>("agents").unwrap().dispose(&String::from_utf16_lossy(&id.0)).await.unwrap();
+        assert!(sessions.get(&id).is_none());
+        assert!(sessions.wake(&id));
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        while sessions.get(&id).is_none() {
+            assert!(std::time::Instant::now() < deadline, "the wake resumes the Session");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
         root.dispose().await;
     });
 }
@@ -513,6 +522,173 @@ fn another_route_of_the_root_selects_and_prompts_without_the_api_key_provider() 
         assert_eq!(requests.len(), 1);
         assert_eq!((requests[0].provider.as_str(), requests[0].model.as_str()), ("loopback-account", "listed"));
         drop(requests);
+        root.dispose().await;
+    });
+}
+
+/// `session/updateQueue` on a spine Agent (commands.ts `updateQueue`): a
+/// queued next-turn prompt is edited in place, steered into the running
+/// turn, and a removed one is gone; a missing item and an item that cannot
+/// be steered are refused with the original codes. `running_view` follows
+/// the Agent's status.
+#[test]
+fn queued_prompts_are_edited_steered_and_removed_on_the_spine() {
+    let fixture = fixture();
+    on_host(move |mailbox| async move {
+        let root = mount(&fixture, mailbox);
+        let provider = fixture.provider();
+        let (release, hold) = tokio::sync::watch::channel(false);
+        let (requests, _model) = loopback(&root, Some(hold));
+        let sessions = DesktopSessions::new(root.context()).unwrap();
+        let running = sessions.running_view();
+        let created = sessions
+            .create(Some(&fixture.workspace), create_request(json!({"cwd": fixture.home.join("q")})), default(&provider))
+            .await
+            .unwrap_or_else(|e| panic!("{}", failed(e)));
+        let id = created.f_sessionId.value().clone();
+        let agent = sessions.get(&id).unwrap();
+        let prompt = |request: &'static str, content| OwnerPrompt {
+            request_id: Box::leak(Box::new(WireText::from(request))),
+            target: InboxTarget::NextTurn,
+            content,
+            client_time_zone: None,
+        };
+        sessions
+            .prompt(&agent, Some(&provider), &fixture.workspace, None, prompt("request-1", text("wait")))
+            .await
+            .unwrap_or_else(|e| panic!("{}", failed(e)));
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        while requests.lock().unwrap().is_empty() {
+            assert!(std::time::Instant::now() < deadline, "the turn starts");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert!(running(&id));
+        let queued = |target| -> Vec<(WireText, String)> {
+            let inbox = agent.session().inbox().unwrap();
+            inbox.queue(target).iter().map(|message| (message.id().clone(), message.json().get().to_owned())).collect()
+        };
+        sessions
+            .prompt(&agent, Some(&provider), &fixture.workspace, None, prompt("request-2", text("second")))
+            .await
+            .unwrap_or_else(|e| panic!("{}", failed(e)));
+        let [(item, _)] = queued(InboxTarget::NextTurn).try_into().unwrap();
+        let edit: crate::live_agents::QueueAction = wire(json!({"kind": "edit", "content": [{"type": "text", "text": "edited"}]}));
+        sessions.update_queue(&agent, &item, edit).await.unwrap_or_else(|e| panic!("{}", failed(e)));
+        let [(edited, json)] = queued(InboxTarget::NextTurn).try_into().unwrap();
+        assert_eq!(edited, item);
+        assert!(json.contains("edited") && !json.contains("second"), "{json}");
+        let steer: crate::live_agents::QueueAction = wire(json!({"kind": "steer"}));
+        sessions.update_queue(&agent, &item, steer).await.unwrap_or_else(|e| panic!("{}", failed(e)));
+        assert!(queued(InboxTarget::NextTurn).is_empty());
+        assert_eq!(queued(InboxTarget::NextStep).len(), 1);
+        let again: crate::live_agents::QueueAction = wire(json!({"kind": "steer"}));
+        let refused = sessions.update_queue(&agent, &item, again).await.err().unwrap();
+        assert_eq!(refused.code, "session/steer-unavailable");
+        sessions
+            .prompt(&agent, Some(&provider), &fixture.workspace, None, prompt("request-3", text("third")))
+            .await
+            .unwrap_or_else(|e| panic!("{}", failed(e)));
+        let [(third, _)] = queued(InboxTarget::NextTurn).try_into().unwrap();
+        let remove: crate::live_agents::QueueAction = wire(json!({"kind": "remove"}));
+        sessions.update_queue(&agent, &third, remove).await.unwrap_or_else(|e| panic!("{}", failed(e)));
+        assert!(queued(InboxTarget::NextTurn).is_empty());
+        let remove: crate::live_agents::QueueAction = wire(json!({"kind": "remove"}));
+        let missing = sessions.update_queue(&agent, &third, remove).await.err().unwrap();
+        assert_eq!(missing.code, "session/queue-item-not-found");
+        release.send_replace(true);
+        tokio::time::timeout(Duration::from_secs(30), agent.when_idle()).await.unwrap();
+        assert!(!running(&id));
+        agent.session().flush(None).await.unwrap();
+        let log = events(&fixture, &id);
+        let turns = log.iter().filter(|event| event["type"] == "turn/start").count();
+        let steered = log
+            .iter()
+            .any(|event| event["type"] == "user/message" && event["data"].to_string().contains("edited"));
+        assert_eq!((turns, steered), (1, true), "the steered prompt joined the running turn: {log:?}");
+        assert!(
+            !log.iter().any(|event| event["type"] == "user/message" && event["data"].to_string().contains("third")),
+            "the removed prompt never reached the model"
+        );
+        root.dispose().await;
+    });
+}
+
+/// Ask B7: the desktop root's `sessionController` (agent.ts
+/// `resolveAgent`): the live Agent; a stored Session no Agent holds resumes
+/// once for concurrent callers; an unknown identity is
+/// `session/not-found`; a Session subagent routing owns is
+/// `session/agent-busy`, live or stored.
+#[test]
+fn the_session_controller_resolves_live_and_stored_sessions() {
+    use crate::plugin_host::registries::agents::{AgentMeta, CreateAgentOptions};
+    use crate::plugins::leaves2::tool_session_control::SessionController;
+    let fixture = fixture();
+    on_host(move |mailbox| async move {
+        let root = mount(&fixture, mailbox);
+        let provider = fixture.provider();
+        let sessions = DesktopSessions::new(root.context()).unwrap();
+        let controller = SpineSessionAgents { sessions: sessions.clone(), default: Arc::new(|| None) };
+        let created = sessions
+            .create(Some(&fixture.workspace), create_request(json!({"cwd": fixture.home.join("c")})), default(&provider))
+            .await
+            .unwrap_or_else(|e| panic!("{}", failed(e)));
+        let id = String::from_utf16_lossy(&created.f_sessionId.value().0);
+        let live = controller.resolve_agent(&id).await.unwrap();
+        assert_eq!(live.id(), id);
+        // Cold: two callers share one resume.
+        let agents = root.context().get::<crate::plugins::agent_loop::Agents>("agents").unwrap();
+        agents.dispose(&id).await.unwrap();
+        let (first, second) = tokio::join!(controller.resolve_agent(&id), controller.resolve_agent(&id));
+        let (first, second) = (first.unwrap(), second.unwrap());
+        assert_eq!(first.id(), id);
+        assert!(std::ptr::addr_eq(Arc::as_ptr(&first), Arc::as_ptr(&second)), "one resume serves both callers");
+        // A caller that stops waiting does not cancel the resume.
+        agents.dispose(&id).await.unwrap();
+        drop(controller.resolve_agent(&id));
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while agents.get(&id).is_none() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the abandoned resume still restores the Session");
+        let missing = controller.resolve_agent("no-such-session").await.err().unwrap();
+        assert_eq!(
+            (missing.code.as_str(), missing.message.as_str()),
+            ("session/not-found", "session \"no-such-session\" not found")
+        );
+        // A Session subagent routing owns, live and then stored.
+        let child = agents
+            .create_with(
+                root.context(),
+                CreateAgentOptions {
+                    session_id: "child".into(),
+                    meta: AgentMeta {
+                        cwd: Some(fixture.home.join("c").to_string_lossy().into_owned()),
+                        origin: Some("subagent".into()),
+                        delegation_depth: 1,
+                        ..AgentMeta::default()
+                    },
+                    agent_options: crate::plugin_host::registries::agents::AgentOptions {
+                        provider: Some("deepseek-official".into()),
+                        model: Some("deepseek-chat".into()),
+                        ..Default::default()
+                    },
+                    ..CreateAgentOptions::default()
+                },
+            )
+            .await
+            .unwrap();
+        child.session().flush(None).await.unwrap();
+        let busy = controller.resolve_agent("child").await.err().unwrap();
+        assert_eq!(
+            (busy.code.as_str(), busy.message.as_str()),
+            ("session/agent-busy", "session \"child\" is owned by subagent routing")
+        );
+        agents.dispose("child").await.unwrap();
+        let busy = controller.resolve_agent("child").await.err().unwrap();
+        assert_eq!(busy.code, "session/agent-busy");
+        assert!(agents.get("child").is_none(), "a subagent Session is not resumed");
         root.dispose().await;
     });
 }

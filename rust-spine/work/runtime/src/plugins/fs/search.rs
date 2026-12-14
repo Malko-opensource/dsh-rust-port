@@ -1108,6 +1108,10 @@ where
 struct Handler<T>(Arc<T>);
 
 impl ToolHandler for Handler<GlobTool> {
+    /// `ToolDefinition.output.schema`: the original's (recorded).
+    fn output_schema(&self) -> Option<serde_json::Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema("glob")
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let tool = self.0.clone();
         let timeout_ms = tool.config.timeout_ms;
@@ -1116,6 +1120,10 @@ impl ToolHandler for Handler<GlobTool> {
 }
 
 impl ToolHandler for Handler<GrepTool> {
+    /// `ToolDefinition.output.schema`: the original's (recorded).
+    fn output_schema(&self) -> Option<serde_json::Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema("grep")
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let tool = self.0.clone();
         let timeout_ms = tool.config.timeout_ms;

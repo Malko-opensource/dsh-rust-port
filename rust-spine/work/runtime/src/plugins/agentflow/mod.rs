@@ -200,6 +200,29 @@ where
     }
 }
 
+/// [`FnTool`] that declares the original's output schema of the tool
+/// with the default name `.1` (`ToolDefinition.output.schema`).
+pub struct OutputFnTool<F>(pub F, pub String);
+
+impl<F> crate::plugin_host::registries::tools::ToolHandler for OutputFnTool<F>
+where
+    F: Fn(
+            crate::plugin_host::registries::tools::ToolInvocation,
+        ) -> crate::plugin_host::BoxFuture<'static, ToolOutcome>
+        + Send
+        + Sync,
+{
+    fn execute(
+        &self,
+        call: crate::plugin_host::registries::tools::ToolInvocation,
+    ) -> crate::plugin_host::BoxFuture<'static, ToolOutcome> {
+        (self.0)(call)
+    }
+    fn output_schema(&self) -> Option<Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema(&self.1)
+    }
+}
+
 /// `parseArguments(raw)` (packages/core/tools/src/batch.ts:99): the model's
 /// raw argument string as JSON; empty is `{}`, malformed stays the string.
 pub fn parse_arguments(arguments: &Value) -> Value {

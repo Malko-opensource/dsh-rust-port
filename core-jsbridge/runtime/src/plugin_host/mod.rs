@@ -25,6 +25,7 @@ pub mod context;
 pub mod events;
 pub mod expr;
 pub mod fiber;
+pub mod gateway;
 pub mod initiator;
 pub mod invocation;
 pub mod loader;

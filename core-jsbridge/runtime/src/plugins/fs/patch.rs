@@ -110,16 +110,16 @@ impl Run<'_> {
         Some(&self.call.signal)
     }
 
-    fn source_intent(&self, target: &FsTarget, delete: bool) -> Result<Option<FsVersion>, FsError> {
+    async fn source_intent(&self, target: &FsTarget, delete: bool) -> Result<Option<FsVersion>, FsError> {
         if delete {
-            delete_intent(&self.env.ctx, target, &actor(self.call))
+            delete_intent(&self.env.ctx, target, &actor(self.call)).await
         } else {
-            edit_intent(&self.env.ctx, target, &actor(self.call))
+            edit_intent(&self.env.ctx, target, &actor(self.call)).await
         }
     }
 
-    fn destination_intent(&self, target: &FsTarget) -> Result<Option<FsWriteIntent>, FsError> {
-        write_intent(&self.env.ctx, target, &actor(self.call), &|| Ok(None))
+    async fn destination_intent(&self, target: &FsTarget) -> Result<Option<FsWriteIntent>, FsError> {
+        write_intent(&self.env.ctx, target, &actor(self.call), None).await
     }
 
     /// `resolve(path)` in `planPatch`: the session directory is awaited on
@@ -245,11 +245,11 @@ impl Preflight<'_, '_> {
         Ok(())
     }
 
-    fn source(&self, state: &Simulated, target: &FsTarget, kind: &str) -> Result<(), FsError> {
+    async fn source(&self, state: &Simulated, target: &FsTarget, kind: &str) -> Result<(), FsError> {
         let intent = if state.touched {
             None
         } else {
-            self.run.source_intent(target, kind == "delete")?
+            self.run.source_intent(target, kind == "delete").await?
         };
         if !state.exists {
             return Err(FsError::new(
@@ -269,11 +269,11 @@ impl Preflight<'_, '_> {
         Ok(())
     }
 
-    fn destination(&self, state: &Simulated, target: &FsTarget) -> Result<(), FsError> {
+    async fn destination(&self, state: &Simulated, target: &FsTarget) -> Result<(), FsError> {
         let intent = if state.touched {
             None
         } else {
-            self.run.destination_intent(target)?
+            self.run.destination_intent(target).await?
         };
         Self::regular(state, target)?;
         match intent {
@@ -360,22 +360,22 @@ impl Preflight<'_, '_> {
         let state = self.state(target).await?;
         match &operation.effect {
             Effect::Add(content) => {
-                self.destination(&state, target)?;
+                self.destination(&state, target).await?;
                 self.publish(target, Some(content.clone()));
                 Ok(None)
             }
             Effect::Delete => {
-                self.source(&state, target, "delete")?;
+                self.source(&state, target, "delete").await?;
                 self.publish(target, None);
                 Ok(None)
             }
             Effect::Update(hunks) | Effect::Move(_, hunks) => {
                 let moving = matches!(operation.effect, Effect::Move(..));
-                self.source(&state, target, if moving { "move" } else { "edit" })?;
+                self.source(&state, target, if moving { "move" } else { "edit" }).await?;
                 if let Effect::Move(destination, _) = &operation.effect {
                     self.failure_path = destination.display_path.clone();
                     let destination_state = self.state(destination).await?;
-                    self.destination(&destination_state, destination)?;
+                    self.destination(&destination_state, destination).await?;
                     self.failure_path = target.display_path.clone();
                 }
                 let before = self.content(target).await?;
@@ -461,7 +461,7 @@ impl Run<'_> {
                 }
                 Ok::<Outcome, FsError>(match &operation.effect {
                     Effect::Add(content) => {
-                        let intent = self.destination_intent(target)?;
+                        let intent = self.destination_intent(target).await?;
                         started = true;
                         let result = self.fs.write_text(target, content, intent.as_ref(), self.signal(), self.policy).await?;
                         observed(&self.env.ctx, target, &FsObservation::Present(result.version), &exec)?;
@@ -475,7 +475,7 @@ impl Run<'_> {
                         )
                     }
                     Effect::Update(hunks) => {
-                        let intent = self.source_intent(target, false)?;
+                        let intent = self.source_intent(target, false).await?;
                         started = true;
                         let (job_target, hunks, intent, signal, policy) =
                             (target.clone(), hunks.clone(), intent, self.signal().cloned(), self.policy.cloned());
@@ -494,7 +494,7 @@ impl Run<'_> {
                         )
                     }
                     Effect::Delete => {
-                        let intent = self.source_intent(target, true)?;
+                        let intent = self.source_intent(target, true).await?;
                         started = true;
                         let (job_target, signal, policy) = (target.clone(), self.signal().cloned(), self.policy.cloned());
                         let result = self
@@ -512,9 +512,9 @@ impl Run<'_> {
                         )
                     }
                     Effect::Move(destination, hunks) => {
-                        let expected_source = self.source_intent(target, false)?;
+                        let expected_source = self.source_intent(target, false).await?;
                         failure_path = destination.display_path.clone();
-                        let expected_destination = self.destination_intent(destination)?;
+                        let expected_destination = self.destination_intent(destination).await?;
                         started = true;
                         let (source, job_destination, hunks, signal, policy) =
                             (target.clone(), destination.clone(), hunks.clone(), self.signal().cloned(), self.policy.cloned());

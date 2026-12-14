@@ -250,6 +250,9 @@ enum UnitState {
 #[derive(Clone)]
 pub struct ProjectionRegistry {
     pub(super) units: Vec<Unit>,
+    /// The plugin host's `sessionProjections`: its client-visible units join
+    /// the configured ones while they are registered ([`Self::with_live`]).
+    live: Option<std::sync::Arc<crate::plugin_host::registries::projections::SessionProjections>>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -280,7 +283,35 @@ impl ProjectionRegistry {
                 .filter(|unit| enabled(unit.owner()))
                 .map(Unit::Native),
         );
-        Self { units }
+        Self { units, live: None }
+    }
+
+    /// Serve the client-visible units registered on the plugin host's
+    /// `sessionProjections` too (`register(definition)` with `wire`), read at
+    /// each fold: a unit registered later joins the next cursor or replay; a
+    /// released one leaves it. A configured unit of the same key wins (it
+    /// also reads persisted checkpoints). A cursor keeps the units it started
+    /// with.
+    pub fn with_live(
+        mut self,
+        projections: std::sync::Arc<crate::plugin_host::registries::projections::SessionProjections>,
+    ) -> Self {
+        self.live = Some(projections);
+        self
+    }
+
+    /// The configured units, then the live ones of other keys.
+    fn current(&self) -> Vec<Unit> {
+        let Some(live) = &self.live else {
+            return self.units.clone();
+        };
+        let mut units = self.units.clone();
+        for unit in live.wire_units() {
+            if !units.iter().any(|known| known.key() == unit.key()) {
+                units.push(Unit::Native(unit));
+            }
+        }
+        units
     }
 
     /// Register one more native unit after the current ones (`register(definition)`).
@@ -291,12 +322,12 @@ impl ProjectionRegistry {
     }
     /// Whether a unit with `key` is registered.
     pub fn has(&self, key: &str) -> bool {
-        self.units.iter().any(|unit| unit.key() == key)
+        self.current().iter().any(|unit| unit.key() == key)
     }
 
     /// Keys of the units whose views a Session list row carries (`summaryKeys()`).
     pub fn summary_keys(&self) -> Vec<&'static str> {
-        self.units.iter().filter(|unit| unit.summary()).map(Unit::key).collect()
+        self.current().iter().filter(|unit| unit.summary()).map(Unit::key).collect()
     }
 
     pub fn replay<'a>(
@@ -362,7 +393,8 @@ impl ProjectionRegistry {
         inherited_event_count: u64,
         events: impl IntoIterator<Item = &'a RawValue>,
     ) -> Result<(ProjectionCursor, ProjectionBaseline), String> {
-        let native = self.units.iter().any(|unit| matches!(unit, Unit::Native(_)));
+        let units = self.current();
+        let native = units.iter().any(|unit| matches!(unit, Unit::Native(_)));
         // The original passes `SessionHeader` to `init`; only native units read it.
         let header_value =
             if native { serde_json::to_value(header).map_err(error)? } else { serde_json::Value::Null };
@@ -377,8 +409,7 @@ impl ProjectionRegistry {
             Generated(Js),
             Native(super::native::State),
         }
-        let mut states = self
-            .units
+        let mut states = units
             .iter()
             .map(|unit| match unit {
                 Unit::Generated(unit) => (unit.init)(&header).map(Folding::Generated),
@@ -398,11 +429,11 @@ impl ProjectionRegistry {
             }
             // Only an event some native unit folds is decoded as a JSON value:
             // wire text such as an unpaired surrogate escape elsewhere stays valid.
-            let value: Option<serde_json::Value> = match native_reader(&self.units, &input) {
+            let value: Option<serde_json::Value> = match native_reader(&units, &input) {
                 true => Some(serde_json::from_str(event.get()).map_err(error)?),
                 false => None,
             };
-            for (unit, state) in self.units.iter().zip(&mut states) {
+            for (unit, state) in units.iter().zip(&mut states) {
                 match (unit, state) {
                     (Unit::Generated(unit), Folding::Generated(state)) => {
                         *state = (unit.apply)(state, &input)
@@ -420,7 +451,7 @@ impl ProjectionRegistry {
         }
         let mut values = IndexMap::new();
         let mut kept = Vec::with_capacity(states.len());
-        for (unit, state) in self.units.iter().zip(states) {
+        for (unit, state) in units.iter().zip(states) {
             match (unit, state) {
                 (Unit::Generated(unit), Folding::Generated(state)) => {
                     let raw = state.raw()?;
@@ -438,7 +469,7 @@ impl ProjectionRegistry {
             }
         }
         Ok((
-            ProjectionCursor { states: kept, seq, frozen_from: None, failure: None },
+            ProjectionCursor { units, states: kept, seq, frozen_from: None, failure: None },
             ProjectionBaseline { as_of_seq: seq, values },
         ))
     }
@@ -468,13 +499,13 @@ impl ProjectionRegistry {
         {
             return Err(format!("Projection drive expected event sequence {seq}"));
         }
-        if self.units.len() != cursor.states.len() {
+        if cursor.units.len() != cursor.states.len() {
             return Err("Projection cursor does not match its registry".into());
         }
         let mut changes = Vec::new();
         let mut value: Option<serde_json::Value> = None;
-        let live = cursor.frozen_from.unwrap_or(self.units.len());
-        for (index, (unit, slot)) in self.units.iter().zip(&mut cursor.states).enumerate().take(live) {
+        let live = cursor.frozen_from.unwrap_or(cursor.units.len());
+        for (index, (unit, slot)) in cursor.units.iter().zip(&mut cursor.states).enumerate().take(live) {
             let folded: Result<Option<(&'static str, Raw)>, String> = (|| match (unit, slot) {
                 (Unit::Generated(unit), UnitState::Generated(raw)) => {
                     let state = Js::from_raw(raw)?;
@@ -523,6 +554,8 @@ impl ProjectionRegistry {
 
 /// Unit states between committed events, kept as wire text so the cursor is `Send`.
 pub struct ProjectionCursor {
+    /// The units the cursor started with ([`ProjectionRegistry::with_live`]).
+    units: Vec<Unit>,
     states: Vec<UnitState>,
     seq: i64,
     /// The first unit whose fold failed; it and every later unit no longer fold.

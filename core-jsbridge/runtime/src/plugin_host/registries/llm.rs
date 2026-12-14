@@ -159,6 +159,24 @@ impl ChunkStream for Chunks {
     }
 }
 
+/// The `type` of the chunk that throws out of an `llm/stream` waterfall.
+const THROWN: &str = "llm/stream-thrown";
+
+/// The error channel of `llm/stream` middleware: a stream that ends with
+/// this chunk throws `message` out of the stream (the original's rejected
+/// iteration), instead of finishing the attempt with a provider failure.
+/// The agent loop settles the started attempt and fails the turn with it,
+/// without `agent/request-error`. Wrapping middleware passes it on as any
+/// other chunk.
+pub fn thrown_chunk(message: &str) -> Value {
+    json!({"type": THROWN, "message": message})
+}
+
+/// The message of a [`thrown_chunk`].
+pub fn thrown_error(chunk: &Value) -> Option<String> {
+    (chunk["type"] == THROWN).then(|| chunk["message"].as_str().unwrap_or_default().to_owned())
+}
+
 /// The terminal chunk for an adapter failure.
 pub fn failure_chunk(message: &str, code: &str, aborted: bool) -> Value {
     let failure = json!({"message": message, "code": code});

@@ -36,6 +36,7 @@ use crate::agent_inbox_driver::CancelCause;
 use crate::plugin_host::registries::{AgentHandle, AgentRef, Signal};
 use crate::plugin_host::{BoxFuture, Context};
 use crate::plugins::agent_loop::{Agent, Agents};
+use crate::plugins::session_persistence_jsonl::SessionPersistence;
 use serde_json::Value;
 use std::sync::{Arc, Mutex, Weak};
 
@@ -488,6 +489,14 @@ impl crate::plugin_host::Plugin for ActivationOwner {
     }
 }
 
+impl SpineHost {
+    /// `ctx.sessions` as the spine composes it: the Session store
+    /// `sessionPersistence` (the original's `sessions` service).
+    fn sessions(&self) -> Option<Arc<SessionPersistence>> {
+        self.ctx.get::<SessionPersistence>("sessionPersistence")
+    }
+}
+
 impl SubagentHost for SpineHost {
     fn agent(&self, id: &str) -> Option<AgentRc> {
         let agents = self.ctx.get::<Agents>("agents")?;
@@ -497,15 +506,13 @@ impl SubagentHost for SpineHost {
         let Some(agents) = self.ctx.get::<Agents>("agents") else { return Vec::new() };
         agents.list().iter().filter_map(|agent| agents.get(&agent.id())).map(|agent| self.wrap(agent)).collect()
     }
-    fn session_open(&self, _id: &str) -> Result<bool, Failure> {
-        // `ctx.sessions?.get(id)`: the spine composes no `sessions` service.
-        if self.ctx.has("sessions") {
-            return Err(unavailable("sessions.get (spine ask 8)"));
-        }
-        Ok(false)
+    fn session_open(&self, id: &str) -> Result<bool, Failure> {
+        // `ctx.sessions?.get(id) !== undefined`: the spine's Session store is
+        // `sessionPersistence`; a Session is live while its writer is bound.
+        Ok(self.sessions().is_some_and(|sessions| sessions.is_live(id)))
     }
     fn has_sessions(&self) -> bool {
-        self.ctx.has("sessions")
+        self.sessions().is_some()
     }
     fn create_agent(&self, _options: CreateChild) -> BoxFuture<'static, Result<OwnedChild, Failure>> {
         Box::pin(async { Err(unavailable("agents.create with meta, seed and setup (spine ask 7)")) })
@@ -707,7 +714,9 @@ impl HostAgent for SpineAgent {
         Err(unavailable("agent.model.select (spine ask 7)"))
     }
     fn flush(&self) -> BoxFuture<'static, Result<bool, Failure>> {
-        Box::pin(async { Err(unavailable("sessions.flush (spine ask 8)")) })
+        // `ctx.sessions.flush(agent.session)`: the agent's own Session.
+        let flushing = self.h().flush();
+        Box::pin(async move { flushing.await.map_err(Failure::Other) })
     }
     fn is_active(&self) -> bool {
         // `agent.ctx.fiber.state === FiberState.ACTIVE`.

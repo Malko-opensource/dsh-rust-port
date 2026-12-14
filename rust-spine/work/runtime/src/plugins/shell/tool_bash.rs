@@ -1295,6 +1295,10 @@ impl BashTool {
 }
 
 impl ToolHandler for BashTool {
+    /// `ToolDefinition.output.schema`: the original's (recorded).
+    fn output_schema(&self) -> Option<serde_json::Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema("bash")
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let root = call.call_id.clone();
         self.invoke(call, root)

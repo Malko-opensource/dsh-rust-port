@@ -1,0 +1,4 @@
+**No BLOCKER.** For string ids within one group, `unique_rows` matches `EntryGroup.update`: the later row supplies the options, while the id keeps its first key position. `Entry.update(..., true, true)` replaces the existing entry’s options. The patch applies that rule before mounting, reconciliation, and recording disabled subtrees, so a duplicate does not leave a second report entry or fiber. Recomposition uses the winning row when deciding whether to keep or replace the existing entry.
+
+**SHOULD-FIX:** Add a recomposition assertion for a duplicate whose winning row changes. The new test verifies that unchanged winners keep their fibers and that a later disabled row wins, but it does not verify disposal and replacement of an active winner. The two stated differences—ids shared across groups and integer-like id ordering—remain outside D1’s scope.
+EXIT 0

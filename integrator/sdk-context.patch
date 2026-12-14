@@ -1,0 +1,336 @@
+--- a/runtime/src/sdk_cli/js_host.rs
++++ b/runtime/src/sdk_cli/js_host.rs
+@@ -134,6 +134,24 @@
+         i += 1;
+     }
+     String::from_utf8_lossy(&out).into_owned()
++}
++
++/// The host whose plugins replaced `Date.now`, while they keep it replaced.
++static DATE_NOW: Mutex<Option<Weak<JsHost>>> = Mutex::new(None);
++
++/// `Date.now()` of the process as the original's packages see it: a local
++/// plugin's replacement while one is installed (the snapshot clock pins),
++/// else `None` (read the system clock). Must not run on the host's stdout
++/// reader thread.
++pub(crate) fn date_now() -> Option<f64> {
++    let host = DATE_NOW.lock().unwrap().as_ref()?.upgrade()?;
++    match host.request_blocking(json!({"type": "now"})) {
++        Ok(now) => now.as_f64(),
++        Err(error) => {
++            eprintln!("dsh: local plugin host: Date.now(): {error}");
++            None
++        }
++    }
+ }
+ 
+ /// The helpers bundle in the execution world, written once per content.
+@@ -318,6 +336,10 @@
+                         if let Some(waiter) = waiter {
+                             waiter.settle(reply_of(&message));
+                         }
++                    }
++                    Some("clock") => {
++                        *DATE_NOW.lock().unwrap() =
++                            (message["replaced"] == true).then(|| Arc::downgrade(&host));
+                     }
+                     Some("call") if message["invocation"].is_null() => {
+                         let _ = host.send(&json!({
+--- a/runtime/src/sdk_cli/js_host_tests.rs
++++ b/runtime/src/sdk_cli/js_host_tests.rs
+@@ -764,4 +764,28 @@
+             true
+         )]
+     );
++}
++
++/// snapshots/sdk/desktop-context/clock.mjs, verbatim.
++const SNAPSHOT_CLOCK: &str = r#"/** Pin model-visible time for this isolated recorded-session process. */
++export function apply(ctx) {
++  const original = Date.now
++  ctx.effect(() => {
++    Date.now = () => 1792108800000
++    return () => { Date.now = original }
++  }, 'snapshot clock')
++}
++"#;
++
++#[tokio::test]
++async fn a_plugin_that_replaces_date_now_sets_the_process_clock_until_it_unloads() {
++    let h = harness();
++    let fiber = h.mount_js("clock.mjs", SNAPSHOT_CLOCK, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let pinned = (date_now(), crate::plugins::now_ms());
++    fiber.stop_and_settle(&h.ctx).await;
++    let restored = date_now();
++    assert_eq!(pinned, (Some(1792108800000.0), 1792108800000));
++    assert_eq!(restored, None);
++    assert_ne!(crate::plugins::now_ms(), 1792108800000);
+ }
+--- a/runtime/resources/sdk-cli-js-host.mjs
++++ b/runtime/resources/sdk-cli-js-host.mjs
+@@ -64,6 +64,21 @@
+   channel(`${JSON.stringify(frame)}\n`)
+ }
+ 
++// `Date.now` is process-wide in the original: a plugin that replaces it
++// (snapshots/sdk/*/clock.mjs pins it from an effect) changes the clock of
++// every package. Rust reads this process's Date.now() while it is replaced.
++const nativeDateNow = Date.now
++let dateNow = nativeDateNow
++Object.defineProperty(Date, 'now', {
++  configurable: true,
++  enumerable: false,
++  get: () => dateNow,
++  set(value) {
++    dateNow = value
++    send({ type: 'clock', replaced: value !== nativeDateNow })
++  },
++})
++
+ function call(plugin, service, method, args) {
+   const id = ++nextCall
+   const current = invocation.getStore()
+@@ -646,6 +661,16 @@
+   }
+   if (frame.type === 'close') {
+     closeStream(frame)
++    return
++  }
++  if (frame.type === 'now') {
++    let reply
++    try {
++      reply = { type: 'done', id: frame.id, result: Number(Date.now()) }
++    } catch (error) {
++      reply = { type: 'done', id: frame.id, error: toolErrorMessage(error) }
++    }
++    send(reply)
+     return
+   }
+   const run = frame.type === 'import' ? importPlugin(frame)
+--- a/runtime/src/plugins/context/file_reference.rs
++++ b/runtime/src/plugins/context/file_reference.rs
+@@ -4,13 +4,16 @@
+ //!
+ //! Known differences: the index builds synchronously on the caller's first
+ //! bare query (the original shares one asynchronous traversal and lets a
+-//! cancelled caller stop waiting); agents that exist before the plugin mounts
+-//! get no prompt section (the Rust `agents` service has no `list`).
++//! cancelled caller stop waiting). The prompt section is installed, as in the
++//! original, on the agents live at activation and on every agent announced
++//! later, each through an agent-scoped fiber that waits for `systemPrompt`.
+ use crate::plugin_host::registries::agents::{AgentCreated, AgentDisposed, SessionEvent};
+ use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
+ use crate::plugin_host::registries::working_directory::working_directory;
+ use crate::plugin_host::registries::{AgentRef, Signal};
+-use crate::plugin_host::{BoxFuture, Context, Effect, ServiceBridge};
++use crate::plugin_host::fiber::{Inject, Plugin};
++use crate::plugin_host::registries::system_prompt::SectionLifecycle;
++use crate::plugin_host::{BoxFuture, Context, Fiber, ServiceBridge};
+ use crate::plugins::fs::paths;
+ use serde_json::{json, Value};
+ use std::collections::{HashMap, HashSet};
+@@ -18,6 +21,42 @@
+ 
+ /// `FILE_REFERENCE_PROMPT`.
+ pub const FILE_REFERENCE_PROMPT: &str = "Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading. @\"...\" quotes a path containing spaces.";
++
++/// The section's `retirement` notice.
++pub const FILE_REFERENCE_RETIREMENT: &str = "The instructions for context:file-reference no longer apply.";
++
++/// `agent.ctx.inject(['systemPrompt'], ...)` of `installPrompt`: the
++/// guidance section in one agent's scope, applied once `systemPrompt` is
++/// available there.
++struct PromptGuidance;
++
++impl Plugin for PromptGuidance {
++    fn name(&self) -> &str {
++        "@deepseek-ai/dsh-file-reference-local:prompt"
++    }
++    fn inject(&self) -> Inject {
++        Inject::required(&["systemPrompt"])
++    }
++    fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
++        let prompt = ctx
++            .get::<SystemPrompt>("systemPrompt")
++            .ok_or("the systemPrompt service is unavailable")?;
++        prompt.section_with(
++            ctx,
++            PromptSection {
++                name: "context:file-reference".into(),
++                order: crate::plugins::core::section_order("FILE_REFERENCE")?,
++                text: Text::Static(FILE_REFERENCE_PROMPT.into()),
++                interpolate: false,
++            },
++            SectionLifecycle {
++                retirement: Some(FILE_REFERENCE_RETIREMENT.into()),
++                ..SectionLifecycle::default()
++            },
++        )?;
++        Ok(())
++    }
++}
+ 
+ /// Service name.
+ pub const SERVICE: &str = "fileReferences";
+@@ -540,7 +579,7 @@
+     ctx: Context,
+     config: FileSearchConfig,
+     searches: Mutex<HashMap<String, (String, Arc<WorkspaceFileSearch>)>>,
+-    prompts: Mutex<HashMap<String, Effect>>,
++    prompts: Mutex<HashMap<String, Arc<Fiber>>>,
+ }
+ 
+ impl LocalFileReferences {
+@@ -549,20 +588,10 @@
+         if self.prompts.lock().unwrap().contains_key(&id) {
+             return Ok(());
+         }
+-        let agent_ctx = agent.context();
+-        let Some(prompt) = agent_ctx.get::<SystemPrompt>("systemPrompt") else {
+-            return Ok(());
+-        };
+-        let effect = prompt.section(
+-            &agent_ctx,
+-            PromptSection {
+-                name: "context:file-reference".into(),
+-                order: crate::plugins::core::section_order("FILE_REFERENCE")?,
+-                text: Text::Static(FILE_REFERENCE_PROMPT.into()),
+-                interpolate: false,
+-            },
+-        )?;
+-        self.prompts.lock().unwrap().insert(id, effect);
++        let fiber = agent
++            .context()
++            .plugin(Arc::new(PromptGuidance), json!({}), Default::default())?;
++        self.prompts.lock().unwrap().insert(id, fiber);
+         Ok(())
+     }
+ 
+@@ -570,8 +599,9 @@
+         if let Some((_, search)) = self.searches.lock().unwrap().remove(id) {
+             search.dispose();
+         }
+-        if let Some(effect) = self.prompts.lock().unwrap().remove(id) {
+-            effect.dispose();
++        let fiber = self.prompts.lock().unwrap().remove(id);
++        if let Some(fiber) = fiber {
++            fiber.stop(&self.ctx);
+         }
+     }
+ }
+@@ -617,6 +647,12 @@
+         searches: Mutex::default(),
+         prompts: Mutex::default(),
+     });
++    // Agents live at activation get the section now (`ctx.agents.list()`).
++    if let Some(agents) = ctx.get::<crate::plugins::agent_loop::Agents>("agents") {
++        for agent in agents.list() {
++            service.install_prompt(&agent)?;
++        }
++    }
+     let created = service.clone();
+     ctx.on::<AgentCreated>(Arc::new(move |agent: AgentRef| {
+         let result = created.install_prompt(&agent);
+--- a/runtime/src/plugins/context/tests.rs
++++ b/runtime/src/plugins/context/tests.rs
+@@ -608,5 +608,99 @@
+         ] {
+             assert_eq!(FileSearchConfig::parse(&config).unwrap_err(), message);
+         }
++    }
++}
++
++// --- file-reference-local/tests/service.spec.ts (prompt guidance) ---
++mod file_reference_prompt {
++    use super::super::file_reference::{FILE_REFERENCE_PROMPT, FILE_REFERENCE_RETIREMENT};
++    use super::*;
++    use crate::plugin_host::loader::Catalog;
++    use crate::plugin_host::registries::system_prompt::{AssembleContext, SystemPrompt};
++    use crate::plugin_host::registries::AgentRef;
++    use crate::plugins::agent_loop::Agents;
++
++    fn host(dir: &std::path::Path, with_prompt: bool) -> Context {
++        let ctx = root_at(dir, HashMap::new());
++        let sessions = dir.join("sessions").to_string_lossy().into_owned();
++        let mount = |name: &str, config: Value| {
++            let plugin = crate::plugins::NativeCatalog.resolve(&ctx, name).unwrap();
++            let fiber = ctx.plugin(plugin, config, Default::default()).unwrap();
++            assert_eq!(fiber.state(), FiberState::Active, "{name}: {:?}", fiber.error());
++        };
++        mount("@deepseek-ai/dsh-session-persistence-jsonl", json!({"root": sessions, "compression": "none"}));
++        for name in ["@deepseek-ai/dsh-llm", "@deepseek-ai/dsh-agent", "@deepseek-ai/dsh-agent-loop", "@deepseek-ai/dsh-tools"] {
++            mount(name, json!({}));
++        }
++        if with_prompt {
++            mount("@deepseek-ai/dsh-system-prompt", json!({}));
++            mount("@deepseek-ai/dsh-working-directory", json!({}));
++        } else {
++            // The original case provides a stub working directory.
++            ctx.provide("workingDirectory", Arc::new(()), None).unwrap();
++        }
++        ctx
++    }
++
++    async fn create(ctx: &Context, dir: &std::path::Path, id: &str) -> AgentRef {
++        let agents = ctx.get::<Agents>("agents").unwrap();
++        agents.create(id, &dir.to_string_lossy(), "mock", "mock").await.unwrap()
++    }
++
++    fn sections(ctx: &Context, agent: &AgentRef) -> Vec<(String, String)> {
++        let prompt = ctx.get::<SystemPrompt>("systemPrompt").unwrap();
++        let context = AssembleContext { agent: Some(agent.clone()), provider: "mock".into(), model: "mock".into() };
++        let assembly = prompt.assemble(&context).unwrap();
++        assembly.sections.into_iter().map(|section| (section.name, section.text)).collect()
++    }
++
++    fn mount_local(ctx: &Context) -> Arc<crate::plugin_host::Fiber> {
++        let plugin = crate::plugins::context::plugin("@deepseek-ai/dsh-file-reference-local").unwrap();
++        let fiber = mount(ctx, plugin, json!({}));
++        assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++        fiber
+     }
++
++    fn guidance() -> (String, String) {
++        ("context:file-reference".to_owned(), FILE_REFERENCE_PROMPT.to_owned())
++    }
++
++    #[tokio::test]
++    async fn installs_file_reference_guidance_for_existing_agents_and_removes_it_on_unload() {
++        let dir = scratch("file-reference-prompt-");
++        let ctx = host(dir.path(), true);
++        let agent = create(&ctx, dir.path(), "existing").await;
++        let fiber = mount_local(&ctx);
++        assert!(sections(&ctx, &agent).contains(&guidance()));
++        // Agents announced after the service get it too.
++        let later = create(&ctx, dir.path(), "later").await;
++        assert!(sections(&ctx, &later).contains(&guidance()));
++        fiber.stop_and_settle(&ctx).await;
++        assert!(!sections(&ctx, &agent).contains(&guidance()));
++        assert!(!sections(&ctx, &later).contains(&guidance()));
++        // The agent whose assembly captured the section is told it retired.
++        let prompt = ctx.get::<SystemPrompt>("systemPrompt").unwrap();
++        let context = AssembleContext { agent: Some(agent.clone()), provider: "mock".into(), model: "mock".into() };
++        let retired: Vec<(String, String)> = prompt
++            .assemble(&context)
++            .unwrap()
++            .admission
++            .into_iter()
++            .filter(|section| section.retire)
++            .map(|section| (section.name, section.text))
++            .collect();
++        assert_eq!(retired, [("context:file-reference".to_owned(), FILE_REFERENCE_RETIREMENT.to_owned())]);
++    }
++
++    #[tokio::test]
++    async fn defers_guidance_until_the_prompt_service_becomes_available() {
++        let dir = scratch("file-reference-deferred-");
++        let ctx = host(dir.path(), false);
++        let _fiber = mount_local(&ctx);
++        let agent = create(&ctx, dir.path(), "deferred").await;
++        let plugin = crate::plugins::NativeCatalog.resolve(&ctx, "@deepseek-ai/dsh-system-prompt").unwrap();
++        let prompt = ctx.plugin(plugin, json!({}), Default::default()).unwrap();
++        assert_eq!(prompt.state(), FiberState::Active, "{:?}", prompt.error());
++        assert!(sections(&ctx, &agent).contains(&guidance()));
++    }
+ }

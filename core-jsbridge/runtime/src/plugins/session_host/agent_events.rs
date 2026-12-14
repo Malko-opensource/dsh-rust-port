@@ -105,6 +105,14 @@ impl super::SessionHost {
         persistence.live.set_signals(signals.clone())?;
         self.store = persistence.store.clone();
         self.live = Some(persistence.live.clone());
+        // Client-visible units registered on the plugin host's
+        // `sessionProjections` reach clients through this host's projection
+        // registry (snapshots, history pages, observeProjections, control).
+        if let Some(projections) =
+            ctx.get::<crate::plugin_host::registries::projections::SessionProjections>("sessionProjections")
+        {
+            self.projections = self.projections.take().map(|registry| registry.with_live(projections));
+        }
         listen(ctx, signals, persistence.live.clone())
     }
 }

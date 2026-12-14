@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-unarchive-workspace-session"
+description = "Enables the unarchive_workspace_session command without any pre-configured scope."
+commands.allow = ["unarchive_workspace_session"]
+
+[[permission]]
+identifier = "deny-unarchive-workspace-session"
+description = "Denies the unarchive_workspace_session command without any pre-configured scope."
+commands.deny = ["unarchive_workspace_session"]

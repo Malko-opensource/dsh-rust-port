@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-close-session-history"
+description = "Enables the close_session_history command without any pre-configured scope."
+commands.allow = ["close_session_history"]
+
+[[permission]]
+identifier = "deny-close-session-history"
+description = "Denies the close_session_history command without any pre-configured scope."
+commands.deny = ["close_session_history"]

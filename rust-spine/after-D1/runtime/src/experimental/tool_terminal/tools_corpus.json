@@ -1,0 +1,3912 @@
+{
+ "node": "v24.22.3",
+ "definitions": {
+  "true": [
+   {
+    "name": "terminal_open",
+    "description": "Create a persistent, owner-isolated terminal session from a registered backend type. Use this for shell or REPL state that must survive across tool calls.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "description": "Registered terminal backend type, usually \"shell\"."
+      },
+      "name": {
+       "type": "string",
+       "description": "Optional owner-local display name such as \"main\" or \"gdb\"."
+      },
+      "cwd": {
+       "type": "string",
+       "description": "Initial working directory, relative to the Session current directory when not absolute."
+      }
+     },
+     "required": [
+      "type"
+     ]
+    },
+    "output": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "sessionId": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      },
+      "type": {
+       "type": "string"
+      },
+      "pid": {
+       "type": "integer"
+      },
+      "status": {
+       "oneOf": [
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "kind": {
+           "type": "string",
+           "const": "running"
+          }
+         },
+         "required": [
+          "kind"
+         ]
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "kind": {
+           "type": "string",
+           "const": "exited"
+          },
+          "exitCode": {
+           "oneOf": [
+            {
+             "type": "integer"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "signal": {
+           "oneOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "kind",
+          "exitCode",
+          "signal"
+         ]
+        }
+       ]
+      },
+      "motd": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "sessionId",
+      "type",
+      "status",
+      "motd"
+     ]
+    }
+   },
+   {
+    "name": "terminal_send",
+    "description": "Send text to a persistent terminal. By default Enter is submitted and the call waits for a prompt, stdin wait, output silence, timeout, or session exit. Background mode returns a job id for job_output/job_kill.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "sessionId": {
+       "type": "string",
+       "description": "Terminal session id returned by terminal_open or terminal_list."
+      },
+      "text": {
+       "type": "string",
+       "description": "UTF-8 text to write to the terminal."
+      },
+      "submit": {
+       "type": "boolean",
+       "description": "Submit Enter after text (default true). Set false for control characters or incomplete REPL input."
+      },
+      "run_in_background": {
+       "type": "boolean",
+       "description": "Return a job id immediately; collect with job_output or stop with job_kill."
+      }
+     },
+     "required": [
+      "sessionId",
+      "text"
+     ]
+    },
+    "output": {
+     "oneOf": [
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "kind": {
+         "type": "string",
+         "const": "background"
+        },
+        "jobId": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "jobId"
+       ]
+      },
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "kind": {
+         "type": "string",
+         "const": "foreground"
+        },
+        "viewport": {
+         "type": "string"
+        },
+        "waitReason": {
+         "type": "string",
+         "enum": [
+          "stdin_read",
+          "inferred_idle",
+          "timeout",
+          "session_exit"
+         ]
+        },
+        "sessionStatus": {
+         "oneOf": [
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "properties": {
+            "kind": {
+             "type": "string",
+             "const": "running"
+            }
+           },
+           "required": [
+            "kind"
+           ]
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "properties": {
+            "kind": {
+             "type": "string",
+             "const": "exited"
+            },
+            "exitCode": {
+             "oneOf": [
+              {
+               "type": "integer"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "signal": {
+             "oneOf": [
+              {
+               "type": "string"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            }
+           },
+           "required": [
+            "kind",
+            "exitCode",
+            "signal"
+           ]
+          }
+         ]
+        },
+        "truncated": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "kind",
+        "viewport",
+        "waitReason",
+        "sessionStatus",
+        "truncated"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "name": "terminal_read",
+    "description": "Read a bounded page of retained output from a persistent terminal without sending input.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "sessionId": {
+       "type": "string",
+       "description": "Terminal session id."
+      },
+      "offset": {
+       "type": "number",
+       "description": "Newest-relative line offset (default 0)."
+      },
+      "count": {
+       "type": "number",
+       "description": "Requested line count (default 500; backend caps apply)."
+      }
+     },
+     "required": [
+      "sessionId"
+     ]
+    },
+    "output": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "text": {
+       "type": "string"
+      },
+      "totalLines": {
+       "type": "integer"
+      },
+      "lineBegin": {
+       "type": "integer"
+      },
+      "lineEnd": {
+       "type": "integer"
+      },
+      "truncated": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "text",
+      "totalLines",
+      "lineBegin",
+      "lineEnd",
+      "truncated"
+     ]
+    }
+   },
+   {
+    "name": "terminal_signal",
+    "description": "Send an allowed signal to the current foreground process group of a persistent terminal.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "sessionId": {
+       "type": "string",
+       "description": "Terminal session id."
+      },
+      "signal": {
+       "type": "string",
+       "description": "Signal to deliver. Shell-targeted SIGKILL is rejected; use terminal_close.",
+       "enum": [
+        "SIGINT",
+        "SIGTERM",
+        "SIGKILL",
+        "SIGTSTP",
+        "SIGHUP"
+       ]
+      }
+     },
+     "required": [
+      "sessionId",
+      "signal"
+     ]
+    },
+    "output": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "delivered": {
+       "type": "boolean",
+       "const": true
+      },
+      "targetPgid": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "delivered",
+      "targetPgid"
+     ]
+    }
+   },
+   {
+    "name": "terminal_close",
+    "description": "Close one persistent terminal and wait until its captured owned process tree is gone.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "sessionId": {
+       "type": "string",
+       "description": "Terminal session id."
+      }
+     },
+     "required": [
+      "sessionId"
+     ]
+    },
+    "output": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "sessionId": {
+       "type": "string"
+      },
+      "outcome": {
+       "type": "string",
+       "enum": [
+        "closed",
+        "already-closing"
+       ]
+      }
+     },
+     "required": [
+      "sessionId",
+      "outcome"
+     ]
+    }
+   },
+   {
+    "name": "terminal_list",
+    "description": "List persistent terminal sessions owned by the current agent.",
+    "parameters": {
+     "type": "object",
+     "properties": {}
+    },
+    "output": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "sessionId": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "type": {
+        "type": "string"
+       },
+       "pid": {
+        "type": "integer"
+       },
+       "status": {
+        "oneOf": [
+         {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "kind": {
+            "type": "string",
+            "const": "running"
+           }
+          },
+          "required": [
+           "kind"
+          ]
+         },
+         {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "kind": {
+            "type": "string",
+            "const": "exited"
+           },
+           "exitCode": {
+            "oneOf": [
+             {
+              "type": "integer"
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "signal": {
+            "oneOf": [
+             {
+              "type": "string"
+             },
+             {
+              "type": "null"
+             }
+            ]
+           }
+          },
+          "required": [
+           "kind",
+           "exitCode",
+           "signal"
+          ]
+         }
+        ]
+       }
+      },
+      "required": [
+       "sessionId",
+       "type",
+       "status"
+      ]
+     }
+    }
+   }
+  ],
+  "false": [
+   {
+    "name": "terminal_open",
+    "description": "Create a persistent, owner-isolated terminal session from a registered backend type. Use this for shell or REPL state that must survive across tool calls.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "description": "Registered terminal backend type, usually \"shell\"."
+      },
+      "name": {
+       "type": "string",
+       "description": "Optional owner-local display name such as \"main\" or \"gdb\"."
+      },
+      "cwd": {
+       "type": "string",
+       "description": "Initial working directory, relative to the Session current directory when not absolute."
+      }
+     },
+     "required": [
+      "type"
+     ]
+    },
+    "output": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "sessionId": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      },
+      "type": {
+       "type": "string"
+      },
+      "pid": {
+       "type": "integer"
+      },
+      "status": {
+       "oneOf": [
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "kind": {
+           "type": "string",
+           "const": "running"
+          }
+         },
+         "required": [
+          "kind"
+         ]
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "kind": {
+           "type": "string",
+           "const": "exited"
+          },
+          "exitCode": {
+           "oneOf": [
+            {
+             "type": "integer"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "signal": {
+           "oneOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "kind",
+          "exitCode",
+          "signal"
+         ]
+        }
+       ]
+      },
+      "motd": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "sessionId",
+      "type",
+      "status",
+      "motd"
+     ]
+    }
+   },
+   {
+    "name": "terminal_send",
+    "description": "Send text to a persistent terminal. By default Enter is submitted and the call waits for a prompt, stdin wait, output silence, timeout, or session exit.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "sessionId": {
+       "type": "string",
+       "description": "Terminal session id returned by terminal_open or terminal_list."
+      },
+      "text": {
+       "type": "string",
+       "description": "UTF-8 text to write to the terminal."
+      },
+      "submit": {
+       "type": "boolean",
+       "description": "Submit Enter after text (default true). Set false for control characters or incomplete REPL input."
+      }
+     },
+     "required": [
+      "sessionId",
+      "text"
+     ]
+    },
+    "output": {
+     "oneOf": [
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "kind": {
+         "type": "string",
+         "const": "background"
+        },
+        "jobId": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "jobId"
+       ]
+      },
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "kind": {
+         "type": "string",
+         "const": "foreground"
+        },
+        "viewport": {
+         "type": "string"
+        },
+        "waitReason": {
+         "type": "string",
+         "enum": [
+          "stdin_read",
+          "inferred_idle",
+          "timeout",
+          "session_exit"
+         ]
+        },
+        "sessionStatus": {
+         "oneOf": [
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "properties": {
+            "kind": {
+             "type": "string",
+             "const": "running"
+            }
+           },
+           "required": [
+            "kind"
+           ]
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "properties": {
+            "kind": {
+             "type": "string",
+             "const": "exited"
+            },
+            "exitCode": {
+             "oneOf": [
+              {
+               "type": "integer"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "signal": {
+             "oneOf": [
+              {
+               "type": "string"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            }
+           },
+           "required": [
+            "kind",
+            "exitCode",
+            "signal"
+           ]
+          }
+         ]
+        },
+        "truncated": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "kind",
+        "viewport",
+        "waitReason",
+        "sessionStatus",
+        "truncated"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "name": "terminal_read",
+    "description": "Read a bounded page of retained output from a persistent terminal without sending input.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "sessionId": {
+       "type": "string",
+       "description": "Terminal session id."
+      },
+      "offset": {
+       "type": "number",
+       "description": "Newest-relative line offset (default 0)."
+      },
+      "count": {
+       "type": "number",
+       "description": "Requested line count (default 500; backend caps apply)."
+      }
+     },
+     "required": [
+      "sessionId"
+     ]
+    },
+    "output": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "text": {
+       "type": "string"
+      },
+      "totalLines": {
+       "type": "integer"
+      },
+      "lineBegin": {
+       "type": "integer"
+      },
+      "lineEnd": {
+       "type": "integer"
+      },
+      "truncated": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "text",
+      "totalLines",
+      "lineBegin",
+      "lineEnd",
+      "truncated"
+     ]
+    }
+   },
+   {
+    "name": "terminal_signal",
+    "description": "Send an allowed signal to the current foreground process group of a persistent terminal.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "sessionId": {
+       "type": "string",
+       "description": "Terminal session id."
+      },
+      "signal": {
+       "type": "string",
+       "description": "Signal to deliver. Shell-targeted SIGKILL is rejected; use terminal_close.",
+       "enum": [
+        "SIGINT",
+        "SIGTERM",
+        "SIGKILL",
+        "SIGTSTP",
+        "SIGHUP"
+       ]
+      }
+     },
+     "required": [
+      "sessionId",
+      "signal"
+     ]
+    },
+    "output": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "delivered": {
+       "type": "boolean",
+       "const": true
+      },
+      "targetPgid": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "delivered",
+      "targetPgid"
+     ]
+    }
+   },
+   {
+    "name": "terminal_close",
+    "description": "Close one persistent terminal and wait until its captured owned process tree is gone.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "sessionId": {
+       "type": "string",
+       "description": "Terminal session id."
+      }
+     },
+     "required": [
+      "sessionId"
+     ]
+    },
+    "output": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "sessionId": {
+       "type": "string"
+      },
+      "outcome": {
+       "type": "string",
+       "enum": [
+        "closed",
+        "already-closing"
+       ]
+      }
+     },
+     "required": [
+      "sessionId",
+      "outcome"
+     ]
+    }
+   },
+   {
+    "name": "terminal_list",
+    "description": "List persistent terminal sessions owned by the current agent.",
+    "parameters": {
+     "type": "object",
+     "properties": {}
+    },
+    "output": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "sessionId": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "type": {
+        "type": "string"
+       },
+       "pid": {
+        "type": "integer"
+       },
+       "status": {
+        "oneOf": [
+         {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "kind": {
+            "type": "string",
+            "const": "running"
+           }
+          },
+          "required": [
+           "kind"
+          ]
+         },
+         {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "kind": {
+            "type": "string",
+            "const": "exited"
+           },
+           "exitCode": {
+            "oneOf": [
+             {
+              "type": "integer"
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "signal": {
+            "oneOf": [
+             {
+              "type": "string"
+             },
+             {
+              "type": "null"
+             }
+            ]
+           }
+          },
+          "required": [
+           "kind",
+           "exitCode",
+           "signal"
+          ]
+         }
+        ]
+       }
+      },
+      "required": [
+       "sessionId",
+       "type",
+       "status"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ "prompt": {
+  "name": "tool:pty",
+  "order": 1700,
+  "text": "Use a terminal session only when work needs persistent terminal state or interactive stdin; prefer shell/read/write/edit for bounded one-shot operations. Track every terminal session id and close sessions that no longer matter. An inferred_idle or timeout result does not prove the foreground command exited.",
+  "retirement": "The pty tool is no longer available. Its guidance no longer applies."
+ },
+ "configErrors": [
+  {
+   "maxResultBytes": "0",
+   "error": "tool-terminal: maxResultBytes must be a safe integer of at least 64"
+  },
+  {
+   "maxResultBytes": "63",
+   "error": "tool-terminal: maxResultBytes must be a safe integer of at least 64"
+  },
+  {
+   "maxResultBytes": "64.5",
+   "error": "tool-terminal: maxResultBytes must be a safe integer of at least 64"
+  },
+  {
+   "maxResultBytes": "-1",
+   "error": "tool-terminal: maxResultBytes must be a safe integer of at least 64"
+  },
+  {
+   "maxResultBytes": "9007199254740992",
+   "error": "tool-terminal: maxResultBytes must be a safe integer of at least 64"
+  },
+  {
+   "maxResultBytes": "NaN",
+   "error": "tool-terminal: maxResultBytes must be a safe integer of at least 64"
+  },
+  {
+   "maxResultBytes": "100",
+   "error": "tool-terminal: maxResultBytes must be a safe integer of at least 64"
+  },
+  {
+   "maxResultBytes": "64",
+   "error": "ctx.systemPrompt.getSectionOrder is not a function"
+  },
+  {
+   "maxResultBytes": "1000",
+   "error": "ctx.systemPrompt.getSectionOrder is not a function"
+  }
+ ],
+ "calls": [
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": "shell"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "spawn": {
+     "sessionId": "pty-1",
+     "type": "shell",
+     "pid": 42,
+     "status": {
+      "kind": "running"
+     },
+     "motd": "$ "
+    }
+   },
+   "callId": "call-1",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started terminal session pty-1 [type: shell]\n$ "
+    }
+   ],
+   "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "running"
+    },
+    "motd": "$ "
+   },
+   "log": [
+    {
+     "op": "spawn",
+     "owner": "agent-1",
+     "request": {
+      "type": "shell",
+      "cwd": "/work/space"
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": "shell",
+    "name": "main",
+    "cwd": "sub/dir"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "spawn": {
+     "sessionId": "pty-1",
+     "type": "shell",
+     "pid": 42,
+     "status": {
+      "kind": "running"
+     },
+     "motd": "$ ",
+     "name": "main"
+    }
+   },
+   "callId": "call-2",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started terminal session pty-1 (main) [type: shell]\n$ "
+    }
+   ],
+   "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "running"
+    },
+    "motd": "$ ",
+    "name": "main"
+   },
+   "log": [
+    {
+     "op": "spawn",
+     "owner": "agent-1",
+     "request": {
+      "type": "shell",
+      "name": "main",
+      "cwd": "/work/space/sub/dir"
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": "shell",
+    "cwd": "/abs/../root"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "spawn": {
+     "sessionId": "pty-1",
+     "type": "shell",
+     "pid": 42,
+     "status": {
+      "kind": "running"
+     },
+     "motd": ""
+    }
+   },
+   "callId": "call-3",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started terminal session pty-1 [type: shell]\n(no startup output)"
+    }
+   ],
+   "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "running"
+    },
+    "motd": ""
+   },
+   "log": [
+    {
+     "op": "spawn",
+     "owner": "agent-1",
+     "request": {
+      "type": "shell",
+      "cwd": "/root"
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": "shell",
+    "cwd": "../up"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "spawn": {
+     "sessionId": "pty-1",
+     "type": "shell",
+     "pid": 42,
+     "status": {
+      "kind": "running"
+     },
+     "motd": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 "
+    }
+   },
+   "callId": "call-4",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started terminal session pty-1 [type: shell]\n한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 "
+    }
+   ],
+   "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "running"
+    },
+    "motd": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 "
+   },
+   "log": [
+    {
+     "op": "spawn",
+     "owner": "agent-1",
+     "request": {
+      "type": "shell",
+      "cwd": "/work/up"
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": "shell",
+    "name": "빌드"
+   },
+   "config": {
+    "maxResultBytes": 64
+   },
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "spawn": {
+     "sessionId": "pty-1",
+     "type": "shell",
+     "pid": 42,
+     "status": {
+      "kind": "exited",
+      "exitCode": 3,
+      "signal": null
+     },
+     "motd": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 ",
+     "name": "빌드"
+    }
+   },
+   "callId": "call-5",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started terminal session pty-1 (빌드) [type: shell]\n\n[output t"
+    }
+   ],
+   "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "exited",
+     "exitCode": 3,
+     "signal": null
+    },
+    "motd": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 ",
+    "name": "빌드"
+   },
+   "log": [
+    {
+     "op": "spawn",
+     "owner": "agent-1",
+     "request": {
+      "type": "shell",
+      "name": "빌드",
+      "cwd": "/work/space"
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": "shell"
+   },
+   "config": {
+    "maxResultBytes": 100
+   },
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "spawn": {
+     "sessionId": "pty-1",
+     "type": "shell",
+     "pid": 42,
+     "status": {
+      "kind": "running"
+     },
+     "motd": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   },
+   "callId": "call-6",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started terminal session pty-1 [type: shell]\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[output truncated]"
+    }
+   ],
+   "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "running"
+    },
+    "motd": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "log": [
+    {
+     "op": "spawn",
+     "owner": "agent-1",
+     "request": {
+      "type": "shell",
+      "cwd": "/work/space"
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": ""
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-7",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: type must be a non-empty string"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_open",
+   "args": {},
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-8",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: missing required property \"type\""
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": 1
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-9",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: \"type\" must be a string"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": "shell",
+    "bogus": true
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "spawn": {
+     "sessionId": "pty-1",
+     "type": "shell",
+     "pid": 42,
+     "status": {
+      "kind": "running"
+     },
+     "motd": "$ "
+    }
+   },
+   "callId": "call-10",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started terminal session pty-1 [type: shell]\n$ "
+    }
+   ],
+   "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "type": "shell",
+    "pid": 42,
+    "status": {
+     "kind": "running"
+    },
+    "motd": "$ "
+   },
+   "log": [
+    {
+     "op": "spawn",
+     "owner": "agent-1",
+     "request": {
+      "type": "shell",
+      "cwd": "/work/space"
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": "shell",
+    "name": 5
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-11",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: \"name\" must be a string"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": "shell"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": true,
+   "script": {},
+   "callId": "call-12",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: terminal tools require an initiating agent"
+    }
+   ],
+   "info": {
+    "name": "ToolContextUnavailableError",
+    "code": "TOOL_CONTEXT_UNAVAILABLE"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": "shell"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "spawnError": {
+     "error": "unknown terminal type \"shell\"",
+     "name": "TerminalError"
+    }
+   },
+   "callId": "call-13",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: unknown terminal type \"shell\""
+    }
+   ],
+   "info": null,
+   "value": null,
+   "log": [
+    {
+     "op": "spawn",
+     "owner": "agent-1",
+     "request": {
+      "type": "shell",
+      "cwd": "/work/space"
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_open",
+   "args": {
+    "type": "shell"
+   },
+   "config": {
+    "maxResultBytes": 64
+   },
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "spawnError": {
+     "error": "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
+     "name": "TerminalError"
+    }
+   },
+   "callId": "call-14",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE\n[output truncated]"
+    }
+   ],
+   "info": null,
+   "value": null,
+   "log": [
+    {
+     "op": "spawn",
+     "owner": "agent-1",
+     "request": {
+      "type": "shell",
+      "cwd": "/work/space"
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_open",
+   "args": "not an object",
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-15",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: \"arguments\" must be an object"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_open",
+   "args": null,
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-16",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: \"arguments\" must be an object"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "ls"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "command output",
+     "waitReason": "stdin_read",
+     "sessionStatus": {
+      "kind": "running"
+     },
+     "truncated": false
+    }
+   },
+   "callId": "call-17",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "command output\n[wait: stdin_read]\n[session: running]"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "command output",
+    "waitReason": "stdin_read",
+    "sessionStatus": {
+     "kind": "running"
+    },
+    "truncated": false
+   },
+   "log": [
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "ls",
+      "submit": true
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "ls",
+    "submit": false
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "",
+     "waitReason": "inferred_idle",
+     "sessionStatus": {
+      "kind": "running"
+     },
+     "truncated": false
+    }
+   },
+   "callId": "call-18",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "(no new output)\n[wait: inferred_idle]\n[session: running]"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "",
+    "waitReason": "inferred_idle",
+    "sessionStatus": {
+     "kind": "running"
+    },
+    "truncated": false
+   },
+   "log": [
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "ls",
+      "submit": false
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "exit"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "command output",
+     "waitReason": "session_exit",
+     "sessionStatus": {
+      "kind": "exited",
+      "exitCode": 3,
+      "signal": null
+     },
+     "truncated": true
+    }
+   },
+   "callId": "call-19",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "command output\n[wait: session_exit]\n[session: exited code=3 signal=null]\n[output truncated]"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "command output",
+    "waitReason": "session_exit",
+    "sessionStatus": {
+     "kind": "exited",
+     "exitCode": 3,
+     "signal": null
+    },
+    "truncated": true
+   },
+   "log": [
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "exit",
+      "submit": true
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "k"
+   },
+   "config": {
+    "maxResultBytes": 120
+   },
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 ",
+     "waitReason": "timeout",
+     "sessionStatus": {
+      "kind": "exited",
+      "exitCode": null,
+      "signal": "SIGKILL"
+     },
+     "truncated": false
+    }
+   },
+   "callId": "call-20",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": " 출력 한국어 출력 한국어 출력 \n[wait: timeout]\n[session: exited code=null signal=SIGKILL]\n[output truncated]"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 ",
+    "waitReason": "timeout",
+    "sessionStatus": {
+     "kind": "exited",
+     "exitCode": null,
+     "signal": "SIGKILL"
+    },
+    "truncated": false
+   },
+   "log": [
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "k",
+      "submit": true
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "k"
+   },
+   "config": {
+    "maxResultBytes": 64
+   },
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 ",
+     "waitReason": "stdin_read",
+     "sessionStatus": {
+      "kind": "running"
+     },
+     "truncated": true
+    }
+   },
+   "callId": "call-21",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "출력 \n[wait: stdin_read]\n[session: running]\n[output truncated]"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 ",
+    "waitReason": "stdin_read",
+    "sessionStatus": {
+     "kind": "running"
+    },
+    "truncated": true
+   },
+   "log": [
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "k",
+      "submit": true
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "",
+    "text": "x"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-22",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: sessionId must be a non-empty string"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": 1,
+    "text": "x"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-23",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: \"sessionId\" must be a string"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": 1
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-24",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: \"text\" must be a string"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-25",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: missing required property \"text\""
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "x",
+    "submit": "yes"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-26",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: \"submit\" must be a boolean"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "x"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "startError": {
+     "error": "terminal session pty-1 is not owned by this agent",
+     "name": "TerminalError"
+    }
+   },
+   "callId": "call-27",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: terminal session pty-1 is not owned by this agent"
+    }
+   ],
+   "info": null,
+   "value": null,
+   "log": [
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "x",
+      "submit": true
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "x"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "doneError": {
+     "error": "send failed",
+     "name": "TerminalError"
+    }
+   },
+   "callId": "call-28",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: send failed"
+    }
+   ],
+   "info": null,
+   "value": null,
+   "log": [
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "x",
+      "submit": true
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "x"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "command output",
+     "waitReason": "stdin_read",
+     "sessionStatus": {
+      "kind": "running"
+     },
+     "truncated": false
+    },
+    "abortDuring": true
+   },
+   "callId": "call-29",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: terminal send aborted"
+    }
+   ],
+   "info": {
+    "name": "AbortError",
+    "code": "ABORTED"
+   },
+   "value": null,
+   "log": [
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "x",
+      "submit": true
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "x"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": true,
+   "script": {},
+   "callId": "call-30",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: terminal tools require an initiating agent"
+    }
+   ],
+   "info": {
+    "name": "ToolContextUnavailableError",
+    "code": "TOOL_CONTEXT_UNAVAILABLE"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "x",
+    "run_in_background": false
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "command output",
+     "waitReason": "stdin_read",
+     "sessionStatus": {
+      "kind": "running"
+     },
+     "truncated": false
+    }
+   },
+   "callId": "call-31",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "command output\n[wait: stdin_read]\n[session: running]"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "command output",
+    "waitReason": "stdin_read",
+    "sessionStatus": {
+     "kind": "running"
+    },
+    "truncated": false
+   },
+   "log": [
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "x",
+      "submit": true
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "x",
+    "run_in_background": true
+   },
+   "config": {
+    "enableRunInBackground": false
+   },
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-32",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: run_in_background is disabled by tool-terminal configuration (enableRunInBackground: false)"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "x",
+    "run_in_background": false
+   },
+   "config": {
+    "enableRunInBackground": false
+   },
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "command output",
+     "waitReason": "stdin_read",
+     "sessionStatus": {
+      "kind": "running"
+     },
+     "truncated": false
+    }
+   },
+   "callId": "call-33",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "command output\n[wait: stdin_read]\n[session: running]"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "foreground",
+    "viewport": "command output",
+    "waitReason": "stdin_read",
+    "sessionStatus": {
+     "kind": "running"
+    },
+    "truncated": false
+   },
+   "log": [
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "x",
+      "submit": true
+     },
+     "signal": true
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "x",
+    "run_in_background": true
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-34",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: background terminal sends require @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs"
+    }
+   ],
+   "info": {
+    "name": "ToolContextUnavailableError",
+    "code": "TOOL_CONTEXT_UNAVAILABLE"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "make",
+    "run_in_background": true
+   },
+   "config": {},
+   "jobs": true,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "command output",
+     "waitReason": "inferred_idle",
+     "sessionStatus": {
+      "kind": "running"
+     },
+     "truncated": false
+    },
+    "reads": [
+     {
+      "delta": "building 界",
+      "truncated": false
+     },
+     {
+      "delta": "done\n",
+      "truncated": true
+     }
+    ]
+   },
+   "callId": "call-35",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started background job job-1"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-1"
+   },
+   "log": [
+    {
+     "op": "jobs.start",
+     "kind": "pty-send",
+     "label": "pty-1: make",
+     "toolCall": {
+      "callId": "call-35",
+      "rootCallId": "call-35"
+     },
+     "owner": "agent-1",
+     "outputLimitBytes": 262144,
+     "sources": 1,
+     "readBefore": {
+      "text": "",
+      "nextOffset": 0,
+      "lossy": false
+     },
+     "reads": [
+      {
+       "text": "building 界",
+       "nextOffset": 12,
+       "lossy": false
+      },
+      {
+       "text": "done\n[output truncated]",
+       "nextOffset": 35,
+       "lossy": false
+      },
+      {
+       "text": "",
+       "nextOffset": 35,
+       "lossy": false
+      }
+     ],
+     "outcome": {
+      "status": "completed",
+      "detail": "wait: inferred_idle"
+     }
+    },
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "make",
+      "submit": true
+     },
+     "signal": false
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "",
+    "run_in_background": true
+   },
+   "config": {},
+   "jobs": true,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "command output",
+     "waitReason": "stdin_read",
+     "sessionStatus": {
+      "kind": "exited",
+      "exitCode": 3,
+      "signal": null
+     },
+     "truncated": false
+    }
+   },
+   "callId": "call-36",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started background job job-2"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-2"
+   },
+   "log": [
+    {
+     "op": "jobs.start",
+     "kind": "pty-send",
+     "label": "pty-1: (input)",
+     "toolCall": {
+      "callId": "call-36",
+      "rootCallId": "call-36"
+     },
+     "owner": "agent-1",
+     "outputLimitBytes": 262144,
+     "sources": 1,
+     "readBefore": {
+      "text": "",
+      "nextOffset": 0,
+      "lossy": false
+     },
+     "reads": [
+      {
+       "text": "",
+       "nextOffset": 0,
+       "lossy": false
+      }
+     ],
+     "outcome": {
+      "status": "completed",
+      "detail": "session exited: 3"
+     }
+    },
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "",
+      "submit": true
+     },
+     "signal": false
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "q",
+    "run_in_background": true
+   },
+   "config": {},
+   "jobs": true,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "command output",
+     "waitReason": "stdin_read",
+     "sessionStatus": {
+      "kind": "exited",
+      "exitCode": null,
+      "signal": "SIGKILL"
+     },
+     "truncated": false
+    }
+   },
+   "callId": "call-37",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started background job job-3"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-3"
+   },
+   "log": [
+    {
+     "op": "jobs.start",
+     "kind": "pty-send",
+     "label": "pty-1: q",
+     "toolCall": {
+      "callId": "call-37",
+      "rootCallId": "call-37"
+     },
+     "owner": "agent-1",
+     "outputLimitBytes": 262144,
+     "sources": 1,
+     "readBefore": {
+      "text": "",
+      "nextOffset": 0,
+      "lossy": false
+     },
+     "reads": [
+      {
+       "text": "",
+       "nextOffset": 0,
+       "lossy": false
+      }
+     ],
+     "outcome": {
+      "status": "completed",
+      "detail": "session exited: SIGKILL"
+     }
+    },
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "q",
+      "submit": true
+     },
+     "signal": false
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "q",
+    "run_in_background": true
+   },
+   "config": {},
+   "jobs": true,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "command output",
+     "waitReason": "stdin_read",
+     "sessionStatus": {
+      "kind": "exited",
+      "exitCode": null,
+      "signal": null
+     },
+     "truncated": false
+    }
+   },
+   "callId": "call-38",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started background job job-4"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-4"
+   },
+   "log": [
+    {
+     "op": "jobs.start",
+     "kind": "pty-send",
+     "label": "pty-1: q",
+     "toolCall": {
+      "callId": "call-38",
+      "rootCallId": "call-38"
+     },
+     "owner": "agent-1",
+     "outputLimitBytes": 262144,
+     "sources": 1,
+     "readBefore": {
+      "text": "",
+      "nextOffset": 0,
+      "lossy": false
+     },
+     "reads": [
+      {
+       "text": "",
+       "nextOffset": 0,
+       "lossy": false
+      }
+     ],
+     "outcome": {
+      "status": "completed",
+      "detail": "session exited: unknown"
+     }
+    },
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "q",
+      "submit": true
+     },
+     "signal": false
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "q",
+    "run_in_background": true
+   },
+   "config": {},
+   "jobs": true,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "command output",
+     "waitReason": "stdin_read",
+     "sessionStatus": {
+      "kind": "running"
+     },
+     "truncated": false
+    },
+    "cancelJob": true
+   },
+   "callId": "call-39",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started background job job-5"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-5"
+   },
+   "log": [
+    {
+     "op": "jobs.start",
+     "kind": "pty-send",
+     "label": "pty-1: q",
+     "toolCall": {
+      "callId": "call-39",
+      "rootCallId": "call-39"
+     },
+     "owner": "agent-1",
+     "outputLimitBytes": 262144,
+     "sources": 1,
+     "readBefore": {
+      "text": "",
+      "nextOffset": 0,
+      "lossy": false
+     },
+     "reads": [
+      {
+       "text": "",
+       "nextOffset": 0,
+       "lossy": false
+      }
+     ],
+     "outcome": {
+      "status": "killed",
+      "detail": "wait: stdin_read"
+     }
+    },
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "q",
+      "submit": true
+     },
+     "signal": false
+    },
+    {
+     "op": "cancel"
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "q",
+    "run_in_background": true
+   },
+   "config": {},
+   "jobs": true,
+   "noAgent": false,
+   "script": {
+    "doneError": {
+     "error": "boom",
+     "name": "TerminalError"
+    }
+   },
+   "callId": "call-40",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started background job job-6"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-6"
+   },
+   "log": [
+    {
+     "op": "jobs.start",
+     "kind": "pty-send",
+     "label": "pty-1: q",
+     "toolCall": {
+      "callId": "call-40",
+      "rootCallId": "call-40"
+     },
+     "owner": "agent-1",
+     "outputLimitBytes": 262144,
+     "sources": 1,
+     "readBefore": {
+      "text": "",
+      "nextOffset": 0,
+      "lossy": false
+     },
+     "reads": [
+      {
+       "text": "",
+       "nextOffset": 0,
+       "lossy": false
+      }
+     ],
+     "outcome": {
+      "status": "failed",
+      "detail": "TerminalError: boom"
+     }
+    },
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "q",
+      "submit": true
+     },
+     "signal": false
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "q",
+    "run_in_background": true
+   },
+   "config": {},
+   "jobs": true,
+   "noAgent": false,
+   "script": {
+    "startError": {
+     "error": "busy",
+     "name": "TerminalError"
+    }
+   },
+   "callId": "call-41",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: busy"
+    }
+   ],
+   "info": null,
+   "value": null,
+   "log": [
+    {
+     "op": "jobs.start",
+     "kind": "pty-send",
+     "label": "pty-1: q",
+     "toolCall": {
+      "callId": "call-41",
+      "rootCallId": "call-41"
+     },
+     "owner": "agent-1",
+     "outputLimitBytes": 262144,
+     "sources": 1,
+     "readBefore": {
+      "text": "",
+      "nextOffset": 0,
+      "lossy": false
+     }
+    },
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "q",
+      "submit": true
+     },
+     "signal": false
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "q",
+    "run_in_background": true
+   },
+   "config": {},
+   "jobs": true,
+   "noAgent": false,
+   "script": {
+    "jobsError": {
+     "error": "job limit reached",
+     "name": "Error"
+    }
+   },
+   "callId": "call-42",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: job limit reached"
+    }
+   ],
+   "info": null,
+   "value": null,
+   "log": [
+    {
+     "op": "jobs.start",
+     "kind": "pty-send",
+     "label": "pty-1: q",
+     "toolCall": {
+      "callId": "call-42",
+      "rootCallId": "call-42"
+     },
+     "owner": "agent-1",
+     "outputLimitBytes": 262144,
+     "sources": 1
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "q",
+    "run_in_background": true
+   },
+   "config": {
+    "maxResultBytes": 64
+   },
+   "jobs": true,
+   "noAgent": false,
+   "script": {
+    "send": {
+     "viewport": "command output",
+     "waitReason": "stdin_read",
+     "sessionStatus": {
+      "kind": "running"
+     },
+     "truncated": false
+    }
+   },
+   "callId": "call-43",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "started background job job-9"
+    }
+   ],
+   "info": null,
+   "value": {
+    "kind": "background",
+    "jobId": "job-9"
+   },
+   "log": [
+    {
+     "op": "jobs.start",
+     "kind": "pty-send",
+     "label": "pty-1: q",
+     "toolCall": {
+      "callId": "call-43",
+      "rootCallId": "call-43"
+     },
+     "owner": "agent-1",
+     "outputLimitBytes": 64,
+     "sources": 1,
+     "readBefore": {
+      "text": "",
+      "nextOffset": 0,
+      "lossy": false
+     },
+     "reads": [
+      {
+       "text": "",
+       "nextOffset": 0,
+       "lossy": false
+      }
+     ],
+     "outcome": {
+      "status": "completed",
+      "detail": "wait: stdin_read"
+     }
+    },
+    {
+     "op": "startSend",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "text": "q",
+      "submit": true
+     },
+     "signal": false
+    }
+   ]
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "",
+    "text": "q",
+    "run_in_background": true
+   },
+   "config": {},
+   "jobs": true,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-44",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: sessionId must be a non-empty string"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_send",
+   "args": {
+    "sessionId": "pty-1",
+    "text": "q",
+    "run_in_background": "yes"
+   },
+   "config": {},
+   "jobs": true,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-45",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: \"run_in_background\" must be a boolean"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_read",
+   "args": {
+    "sessionId": "pty-1"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "read": {
+     "text": "history",
+     "totalLines": 1,
+     "lineBegin": 0,
+     "lineEnd": 1,
+     "truncated": false
+    }
+   },
+   "callId": "call-46",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "history\n[lines: 0-1 of 1]"
+    }
+   ],
+   "info": null,
+   "value": {
+    "text": "history",
+    "totalLines": 1,
+    "lineBegin": 0,
+    "lineEnd": 1,
+    "truncated": false
+   },
+   "log": [
+    {
+     "op": "read",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {}
+    }
+   ]
+  },
+  {
+   "name": "terminal_read",
+   "args": {
+    "sessionId": "pty-1",
+    "offset": 2,
+    "count": 3
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "read": {
+     "text": "",
+     "totalLines": 0,
+     "lineBegin": 0,
+     "lineEnd": 0,
+     "truncated": false
+    }
+   },
+   "callId": "call-47",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "(no retained output)\n[lines: 0-0 of 0]"
+    }
+   ],
+   "info": null,
+   "value": {
+    "text": "",
+    "totalLines": 0,
+    "lineBegin": 0,
+    "lineEnd": 0,
+    "truncated": false
+   },
+   "log": [
+    {
+     "op": "read",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "offset": 2,
+      "count": 3
+     }
+    }
+   ]
+  },
+  {
+   "name": "terminal_read",
+   "args": {
+    "sessionId": "pty-1",
+    "offset": 1.5
+   },
+   "config": {
+    "maxResultBytes": 80
+   },
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "read": {
+     "text": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 ",
+     "totalLines": 1,
+     "lineBegin": 0,
+     "lineEnd": 1,
+     "truncated": true
+    }
+   },
+   "callId": "call-48",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": " 출력 한국어 출력 한국어 출력 \n[lines: 0-1 of 1]\n[output truncated]"
+    }
+   ],
+   "info": null,
+   "value": {
+    "text": "한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 한국어 출력 ",
+    "totalLines": 1,
+    "lineBegin": 0,
+    "lineEnd": 1,
+    "truncated": true
+   },
+   "log": [
+    {
+     "op": "read",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "offset": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "terminal_read",
+   "args": {
+    "sessionId": "pty-1",
+    "count": -4
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "read": {
+     "text": "history",
+     "totalLines": 1,
+     "lineBegin": 0,
+     "lineEnd": 1,
+     "truncated": false
+    }
+   },
+   "callId": "call-49",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "history\n[lines: 0-1 of 1]"
+    }
+   ],
+   "info": null,
+   "value": {
+    "text": "history",
+    "totalLines": 1,
+    "lineBegin": 0,
+    "lineEnd": 1,
+    "truncated": false
+   },
+   "log": [
+    {
+     "op": "read",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {
+      "count": -4
+     }
+    }
+   ]
+  },
+  {
+   "name": "terminal_read",
+   "args": {
+    "sessionId": "pty-1",
+    "offset": "2"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-50",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: \"offset\" must be a number"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_read",
+   "args": {
+    "sessionId": ""
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-51",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: sessionId must be a non-empty string"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_read",
+   "args": {
+    "sessionId": "pty-1"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "readError": {
+     "error": "terminal session pty-1 not found",
+     "name": "TerminalError"
+    }
+   },
+   "callId": "call-52",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: terminal session pty-1 not found"
+    }
+   ],
+   "info": null,
+   "value": null,
+   "log": [
+    {
+     "op": "read",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "request": {}
+    }
+   ]
+  },
+  {
+   "name": "terminal_read",
+   "args": {
+    "sessionId": "pty-1"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": true,
+   "script": {},
+   "callId": "call-53",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: terminal tools require an initiating agent"
+    }
+   ],
+   "info": {
+    "name": "ToolContextUnavailableError",
+    "code": "TOOL_CONTEXT_UNAVAILABLE"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_signal",
+   "args": {
+    "sessionId": "pty-1",
+    "signal": "SIGINT"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-54",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "delivered SIGINT to foreground process group 4321"
+    }
+   ],
+   "info": null,
+   "value": {
+    "delivered": true,
+    "targetPgid": 4321
+   },
+   "log": [
+    {
+     "op": "signal",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "signal": "SIGINT"
+    }
+   ]
+  },
+  {
+   "name": "terminal_signal",
+   "args": {
+    "sessionId": "pty-1",
+    "signal": "SIGTERM"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-55",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "delivered SIGTERM to foreground process group 4321"
+    }
+   ],
+   "info": null,
+   "value": {
+    "delivered": true,
+    "targetPgid": 4321
+   },
+   "log": [
+    {
+     "op": "signal",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "signal": "SIGTERM"
+    }
+   ]
+  },
+  {
+   "name": "terminal_signal",
+   "args": {
+    "sessionId": "pty-1",
+    "signal": "SIGKILL"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-56",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "delivered SIGKILL to foreground process group 4321"
+    }
+   ],
+   "info": null,
+   "value": {
+    "delivered": true,
+    "targetPgid": 4321
+   },
+   "log": [
+    {
+     "op": "signal",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "signal": "SIGKILL"
+    }
+   ]
+  },
+  {
+   "name": "terminal_signal",
+   "args": {
+    "sessionId": "pty-1",
+    "signal": "SIGTSTP"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-57",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "delivered SIGTSTP to foreground process group 4321"
+    }
+   ],
+   "info": null,
+   "value": {
+    "delivered": true,
+    "targetPgid": 4321
+   },
+   "log": [
+    {
+     "op": "signal",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "signal": "SIGTSTP"
+    }
+   ]
+  },
+  {
+   "name": "terminal_signal",
+   "args": {
+    "sessionId": "pty-1",
+    "signal": "SIGHUP"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-58",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "delivered SIGHUP to foreground process group 4321"
+    }
+   ],
+   "info": null,
+   "value": {
+    "delivered": true,
+    "targetPgid": 4321
+   },
+   "log": [
+    {
+     "op": "signal",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "signal": "SIGHUP"
+    }
+   ]
+  },
+  {
+   "name": "terminal_signal",
+   "args": {
+    "sessionId": "pty-1",
+    "signal": "SIGUSR1"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-59",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: \"signal\" must be one of [\"SIGINT\",\"SIGTERM\",\"SIGKILL\",\"SIGTSTP\",\"SIGHUP\"]"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_signal",
+   "args": {
+    "sessionId": "pty-1"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-60",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: missing required property \"signal\""
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_signal",
+   "args": {
+    "sessionId": "",
+    "signal": "SIGINT"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-61",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: sessionId must be a non-empty string"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_signal",
+   "args": {
+    "sessionId": "pty-1",
+    "signal": "SIGKILL"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "signalError": {
+     "error": "SIGKILL targets the shell; use terminal_close",
+     "name": "TerminalError"
+    }
+   },
+   "callId": "call-62",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: SIGKILL targets the shell; use terminal_close"
+    }
+   ],
+   "info": null,
+   "value": null,
+   "log": [
+    {
+     "op": "signal",
+     "owner": "agent-1",
+     "id": "pty-1",
+     "signal": "SIGKILL"
+    }
+   ]
+  },
+  {
+   "name": "terminal_close",
+   "args": {
+    "sessionId": "pty-1"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "kill": true
+   },
+   "callId": "call-63",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "closed terminal session pty-1"
+    }
+   ],
+   "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "outcome": "closed"
+   },
+   "log": [
+    {
+     "op": "kill",
+     "owner": "agent-1",
+     "id": "pty-1"
+    }
+   ]
+  },
+  {
+   "name": "terminal_close",
+   "args": {
+    "sessionId": "pty-1"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "kill": false
+   },
+   "callId": "call-64",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "terminal session pty-1 was already closing"
+    }
+   ],
+   "info": null,
+   "value": {
+    "sessionId": "pty-1",
+    "outcome": "already-closing"
+   },
+   "log": [
+    {
+     "op": "kill",
+     "owner": "agent-1",
+     "id": "pty-1"
+    }
+   ]
+  },
+  {
+   "name": "terminal_close",
+   "args": {
+    "sessionId": ""
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {},
+   "callId": "call-65",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: invalid arguments: sessionId must be a non-empty string"
+    }
+   ],
+   "info": {
+    "name": "ToolArgsError",
+    "code": "INVALID_ARGS"
+   },
+   "value": null,
+   "log": []
+  },
+  {
+   "name": "terminal_close",
+   "args": {
+    "sessionId": "pty-1"
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "killError": {
+     "error": "cleanup failed",
+     "name": "TerminalError"
+    }
+   },
+   "callId": "call-66",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: cleanup failed"
+    }
+   ],
+   "info": null,
+   "value": null,
+   "log": [
+    {
+     "op": "kill",
+     "owner": "agent-1",
+     "id": "pty-1"
+    }
+   ]
+  },
+  {
+   "name": "terminal_list",
+   "args": {},
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "list": []
+   },
+   "callId": "call-67",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "(no terminal sessions)"
+    }
+   ],
+   "info": null,
+   "value": [],
+   "log": [
+    {
+     "op": "list",
+     "owner": "agent-1"
+    }
+   ]
+  },
+  {
+   "name": "terminal_list",
+   "args": {},
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "list": [
+     {
+      "sessionId": "pty-1",
+      "name": "main",
+      "type": "shell",
+      "pid": 42,
+      "status": {
+       "kind": "running"
+      }
+     },
+     {
+      "sessionId": "pty-2",
+      "type": "python",
+      "status": {
+       "kind": "exited",
+       "exitCode": 3,
+       "signal": null
+      }
+     },
+     {
+      "sessionId": "pty-3",
+      "type": "shell",
+      "pid": 7,
+      "status": {
+       "kind": "exited",
+       "exitCode": null,
+       "signal": "SIGKILL"
+      }
+     }
+    ]
+   },
+   "callId": "call-68",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "pty-1 (main) [shell] running pid=42\npty-2 [python] exited code=3 signal=null\npty-3 [shell] exited code=null signal=SIGKILL pid=7"
+    }
+   ],
+   "info": null,
+   "value": [
+    {
+     "sessionId": "pty-1",
+     "name": "main",
+     "type": "shell",
+     "pid": 42,
+     "status": {
+      "kind": "running"
+     }
+    },
+    {
+     "sessionId": "pty-2",
+     "type": "python",
+     "status": {
+      "kind": "exited",
+      "exitCode": 3,
+      "signal": null
+     }
+    },
+    {
+     "sessionId": "pty-3",
+     "type": "shell",
+     "pid": 7,
+     "status": {
+      "kind": "exited",
+      "exitCode": null,
+      "signal": "SIGKILL"
+     }
+    }
+   ],
+   "log": [
+    {
+     "op": "list",
+     "owner": "agent-1"
+    }
+   ]
+  },
+  {
+   "name": "terminal_list",
+   "args": {},
+   "config": {
+    "maxResultBytes": 64
+   },
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "list": [
+     {
+      "sessionId": "pty-0",
+      "type": "shell",
+      "pid": 0,
+      "status": {
+       "kind": "running"
+      }
+     },
+     {
+      "sessionId": "pty-1",
+      "type": "shell",
+      "pid": 1,
+      "status": {
+       "kind": "running"
+      }
+     },
+     {
+      "sessionId": "pty-2",
+      "type": "shell",
+      "pid": 2,
+      "status": {
+       "kind": "running"
+      }
+     },
+     {
+      "sessionId": "pty-3",
+      "type": "shell",
+      "pid": 3,
+      "status": {
+       "kind": "running"
+      }
+     },
+     {
+      "sessionId": "pty-4",
+      "type": "shell",
+      "pid": 4,
+      "status": {
+       "kind": "running"
+      }
+     },
+     {
+      "sessionId": "pty-5",
+      "type": "shell",
+      "pid": 5,
+      "status": {
+       "kind": "running"
+      }
+     }
+    ]
+   },
+   "callId": "call-69",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "ll] running pid=4\npty-5 [shell] running pid=5\n[output truncated]"
+    }
+   ],
+   "info": null,
+   "value": [
+    {
+     "sessionId": "pty-0",
+     "type": "shell",
+     "pid": 0,
+     "status": {
+      "kind": "running"
+     }
+    },
+    {
+     "sessionId": "pty-1",
+     "type": "shell",
+     "pid": 1,
+     "status": {
+      "kind": "running"
+     }
+    },
+    {
+     "sessionId": "pty-2",
+     "type": "shell",
+     "pid": 2,
+     "status": {
+      "kind": "running"
+     }
+    },
+    {
+     "sessionId": "pty-3",
+     "type": "shell",
+     "pid": 3,
+     "status": {
+      "kind": "running"
+     }
+    },
+    {
+     "sessionId": "pty-4",
+     "type": "shell",
+     "pid": 4,
+     "status": {
+      "kind": "running"
+     }
+    },
+    {
+     "sessionId": "pty-5",
+     "type": "shell",
+     "pid": 5,
+     "status": {
+      "kind": "running"
+     }
+    }
+   ],
+   "log": [
+    {
+     "op": "list",
+     "owner": "agent-1"
+    }
+   ]
+  },
+  {
+   "name": "terminal_list",
+   "args": {
+    "extra": 1
+   },
+   "config": {},
+   "jobs": false,
+   "noAgent": false,
+   "script": {
+    "list": []
+   },
+   "callId": "call-70",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "(no terminal sessions)"
+    }
+   ],
+   "info": null,
+   "value": [],
+   "log": [
+    {
+     "op": "list",
+     "owner": "agent-1"
+    }
+   ]
+  },
+  {
+   "name": "terminal_list",
+   "args": {},
+   "config": {},
+   "jobs": false,
+   "noAgent": true,
+   "script": {},
+   "callId": "call-71",
+   "isError": true,
+   "content": [
+    {
+     "type": "text",
+     "text": "Error: terminal tools require an initiating agent"
+    }
+   ],
+   "info": {
+    "name": "ToolContextUnavailableError",
+    "code": "TOOL_CONTEXT_UNAVAILABLE"
+   },
+   "value": null,
+   "log": []
+  }
+ ]
+}

@@ -104,7 +104,7 @@ impl StagedFiles {
         }
     }
 
-    pub(super) fn retire_request(&mut self, request: &WireText) {
+    pub(crate) fn retire_request(&mut self, request: &WireText) {
         self.0
             .retain(|_, entry| entry.owner.as_ref() != Some(request));
     }

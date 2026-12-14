@@ -1600,3 +1600,103 @@ fn the_event_forwarder_drains_facts_published_before_the_close() {
         ["api-session/added", "api-session/activity", "api-session/error", "api-session/removed"]
     );
 }
+
+/// Spine ask (round A item 2): a client-visible unit registered on the plugin
+/// host's `sessionProjections` reaches clients through the session host once
+/// it is composed with the root: `session/projections` serves its view (and
+/// `summary_keys` its membership), it follows the Session's appends, and a
+/// released unit leaves the next read.
+#[tokio::test]
+async fn plugin_host_projection_views_reach_session_host_clients() {
+    use crate::plugin_host::registries::projections::{ProjectionDefinition, SessionProjections, WireView};
+    use crate::plugin_host::registries::AgentHandle;
+    use crate::plugin_host::{context::Scope, FiberState, Root, RootFacts};
+    use crate::plugins::agent_loop::Agents;
+    let work = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../work");
+    std::fs::create_dir_all(&work).unwrap();
+    let dir = tempfile::Builder::new().prefix("spine-").tempdir_in(&work).unwrap();
+    let cwd = dunce::canonicalize(dir.path()).unwrap().to_string_lossy().into_owned();
+    let ctx = Root::new(RootFacts {
+        home: dir.path().to_path_buf(),
+        cwd: cwd.clone(),
+        env: Default::default(),
+        platform: "darwin",
+        resolve_package: Box::new(|_| None),
+    });
+    let root = dir.path().join("sessions").to_string_lossy().into_owned();
+    for (name, config) in [
+        ("@deepseek-ai/dsh-session-persistence-jsonl", json!({"root": root, "compression": "none"})),
+        ("@deepseek-ai/dsh-session-projection", json!({})),
+        ("@deepseek-ai/dsh-llm", json!({})),
+        ("@deepseek-ai/dsh-agent", json!({})),
+        ("@deepseek-ai/dsh-agent-loop", json!({})),
+    ] {
+        let package = crate::plugins::core::plugin(name)
+            .or_else(|| crate::plugins::agent_loop::plugin(name))
+            .or_else(|| crate::plugins::session_persistence_jsonl::plugin(name))
+            .unwrap();
+        let fiber = ctx.plugin(package, config, Scope::default()).unwrap();
+        assert_eq!(fiber.state(), FiberState::Active, "{name}: {:?}", fiber.error());
+    }
+    /// Counts `session/title` events.
+    struct Marks;
+    impl ProjectionDefinition for Marks {
+        type State = u64;
+        fn key(&self) -> &'static str {
+            "test/marks"
+        }
+        fn state_version(&self) -> u32 {
+            1
+        }
+        fn init(&self, _: &Value, _: u64) -> u64 {
+            0
+        }
+        fn apply(&self, state: &mut u64, event: &Value) {
+            if event["type"] == "session/title" {
+                *state += 1;
+            }
+        }
+    }
+    fn unit(_: &Context, _: Value) -> Result<(), String> {
+        Ok(())
+    }
+    use crate::plugin_host::Context;
+    let owner = ctx
+        .plugin(Arc::new(crate::plugins::FnPlugin { name: "marks", inject: &[], apply: unit }), Value::Null, Scope::default())
+        .unwrap();
+    let owner_ctx = ctx.for_fiber(owner.clone());
+    let projections = ctx.get::<SessionProjections>("sessionProjections").unwrap();
+    let handle = projections
+        .register_wire(&owner_ctx, Marks, WireView { reads: Some(|name| name == "session/title"), ..WireView::new(|count: &u64| json!({ "count": count })) })
+        .unwrap();
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = seen.clone();
+    projections
+        .on_changed(&ctx, std::rc::Rc::new(move |_: &crate::plugin_host::registries::AgentRef, key: &'static str, value: &Value, seq: u64| {
+            sink.lock().unwrap().push((key, value.clone(), seq));
+        }))
+        .unwrap();
+    let mut host = SessionHost::new(Arc::new(SessionStore { root: dir.path().join("elsewhere"), encoding: Encoding::Plain, cache: None }));
+    host.signals = Some(Arc::new(SessionSignals::default()));
+    host.projections = Some(ProjectionRegistry::configured(|_| true));
+    let _listeners = host.attach_spine(&ctx).unwrap();
+    let agents = ctx.get::<Agents>("agents").unwrap();
+    let agent = agents.create("s1", &cwd, "scripted", "m").await.unwrap();
+    let seq = agent.append("session/title", json!({"title": "t", "messageSeqs": [], "source": {"kind": "user"}}), None, false).unwrap();
+    // The eager drive published the change.
+    assert_eq!(*seen.lock().unwrap(), [("test/marks", json!({"count": 1}), seq)]);
+    assert_eq!(handle.state_of(&*agent), 1);
+    let read = || -> Value {
+        let request = serde_json::from_value(json!({"sessionId": "s1"})).unwrap();
+        serde_json::from_str(&host.projections(&request).unwrap()).unwrap()
+    };
+    let values = read();
+    assert_eq!(values["values"]["test/marks"], json!({"count": 1}), "{values}");
+    assert!(host.projections.as_ref().unwrap().summary_keys().contains(&"test/marks"));
+    agent.append("session/title", json!({"title": "t", "messageSeqs": [], "source": {"kind": "user"}}), None, false).unwrap();
+    assert_eq!(read()["values"]["test/marks"], json!({"count": 2}));
+    owner.stop(&ctx);
+    assert!(read()["values"].get("test/marks").is_none());
+    assert!(!host.projections.as_ref().unwrap().has("test/marks"));
+    agents.dispose("s1").await.unwrap();
+}

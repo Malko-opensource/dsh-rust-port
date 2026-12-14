@@ -1,0 +1,1631 @@
+--- /dev/null
++++ b/runtime/src/plugin_host/registries/fixtures/tool-output-schemas.json
+@@ -0,0 +1,1238 @@
++{
++ "apply_patch": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "phase": {
++    "type": "string",
++    "const": "commit"
++   },
++   "cancelled": {
++    "type": "boolean"
++   },
++   "operations": {
++    "type": "array",
++    "items": {
++     "type": "object",
++     "additionalProperties": false,
++     "properties": {
++      "index": {
++       "type": "integer"
++      },
++      "kind": {
++       "type": "string",
++       "enum": [
++        "add",
++        "update",
++        "delete",
++        "move"
++       ]
++      },
++      "path": {
++       "type": "string"
++      },
++      "destination": {
++       "type": "string"
++      },
++      "patchLine": {
++       "type": "integer"
++      },
++      "status": {
++       "type": "string",
++       "enum": [
++        "completed",
++        "failed",
++        "unknown",
++        "skipped"
++       ]
++      },
++      "code": {
++       "type": "string"
++      },
++      "message": {
++       "type": "string"
++      },
++      "hunkLine": {
++       "type": "integer"
++      },
++      "changes": {
++       "type": "array",
++       "items": {
++        "type": "object",
++        "additionalProperties": false,
++        "properties": {
++         "path": {
++          "type": "string"
++         },
++         "before": {
++          "oneOf": [
++           {
++            "type": "string"
++           },
++           {
++            "type": "null"
++           }
++          ]
++         },
++         "after": {
++          "oneOf": [
++           {
++            "type": "string"
++           },
++           {
++            "type": "null"
++           }
++          ]
++         }
++        },
++        "required": [
++         "path",
++         "before",
++         "after"
++        ]
++       }
++      }
++     },
++     "required": [
++      "index",
++      "kind",
++      "path",
++      "patchLine",
++      "status"
++     ]
++    }
++   },
++   "affectedPaths": {
++    "type": "array",
++    "items": {
++     "type": "string"
++    }
++   }
++  },
++  "required": [
++   "phase",
++   "cancelled",
++   "operations",
++   "affectedPaths"
++  ]
++ },
++ "bash": {
++  "oneOf": [
++   {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "kind": {
++      "type": "string",
++      "const": "background"
++     },
++     "jobId": {
++      "type": "string"
++     },
++     "cwd": {
++      "type": "string"
++     }
++    },
++    "required": [
++     "kind",
++     "jobId",
++     "cwd"
++    ]
++   },
++   {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "kind": {
++      "type": "string",
++      "const": "promoted"
++     },
++     "cwd": {
++      "type": "string"
++     },
++     "jobId": {
++      "type": "string"
++     },
++     "timeoutMs": {
++      "type": "number"
++     },
++     "output": {
++      "type": "string"
++     }
++    },
++    "required": [
++     "kind",
++     "cwd",
++     "jobId",
++     "timeoutMs",
++     "output"
++    ]
++   },
++   {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "kind": {
++      "type": "string",
++      "const": "foreground"
++     },
++     "cwd": {
++      "type": "string"
++     },
++     "exitCode": {
++      "oneOf": [
++       {
++        "type": "integer"
++       },
++       {
++        "type": "null"
++       }
++      ]
++     },
++     "signal": {
++      "oneOf": [
++       {
++        "type": "string"
++       },
++       {
++        "type": "null"
++       }
++      ]
++     },
++     "timedOut": {
++      "type": "boolean"
++     },
++     "aborted": {
++      "type": "boolean"
++     },
++     "stopped": {
++      "type": "string"
++     },
++     "timeoutMs": {
++      "type": "number"
++     },
++     "stdout": {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++       "text": {
++        "type": "string"
++       },
++       "truncated": {
++        "type": "boolean"
++       },
++       "spillPath": {
++        "type": "string"
++       }
++      },
++      "required": [
++       "text",
++       "truncated"
++      ]
++     },
++     "stderr": {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++       "text": {
++        "type": "string"
++       },
++       "truncated": {
++        "type": "boolean"
++       },
++       "spillPath": {
++        "type": "string"
++       }
++      },
++      "required": [
++       "text",
++       "truncated"
++      ]
++     },
++     "sandbox": {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++       "mode": {
++        "type": "string"
++       },
++       "denied": {
++        "type": "boolean"
++       },
++       "enforcement": {
++        "type": "string"
++       },
++       "runnerFailed": {
++        "type": "boolean"
++       }
++      },
++      "required": [
++       "mode",
++       "denied"
++      ]
++     }
++    },
++    "required": [
++     "kind",
++     "cwd",
++     "exitCode",
++     "signal",
++     "timedOut",
++     "aborted",
++     "timeoutMs",
++     "stdout",
++     "stderr"
++    ]
++   }
++  ]
++ },
++ "create_goal": {
++  "oneOf": [
++   {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "goal": {
++      "type": "null"
++     }
++    },
++    "required": [
++     "goal"
++    ]
++   },
++   {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "goal": {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++       "id": {
++        "type": "string"
++       },
++       "revision": {
++        "type": "integer"
++       },
++       "objective": {
++        "type": "string"
++       },
++       "phase": {
++        "type": "string",
++        "enum": [
++         "active",
++         "paused",
++         "blocked",
++         "complete"
++        ]
++       },
++       "roundsStarted": {
++        "type": "integer"
++       },
++       "maxGoalRounds": {
++        "type": "integer"
++       },
++       "blockedReason": {
++        "type": "object",
++        "additionalProperties": false,
++        "properties": {
++         "code": {
++          "type": "string"
++         },
++         "message": {
++          "type": "string"
++         }
++        },
++        "required": [
++         "code",
++         "message"
++        ]
++       }
++      },
++      "required": [
++       "id",
++       "revision",
++       "objective",
++       "phase",
++       "roundsStarted",
++       "maxGoalRounds"
++      ]
++     },
++     "activation": {
++      "type": "string",
++      "enum": [
++       "armed",
++       "disarmed"
++      ]
++     }
++    },
++    "required": [
++     "goal",
++     "activation"
++    ]
++   }
++  ]
++ },
++ "edit": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "path": {
++    "type": "string",
++    "description": "Canonical absolute path in the filesystem execution world."
++   },
++   "before": {
++    "type": "string"
++   },
++   "after": {
++    "type": "string"
++   }
++  },
++  "required": [
++   "path",
++   "before",
++   "after"
++  ]
++ },
++ "get_goal": {
++  "oneOf": [
++   {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "goal": {
++      "type": "null"
++     }
++    },
++    "required": [
++     "goal"
++    ]
++   },
++   {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "goal": {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++       "id": {
++        "type": "string"
++       },
++       "revision": {
++        "type": "integer"
++       },
++       "objective": {
++        "type": "string"
++       },
++       "phase": {
++        "type": "string",
++        "enum": [
++         "active",
++         "paused",
++         "blocked",
++         "complete"
++        ]
++       },
++       "roundsStarted": {
++        "type": "integer"
++       },
++       "maxGoalRounds": {
++        "type": "integer"
++       },
++       "blockedReason": {
++        "type": "object",
++        "additionalProperties": false,
++        "properties": {
++         "code": {
++          "type": "string"
++         },
++         "message": {
++          "type": "string"
++         }
++        },
++        "required": [
++         "code",
++         "message"
++        ]
++       }
++      },
++      "required": [
++       "id",
++       "revision",
++       "objective",
++       "phase",
++       "roundsStarted",
++       "maxGoalRounds"
++      ]
++     },
++     "activation": {
++      "type": "string",
++      "enum": [
++       "armed",
++       "disarmed"
++      ]
++     }
++    },
++    "required": [
++     "goal",
++     "activation"
++    ]
++   }
++  ]
++ },
++ "glob": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "root": {
++    "type": "string"
++   },
++   "paths": {
++    "type": "array",
++    "items": {
++     "type": "string"
++    }
++   }
++  },
++  "required": [
++   "root",
++   "paths"
++  ]
++ },
++ "grep": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "matches": {
++    "type": "array",
++    "items": {
++     "type": "object",
++     "additionalProperties": false,
++     "properties": {
++      "path": {
++       "type": "string"
++      },
++      "lineNumber": {
++       "type": "integer"
++      },
++      "line": {
++       "type": "string"
++      }
++     },
++     "required": [
++      "path",
++      "lineNumber",
++      "line"
++     ]
++    }
++   }
++  },
++  "required": [
++   "matches"
++  ]
++ },
++ "job_kill": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "outcome": {
++    "type": "string",
++    "enum": [
++     "cancellation-requested",
++     "already-finished"
++    ]
++   },
++   "job": {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "id": {
++      "type": "string"
++     },
++     "kind": {
++      "type": "string"
++     },
++     "label": {
++      "type": "string"
++     },
++     "status": {
++      "type": "string",
++      "enum": [
++       "running",
++       "stopping",
++       "completed",
++       "killed",
++       "failed"
++      ]
++     },
++     "detail": {
++      "type": "string"
++     },
++     "startedAt": {
++      "type": "integer"
++     },
++     "finishedAt": {
++      "type": "integer"
++     }
++    },
++    "required": [
++     "id",
++     "kind",
++     "label",
++     "status",
++     "startedAt"
++    ]
++   }
++  },
++  "required": [
++   "outcome",
++   "job"
++  ]
++ },
++ "job_list": {
++  "type": "array",
++  "items": {
++   "type": "object",
++   "additionalProperties": false,
++   "properties": {
++    "id": {
++     "type": "string"
++    },
++    "kind": {
++     "type": "string"
++    },
++    "label": {
++     "type": "string"
++    },
++    "status": {
++     "type": "string",
++     "enum": [
++      "running",
++      "stopping",
++      "completed",
++      "killed",
++      "failed"
++     ]
++    },
++    "detail": {
++     "type": "string"
++    },
++    "startedAt": {
++     "type": "integer"
++    },
++    "finishedAt": {
++     "type": "integer"
++    }
++   },
++   "required": [
++    "id",
++    "kind",
++    "label",
++    "status",
++    "startedAt"
++   ]
++  }
++ },
++ "job_output": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "text": {
++    "type": "string"
++   },
++   "job": {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "id": {
++      "type": "string"
++     },
++     "kind": {
++      "type": "string"
++     },
++     "label": {
++      "type": "string"
++     },
++     "status": {
++      "type": "string",
++      "enum": [
++       "running",
++       "stopping",
++       "completed",
++       "killed",
++       "failed"
++      ]
++     },
++     "detail": {
++      "type": "string"
++     },
++     "startedAt": {
++      "type": "integer"
++     },
++     "finishedAt": {
++      "type": "integer"
++     }
++    },
++    "required": [
++     "id",
++     "kind",
++     "label",
++     "status",
++     "startedAt"
++    ]
++   }
++  },
++  "required": [
++   "text",
++   "job"
++  ]
++ },
++ "list_agents": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "running": {
++    "type": "integer"
++   },
++   "limit": {
++    "type": "integer"
++   },
++   "agents": {
++    "type": "array",
++    "items": {
++     "type": "object",
++     "additionalProperties": false,
++     "properties": {
++      "name": {
++       "type": "string"
++      },
++      "status": {
++       "type": "string",
++       "enum": [
++        "running",
++        "inactive",
++        "corrupt",
++        "unsupported",
++        "unavailable"
++       ]
++      },
++      "description": {
++       "type": "string"
++      }
++     },
++     "required": [
++      "name",
++      "status"
++     ]
++    }
++   }
++  },
++  "required": [
++   "running",
++   "limit",
++   "agents"
++  ]
++ },
++ "read": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "path": {
++    "type": "string",
++    "description": "Canonical absolute path in the filesystem execution world."
++   },
++   "offset": {
++    "type": "integer"
++   },
++   "lines": {
++    "type": "array",
++    "items": {
++     "type": "object",
++     "additionalProperties": false,
++     "properties": {
++      "number": {
++       "type": "integer"
++      },
++      "text": {
++       "type": "string"
++      }
++     },
++     "required": [
++      "number",
++      "text"
++     ]
++    }
++   },
++   "totalLines": {
++    "type": "integer"
++   }
++  },
++  "required": [
++   "path",
++   "offset",
++   "lines",
++   "totalLines"
++  ]
++ },
++ "send_message": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "messageId": {
++    "type": "string"
++   }
++  },
++  "required": [
++   "messageId"
++  ]
++ },
++ "skill": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "name": {
++    "type": "string"
++   },
++   "provider": {
++    "type": "string"
++   },
++   "resourceBase": {
++    "oneOf": [
++     {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++       "kind": {
++        "type": "string",
++        "const": "directory"
++       },
++       "path": {
++        "type": "string"
++       }
++      },
++      "required": [
++       "kind",
++       "path"
++      ]
++     },
++     {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++       "kind": {
++        "type": "string",
++        "const": "url"
++       },
++       "url": {
++        "type": "string"
++       }
++      },
++      "required": [
++       "kind",
++       "url"
++      ]
++     },
++     {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++       "kind": {
++        "type": "string",
++        "const": "opaque"
++       },
++       "description": {
++        "type": "string"
++       }
++      },
++      "required": [
++       "kind",
++       "description"
++      ]
++     }
++    ]
++   },
++   "content": {
++    "type": "string"
++   }
++  },
++  "required": [
++   "name",
++   "provider",
++   "content"
++  ]
++ },
++ "subagent": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "kind": {
++    "type": "string",
++    "const": "activation"
++   },
++   "name": {
++    "type": "string"
++   }
++  },
++  "required": [
++   "kind",
++   "name"
++  ]
++ },
++ "subagent_fork": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "kind": {
++    "type": "string",
++    "const": "activation"
++   },
++   "name": {
++    "type": "string"
++   }
++  },
++  "required": [
++   "kind",
++   "name"
++  ]
++ },
++ "todo_write": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "todos": {
++    "type": "array",
++    "items": {
++     "type": "object",
++     "additionalProperties": false,
++     "properties": {
++      "content": {
++       "type": "string"
++      },
++      "status": {
++       "type": "string",
++       "enum": [
++        "pending",
++        "in_progress",
++        "completed"
++       ]
++      }
++     },
++     "required": [
++      "content",
++      "status"
++     ]
++    }
++   },
++   "counts": {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "pending": {
++      "type": "integer"
++     },
++     "inProgress": {
++      "type": "integer"
++     },
++     "completed": {
++      "type": "integer"
++     }
++    },
++    "required": [
++     "pending",
++     "inProgress",
++     "completed"
++    ]
++   }
++  },
++  "required": [
++   "todos",
++   "counts"
++  ]
++ },
++ "update_goal": {
++  "oneOf": [
++   {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "goal": {
++      "type": "null"
++     }
++    },
++    "required": [
++     "goal"
++    ]
++   },
++   {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "goal": {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++       "id": {
++        "type": "string"
++       },
++       "revision": {
++        "type": "integer"
++       },
++       "objective": {
++        "type": "string"
++       },
++       "phase": {
++        "type": "string",
++        "enum": [
++         "active",
++         "paused",
++         "blocked",
++         "complete"
++        ]
++       },
++       "roundsStarted": {
++        "type": "integer"
++       },
++       "maxGoalRounds": {
++        "type": "integer"
++       },
++       "blockedReason": {
++        "type": "object",
++        "additionalProperties": false,
++        "properties": {
++         "code": {
++          "type": "string"
++         },
++         "message": {
++          "type": "string"
++         }
++        },
++        "required": [
++         "code",
++         "message"
++        ]
++       }
++      },
++      "required": [
++       "id",
++       "revision",
++       "objective",
++       "phase",
++       "roundsStarted",
++       "maxGoalRounds"
++      ]
++     },
++     "activation": {
++      "type": "string",
++      "enum": [
++       "armed",
++       "disarmed"
++      ]
++     }
++    },
++    "required": [
++     "goal",
++     "activation"
++    ]
++   }
++  ]
++ },
++ "wait_agent": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "timedOut": {
++    "type": "boolean"
++   }
++  },
++  "required": [
++   "timedOut"
++  ]
++ },
++ "web_fetch": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "url": {
++    "type": "string"
++   },
++   "statusCode": {
++    "type": "integer"
++   },
++   "body": {
++    "oneOf": [
++     {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++       "kind": {
++        "type": "string",
++        "const": "html"
++       },
++       "content": {
++        "type": "string"
++       }
++      },
++      "required": [
++       "kind",
++       "content"
++      ]
++     },
++     {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++       "kind": {
++        "type": "string",
++        "const": "text"
++       },
++       "content": {
++        "type": "string"
++       }
++      },
++      "required": [
++       "kind",
++       "content"
++      ]
++     }
++    ]
++   },
++   "truncated": {
++    "type": "boolean"
++   }
++  },
++  "required": [
++   "url",
++   "statusCode",
++   "body",
++   "truncated"
++  ]
++ },
++ "web_search": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "content": {
++    "type": "string"
++   },
++   "sources": {
++    "type": "array",
++    "items": {
++     "type": "object",
++     "additionalProperties": false,
++     "properties": {
++      "url": {
++       "type": "string"
++      },
++      "title": {
++       "type": "string"
++      },
++      "snippet": {
++       "type": "string"
++      },
++      "summary": {
++       "type": "string"
++      },
++      "publishedAt": {
++       "type": "string"
++      }
++     },
++     "required": [
++      "url"
++     ]
++    }
++   },
++   "truncated": {
++    "type": "boolean"
++   }
++  },
++  "required": [
++   "sources",
++   "truncated"
++  ]
++ },
++ "workflow": {
++  "oneOf": [
++   {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "kind": {
++      "type": "string",
++      "const": "background"
++     },
++     "jobId": {
++      "type": "string"
++     },
++     "runId": {
++      "type": "string"
++     }
++    },
++    "required": [
++     "kind",
++     "jobId",
++     "runId"
++    ]
++   },
++   {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++     "kind": {
++      "type": "string",
++      "const": "foreground"
++     },
++     "runId": {
++      "type": "string"
++     },
++     "agentsStarted": {
++      "type": "integer"
++     },
++     "result": {}
++    },
++    "required": [
++     "kind",
++     "runId",
++     "agentsStarted",
++     "result"
++    ]
++   }
++  ]
++ },
++ "write": {
++  "type": "object",
++  "additionalProperties": false,
++  "properties": {
++   "path": {
++    "type": "string",
++    "description": "Canonical absolute path in the filesystem execution world."
++   },
++   "operation": {
++    "type": "string",
++    "enum": [
++     "create",
++     "update"
++    ]
++   },
++   "before": {
++    "oneOf": [
++     {
++      "type": "string"
++     },
++     {
++      "type": "null"
++     }
++    ]
++   },
++   "after": {
++    "type": "string"
++   }
++  },
++  "required": [
++   "path",
++   "operation",
++   "before",
++   "after"
++  ]
++ }
++}
+--- /dev/null
++++ b/runtime/src/plugin_host/registries/fixtures/tool-output-ts.json
+@@ -0,0 +1,25 @@
++{
++ "apply_patch": "{\n    phase: \"commit\";\n    cancelled: boolean;\n    operations: ({\n      index: number;\n      kind: \"add\" | \"update\" | \"delete\" | \"move\";\n      path: string;\n      destination?: string;\n      patchLine: number;\n      status: \"completed\" | \"failed\" | \"unknown\" | \"skipped\";\n      code?: string;\n      message?: string;\n      hunkLine?: number;\n      changes?: ({\n        path: string;\n        before: string | null;\n        after: string | null;\n      })[];\n    })[];\n    affectedPaths: string[];\n  }",
++ "bash": "{\n    kind: \"background\";\n    jobId: string;\n    cwd: string;\n  } | {\n    kind: \"promoted\";\n    cwd: string;\n    jobId: string;\n    timeoutMs: number;\n    output: string;\n  } | {\n    kind: \"foreground\";\n    cwd: string;\n    exitCode: number | null;\n    signal: string | null;\n    timedOut: boolean;\n    aborted: boolean;\n    stopped?: string;\n    timeoutMs: number;\n    stdout: {\n      text: string;\n      truncated: boolean;\n      spillPath?: string;\n    };\n    stderr: {\n      text: string;\n      truncated: boolean;\n      spillPath?: string;\n    };\n    sandbox?: {\n      mode: string;\n      denied: boolean;\n      enforcement?: string;\n      runnerFailed?: boolean;\n    };\n  }",
++ "create_goal": "{\n    goal: null;\n  } | {\n    goal: {\n      id: string;\n      revision: number;\n      objective: string;\n      phase: \"active\" | \"paused\" | \"blocked\" | \"complete\";\n      roundsStarted: number;\n      maxGoalRounds: number;\n      blockedReason?: {\n        code: string;\n        message: string;\n      };\n    };\n    activation: \"armed\" | \"disarmed\";\n  }",
++ "edit": "{\n    /** Canonical absolute path in the filesystem execution world. */\n    path: string;\n    before: string;\n    after: string;\n  }",
++ "get_goal": "{\n    goal: null;\n  } | {\n    goal: {\n      id: string;\n      revision: number;\n      objective: string;\n      phase: \"active\" | \"paused\" | \"blocked\" | \"complete\";\n      roundsStarted: number;\n      maxGoalRounds: number;\n      blockedReason?: {\n        code: string;\n        message: string;\n      };\n    };\n    activation: \"armed\" | \"disarmed\";\n  }",
++ "glob": "{\n    root: string;\n    paths: string[];\n  }",
++ "grep": "{\n    matches: {\n      path: string;\n      lineNumber: number;\n      line: string;\n    }[];\n  }",
++ "job_kill": "{\n    outcome: \"cancellation-requested\" | \"already-finished\";\n    job: {\n      id: string;\n      kind: string;\n      label: string;\n      status: \"running\" | \"stopping\" | \"completed\" | \"killed\" | \"failed\";\n      detail?: string;\n      startedAt: number;\n      finishedAt?: number;\n    };\n  }",
++ "job_list": "({\n    id: string;\n    kind: string;\n    label: string;\n    status: \"running\" | \"stopping\" | \"completed\" | \"killed\" | \"failed\";\n    detail?: string;\n    startedAt: number;\n    finishedAt?: number;\n  })[]",
++ "job_output": "{\n    text: string;\n    job: {\n      id: string;\n      kind: string;\n      label: string;\n      status: \"running\" | \"stopping\" | \"completed\" | \"killed\" | \"failed\";\n      detail?: string;\n      startedAt: number;\n      finishedAt?: number;\n    };\n  }",
++ "list_agents": "{\n    running: number;\n    limit: number;\n    agents: ({\n      name: string;\n      status: \"running\" | \"inactive\" | \"corrupt\" | \"unsupported\" | \"unavailable\";\n      description?: string;\n    })[];\n  }",
++ "read": "{\n    /** Canonical absolute path in the filesystem execution world. */\n    path: string;\n    offset: number;\n    lines: {\n      number: number;\n      text: string;\n    }[];\n    totalLines: number;\n  }",
++ "send_message": "{\n    messageId: string;\n  }",
++ "skill": "{\n    name: string;\n    provider: string;\n    resourceBase?: {\n      kind: \"directory\";\n      path: string;\n    } | {\n      kind: \"url\";\n      url: string;\n    } | {\n      kind: \"opaque\";\n      description: string;\n    };\n    content: string;\n  }",
++ "subagent": "{\n    kind: \"activation\";\n    name: string;\n  }",
++ "subagent_fork": "{\n    kind: \"activation\";\n    name: string;\n  }",
++ "todo_write": "{\n    todos: ({\n      content: string;\n      status: \"pending\" | \"in_progress\" | \"completed\";\n    })[];\n    counts: {\n      pending: number;\n      inProgress: number;\n      completed: number;\n    };\n  }",
++ "update_goal": "{\n    goal: null;\n  } | {\n    goal: {\n      id: string;\n      revision: number;\n      objective: string;\n      phase: \"active\" | \"paused\" | \"blocked\" | \"complete\";\n      roundsStarted: number;\n      maxGoalRounds: number;\n      blockedReason?: {\n        code: string;\n        message: string;\n      };\n    };\n    activation: \"armed\" | \"disarmed\";\n  }",
++ "wait_agent": "{\n    timedOut: boolean;\n  }",
++ "web_fetch": "{\n    url: string;\n    statusCode: number;\n    body: {\n      kind: \"html\";\n      content: string;\n    } | {\n      kind: \"text\";\n      content: string;\n    };\n    truncated: boolean;\n  }",
++ "web_search": "{\n    content?: string;\n    sources: {\n      url: string;\n      title?: string;\n      snippet?: string;\n      summary?: string;\n      publishedAt?: string;\n    }[];\n    truncated: boolean;\n  }",
++ "workflow": "{\n    kind: \"background\";\n    jobId: string;\n    runId: string;\n  } | {\n    kind: \"foreground\";\n    runId: string;\n    agentsStarted: number;\n    result: JsonValue;\n  }",
++ "write": "{\n    /** Canonical absolute path in the filesystem execution world. */\n    path: string;\n    operation: \"create\" | \"update\";\n    before: string | null;\n    after: string;\n  }"
++}
+--- a/runtime/src/plugin_host/registries/mod.rs
++++ b/runtime/src/plugin_host/registries/mod.rs
+@@ -9,6 +9,7 @@
+ pub mod projections;
+ pub mod skills;
+ pub mod system_prompt;
++pub mod tool_outputs;
+ pub mod tool_step;
+ pub mod tools;
+ pub mod working_directory;
+--- /dev/null
++++ b/runtime/src/plugin_host/registries/tool_outputs.rs
+@@ -0,0 +1,59 @@
++//! `ToolDefinition.output.schema` of the original's tools, as their
++//! definitions normalize it (`valueSchemaSpecToJsonSchema`, packages/core/
++//! tools/src/schema.ts). `fixtures/tool-output-schemas.json` is recorded
++//! from the original: `dsh --profile sdk` with the sdk-default snapshot
++//! composition and a plugin that writes `ctx.tools.getAll()`'s
++//! `output.schema` per tool (rust-spine/tmpG/record). Keys are the tools'
++//! default names; the schemas do not depend on configuration.
++use serde_json::{Map, Value};
++use std::sync::OnceLock;
++
++fn recorded() -> &'static Map<String, Value> {
++    static RECORDED: OnceLock<Map<String, Value>> = OnceLock::new();
++    RECORDED.get_or_init(|| {
++        serde_json::from_str(include_str!("fixtures/tool-output-schemas.json")).expect("recorded tool output schemas")
++    })
++}
++
++/// The original's output schema of the tool `name` (its default name).
++pub fn recorded_output_schema(name: &str) -> Option<Value> {
++    recorded().get(name).cloned()
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    /// Every tool the port declares an output for has a recorded schema.
++    #[test]
++    fn the_recorded_schemas_cover_the_ported_tools() {
++        let names: Vec<&str> = recorded().keys().map(String::as_str).collect();
++        assert_eq!(
++            names,
++            [
++                "apply_patch", "bash", "create_goal", "edit", "get_goal", "glob", "grep", "job_kill", "job_list",
++                "job_output", "list_agents", "read", "send_message", "skill", "subagent", "subagent_fork",
++                "todo_write", "update_goal", "wait_agent", "web_fetch", "web_search", "workflow", "write",
++            ]
++        );
++        assert_eq!(recorded_output_schema("read").unwrap()["required"], serde_json::json!(["path", "offset", "lines", "totalLines"]));
++    }
++
++    /// Each schema renders the `ToolOutputMap` member of the original's
++    /// recorded run_code SDK section (snapshots/sdk/desktop-ptc-context
++    /// system-prompt.expected.md, `fixtures/tool-output-ts.json`).
++    #[test]
++    fn the_schemas_render_the_recorded_program_sdk_members() {
++        let expected: Map<String, Value> =
++            serde_json::from_str(include_str!("fixtures/tool-output-ts.json")).unwrap();
++        assert_eq!(expected.len(), recorded().len());
++        for (name, text) in &expected {
++            let schema = recorded_output_schema(name).unwrap();
++            assert_eq!(
++                crate::plugins::ptc::registry::ts_types::json_schema_to_ts(&schema, 1),
++                text.as_str().unwrap(),
++                "{name}"
++            );
++        }
++    }
++}
+--- a/runtime/src/plugins/agentflow/mod.rs
++++ b/runtime/src/plugins/agentflow/mod.rs
+@@ -200,6 +200,29 @@
+     }
+ }
+ 
++/// [`FnTool`] that declares the original's output schema of the tool
++/// with the default name `.1` (`ToolDefinition.output.schema`).
++pub struct OutputFnTool<F>(pub F, pub String);
++
++impl<F> crate::plugin_host::registries::tools::ToolHandler for OutputFnTool<F>
++where
++    F: Fn(
++            crate::plugin_host::registries::tools::ToolInvocation,
++        ) -> crate::plugin_host::BoxFuture<'static, ToolOutcome>
++        + Send
++        + Sync,
++{
++    fn execute(
++        &self,
++        call: crate::plugin_host::registries::tools::ToolInvocation,
++    ) -> crate::plugin_host::BoxFuture<'static, ToolOutcome> {
++        (self.0)(call)
++    }
++    fn output_schema(&self) -> Option<Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema(&self.1)
++    }
++}
++
+ /// `parseArguments(raw)` (packages/core/tools/src/batch.ts:99): the model's
+ /// raw argument string as JSON; empty is `{}`, malformed stays the string.
+ pub fn parse_arguments(arguments: &Value) -> Value {
+--- a/runtime/src/plugins/agentflow/todo.rs
++++ b/runtime/src/plugins/agentflow/todo.rs
+@@ -7,7 +7,7 @@
+ };
+ use super::{
+     js_len, json_string, safe_integer, text_block, tool_error,
+-    user_message, validate_args, FnTool,
++    user_message, validate_args, OutputFnTool,
+ };
+ use crate::plugin_host::fiber::{Inject, Plugin};
+ use crate::plugin_host::registries::agents::{AgentPreStep, PreStep, PreStepDecision, PreStepNext};
+@@ -337,10 +337,10 @@
+                 parameters: PARAMETERS.clone(),
+                 defer_loading: false,
+             },
+-            Some(Arc::new(FnTool(move |call: ToolInvocation| {
++            Some(Arc::new(OutputFnTool(move |call: ToolInvocation| {
+                 let outcome = execute(&call, allow_parallel);
+                 Box::pin(async move { outcome }) as BoxFuture<'static, ToolOutcome>
+-            }))),
++            }, "todo_write".to_owned()))),
+         )?;
+         if let Some((interval, max_chars)) = config.reminder {
+             let projection = Arc::new(SessionProjections::register(ProjectionDefinition {
+--- a/runtime/src/plugins/agentflow/tool_goal.rs
++++ b/runtime/src/plugins/agentflow/tool_goal.rs
+@@ -8,7 +8,7 @@
+ };
+ use super::{
+     bound_context_summary, js_trim, json_string, safe_integer, text_block, user_message,
+-    validate_args, FnTool, HarnessError,
++    validate_args, HarnessError, OutputFnTool,
+ };
+ use crate::plugin_host::fiber::{Inject, Plugin};
+ use crate::plugin_host::registries::system_prompt::{PromptSection, SectionLifecycle, SystemPrompt, Text};
+@@ -349,7 +349,7 @@
+             parameters,
+             defer_loading: false,
+         },
+-        Some(Arc::new(FnTool(move |call: ToolInvocation| {
++        Some(Arc::new(OutputFnTool(move |call: ToolInvocation| {
+             let runtime = runtime.clone();
+             let schema = schema.clone();
+             Box::pin(async move {
+@@ -368,7 +368,7 @@
+                 })
+                 .await
+             }) as crate::plugin_host::BoxFuture<'static, ToolOutcome>
+-        }))),
++        }, name.to_owned()))),
+     )?;
+     Ok(())
+ }
+--- a/runtime/src/plugins/fs/search.rs
++++ b/runtime/src/plugins/fs/search.rs
+@@ -1108,6 +1108,10 @@
+ struct Handler<T>(Arc<T>);
+ 
+ impl ToolHandler for Handler<GlobTool> {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("glob")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let tool = self.0.clone();
+         let timeout_ms = tool.config.timeout_ms;
+@@ -1116,6 +1120,10 @@
+ }
+ 
+ impl ToolHandler for Handler<GrepTool> {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("grep")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let tool = self.0.clone();
+         let timeout_ms = tool.config.timeout_ms;
+--- a/runtime/src/plugins/fs/tool_fs.rs
++++ b/runtime/src/plugins/fs/tool_fs.rs
+@@ -349,6 +349,10 @@
+ }
+ 
+ impl ToolHandler for ReadTool {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("read")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let tool = self.clone();
+         Box::pin(async move { tool.run(&call).await.unwrap_or_else(|failure| failure.outcome()) })
+@@ -501,6 +505,13 @@
+ struct Shared<T>(Arc<T>);
+ 
+ impl ToolHandler for Shared<MutationTool> {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema(match self.0.kind {
++            Mutation::Write => "write",
++            Mutation::Edit => "edit",
++        })
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let tool = self.0.clone();
+         Box::pin(async move { tool.run(call).await.unwrap_or_else(|failure| failure.outcome()) })
+@@ -608,6 +619,10 @@
+ }
+ 
+ impl ToolHandler for Shared<PatchTool> {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("apply_patch")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let tool = self.0.clone();
+         Box::pin(async move { tool.run(call).await.unwrap_or_else(|failure| failure.outcome()) })
+--- a/runtime/src/plugins/interim/tool_skill.rs
++++ b/runtime/src/plugins/interim/tool_skill.rs
+@@ -67,6 +67,10 @@
+ }
+ 
+ impl ToolHandler for SkillTool {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("skill")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let skills = self.skills.clone();
+         Box::pin(async move {
+--- a/runtime/src/plugins/ptc/workflow/tool.rs
++++ b/runtime/src/plugins/ptc/workflow/tool.rs
+@@ -386,6 +386,10 @@
+ struct Handler(Arc<WorkflowTool>);
+ 
+ impl ToolHandler for Handler {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("workflow")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let tool = self.0.clone();
+         let root = call.call_id.clone();
+--- a/runtime/src/plugins/shell/tool_bash.rs
++++ b/runtime/src/plugins/shell/tool_bash.rs
+@@ -1295,6 +1295,10 @@
+ }
+ 
+ impl ToolHandler for BashTool {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("bash")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let root = call.call_id.clone();
+         self.invoke(call, root)
+--- a/runtime/src/plugins/shell/tool_jobs.rs
++++ b/runtime/src/plugins/shell/tool_jobs.rs
+@@ -935,6 +935,14 @@
+ }
+ 
+ impl ToolHandler for JobTool {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema(match self.tool {
++            Tool::Output => "job_output",
++            Tool::List => "job_list",
++            Tool::Kill => "job_kill",
++        })
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let tool = JobTool {
+             shared: self.shared.clone(),
+--- a/runtime/src/plugins/skill/tool.rs
++++ b/runtime/src/plugins/skill/tool.rs
+@@ -271,6 +271,10 @@
+ }
+ 
+ impl ToolHandler for SkillTool {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("skill")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let tool = SkillTool { ctx: self.ctx.clone(), registry: self.registry.clone(), excluded: self.excluded.clone() };
+         Box::pin(async move { tool.run(&call).await.unwrap_or_else(|failure| failure.outcome()) })
+--- a/runtime/src/plugins/subagent/tool_control.rs
++++ b/runtime/src/plugins/subagent/tool_control.rs
+@@ -92,6 +92,10 @@
+ }
+ 
+ impl ToolHandler for SendMessage {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("send_message")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let (runtime, host) = (self.runtime.clone(), self.host.clone());
+         Box::pin(async move {
+@@ -193,6 +197,10 @@
+ }
+ 
+ impl ToolHandler for ListAgents {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("list_agents")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let (runtime, host) = (self.runtime.clone(), self.host.clone());
+         Box::pin(async move {
+@@ -456,6 +464,10 @@
+ }
+ 
+ impl ToolHandler for WaitAgent {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("wait_agent")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         // The timeout is checked first, as the original does; then the call
+         // is refused while `exec.rootCallId` is not part of the invocation
+--- a/runtime/src/plugins/subagent/tool_subagent.rs
++++ b/runtime/src/plugins/subagent/tool_subagent.rs
+@@ -322,6 +322,10 @@
+ }
+ 
+ impl ToolHandler for SubagentTool {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("subagent")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let tool = SubagentTool {
+             config: self.config.clone(),
+--- a/runtime/src/plugins/web/tool_web/fetch.rs
++++ b/runtime/src/plugins/web/tool_web/fetch.rs
+@@ -289,6 +289,10 @@
+ pub struct FetchHandler(pub Arc<FetchTool>);
+ 
+ impl ToolHandler for FetchHandler {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("web_fetch")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let tool = self.0.clone();
+         Box::pin(async move {
+--- a/runtime/src/plugins/web/tool_web/search.rs
++++ b/runtime/src/plugins/web/tool_web/search.rs
+@@ -389,6 +389,10 @@
+ pub struct SearchHandler(pub Arc<SearchTool>);
+ 
+ impl ToolHandler for SearchHandler {
++    /// `ToolDefinition.output.schema`: the original's (recorded).
++    fn output_schema(&self) -> Option<serde_json::Value> {
++        crate::plugin_host::registries::tool_outputs::recorded_output_schema("web_search")
++    }
+     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+         let tool = self.0.clone();
+         Box::pin(async move {

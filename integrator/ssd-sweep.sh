@@ -16,6 +16,7 @@ for d in "$B"/*/; do
       find "$inc" -mindepth 1 -delete 2>/dev/null
     done
     find "$d" -path '*/deps/*.o' -type f -delete 2>/dev/null
+    find "$d" -path '*/build/*/out/*.rcgu.o' -type f -delete 2>/dev/null  # cargo 1.100 build-dir layout
   else
     find "$d" -type d -name incremental -prune -print 2>/dev/null | while read -r inc; do
       for v in "$inc"/*/; do

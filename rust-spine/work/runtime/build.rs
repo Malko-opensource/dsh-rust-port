@@ -147,7 +147,15 @@ fn main() {
         binaries.push(vendor.into());
     }
     checked(&mut cmd);
-    let delivery = out.ancestors().nth(3).unwrap().join("raster-codec");
+    // The profile directory: OUT_DIR is `<profile>/build/<pkg>-<hash>/out`
+    // (cargo <= 1.99) or `<profile>/build/<pkg>/<hash>/out` (cargo 1.100's
+    // build-dir layout). raster/codec.rs looks for the codec there.
+    let profile = out
+        .ancestors()
+        .find(|dir| dir.file_name().is_some_and(|name| name == "build"))
+        .and_then(Path::parent)
+        .expect("OUT_DIR lies under <profile>/build");
+    let delivery = profile.join("raster-codec");
     fs::create_dir_all(&delivery).unwrap();
     for file in binaries {
         copy_asset(&artifacts.join(&file), &delivery.join(file));

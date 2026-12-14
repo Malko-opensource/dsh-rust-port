@@ -7,7 +7,7 @@ use super::interim_host::{
 };
 use super::{
     js_len, json_string, safe_integer, text_block, tool_error,
-    user_message, validate_args, FnTool,
+    user_message, validate_args, OutputFnTool,
 };
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::agents::{AgentPreStep, PreStep, PreStepDecision, PreStepNext};
@@ -337,10 +337,10 @@ impl Plugin for TodoPlugin {
                 parameters: PARAMETERS.clone(),
                 defer_loading: false,
             },
-            Some(Arc::new(FnTool(move |call: ToolInvocation| {
+            Some(Arc::new(OutputFnTool(move |call: ToolInvocation| {
                 let outcome = execute(&call, allow_parallel);
                 Box::pin(async move { outcome }) as BoxFuture<'static, ToolOutcome>
-            }))),
+            }, "todo_write".to_owned()))),
         )?;
         if let Some((interval, max_chars)) = config.reminder {
             let projection = Arc::new(SessionProjections::register(ProjectionDefinition {

@@ -1,0 +1,24 @@
+#![allow(non_camel_case_types)]
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum T_PluginMarketErrorCode {
+    #[serde(rename = "PLUGIN_MARKET_INDEX_NOT_FOUND")] V_PLUGIN_MARKET_INDEX_NOT_FOUND,
+    #[serde(rename = "PLUGIN_MARKET_INVALID_INDEX_URL")] V_PLUGIN_MARKET_INVALID_INDEX_URL,
+    #[serde(rename = "PLUGIN_MARKET_FETCH_FAILED")] V_PLUGIN_MARKET_FETCH_FAILED,
+    #[serde(rename = "PLUGIN_MARKET_INVALID_INDEX")] V_PLUGIN_MARKET_INVALID_INDEX,
+    #[serde(rename = "PLUGIN_MARKET_PLUGIN_NOT_FOUND")] V_PLUGIN_MARKET_PLUGIN_NOT_FOUND,
+    #[serde(rename = "PLUGIN_MARKET_FAILED")] V_PLUGIN_MARKET_FAILED,
+}
+impl T_PluginMarketErrorCode {
+    pub const ALL: &'static [Self] = &[Self::V_PLUGIN_MARKET_INDEX_NOT_FOUND, Self::V_PLUGIN_MARKET_INVALID_INDEX_URL, Self::V_PLUGIN_MARKET_FETCH_FAILED, Self::V_PLUGIN_MARKET_INVALID_INDEX, Self::V_PLUGIN_MARKET_PLUGIN_NOT_FOUND, Self::V_PLUGIN_MARKET_FAILED];
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::V_PLUGIN_MARKET_INDEX_NOT_FOUND => "PLUGIN_MARKET_INDEX_NOT_FOUND",
+            Self::V_PLUGIN_MARKET_INVALID_INDEX_URL => "PLUGIN_MARKET_INVALID_INDEX_URL",
+            Self::V_PLUGIN_MARKET_FETCH_FAILED => "PLUGIN_MARKET_FETCH_FAILED",
+            Self::V_PLUGIN_MARKET_INVALID_INDEX => "PLUGIN_MARKET_INVALID_INDEX",
+            Self::V_PLUGIN_MARKET_PLUGIN_NOT_FOUND => "PLUGIN_MARKET_PLUGIN_NOT_FOUND",
+            Self::V_PLUGIN_MARKET_FAILED => "PLUGIN_MARKET_FAILED",
+        }
+    }
+}

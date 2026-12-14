@@ -1,0 +1,19 @@
+#![allow(non_camel_case_types)]
+pub use crate::wire_records::port_frames_36d5da625e5c::T_TunnelAbortFrame as T_TunnelAbortFrame;
+pub use crate::wire_records::port_frames_36d5da625e5c::T_TunnelRequestId as T_TunnelRequestId;
+pub use crate::wire_records::port_frames_36d5da625e5c::T_TunnelResponseEndFrame as T_TunnelResponseEndFrame;
+pub use crate::wire_records::port_frames_36d5da625e5c::T_TunnelResponseErrorFrame as T_TunnelResponseErrorFrame;
+pub use crate::wire_records::port_frames_36d5da625e5c::T_TunnelResponseHeadFrame as T_TunnelResponseHeadFrame;
+pub use crate::wire_records::port_frames_36d5da625e5c::T_TunnelStreamEndFrame as T_TunnelStreamEndFrame;
+pub use crate::wire_records::port_frames_36d5da625e5c::T_TunnelStreamUplinkEndFrame as T_TunnelStreamUplinkEndFrame;
+pub use crate::wire_records::port_transform_e6574f435336::T_LoweredModule as T_LoweredModule;
+pub use crate::wire_records::port_process_5aae0a240db2::T_ProcessShimOptions as T_ProcessShimOptions;
+pub use crate::wire_records::port_image_manifest_c7de8a1be0c1::T_ImageLazyArchive as T_ImageLazyArchive;
+pub use crate::wire_records::port_image_manifest_c7de8a1be0c1::T_ImageLazyFile as T_ImageLazyFile;
+pub use crate::wire_records::port_image_manifest_c7de8a1be0c1::T_ImageManifest as T_ImageManifest;
+pub use crate::wire_records::port_fixture_manifest_d72cdad2aea0::T_PreviewFixtureManifest as T_PreviewFixtureManifest;
+pub use crate::wire_records::port_fixture_manifest_d72cdad2aea0::T_PreviewFixtureManifestEntry as T_PreviewFixtureManifestEntry;
+pub use crate::wire_records::port_fixture_manifest_d72cdad2aea0::T_PreviewLink as T_PreviewLink;
+pub use crate::wire_records::port_types_a5c1f22c0221::T_VfsDeferredFile as T_VfsDeferredFile;
+pub use crate::wire_records::port_types_a5c1f22c0221::T_VfsEncoding as T_VfsEncoding;
+pub use crate::wire_records::port_types_a5c1f22c0221::T_VfsWriteOptions as T_VfsWriteOptions;

@@ -1,9 +1,0 @@
-[
-  {"minimum":"10.0.22000","release":"10.0.19045","uuid":"00000000-0000-0000-0000-000000000000","accepted":false},
-  {"minimum":"10.0.22631","release":"10.0.22631","percentage":"20.9","uuid":"00000000-0000-0000-0000-000033333333","accepted":false},
-  {"minimum":"10.0.22000","release":"10.0.22631","percentage":20,"uuid":"00000000-0000-0000-0000-000033333332","accepted":true},
-  {"minimum":"invalid","release":"10.0.22631","percentage":"unknown","uuid":"00000000-0000-0000-0000-0000ffffffff","accepted":true},
-  {"minimum":"10.0.22000","release":"10.0.22631","percentage":100,"uuid":"00000000-0000-0000-0000-0000ffffffff","accepted":false},
-  {"minimum":"10.0.22000","release":"10.0.22631","percentage":0,"uuid":"00000000-0000-0000-0000-000000000000","accepted":false},
-  {"minimum":null,"release":"10.0.22631","percentage":"  +30%","uuid":"00000000-0000-0000-0000-000000000000","accepted":true}
-]

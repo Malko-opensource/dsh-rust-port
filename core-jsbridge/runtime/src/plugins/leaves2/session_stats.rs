@@ -9,13 +9,12 @@
 //! first token → assembled message on steps that report output tokens; tool
 //! time pairs `tool/call` → `tool/result` by callId.
 //!
-//! Not ported (host): the registry's client delivery (`wire.view` through
-//! the projection snapshot, change feed and carriers) does not exist in
-//! `plugin_host::registries::projections` yet; [`view`] is the wire view a
-//! carrier would serve, and [`SessionStatsUnit::STATE_VERSION`] the cache
-//! version.
+//! The unit is registered with its wire view ([`view`], `summary: false`):
+//! `sessionProjections` serves it in snapshots and the change feed, and the
+//! session host delivers it to clients. Not ported: its persisted checkpoint
+//! ([`SessionStatsUnit::STATE_VERSION`] is the cache version).
 use crate::plugin_host::fiber::{Inject, Plugin};
-use crate::plugin_host::registries::projections::{ProjectionDefinition, ProjectionHandle, SessionProjections};
+use crate::plugin_host::registries::projections::{ProjectionDefinition, ProjectionHandle, SessionProjections, WireView};
 use crate::plugin_host::Context;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -255,7 +254,16 @@ pub fn register(ctx: &Context) -> Result<ProjectionHandle<SessionStatsUnit>, Str
     let projections = ctx
         .get::<SessionProjections>("sessionProjections")
         .ok_or("the sessionProjections service is unavailable")?;
-    projections.register(ctx, SessionStatsUnit)
+    // `wire: { viewSchema: sessionStatsSchema, view, summary: false }`.
+    projections.register_wire(ctx, SessionStatsUnit, WireView { summary: false, reads: Some(reads), ..WireView::new(view) })
+}
+
+/// The event types the fold reads.
+fn reads(event_type: &str) -> bool {
+    matches!(
+        event_type,
+        "step/start" | "assistant/attempt" | "assistant/message" | "tool/call" | "tool/result" | "step/end" | "turn/end"
+    )
 }
 
 struct SessionStatsPlugin;

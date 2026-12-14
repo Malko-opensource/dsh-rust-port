@@ -14,8 +14,8 @@ use super::{
 use crate::job_output_ring::{AppendOptions, Channel};
 use crate::local_jobs::{Hooks, JobRequest, Outcome, TerminalStatus, ToolCall};
 use crate::plugin_host::fiber::{Inject, Plugin};
-use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
-use crate::plugin_host::registries::tools::{ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, Tools};
+use crate::plugin_host::registries::system_prompt::{PromptSection, SectionLifecycle, SystemPrompt, Text};
+use crate::plugin_host::registries::tools::{ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, ToolScope, Tools};
 use crate::plugin_host::registries::AgentRef;
 use crate::plugin_host::{BoxFuture, Context};
 use crate::plugins::shell::jobs::{text as wire_text, wire, JobsService};
@@ -229,7 +229,9 @@ struct WorkflowTool {
 }
 
 impl WorkflowTool {
-    async fn execute(self: Arc<Self>, call: ToolInvocation) -> Result<ToolOutcome, ToolError> {
+    /// `root` is `exec.rootCallId`: the model-requested call owning a nested
+    /// (program) call, or the call itself.
+    async fn execute(self: Arc<Self>, call: ToolInvocation, root: String) -> Result<ToolOutcome, ToolError> {
         let args = call.arguments.clone();
         let violations = crate::plugins::agentflow::validate_args(&self.definition.parameters, &args);
         if !violations.is_empty() {
@@ -250,7 +252,7 @@ impl WorkflowTool {
             if !self.config.enable_run_in_background {
                 return Err(ToolError::args(&["run_in_background is disabled for this tool".into()]));
             }
-            return self.start_background(&call, request(None), &name).await;
+            return self.start_background(&call, &root, request(None), &name).await;
         }
         // Bridge the step's signal into the engine's cancellation.
         let controller = AbortController::new();
@@ -293,7 +295,7 @@ impl WorkflowTool {
         Ok(ToolOutcome::success(vec![json!({"type": "text", "text": text})], value))
     }
 
-    async fn start_background(&self, call: &ToolInvocation, request: WorkflowStartRequest, name: &str) -> Result<ToolOutcome, ToolError> {
+    async fn start_background(&self, call: &ToolInvocation, root: &str, request: WorkflowStartRequest, name: &str) -> Result<ToolOutcome, ToolError> {
         let Some(jobs) = self.ctx.get::<JobsService>("jobs") else {
             return Err(ToolError::harness(
                 "ToolContextUnavailableError",
@@ -311,7 +313,7 @@ impl WorkflowTool {
                 kind: wire("workflow"),
                 label: wire(name),
                 owner: Some(wire(&call.agent.id())),
-                tool_call: Some(ToolCall { call_id: wire(&call.call_id), root_call_id: wire(call.root_call_id()) }),
+                tool_call: Some(ToolCall { call_id: wire(&call.call_id), root_call_id: wire(root) }),
                 output_limit_bytes: None,
             },
             Vec::new(),
@@ -386,7 +388,13 @@ struct Handler(Arc<WorkflowTool>);
 impl ToolHandler for Handler {
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let tool = self.0.clone();
-        Box::pin(async move { tool.execute(call).await.unwrap_or_else(|error| error.outcome()) })
+        let root = call.call_id.clone();
+        Box::pin(async move { tool.execute(call, root).await.unwrap_or_else(|error| error.outcome()) })
+    }
+    fn execute_in(&self, call: ToolInvocation, scope: ToolScope) -> BoxFuture<'static, ToolOutcome> {
+        let tool = self.0.clone();
+        let root = scope.exec.root_call_id.clone();
+        Box::pin(async move { tool.execute(call, root).await.unwrap_or_else(|error| error.outcome()) })
     }
 }
 
@@ -445,7 +453,7 @@ impl Plugin for ToolWorkflowPlugin {
             }))?;
         }
         let name = config.tool_name.clone();
-        prompt.section(
+        prompt.section_with(
             ctx,
             PromptSection {
                 name: format!("tool:{name}"),
@@ -454,6 +462,10 @@ impl Plugin for ToolWorkflowPlugin {
                     "Use the {name} tool ONLY when the user explicitly asks for a workflow or for large multi-agent orchestration: you write a JavaScript script (the tool description documents the exact format) that fans work out across many subagents with phases and structured results. For one or two delegations, prefer plain subagent calls."
                 )),
                 interpolate: false,
+            },
+            SectionLifecycle {
+                retirement: Some(format!("The {name} tool is no longer available. Its instructions no longer apply.")),
+                ..SectionLifecycle::default()
             },
         )?;
         let definition = definition(&config);

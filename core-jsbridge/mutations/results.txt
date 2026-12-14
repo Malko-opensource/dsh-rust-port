@@ -1,0 +1,20 @@
+m1-cancel-effect CAUGHT test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2492 filtered out; finished in 0.05s
+m1-cancel-effect restored (cmp equal)
+m2-output-schema CAUGHT test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2492 filtered out; finished in 0.07s
+m2-output-schema restored (cmp equal)
+m3-validate CAUGHT test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2492 filtered out; finished in 0.07s
+m3-validate restored (cmp equal)
+m4-error-info CAUGHT test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2492 filtered out; finished in 0.08s
+m4-error-info restored (cmp equal)
+m5-parent-token CAUGHT test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2492 filtered out; finished in 0.04s
+m5-parent-token restored (cmp equal)
+m6-existing-agents CAUGHT test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 2491 filtered out; finished in 0.03s
+m6-existing-agents restored (cmp equal)
+m7-retirement CAUGHT test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 2491 filtered out; finished in 0.04s
+m7-retirement restored (cmp equal)
+m8-deferred CAUGHT test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2492 filtered out; finished in 0.02s
+m8-deferred restored (cmp equal)
+m9-clock-frame CAUGHT test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2492 filtered out; finished in 0.05s
+m9-clock-frame restored (cmp equal)
+m10-errors-contained CAUGHT test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2492 filtered out; finished in 0.05s
+m10-errors-contained restored (cmp equal)

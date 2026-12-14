@@ -217,6 +217,30 @@ async fn foreground_results_render_like_the_original() {
     assert_eq!(&h.kinds()[..2], ["job/registered", "job/settled"]);
 }
 
+/// A nested (program) call reports the model-requested root call on its job
+/// (`exec.rootCallId`), not its own id.
+#[tokio::test]
+async fn nested_calls_report_their_root_call() {
+    use crate::plugin_host::registries::tools::{ToolExecution, ToolScope};
+    let h = harness(true, true);
+    let call = h.call_with(json!({"command": "true", "description": "d"}), crate::plugin_host::registries::never());
+    let exec = std::sync::Arc::new(ToolExecution {
+        agent: Some(call.agent.clone()),
+        parent: Some("outer".into()),
+        root_call_id: "outer".into(),
+        turn: 1,
+        step: 1,
+        call_id: call.call_id.clone(),
+        name: call.name.clone(),
+        arguments: json!({}),
+        call_seq: 0,
+        signal: call.signal.clone(),
+    });
+    let result = h.tool.execute_in(call, ToolScope { exec, tool_step: None }).await;
+    assert!(!result.is_error);
+    assert_eq!(h.settled()["toolCall"], json!({"callId": "call-1", "rootCallId": "outer"}));
+}
+
 #[tokio::test]
 async fn injects_managed_dsh_facts_and_honors_workdir() {
     let h = harness(true, true);

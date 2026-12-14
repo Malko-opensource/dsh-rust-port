@@ -9,6 +9,7 @@ pub mod llm;
 pub mod projections;
 pub mod skills;
 pub mod system_prompt;
+pub mod tool_outputs;
 pub mod tool_step;
 pub mod tools;
 pub mod working_directory;

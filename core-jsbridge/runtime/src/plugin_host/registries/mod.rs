@@ -4,10 +4,12 @@
 //! the live registrations.
 pub mod agents;
 pub mod commands;
+pub mod connection;
 pub mod llm;
 pub mod projections;
 pub mod skills;
 pub mod system_prompt;
+pub mod tool_step;
 pub mod tools;
 pub mod working_directory;
 
@@ -57,6 +59,12 @@ pub trait AgentHandle: Send + Sync {
     /// Why the current activity's signal fired (its abort reason); `None`
     /// while it has not.
     fn cancel_cause(&self) -> Option<crate::agent_inbox_driver::CancelCause> {
+        None
+    }
+    /// `agent.session.requestContext()` (ask A5): the latest bound request
+    /// route (`request/context`: provider, model, contextWindow?,
+    /// systemPromptUpdate?), `None` before the first request.
+    fn request_context(&self) -> Option<Value> {
         None
     }
     /// `agent.followup(message)`: queue for the next turn and wake.

@@ -17,7 +17,7 @@
 //!   `ctx.waterfall` / `ctx.emit`.
 use crate::fs_patch::PatchHunk;
 use crate::plugin_host::registries::{AgentRef, Signal};
-use crate::plugin_host::{Context, Event, ServiceBridge};
+use crate::plugin_host::{BoxFuture, Context, Event, ServiceBridge};
 use std::sync::Arc;
 
 /// Opaque file-version token (`FsVersion`).
@@ -699,12 +699,15 @@ pub struct FsActor {
     pub tool_name: Option<String>,
 }
 
-/// `next()` of a waterfall listener.
-pub type Next<'a, T> = &'a dyn Fn() -> Result<Option<T>, FsError>;
+/// What one intent listener (or the rest of the chain) settles to.
+pub type IntentFuture<T> = BoxFuture<'static, Result<Option<T>, FsError>>;
 
-/// A waterfall listener deciding one guard.
-pub type IntentListener<T> =
-    dyn Fn(&FsTarget, &FsActor, Next<'_, T>) -> Result<Option<T>, FsError> + Send + Sync;
+/// `next()` of a waterfall listener: the rest of the chain, awaited.
+pub type Next<T> = Box<dyn FnOnce() -> IntentFuture<T> + Send>;
+
+/// A waterfall listener deciding one guard (`ctx.waterfall` awaits each
+/// listener; a listener may await before or after `next()`).
+pub type IntentListener<T> = dyn Fn(FsTarget, FsActor, Next<T>) -> IntentFuture<T> + Send + Sync;
 
 /// `fs/write-intent`.
 pub struct WriteIntentEvent;
@@ -734,36 +737,46 @@ impl Event for ObservedEvent {
     type Listener = dyn Fn(&FsTarget, &FsObservation, &FsActor) -> Result<(), FsError> + Send + Sync;
 }
 
-fn waterfall<T>(
-    listeners: &[Arc<IntentListener<T>>],
-    target: &FsTarget,
-    actor: &FsActor,
-    last: &dyn Fn() -> Result<Option<T>, FsError>,
-) -> Result<Option<T>, FsError> {
-    match listeners.split_first() {
-        None => last(),
-        Some((first, rest)) => first(target, actor, &|| waterfall(rest, target, actor, last)),
-    }
+/// `ctx.waterfall(name, target, exec, last)`: the listeners registered when
+/// the call starts, first to last, each awaited; `last` ends the chain.
+fn waterfall<T: Send + 'static>(
+    listeners: Arc<[Arc<IntentListener<T>>]>,
+    index: usize,
+    target: FsTarget,
+    actor: FsActor,
+    last: Option<T>,
+) -> IntentFuture<T> {
+    let Some(listener) = listeners.get(index).cloned() else {
+        return Box::pin(async move { Ok(last) });
+    };
+    let next: Next<T> = {
+        let (target, actor) = (target.clone(), actor.clone());
+        Box::new(move || waterfall(listeners, index + 1, target, actor, last))
+    };
+    listener(target, actor, next)
 }
 
-/// `ctx.waterfall('fs/write-intent', target, exec, last)`.
-pub fn write_intent(
+/// `ctx.waterfall('fs/write-intent', target, exec, () => last)`.
+pub async fn write_intent(
     ctx: &Context,
     target: &FsTarget,
     actor: &FsActor,
-    last: &dyn Fn() -> Result<Option<FsWriteIntent>, FsError>,
+    last: Option<FsWriteIntent>,
 ) -> Result<Option<FsWriteIntent>, FsError> {
-    waterfall(&ctx.listeners::<WriteIntentEvent>(), target, actor, last)
+    let listeners = ctx.listeners::<WriteIntentEvent>().into();
+    waterfall(listeners, 0, target.clone(), actor.clone(), last).await
 }
 
 /// `ctx.waterfall('fs/edit-intent', target, exec, () => undefined)`.
-pub fn edit_intent(ctx: &Context, target: &FsTarget, actor: &FsActor) -> Result<Option<FsVersion>, FsError> {
-    waterfall(&ctx.listeners::<EditIntentEvent>(), target, actor, &|| Ok(None))
+pub async fn edit_intent(ctx: &Context, target: &FsTarget, actor: &FsActor) -> Result<Option<FsVersion>, FsError> {
+    let listeners = ctx.listeners::<EditIntentEvent>().into();
+    waterfall(listeners, 0, target.clone(), actor.clone(), None).await
 }
 
 /// `ctx.waterfall('fs/delete-intent', target, exec, () => undefined)`.
-pub fn delete_intent(ctx: &Context, target: &FsTarget, actor: &FsActor) -> Result<Option<FsVersion>, FsError> {
-    waterfall(&ctx.listeners::<DeleteIntentEvent>(), target, actor, &|| Ok(None))
+pub async fn delete_intent(ctx: &Context, target: &FsTarget, actor: &FsActor) -> Result<Option<FsVersion>, FsError> {
+    let listeners = ctx.listeners::<DeleteIntentEvent>().into();
+    waterfall(listeners, 0, target.clone(), actor.clone(), None).await
 }
 
 /// `ctx.emit('fs/observed', target, observation, exec)`; a throwing listener fails the call.

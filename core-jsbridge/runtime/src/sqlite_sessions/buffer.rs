@@ -381,6 +381,24 @@ impl BufferedSessionEvents {
         Ok(events)
     }
 
+    /// The latest `request/header` header of the log.
+    pub(crate) fn request_header(&self) -> Result<Option<Box<RawValue>>, String> {
+        let log = self.live_log.lock().unwrap();
+        Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.request_header().map(ToOwned::to_owned))
+    }
+
+    /// The latest `request/context` data of the log.
+    pub(crate) fn request_context(&self) -> Result<Option<Box<RawValue>>, String> {
+        let log = self.live_log.lock().unwrap();
+        Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.request_context().map(ToOwned::to_owned))
+    }
+
+    /// Whether a turn is open on the log (started, not yet ended).
+    pub(crate) fn has_open_turn(&self) -> Result<bool, String> {
+        let log = self.live_log.lock().unwrap();
+        Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.turn_cursor().1.is_some())
+    }
+
     pub fn inbox(&self) -> Result<Inbox, String> {
         let log = self.live_log.lock().unwrap();
         Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.inbox()?.clone())
@@ -600,6 +618,12 @@ impl BufferedSessionEvents {
             return Err("Cannot close a different Session turn or cross an open step".into());
         }
         self.append_locked(log, vec![input]).map(|_| ())
+    }
+
+    /// The names of the system-prompt sections this Session has admitted.
+    pub(crate) fn admitted_system_sections(&self) -> Result<std::collections::HashSet<String>, String> {
+        let log = self.live_log.lock().unwrap();
+        Ok(log.as_ref().ok_or(HANDLE_CLOSED)?.admitted_system_sections())
     }
 
     pub(crate) fn open_step(

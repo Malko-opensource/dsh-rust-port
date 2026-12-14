@@ -338,6 +338,9 @@ struct Pending {
     at: usize,
 }
 
+/// cordis `CordisError('INACTIVE_EFFECT')`.
+const INACTIVE_EFFECT: &str = "cannot create effect on inactive context";
+
 pub struct LiveLoader {
     ctx: Context,
     catalog: Arc<dyn Catalog>,
@@ -381,12 +384,12 @@ impl LiveLoader {
     /// Apply a recomposed tree; `required` names entry ids (`include:<id>`)
     /// that must end active. Unchanged entries keep their fiber; changed
     /// ones restart with their subtree, new ones start, removed or newly
-    /// disabled ones stop. In the original's order (spine7 review):
-    /// a changed row's replacement mounts only after the old fiber's
-    /// asynchronous disposers settled (cordis `Fiber.restart`, awaited by
-    /// `Entry.update`), and it resolves only after the rows the new tree
-    /// dropped finished disposing (`recomposeProfile` awaits
-    /// `loader.await()`).
+    /// disabled ones stop. In the original's order (spine7 review, ask B6):
+    /// changed and new rows mount only after the old fibers of changed rows
+    /// and the rows the new tree dropped finished their asynchronous
+    /// disposers (cordis `Fiber.restart`, awaited by `Entry.update`;
+    /// `recompose` stops dropped rows and awaits their disposal before the
+    /// generation applies).
     pub fn recompose_settled(
         self: &Arc<Self>,
         rows: Vec<Value>,
@@ -400,9 +403,17 @@ impl LiveLoader {
             for fiber in deferral.stopped.iter().chain(&removed) {
                 this.ctx.root().settle_scope(fiber.id).await;
             }
-            // Mount the changed rows where they stood, last first so the
-            // earlier positions stay valid.
-            for pending in deferral.pending.into_iter().rev() {
+            // The root began unloading while the old fibers settled (a
+            // reload racing a quit): nothing mounts under it (cordis
+            // INACTIVE_EFFECT), so the unload does not meet new providers.
+            if this.ctx.root().is_unloading() && !deferral.pending.is_empty() {
+                report.errors.push(INACTIVE_EFFECT.to_owned());
+                return this.finish(report, &required);
+            }
+            // Mount the changed and new rows in tree order, each where it
+            // stands (positions shift by the entries mounted before it).
+            let mut shift = 0;
+            for pending in deferral.pending {
                 let mut mounted = MountReport::default();
                 mount_tree(
                     &pending.ctx,
@@ -414,7 +425,8 @@ impl LiveLoader {
                 );
                 report.errors.extend(mounted.errors);
                 report.unsupported.extend(mounted.unsupported);
-                let at = pending.at.min(report.entries.len());
+                let at = (pending.at + shift).min(report.entries.len());
+                shift += mounted.entries.len();
                 report.entries.splice(at..at, mounted.entries);
             }
             this.finish(report, &required)
@@ -583,22 +595,17 @@ impl LiveLoader {
                 // Cordis Fiber.restart: the reload waits for the old
                 // fiber's disposal (fiber.ts:790-795).
                 deferral.stopped.extend(stopped);
-                deferral.pending.push(Pending {
-                    ctx: ctx.clone(),
-                    row: row.clone(),
-                    tree: tree.to_owned(),
-                    at: report.entries.len(),
-                });
-                continue;
             }
-            mount_tree(
-                ctx,
-                std::slice::from_ref(row),
-                self.catalog.as_ref(),
-                base_url,
-                report,
-                tree,
-            );
+            // A new row also waits: the rows the new tree drops stop, and
+            // their disposal finishes, before the generation applies
+            // (app-boot recompose), so a row that takes over a dropped
+            // row's service finds it released.
+            deferral.pending.push(Pending {
+                ctx: ctx.clone(),
+                row: row.clone(),
+                tree: tree.to_owned(),
+                at: report.entries.len(),
+            });
         }
     }
 }
@@ -779,6 +786,87 @@ mod tests {
         release.send_replace(true);
         ctx.root().settle().await;
         assert!(ctx.get::<()>("svc").is_none());
+    }
+
+    struct SlowProviders(tokio::sync::watch::Receiver<bool>);
+    impl Catalog for SlowProviders {
+        fn resolve(&self, _ctx: &Context, _name: &str) -> Result<Arc<dyn Plugin>, String> {
+            Ok(Arc::new(SlowProvider(self.0.clone())))
+        }
+    }
+
+    /// Ask B6: a row the new tree adds mounts only after the rows it drops
+    /// finished disposing (app-boot recompose stops and awaits dropped rows
+    /// before the generation applies), so a new row that provides a dropped
+    /// row's service starts instead of failing with "already provided".
+    #[tokio::test]
+    async fn a_new_row_mounts_after_the_dropped_rows_settled() {
+        let ctx = root();
+        let (release, gate) = tokio::sync::watch::channel(false);
+        let rows = vec![json!({"id": "old", "name": "slow-provider"})];
+        let (loader, report) = LiveLoader::mount(&ctx, &rows, Arc::new(SlowProviders(gate)), None);
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        let done = tokio::spawn(loader.recompose_settled(
+            vec![json!({"id": "new", "name": "slow-provider"})],
+            vec!["include:new".into()],
+        ));
+        for _ in 0..5 {
+            tokio::task::yield_now().await;
+        }
+        assert!(!done.is_finished(), "mounted before the dropped row settled");
+        release.send_replace(true);
+        let outcome = done.await.unwrap();
+        assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
+        assert!(outcome.warnings.is_empty(), "{:?}", outcome.warnings);
+        let entries = loader.entries();
+        assert_eq!(entries.iter().map(|entry| entry.id.as_str()).collect::<Vec<_>>(), ["include:new"]);
+        assert!(ctx.get::<()>("svc").is_some());
+    }
+
+    /// Ask B6 (review): a reload already waiting for the old fibers when
+    /// the root starts unloading mounts nothing (cordis INACTIVE_EFFECT).
+    #[tokio::test]
+    async fn a_recomposition_racing_the_root_unload_mounts_nothing() {
+        let ctx = root();
+        let log: Log = Arc::default();
+        let (release, gate) = tokio::sync::watch::channel(false);
+        let (loader, _) = LiveLoader::mount(
+            &ctx,
+            &[json!({"id": "s", "name": "slow", "config": 1})],
+            Arc::new(SlowCatalog(log.clone(), gate)),
+            None,
+        );
+        let reload = tokio::spawn(loader.recompose_settled(vec![json!({"id": "s", "name": "slow", "config": 2})], vec![]));
+        for _ in 0..5 {
+            tokio::task::yield_now().await;
+        }
+        let unloading = ctx.clone();
+        let unload = tokio::spawn(async move { unloading.dispose_all().await });
+        for _ in 0..5 {
+            tokio::task::yield_now().await;
+        }
+        release.send_replace(true);
+        let outcome = reload.await.unwrap();
+        unload.await.unwrap();
+        assert_eq!(outcome.errors, [INACTIVE_EFFECT]);
+        assert!(!log.lock().unwrap().iter().any(|line| line == "apply 2"), "{:?}", log.lock().unwrap());
+    }
+
+    /// New rows keep the tree order of the recomposed rows.
+    #[tokio::test]
+    async fn new_rows_mount_in_tree_order() {
+        let ctx = root();
+        let log: Log = Arc::default();
+        let (_release, gate) = tokio::sync::watch::channel(true);
+        let row = |id: &str, config: u32| json!({"id": id, "name": "slow", "config": config});
+        let (loader, _) = LiveLoader::mount(&ctx, &[row("a", 1)], Arc::new(SlowCatalog(log.clone(), gate)), None);
+        let outcome = loader
+            .recompose_settled(vec![row("b", 2), row("a", 1), row("c", 3), row("d", 4)], vec![])
+            .await;
+        assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
+        assert_eq!(*log.lock().unwrap(), ["apply 1", "apply 2", "apply 3", "apply 4"]);
+        let ids: Vec<String> = loader.entries().into_iter().map(|entry| entry.id).collect();
+        assert_eq!(ids, ["include:b", "include:a", "include:c", "include:d"]);
     }
 
     struct Deferred(tokio::sync::watch::Receiver<Option<bool>>);

@@ -18,10 +18,7 @@ use std::sync::Arc;
 /// The native plugins of this area by package name.
 pub(crate) fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
     match name {
-        // Held: `session_stats::PACKAGE`. The unit folds, but the host has no
-        // projection wire (snapshot, change feed, carriers) to serve
-        // `sessionStats` to a client yet, so mounting it would look active while
-        // serving nothing; clients keep their window fold meanwhile.
+        session_stats::PACKAGE => Some(session_stats::plugin()),
         checkpoint_policy::PACKAGE => Some(checkpoint_policy::plugin()),
         deliverable_file_references::PACKAGE => Some(deliverable_file_references::plugin()),
         tool_present::PACKAGE => Some(tool_present::plugin()),

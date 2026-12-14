@@ -1,8 +1,0 @@
-# The port's pinned toolchain (E-202, 2026-12-14). GPUI 0.3.0 (gpui-macros) needs Rust >= 1.100
-# (str::trim_prefix). rustup reads this file from runtime/, desktop/ and desktop-core/ too (it
-# searches parent directories). The targets are the Windows (PC #3) and Linux checks; they are
-# installed on the build Macs (integrator/SETUP-NEW-MAC.md), so rustup never fetches here.
-[toolchain]
-channel = "1.100.1"
-components = ["clippy", "rustfmt"]
-targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]

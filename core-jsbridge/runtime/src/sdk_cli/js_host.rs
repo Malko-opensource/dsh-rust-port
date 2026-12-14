@@ -10,9 +10,10 @@
 //! plugin and the invocation they belong to; the plugin's own stdout and
 //! console output go to stderr. The executable is `$DSH_NODE` or `node`.
 //!
-//! Bridged events: `agent/created`, `agent/turn-stopping` and `llm/stream`.
-//! A plugin that listens to any other event is refused when it applies.
-//! Besides the service bridges, three host surfaces are served here:
+//! Bridged events: `agent/created`, `agent/turn-stopping`, `llm/stream` and
+//! `tools/result`. A plugin that listens to any other event is refused when
+//! it applies. Besides the service bridges, these host surfaces are served
+//! here:
 //! - `agent.ctx.plugin(def)` mounts `def` as a [`JsPlugin`] in the hook
 //!   agent's scope (its registrations are that agent's);
 //! - `commands.find(agent, name)` answers synchronously from the agent's
@@ -20,15 +21,27 @@
 //!   definition registered again (`{ ...found, name }`) reuses its handler;
 //! - `commands.register(def)` during apply registers into the native
 //!   registry under the plugin's fiber; a JavaScript handler runs in Node.
+//! - `tools.register(def)` during apply registers a [`JsTool`] (its
+//!   `output.schema` is the handler's output schema); the body, the
+//!   original pipeline's value snapshot/validation and `output.render` run
+//!   in Node. A plugin that cannot resolve `@deepseek-ai/dsh-tools` gets the
+//!   original's helpers bundled as `resources/sdk-cli-dsh-tools.js`.
+//! - `tools/result` listeners run synchronously while the pipeline waits;
+//!   `exec.agent.cancel(..)` they call is applied when they return (it is
+//!   refused anywhere else).
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::agents::{AgentCreated, AgentTurnStopping};
 use crate::plugin_host::registries::commands::{
     CommandDefinition, CommandHandler, CommandInvocation, CommandResult, Commands,
 };
 use crate::plugin_host::registries::llm::{
-    failure_chunk, BoxStream, ChunkStream, GenerateOptions, LlmStream, StreamNext,
+    BoxStream, ChunkStream, GenerateOptions, LlmStream, StreamNext,
 };
-use crate::plugin_host::registries::AgentRef;
+use crate::plugin_host::registries::tools::{
+    ToolDefinition, ToolErrorInfo, ToolExecution, ToolHandler, ToolInvocation, ToolOutcome,
+    ToolScope, Tools, ToolsResult,
+};
+use crate::plugin_host::registries::{AgentRef, Signal};
 use crate::plugin_host::{BoxFuture, Context, Effect, FiberState};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -36,9 +49,13 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
+use crate::agent_inbox_driver::CancelCause;
 use tokio::sync::{mpsc, oneshot, watch};
 
 const HOST: &str = include_str!("../../resources/sdk-cli-js-host.mjs");
+/// The original's tool-definition helpers (`@deepseek-ai/dsh-tools`
+/// src/schema.ts, bundled with its tsdown; see the patch notes).
+const DSH_TOOLS: &str = include_str!("../../resources/sdk-cli-dsh-tools.js");
 /// Longest control frame accepted from the child.
 const MAX_FRAME: u64 = 64 << 20;
 
@@ -81,7 +98,7 @@ pub(crate) struct JsHost {
     invocations: Mutex<HashMap<u64, Invoked>>,
     /// Handlers of definitions `commands.find` showed, by token.
     natives: Mutex<HashMap<String, Weak<CommandHandler>>>,
-    /// Commands registered by plugin and key.
+    /// Commands and tools registered, by plugin and key.
     registrations: Mutex<HashMap<(u64, u64), Effect>>,
     /// Open `llm/stream` bridges: downstream pulls by call id.
     streams: Mutex<HashMap<u64, mpsc::UnboundedSender<u64>>>,
@@ -118,6 +135,109 @@ fn percent_decode(text: &str) -> String {
         i += 1;
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The hosts whose plugins replaced `Date.now`, while they keep it replaced
+/// (one per process in the product; tests run several hosts).
+static DATE_NOW: Mutex<Vec<Weak<JsHost>>> = Mutex::new(Vec::new());
+
+/// Record whether `host`'s `Date.now` is replaced; each host changes only
+/// its own entry.
+fn set_clock(host: &Arc<JsHost>, replaced: bool) {
+    let mut hosts = DATE_NOW.lock().unwrap();
+    hosts.retain(|entry| entry.strong_count() > 0 && !std::ptr::eq(entry.as_ptr(), Arc::as_ptr(host)));
+    if replaced {
+        hosts.push(Arc::downgrade(host));
+    }
+}
+
+/// `Date.now()` of the process as the original's packages see it: a local
+/// plugin's replacement while one is installed (the snapshot clock pins),
+/// else `None` (read the system clock). A replacement that throws or
+/// returns a non-number is reported on stderr and the system clock is read
+/// (callers of the Rust clock cannot fail). Must not run on the host's
+/// stdout reader thread.
+pub(crate) fn date_now() -> Option<f64> {
+    let host = DATE_NOW.lock().unwrap().iter().find_map(Weak::upgrade)?;
+    host.date_now()
+}
+
+impl JsHost {
+    /// This host's `Date.now()`; `None` when it fails or is not a number.
+    fn date_now(&self) -> Option<f64> {
+        match self.request_blocking(json!({"type": "now"})) {
+            Ok(Value::Number(now)) => now.as_f64(),
+            Ok(other) => {
+                eprintln!("dsh: local plugin host: the replaced Date.now() returned {other}, not a number; using the system clock");
+                None
+            }
+            Err(error) => {
+                eprintln!("dsh: local plugin host: the replaced Date.now() failed: {error}; using the system clock");
+                None
+            }
+        }
+    }
+}
+
+/// The helpers bundle in the execution world, written once per content.
+fn dsh_tools_path() -> Result<std::path::PathBuf, String> {
+    static PATH: std::sync::OnceLock<Result<std::path::PathBuf, String>> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        use sha2::Digest;
+        let digest = sha2::Sha256::digest(DSH_TOOLS.as_bytes());
+        let tag: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
+        let dir = std::env::temp_dir().join(format!("dsh-sdk-cli-js-host-{tag}"));
+        let file = dir.join("dsh-tools.js");
+        if std::fs::read(&file).is_ok_and(|bytes| bytes == DSH_TOOLS.as_bytes()) {
+            return Ok(file);
+        }
+        let fail = |e: std::io::Error| format!("{}: {e}", file.display());
+        std::fs::create_dir_all(&dir).map_err(fail)?;
+        let staging = tempfile::NamedTempFile::new_in(&dir).map_err(fail)?;
+        std::fs::write(staging.path(), DSH_TOOLS).map_err(fail)?;
+        staging.persist(&file).map_err(|e| fail(e.error))?;
+        Ok(file)
+    })
+    .clone()
+}
+
+/// `AgentCancelCause` as JavaScript passes it.
+fn cancel_cause(value: &Value) -> Result<CancelCause, String> {
+    match value["kind"].as_str() {
+        Some("user") => Ok(CancelCause::User),
+        Some("parent") => Ok(CancelCause::Parent),
+        Some("disposed") => Ok(CancelCause::Disposed),
+        Some("hook") => match value["reason"].as_str() {
+            Some(reason) => Ok(CancelCause::Hook {
+                reason: reason.to_owned(),
+            }),
+            None => Err("agent.cancel(): a hook cause needs a string reason".to_owned()),
+        },
+        _ => Err(format!("agent.cancel(): unknown cause {value}")),
+    }
+}
+
+/// The execution a JavaScript listener or tool body sees.
+fn exec_snapshot(exec: &ToolExecution) -> Value {
+    let mut value = json!({
+        "callId": exec.call_id,
+        "rootCallId": exec.root_call_id,
+        "name": exec.name,
+        "arguments": exec.arguments,
+        "aborted": *exec.signal.borrow(),
+    });
+    if let Some(parent) = &exec.parent {
+        value["parent"] = parent.clone().into();
+    }
+    value
+}
+
+fn agent_snapshot(agent: &AgentRef) -> Value {
+    json!({
+        "id": agent.id(),
+        "header": agent.header(),
+        "messages": agent.messages().unwrap_or_default(),
+    })
 }
 
 fn reply_of(message: &Value) -> Reply {
@@ -189,7 +309,13 @@ impl JsHost {
     /// Start the Node.js child; must run inside the Tokio runtime.
     pub fn start() -> Result<Arc<Self>, String> {
         let node = std::env::var("DSH_NODE").unwrap_or_else(|_| "node".into());
-        let mut child = Command::new(&node)
+        let mut command = Command::new(&node);
+        // Without the helpers a plugin's tools.register() fails loudly.
+        match dsh_tools_path() {
+            Ok(path) => drop(command.env("DSH_JS_HOST_DSH_TOOLS", path)),
+            Err(error) => eprintln!("dsh: local plugin host: dsh-tools helpers: {error}"),
+        }
+        let mut child = command
             .args(["--input-type=module", "-e", HOST])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -236,6 +362,7 @@ impl JsHost {
                             waiter.settle(reply_of(&message));
                         }
                     }
+                    Some("clock") => set_clock(&host, message["replaced"] == true),
                     Some("call") if message["invocation"].is_null() => {
                         let _ = host.send(&json!({
                             "type": "reply",
@@ -438,6 +565,111 @@ impl JsHost {
         }
     }
 
+    /// Run a plugin's `tools/result` listeners for one settled call. They
+    /// run synchronously, as the original's emit does: this thread waits
+    /// for Node (its stdout reader settles the waiter), then applies their
+    /// `agent.cancel` calls in order and reports their failures.
+    fn emit_tools_result(&self, plugin: u64, exec: &ToolExecution, outcome: &ToolOutcome) {
+        let ctx = self
+            .plugins
+            .lock()
+            .unwrap()
+            .get(&plugin)
+            .map(|mounted| mounted.ctx.clone());
+        let Some(ctx) = ctx else { return };
+        let mut result = json!({"content": outcome.content, "isError": outcome.is_error});
+        if let Some(value) = &outcome.value {
+            result["value"] = value.clone();
+        }
+        if let Some(meta) = &outcome.meta {
+            result["meta"] = meta.clone();
+        }
+        if let Some(error) = &outcome.error {
+            result["error"] = json!({"message": error.message});
+            if let Some(info) = &error.info {
+                result["error"]["info"] = json!({"name": info.name, "code": info.code});
+            }
+        }
+        let mut frame = json!({
+            "type": "emit",
+            "event": "tools/result",
+            "plugin": plugin,
+            "exec": exec_snapshot(exec),
+            "result": result,
+        });
+        if let Some(agent) = &exec.agent {
+            frame["agent"] = agent_snapshot(agent);
+            if let Some(view) = self.command_view(plugin, agent) {
+                frame["commands"] = view;
+            }
+        }
+        let reply = match self.request_blocking(frame) {
+            Ok(reply) => reply,
+            Err(error) => {
+                ctx.warn(format!("tools/result listener failed: {error}"));
+                return;
+            }
+        };
+        for effect in reply["effects"].as_array().into_iter().flatten() {
+            let applied = match &exec.agent {
+                Some(agent) if effect["agent"].as_str() == Some(agent.id().as_str()) => {
+                    cancel_cause(&effect["cancel"])
+                        .and_then(|cause| agent.cancel(cause, effect["keepInbox"] == true))
+                }
+                _ => Err("agent.cancel() is bridged only for the agent of the call".to_owned()),
+            };
+            if let Err(error) = applied {
+                ctx.warn(format!("tools/result listener failed: {error}"));
+            }
+        }
+        for error in reply["errors"].as_array().into_iter().flatten() {
+            ctx.warn(format!(
+                "tool \"{}\" ({}): tools/result observer failed: {}",
+                exec.name,
+                exec.call_id,
+                error.as_str().unwrap_or_default()
+            ));
+        }
+    }
+
+    /// Register the tools a plugin's apply registered.
+    fn register_tools(
+        self: &Arc<Self>,
+        ctx: &Context,
+        plugin: u64,
+        registered: &[Value],
+    ) -> Result<(), String> {
+        if registered.is_empty() {
+            return Ok(());
+        }
+        let tools = ctx
+            .get::<Tools>("tools")
+            .ok_or("tools.register() needs the tools service")?;
+        for entry in registered {
+            let key = entry["key"].as_u64().unwrap_or_default();
+            let name = entry["name"].as_str().unwrap_or_default().to_owned();
+            let definition = ToolDefinition {
+                name: name.clone(),
+                description: entry["description"].as_str().unwrap_or_default().to_owned(),
+                parameters: entry["parameters"].clone(),
+                defer_loading: entry["deferLoading"] == true,
+            };
+            let handler: Arc<dyn ToolHandler> = Arc::new(JsTool {
+                host: Arc::downgrade(self),
+                plugin,
+                key,
+                name,
+                output_schema: entry.get("outputSchema").cloned(),
+            });
+            let effect = tools.register(ctx, definition, Some(handler))?;
+            self.registrations
+                .lock()
+                .unwrap()
+                .insert((plugin, key), effect);
+        }
+        Ok(())
+    }
+
     /// The commands `agent` sees, as `commands.find` returns them (the
     /// handler is a token). `None` when the plugin does not inject
     /// `commands`.
@@ -516,11 +748,7 @@ impl JsHost {
         );
         frame["id"] = id.into();
         frame["plugin"] = plugin.into();
-        frame["agent"] = json!({
-            "id": agent.id(),
-            "header": agent.header(),
-            "messages": agent.messages().unwrap_or_default(),
-        });
+        frame["agent"] = agent_snapshot(&agent);
         frame["payload"] = payload;
         if let Some(view) = self.command_view(plugin, &agent) {
             frame["commands"] = view;
@@ -780,11 +1008,10 @@ impl ChunkStream for JsStream {
                 Ok(chunk) => Some(chunk),
                 Err(error) => {
                     self.finish();
-                    Some(failure_chunk(
-                        &format!("llm/stream listener failed: {error}"),
-                        "UNKNOWN",
-                        false,
-                    ))
+                    // A throwing listener throws out of the stream.
+                    Some(crate::plugin_host::registries::llm::thrown_chunk(&format!(
+                        "llm/stream listener failed: {error}"
+                    )))
                 }
             }
         })
@@ -889,6 +1116,16 @@ impl Plugin for JsPlugin {
                         },
                     ))?;
                 }
+                "tools/result" => {
+                    let host = Arc::downgrade(&self.host);
+                    ctx.on::<ToolsResult>(Arc::new(
+                        move |exec: &ToolExecution, outcome: &ToolOutcome| {
+                            if let Some(host) = host.upgrade() {
+                                host.emit_tools_result(index, exec, outcome);
+                            }
+                        },
+                    ))?;
+                }
                 "llm/stream" => {
                     let host = self.host.clone();
                     ctx.on::<LlmStream>(Arc::new(
@@ -908,7 +1145,71 @@ impl Plugin for JsPlugin {
             }
         }
         let registered = applied["commands"].as_array().cloned().unwrap_or_default();
-        self.host.register_commands(ctx, index, &registered)
+        self.host.register_commands(ctx, index, &registered)?;
+        let registered = applied["tools"].as_array().cloned().unwrap_or_default();
+        self.host.register_tools(ctx, index, &registered)
+    }
+}
+
+/// A tool a JavaScript plugin registered: its body runs in Node.
+struct JsTool {
+    host: Weak<JsHost>,
+    plugin: u64,
+    key: u64,
+    name: String,
+    output_schema: Option<Value>,
+}
+
+impl JsTool {
+    fn run(&self, call: ToolInvocation, exec: Value) -> BoxFuture<'static, ToolOutcome> {
+        let host = self.host.upgrade();
+        let (plugin, key, name) = (self.plugin, self.key, self.name.clone());
+        Box::pin(async move {
+            let Some(host) = host else {
+                return ToolOutcome::failure("local plugin host exited", None);
+            };
+            let frame = json!({"type": "tool", "key": key, "name": &name});
+            let signal: Signal = call.signal.clone();
+            match host.invoke(plugin, frame, call.agent, exec, Some(signal)).await {
+                Ok(reply) => match reply.get("error") {
+                    Some(error) => ToolOutcome::failure(
+                        error["message"].as_str().unwrap_or_default(),
+                        error.get("info").map(|info| ToolErrorInfo {
+                            name: info["name"].as_str().unwrap_or_default().to_owned(),
+                            code: info["code"].as_str().unwrap_or_default().to_owned(),
+                            reason: None,
+                        }),
+                    ),
+                    None => match reply["content"].as_array() {
+                        Some(content) => ToolOutcome::success(content.clone(), reply["value"].clone()),
+                        None => ToolOutcome::failure(
+                            format!("tool \"{name}\": the local plugin host returned no content"),
+                            None,
+                        ),
+                    },
+                },
+                Err(error) => ToolOutcome::failure(error, None),
+            }
+        })
+    }
+}
+
+impl ToolHandler for JsTool {
+    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+        let exec = json!({
+            "callId": call.call_id,
+            "rootCallId": call.root_call_id(),
+            "name": call.name,
+            "arguments": call.arguments,
+        });
+        self.run(call, exec)
+    }
+    fn execute_in(&self, call: ToolInvocation, scope: ToolScope) -> BoxFuture<'static, ToolOutcome> {
+        let exec = exec_snapshot(&scope.exec);
+        self.run(call, exec)
+    }
+    fn output_schema(&self) -> Option<Value> {
+        self.output_schema.clone()
     }
 }
 

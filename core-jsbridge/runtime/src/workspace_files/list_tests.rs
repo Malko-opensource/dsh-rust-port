@@ -17,7 +17,8 @@ fn expected(links: bool) -> Vec<serde_json::Value> {
         .map(|(name, kind, size)| {
             let mut result = serde_json::json!({"name":name,"type":kind});
             if let Some(size) = size {
-                result["size"] = (*size as f64).into();
+                // `JSON.stringify` writes a whole size without a fraction (ask 45).
+                result["size"] = serde_json::json!(*size);
             }
             result
         })

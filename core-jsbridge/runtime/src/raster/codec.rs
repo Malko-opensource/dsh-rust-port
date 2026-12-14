@@ -2,7 +2,7 @@ use libloading::Library;
 use std::{
     ffi::{c_char, c_int, c_void, CStr},
     io,
-    path::PathBuf,
+    path::{Path, PathBuf},
     ptr,
     sync::{Mutex, OnceLock},
 };
@@ -48,19 +48,29 @@ impl Drop for Output<'_> {
     }
 }
 fn location() -> io::Result<PathBuf> {
-    let exe = std::env::current_exe()?;
+    location_for(&std::env::current_exe()?)
+}
+/// The codec next to `exe`, or, for a test or example binary that cargo runs
+/// from below the profile directory, the profile's `raster-codec` (where
+/// build.rs delivers it): `<profile>/deps/`, `<profile>/examples/`, or the
+/// unit's `<profile>/build/<pkg>/<hash>/out/` (cargo 1.100's build-dir layout).
+fn location_for(exe: &Path) -> io::Result<PathBuf> {
     let parent = exe
         .parent()
         .ok_or_else(|| io::Error::other("Missing executable directory"))?;
     let name = libloading::library_filename("atlas_raster");
     let path = parent.join("raster-codec").join(&name);
-    if !path.exists()
-        && matches!(
-            parent.file_name().and_then(|p| p.to_str()),
-            Some("examples" | "deps")
-        )
-    {
-        if let Some(profile) = parent.parent() {
+    if !path.exists() {
+        let profile = match parent.file_name().and_then(|p| p.to_str()) {
+            Some("examples" | "deps") => parent.parent(),
+            Some("out") => parent
+                .ancestors()
+                .nth(3)
+                .filter(|build| build.file_name().is_some_and(|dir| dir == "build"))
+                .and_then(Path::parent),
+            _ => None,
+        };
+        if let Some(profile) = profile {
             return Ok(profile.join("raster-codec").join(name));
         }
     }
@@ -191,5 +201,36 @@ impl Codec {
             unsafe { std::slice::from_raw_parts(raw.data.cast::<u8>(), raw.length) }.to_vec()
         };
         Ok((bytes, raw.width, raw.height))
+    }
+}
+
+#[cfg(test)]
+mod location_tests {
+    use super::location_for;
+
+    #[test]
+    fn test_and_example_binaries_find_the_profile_codec_in_both_cargo_layouts() {
+        let root = tempfile::tempdir().unwrap();
+        let profile = root.path().join("target").join("debug");
+        let name = libloading::library_filename("atlas_raster");
+        let codec = profile.join("raster-codec").join(&name);
+        for exe in [
+            profile.join("deps").join("ported_runtime-0123"),
+            profile.join("examples").join("probe"),
+            profile.join("build").join("ported-runtime").join("0123").join("out").join("ported_runtime-0123"),
+        ] {
+            assert_eq!(location_for(&exe).unwrap(), codec, "{}", exe.display());
+        }
+        // An installed binary keeps its own sidecar directory, and an `out`
+        // directory that is not a cargo unit is not a profile.
+        let installed = root.path().join("app").join("dsh");
+        assert_eq!(location_for(&installed).unwrap(), root.path().join("app").join("raster-codec").join(&name));
+        let stray = root.path().join("x").join("y").join("out").join("dsh");
+        assert_eq!(location_for(&stray).unwrap(), root.path().join("x").join("y").join("out").join("raster-codec").join(&name));
+        // A sidecar next to the binary wins over the profile's copy.
+        let unit = profile.join("build").join("ported-runtime").join("0123").join("out");
+        std::fs::create_dir_all(unit.join("raster-codec")).unwrap();
+        std::fs::write(unit.join("raster-codec").join(&name), b"").unwrap();
+        assert_eq!(location_for(&unit.join("t")).unwrap(), unit.join("raster-codec").join(&name));
     }
 }

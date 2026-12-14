@@ -212,9 +212,7 @@ impl Plugin for CommandGoalPlugin {
         let goals = ctx
             .get::<GoalService>("goals")
             .ok_or("goals service is unavailable")?;
-        // The original also declares `input.hint` (index.ts:196); the Rust
-        // commands registry has no hint field yet.
-        commands.register(
+        commands.register_with_input(
             ctx,
             CommandDefinition {
                 definition_id: Some("@deepseek-ai/dsh-command-goal".into()),
@@ -227,6 +225,7 @@ impl Plugin for CommandGoalPlugin {
                     Box::pin(async move { execute_goal_command(&goals, &invocation) })
                 }),
             },
+            "[<objective>|clear|edit <objective>|pause|resume]",
         )?;
         Ok(())
     }

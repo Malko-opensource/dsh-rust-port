@@ -22,7 +22,7 @@ use crate::plugin_host::registries::commands::{
     CommandDefinition, CommandInvocation, CommandResult, Commands,
 };
 use crate::plugin_host::registries::system_prompt::{
-    AssembleContext, PromptSection, SystemPrompt, Text,
+    AssembleContext, PromptSection, SectionLifecycle, SystemPrompt, Text,
 };
 use crate::plugin_host::registries::AgentRef;
 use crate::plugin_host::{BoxFuture, Context, ServiceBridge};
@@ -470,11 +470,8 @@ impl Plugin for PlanModePlugin {
             .get::<SystemPrompt>("systemPrompt")
             .ok_or("systemPrompt service is unavailable")?;
         let order = crate::plugins::core::section_order("PLAN_POLICY")?;
-        // The original sections also declare `retirement` texts and
-        // `plan:status` a `replacement: ''` (index.ts:204,217-219); the Rust
-        // systemPrompt registry has neither yet.
         let policy = controller.clone();
-        prompt.section(
+        prompt.section_with(
             ctx,
             PromptSection {
                 name: "plan:policy".into(),
@@ -482,15 +479,24 @@ impl Plugin for PlanModePlugin {
                 text: Text::Provided(Arc::new(move |context| policy.policy_text(context))),
                 interpolate: true,
             },
+            SectionLifecycle {
+                retirement: Some("Plan mode is no longer available. Its instructions no longer apply.".into()),
+                ..SectionLifecycle::default()
+            },
         )?;
         let status = controller.clone();
-        prompt.section(
+        prompt.section_with(
             ctx,
             PromptSection {
                 name: "plan:status".into(),
                 order: order + 1.0,
                 text: Text::Provided(Arc::new(move |context| status.status_text(context))),
                 interpolate: true,
+            },
+            SectionLifecycle {
+                replacement: Some(String::new()),
+                retirement: Some("Plan mode is inactive.".into()),
+                ..SectionLifecycle::default()
             },
         )?;
         let steps = controller.clone();
@@ -518,7 +524,7 @@ impl Plugin for PlanModePlugin {
         }))?;
         if let Some(commands) = ctx.get::<Commands>("commands") {
             let handler = controller.clone();
-            commands.register(
+            commands.register_with_input(
                 ctx,
                 CommandDefinition {
                     definition_id: Some("@deepseek-ai/dsh-plan-mode".into()),
@@ -531,6 +537,7 @@ impl Plugin for PlanModePlugin {
                         Box::pin(async move { command(&controller, &invocation) })
                     }),
                 },
+                "[off|message]",
             )?;
         }
         let tools = ctx.get::<Tools>("tools").ok_or("tools service is unavailable")?;

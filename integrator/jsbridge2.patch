@@ -1,0 +1,2751 @@
+--- a/runtime/src/sdk_cli/js_host.rs
++++ b/runtime/src/sdk_cli/js_host.rs
+@@ -10,9 +10,10 @@
+ //! plugin and the invocation they belong to; the plugin's own stdout and
+ //! console output go to stderr. The executable is `$DSH_NODE` or `node`.
+ //!
+-//! Bridged events: `agent/created`, `agent/turn-stopping` and `llm/stream`.
+-//! A plugin that listens to any other event is refused when it applies.
+-//! Besides the service bridges, three host surfaces are served here:
++//! Bridged events: `agent/created`, `agent/turn-stopping`, `llm/stream` and
++//! `tools/result`. A plugin that listens to any other event is refused when
++//! it applies. Besides the service bridges, these host surfaces are served
++//! here:
+ //! - `agent.ctx.plugin(def)` mounts `def` as a [`JsPlugin`] in the hook
+ //!   agent's scope (its registrations are that agent's);
+ //! - `commands.find(agent, name)` answers synchronously from the agent's
+@@ -20,15 +21,26 @@
+ //!   definition registered again (`{ ...found, name }`) reuses its handler;
+ //! - `commands.register(def)` during apply registers into the native
+ //!   registry under the plugin's fiber; a JavaScript handler runs in Node.
++//! - `tools.register(def)` during apply registers a [`JsTool`] (its
++//!   `output.schema` is the handler's output schema); the body, the
++//!   original pipeline's value snapshot/validation and `output.render` run
++//!   in Node. A plugin that cannot resolve `@deepseek-ai/dsh-tools` gets the
++//!   original's helpers bundled as `resources/sdk-cli-dsh-tools.js`.
++//! - `tools/result` listeners run synchronously while the pipeline waits;
++//!   `exec.agent.cancel(..)` they call is applied when they return.
+ use crate::plugin_host::fiber::{Inject, Plugin};
+ use crate::plugin_host::registries::agents::{AgentCreated, AgentTurnStopping};
+ use crate::plugin_host::registries::commands::{
+     CommandDefinition, CommandHandler, CommandInvocation, CommandResult, Commands,
+ };
+ use crate::plugin_host::registries::llm::{
+-    failure_chunk, BoxStream, ChunkStream, GenerateOptions, LlmStream, StreamNext,
++    BoxStream, ChunkStream, GenerateOptions, LlmStream, StreamNext,
+ };
+-use crate::plugin_host::registries::AgentRef;
++use crate::plugin_host::registries::tools::{
++    ToolDefinition, ToolErrorInfo, ToolExecution, ToolHandler, ToolInvocation, ToolOutcome,
++    ToolScope, Tools, ToolsResult,
++};
++use crate::plugin_host::registries::{AgentRef, Signal};
+ use crate::plugin_host::{BoxFuture, Context, Effect, FiberState};
+ use serde_json::{json, Value};
+ use std::collections::HashMap;
+@@ -36,9 +48,13 @@
+ use std::process::{Child, ChildStdin, Command, Stdio};
+ use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::{Arc, Mutex, Weak};
++use crate::agent_inbox_driver::CancelCause;
+ use tokio::sync::{mpsc, oneshot, watch};
+ 
+ const HOST: &str = include_str!("../../resources/sdk-cli-js-host.mjs");
++/// The original's tool-definition helpers (`@deepseek-ai/dsh-tools`
++/// src/schema.ts, bundled with its tsdown; see the patch notes).
++const DSH_TOOLS: &str = include_str!("../../resources/sdk-cli-dsh-tools.js");
+ /// Longest control frame accepted from the child.
+ const MAX_FRAME: u64 = 64 << 20;
+ 
+@@ -81,7 +97,7 @@
+     invocations: Mutex<HashMap<u64, Invoked>>,
+     /// Handlers of definitions `commands.find` showed, by token.
+     natives: Mutex<HashMap<String, Weak<CommandHandler>>>,
+-    /// Commands registered by plugin and key.
++    /// Commands and tools registered, by plugin and key.
+     registrations: Mutex<HashMap<(u64, u64), Effect>>,
+     /// Open `llm/stream` bridges: downstream pulls by call id.
+     streams: Mutex<HashMap<u64, mpsc::UnboundedSender<u64>>>,
+@@ -120,6 +136,67 @@
+     String::from_utf8_lossy(&out).into_owned()
+ }
+ 
++/// The helpers bundle in the execution world, written once per content.
++fn dsh_tools_path() -> Result<std::path::PathBuf, String> {
++    static PATH: std::sync::OnceLock<Result<std::path::PathBuf, String>> = std::sync::OnceLock::new();
++    PATH.get_or_init(|| {
++        use sha2::Digest;
++        let digest = sha2::Sha256::digest(DSH_TOOLS.as_bytes());
++        let tag: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
++        let dir = std::env::temp_dir().join(format!("dsh-sdk-cli-js-host-{tag}"));
++        let file = dir.join("dsh-tools.js");
++        if std::fs::read(&file).is_ok_and(|bytes| bytes == DSH_TOOLS.as_bytes()) {
++            return Ok(file);
++        }
++        let fail = |e: std::io::Error| format!("{}: {e}", file.display());
++        std::fs::create_dir_all(&dir).map_err(fail)?;
++        let staging = tempfile::NamedTempFile::new_in(&dir).map_err(fail)?;
++        std::fs::write(staging.path(), DSH_TOOLS).map_err(fail)?;
++        staging.persist(&file).map_err(|e| fail(e.error))?;
++        Ok(file)
++    })
++    .clone()
++}
++
++/// `AgentCancelCause` as JavaScript passes it.
++fn cancel_cause(value: &Value) -> Result<CancelCause, String> {
++    match value["kind"].as_str() {
++        Some("user") => Ok(CancelCause::User),
++        Some("parent") => Ok(CancelCause::Parent),
++        Some("disposed") => Ok(CancelCause::Disposed),
++        Some("hook") => match value["reason"].as_str() {
++            Some(reason) => Ok(CancelCause::Hook {
++                reason: reason.to_owned(),
++            }),
++            None => Err("agent.cancel(): a hook cause needs a string reason".to_owned()),
++        },
++        _ => Err(format!("agent.cancel(): unknown cause {value}")),
++    }
++}
++
++/// The execution a JavaScript listener or tool body sees.
++fn exec_snapshot(exec: &ToolExecution) -> Value {
++    let mut value = json!({
++        "callId": exec.call_id,
++        "rootCallId": exec.root_call_id,
++        "name": exec.name,
++        "arguments": exec.arguments,
++        "aborted": *exec.signal.borrow(),
++    });
++    if let Some(parent) = &exec.parent {
++        value["parent"] = parent.clone().into();
++    }
++    value
++}
++
++fn agent_snapshot(agent: &AgentRef) -> Value {
++    json!({
++        "id": agent.id(),
++        "header": agent.header(),
++        "messages": agent.messages().unwrap_or_default(),
++    })
++}
++
+ fn reply_of(message: &Value) -> Reply {
+     match message["error"].as_str() {
+         Some(error) => Err(error.to_owned()),
+@@ -189,7 +266,13 @@
+     /// Start the Node.js child; must run inside the Tokio runtime.
+     pub fn start() -> Result<Arc<Self>, String> {
+         let node = std::env::var("DSH_NODE").unwrap_or_else(|_| "node".into());
+-        let mut child = Command::new(&node)
++        let mut command = Command::new(&node);
++        // Without the helpers a plugin's tools.register() fails loudly.
++        match dsh_tools_path() {
++            Ok(path) => drop(command.env("DSH_JS_HOST_DSH_TOOLS", path)),
++            Err(error) => eprintln!("dsh: local plugin host: dsh-tools helpers: {error}"),
++        }
++        let mut child = command
+             .args(["--input-type=module", "-e", HOST])
+             .stdin(Stdio::piped())
+             .stdout(Stdio::piped())
+@@ -388,6 +471,9 @@
+         method: &str,
+         args: &[Value],
+     ) -> Result<Value, String> {
++        if method == "cancel" {
++            return self.agent_cancel(invocation, args);
++        }
+         if method != "plugin" {
+             return Err(format!(
+                 "agent.ctx.{method}() is not bridged to JavaScript plugins yet"
+@@ -435,9 +521,132 @@
+                 .error()
+                 .unwrap_or_else(|| format!("plugin {name} failed to apply"))),
+             _ => Ok(Value::Null),
++        }
++    }
++
++    /// `agent.cancel(cause, { keepInbox })` from a hook or tool body, for
++    /// the agent of that invocation.
++    fn agent_cancel(&self, invocation: u64, args: &[Value]) -> Result<Value, String> {
++        let agent = self
++            .invocations
++            .lock()
++            .unwrap()
++            .get(&invocation)
++            .map(|invoked| invoked.agent.clone())
++            .ok_or("agent.cancel() is bridged only inside an agent hook, tool or tools/result listener")?;
++        if args.first().and_then(Value::as_str) != Some(agent.id().as_str()) {
++            return Err("agent.cancel() is bridged only for the agent of the running invocation".into());
++        }
++        let cause = cancel_cause(args.get(1).unwrap_or(&Value::Null))?;
++        agent.cancel(cause, args.get(2) == Some(&Value::Bool(true)))?;
++        Ok(Value::Null)
++    }
++
++    /// Run a plugin's `tools/result` listeners for one settled call. They
++    /// run synchronously, as the original's emit does: this thread waits
++    /// for Node (its stdout reader settles the waiter), then applies their
++    /// `agent.cancel` calls in order and reports their failures.
++    fn emit_tools_result(&self, plugin: u64, exec: &ToolExecution, outcome: &ToolOutcome) {
++        let ctx = self
++            .plugins
++            .lock()
++            .unwrap()
++            .get(&plugin)
++            .map(|mounted| mounted.ctx.clone());
++        let Some(ctx) = ctx else { return };
++        let mut result = json!({"content": outcome.content, "isError": outcome.is_error});
++        if let Some(value) = &outcome.value {
++            result["value"] = value.clone();
++        }
++        if let Some(meta) = &outcome.meta {
++            result["meta"] = meta.clone();
++        }
++        if let Some(error) = &outcome.error {
++            result["error"] = json!({"message": error.message});
++            if let Some(info) = &error.info {
++                result["error"]["info"] = json!({"name": info.name, "code": info.code});
++            }
++        }
++        let mut frame = json!({
++            "type": "emit",
++            "event": "tools/result",
++            "plugin": plugin,
++            "exec": exec_snapshot(exec),
++            "result": result,
++        });
++        if let Some(agent) = &exec.agent {
++            frame["agent"] = agent_snapshot(agent);
++            if let Some(view) = self.command_view(plugin, agent) {
++                frame["commands"] = view;
++            }
+         }
++        let reply = match self.request_blocking(frame) {
++            Ok(reply) => reply,
++            Err(error) => {
++                ctx.warn(format!("tools/result listener failed: {error}"));
++                return;
++            }
++        };
++        for effect in reply["effects"].as_array().into_iter().flatten() {
++            let applied = match &exec.agent {
++                Some(agent) if effect["agent"].as_str() == Some(agent.id().as_str()) => {
++                    cancel_cause(&effect["cancel"])
++                        .and_then(|cause| agent.cancel(cause, effect["keepInbox"] == true))
++                }
++                _ => Err("agent.cancel() is bridged only for the agent of the call".to_owned()),
++            };
++            if let Err(error) = applied {
++                ctx.warn(format!("tools/result listener failed: {error}"));
++            }
++        }
++        for error in reply["errors"].as_array().into_iter().flatten() {
++            ctx.warn(format!(
++                "tool \"{}\" ({}): tools/result observer failed: {}",
++                exec.name,
++                exec.call_id,
++                error.as_str().unwrap_or_default()
++            ));
++        }
+     }
+ 
++    /// Register the tools a plugin's apply registered.
++    fn register_tools(
++        self: &Arc<Self>,
++        ctx: &Context,
++        plugin: u64,
++        registered: &[Value],
++    ) -> Result<(), String> {
++        if registered.is_empty() {
++            return Ok(());
++        }
++        let tools = ctx
++            .get::<Tools>("tools")
++            .ok_or("tools.register() needs the tools service")?;
++        for entry in registered {
++            let key = entry["key"].as_u64().unwrap_or_default();
++            let name = entry["name"].as_str().unwrap_or_default().to_owned();
++            let definition = ToolDefinition {
++                name: name.clone(),
++                description: entry["description"].as_str().unwrap_or_default().to_owned(),
++                parameters: entry["parameters"].clone(),
++                defer_loading: entry["deferLoading"] == true,
++            };
++            let handler: Arc<dyn ToolHandler> = Arc::new(JsTool {
++                host: Arc::downgrade(self),
++                plugin,
++                key,
++                name,
++                output_schema: entry.get("outputSchema").cloned(),
++            });
++            let effect = tools.register(ctx, definition, Some(handler))?;
++            self.registrations
++                .lock()
++                .unwrap()
++                .insert((plugin, key), effect);
++        }
++        Ok(())
++    }
++
+     /// The commands `agent` sees, as `commands.find` returns them (the
+     /// handler is a token). `None` when the plugin does not inject
+     /// `commands`.
+@@ -516,11 +725,7 @@
+         );
+         frame["id"] = id.into();
+         frame["plugin"] = plugin.into();
+-        frame["agent"] = json!({
+-            "id": agent.id(),
+-            "header": agent.header(),
+-            "messages": agent.messages().unwrap_or_default(),
+-        });
++        frame["agent"] = agent_snapshot(&agent);
+         frame["payload"] = payload;
+         if let Some(view) = self.command_view(plugin, &agent) {
+             frame["commands"] = view;
+@@ -885,6 +1090,16 @@
+                                 )
+                                 .await
+                             })
++                        },
++                    ))?;
++                }
++                "tools/result" => {
++                    let host = Arc::downgrade(&self.host);
++                    ctx.on::<ToolsResult>(Arc::new(
++                        move |exec: &ToolExecution, outcome: &ToolOutcome| {
++                            if let Some(host) = host.upgrade() {
++                                host.emit_tools_result(index, exec, outcome);
++                            }
+                         },
+                     ))?;
+                 }
+@@ -907,10 +1122,71 @@
+             }
+         }
+         let registered = applied["commands"].as_array().cloned().unwrap_or_default();
+-        self.host.register_commands(ctx, index, &registered)
++        self.host.register_commands(ctx, index, &registered)?;
++        let registered = applied["tools"].as_array().cloned().unwrap_or_default();
++        self.host.register_tools(ctx, index, &registered)
++    }
++}
++
++/// A tool a JavaScript plugin registered: its body runs in Node.
++struct JsTool {
++    host: Weak<JsHost>,
++    plugin: u64,
++    key: u64,
++    name: String,
++    output_schema: Option<Value>,
++}
++
++impl JsTool {
++    fn run(&self, call: ToolInvocation, exec: Value) -> BoxFuture<'static, ToolOutcome> {
++        let host = self.host.upgrade();
++        let (plugin, key, name) = (self.plugin, self.key, self.name.clone());
++        Box::pin(async move {
++            let Some(host) = host else {
++                return ToolOutcome::failure("local plugin host exited", None);
++            };
++            let frame = json!({"type": "tool", "key": key, "name": name});
++            let signal: Signal = call.signal.clone();
++            match host.invoke(plugin, frame, call.agent, exec, Some(signal)).await {
++                Ok(reply) => match reply.get("error") {
++                    Some(error) => ToolOutcome::failure(
++                        error["message"].as_str().unwrap_or_default(),
++                        error.get("info").map(|info| ToolErrorInfo {
++                            name: info["name"].as_str().unwrap_or_default().to_owned(),
++                            code: info["code"].as_str().unwrap_or_default().to_owned(),
++                            reason: None,
++                        }),
++                    ),
++                    None => ToolOutcome::success(
++                        reply["content"].as_array().cloned().unwrap_or_default(),
++                        reply["value"].clone(),
++                    ),
++                },
++                Err(error) => ToolOutcome::failure(error, None),
++            }
++        })
+     }
+ }
+ 
++impl ToolHandler for JsTool {
++    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
++        let exec = json!({
++            "callId": call.call_id,
++            "rootCallId": call.root_call_id(),
++            "name": call.name,
++            "arguments": call.arguments,
++        });
++        self.run(call, exec)
++    }
++    fn execute_in(&self, call: ToolInvocation, scope: ToolScope) -> BoxFuture<'static, ToolOutcome> {
++        let exec = exec_snapshot(&scope.exec);
++        self.run(call, exec)
++    }
++    fn output_schema(&self) -> Option<Value> {
++        self.output_schema.clone()
++    }
++}
++
+ #[cfg(test)]
+ #[path = "js_host_tests.rs"]
+ mod tests;
+--- a/runtime/src/sdk_cli/js_host_tests.rs
++++ b/runtime/src/sdk_cli/js_host_tests.rs
+@@ -490,5 +490,278 @@
+     assert!(
+         error.contains("calling the native handler of command \"permission\" directly is not bridged to JavaScript plugins yet"),
+         "{error}"
++    );
++}
++
++/// packages/core/tools/tests/fixtures/literal-sdk.ts, verbatim (TypeScript;
++/// `@deepseek-ai/dsh-tools` resolves to the bundled helpers here).
++const LITERAL_SDK: &str = r#"/** Tool documentation containing literal template syntax for recorded PTC replay. */
++
++import type { Context } from '@deepseek-ai/cordis'
++import { defineTool } from '@deepseek-ai/dsh-tools'
++
++export const name = 'literal-sdk'
++export const inject = ['tools']
++
++export function apply(ctx: Context): void {
++  ctx.tools.register(defineTool({
++    name: 'template_echo',
++    description: 'Echo template text such as {{item}}, {{model}}, or {{ item }} without substitution.',
++    parameters: { text: { type: 'string', required: true } },
++    output: {
++      schema: { type: 'string' },
++      render: (_args, value) => [{ type: 'text', text: value }],
++    },
++    execute: args => Promise.resolve(args.text),
++  }))
++}
++"#;
++
++/// snapshots/sdk/ptc-cancel/cancel.mjs, verbatim.
++const PTC_CANCEL: &str = r#"/** Cancel after the PTC process completes a nested job_list call. */
++export const name = 'ptc-cancel-fixture'
++export const inject = ['tools']
++export function apply(ctx) {
++  ctx.on('tools/result', (exec) => {
++    if (exec.name === 'job_list' && exec.parent !== undefined && exec.agent !== undefined) {
++      exec.agent.cancel({ kind: 'user' })
++    }
++  })
++}
++"#;
++
++/// Run one call of `name` through the tools pipeline.
++async fn run_tool(h: &Harness, agent: &AgentRef, name: &str, arguments: Value, parent: Option<&str>) -> ToolOutcome {
++    let tools = h.ctx.get::<Tools>("tools").unwrap();
++    let entry = tools.entry_for(name, Some(&agent.id())).unwrap();
++    let call = crate::plugin_host::registries::tools::ToolCall {
++        agent: agent.clone(),
++        parent: parent.map(str::to_owned),
++        root_call_id: parent.map(|_| "root".to_owned()),
++        turn: 1,
++        step: 1,
++        call_id: format!("call-{name}"),
++        name: name.to_owned(),
++        arguments,
++        call_seq: 0,
++        signal: crate::plugin_host::registries::never(),
++        tool_step: None,
++    };
++    let prepared = tools.prepare(call, entry, None).await;
++    let dispatched = tools.dispatch(prepared).await;
++    tools.complete(dispatched).await
++}
++
++#[tokio::test]
++async fn literal_sdk_registers_template_echo_with_its_output_schema() {
++    let h = harness();
++    let fiber = h.mount_js("literal-sdk.ts", LITERAL_SDK, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let tools = h.ctx.get::<Tools>("tools").unwrap();
++    let entry = tools.entry_for("template_echo", None).unwrap().unwrap();
++    // defineTool's projection, recorded by running the original helper.
++    assert_eq!(
++        entry.definition.to_json(),
++        json!({
++            "name": "template_echo",
++            "description": "Echo template text such as {{item}}, {{model}}, or {{ item }} without substitution.",
++            "parameters": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
++        })
+     );
++    assert_eq!(entry.handler.unwrap().output_schema(), Some(json!({"type": "string"})));
++    let agent = h.create("s1").await.unwrap();
++    let echoed = run_tool(&h, &agent, "template_echo", json!({"text": "a {{item}}"}), None).await;
++    assert!(!echoed.is_error, "{:?}", echoed.content);
++    assert_eq!(echoed.content, [json!({"type": "text", "text": "a {{item}}"})]);
++    assert_eq!(echoed.value, Some(json!("a {{item}}")));
++    // defineTool validates its arguments: a HarnessError keeps its identity.
++    let invalid = run_tool(&h, &agent, "template_echo", json!({}), None).await;
++    assert!(invalid.is_error);
++    assert_eq!(
++        invalid.content,
++        [json!({"type": "text", "text": "Error: invalid arguments: missing required property \"text\""})]
++    );
++    let info = invalid.error.unwrap().info.unwrap();
++    assert_eq!((info.name.as_str(), info.code.as_str()), ("ToolArgsError", "INVALID_ARGS"));
++    // Unloading the plugin withdraws the tool.
++    fiber.stop_and_settle(&h.ctx).await;
++    assert!(tools.entry_for("template_echo", None).unwrap().is_none());
+ }
++
++#[tokio::test]
++async fn a_javascript_tool_value_is_validated_and_rendered_as_the_original_pipeline_does() {
++    let h = harness();
++    let source = r#"
++export const inject = ['tools']
++const tool = (name, execute, render = (_args, value) => [{ type: 'text', text: String(value) }]) => ({
++  name, description: name, parameters: { type: 'object', properties: {} },
++  output: { schema: { type: 'string' }, render }, execute,
++})
++export function apply(ctx) {
++  ctx.tools.register(tool('wrong_type', async () => 5))
++  ctx.tools.register(tool('bad_render', async () => 'x', () => { throw new Error('boom') }))
++  ctx.tools.register(tool('plain_throw', async () => { throw new Error('plain') }))
++}
++"#;
++    let fiber = h.mount_js("values.mjs", source, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let agent = h.create("s1").await.unwrap();
++    let wrong = run_tool(&h, &agent, "wrong_type", json!({}), None).await;
++    assert_eq!(
++        wrong.content,
++        [json!({"type": "text", "text": "Error: tool \"wrong_type\" returned invalid output: \"value\" must be a string"})]
++    );
++    assert_eq!(wrong.error.unwrap().info.unwrap().code, "INVALID_TOOL_OUTPUT");
++    let render = run_tool(&h, &agent, "bad_render", json!({}), None).await;
++    assert_eq!(
++        render.content,
++        [json!({"type": "text", "text": "Error: tool \"bad_render\" returned invalid output: output.render failed: boom"})]
++    );
++    let plain = run_tool(&h, &agent, "plain_throw", json!({}), None).await;
++    assert_eq!(plain.content, [json!({"type": "text", "text": "Error: plain"})]);
++    assert!(plain.error.unwrap().info.is_none());
++}
++
++#[tokio::test]
++async fn unbridged_tool_members_refuse_the_registration() {
++    let h = harness();
++    let source = r#"
++export const inject = ['tools']
++export function apply(ctx) {
++  ctx.tools.register({
++    name: 'slow', description: '', parameters: {}, timeoutMs: 5,
++    output: { schema: {}, render: () => [] }, execute: async () => null,
++  })
++}
++"#;
++    let fiber = h.mount_js("unbridged-tool.mjs", source, json!({}));
++    assert_eq!(fiber.state(), FiberState::Failed);
++    assert_eq!(
++        fiber.error().as_deref(),
++        Some("tool \"slow\": timeoutMs is not bridged to JavaScript plugins yet")
++    );
++}
++
++/// An agent that records `agent.cancel` (the pipeline runs on its context).
++struct CancelProbe {
++    ctx: Context,
++    cancels: Mutex<Vec<(crate::agent_inbox_driver::CancelCause, bool)>>,
++}
++
++impl crate::plugin_host::registries::AgentHandle for CancelProbe {
++    fn id(&self) -> String {
++        "probe".into()
++    }
++    fn header(&self) -> Value {
++        json!({})
++    }
++    fn cwd(&self) -> String {
++        String::new()
++    }
++    fn context(&self) -> Context {
++        self.ctx.clone()
++    }
++    fn append(&self, _: &str, _: Value, _: Option<Vec<u64>>, _: bool) -> Result<u64, String> {
++        Ok(0)
++    }
++    fn messages(&self) -> Result<Vec<Value>, String> {
++        Ok(Vec::new())
++    }
++    fn inject(&self, _: Value) -> Result<(), String> {
++        Ok(())
++    }
++    fn event_at(&self, _: u64) -> Option<Arc<Value>> {
++        None
++    }
++    fn snapshot_events(&self, _: u64, _: Option<u64>) -> Vec<Arc<Value>> {
++        Vec::new()
++    }
++    fn status(&self) -> crate::plugin_host::registries::AgentStatusKind {
++        crate::plugin_host::registries::AgentStatusKind::Running
++    }
++    fn cancel(&self, cause: crate::agent_inbox_driver::CancelCause, keep_inbox: bool) -> Result<(), String> {
++        self.cancels.lock().unwrap().push((cause, keep_inbox));
++        Ok(())
++    }
++}
++
++fn native_job_list(h: &Harness) {
++    struct JobList;
++    impl ToolHandler for JobList {
++        fn execute(&self, _call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
++            Box::pin(async { ToolOutcome::success(vec![json!({"type": "text", "text": "[]"})], json!([])) })
++        }
++    }
++    let tools = h.ctx.get::<Tools>("tools").unwrap();
++    let definition = ToolDefinition {
++        name: "job_list".into(),
++        description: String::new(),
++        parameters: json!({"type": "object", "properties": {}}),
++        defer_loading: false,
++    };
++    tools.register(&h.ctx, definition, Some(Arc::new(JobList))).unwrap();
++}
++
++#[tokio::test]
++async fn ptc_cancel_cancels_the_agent_when_a_nested_job_list_settles() {
++    let h = harness();
++    native_job_list(&h);
++    let fiber = h.mount_js("cancel.mjs", PTC_CANCEL, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let probe = Arc::new(CancelProbe {
++        ctx: h.ctx.clone(),
++        cancels: Mutex::default(),
++    });
++    let agent: AgentRef = probe.clone();
++    // A model-direct call has no parent: no cancellation.
++    let direct = run_tool(&h, &agent, "job_list", json!({}), None).await;
++    assert!(!direct.is_error);
++    assert!(probe.cancels.lock().unwrap().is_empty());
++    // A program call: cancelled with the user cause, before the pipeline
++    // returns its result (the original's emit runs the listener in place).
++    let nested = run_tool(&h, &agent, "job_list", json!({}), Some("outer")).await;
++    assert!(!nested.is_error);
++    assert_eq!(
++        *probe.cancels.lock().unwrap(),
++        [(crate::agent_inbox_driver::CancelCause::User, false)]
++    );
++}
++
++#[tokio::test]
++async fn tools_result_listeners_see_the_execution_and_their_failures_are_contained() {
++    let h = harness();
++    native_job_list(&h);
++    let source = r#"
++export const inject = ['tools']
++export function apply(ctx) {
++  ctx.on('tools/result', (exec, result) => {
++    if (typeof exec.parent !== 'symbol' || typeof exec.token !== 'symbol') throw new Error('tokens')
++    if (exec.callId !== 'call-job_list' || exec.rootCallId !== 'root' || result.isError) throw new Error('exec')
++    if (Object.isFrozen(result) !== true || result.value.length !== 0) throw new Error('result')
++    exec.agent.cancel({ kind: 'hook', reason: 'seen' }, { keepInbox: true })
++    exec.agent.cancel({ kind: 'nope' })
++  })
++  ctx.on('tools/result', () => { throw new Error('second listener fails') })
++  ctx.on('tools/result', (exec) => { exec.deferContext })
++}
++"#;
++    let fiber = h.mount_js("observer.mjs", source, json!({}));
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let probe = Arc::new(CancelProbe {
++        ctx: h.ctx.clone(),
++        cancels: Mutex::default(),
++    });
++    let agent: AgentRef = probe.clone();
++    let nested = run_tool(&h, &agent, "job_list", json!({}), Some("outer")).await;
++    // Listener failures do not change the result; valid cancels apply.
++    assert!(!nested.is_error);
++    assert_eq!(
++        *probe.cancels.lock().unwrap(),
++        [(
++            crate::agent_inbox_driver::CancelCause::Hook {
++                reason: "seen".into()
++            },
++            true
++        )]
++    );
++}
+--- a/runtime/resources/sdk-cli-js-host.mjs
++++ b/runtime/resources/sdk-cli-js-host.mjs
+@@ -5,6 +5,7 @@
+ // Rust) and on the saved stdout writer (to Rust). Plugin output written to
+ // stdout or the console goes to stderr, so it cannot corrupt the channel.
+ import { AsyncLocalStorage } from 'node:async_hooks'
++import { registerHooks } from 'node:module'
+ import { createInterface } from 'node:readline'
+ import { pathToFileURL } from 'node:url'
+ 
+@@ -14,6 +15,31 @@
+   console[level] = (...args) => process.stderr.write(`${args.map(String).join(' ')}\n`)
+ }
+ 
++// `@deepseek-ai/dsh-tools` for a plugin that cannot resolve an installed
++// build: the original's tool-definition helpers, bundled with the runtime
++// (`sdk-cli-dsh-tools.js`). The host also validates JavaScript tools' values
++// with it.
++const DSH_TOOLS = process.env.DSH_JS_HOST_DSH_TOOLS
++const DSH_TOOLS_URL = DSH_TOOLS === undefined || DSH_TOOLS === '' ? undefined : pathToFileURL(DSH_TOOLS).href
++if (DSH_TOOLS_URL !== undefined) {
++  registerHooks({
++    resolve(specifier, context, next) {
++      try {
++        return next(specifier, context)
++      } catch (error) {
++        if (specifier !== '@deepseek-ai/dsh-tools' || error?.code !== 'ERR_MODULE_NOT_FOUND') throw error
++        return { url: DSH_TOOLS_URL, format: 'module', shortCircuit: true }
++      }
++    },
++  })
++}
++let toolHelpers
++async function toolsHelpers() {
++  if (DSH_TOOLS_URL === undefined) throw new Error('tools.register() needs the runtime\'s dsh-tools helpers (DSH_JS_HOST_DSH_TOOLS is unset)')
++  toolHelpers ??= import(DSH_TOOLS_URL)
++  return toolHelpers
++}
++
+ const plugins = new Map()
+ const pending = new Map()
+ const invocation = new AsyncLocalStorage()
+@@ -27,7 +53,12 @@
+ const NATIVE = Symbol('dsh.nativeCommand')
+ let nextCall = 0
+ let nextDefinition = 0
+-let nextCommand = 0
++// Keys of commands and tools a plugin registered (one sequence: Rust keeps
++// both in one table).
++let nextRegistration = 0
++// `exec.token` / `exec.parent` of executions `tools/result` has shown, by
++// call id, until that call's own result.
++const executionTokens = new Map()
+ 
+ function send(frame) {
+   channel(`${JSON.stringify(frame)}\n`)
+@@ -77,6 +108,21 @@
+     id: snapshot.id,
+     toJSON: () => ({ id: snapshot.id }),
+     ctx: agentContext(owner, snapshot.id),
++    // `agent.cancel(cause, { keepInbox })` is synchronous: inside a
++    // `tools/result` listener it is applied by Rust right after the
++    // listeners return (as the original's emit runs it in place); inside a
++    // hook or tool it is a call to Rust.
++    cancel(cause, options = {}) {
++      const keepInbox = options?.keepInbox === true
++      const active = invocation.getStore()
++      if (active?.effects !== undefined) {
++        if (active.closed) throw new Error('agent.cancel() after a tools/result listener returned is not bridged to JavaScript plugins yet')
++        active.effects.push({ agent: snapshot.id, cancel: cause ?? null, keepInbox })
++        return
++      }
++      call(owner, '$agent', 'cancel', [snapshot.id, cause ?? null, keepInbox])
++        .catch(error => process.stderr.write(`agent.cancel: ${error instanceof Error ? error.message : error}\n`))
++    },
+     session: {
+       id: snapshot.id,
+       header: snapshot.header,
+@@ -132,7 +178,7 @@
+       if (typeof handler !== 'function') {
+         throw new TypeError(`command "${definition?.name}" handler must be a function`)
+       }
+-      const key = ++nextCommand
++      const key = ++nextRegistration
+       const native = handler[NATIVE]
+       if (native === undefined) plugin.commandHandlers.set(key, handler)
+       plugin.registrations.push({
+@@ -153,6 +199,54 @@
+         const unsent = plugin.registrations.findIndex(entry => entry.key === key)
+         if (unsent !== -1) plugin.registrations.splice(unsent, 1)
+         // An unloading plugin's registrations end with its Rust fiber.
++        else if (plugin.releasing === undefined) send({ type: 'unregister', plugin: index, key })
++      }
++    },
++  }, {
++    get: (target, key) => key in target ? target[key] : typeof key === 'string' ? forward(key) : undefined,
++  })
++}
++
++// Definition members whose host behaviour is not bridged: registering a tool
++// that carries one fails loudly instead of dropping it.
++const UNBRIDGED_TOOL_MEMBERS = ['finalizeContent', 'projectContent', 'presentCall', 'presentResult', 'isConcurrencySafe', 'timeoutMs', 'guidance']
++
++function toolsFor(index, plugin) {
++  const forward = method => (...args) =>
++    call(index, 'tools', method, args.filter(arg => !(arg instanceof AbortSignal)))
++  return new Proxy({
++    register(definition) {
++      if (!plugin.applying) {
++        throw new Error('tools.register() is bridged to JavaScript plugins only while they apply')
++      }
++      const name = definition?.name
++      if (typeof name !== 'string' || name === '') throw new TypeError('tool name must be a non-empty string')
++      if (typeof definition.execute !== 'function') throw new TypeError(`tool "${name}" execute must be a function`)
++      if (typeof definition.output?.render !== 'function') throw new TypeError(`tool "${name}" output.render must be a function`)
++      for (const member of UNBRIDGED_TOOL_MEMBERS) {
++        if (definition[member] !== undefined) throw new Error(`tool "${name}": ${member} is not bridged to JavaScript plugins yet`)
++      }
++      if (definition.output.presentationMeta !== undefined) {
++        throw new Error(`tool "${name}": output.presentationMeta is not bridged to JavaScript plugins yet`)
++      }
++      if (DSH_TOOLS_URL === undefined) throw new Error(`tool "${name}": tools.register() needs the runtime's dsh-tools helpers (DSH_JS_HOST_DSH_TOOLS is unset)`)
++      const key = ++nextRegistration
++      plugin.toolDefinitions.set(key, definition)
++      plugin.toolRegistrations.push({
++        key,
++        name,
++        description: definition.description ?? '',
++        parameters: definition.parameters ?? { type: 'object', properties: {} },
++        ...definition.deferLoading === true ? { deferLoading: true } : {},
++        ...definition.output.schema === undefined ? {} : { outputSchema: definition.output.schema },
++      })
++      let released = false
++      return () => {
++        if (released) return
++        released = true
++        plugin.toolDefinitions.delete(key)
++        const unsent = plugin.toolRegistrations.findIndex(entry => entry.key === key)
++        if (unsent !== -1) plugin.toolRegistrations.splice(unsent, 1)
+         else if (plugin.releasing === undefined) send({ type: 'unregister', plugin: index, key })
+       }
+     },
+@@ -170,6 +264,9 @@
+     // Commands registered during apply, sent with the apply result.
+     registrations: [],
+     commandHandlers: new Map(),
++    // Tools registered during apply, sent with the apply result.
++    toolRegistrations: [],
++    toolDefinitions: new Map(),
+     applying: false,
+     releasing: undefined,
+   }
+@@ -179,6 +276,7 @@
+       : undefined,
+   })
+   const commands = commandsFor(index, plugin)
++  const tools = toolsFor(index, plugin)
+   plugin.ctx = new Proxy({
+     on(event, handler) {
+       const list = plugin.handlers.get(event) ?? []
+@@ -214,6 +312,7 @@
+   }, {
+     get: (target, key) => key in target ? target[key]
+       : key === 'commands' ? commands
++        : key === 'tools' ? tools
+         : typeof key === 'string' ? serviceProxy(key) : undefined,
+   })
+   return plugin
+@@ -241,6 +340,7 @@
+     await Promise.all([...plugin.settling])
+     plugin.handlers.clear()
+     plugin.commandHandlers.clear()
++    plugin.toolDefinitions.clear()
+   })()
+   await plugin.releasing
+ }
+@@ -261,7 +361,11 @@
+   } finally {
+     plugin.applying = false
+   }
+-  return { events: [...plugin.handlers.keys()], commands: plugin.registrations.splice(0) }
++  return {
++    events: [...plugin.handlers.keys()],
++    commands: plugin.registrations.splice(0),
++    tools: plugin.toolRegistrations.splice(0),
++  }
+ }
+ 
+ // Run `body` as invocation `frame.id` for the frame's agent; the Rust side
+@@ -299,9 +403,169 @@
+       attachments: frame.payload.attachments ?? [],
+       signal,
+     })
++  })
++}
++
++function toolErrorMessage(error) {
++  try {
++    if (error instanceof Error) return error.message
++    if (typeof error === 'object' && error !== null && typeof error.message === 'string') return error.message
++    return String(error)
++  } catch {
++    return '<unprintable thrown value>'
++  }
++}
++
++// `{ name, code }` of a thrown HarnessError (any copy of the class), else undefined.
++function errorInfo(error) {
++  try {
++    for (let proto = Object.getPrototypeOf(error); proto !== null && proto !== undefined; proto = Object.getPrototypeOf(proto)) {
++      if (proto.constructor?.name === 'HarnessError') return { name: error.name, code: error.code }
++    }
++  } catch {}
++  return undefined
++}
++
++// The failure of a JavaScript tool body: `toolErrorResult` of the original
++// pipeline, an unclassified cancellation after the caller's abort included.
++function toolFailure(error, signal) {
++  let info = errorInfo(error)
++  if (info === undefined && signal.aborted) {
++    try {
++      if (error === signal.reason || (error instanceof Error && error.name === 'AbortError')) info = { name: 'AbortError', code: 'ABORTED' }
++    } catch {}
++  }
++  return { message: toolErrorMessage(error), ...info === undefined ? {} : { info } }
++}
++
++function lossless(value) {
++  try {
++    const text = JSON.stringify(value)
++    return text === undefined ? undefined : JSON.parse(text)
++  } catch {
++    return undefined
++  }
++}
++
++function deepFreeze(value) {
++  if (value !== null && typeof value === 'object') {
++    for (const item of Object.values(value)) deepFreeze(item)
++    Object.freeze(value)
++  }
++  return value
++}
++
++function tokenOf(callId) {
++  if (callId === undefined || callId === null) return undefined
++  return executionTokens.get(callId) ?? Symbol('dsh.tool.execution')
++}
++
++// Members of the original execution the bridge does not carry: reading one
++// fails loudly instead of reading as undefined.
++const UNBRIDGED_EXEC_MEMBERS = new Set(['deferContext', 'toolStep', 'definition', 'schema'])
++
++function execOf(snapshot, agent, signal) {
++  const exec = {
++    callId: snapshot.callId,
++    rootCallId: snapshot.rootCallId,
++    name: snapshot.name,
++    arguments: deepFreeze(structuredClone(snapshot.arguments ?? null)),
++    ...agent === undefined ? {} : { agent },
++    ...snapshot.parent === undefined ? {} : { parent: tokenOf(snapshot.parent) },
++    token: tokenOf(snapshot.callId),
++    signal,
++  }
++  return new Proxy(Object.freeze(exec), {
++    get: (target, key) => {
++      if (typeof key === 'string' && UNBRIDGED_EXEC_MEMBERS.has(key)) {
++        throw new Error(`exec.${key} is not bridged to JavaScript plugins yet`)
++      }
++      return target[key]
++    },
+   })
+ }
+ 
++// The original pipeline's `createSuccessResult`: snapshot, validate against
++// output.schema, render.
++async function toolSuccess(definition, args, candidate) {
++  const { __dshValidateJsonSchemaValue: validate, __dshToolOutputError: ToolOutputError } = await toolsHelpers()
++  const value = lossless(candidate)
++  if (value === undefined) throw new ToolOutputError(definition.name, ['value is not lossless JSON'])
++  const violations = validate(definition.output.schema, value, 'value')
++  if (violations.length > 0) throw new ToolOutputError(definition.name, violations)
++  deepFreeze(value)
++  let rendered
++  try {
++    rendered = definition.output.render(args, value)
++  } catch (error) {
++    throw new ToolOutputError(definition.name, [`output.render failed: ${toolErrorMessage(error)}`])
++  }
++  const content = lossless(rendered)
++  if (content === undefined) throw new ToolOutputError(definition.name, ['output.render returned non-lossless JSON'])
++  return { content, value }
++}
++
++// One call of a tool a plugin registered: `{ content, value }` or
++// `{ error: { message, info? } }`.
++function tool(frame) {
++  return invoke(frame, async (plugin, agent, signal) => {
++    const definition = plugin.toolDefinitions.get(frame.key)
++    if (definition === undefined) throw new Error(`tool "${frame.name}" is no longer registered`)
++    const exec = execOf(frame.payload, agent, signal)
++    try {
++      const value = await definition.execute(exec.arguments, exec)
++      return await toolSuccess(definition, exec.arguments, value)
++    } catch (error) {
++      return { error: toolFailure(error, signal) }
++    }
++  })
++}
++
++// `tools/result` (emit): the plugin's listeners run synchronously, as the
++// original runs emit listeners; a returned promise is not awaited (its
++// rejection is reported). Synchronous effects (agent.cancel) and listener
++// failures go back to Rust, which applies and reports them in order.
++async function emitToolsResult(frame) {
++  const plugin = plugins.get(frame.plugin)
++  if (plugin === undefined) throw new Error(`plugin ${frame.plugin} is not loaded`)
++  const current = {
++    id: frame.id,
++    messages: [],
++    agentId: frame.agent?.id,
++    commands: frame.commands,
++    effects: [],
++    closed: false,
++  }
++  const agent = frame.agent === undefined ? undefined : agentOf(frame.agent, current, frame.plugin)
++  const signal = frame.exec.aborted ? AbortSignal.abort() : new AbortController().signal
++  if (frame.exec.parent !== undefined && !executionTokens.has(frame.exec.parent)) {
++    executionTokens.set(frame.exec.parent, Symbol('dsh.tool.execution'))
++  }
++  const exec = execOf(frame.exec, agent, signal)
++  const result = deepFreeze({
++    content: frame.result.content,
++    isError: frame.result.isError,
++    ...frame.result.value === undefined ? {} : { value: frame.result.value },
++    ...frame.result.meta === undefined ? {} : { meta: frame.result.meta },
++    ...frame.result.error === undefined ? {} : { error: frame.result.error },
++  })
++  const errors = []
++  const report = error => process.stderr.write(`tools/result listener failed: ${toolErrorMessage(error)}\n`)
++  invocation.run(current, () => {
++    for (const handler of (plugin.handlers.get('tools/result') ?? []).slice()) {
++      try {
++        const returned = handler.call(plugin.ctx, exec, result)
++        void Promise.resolve(returned).catch(report)
++      } catch (error) {
++        errors.push(toolErrorMessage(error))
++      }
++    }
++  })
++  current.closed = true
++  executionTokens.delete(frame.exec.callId)
++  return { effects: current.effects, errors }
++}
++
+ // `llm/stream` (waterfall): the plugin's handlers wrap each other in
+ // registration order around the Rust downstream, which is pulled one chunk
+ // at a time through `$stream.next` while a pull is outstanding.
+@@ -388,6 +652,8 @@
+     : frame.type === 'apply' ? applyPlugin(frame)
+       : frame.type === 'command' ? command(frame)
+         : frame.type === 'pull' ? pull(frame)
++          : frame.type === 'tool' ? tool(frame)
++            : frame.type === 'emit' ? emitToolsResult(frame)
+           : hook(frame)
+   run.then(
+     result => send({ type: 'done', id: frame.id, result: result ?? null }),
+--- a/runtime/resources/sdk-cli-dsh-tools.js
++++ b/runtime/resources/sdk-cli-dsh-tools.js
+@@ -0,0 +1,1702 @@
++//#region ../../util/error/src/index.ts
++/**
++* Harness error base with a stable machine-routable code and chained cause.
++* Package errors extend it so tool results and replay can retain failure class.
++* @module @deepseek-ai/dsh-error
++*/
++/**
++* Base class for all harness errors. Carries a `code` (stable, programmatic —
++* e.g. `NO_ADAPTER`, `INVALID_ARGS`) distinct from the
++* human-readable `message`, and supports `cause` chaining via the standard
++* `ErrorOptions`. `name` defaults to the subclass constructor name.
++*/
++var HarnessError = class extends Error {
++	/** Stable machine-routable failure class (e.g. `RATE_LIMIT`); route on this, never by parsing `message`. */
++	code;
++	constructor(message, code, options) {
++		super(message, options);
++		this.code = code;
++		this.name = new.target.name;
++	}
++};
++//#endregion
++//#region ../../util/values/src/partial-json.ts
++/**
++* Lazily scanned view of one JSON object's top-level fields, built from text
++* that may still be streaming or from an already parsed object. Nothing is
++* scanned until a reader asks; the view remembers every question it answered
++* and reports changed answers when the owner refreshes for publication.
++* Used for model tool-call arguments: a row reads the fields it
++* cares about at whatever granularity it displays, at every stage of the call.
++* @module @deepseek-ai/dsh-util-values/src/partial-json
++*/
++const SIMPLE_ESCAPES = {
++	"\"": "\"",
++	"\\": "\\",
++	"/": "/",
++	b: "\b",
++	f: "\f",
++	n: "\n",
++	r: "\r",
++	t: "	"
++};
++const CONTENT_ESCAPE = /[\\\u0000-\u001f]/u;
++function isWhitespace(c) {
++	return c === " " || c === "\n" || c === "\r" || c === "	";
++}
++function isHex(c) {
++	return c >= "0" && c <= "9" || c >= "a" && c <= "f" || c >= "A" && c <= "F";
++}
++(class PartialArguments {
++	/** The view of a call with no arguments available. */
++	static EMPTY = PartialArguments.fromObject({});
++	/**
++	* View finished argument text without scanning it until a reader asks.
++	* @param text - the complete argument JSON text.
++	* @returns a sealed view.
++	*/
++	static fromText(text) {
++		const view = new PartialArguments();
++		view.append(text);
++		view.sealed = true;
++		return view;
++	}
++	/**
++	* View an already parsed argument payload, such as a PTC dispatch object.
++	* @param value - the parsed argument value.
++	* @returns a sealed view; a non-object payload has no fields.
++	*/
++	static fromObject(value) {
++		const view = new PartialArguments();
++		view.object = typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
++		view.sealed = true;
++		return view;
++	}
++	/**
++	* The source: text so far or a parsed object, plus whether it can still grow.
++	* These are the only enumerable fields, so two views over the same source
++	* compare equal structurally however far each has been read.
++	*/
++	chunks = [];
++	object;
++	sealed = false;
++	#ends = [];
++	#size = 0;
++	#consumed = 0;
++	#mode = "root";
++	#escape = false;
++	#keyStart = 0;
++	#keyEscaped = false;
++	#key = "";
++	#current = null;
++	#nestedEnds = [];
++	#nestedInString = false;
++	#invalidAt;
++	#invalidValue = false;
++	#entries = /* @__PURE__ */ new Map();
++	#order = [];
++	#reads = /* @__PURE__ */ new Map();
++	/** Whether this view rejects further appends; does not scan text or register reads. */
++	get isSealed() {
++		return this.sealed;
++	}
++	/** Whether indexing or a content read found invalid JSON; unread value contents are not validated. */
++	get invalid() {
++		this.scan();
++		return this.#mode === "invalid" || this.#invalidValue;
++	}
++	/**
++	* Retain streamed argument text without scanning or comparing observed answers.
++	* @param fragment - the text following every fragment appended before.
++	*/
++	append(fragment) {
++		if (this.sealed) throw new Error("PartialArguments: cannot append to a sealed view");
++		if (fragment.length === 0) return;
++		this.chunks.push(fragment);
++		this.#size += fragment.length;
++		this.#ends.push(this.#size);
++	}
++	/**
++	* Reconcile a streamed prefix with authoritative complete text without joining the fragments.
++	* @param text - the final argument text, which replaces missing or conflicting deltas.
++	* @returns this view sealed with its caches retained when every character matches; otherwise a new sealed view.
++	*/
++	settle(text) {
++		if (this.object !== void 0 || text.length !== this.#size) return PartialArguments.fromText(text);
++		let offset = 0;
++		for (const chunk of this.chunks) {
++			if (!text.startsWith(chunk, offset)) return PartialArguments.fromText(text);
++			offset += chunk.length;
++		}
++		this.chunks = text.length === 0 ? [] : [text];
++		this.#ends = text.length === 0 ? [] : [text.length];
++		this.sealed = true;
++		return this;
++	}
++	/**
++	* Compare observed answers and advance their publication baseline. Unread views remain unscanned.
++	* @returns whether any observed answer changed since its first read or the preceding refresh.
++	*/
++	refresh() {
++		if (this.#reads.size === 0) return false;
++		this.scan();
++		let changed = false;
++		let completions = false;
++		for (const read of this.#reads.values()) {
++			if (read.completion) {
++				completions = true;
++				continue;
++			}
++			changed = this.refreshRead(read) || changed;
++		}
++		if (completions) {
++			for (const read of this.#reads.values()) if (read.completion) changed = this.refreshRead(read) || changed;
++		}
++		if (this.sealed) this.#reads.clear();
++		return changed;
++	}
++	refreshRead(read) {
++		const now = read.answer();
++		if (Object.is(now, read.last)) return false;
++		read.last = now;
++		return true;
++	}
++	/**
++	* Check whether no further fields can arrive.
++	* @returns whether the outer object closed, indexing failed, or the view is sealed; unread values are not validated.
++	*/
++	closed() {
++		return this.remember("closed", "", () => this.closedNow());
++	}
++	/**
++	* List discovered fields in first-appearance order.
++	* @returns top-level keys seen so far, in first-appearance order.
++	*/
++	keys() {
++		return this.remember("keys", "", () => this.keysNow(), (keys) => keys.length);
++	}
++	/**
++	* Check whether a top-level field has appeared.
++	* @param key - argument name.
++	* @returns whether the field has appeared (a string opened or another value began).
++	*/
++	has(key) {
++		return this.remember("has", key, () => this.hasNow(key));
++	}
++	/**
++	* Check whether a field's closing delimiter has arrived, without validating its contents.
++	* @param key - argument name.
++	* @returns whether its delimiter arrived and no content reader has reported an error for this value.
++	*/
++	complete(key) {
++		return this.remember("complete", key, () => this.completeNow(key));
++	}
++	/**
++	* Read string length without materializing its text.
++	* @param key - argument name.
++	* @param options - change granularity for a streaming string.
++	* @returns decoded UTF-16 length of the string field so far; undefined when absent or not a string.
++	*/
++	stringLength(key, options) {
++		const step = Math.max(1, Math.floor(options?.step ?? 1));
++		const offset = options?.offset ?? 0;
++		return this.remember(`length:${step}:${offset}`, key, () => this.lengthNow(key), (length) => length === void 0 ? void 0 : Math.ceil((length + offset) / step));
++	}
++	/**
++	* Check a string against a decoded UTF-16 length limit without materializing it.
++	* @param key - argument name.
++	* @param maxLength - decoded UTF-16 limit, floored to at least zero.
++	* @returns whether the string is longer than the limit; false when absent or not a string.
++	*/
++	stringExceeds(key, maxLength) {
++		const limit = Math.max(0, Math.floor(maxLength));
++		return this.remember(`exceeds:${limit}`, key, () => (this.lengthNow(key, limit + 1) ?? 0) > limit);
++	}
++	/**
++	* Read a decoded string, including a streaming prefix.
++	* @param key - argument name.
++	* @returns the string field's decoded text so far; undefined when absent or not a string.
++	*/
++	text(key) {
++		return this.remember("text", key, () => this.textNow(key));
++	}
++	/**
++	* Read at most the first decoded UTF-16 units of a string.
++	* @param key - argument name.
++	* @param maxLength - maximum decoded UTF-16 length, floored to at least one.
++	* @returns the bounded string prefix; undefined when absent or not a string.
++	*/
++	textPrefix(key, maxLength) {
++		const limit = Math.max(1, Math.floor(maxLength));
++		return this.remember(`prefix:${limit}`, key, () => this.textPrefixNow(key, limit));
++	}
++	/**
++	* Read a completed non-string argument.
++	* @param key - argument name.
++	* @returns the parsed non-string value once it closed; undefined while open, absent, or a string.
++	*/
++	value(key) {
++		return this.remember("value", key, () => this.valueNow(key));
++	}
++	/** Answer a question and, on a streaming view, remember it for change detection. */
++	remember(kind, key, read, comparison) {
++		this.scan();
++		const result = read();
++		if (!this.sealed) {
++			const id = `${kind}/${key}`;
++			if (!this.#reads.has(id)) this.#reads.set(id, {
++				completion: kind === "complete",
++				answer: comparison === void 0 ? read : () => comparison(read()),
++				last: comparison === void 0 ? result : comparison(result)
++			});
++		}
++		return result;
++	}
++	closedNow() {
++		return this.sealed || this.#mode === "closed" || this.#mode === "invalid";
++	}
++	keysNow() {
++		return this.object === void 0 ? this.#order : Object.keys(this.object);
++	}
++	hasNow(key) {
++		return this.object === void 0 ? this.#entries.has(key) : Object.hasOwn(this.object, key);
++	}
++	completeNow(key) {
++		if (this.object !== void 0) return Object.hasOwn(this.object, key);
++		const entry = this.#entries.get(key);
++		return entry !== void 0 && entry.end >= 0 && (entry.kind === "string" ? entry.invalidAt === void 0 : !entry.invalid);
++	}
++	lengthNow(key, limit = Number.POSITIVE_INFINITY) {
++		if (this.object !== void 0) {
++			const field = Object.hasOwn(this.object, key) ? this.object[key] : void 0;
++			return typeof field === "string" ? field.length : void 0;
++		}
++		const entry = this.#entries.get(key);
++		if (entry?.kind !== "string") return void 0;
++		if (entry.text !== void 0 && entry.text.at === entry.end) return entry.text.length;
++		const read = entry.length ??= {
++			at: entry.start,
++			length: 0,
++			text: ""
++		};
++		this.readString(entry, read, limit, false);
++		return read.length;
++	}
++	textNow(key) {
++		if (this.object !== void 0) {
++			const field = Object.hasOwn(this.object, key) ? this.object[key] : void 0;
++			return typeof field === "string" ? field : void 0;
++		}
++		const entry = this.#entries.get(key);
++		if (entry?.kind !== "string") return void 0;
++		if (entry.text === void 0 && entry.end >= 0 && entry.needsDecoding && entry.invalidAt === void 0) {
++			let text;
++			try {
++				text = JSON.parse(`"${this.slice(entry.start, entry.end)}"`);
++			} catch (_error) {}
++			if (text !== void 0) entry.text = {
++				at: entry.end,
++				length: text.length,
++				text
++			};
++		}
++		const read = entry.text ??= {
++			at: entry.start,
++			length: 0,
++			text: ""
++		};
++		this.readString(entry, read, Number.POSITIVE_INFINITY, true);
++		return read.text;
++	}
++	textPrefixNow(key, maxLength) {
++		if (this.object !== void 0) {
++			const field = Object.hasOwn(this.object, key) ? this.object[key] : void 0;
++			return typeof field === "string" ? field.slice(0, maxLength) : void 0;
++		}
++		const entry = this.#entries.get(key);
++		if (entry?.kind !== "string") return void 0;
++		const prefixes = entry.prefixes ??= /* @__PURE__ */ new Map();
++		let read = prefixes.get(maxLength);
++		if (read === void 0) {
++			read = {
++				at: entry.start,
++				length: 0,
++				text: ""
++			};
++			prefixes.set(maxLength, read);
++		}
++		this.readString(entry, read, maxLength, true);
++		return read.text;
++	}
++	valueNow(key) {
++		if (this.object !== void 0) {
++			if (!Object.hasOwn(this.object, key)) return void 0;
++			const field = this.object[key];
++			return typeof field === "string" ? void 0 : field;
++		}
++		const entry = this.#entries.get(key);
++		if (entry?.kind !== "value" || entry.end < 0 || entry.invalid) return void 0;
++		if (entry.parsed === void 0) try {
++			entry.parsed = JSON.parse(this.slice(entry.start, entry.end));
++		} catch (_error) {
++			entry.invalid = true;
++			this.#invalidValue = true;
++		}
++		return entry.parsed;
++	}
++	chunkAt(at) {
++		let low = 0;
++		let high = this.#ends.length;
++		while (low < high) {
++			const mid = low + high >>> 1;
++			if (this.#ends[mid] <= at) low = mid + 1;
++			else high = mid;
++		}
++		return low;
++	}
++	/** Materialize only a requested range, never the cumulative source. */
++	slice(start, end) {
++		if (start >= end) return "";
++		const first = this.chunkAt(start);
++		const last = this.chunkAt(end - 1);
++		const base = first === 0 ? 0 : this.#ends[first - 1];
++		if (first === last) return this.chunks[first].slice(start - base, end - base);
++		const parts = [this.chunks[first].slice(start - base)];
++		for (let i = first + 1; i < last; i++) parts.push(this.chunks[i]);
++		parts.push(this.chunks[last].slice(0, end - this.#ends[last - 1]));
++		return parts.join("");
++	}
++	readString(entry, read, limit, materialize) {
++		const end = Math.min(entry.end < 0 ? this.#consumed : entry.end, entry.invalidAt ?? Number.POSITIVE_INFINITY, this.#invalidAt ?? Number.POSITIVE_INFINITY);
++		if (!entry.needsDecoding) {
++			const length = Math.min(end - read.at, limit - read.length);
++			if (length <= 0) return;
++			if (materialize) read.text += this.slice(read.at, read.at + length);
++			read.at += length;
++			read.length += length;
++			return;
++		}
++		let chunkIndex = this.chunkAt(read.at);
++		while (read.at < end && read.length < limit) {
++			const base = chunkIndex === 0 ? 0 : this.#ends[chunkIndex - 1];
++			const chunk = this.chunks[chunkIndex];
++			const remaining = chunk.slice(read.at - base, Math.min(chunk.length, end - base));
++			const boundary = remaining.search(CONTENT_ESCAPE);
++			const length = Math.min(boundary < 0 ? remaining.length : boundary, limit - read.length);
++			if (length > 0) {
++				if (materialize) read.text += remaining.slice(0, length);
++				read.at += length;
++				read.length += length;
++				if (read.at === base + chunk.length) chunkIndex++;
++				continue;
++			}
++			const type = remaining.length > 1 ? remaining[1] : read.at + 1 < end ? this.chunks[chunkIndex + 1][0] : void 0;
++			let decoded;
++			let width = 2;
++			if (remaining[0] === "\\" && type === void 0 && entry.end < 0) return;
++			if (remaining[0] === "\\" && type === "u") {
++				const hex = this.slice(read.at + 2, Math.min(end, read.at + 6));
++				let valid = true;
++				for (let i = 0; i < hex.length; i++) if (!isHex(hex[i])) valid = false;
++				if (valid) {
++					if (hex.length < 4 && entry.end < 0) return;
++					if (hex.length === 4) decoded = String.fromCharCode(Number.parseInt(hex, 16));
++				}
++				width = 6;
++			} else if (remaining[0] === "\\" && type !== void 0) decoded = SIMPLE_ESCAPES[type];
++			if (decoded === void 0) {
++				entry.invalidAt = read.at;
++				this.#invalidValue = true;
++				return;
++			}
++			if (materialize) read.text += decoded;
++			read.length++;
++			read.at += width;
++			while (chunkIndex < this.chunks.length && read.at >= this.#ends[chunkIndex]) chunkIndex++;
++		}
++	}
++	/** Locate new field ranges without decoding or parsing their contents. */
++	scan() {
++		if (this.object !== void 0 || this.#consumed === this.#size) return;
++		for (let i = this.chunkAt(this.#consumed); i < this.chunks.length && this.#invalidAt === void 0; i++) {
++			const pending = this.chunks[i];
++			const base = i === 0 ? 0 : this.#ends[i - 1];
++			for (let index = this.#consumed - base; index < pending.length && this.#mode !== "invalid"; index++) {
++				if (this.#mode === "string" || this.#mode === "nested" && this.#nestedInString) {
++					const end = this.stringBoundary(pending, index);
++					this.#consumed += end - index;
++					index = end;
++					if (index === pending.length) break;
++				}
++				this.step(pending[index], this.#consumed);
++				this.#consumed++;
++			}
++		}
++	}
++	/** Only raw quotes and their preceding backslash runs can terminate a string. */
++	stringBoundary(fragment, start) {
++		let at = start;
++		while (true) {
++			const quote = fragment.indexOf("\"", at);
++			const end = quote < 0 ? fragment.length : quote;
++			if (this.#mode === "string") {
++				const entry = this.#current;
++				if (!entry.needsDecoding && CONTENT_ESCAPE.test(fragment.slice(at, end))) entry.needsDecoding = true;
++			}
++			let slashStart = end;
++			while (slashStart > at && fragment[slashStart - 1] === "\\") slashStart--;
++			const escaped = (end - slashStart) % 2 === 1 !== (slashStart === at && this.#escape);
++			this.#escape = quote < 0 && escaped;
++			if (quote < 0 || !escaped) return end;
++			at = quote + 1;
++		}
++	}
++	step(c, at) {
++		switch (this.#mode) {
++			case "root":
++				if (isWhitespace(c)) return;
++				if (c === "{") {
++					this.#mode = "key-or-end";
++					return;
++				}
++				this.fail();
++				return;
++			case "key-or-end":
++				if (isWhitespace(c)) return;
++				if (c === "}") {
++					this.#mode = "closed";
++					return;
++				}
++				if (c === "\"") {
++					this.beginKey(at);
++					return;
++				}
++				this.fail();
++				return;
++			case "key-only":
++				if (isWhitespace(c)) return;
++				if (c === "\"") {
++					this.beginKey(at);
++					return;
++				}
++				this.fail();
++				return;
++			case "key":
++				this.stepKey(c, at);
++				return;
++			case "colon":
++				if (isWhitespace(c)) return;
++				if (c === ":") {
++					this.#mode = "value";
++					return;
++				}
++				this.fail();
++				return;
++			case "value":
++				this.beginValue(c, at);
++				return;
++			case "string": {
++				const entry = this.#current;
++				entry.end = at;
++				this.#current = null;
++				this.#mode = "comma-or-end";
++				return;
++			}
++			case "scalar":
++				this.stepScalar(c, at);
++				return;
++			case "nested":
++				this.stepNested(c, at);
++				return;
++			case "comma-or-end":
++				if (isWhitespace(c)) return;
++				if (c === ",") {
++					this.#mode = "key-only";
++					return;
++				}
++				if (c === "}") {
++					this.#mode = "closed";
++					return;
++				}
++				this.fail();
++				return;
++			case "closed":
++				if (isWhitespace(c)) return;
++				this.fail();
++				return;
++			/* v8 ignore next 2 -- scan() stops stepping once the view is invalid. */
++			case "invalid": return;
++			/* v8 ignore next 2 -- Every scanner mode has a handler above. */
++			default: assertNever(this.#mode);
++		}
++	}
++	fail() {
++		this.#invalidAt = this.#consumed;
++		this.#mode = "invalid";
++		this.#current = null;
++	}
++	beginKey(at) {
++		this.#mode = "key";
++		this.#keyStart = at + 1;
++		this.#keyEscaped = false;
++		this.#escape = false;
++	}
++	stepKey(c, at) {
++		if (c < " ") {
++			this.fail();
++			return;
++		}
++		if (this.#escape) {
++			this.#escape = false;
++			return;
++		}
++		if (c === "\\") {
++			this.#escape = true;
++			this.#keyEscaped = true;
++			return;
++		}
++		if (c !== "\"") return;
++		const raw = this.slice(this.#keyStart, at);
++		if (this.#keyEscaped) try {
++			this.#key = JSON.parse(`"${raw}"`);
++		} catch (_error) {
++			this.fail();
++			return;
++		}
++		else this.#key = raw;
++		this.#mode = "colon";
++	}
++	open(entry) {
++		if (!this.#entries.has(this.#key)) this.#order.push(this.#key);
++		this.#entries.set(this.#key, entry);
++		this.#current = entry;
++	}
++	beginValue(c, at) {
++		if (isWhitespace(c)) return;
++		if (c === "\"") {
++			this.open({
++				kind: "string",
++				start: at + 1,
++				end: -1,
++				needsDecoding: false,
++				invalidAt: void 0,
++				length: void 0,
++				text: void 0,
++				prefixes: void 0
++			});
++			this.#escape = false;
++			this.#mode = "string";
++			return;
++		}
++		if (c === "}" || c === "," || c === ":" || c === "]") {
++			this.fail();
++			return;
++		}
++		this.open({
++			kind: "value",
++			start: at,
++			end: -1,
++			parsed: void 0,
++			invalid: false
++		});
++		if (c === "{" || c === "[") {
++			this.#mode = "nested";
++			this.#nestedEnds = [c === "{" ? "}" : "]"];
++			this.#nestedInString = false;
++			this.#escape = false;
++			return;
++		}
++		this.#mode = "scalar";
++	}
++	stepScalar(c, at) {
++		if (c !== "," && c !== "}" && !isWhitespace(c)) return;
++		this.closeValue(at);
++		this.#mode = c === "," ? "key-only" : c === "}" ? "closed" : "comma-or-end";
++	}
++	stepNested(c, at) {
++		if (this.#nestedInString) {
++			this.#nestedInString = false;
++			return;
++		}
++		if (c === "\"") {
++			this.#nestedInString = true;
++			return;
++		}
++		if (c === "{" || c === "[") {
++			this.#nestedEnds.push(c === "{" ? "}" : "]");
++			return;
++		}
++		if (c === "}" || c === "]") {
++			if (this.#nestedEnds.pop() !== c) {
++				this.fail();
++				return;
++			}
++			if (this.#nestedEnds.length === 0) {
++				this.closeValue(at + 1);
++				this.#mode = "comma-or-end";
++			}
++		}
++	}
++	closeValue(end) {
++		const entry = this.#current;
++		entry.end = end;
++		this.#current = null;
++	}
++});
++//#endregion
++//#region ../../util/values/src/index.ts
++/**
++* Mark an unreachable closed-union branch.
++* @param value - impossible value; an unhandled typed variant fails at the call site.
++* @param context - optional switch-site label included in the failure message.
++* @returns never; a runtime value that escaped its type always throws.
++*/
++function assertNever(value, context) {
++	const rendered = JSON.stringify(value) ?? String(value);
++	throw new Error(`unreachable variant${context ? ` in ${context}` : ""}: ${rendered}`);
++}
++/** Whether a realm-owned intrinsic prototype has a native constructor matching this engine's representation. */
++function hasIntrinsicConstructor$1(prototype, name) {
++	const constructor = Object.getOwnPropertyDescriptor(prototype, "constructor")?.value;
++	if (typeof constructor !== "function") return false;
++	try {
++		return constructor.name === name && constructor.prototype === prototype && Function.prototype.toString.call(constructor) === Function.prototype.toString.call(name === "Array" ? Array : Object);
++	} catch {
++		return false;
++	}
++}
++/** Whether a candidate is this or another realm's intrinsic `Object.prototype`. */
++function isIntrinsicObjectPrototype$1(value) {
++	return value === Object.prototype || Object.getPrototypeOf(value) === null && hasIntrinsicConstructor$1(value, "Object");
++}
++/** Whether an array uses one realm's intrinsic `Array.prototype`, not a subclass or forged prototype. */
++function hasPlainArrayPrototype$1(value) {
++	const prototype = Object.getPrototypeOf(value);
++	if (prototype === Array.prototype) return true;
++	if (!Array.isArray(prototype) || !hasIntrinsicConstructor$1(prototype, "Array")) return false;
++	const objectPrototype = Object.getPrototypeOf(prototype);
++	return typeof objectPrototype === "object" && objectPrototype !== null && isIntrinsicObjectPrototype$1(objectPrototype);
++}
++/** Whether an object is a plain or null-prototype record from any JavaScript realm. */
++function hasPlainObjectPrototype(value) {
++	const prototype = Object.getPrototypeOf(value);
++	return prototype === null || typeof prototype === "object" && isIntrinsicObjectPrototype$1(prototype);
++}
++/** Return every JSON-visible object key, or reject own data JSON would discard. */
++function enumerableStringKeys(value) {
++	const keys = Reflect.ownKeys(value);
++	if (keys.some((key) => typeof key !== "string" || !Object.prototype.propertyIsEnumerable.call(value, key))) return void 0;
++	return keys;
++}
++/** Validate lossless JSON iteratively, optionally materializing a detached snapshot. */
++function walkJsonValue(value, detach) {
++	const ancestors = /* @__PURE__ */ new Set();
++	let root;
++	let parent;
++	const assign = (item) => {
++		if (parent === void 0) {
++			if (detach) root = item;
++		} else if (parent.kind === "array") {
++			if (parent.target !== void 0) parent.target[parent.key] = item;
++		} else if (parent.target !== void 0) Object.defineProperty(parent.target, parent.key, {
++			value: item,
++			enumerable: true,
++			configurable: true,
++			writable: true
++		});
++	};
++	const frames = [];
++	let current = value;
++	for (;;) {
++		if (current === null) assign(null);
++		else if (typeof current === "boolean" || typeof current === "string") assign(current);
++		else if (typeof current === "number") {
++			if (!Number.isFinite(current) || Object.is(current, -0)) return void 0;
++			assign(current);
++		} else {
++			if (typeof current !== "object") return void 0;
++			if (ancestors.has(current)) return void 0;
++			if (Array.isArray(current)) {
++				if (!hasPlainArrayPrototype$1(current)) return void 0;
++				const length = current.length;
++				if (Reflect.ownKeys(current).length !== length + 1) return void 0;
++				const target = detach ? [] : void 0;
++				if (target !== void 0) assign(target);
++				let indices;
++				if (!Number.isInteger(length)) {
++					indices = [];
++					for (let index = length - 1; index >= 0; index--) indices.push(index);
++				}
++				frames.push({
++					kind: "array",
++					source: current,
++					length: indices?.length ?? length,
++					index: 0,
++					key: 0,
++					indices,
++					target
++				});
++			} else {
++				if (!hasPlainObjectPrototype(current)) return void 0;
++				const keys = enumerableStringKeys(current);
++				if (keys === void 0) return void 0;
++				const target = detach ? {} : void 0;
++				if (target !== void 0) assign(target);
++				frames.push({
++					kind: "object",
++					source: current,
++					keys,
++					index: 0,
++					key: "",
++					target
++				});
++			}
++			ancestors.add(current);
++		}
++		for (;;) {
++			const frame = frames.at(-1);
++			if (frame === void 0) return detach ? root : true;
++			const length = frame.kind === "array" ? frame.length : frame.keys.length;
++			if (frame.index >= length) {
++				ancestors.delete(frame.source);
++				frames.pop();
++				continue;
++			}
++			const index = frame.index++;
++			parent = frame;
++			if (frame.kind === "array") {
++				const key = frame.indices === void 0 ? index : frame.indices[frame.indices.length - index - 1];
++				/* v8 ignore next -- the loop is bounded by the captured index count. */
++				if (key === void 0) return void 0;
++				if (!Object.prototype.hasOwnProperty.call(frame.source, key)) return void 0;
++				frame.key = key;
++				current = frame.source[key];
++			} else {
++				const key = frame.keys[index];
++				/* v8 ignore next -- the loop is bounded by the captured key count. */
++				if (key === void 0) return void 0;
++				frame.key = key;
++				current = frame.source[key];
++			}
++			break;
++		}
++	}
++}
++/**
++* Validate and detach lossless JSON in one read per property.
++* @param value - candidate value to validate and detach.
++* @returns the detached snapshot, or `undefined` when the value is not losslessly JSON-serializable.
++*/
++function snapshotJsonValue(value) {
++	return walkJsonValue(value, true);
++}
++/**
++* Test the same lossless JSON rules as {@link snapshotJsonValue} without detaching the value.
++* @param value - candidate value to test.
++* @returns whether the value survives a JSON round trip without loss.
++*/
++function isJsonValue(value) {
++	return walkJsonValue(value, false) === true;
++}
++//#endregion
++//#region src/json-schema.ts
++/**
++* Enforced JSON Schema subset shared by tool outputs, generated PTC mode
++* types, subagents, and workflows. The subset accepts any JSON root, an
++* annotation-only schema for unconstrained JSON, one scalar `type`, object
++* `properties`/`required`/boolean `additionalProperties`, array `items`,
++* type-correct scalar `enum`/`const`, and exact-one `oneOf`.
++*
++* Unsupported or misplaced keywords reject rather than being accepted without
++* enforcement. Consumers that require an object root apply
++* {@link assertObjectJsonSchema} before accepting input.
++* @module dsh-tools/json-schema
++*/
++/**
++* Thrown when a raw schema falls outside the enforced subset. `violations`
++* lists every offending path instead of stopping at the first author error.
++*/
++var JsonSchemaError = class extends HarnessError {
++	/** Individual schema violations in walk order. */
++	violations;
++	constructor(violations) {
++		super(`unsupported JSON schema: ${violations.join("; ")}`, "UNSUPPORTED_SCHEMA");
++		this.name = "JsonSchemaError";
++		this.violations = violations;
++	}
++};
++const CONSTRAINT_KEYWORDS = new Set([
++	"type",
++	"oneOf",
++	"properties",
++	"required",
++	"additionalProperties",
++	"items",
++	"enum",
++	"const"
++]);
++const ANNOTATION_KEYWORDS = new Set([
++	"description",
++	"title",
++	"default",
++	"examples"
++]);
++const SCHEMA_TYPES = [
++	"object",
++	"array",
++	"string",
++	"number",
++	"integer",
++	"boolean",
++	"null"
++];
++/** Whether a realm-owned intrinsic prototype is backed by its native constructor. */
++function hasIntrinsicConstructor(prototype, name) {
++	const constructor = Object.getOwnPropertyDescriptor(prototype, "constructor")?.value;
++	if (typeof constructor !== "function") return false;
++	try {
++		return constructor.name === name && constructor.prototype === prototype && Function.prototype.toString.call(constructor) === `function ${name}() { [native code] }`;
++	} catch {
++		return false;
++	}
++}
++/** Whether a candidate is one realm's intrinsic `Object.prototype`. */
++function isIntrinsicObjectPrototype(value) {
++	return Object.getPrototypeOf(value) === null && hasIntrinsicConstructor(value, "Object");
++}
++/**
++* Test for a realm-agnostic plain JSON record without accepting arrays or
++* exotic objects.
++* @param value - candidate record from any JavaScript realm.
++* @returns Whether the value has a plain-object prototype chain.
++*/
++function isPlainJsonRecord(value) {
++	if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
++	try {
++		const prototype = Object.getPrototypeOf(value);
++		return prototype === null || typeof prototype === "object" && isIntrinsicObjectPrototype(prototype);
++	} catch {
++		return false;
++	}
++}
++/** Whether an array uses one realm's intrinsic `Array.prototype`. */
++function hasPlainArrayPrototype(value) {
++	const prototype = Object.getPrototypeOf(value);
++	if (!Array.isArray(prototype) || !hasIntrinsicConstructor(prototype, "Array")) return false;
++	const objectPrototype = Object.getPrototypeOf(prototype);
++	return typeof objectPrototype === "object" && objectPrototype !== null && isIntrinsicObjectPrototype(objectPrototype);
++}
++/** Return whether a record contains only own enumerable string keys. */
++function hasOnlyEnumerableStringKeys(value) {
++	try {
++		return Reflect.ownKeys(value).every((key) => typeof key === "string" && Object.prototype.propertyIsEnumerable.call(value, key));
++	} catch {
++		return false;
++	}
++}
++/**
++* Test for an ordinary schema record whose keys survive JSON projection.
++* @param value - candidate record from any JavaScript realm.
++* @returns Whether the record has an intrinsic prototype and only own enumerable string keys.
++*/
++function isJsonSchemaRecord(value) {
++	return isPlainJsonRecord(value) && hasOnlyEnumerableStringKeys(value);
++}
++/**
++* Test for a dense ordinary array with no JSON-invisible decorations.
++* @param value - candidate array from any JavaScript realm.
++* @returns Whether the array is intrinsic, dense, and undecorated.
++*/
++function isPlainJsonArray(value) {
++	if (!Array.isArray(value)) return false;
++	try {
++		if (!hasPlainArrayPrototype(value) || Reflect.ownKeys(value).length !== value.length + 1) return false;
++		for (let index = 0; index < value.length; index++) if (!Object.hasOwn(value, index)) return false;
++		return true;
++	} catch {
++		return false;
++	}
++}
++/** Lossless finite JSON number, excluding negative zero. */
++function isJsonNumber(value) {
++	return typeof value === "number" && Number.isFinite(value) && !Object.is(value, -0);
++}
++/** Whether a scalar is valid for one declared schema type. */
++function scalarMatches(type, value) {
++	switch (type) {
++		case "string": return typeof value === "string";
++		case "number": return isJsonNumber(value);
++		case "integer": return isJsonNumber(value) && Number.isInteger(value);
++		case "boolean": return typeof value === "boolean";
++		case "null": return value === null;
++		/* v8 ignore next -- JsonSchemaScalarType is closed; this retains compile-time exhaustiveness. */
++		default: return assertNever(type, "JsonSchemaType");
++	}
++}
++/** Keywords that are invalid beside `oneOf`. */
++const ONE_OF_SIBLING_KEYWORDS = [
++	"properties",
++	"required",
++	"additionalProperties",
++	"items",
++	"enum",
++	"const"
++];
++/** Validate object-only fields after its property schemas have been visited. */
++function checkObjectSchemaTail(node, path, properties, violations) {
++	const hasRequired = Object.hasOwn(node, "required");
++	const required = hasRequired ? node.required : void 0;
++	if (hasRequired) if (!isPlainJsonArray(required) || required.some((entry) => typeof entry !== "string")) violations.push(`${path}.required must be an array of strings`);
++	else {
++		const declared = isJsonSchemaRecord(properties) ? properties : {};
++		for (const key of required) if (!Object.hasOwn(declared, key)) violations.push(`${path}.required names "${key}" which is not in properties`);
++	}
++	if (Object.hasOwn(node, "additionalProperties") && typeof node.additionalProperties !== "boolean") violations.push(`${path}.additionalProperties must be a boolean`);
++}
++/** Collect every violation for one raw schema tree without using the JavaScript call stack. */
++function checkSchemaNode(root, rootPath, violations, seen) {
++	const tasks = [{
++		kind: "enter",
++		node: root,
++		path: rootPath
++	}];
++	for (let task = tasks.pop(); task !== void 0; task = tasks.pop()) {
++		if (task.kind === "leave") {
++			seen.delete(task.node);
++			continue;
++		}
++		if (task.kind === "one-of-tail") {
++			for (const key of ONE_OF_SIBLING_KEYWORDS) if (Object.hasOwn(task.node, key)) violations.push(`${task.path}.${key} is not supported beside oneOf`);
++			continue;
++		}
++		if (task.kind === "object-tail") {
++			checkObjectSchemaTail(task.node, task.path, task.properties, violations);
++			continue;
++		}
++		const { node, path } = task;
++		if (!isJsonSchemaRecord(node)) {
++			violations.push(`${path} must be a schema object`);
++			continue;
++		}
++		if (seen.has(node)) {
++			violations.push(`${path} is circular`);
++			continue;
++		}
++		seen.add(node);
++		tasks.push({
++			kind: "leave",
++			node
++		});
++		for (const key of Object.keys(node)) {
++			if (CONSTRAINT_KEYWORDS.has(key)) continue;
++			if (ANNOTATION_KEYWORDS.has(key)) {
++				try {
++					if (!isJsonValue(node[key])) violations.push(`${path}.${key} annotation must be lossless JSON data`);
++				} catch {
++					violations.push(`${path}.${key} annotation must be lossless JSON data`);
++				}
++				continue;
++			}
++			violations.push(`${path}.${key} is not a supported keyword (subset: type/oneOf/properties/required/additionalProperties/items/enum/const + annotations)`);
++		}
++		if (Object.hasOwn(node, "description") && typeof node.description !== "string") violations.push(`${path}.description must be a string`);
++		if (Object.hasOwn(node, "title") && typeof node.title !== "string") violations.push(`${path}.title must be a string`);
++		const hasType = Object.hasOwn(node, "type");
++		const hasOneOf = Object.hasOwn(node, "oneOf");
++		if (hasType && hasOneOf) {
++			violations.push(`${path} cannot declare both type and oneOf`);
++			continue;
++		}
++		if (!hasType && !hasOneOf) {
++			for (const key of ONE_OF_SIBLING_KEYWORDS) if (Object.hasOwn(node, key)) violations.push(`${path}.${key} requires type or oneOf`);
++			continue;
++		}
++		if (hasOneOf) {
++			const oneOf = node.oneOf;
++			tasks.push({
++				kind: "one-of-tail",
++				node,
++				path
++			});
++			if (!isPlainJsonArray(oneOf) || oneOf.length < 2) violations.push(`${path}.oneOf must be an array of at least two schemas`);
++			else for (let index = oneOf.length - 1; index >= 0; index--) tasks.push({
++				kind: "enter",
++				node: oneOf[index],
++				path: `${path}.oneOf[${index}]`
++			});
++			continue;
++		}
++		const type = node.type;
++		if (typeof type !== "string" || !SCHEMA_TYPES.includes(type)) {
++			violations.push(Array.isArray(type) ? `${path}.type must be a single type string (type arrays are not supported)` : `${path}.type must be one of ${SCHEMA_TYPES.join("/")}`);
++			continue;
++		}
++		const schemaType = type;
++		for (const [key, types] of Object.entries({
++			properties: ["object"],
++			required: ["object"],
++			additionalProperties: ["object"],
++			items: ["array"],
++			enum: [
++				"string",
++				"number",
++				"integer",
++				"boolean",
++				"null"
++			],
++			const: [
++				"string",
++				"number",
++				"integer",
++				"boolean",
++				"null"
++			]
++		})) if (Object.hasOwn(node, key) && !types.includes(schemaType)) violations.push(`${path}.${key} is not supported on type "${schemaType}"`);
++		switch (schemaType) {
++			case "object": {
++				const properties = Object.hasOwn(node, "properties") ? node.properties : void 0;
++				tasks.push({
++					kind: "object-tail",
++					node,
++					path,
++					properties
++				});
++				if (Object.hasOwn(node, "properties")) if (!isJsonSchemaRecord(properties)) violations.push(`${path}.properties must be an object of schemas`);
++				else {
++					const entries = Object.entries(properties);
++					for (let index = entries.length - 1; index >= 0; index--) {
++						const entry = entries[index];
++						/* v8 ignore next -- the loop is bounded by the captured entry count. */
++						if (entry === void 0) continue;
++						tasks.push({
++							kind: "enter",
++							node: entry[1],
++							path: `${path}.properties.${entry[0]}`
++						});
++					}
++				}
++				break;
++			}
++			case "array":
++				if (Object.hasOwn(node, "items")) tasks.push({
++					kind: "enter",
++					node: node.items,
++					path: `${path}.items`
++				});
++				break;
++			case "string":
++			case "number":
++			case "integer":
++			case "boolean":
++			case "null": {
++				const hasEnum = Object.hasOwn(node, "enum");
++				const allowed = hasEnum ? node.enum : void 0;
++				const enumValid = isPlainJsonArray(allowed) && allowed.length > 0 && allowed.every((entry) => scalarMatches(schemaType, entry));
++				if (hasEnum && !enumValid) violations.push(`${path}.enum must be a non-empty array of ${schemaType} values`);
++				const hasConst = Object.hasOwn(node, "const");
++				const declaredConst = hasConst ? node.const : void 0;
++				const constValid = scalarMatches(schemaType, declaredConst);
++				if (hasConst) {
++					if (!constValid) violations.push(`${path}.const must be a ${schemaType} value`);
++					else if (enumValid && !allowed.includes(declaredConst)) violations.push(`${path}.const must be one of ${path}.enum when both are declared`);
++				}
++				break;
++			}
++			/* v8 ignore next -- schemaType was narrowed from the closed SCHEMA_TYPES table above. */
++			default: assertNever(schemaType, "JsonSchemaType");
++		}
++	}
++}
++/**
++* Assert that an arbitrary raw schema uses only the enforced subset.
++* Annotation-only schemas are accepted as the standard unconstrained-JSON
++* form; callers that require an object root use {@link assertObjectJsonSchema}.
++* @param schema - untrusted raw JSON Schema.
++* @returns Assertion that the schema belongs to the supported subset.
++*/
++function assertSupportedJsonSchema(schema) {
++	const violations = [];
++	checkSchemaNode(schema, "schema", violations, /* @__PURE__ */ new Set());
++	if (violations.length > 0) throw new JsonSchemaError(violations);
++}
++/** Safely test the lossless JSON boundary when a getter may throw. */
++function safelyIsJsonValue(value) {
++	try {
++		return isJsonValue(value);
++	} catch {
++		return false;
++	}
++}
++/** Root-aware diagnostic path for the parameter validator's empty sentinel. */
++function diagnosticPath(path) {
++	return path === "" ? "arguments" : path;
++}
++/** Append one object property without a leading dot at an implicit root. */
++function propertyPath(path, key) {
++	return path === "" ? key : `${path}.${key}`;
++}
++/** The generic exception-containment diagnostic owned by one valid schema node. */
++function losslessValueViolation(path) {
++	return [`"${diagnosticPath(path)}" must be a lossless JSON value`];
++}
++/** Append diagnostics without spreading a potentially wide child result as call arguments. */
++function appendViolations(target, source) {
++	for (const violation of source) target.push(violation);
++}
++/** Initialize one validation frame with empty aggregation state. */
++function valueFrame(node, value, path) {
++	return {
++		node,
++		value,
++		path,
++		catches: false,
++		phase: "start",
++		children: [],
++		childIndex: 0,
++		violations: [],
++		tailViolations: [],
++		matches: 0
++	};
++}
++/** Validate one scalar node after its primitive type check. */
++function checkScalarValue(node, value, path) {
++	const allowed = Object.hasOwn(node, "enum") ? node.enum : void 0;
++	if (allowed !== void 0 && !allowed.includes(value)) return [`"${diagnosticPath(path)}" must be one of ${JSON.stringify(allowed)}`];
++	if (Object.hasOwn(node, "const") && value !== node.const) return [`"${diagnosticPath(path)}" must be ${JSON.stringify(node.const)}`];
++	return [];
++}
++/** Validate one trusted schema/value pair with explicit frames rather than recursive calls. */
++function checkValue(schema, value, path) {
++	const frames = [valueFrame(schema, value, path)];
++	let rootResult;
++	const receive = (result) => {
++		const parent = frames.at(-1);
++		if (parent === void 0) {
++			rootResult = result;
++			return;
++		}
++		if (parent.kind === "oneOf") {
++			if (result.length === 0) parent.matches++;
++		} else appendViolations(parent.violations, result);
++	};
++	const finish = (result) => {
++		frames.pop();
++		receive(result);
++	};
++	while (frames.length > 0) {
++		const frame = frames.at(-1);
++		/* v8 ignore next -- the loop condition guarantees a current frame. */
++		if (frame === void 0) break;
++		try {
++			if (frame.phase === "children") {
++				if (frame.childIndex < frame.children.length) {
++					const child = frame.children[frame.childIndex];
++					/* v8 ignore next -- childIndex is bounded by children.length. */
++					if (child === void 0) throw new Error("missing schema-value child frame");
++					frame.childIndex++;
++					frames.push(valueFrame(child.node, child.value, child.path));
++					continue;
++				}
++				if (frame.kind === "oneOf") {
++					finish(frame.matches === 1 ? [] : [`"${diagnosticPath(frame.path)}" must match exactly one oneOf branch (matched ${frame.matches})`]);
++					continue;
++				}
++				appendViolations(frame.violations, frame.tailViolations);
++				if (frame.violations.length > 0) finish(frame.violations);
++				else if (frame.kind === "object") finish(safelyIsJsonValue(frame.value) ? [] : [`"${diagnosticPath(frame.path)}" must be a lossless JSON object`]);
++				else finish(safelyIsJsonValue(frame.value) ? [] : [`"${diagnosticPath(frame.path)}" must be a dense lossless JSON array`]);
++				continue;
++			}
++			const nodeType = Object.hasOwn(frame.node, "type") ? frame.node.type : void 0;
++			frame.catches = !(nodeType !== void 0 && !SCHEMA_TYPES.includes(nodeType));
++			const oneOf = Object.hasOwn(frame.node, "oneOf") ? frame.node.oneOf : void 0;
++			if (oneOf !== void 0) {
++				frame.kind = "oneOf";
++				frame.children = Array.from(oneOf, (branch) => ({
++					node: branch,
++					value: frame.value,
++					path: frame.path
++				}));
++				frame.childIndex = 0;
++				frame.matches = 0;
++				frame.phase = "children";
++				continue;
++			}
++			if (nodeType === void 0) {
++				finish(safelyIsJsonValue(frame.value) ? [] : losslessValueViolation(frame.path));
++				continue;
++			}
++			switch (nodeType) {
++				case "object": {
++					if (!isPlainJsonRecord(frame.value)) {
++						finish([`"${diagnosticPath(frame.path)}" must be an object`]);
++						break;
++					}
++					const properties = Object.hasOwn(frame.node, "properties") ? frame.node.properties ?? {} : {};
++					const violations = [];
++					const required = Object.hasOwn(frame.node, "required") ? frame.node.required ?? [] : [];
++					for (const key of required) if (!Object.hasOwn(frame.value, key) || frame.value[key] === void 0) violations.push(`missing required property "${propertyPath(frame.path, key)}"`);
++					const children = [];
++					for (const [key, child] of Object.entries(properties)) {
++						if (!Object.hasOwn(frame.value, key) || frame.value[key] === void 0) continue;
++						children.push({
++							node: child,
++							value: frame.value[key],
++							path: propertyPath(frame.path, key)
++						});
++					}
++					const tailViolations = [];
++					if (Object.hasOwn(frame.node, "additionalProperties") && frame.node.additionalProperties === false) {
++						for (const key of Object.keys(frame.value)) if (!Object.hasOwn(properties, key)) tailViolations.push(`"${propertyPath(frame.path, key)}" is not a declared property (additionalProperties: false)`);
++					}
++					frame.kind = "object";
++					frame.children = children;
++					frame.childIndex = 0;
++					frame.violations = violations;
++					frame.tailViolations = tailViolations;
++					frame.phase = "children";
++					break;
++				}
++				case "array": {
++					if (!Array.isArray(frame.value)) {
++						finish([`"${diagnosticPath(frame.path)}" must be an array`]);
++						break;
++					}
++					const items = Object.hasOwn(frame.node, "items") ? frame.node.items : void 0;
++					const children = items === void 0 ? [] : frame.value.flatMap((entry, index) => [{
++						node: items,
++						value: entry,
++						path: `${frame.path}[${index}]`
++					}]);
++					frame.kind = "array";
++					frame.children = children;
++					frame.childIndex = 0;
++					frame.violations = [];
++					frame.phase = "children";
++					break;
++				}
++				case "string":
++					finish(typeof frame.value === "string" ? checkScalarValue(frame.node, frame.value, frame.path) : [`"${diagnosticPath(frame.path)}" must be a string`]);
++					break;
++				case "number":
++					finish(typeof frame.value !== "number" ? [`"${diagnosticPath(frame.path)}" must be a number`] : !isJsonNumber(frame.value) ? [`"${diagnosticPath(frame.path)}" must be a finite JSON number`] : checkScalarValue(frame.node, frame.value, frame.path));
++					break;
++				case "integer":
++					finish(!isJsonNumber(frame.value) || !Number.isInteger(frame.value) ? [`"${diagnosticPath(frame.path)}" must be an integer`] : checkScalarValue(frame.node, frame.value, frame.path));
++					break;
++				case "boolean":
++					finish(typeof frame.value === "boolean" ? checkScalarValue(frame.node, frame.value, frame.path) : [`"${diagnosticPath(frame.path)}" must be a boolean`]);
++					break;
++				case "null":
++					finish(frame.value === null ? checkScalarValue(frame.node, frame.value, frame.path) : [`"${diagnosticPath(frame.path)}" must be null`]);
++					break;
++				default: finish(assertNever(nodeType, "JsonSchemaType"));
++			}
++		} catch (error) {
++			let failed = frames.pop();
++			while (failed !== void 0 && !failed.catches) failed = frames.pop();
++			if (failed === void 0) throw error;
++			receive(losslessValueViolation(failed.path));
++		}
++	}
++	/* v8 ignore next -- every root frame finishes or throws. */
++	return rootResult ?? losslessValueViolation(path);
++}
++/**
++* Validate a candidate value against an asserted raw schema. The function is
++* total for arbitrary values and returns path-qualified violations.
++* @param schema - a schema accepted by {@link assertSupportedJsonSchema}.
++* @param value - the candidate JSON value.
++* @param path - root label used in diagnostics.
++* @returns All violations in walk order; empty means valid.
++*/
++function validateJsonSchemaValue(schema, value, path = "value") {
++	return checkValue(schema, value, path);
++}
++//#endregion
++//#region src/schema.ts
++/** Unified JSON-value schema DSL, inference, compilation, and tool definition helpers. @module dsh-tools/schema */
++const ANNOTATION_KEYS = [
++	"description",
++	"title",
++	"default",
++	"examples"
++];
++/** Throw one author-schema violation through the shared schema error type. */
++function authorError(message) {
++	throw new JsonSchemaError([message]);
++}
++/** Copy own annotation fields for validation by the raw-schema boundary. */
++function copyAnnotations(source, target) {
++	if (Object.hasOwn(source, "description")) target.description = source.description;
++	if (Object.hasOwn(source, "title")) target.title = source.title;
++	if (Object.hasOwn(source, "default")) target.default = source.default;
++	if (Object.hasOwn(source, "examples")) target.examples = source.examples;
++}
++/** Reject author-only keys outside one node's declared vocabulary. */
++function assertAuthorKeys(source, path, allowed) {
++	for (const key of Object.keys(source)) if (!allowed.includes(key)) authorError(`${path}.${key} is not supported by the value schema DSL`);
++}
++/** Install a compiled node without giving `__proto__` assignment semantics. */
++function assignCompiledNode(destination, node) {
++	switch (destination.kind) {
++		case "root":
++			destination.holder.value = node;
++			break;
++		case "property":
++			Object.defineProperty(destination.target, destination.key, {
++				value: node,
++				enumerable: true,
++				configurable: true,
++				writable: true
++			});
++			break;
++		case "item":
++			destination.target.items = node;
++			break;
++		case "one-of":
++			destination.target[destination.index] = node;
++			break;
++	}
++}
++/** Install a compiled property map at its root or containing object node. */
++function assignCompiledPropertyMap(destination, compiled) {
++	if (destination.kind === "root") destination.holder.value = compiled;
++	else destination.target.properties = compiled.properties;
++}
++/** Execute an author-schema compilation task graph without recursive descent. */
++function runSchemaCompiler(initial) {
++	const seen = /* @__PURE__ */ new Set();
++	const tasks = [initial];
++	for (let task = tasks.pop(); task !== void 0; task = tasks.pop()) {
++		if (task.kind === "leave") {
++			seen.delete(task.input);
++			continue;
++		}
++		if (task.kind === "property-map-tail") {
++			if (task.required.length > 0) {
++				task.compiled.required = task.required;
++				if (task.destination.kind === "object") task.destination.target.required = task.required;
++			}
++			continue;
++		}
++		if (task.kind === "property") {
++			if (!isJsonSchemaRecord(task.property)) authorError(`${task.path} must be a value schema object`);
++			if (Object.hasOwn(task.property, "required") && task.property.required !== true) authorError(`${task.path}.required must be true when present`);
++			if (Object.hasOwn(task.property, "required") && task.property.required === true) task.required.push(task.key);
++			tasks.push({
++				kind: "value",
++				input: task.property,
++				path: task.path,
++				allowRequired: true,
++				destination: {
++					kind: "property",
++					target: task.properties,
++					key: task.key
++				}
++			});
++			continue;
++		}
++		if (task.kind === "property-map") {
++			if (!isJsonSchemaRecord(task.input)) authorError(`${task.path} must be an object of value schemas`);
++			if (seen.has(task.input)) authorError(`${task.path} is circular`);
++			seen.add(task.input);
++			const compiled = { properties: {} };
++			const required = [];
++			assignCompiledPropertyMap(task.destination, compiled);
++			tasks.push({
++				kind: "leave",
++				input: task.input
++			});
++			tasks.push({
++				kind: "property-map-tail",
++				compiled,
++				required,
++				destination: task.destination
++			});
++			const entries = Object.entries(task.input);
++			for (let index = entries.length - 1; index >= 0; index--) {
++				const entry = entries[index];
++				/* v8 ignore next -- the loop is bounded by the captured entry count. */
++				if (entry === void 0) continue;
++				tasks.push({
++					kind: "property",
++					property: entry[1],
++					path: `${task.path}.${entry[0]}`,
++					key: entry[0],
++					properties: compiled.properties,
++					required
++				});
++			}
++			continue;
++		}
++		const { input, path } = task;
++		if (!isJsonSchemaRecord(input)) authorError(`${path} must be a value schema object`);
++		if (seen.has(input)) authorError(`${path} is circular`);
++		seen.add(input);
++		const authorKeys = [...ANNOTATION_KEYS, ...task.allowRequired ? ["required"] : []];
++		const node = {};
++		assignCompiledNode(task.destination, node);
++		tasks.push({
++			kind: "leave",
++			input
++		});
++		if (Object.hasOwn(input, "oneOf")) {
++			assertAuthorKeys(input, path, [
++				...authorKeys,
++				"oneOf",
++				"type"
++			]);
++			if (Object.hasOwn(input, "type")) authorError(`${path} cannot declare both type and oneOf`);
++			if (!isPlainJsonArray(input.oneOf)) authorError(`${path}.oneOf must be an array of at least two value schemas`);
++			const branches = [];
++			node.oneOf = branches;
++			copyAnnotations(input, node);
++			for (let index = input.oneOf.length - 1; index >= 0; index--) tasks.push({
++				kind: "value",
++				input: input.oneOf[index],
++				path: `${path}.oneOf[${index}]`,
++				allowRequired: false,
++				destination: {
++					kind: "one-of",
++					target: branches,
++					index
++				}
++			});
++			continue;
++		}
++		const inputType = Object.hasOwn(input, "type") ? input.type : void 0;
++		switch (inputType) {
++			case "json":
++				assertAuthorKeys(input, path, [...authorKeys, "type"]);
++				copyAnnotations(input, node);
++				break;
++			case "object":
++				assertAuthorKeys(input, path, [
++					...authorKeys,
++					"type",
++					"properties",
++					"additionalProperties"
++				]);
++				if (!Object.hasOwn(input, "additionalProperties") || typeof input.additionalProperties !== "boolean") authorError(`${path}.additionalProperties must be explicitly true or false`);
++				node.type = "object";
++				copyAnnotations(input, node);
++				node.additionalProperties = input.additionalProperties;
++				if (Object.hasOwn(input, "properties")) tasks.push({
++					kind: "property-map",
++					input: input.properties,
++					path: `${path}.properties`,
++					destination: {
++						kind: "object",
++						target: node
++					}
++				});
++				break;
++			case "array":
++				assertAuthorKeys(input, path, [
++					...authorKeys,
++					"type",
++					"items"
++				]);
++				node.type = "array";
++				copyAnnotations(input, node);
++				if (Object.hasOwn(input, "items")) tasks.push({
++					kind: "value",
++					input: input.items,
++					path: `${path}.items`,
++					allowRequired: false,
++					destination: {
++						kind: "item",
++						target: node
++					}
++				});
++				break;
++			case "string":
++			case "number":
++			case "integer":
++			case "boolean":
++			case "null":
++				assertAuthorKeys(input, path, [
++					...authorKeys,
++					"type",
++					"enum",
++					"const"
++				]);
++				node.type = inputType;
++				copyAnnotations(input, node);
++				if (Object.hasOwn(input, "enum")) {
++					if (!isPlainJsonArray(input.enum)) authorError(`${path}.enum must be a non-empty array of scalar values`);
++					node.enum = Array.from(input.enum, (entry) => entry);
++				}
++				if (Object.hasOwn(input, "const")) node.const = input.const;
++				break;
++			default: authorError(`${path}.type must be string/number/integer/boolean/null/array/object/json, or use oneOf`);
++		}
++	}
++}
++/** Compile one implicit property map, collecting per-property requiredness. */
++function compilePropertyMap(input, path) {
++	const holder = {};
++	runSchemaCompiler({
++		kind: "property-map",
++		input,
++		path,
++		destination: {
++			kind: "root",
++			holder
++		}
++	});
++	/* v8 ignore next -- the root task assigns before scheduling any descendants. */
++	return holder.value ?? authorError(`${path} did not compile`);
++}
++/** Compile one author node without applying any consumer root restriction. */
++function compileValueSchema(input, path) {
++	const holder = {};
++	runSchemaCompiler({
++		kind: "value",
++		input,
++		path,
++		allowRequired: false,
++		destination: {
++			kind: "root",
++			holder
++		}
++	});
++	/* v8 ignore next -- the root task assigns before scheduling any descendants. */
++	return holder.value ?? authorError(`${path} did not compile`);
++}
++/**
++* Compile one author-facing value schema to the enforced raw JSON Schema
++* subset. The author-only `json` node becomes an annotation-only schema.
++* @param spec - schema for any JSON-value root.
++* @returns The asserted raw schema projection.
++*/
++function valueSchemaSpecToJsonSchema(spec) {
++	const schema = compileValueSchema(spec, "schema");
++	assertSupportedJsonSchema(schema);
++	return schema;
++}
++/**
++* Compile the implicit open parameter object into raw JSON Schema.
++* @param spec - per-property parameter definitions.
++* @returns An object-rooted raw schema with no implicit-root openness override.
++*/
++function parameterSchemaSpecToJsonSchema(spec) {
++	const compiled = compilePropertyMap(spec, "parameters");
++	const schema = {
++		type: "object",
++		properties: compiled.properties,
++		...compiled.required === void 0 ? {} : { required: compiled.required }
++	};
++	assertSupportedJsonSchema(schema);
++	return schema;
++}
++/** Invalid model-generated arguments for a typed tool. */
++var ToolArgsError = class extends HarnessError {
++	/** Individual violations in schema-walk order. */
++	violations;
++	constructor(violations) {
++		super(`invalid arguments: ${violations.join("; ")}`, "INVALID_ARGS");
++		this.name = "ToolArgsError";
++		this.violations = violations;
++	}
++};
++/**
++* Validate model-generated arguments against an implicit parameter schema.
++* @param spec - declared parameter schema.
++* @param args - candidate arguments, however malformed.
++* @returns Path-qualified violations; empty means valid.
++*/
++function validateArgs(spec, args) {
++	return validateJsonSchemaValue(parameterSchemaSpecToJsonSchema(spec), args, "");
++}
++/**
++* Define a first-party tool with inferred arguments and strict execution
++* validation. Replay-only presenters validate softly and fall back to generic
++* rendering for obsolete logged arguments.
++* @param options - typed definition and optional finalizer and presenters.
++* @returns A registry-ready definition.
++*/
++function defineTool(options) {
++	const userExecute = options.execute;
++	const userFinalizeContent = options.finalizeContent;
++	const userProjectContent = options.projectContent;
++	const userRender = options.output.render;
++	const userPresentationMeta = options.output.presentationMeta;
++	const userPresentCall = options.presentCall;
++	const userPresentResult = options.presentResult;
++	const userIsConcurrencySafe = options.isConcurrencySafe;
++	if (options.timeoutMs !== void 0 && (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0)) throw new Error(`defineTool(${options.name}): timeoutMs must be a positive finite number`);
++	const parameters = parameterSchemaSpecToJsonSchema(options.parameters);
++	const outputSchema = valueSchemaSpecToJsonSchema(options.output.schema);
++	const validate = (args) => validateJsonSchemaValue(parameters, args, "");
++	const tool = {
++		name: options.name,
++		description: options.description,
++		parameters,
++		output: {
++			schema: outputSchema,
++			render(args, value) {
++				return userRender(args, value);
++			},
++			...userPresentationMeta !== void 0 ? { presentationMeta(args, value) {
++				return userPresentationMeta(args, value);
++			} } : {}
++		},
++		...options.deferLoading === true ? { deferLoading: options.deferLoading } : {},
++		...options.timeoutMs !== void 0 ? { timeoutMs: options.timeoutMs } : {},
++		...options.guidance !== void 0 ? { guidance: options.guidance } : {},
++		async execute(args, exec) {
++			const violations = validate(args);
++			if (violations.length > 0) throw new ToolArgsError(violations);
++			return userExecute(args, exec);
++		}
++	};
++	if (userProjectContent) tool.projectContent = (exec, result) => userProjectContent(exec, result);
++	if (userFinalizeContent) tool.finalizeContent = (exec, result) => userFinalizeContent(exec, result);
++	if (userPresentCall) tool.presentCall = (args) => {
++		if (validate(args).length > 0) return void 0;
++		return userPresentCall(args);
++	};
++	if (userPresentResult) tool.presentResult = (args, result) => {
++		if (validate(args).length > 0) return void 0;
++		return userPresentResult(args, result);
++	};
++	if (userIsConcurrencySafe) tool.isConcurrencySafe = (args) => {
++		if (validate(args).length > 0) return false;
++		return userIsConcurrencySafe(args);
++	};
++	return tool;
++}
++/**
++* Omit execution and presentation callbacks from a tool definition.
++* @param definition - visible capability or executor-owned transport.
++* @param detachParameters - copy parameters for a caller-owned inspection result.
++* @returns the model-facing schema fields.
++*/
++function projectToolSchema(definition, detachParameters) {
++	const { name, description, parameters, deferLoading } = definition;
++	const detached = detachParameters ? snapshotJsonValue(parameters) : parameters;
++	if (detached === void 0) throw new Error(`tool "${name}" parameters must be lossless JSON before schema projection`);
++	return {
++		name,
++		description,
++		parameters: detached,
++		...deferLoading === true ? { deferLoading } : {}
++	};
++}
++//#endregion
++//#region src/contracts.ts
++/** Tool definitions and invocation data shared by tool registries. @module */
++/** Thrown when a tool body or post-policy value violates its declared output. */
++var ToolOutputError = class extends HarnessError {
++	/** Schema/value violations in validation order. */
++	violations;
++	constructor(toolName, violations) {
++		super(`tool "${toolName}" returned invalid output: ${violations.join("; ")}`, "INVALID_TOOL_OUTPUT");
++		this.name = "ToolOutputError";
++		this.violations = violations;
++	}
++};
++//#endregion
++export { ToolArgsError, ToolOutputError as __dshToolOutputError, validateJsonSchemaValue as __dshValidateJsonSchemaValue, defineTool, parameterSchemaSpecToJsonSchema, projectToolSchema, validateArgs, valueSchemaSpecToJsonSchema };

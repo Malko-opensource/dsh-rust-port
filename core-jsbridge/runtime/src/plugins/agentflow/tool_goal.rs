@@ -11,7 +11,7 @@ use super::{
     validate_args, FnTool, HarnessError,
 };
 use crate::plugin_host::fiber::{Inject, Plugin};
-use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
+use crate::plugin_host::registries::system_prompt::{PromptSection, SectionLifecycle, SystemPrompt, Text};
 use crate::plugin_host::registries::tools::{ToolDefinition, ToolInvocation, ToolOutcome, Tools};
 use crate::plugin_host::registries::AgentRef;
 use crate::plugin_host::Context;
@@ -393,10 +393,7 @@ impl Plugin for ToolGoalPlugin {
         let prompt = ctx
             .get::<SystemPrompt>("systemPrompt")
             .ok_or("systemPrompt service is unavailable")?;
-        // The original section also declares a `retirement` text
-        // (tool-goal index.ts:193); the Rust systemPrompt registry has no
-        // retirement notices yet.
-        prompt.section(
+        prompt.section_with(
             ctx,
             PromptSection {
                 name: "tool:goal".into(),
@@ -404,6 +401,7 @@ impl Plugin for ToolGoalPlugin {
                 text: Text::Static(guidance(blocked_after)),
                 interpolate: true,
             },
+            SectionLifecycle { retirement: Some("The goal-management tools are no longer available. Their guidance no longer applies.".into()), ..SectionLifecycle::default() },
         )?;
         let tools = ctx.get::<Tools>("tools").ok_or("tools service is unavailable")?;
         let runtime = Arc::new(Runtime {

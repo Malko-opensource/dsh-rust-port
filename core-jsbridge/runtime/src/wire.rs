@@ -66,7 +66,37 @@ impl Serialize for WireNumber {
         if !self.0.is_finite() {
             return Err(serde::ser::Error::custom("nonfinite wire number"));
         }
-        serializer.serialize_f64(self.0)
+        js_number(&self.0, serializer)
+    }
+}
+
+/// Serialize a finite f64 the way `JSON.stringify` writes it (ask 45):
+/// serde_json writes an integral f64 with a fraction (`9.0`) and switches to
+/// exponent form at other thresholds (`1e-6`, `1e20`) than JavaScript does
+/// (`0.000001`, `100000000000000000000`, `1e+21`). A safe integer, the
+/// common case, is serialized as an i64 (`-0` as `0`); any other value as
+/// JSON number text from [`crate::scalar_ops::number_text`], which only a
+/// serde_json serializer accepts. A non-finite value is serialized as
+/// serde_json does (`null`). Usable as
+/// `#[serde(serialize_with = "crate::wire::js_number")]`.
+pub fn js_number<S: Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
+    let value = *value;
+    if !value.is_finite() {
+        return serializer.serialize_f64(value);
+    }
+    if value.fract() == 0.0 && value.abs() <= 9_007_199_254_740_991.0 {
+        return serializer.serialize_i64(value as i64);
+    }
+    RawValue::from_string(crate::scalar_ops::number_text(value))
+        .map_err(serde::ser::Error::custom)?
+        .serialize(serializer)
+}
+
+/// [`js_number`] for an optional field; `None` is serialized as `null`.
+pub fn js_number_opt<S: Serializer>(value: &Option<f64>, serializer: S) -> Result<S::Ok, S::Error> {
+    match value {
+        Some(value) => js_number(value, serializer),
+        None => serializer.serialize_none(),
     }
 }
 
@@ -470,5 +500,45 @@ impl<'de,const VALUE:i64> Deserialize<'de> for LiteralInteger<VALUE> {
     fn deserialize<D:Deserializer<'de>>(deserializer:D)->Result<Self,D::Error> {
         if WireNumber::deserialize(deserializer)?.get()==VALUE as f64 { Ok(Self) }
         else { Err(D::Error::custom(format!("expected {VALUE}"))) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::WireNumber;
+
+    fn text(value: f64) -> String {
+        serde_json::to_string(&WireNumber::from_finite(value).unwrap()).unwrap()
+    }
+
+    /// Ask 45: `JSON.stringify` forms of finite numbers.
+    #[test]
+    fn integral_numbers_have_no_fraction_like_json_stringify() {
+        assert_eq!(text(9.0), "9");
+        assert_eq!(text(-3.0), "-3");
+        assert_eq!(text(-0.0), "0");
+        assert_eq!(text(0.0), "0");
+        assert_eq!(text(1.5), "1.5");
+        assert_eq!(text(-0.25), "-0.25");
+        assert_eq!(text(9007199254740991.0), "9007199254740991");
+        assert_eq!(text(9007199254740993.0), "9007199254740992");
+        // Beyond the safe integers JavaScript writes the shortest round-trip
+        // digits, padded with zeros, up to 1e21.
+        assert_eq!(text(9223372036854775808.0), "9223372036854776000");
+        assert_eq!(text(-9223372036854775808.0), "-9223372036854776000");
+        assert_eq!(text(18446744073709551616.0), "18446744073709552000");
+        assert_eq!(text(1e20), "100000000000000000000");
+        assert_eq!(text(1e21), "1e+21");
+        assert_eq!(text(-1.5e300), "-1.5e+300");
+        // Fractions: decimal down to 1e-7, where JavaScript switches.
+        assert_eq!(text(0.000001), "0.000001");
+        assert_eq!(text(1e-7), "1e-7");
+        assert_eq!(text(0.1 + 0.2), "0.30000000000000004");
+        assert_eq!(text(123456789.125), "123456789.125");
+        let big = serde_json::to_value(WireNumber::from_finite(1e20).unwrap()).unwrap();
+        assert_eq!(big.as_f64(), Some(1e20));
+        let value = serde_json::to_value(WireNumber::from_finite(3.0).unwrap()).unwrap();
+        assert_eq!(value, serde_json::json!(3));
+        assert!(value.is_i64());
     }
 }

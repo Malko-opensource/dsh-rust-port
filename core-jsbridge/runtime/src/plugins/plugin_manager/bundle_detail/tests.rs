@@ -184,3 +184,27 @@ async fn refuses_a_local_file_over_the_bound() {
     let read = files.read("big.md", 5, &None).await;
     assert_eq!(read.unwrap_err().reason, "too-large");
 }
+
+/// Spine ask B8 (index.ts:408-412, bundle-detail.spec.ts "registers the
+/// detail-file route"): the route waits for `connection`, then serves the
+/// manager's `serveDetailFile` for an owner GET and leaves with its fiber.
+#[tokio::test(flavor = "current_thread")]
+async fn the_detail_file_route_registers_on_the_connection() {
+    use crate::plugin_host::registries::connection::{Connection, FetchRequest, SERVICE};
+    let (_f, m) = manager(Config::default());
+    let ctx = Root::new(RootFacts { home: std::env::temp_dir(), cwd: "/".into(), env: Default::default(), platform: "darwin", resolve_package: Box::new(|_| None) });
+    let fiber = ctx
+        .plugin(Arc::new(super::super::DetailFileRoute(Arc::downgrade(&m))), serde_json::Value::Null, Default::default())
+        .unwrap();
+    let connection = Connection::new();
+    ctx.provide(SERVICE, connection.clone(), None).unwrap();
+    assert_eq!(connection.paths(), [DETAIL_FILE_PATH]);
+    let request = |query: &str| FetchRequest { method: "GET".into(), url: format!("{DETAIL_FILE_PATH}?{query}"), ..FetchRequest::default() };
+    let served = connection.fetch(request("bundle=documented&document=guide%2FDETAIL.md&path=img%2Fshot.svg"), true).await.unwrap();
+    assert_eq!(served.status, 200);
+    assert!(served.headers.iter().any(|(name, value)| name == "Content-Type" && value == "image/svg+xml"), "{:?}", served.headers);
+    assert!(String::from_utf8_lossy(&served.body).contains("<svg"));
+    assert_eq!(connection.fetch(request("bundle=absent&document=README.md&path=a.png"), true).await.unwrap().status, 404);
+    fiber.stop(&ctx);
+    assert!(connection.paths().is_empty());
+}

@@ -271,6 +271,10 @@ impl SkillTool {
 }
 
 impl ToolHandler for SkillTool {
+    /// `ToolDefinition.output.schema`: the original's (recorded).
+    fn output_schema(&self) -> Option<serde_json::Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema("skill")
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let tool = SkillTool { ctx: self.ctx.clone(), registry: self.registry.clone(), excluded: self.excluded.clone() };
         Box::pin(async move { tool.run(&call).await.unwrap_or_else(|failure| failure.outcome()) })
