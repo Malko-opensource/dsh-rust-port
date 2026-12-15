@@ -87,6 +87,21 @@ which now also diffs desktop-gpui and .github). GPT review reviews/winverify.out
   New test settle_lets_a_request_suspended_on_a_microtask_finish; mutation (microtask = yield_now) caught, restored (cmp).
   Not reproduced end-to-end on macOS (40 loops, also with simulated slow sqlite writes): the model test shows the mechanism.
 - macOS: check OK; lib 2486/0 (74 ignored) twice, no skips; desktop-core 16/0; desktop check OK; port tests 571/0; thread-policy 208.
-CI: run 49486556589 on ci/winverify (fb64861a = 705cf60b + bash_local fix only; sdk_cli fix came later), full workflow unmodified,
-dispatched 07:16 UTC; STILL RUNNING when this worker stopped (handback forced). Runs used: 1 of 3. Branch ci/winverify and its
-Actions caches NOT yet deleted — the integrator must read the run, then delete both. Throwaway clone: wincheck2/work/ci-clone.
+CI on throwaway ci/winverify (runs used: 2 of 3; no secrets):
+- 49486556589 (fb64861a = 705cf60b + bash_local test fix only; full workflow unmodified, cold, no caches existed):
+  windows 62.8 min, cancelled at the 60-min job limit inside gpui-spike. Steps: setup ~1.5, npm/UI 0.6, runtime build 12.1,
+  runtime run 1.7 (2204/1), desktop-core 8.9 (21/0), desktop check+tests 17.2 (81/0 + 13/0), desktop-gpui 11.8 (51/0 + 4/0
+  headless), gpui-spike 6.8 cancelled, rust-cache save 2.4. Only failure: sdk_cli end_of_input_with_a_wait_in_flight_does_not_deadlock
+  (the microtask fix was not in this commit; the shutdown variant passed this time). Log ci/run6.log, list ci/run6-win-failed.txt.
+  ubuntu 55.0 min wall, "exceeded the maximum execution time of 45m0s" inside desktop check and tests (started at 13.2 min):
+  setup ~3, runtime build 5.0, runtime run 1.2 FAILED, desktop-core 4.0 OK, desktop check+tests >= 31.8 then cancelled.
+  The Linux job log is gone (API: BlobNotFound) and no artifact was uploaded, so the Linux runtime failures are unknown.
+- 49496445206 (4a054bdf = 705cf60b + winverify.patch + branch-only workflow: gpui-spike off, desktop/desktop-gpui Linux only,
+  runtime-tests.log uploaded right after the run step; script wincheck2/work/ci-branch-workflow-g2.py): both jobs refused at
+  0 min, annotation "The job was not started because recent account payments have failed or your spending limit needs to be
+  increased". Not a result; counts against the cap. Run 3 not dispatched (billing block; and only allowed if a fix of mine failed).
+Cleanup: branch ci/winverify deleted, its one Actions cache (12152885333, 1.38 GB, Windows rust-cache) deleted (repo cache count 0),
+clone wincheck2/work/ci-clone and ~/dsh-build/gpui-core/winverify-lib, winverify-probe removed. ~/dsh-build/gpui-core kept (shared).
+Open: the sdk_cli fix and the bash_local test are unverified on CI; Linux runtime failures and Linux desktop/desktop-gpui are
+unknown; the cold full workflow does not fit the job limits (Windows 60, Linux 45) — gpui-spike on Windows and desktop on Linux
+were cut off. A next run needs the billing block lifted first.

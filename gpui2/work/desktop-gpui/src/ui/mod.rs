@@ -1,6 +1,8 @@
 //! The GPUI side: the app (start, menus, single instance, quit order), the
 //! main window's Shell view and its elements, and the text input.
 pub mod app;
+pub mod conversation;
+mod markdown_view;
 pub mod shell;
 pub mod text_input;
 pub mod theme;

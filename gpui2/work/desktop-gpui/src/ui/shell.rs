@@ -15,6 +15,8 @@ use crate::model::{
     sidebar::{self, Expansion, GroupNode, SessionList, UNGROUPED_KEY},
     workspaces::{Phase, WorkspaceSnapshot},
 };
+use crate::host::ApprovalEvent;
+use crate::ui::conversation::{Approvals, Conversation};
 use crate::ui::text_input::{TextInput, TextInputEvent};
 use crate::ui::theme;
 use gpui::{
@@ -77,6 +79,12 @@ pub struct Shell {
     tasks: std::collections::HashMap<u64, Task<()>>,
     next_task: u64,
     creating: bool,
+    /// The pending approvals of every Session (the cards read them).
+    pub approvals: Entity<Approvals>,
+    /// The conversation of each open dock tab.
+    pub conversations: std::collections::HashMap<String, Entity<Conversation>>,
+    /// `session/modelCatalog` (the model seat's names).
+    pub catalog: Option<serde_json::Value>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -119,6 +127,9 @@ impl Shell {
             tasks: Default::default(),
             next_task: 0,
             creating: false,
+            approvals: cx.new(|_| Approvals::default()),
+            conversations: Default::default(),
+            catalog: None,
             _subscriptions: vec![subscription],
         };
         if let Some(error) = cx.try_global::<crate::ui::app::ShellApp>().and_then(|app| app.startup_error.clone()) {
@@ -256,7 +267,51 @@ impl Shell {
                 .ok();
             }
         }));
+        // Approval requests from the Host's answerer.
+        let mut asked = self.host.approvals();
+        let approvals = self.approvals.downgrade();
+        self.streams.push(cx.spawn(async move |_, cx| {
+            while let Some(event) = asked.recv().await {
+                let alive = approvals.update(cx, |approvals, cx| {
+                    match event {
+                        ApprovalEvent::Asked(request) => approvals.desk.push(request),
+                        ApprovalEvent::Withdrawn(key) => approvals.desk.withdraw(key),
+                    }
+                    cx.notify();
+                });
+                if alive.is_err() {
+                    break;
+                }
+            }
+        }));
+        let host = self.host.clone();
+        self.hold(cx, async move |this, cx| {
+            let catalog = host.model_catalog().await.ok();
+            this.update(cx, |this, cx| {
+                this.catalog = catalog.clone();
+                for conversation in this.conversations.values() {
+                    conversation.update(cx, |conversation, cx| conversation.set_catalog(catalog.clone(), cx));
+                }
+                cx.notify();
+            })
+            .ok();
+        });
         self.live = true;
+    }
+
+    /// A conversation for every open Session tab (created when its tab
+    /// opens, dropped with it).
+    fn sync_conversations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let open: std::collections::HashSet<String> =
+            self.dock.tabs.iter().map(|tab| { let crate::model::dock::TabContent::Session(id) = &tab.content; id.clone() }).collect();
+        self.conversations.retain(|id, _| open.contains(id));
+        for id in open {
+            if !self.conversations.contains_key(&id) {
+                let (host, approvals, catalog) = (self.host.clone(), self.approvals.clone(), self.catalog.clone());
+                let conversation = cx.new(|cx| Conversation::new(host, id.clone(), approvals, catalog, window, cx));
+                self.conversations.insert(id, conversation);
+            }
+        }
     }
 
     /// `session/list`; Host events seen meanwhile replay over its answer.
@@ -282,6 +337,14 @@ impl Shell {
         // pull may predate a Session created meanwhile).
         if let Some(id) = removed_session(&frame) {
             self.dock.forget_session(&id);
+            if let Some(conversation) = self.conversations.get(&id) {
+                conversation.update(cx, |conversation, cx| conversation.mark_removed(cx));
+            }
+            // Its pending requests delegate when their replies drop.
+            self.approvals.update(cx, |approvals, cx| {
+                approvals.desk.forget_session(&id);
+                cx.notify();
+            });
         }
         match self.sessions.apply_event(&frame) {
             Ok(true) => {
@@ -530,6 +593,7 @@ impl Focusable for Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_conversations(window, cx);
         let groups = self.groups();
         let picker = self.picker_view();
         let sidebar = self.render_sidebar(&groups, cx);

@@ -690,3 +690,39 @@ Append these to integrator/integration-todo.md first.
   - Windows cross-check: clean. Mutants: 18/18 caught. GPT r2: no BLOCKER.
 - Screenshots are now 5 distinct verified captures (gpui2/screenshots). The earlier identical files came from `render_to_image` returning a stale frame; the harness now forces a redraw.
 - Runtime bug found: `credentials::notify_updated` runs listeners from the `dsh-credentials-local` thread (`plugin_host/events.rs:45` host-thread assert, debug builds). Next round.
+- 2026-12-15: gpui2b finished and landed (cycle 21). Added gpui3 (GPUI step 3, first conversation slice) in the free slot: load 2.8/12, 22 GB free, swap 7 MB, ~/dsh-build 116 GB. Workers now: winverify (CI), replay-triage, gpui3.
+
+### 2026-12-15 — CI BLOCKED: GitHub Actions billing
+- winverify run 2 (49496445206) was refused at 0 min: "recent account payments have failed or your spending limit needs to be increased". No CI until the user fixes billing or the spending limit.
+- winverify run 1 (49486556589, cold cache):
+  - Windows: 62.8 min, cut at the 60-min limit in gpui-spike. Runtime 2204/1 (sdk_cli end_of_input, fixed in winverify.patch). desktop-core 21/0, desktop 81+13, desktop-gpui 51+4.
+  - Linux: stopped at the 45-min limit in the desktop step (≥31.8 min cold). Runtime run FAILED, but the log is lost (BlobNotFound) and no artifact was uploaded.
+- Decision needed from the user (after billing): a cold full workflow does not fit the 60/45-min limits. Either raise the limits, split runs per crate, or warm the caches first.
+
+## Awaiting CI (no GitHub Actions dispatch until the user answers on billing; 2026-12-15)
+Use the local cross-check for now (`x86_64-pc-windows-msvc`, fake cl in wincheck2/.fakecc). These still need a real Windows or Linux run:
+- Windows runtime:
+  - winverify sdk_cli `microtask` fix (`end_of_input_with_a_wait_in_flight…`, `an_sdk_shutdown_answers_a_pending_wait…`);
+  - winrest round-2 changes (skill realpath spelling, install_spec link case, operation_history skip, spill ENOTDIR ancestor check, spill tmpdir test fallbacks, expr normalization assertion);
+  - cycle 18 testfix tests on Windows (agentflow host, user_questions, desktop_profile, desktop_settings, spill).
+- Windows desktop-gpui (gpui2b): tray, named-pipe single instance, HKCU deep-link registration, close→hide, the Windows single-instance test. Also gpui-spike release (cut at the 60-min limit).
+- Linux:
+  - runtime lib suite (run 1 failed, log lost);
+  - desktop check and tests;
+  - desktop-gpui (never reached); gpui-spike;
+  - GTK/GlibPump/backend choice (needs a real Linux run or PC).
+- CI config: per-job time limits versus a cold cache. Decide between raising them, splitting runs, or warming caches.
+- Usage this month (from the parent session): Linux 273 min, Windows 291 min (582 billed), 855 billed minutes in all; private repo.
+
+### 2026-12-15 — cycle 22 landed: winverify + CI config for the public repo
+- winverify:
+  - bash_local test made deterministic. The product is unchanged; the original picks the separator per read the same way.
+  - sdk_cli `microtask()` replaces `yield_now` in `wait` and `initialize`, so `settle` no longer aborts a wait that is still pending. New test added.
+  - Checks: lib suite with no skips 2486/0/74, port tests 571/0, thread policy 208, dsh build 0, replay 12/48, no orphans.
+- The repo is PUBLIC since 2026-12-15 (user decision, relayed by the parent session). Standard runners are free, so the 60/45-min limits and the 3-run cap no longer apply. Dispatch is still `workflow_dispatch` only, after confirming the commit. Never commit secrets, .env files or personal data.
+- port-ci.yml changes:
+  - Removed the 2 `--skip`s again. The gpui2 patch (built on a5baaaca) had put them back in cycle 20.
+  - Job limits raised to Windows 150 and Linux 120; step limits raised: runtime build 60, desktop-core 30, desktop 50, desktop-gpui 45, gpui-spike 45.
+  - rust-cache workspaces now also cover desktop-core and desktop-gpui.
+  - New step "Upload runtime test log" right after the test run, so a job-level timeout cannot lose it again.
+  - Swap and pagefile steps kept until the first public run's log shows the runner specs.

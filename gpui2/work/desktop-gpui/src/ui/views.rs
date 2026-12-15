@@ -235,21 +235,15 @@ impl Shell {
                         cx.notify();
                     }))
             }));
-        let body = match self.dock.active_session() {
-            Some(session) => div()
-                .id("conversation-placeholder")
-                .role(Role::TabPanel)
+        let body = match self.dock.active_session().and_then(|session| Some((session, self.conversations.get(session)?))) {
+            Some((session, conversation)) => div()
+                .id("conversation-tab")
                 .aria_label(SharedString::from(self.session_label(session)))
                 .flex()
                 .flex_col()
                 .flex_1()
-                .items_center()
-                .justify_center()
-                .gap_2()
-                .text_color(theme::muted())
-                .child(div().text_size(px(16.)).text_color(theme::TEXT).child(self.session_label(session)))
-                .child("The conversation view arrives in step 3.")
-                .child(div().text_size(px(11.)).child(session.to_owned())),
+                .min_h_0()
+                .child(conversation.clone()),
             None => div()
                 .id("conversation-placeholder")
                 .role(Role::TabPanel)

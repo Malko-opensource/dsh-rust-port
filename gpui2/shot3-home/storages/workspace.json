@@ -1,0 +1,38 @@
+{
+  "unit": {
+    "name": "workspace",
+    "version": 2
+  },
+  "global": {
+    "initialized": true,
+    "workspaceIds": [
+      "28273369-e5fa-41f1-a222-6345fb1226ba",
+      "780c86e9-8d9f-4d74-82e3-266734fe20e0"
+    ],
+    "archivedSessionIds": [],
+    "pinnedSessionIds": []
+  },
+  "tables": {
+    "workspaces": {
+      "780c86e9-8d9f-4d74-82e3-266734fe20e0": {
+        "path": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/shot3-home/projects/atlas-app",
+        "title": "atlas-app",
+        "sessionIds": [
+          "session-2d3d84a9-35f6-4470-8521-6fab0451724a",
+          "session-29d933f3-81a0-4e56-ade8-b50f0137827b"
+        ],
+        "createdAt": "2026-12-15T08:26:35.590Z",
+        "updatedAt": "2026-12-15T08:26:37.151Z"
+      },
+      "28273369-e5fa-41f1-a222-6345fb1226ba": {
+        "path": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/shot3-home/projects/notes",
+        "title": "notes",
+        "sessionIds": [
+          "session-a8828b89-0004-4509-a91a-c015c2281376"
+        ],
+        "createdAt": "2026-12-15T08:26:35.595Z",
+        "updatedAt": "2026-12-15T08:26:38.688Z"
+      }
+    }
+  }
+}

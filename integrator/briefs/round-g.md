@@ -44,3 +44,27 @@ The SDK replay passes 12/48. For each of the 36 failing scenarios, record the fi
 Then port or fix the single cause that unblocks the most scenarios, if it is at most about one worker-round of work; otherwise report its size. Packages go onto plugin_host the way handoff/schedule.md and handoff/ask-cordis.md describe, with registration lines in your report.
 
 Goal: replay > 12/48, with every newly passing scenario named.
+
+## gpui3 (GPUI step 3, first slice: conversation; farm gpui2, build dir ~/dsh-build/gpui2). Added 2026-12-15 after cycle 21
+Re-sync the farm from shared first; it is now cycle 21, with desktop-gpui slices 1 and 2. Plan: gpui-migration.md §6 step 3 and §7.
+
+This slice replaces the dock placeholder with the conversation for one Session:
+- **Transcript:** live from the Host's projection and stream frames, as the original client renders it:
+  - user and assistant messages with markdown (headings, lists, code blocks with highlighting if a crate for it is already in the offline cache, otherwise plain monospace);
+  - reasoning blocks (collapsed);
+  - tool-call cards (pending / running / done / error, with the title and summary the runtime's `presentCall` gives);
+  - streaming deltas;
+  - scroll pinning.
+- **Composer:**
+  - multi-line input with Korean IME;
+  - send and stop through desktop_sessions;
+  - disabled states;
+  - the model picker read-only for now.
+- **Approvals:** the permission prompt card, with allow and deny, wired to the Host.
+
+Not in this slice: input triggers, references, attachments, queue edits, permission presets. List what each needs.
+
+Put UI logic (message folding, markdown block model, tool-card state machine, scroll-pin rules) in plain Rust modules, tested against values recorded from the original client's specs. Add headless GPUI flows: prompt → streamed reply → tool card → approval, with the loopback model.
+
+Screenshots: Korean and English turns, check the md5s.
+No network, no CI.

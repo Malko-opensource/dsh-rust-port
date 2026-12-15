@@ -92,6 +92,7 @@ impl Global for ShellApp {}
 pub fn install(host: Arc<ShellHost>, options: AppOptions, cx: &mut App) {
     text_input::bind_keys(cx);
     shell::bind_keys(cx);
+    crate::ui::conversation::bind_keys(cx);
     cx.bind_keys([KeyBinding::new(crate::primary!("q"), Quit, None)]);
     cx.set_quit_mode(QuitMode::Explicit);
     let data = ShellHost::paths(&options.home).data;

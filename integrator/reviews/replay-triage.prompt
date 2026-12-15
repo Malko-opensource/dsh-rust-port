@@ -1,0 +1,16 @@
+Review (read-only) of the "replay-triage" change for the Rust port, BEFORE it lands in the shared tree.
+- The shared (pre-change) tree is the current directory (~/factory/dsh-rust-port: runtime/).
+- The change is the patch ~/factory/dsh-rust-port-checks/integrator/replay-triage.patch (3 files); the patched check copy is ~/factory/dsh-rust-port-checks/core-replay (runtime/src/plugins/leaves2/tool_present.rs, runtime/src/plugins/plugin_manager/tools.rs, runtime/src/plugins/leaves2/testdata/output-schemas.json).
+- The pinned original (TypeScript) is ~/factory/dsh-rust-port-checks/original-841f76d: packages/deliverables/tool-present/src/index.ts (the `output.schema` of `present`), packages/boot/plugin-manager/src/tools.ts (`output: { schema: { type: 'string' } }` of `plugin_manager`), packages/core/tools/src/schema.ts (how defineTool normalizes a value-schema spec: `required: true` moves into a `required` array), snapshots/sdk/desktop-ptc-context/system-prompt.expected.md (the run_code SDK `ToolOutputMap` members `plugin_manager: string;` and `present: { turn: number; files: {...}[]; };`). Goal: match the original's observable behaviour, not more.
+
+What changed:
+1. `present` and `plugin_manager` now implement `ToolHandler::output_schema` (runtime/src/plugin_host/registries/tools.rs) with the original's normalized output schemas, exposed as `pub fn output_schema()` in each module. Before, they returned None and the PTC program SDK (runtime/src/plugins/ptc/registry/program.rs, ts_types.rs) typed both as `unknown`, so the SDK replay scenarios desktop-ptc-context and desktop-ptc-context-scoped failed on the system prompt. With the change both scenarios pass.
+2. testdata/output-schemas.json was recorded from the original by ~/factory/dsh-rust-port-checks/core-replay/record/output-schemas.ts (runs each package's apply() against a fake ctx and keeps defineTool's normalized output.schema).
+3. Tests: each module asserts the schema equals the recorded one, that the registered tool entry's handler returns it, and the rendered TypeScript member equals the recorded system prompt text.
+
+Please check, citing file:line, and classify each finding BLOCKER / SHOULD-FIX / NIT:
+- the schemas against the original (property order, additionalProperties, required arrays, integer vs number);
+- whether declaring an output schema changes any other observable behaviour in the port (result validation, tool schemas sent to the model, PTC dispatch, tool/result events) that the original would not show, or whether other consumers of output_schema exist;
+- whether the values the two tools actually return always conform to the declared schemas (present: `{turn, files:[{path, description?}]}`; plugin_manager: a string);
+- test quality (would the tests catch a wrong schema or a handler that stops declaring it).
+Keep the answer under 500 words.
