@@ -11,6 +11,14 @@ on:
         description: 'Branch of the checks tree that holds gpui-spike'
         default: 'checks'
         required: false
+      # The client apps (desktop-gpui, gpui-spike) are frozen (user decision 2026-12-15: runtime only), so their
+      # steps are off by default. Pass `-f client=true` to run them; also put desktop-gpui and gpui-spike back
+      # into the rust-cache workspaces then.
+      client:
+        description: 'Also test desktop-gpui and build gpui-spike (client work is frozen)'
+        type: boolean
+        default: false
+        required: false
 
 concurrency:
   group: port-ci-${{ github.ref }}
@@ -56,6 +64,7 @@ jobs:
       # paths), which actions/checkout rejects even in a sparse checkout, so this clone skips NTFS path checks and
       # materialises only /gpui-spike/.
       - name: Checkout gpui-spike from the checks branch
+        if: ${{ inputs.client }}
         env:
           GH_TOKEN: ${{ github.token }}
           CHECKS_REF: ${{ inputs.checks_ref || 'checks' }}
@@ -68,22 +77,18 @@ jobs:
           git checkout --quiet "$CHECKS_REF"
           ls gpui-spike
 
-      # Standard runners for private repositories have about 7 GB of memory; the runtime crate's single rustc needs
-      # more, so give the runner swap / a larger page file.
-      - name: Linux disk space and swap
-        if: runner.os == 'Linux'
+      # Public-repository standard runners (runs 49499735692 and 49521646078, 2026-12-15): Linux 4 cores, 16 GB,
+      # 2 GB swap, / 145 GB with 87 GB free; Windows 4 cores, 16 GB, 2.9 GB page file, C: 150 GB with only 26 GB free.
+      # The earlier swap file and 16-24 GB page-file steps were for the private 7 GB runners; run 49521646078 built
+      # and tested everything without them (the page file would also have taken most of the free C: space).
+      # This step only records the specs in the log.
+      - name: Runner specs
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
-          dir=/mnt; [ -w /mnt ] || dir=/
-          sudo fallocate -l 12G "$dir/ci-swap" && sudo chmod 600 "$dir/ci-swap" && sudo mkswap "$dir/ci-swap" && sudo swapon "$dir/ci-swap"
-          free -g; df -h / /mnt || true
-      - name: Windows page file
-        if: runner.os == 'Windows'
-        uses: al-cheb/configure-pagefile-action@9b6da52fb72a3c6147c1aad2df22d8d905681adc # v1.5
-        with:
-          minimum-size: 16GB
-          maximum-size: 24GB
-          disk-root: 'C:'
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -NoProfile -Command "\$c = Get-CimInstance Win32_ComputerSystem; \$d = Get-PSDrive C; 'cores ' + \$env:NUMBER_OF_PROCESSORS + ', RAM ' + [math]::Round(\$c.TotalPhysicalMemory/1GB,1) + ' GB, C: free ' + [math]::Round(\$d.Free/1GB) + ' GB of ' + [math]::Round((\$d.Free+\$d.Used)/1GB) + ' GB'; Get-CimInstance Win32_PageFileUsage | ForEach-Object { 'pagefile ' + \$_.Name + ' ' + \$_.AllocatedBaseSize + ' MB' }"
+          else
+            echo "cores $(nproc)"; free -g; df -h /
+          fi
 
       - name: Linux system packages (GTK, WebKitGTK, GPUI/X11/Wayland)
         if: runner.os == 'Linux'
@@ -115,8 +120,6 @@ jobs:
             dsh-rust-port/runtime
             dsh-rust-port/desktop
             dsh-rust-port/desktop-core
-            dsh-rust-port/desktop-gpui
-            dsh-rust-port-checks/gpui-spike
 
       - name: npm ci and UI build (runtime build script, desktop frontendDist)
         working-directory: dsh-rust-port
@@ -176,13 +179,13 @@ jobs:
       # platform: no display server needed), plus the binary. Linux needs the GTK -sys crates above (the
       # webview-island GLib pump links glib/gdk/gtk).
       - name: desktop-gpui tests
-        if: ${{ !cancelled() && hashFiles('dsh-rust-port/desktop-gpui/Cargo.toml') != '' }}
+        if: ${{ !cancelled() && inputs.client && hashFiles('dsh-rust-port/desktop-gpui/Cargo.toml') != '' }}
         working-directory: dsh-rust-port
         timeout-minutes: 45
         run: cargo test --manifest-path desktop-gpui/Cargo.toml --locked --no-fail-fast
 
       - name: gpui-spike release build
-        if: ${{ !cancelled() && hashFiles('dsh-rust-port-checks/gpui-spike/Cargo.toml') != '' }}
+        if: ${{ !cancelled() && inputs.client && hashFiles('dsh-rust-port-checks/gpui-spike/Cargo.toml') != '' }}
         working-directory: dsh-rust-port-checks/gpui-spike
         timeout-minutes: 45
         run: cargo build --release --locked
