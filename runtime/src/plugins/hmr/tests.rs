@@ -173,7 +173,7 @@ async fn holds_configuration_handlers_behind_configuration_mutations() {
 #[tokio::test]
 async fn reports_unrelated_lock_file_notifications_without_reloading() {
     let dir = tempdir("hmr-coord-");
-    let real = std::fs::canonicalize(dir.path()).unwrap();
+    let real = dunce::canonicalize(dir.path()).unwrap();
     let h = harness(&real, json!({ "root": [], "ignored": [], "debounce": 0 }), None, None);
     h.hmr.dispatch_modules(changed(&[real.join("package.json.lock")]), real.clone()).await;
     assert_eq!(*h.changes.lock().unwrap(), [path_to_file_url(&real.join("package.json.lock"))]);
@@ -198,7 +198,7 @@ async fn can_dispose_hmr_from_its_own_transaction_without_waiting_on_itself() {
 #[tokio::test]
 async fn skips_registered_exact_paths_and_announces_other_module_changes() {
     let dir = tempdir("hmr-coord-");
-    let real = std::fs::canonicalize(dir.path()).unwrap();
+    let real = dunce::canonicalize(dir.path()).unwrap();
     let file = real.join("nested.yml");
     std::fs::write(&file, "[]\n").unwrap();
     let h = harness(&real, json!({ "root": [], "awaitWriteFinish": false, "interval": 3_600_000 }), None, None);
@@ -214,7 +214,7 @@ async fn skips_registered_exact_paths_and_announces_other_module_changes() {
 #[tokio::test]
 async fn leaves_profile_manifests_outside_node_modules_unannounced() {
     let dir = tempdir("hmr-coord-");
-    let real = std::fs::canonicalize(dir.path()).unwrap();
+    let real = dunce::canonicalize(dir.path()).unwrap();
     let h = harness(&real, json!({ "root": [] }), None, None);
     let dep = real.join("node_modules/dep/package.json");
     h.hmr.dispatch_modules(changed(&[real.join("pkg/package.json"), dep.clone()]), real.clone()).await;
@@ -315,7 +315,7 @@ impl ProfileFixture {
 
 async fn profile_fixture(overlays: &[&str], recording: Recording, edit: impl FnOnce(&ProfileFacts)) -> ProfileFixture {
     let home_dir = tempdir("hmr-profile-");
-    let home = std::fs::canonicalize(home_dir.path()).unwrap();
+    let home = dunce::canonicalize(home_dir.path()).unwrap();
     let dir = home.join("profiles/test");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("package.json"), r#"{"name":"test","dsh":{"profile":{"bundles":[]}}}"#).unwrap();
@@ -494,7 +494,7 @@ async fn keeps_the_running_configuration_when_an_overlay_file_disappears_and_rec
 #[tokio::test]
 async fn watches_a_home_patch_also_named_by_repeated_or_linked_directory_overlays_once() {
     let home_dir = tempdir("hmr-profile-");
-    let home = std::fs::canonicalize(home_dir.path()).unwrap();
+    let home = dunce::canonicalize(home_dir.path()).unwrap();
     std::fs::write(home.join("cordis.patch.yml"), "[]\n").unwrap();
     std::os::unix::fs::symlink(&home, home.join("alias-2")).unwrap();
     let dir = home.join("profiles/test");
@@ -565,7 +565,7 @@ async fn keeps_a_changed_module_pending_and_reports_it_from_its_watch() {
     let module = f.dir.join("node_modules/addon/index.mjs");
     std::fs::create_dir_all(module.parent().unwrap()).unwrap();
     std::fs::write(&module, "export default 1\n").unwrap();
-    let url = path_to_file_url(&std::fs::canonicalize(&module).unwrap());
+    let url = path_to_file_url(&dunce::canonicalize(&module).unwrap());
     *f.recording.loaded.lock().unwrap() = Some(vec![url.clone()]);
     // Recorded at readiness, written afterwards: changed.
     f.commit();
@@ -649,7 +649,7 @@ async fn excludes_siblings_while_observing_config_replacement_through_an_alias()
         let (warn, _) = warn_sink();
         let refresh = reading_refresh(filename.clone(), observed.clone());
         let watch = ExactWatch::start(&filename, WatchOptions::default(), refresh, warn, Arc::default()).unwrap();
-        let expected = std::fs::canonicalize(&target).unwrap().join(filename.strip_prefix(&alias).unwrap());
+        let expected = dunce::canonicalize(&target).unwrap().join(filename.strip_prefix(&alias).unwrap());
         assert_eq!(watch.target(), expected);
         std::fs::create_dir_all(filename.parent().unwrap()).unwrap();
         std::fs::write(alias.join("package.json.lock"), "held again").unwrap();
@@ -673,7 +673,7 @@ async fn collapses_filesystem_aliases_before_registering_an_exact_watch() {
     std::os::unix::fs::symlink(target.path(), &alias).unwrap();
     let h = harness(target.path(), json!({ "root": [] }), None, None);
     let _first = h.hmr.watch_config(&alias.join("plugins.yml"), noop()).await.unwrap();
-    let real = std::fs::canonicalize(target.path()).unwrap().join("plugins.yml");
+    let real = dunce::canonicalize(target.path()).unwrap().join("plugins.yml");
     let second = h.hmr.watch_config(&real, noop()).await;
     std::fs::remove_file(&alias).unwrap();
     assert!(second.err().unwrap().contains("config path already registered"));
@@ -812,7 +812,7 @@ fn rejects_a_patch_path_whose_parent_is_a_regular_file() {
 #[test]
 fn finds_the_nearest_existing_parent_and_its_depth() {
     let dir = tempdir("hmr-patch-root-");
-    let real = std::fs::canonicalize(dir.path()).unwrap();
+    let real = dunce::canonicalize(dir.path()).unwrap();
     let found = watch_config::find_watch_root(&dir.path().join("a/b/c.yml")).unwrap();
     assert_eq!(found, watch_config::WatchTarget { filename: real.join("a/b/c.yml"), root: real, depth: 2 });
 }
@@ -961,7 +961,7 @@ fn falls_back_to_the_system_clock_when_no_marker_can_be_created() {
 #[test]
 fn keeps_a_module_whose_file_gains_a_hard_link_and_flags_a_rewrite() {
     let temp = tempdir("hmr-files-");
-    let file = std::fs::canonicalize(temp.path()).unwrap().join("index.mjs");
+    let file = dunce::canonicalize(temp.path()).unwrap().join("index.mjs");
     std::fs::write(&file, "1").unwrap();
     let url = path_to_file_url(&file);
     let mut files = ModuleFiles::default();
@@ -1002,16 +1002,26 @@ fn matches_ignored_patterns_like_picomatch() {
 
 #[test]
 fn computes_the_base_directory_from_the_context_base_url() {
-    let url = Some("file:///p/profiles/x/cordis.yml");
-    assert_eq!(base_dir_of(url, None, "/cwd").unwrap(), PathBuf::from("/p/profiles/x/"));
-    assert_eq!(base_dir_of(url, Some("src"), "/cwd").unwrap(), PathBuf::from("/p/profiles/x/src"));
-    assert_eq!(base_dir_of(None, None, "/cwd").unwrap(), PathBuf::from("/cwd"));
+    // A file URL names a drive on Windows; a POSIX path there has none.
+    let (url, root, cwd) = if cfg!(windows) {
+        ("file:///C:/p/profiles/x/cordis.yml", "C:\\p\\profiles\\x", "C:\\cwd")
+    } else {
+        ("file:///p/profiles/x/cordis.yml", "/p/profiles/x", "/cwd")
+    };
+    let url = Some(url);
+    assert_eq!(base_dir_of(url, None, cwd).unwrap(), PathBuf::from(root));
+    assert_eq!(base_dir_of(url, Some("src"), cwd).unwrap(), PathBuf::from(root).join("src"));
+    assert_eq!(base_dir_of(None, None, cwd).unwrap(), PathBuf::from(cwd));
+    assert_eq!(base_dir_of(Some("https://x/cordis.yml"), None, cwd).unwrap_err(), "The URL must be of scheme file: https://x/");
+    if cfg!(windows) {
+        assert_eq!(base_dir_of(Some("file:///p/cordis.yml"), None, cwd).unwrap_err(), "File URL path must be absolute");
+    }
 }
 
 #[tokio::test(start_paused = true)]
 async fn announces_changed_files_below_module_roots_after_the_debounce() {
     let dir = tempdir("hmr-modules-");
-    let real = std::fs::canonicalize(dir.path()).unwrap();
+    let real = dunce::canonicalize(dir.path()).unwrap();
     std::fs::create_dir_all(real.join("src")).unwrap();
     std::fs::create_dir_all(real.join("node_modules/dep")).unwrap();
     std::fs::write(real.join("src/a.ts"), "1").unwrap();
@@ -1051,7 +1061,7 @@ impl ServiceBridge for Projection {
 async fn disposes_the_plugin_from_inside_its_own_transaction_through_the_fiber() {
     use crate::plugin_host::{context::Scope, Root, RootFacts};
     let home_dir = tempdir("hmr-fiber-");
-    let home = std::fs::canonicalize(home_dir.path()).unwrap();
+    let home = dunce::canonicalize(home_dir.path()).unwrap();
     let dir = home.join("profiles/test");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("package.json"), r#"{"dsh":{"profile":{"bundles":[]}}}"#).unwrap();
@@ -1155,7 +1165,7 @@ async fn queued_profile_fiber(
 #[tokio::test]
 async fn unloads_before_readiness_without_waiting_for_queued_reloads() {
     let home_dir = tempdir("hmr-unready-");
-    let home = std::fs::canonicalize(home_dir.path()).unwrap();
+    let home = dunce::canonicalize(home_dir.path()).unwrap();
     let (ctx, recording, _ready, fiber, hmr) = queued_profile_fiber(&home).await;
     let unload = tokio::time::timeout(Duration::from_secs(10), fiber.stop_and_settle(&ctx)).await;
     assert!(unload.is_ok(), "the unload waited for a reload queued behind readiness");
@@ -1170,7 +1180,7 @@ async fn unloads_before_readiness_without_waiting_for_queued_reloads() {
 #[tokio::test]
 async fn a_reload_released_by_readiness_does_not_run_once_the_unload_began() {
     let home_dir = tempdir("hmr-quit-");
-    let home = std::fs::canonicalize(home_dir.path()).unwrap();
+    let home = dunce::canonicalize(home_dir.path()).unwrap();
     let (ctx, recording, ready, fiber, _hmr) = queued_profile_fiber(&home).await;
     let commit = ready.0.lock().unwrap().take().unwrap();
     commit();
@@ -1207,7 +1217,7 @@ async fn records_modules_the_recomposition_loads() {
     let module = f.dir.join("node_modules/fresh/index.mjs");
     std::fs::create_dir_all(module.parent().unwrap()).unwrap();
     std::fs::write(&module, "export default 1\n").unwrap();
-    let url = path_to_file_url(&std::fs::canonicalize(&module).unwrap());
+    let url = path_to_file_url(&dunce::canonicalize(&module).unwrap());
     f.recording.loads.lock().unwrap().push(url);
     assert_eq!(reconcile(&f.h.hmr, vec![]).await.unwrap(), ProfileReconciliation::default());
     // Recorded after the recomposition, so unchanged since: not stale.
@@ -1218,7 +1228,7 @@ async fn records_modules_the_recomposition_loads() {
 #[tokio::test(start_paused = true)]
 async fn announces_a_module_replaced_with_the_same_size_and_time() {
     let dir = tempdir("hmr-modules-ino-");
-    let real = std::fs::canonicalize(dir.path()).unwrap();
+    let real = dunce::canonicalize(dir.path()).unwrap();
     let file = real.join("a.ts");
     let stamp = |path: &Path| {
         let time = std::time::UNIX_EPOCH + Duration::from_secs(1_600_000_000);

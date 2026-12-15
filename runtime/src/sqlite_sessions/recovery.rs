@@ -444,7 +444,7 @@ mod tests {
         let marker = route(&store, &WireText::from("historical"));
         let route_bytes = fs::read(&marker).unwrap();
         let header = sqlite_header(&format!(
-            r#"{{"id":"new-session","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":10}}"#
+            r#"{{"id":"new-session","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":10,"isSeeded":false}}"#
         ))
         .unwrap();
         let writer = store.create_pending(&header, None).unwrap();

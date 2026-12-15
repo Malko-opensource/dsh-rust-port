@@ -39,16 +39,25 @@ fn mtime_ms(metadata: &std::fs::Metadata) -> f64 {
     }
 }
 
-fn inode(metadata: &std::fs::Metadata) -> u64 {
+/// `String(stats.ino)`. On Windows libuv reports the NTFS file index, a
+/// JavaScript number there (a double above 2^53).
+fn inode(path: &std::path::Path, metadata: &std::fs::Metadata) -> String {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        metadata.ino()
+        let _ = path;
+        metadata.ino().to_string()
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
         let _ = metadata;
-        0
+        let index = crate::file_version::FileVersion::at(path).ok().flatten().map_or(0, |version| version.identity().1);
+        js_integer(index as f64)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (path, metadata);
+        "0".to_owned()
     }
 }
 
@@ -63,13 +72,24 @@ fn js_number(value: f64) -> String {
     }
 }
 
+/// JavaScript's `String(n)` for an integral double below 1e21: the shortest
+/// round-trip digits, padded with zeros (`2 ** 64` is `18446744073709552000`).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn js_integer(value: f64) -> String {
+    let shortest = format!("{value:e}");
+    let (mantissa, exponent) = shortest.split_once('e').unwrap_or((&shortest, "0"));
+    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+    let exponent: usize = exponent.parse().unwrap_or(0);
+    format!("{digits:0<width$}", width = exponent + 1)
+}
+
 fn identity_of(url: &str) -> Option<FileIdentity> {
     let path = file_url_to_path(url)?;
     // A removed or unreadable file no longer provides the loaded module.
-    let metadata = std::fs::metadata(path).ok()?;
+    let metadata = std::fs::metadata(&path).ok()?;
     let modified_at = mtime_ms(&metadata);
     Some(FileIdentity {
-        key: format!("{}:{}:{}", inode(&metadata), metadata.len(), js_number(modified_at)),
+        key: format!("{}:{}:{}", inode(&path, &metadata), metadata.len(), js_number(modified_at)),
         modified_at,
     })
 }
@@ -179,5 +199,16 @@ impl ModuleFiles {
         for url in urls {
             self.records.insert(url.clone(), identity_of(url).map(|identity| identity.key));
         }
+    }
+}
+
+#[cfg(test)]
+mod js_integer_tests {
+    #[test]
+    fn prints_integral_doubles_as_javascript_does() {
+        assert_eq!(super::js_integer(0.0), "0");
+        assert_eq!(super::js_integer(1_688_849_860_263_936.0), "1688849860263936");
+        assert_eq!(super::js_integer(u64::MAX as f64), "18446744073709552000");
+        assert_eq!(super::js_integer(9_007_199_254_740_993_u64 as f64), "9007199254740992");
     }
 }

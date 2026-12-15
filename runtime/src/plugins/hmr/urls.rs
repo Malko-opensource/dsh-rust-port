@@ -7,9 +7,17 @@ use std::path::{Component, Path, PathBuf};
 pub fn path_to_file_url(path: &Path) -> String {
     let text = path.to_string_lossy().replace('\\', "/");
     let mut out = String::from("file://");
-    if !text.starts_with('/') {
-        out.push('/');
-    }
+    // win32 `pathToFileURL`: a UNC path `\\server\share` keeps its host
+    // (`file://server/share`); a drive path gets `file:///C:/`.
+    let text = match text.strip_prefix("//") {
+        Some(unc) if cfg!(windows) => unc.to_owned(),
+        _ => {
+            if !text.starts_with('/') {
+                out.push('/');
+            }
+            text
+        }
+    };
     for byte in text.bytes() {
         match byte {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' => out.push(byte as char),
@@ -43,8 +51,22 @@ pub fn file_url_to_path(url: &str) -> Option<PathBuf> {
         index += 1;
     }
     let text = String::from_utf8_lossy(&bytes).into_owned();
+    // The drive and UNC forms of win32 `fileURLToPath`: backslash separators,
+    // `/C:/x` loses its leading slash, and a host names a UNC share
+    // (`file://server/share` -> `\\server\share`). Root prefixes must match
+    // the realpaths HMR compares. Forms Node rejects are not validated here.
     #[cfg(windows)]
-    let text = text.trim_start_matches('/').to_owned();
+    let text = {
+        let text = text.replace('/', "\\");
+        let drive = text.as_bytes();
+        if drive.len() >= 3 && drive[0] == b'\\' && drive[1].is_ascii_alphabetic() && drive[2] == b':' {
+            text[1..].to_owned()
+        } else if !text.starts_with('\\') {
+            format!("\\\\{text}")
+        } else {
+            text
+        }
+    };
     Some(PathBuf::from(text))
 }
 
@@ -109,7 +131,7 @@ pub fn node_error(error: &io::Error, syscall: &str, path: &Path) -> String {
 /// Node's `canonicalPath()` of index.ts: the real path, or for a missing
 /// file the real path of its nearest existing ancestor joined with the rest.
 pub fn canonical_path(filename: &Path) -> Result<PathBuf, String> {
-    match std::fs::canonicalize(filename) {
+    match realpath(filename) {
         Ok(path) => Ok(path),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             let parent = filename.parent().filter(|parent| *parent != filename);
@@ -120,4 +142,33 @@ pub fn canonical_path(filename: &Path) -> Result<PathBuf, String> {
         }
         Err(error) => Err(node_error(&error, "realpath", filename)),
     }
+}
+
+/// Node's `realpathSync(path)`: the resolved path, without the `\\?\`
+/// verbatim prefix `std::fs::canonicalize` adds on Windows.
+pub fn realpath(path: &Path) -> io::Result<PathBuf> {
+    dunce::canonicalize(path)
+}
+
+/// The error of a failed `open` + read of `path` (`readFileSync`). libuv opens
+/// a directory on Windows (backup semantics) and its read fails with EISDIR;
+/// a plain `CreateFileW` refuses it with access denied instead.
+pub fn read_error(error: &io::Error, path: &Path) -> String {
+    #[cfg(windows)]
+    if std::fs::metadata(path).is_ok_and(|metadata| metadata.is_dir()) {
+        // ERROR_INVALID_FUNCTION, which libuv reports as EISDIR.
+        return node_error(&io::Error::from_raw_os_error(1), "open", path);
+    }
+    node_error(error, "open", path)
+}
+
+/// The error of a failed `readdirSync(path)`. On Windows libuv's scandir
+/// reports a path that is not a directory as ENOTDIR, where `FindFirstFileW`
+/// fails with a path-not-found code.
+pub fn scandir_error(error: &io::Error, path: &Path) -> String {
+    #[cfg(windows)]
+    if std::fs::metadata(path).is_ok_and(|metadata| !metadata.is_dir()) {
+        return format!("ENOTDIR: not a directory, scandir '{}'", path.display());
+    }
+    node_error(error, "scandir", path)
 }

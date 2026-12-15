@@ -720,7 +720,7 @@ impl Hmr {
             inputs.push(match std::fs::read(filename) {
                 Ok(bytes) => Value::String(String::from_utf8_lossy(&bytes).into_owned()),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => Value::Null,
-                Err(error) => return Err(node_error(&error, "open", filename)),
+                Err(error) => return Err(urls::read_error(&error, filename)),
             });
         }
         let inputs = Value::Array(inputs).to_string();
@@ -773,7 +773,7 @@ impl Hmr {
         } else {
             (self.inner.log.info)(format!("watching {} in {}", inspect_list(&roots), self.inner.base_dir.display()));
         }
-        let watch_base_dir = std::fs::canonicalize(&self.inner.base_dir)
+        let watch_base_dir = urls::realpath(&self.inner.base_dir)
             .map_err(|error| node_error(&error, "realpath", &self.inner.base_dir))?;
         Ok((!config.root.is_empty()).then_some(watch_base_dir))
     }
@@ -905,18 +905,18 @@ fn read_profile_manifest(dir: &Path) -> Result<Value, String> {
 /// Real directories, with a trailing separator, of the profile and of the
 /// targets its linked packages point to (index.ts `profileRoots`).
 fn profile_roots(dir: &Path) -> Result<Vec<String>, String> {
-    let real = std::fs::canonicalize(dir).map_err(|error| node_error(&error, "realpath", dir))?;
+    let real = urls::realpath(dir).map_err(|error| node_error(&error, "realpath", dir))?;
     let modules = real.join("node_modules");
     let mut packages = Vec::new();
     if modules.exists() {
-        let names = std::fs::read_dir(&modules).map_err(|error| node_error(&error, "scandir", &modules))?;
+        let names = std::fs::read_dir(&modules).map_err(|error| urls::scandir_error(&error, &modules))?;
         for name in names {
-            let name = name.map_err(|error| node_error(&error, "scandir", &modules))?.file_name();
+            let name = name.map_err(|error| urls::scandir_error(&error, &modules))?.file_name();
             let path = modules.join(&name);
             if name.to_string_lossy().starts_with('@') {
-                let scoped = std::fs::read_dir(&path).map_err(|error| node_error(&error, "scandir", &path))?;
+                let scoped = std::fs::read_dir(&path).map_err(|error| urls::scandir_error(&error, &path))?;
                 for child in scoped {
-                    packages.push(path.join(child.map_err(|error| node_error(&error, "scandir", &path))?.file_name()));
+                    packages.push(path.join(child.map_err(|error| urls::scandir_error(&error, &path))?.file_name()));
                 }
             } else {
                 packages.push(path);
@@ -925,7 +925,7 @@ fn profile_roots(dir: &Path) -> Result<Vec<String>, String> {
     }
     let mut roots: Vec<String> = Vec::new();
     let mut add = |path: &Path| -> Result<(), String> {
-        let real = std::fs::canonicalize(path).map_err(|error| node_error(&error, "realpath", path))?;
+        let real = urls::realpath(path).map_err(|error| node_error(&error, "realpath", path))?;
         let root = format!("{}{}", real.display(), std::path::MAIN_SEPARATOR);
         if !roots.contains(&root) {
             roots.push(root);
@@ -963,7 +963,7 @@ async fn scan_tree(
             }
             let Ok(metadata) = std::fs::metadata(&path) else { continue };
             if metadata.is_dir() {
-                let real = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+                let real = urls::realpath(&path).unwrap_or_else(|_| path.clone());
                 if !visited.insert(real) {
                     continue;
                 }
@@ -1016,9 +1016,17 @@ fn base_dir_of(base_url: Option<&str>, base: Option<&str>, cwd: &str) -> Result<
     };
     let url = url::Url::parse(base_url).map_err(|error| error.to_string())?;
     let joined = url.join(relative).map_err(|error| error.to_string())?;
-    joined
-        .to_file_path()
-        .map_err(|()| format!("The URL must be of scheme file: {joined}"))
+    if joined.scheme() != "file" {
+        return Err(format!("The URL must be of scheme file: {joined}"));
+    }
+    joined.to_file_path().map_err(|()| {
+        if cfg!(windows) {
+            // win32 `fileURLToPath` refuses a file URL without a drive or host.
+            "File URL path must be absolute".to_owned()
+        } else {
+            format!("The URL must be of scheme file: {joined}")
+        }
+    })
 }
 
 /// The plugin (`export default Hmr`).

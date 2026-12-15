@@ -191,12 +191,12 @@ async fn quit_inspection_belongs_to_the_published_host_generation() {
     assert!(inspector().is_none());
     starting.await.unwrap();
     let previous = inspector().unwrap();
+    // The published Host carries its agent roster and local jobs (the spine
+    // sessions): an idle roster inspects as no active or scheduled task.
     let result = crate::quit::inspection(Some(previous.clone())).await;
-    assert_eq!(
-        result.as_ref().unwrap().as_ref().unwrap_err(),
-        "desktop quit: task services are unavailable"
-    );
-    assert_eq!(crate::quit::decision_row(result), 1);
+    let idle = ported_runtime::desktop_tasks::Inspection { active_tasks: false, scheduled_tasks: false };
+    assert_eq!(result.as_ref().unwrap().as_ref().unwrap(), &idle);
+    assert_eq!(crate::quit::decision_row(result), 2);
 
     let stopping = f.owner.controller.stop();
     assert!(inspector().is_none());
@@ -215,7 +215,7 @@ async fn quit_inspection_belongs_to_the_published_host_generation() {
     assert!(!Arc::ptr_eq(&previous.host, &current.host));
     assert_eq!(
         crate::quit::decision_row(crate::quit::inspection(Some(current)).await),
-        1
+        2
     );
     f.owner.close().await.unwrap();
 }

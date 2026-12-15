@@ -1214,7 +1214,7 @@ mod tests {
         )
         .unwrap();
         let header = sqlite_header(&format!(
-            r#"{{"id":"buffered","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":10}}"#
+            r#"{{"id":"buffered","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":10,"isSeeded":false}}"#
         ))
         .unwrap();
         (root, store, header)

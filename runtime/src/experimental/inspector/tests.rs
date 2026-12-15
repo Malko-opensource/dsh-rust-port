@@ -803,8 +803,9 @@ fn hub_lifecycle_reports_readiness_and_stops_idempotently() {
     assert!(capture::observe_request(RequestStart { url: "u", method: "GET", headers: vec![], has_body: false }).is_some());
     assert_eq!(handle.close(), Ok(()));
     assert_eq!(handle.close(), Ok(()));
-    // The listener is gone once close() returns: the port refuses connections.
-    let refused = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_secs(2));
+    // The listener is gone once close() returns: the port refuses connections. Windows
+    // retries a refused loopback SYN for about two seconds before it reports the refusal.
+    let refused = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_secs(10));
     assert_eq!(refused.map(|_| ()).unwrap_err().kind(), std::io::ErrorKind::ConnectionRefused);
     assert!(capture::observe_request(RequestStart { url: "u", method: "GET", headers: vec![], has_body: false }).is_none());
 }

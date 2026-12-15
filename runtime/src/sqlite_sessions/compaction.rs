@@ -292,7 +292,7 @@ mod tests {
         )
         .unwrap();
         let header = sqlite_header(&format!(
-            r#"{{"id":"compact-fixture","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":10}}"#
+            r#"{{"id":"compact-fixture","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":10,"isSeeded":false}}"#
         ))
         .unwrap();
         (temp, store, header)
