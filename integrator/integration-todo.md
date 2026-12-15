@@ -604,3 +604,22 @@ Append these to integrator/integration-todo.md first.
 - Checks: lib suite 2439/11 (the known 11), desktop 0, desktop-core 16/0/5, port 571/0, thread policy 210, dsh build 0, **replay 8/48**.
 - Note: `pgrep -fl dsh-ptc-runtime-node` also matches shell command lines. Use `pgrep -lf 'dsh-ptc-runtime-node.*process.js'`.
 - Remaining Windows failures (49): ssh 9, permissions 9, spill 4, skill 3, agentflow/user_questions thread policy 7, context 3, terminal 3, 11 singles. Mostly Unix-only test assumptions.
+
+### 2026-12-15 — cycle 17 landed: ask-cordis + spine-E
+- ask-cordis: `ask_user_question` (legacy and timed) and `cordis_inspect`, with the cordisInspect registry and its 5 Host providers. command-identity, permission-switch and desktop-context now pass.
+  - Gaps: no dynamicCordisRunner; listConfigs not live (fails with an explicit error); no Typert client routing; extra option fields are dropped.
+- spine-E:
+  - E1: the tool-call AbortSignal now follows each activity synchronously. ptc-cancel-scoped passes.
+  - E2: the PTC node group is killed on drop, and the piped_spawn reaper holds a lock. A test proves no orphan is left.
+  - E3: schedule delivery `binding()` runs on the host thread, including `LiveSqliteSessions::create`.
+  - E4: storage, storage-json and storage-domain packages; schedule opens its domain through storageDomain.
+  - E5: composedPreset not ported. It is ~1.1k TS lines and needs loader preset subtrees and sessionProjections. Planned as its own item after the desktop roster decision.
+- Checks:
+  - lib suite: 2468/11 (the known 11).
+  - schedule_activity with `--include-ignored`: 11/0.
+  - desktop: 0. desktop-core: 16/0/5. Port tests: 571/0. dsh build: 0. No orphans.
+  - Thread policy: 208; baseline locked at 208.
+  - **Replay 12/48.**
+- Open asks:
+  - Un-ignore the schedule_activity Windows-only tests (assigned to win-rest).
+  - piped_spawn: the termination ladder kills without the reaper lock (spine-E r3 SF, partly by design).
