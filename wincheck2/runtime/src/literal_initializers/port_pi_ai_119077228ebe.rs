@@ -1,0 +1,46 @@
+#![allow(non_snake_case,dead_code)]
+
+use crate::data_values::{Declaration as D,Value};
+
+pub fn init_BUILTIN_PROVIDER_IDS() -> Value {
+    const LITERAL: D = D::Array(&[D::Text("amazon-bedrock"),
+D::Text("ant-ling"),
+D::Text("anthropic"),
+D::Text("azure"),
+D::Text("baseten"),
+D::Text("cerebras"),
+D::Text("cloudflare-ai-gateway"),
+D::Text("cloudflare-workers-ai"),
+D::Text("deepseek"),
+D::Text("fireworks"),
+D::Text("github-copilot"),
+D::Text("google"),
+D::Text("google-vertex"),
+D::Text("groq"),
+D::Text("huggingface"),
+D::Text("kimi-coding"),
+D::Text("minimax"),
+D::Text("minimax-cn"),
+D::Text("mistral"),
+D::Text("moonshotai"),
+D::Text("moonshotai-cn"),
+D::Text("nvidia"),
+D::Text("openai"),
+D::Text("openai-codex"),
+D::Text("opencode"),
+D::Text("opencode-go"),
+D::Text("openrouter"),
+D::Text("qwen-token-plan"),
+D::Text("qwen-token-plan-cn"),
+D::Text("qwen-token-plan-individual"),
+D::Text("together"),
+D::Text("vercel-ai-gateway"),
+D::Text("xai"),
+D::Text("xiaomi"),
+D::Text("xiaomi-token-plan-ams"),
+D::Text("xiaomi-token-plan-cn"),
+D::Text("xiaomi-token-plan-sgp"),
+D::Text("zai"),
+D::Text("zai-coding-cn")]);
+    crate::data_values::instantiate_literal(&LITERAL)
+}

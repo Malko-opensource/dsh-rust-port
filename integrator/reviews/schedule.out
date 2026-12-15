@@ -1,0 +1,12 @@
+### Findings
+
+- **BLOCKER — change notices are not drained during teardown.** The original serializes notices and waits for them before closing storage (`schedule/src/index.ts:783, 302–306`). The port starts an independent flush task for each idle recipient (`runtime/src/plugins/schedule/mod.rs:303–317`) and has no corresponding drain in its cleanup (`mod.rs:478–486, 572–575`). Closing the plugin root can therefore finish while an accepted notice is still being persisted.
+
+- **SHOULD-FIX — `new_once` with `sessionId: null` fails to deserialize.** The former `Option<WireText>` field admitted null; the handwritten deserializer attempts to parse every present `sessionId` as `WireText` (`runtime/src/schedule_activity.rs:843–853`). This rejects a valid optional-field representation.
+
+- **SHOULD-FIX — invalid list results become an empty page.** If `items` is absent or is not an array, the tool substitutes `[]` (`runtime/src/plugins/schedule/tool.rs:490–495`). That silently hides a service or storage contract failure instead of surfacing it.
+
+- **NIT — invalid arguments change the concurrency answer.** The original list and view handlers return `true` unconditionally (`tool-schedule/src/index.ts:408, 428`); the port returns `false` when validation fails (`runtime/src/plugins/schedule/tool.rs:632–635`). The host may schedule an invalid call differently, though execution still rejects it.
+
+The Target decoder explicitly checks missing `kind` and unknown fields (`runtime/src/schedule_activity.rs:832–842`). I found no additional concrete off-thread host-state access or lock held across an await in the reviewed schedule paths.
+EXIT 0

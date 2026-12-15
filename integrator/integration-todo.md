@@ -516,3 +516,63 @@ Append these to integrator/integration-todo.md first.
 - LANDED jsbridge2.patch (JS ctx.tools.register with output schema + the original's pipeline steps; tools/result listeners with exec.agent.cancel; @deepseek-ai/dsh-tools fallback bundle resources/sdk-cli-dsh-tools.js from the original's schema.ts) and sdk-context.patch (Date.now replacement followed via js_host::date_now; sqlite job_record_time uses now_ms; context:file-reference served — ask 40 answered by Agents::list + section_with) + mod.rs lines (now_ms → js_host::date_now first; dsh-file-reference-local in the context arm). Checks: check 0; tests 171/1 (the 1 = known context baseline_discovery env test); desktop check + tests 0; port 571/0; replay 5/48 same five (cycle13-jsbridge2.json).
   - Scenario moves: ptc-cancel(-scoped) run (fail later: output types / retained-variables text); command-identity, permission-switch, desktop-context, desktop-ptc-context(-scoped) differ only by tool:schedule; goal-rounds + goal_complete notice diff; manual-compact + post-compact skill catalog.
   - Next unowned: @deepseek-ai/dsh-schedule plugin (schedule service on plugin_host over ScheduleActivity/Driver/Targets) + schedule/tool-schedule (4 tools, presentCall, guidance order 2500).
+- 15:39 port-ci run 4 (49214648382): setup now works on both runners. Windows (≈39 min): REAL compile errors in the runtime — session_persistence_jsonl unix MetadataExt, ptc/node unix sockets/os::unix, startup_entry_audit Rejected.options (windows initializer), hmr/urls.rs type annotation; desktop build.rs: Tauri resource target\windows-cliuntime- 15:40 CI usage guard (user via setup session): every port-ci job gets timeout-minutes (Windows 60, Linux 45), test steps a step timeout, known hanging tests (agentflow external_change_is_never_stranded_on_release, liveshare js_json deep_text, others found locally) --skip in CI; ≤3 runs per worker round. Sent to the wincompile worker.
+- 15:41 USER: use more of this Mac — cargo-q.sh slots now 1 per 8 GB RAM (32 GB → 4; CARGO_Q_SLOTS overrides). resume-newmac.md updated. If swap appears or a build dies of memory, drop to 3 and record it.
+- 15:51 USER: monitor CPU/RAM/disk and adjust. resource-status: load 8.4/12 cores, 18 GB free, swap 0, disk 623 GiB free, ~/dsh-build 106 GB; 1 build running, 0 waiting, 3 workers → keep 3 for now. Check resource-status.sh at each report and before adding workers; trim finished workers' build dirs above 150 GB.
+
+### 2026-12-14 17:55 — PTC orphan node process (next round's work)
+- A PTC test run left a node child (`dsh-ptc-runtime-node-63ae57e2…`, PID 25819, PPID 1) running at 100% CPU for 2h43m. The parent session stopped it with the user's approval, for that PID only.
+- Next round: the PTC test harness (`ptc/node` tests and workflow tests) must kill its child process tree on drop or timeout.
+- While checks run, report with `pgrep -fl dsh-ptc-runtime-node`. If more orphans show up, tell the user and ask before stopping them.
+
+### 2026-12-14 ~18:00 — PAUSED (user powering off the Mac). How to resume
+**State of the shared tree** (`dsh-rust-port`, `port/2026-12-12`):
+- spine-D1/D2/D3 are applied, uncommitted, on top of pushed cycle 13 (`9ca22229`).
+- wincompile.patch and schedule.patch are NOT applied yet.
+
+**Cycle 14 checks (stopped part-way):**
+- runtime `check --lib --tests`: 0 errors.
+- Filtered tests: only the 6 known agentflow host failures. The test exit code is 101 because I killed the test process when `external_change_is_never_stranded_on_release` hung. My mistake: the filter included `plugins::agentflow::tests::host`. Next time drop it or `--skip` the hanging test.
+- desktop check: 0. desktop-core tests: 0. Port tests: 571/0.
+- NOT done: dsh build and SDK replay (`--name cycle14-spineD`, expected 8/48: baseline 5 + ptc-turn, ptc-turn-scoped, ptc-cancel).
+- No cargo/test/node processes were left running.
+
+**Resume steps:**
+1. Build dsh and run the replay for cycle 14. If it shows 8/48, push:
+   `./backup-push.sh "cycle 14: spine D1 loader duplicate ids, D2 tool output schemas, D3 PTC cancel race (replay 8/48)"`
+   This push also carries the uncommitted cargo-q.sh, resource-status.sh, ssd-sweep.sh and brief edits.
+2. Cycle 15: `git apply -p1` integrator/wincompile.patch (after D3; it edits ptc/node on top of it) and integrator/schedule.patch. The two patches share no files.
+   - Check runtime/desktop/desktop-core.
+   - Run tests with `--skip external_change_is_never_stranded_on_release --skip deep_text_is_read_and_written_without_recursion`.
+   - Run port tests, thread policy (≤216) and replay (expect ≥8/48).
+   - Push.
+   - Then delete `~/dsh-build/core-schedule`. Keep `~/dsh-build/gpui-core` (the gpui worker uses it).
+3. Watch for orphaned PTC children: `pgrep -fl dsh-ptc-runtime-node`. Report any to the user and ask before stopping them.
+
+**Next-round items:**
+- spine:
+  - real AbortSignal for tool invocations (ptc-cancel-scoped "…preserved");
+  - storageDomain service;
+  - agentPresets.composedPreset;
+  - thread policy for writer resolution in schedule delivery (`destination.rs` `binding()` inside spawn_blocking);
+  - PTC tests kill their child process tree on drop/timeout.
+- Windows bugs from CI (`wincheck2/ci/win-fail-summary.txt`):
+  - sqlite_sessions header: 21 tests;
+  - inspector shutdown timeouts: 6;
+  - hmr `\\?\` paths: 5;
+  - startup_entry_audit "disabled must be a boolean";
+  - fs intent listeners;
+  - desktop-core `quit_inspection_belongs_to_the_published_host_generation`;
+  - Unix-only tests to gate.
+- Unported tools that now block replay headers: tool-ask-user (`ask_user_question`), tool-cordis (`cordis_inspect`).
+- Earlier list still open: GPUI step 2, remaining unowned packages, desktop-core adapter-map rows, `/feedback` hint, A5 remainder, spine asks 48/49.
+
+### 2026-12-15 — cycle 14 landed: spine-D1/D2/D3
+- D1: the loader refuses duplicate plugin ids. D2: tool output schemas for the 23 tools (`registries/tool_outputs.rs` plus fixtures). D3: `AbortSignal::any` aborts synchronously, and the PTC worker treats an aborted signal as settled.
+- Checks:
+  - runtime check: 0 errors.
+  - Filtered tests: only the 6 known agentflow host failures. The hang test was killed, which is why exit is 101.
+  - desktop check: 0. desktop-core tests: 0. Port tests: 571/0. dsh build: 0.
+  - **SDK replay 8/48**: the baseline 5 plus ptc-cancel, ptc-turn and ptc-turn-scoped (`inventory/replay/cycle14-spineD.json`).
+- Resources at resume: load 50 from Spotlight (mds_stores) indexing after the reboot, 19 GB free, swap 0, ~/dsh-build 76 GB, no orphans.
+- Next-round brief written: briefs/round-e.md (spine-E, winbugs, ask-cordis).

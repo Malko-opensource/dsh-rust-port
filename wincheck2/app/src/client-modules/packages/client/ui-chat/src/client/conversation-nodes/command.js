@@ -1,0 +1,155 @@
+import { isReplacementSurfaceEvent } from "../../../../../core/session/src/surface.js";
+import { chatNode } from "./common.js";
+const COMPACT_KIND = 'compact-checkpoint';
+function commandFromRun(match) {
+    if (match.event.type !== 'command/run')
+        throw new Error('command start requires command/run');
+    const data = match.event.data;
+    return {
+        kind: 'command',
+        seq: match.event.seq,
+        time: match.event.time,
+        commandId: data.commandId,
+        name: data.name,
+        args: data.args ?? null,
+        outcome: null,
+    };
+}
+function commandFromDone(match, previous) {
+    if (match.event.type !== 'command/done')
+        throw new Error('command update requires command/done');
+    const data = match.event.data;
+    const sourceEventSeq = data.kind === 'success'
+        && data.sourceEventSeq !== undefined
+        && Number.isSafeInteger(data.sourceEventSeq) && data.sourceEventSeq >= 0
+        ? data.sourceEventSeq
+        : undefined;
+    return {
+        kind: 'command',
+        seq: previous?.seq ?? match.event.seq,
+        time: previous?.time ?? match.event.time,
+        commandId: data.commandId,
+        name: previous?.name ?? null,
+        args: previous?.args ?? null,
+        outcome: {
+            kind: data.kind,
+            ...data.text === undefined ? {} : { text: data.text },
+            ...sourceEventSeq === undefined ? {} : { sourceEventSeq },
+        },
+    };
+}
+function compactSource(event) {
+    if (event.type !== 'user/message' || !isReplacementSurfaceEvent(event))
+        return undefined;
+    const source = event.data.source;
+    if (source.kind !== COMPACT_KIND || typeof source.compactionId !== 'string')
+        return undefined;
+    return {
+        compactionId: source.compactionId,
+        ...source.sourceCommandId === undefined ? {} : { sourceCommandId: source.sourceCommandId },
+    };
+}
+function compactSummary(match, checkpoint) {
+    let shadowedItemCount = null;
+    let shadowedTokenCount = null;
+    if (match?.event.type === 'compaction/summary') {
+        const data = match.event.data;
+        shadowedItemCount = Array.isArray(data.shadowedSeqs)
+            && data.shadowedSeqs.every(seq => Number.isSafeInteger(seq) && seq >= 0)
+            ? data.shadowedSeqs.length
+            : null;
+        shadowedTokenCount = Number.isSafeInteger(data.shadowedTokenCount)
+            && data.shadowedTokenCount >= 0
+            ? data.shadowedTokenCount
+            : null;
+    }
+    return {
+        kind: 'compaction',
+        seq: checkpoint.event.seq,
+        time: checkpoint.event.time,
+        summaryEventSeq: match?.event.seq ?? null,
+        shadowedItemCount,
+        shadowedTokenCount,
+    };
+}
+function fallbackState(context) {
+    const done = context.matches.find(match => match.event.type === 'command/done');
+    const checkpoint = context.matches.find(match => compactSource(match.event) !== undefined);
+    const summary = context.matches.find(match => match.event.type === 'compaction/summary');
+    if (checkpoint === undefined)
+        return done === undefined ? undefined : { command: commandFromDone(done) };
+    const source = compactSource(checkpoint.event);
+    if (source?.sourceCommandId === undefined)
+        return done === undefined ? undefined : { command: commandFromDone(done) };
+    const fallbackCommand = done === undefined
+        ? {
+            kind: 'command',
+            seq: checkpoint.event.seq,
+            time: checkpoint.event.time,
+            commandId: source.sourceCommandId,
+            name: 'compact',
+            args: null,
+            outcome: null,
+        }
+        : { ...commandFromDone(done), name: 'compact' };
+    return {
+        command: fallbackCommand,
+        checkpoint,
+        ...summary === undefined ? {} : { summary },
+    };
+}
+export function updateCompactionState(state, match) {
+    if (match.event.type === 'compaction/summary')
+        return { ...state, summary: match };
+    if (compactSource(match.event) !== undefined)
+        return { ...state, checkpoint: match };
+    return state;
+}
+export const commandDefinition = {
+    kind: 'command',
+    target: 'chat',
+    match: (event) => {
+        if (event.type === 'command/run') {
+            return { id: String(event.data.commandId), role: 'start' };
+        }
+        if (event.type === 'command/done') {
+            return { id: String(event.data.commandId), role: 'update' };
+        }
+        const checkpoint = compactSource(event);
+        if (checkpoint?.sourceCommandId !== undefined) {
+            return { id: String(checkpoint.sourceCommandId), role: 'update' };
+        }
+        if (event.type === 'compaction/start'
+            || event.type === 'compaction/summary'
+            || event.type === 'compaction/end') {
+            if (event.data.sourceCommandId !== undefined) {
+                return { id: String(event.data.sourceCommandId), role: 'update' };
+            }
+        }
+        return null;
+    },
+    start: (_context, match) => ({ command: commandFromRun(match) }),
+    update: (context, match) => {
+        if (match.event.type === 'command/done') {
+            return { ...context.state, command: commandFromDone(match, context.state.command) };
+        }
+        return updateCompactionState(context.state, match);
+    },
+    buildViewNode: (context) => {
+        const state = context.state ?? fallbackState(context);
+        if (state === undefined)
+            return null;
+        if (state.command.name !== 'compact') {
+            return chatNode(context, 'command', state.command.seq, state.command);
+        }
+        const compaction = state.checkpoint === undefined
+            ? null
+            : compactSummary(state.summary, state.checkpoint);
+        const data = { command: state.command, compaction };
+        return chatNode(context, 'manual-compaction', compaction?.seq ?? state.command.seq, data);
+    },
+};
+export function registerCommandConversationNode(ctx) {
+    ctx.uiConversation.events.register(commandDefinition);
+}
+export { compactSource, compactSummary };

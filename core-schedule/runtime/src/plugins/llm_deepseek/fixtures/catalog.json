@@ -1,0 +1,2396 @@
+{
+ "catalog": [
+  {
+   "rows": null,
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": null,
+   "overrides": {
+    "deepseek-flash": {
+     "contextWindow": 524288
+    },
+    "remote-only": {
+     "contextWindow": 1
+    }
+   },
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 524288,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 524288,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-v4-pro",
+     "name": "DeepSeek-V4-Pro",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "leading-only"
+      }
+     }
+    },
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "inputModalities": [
+       "text"
+      ]
+     },
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "inputModalities": [
+       "text"
+      ]
+     },
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-v4-pro",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     },
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-v5",
+     "api_capabilities": {
+      "anthropic_messages": {}
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "0.1.0"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-v5",
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-v5",
+      "inputModalities": [
+       "text"
+      ]
+     },
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-v4-pro",
+     "name": "DeepSeek-V4-Pro",
+     "context_window": 1048576,
+     "max_output_tokens": 100000,
+     "input_modalities": [
+      "text"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "leading-only"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "maxTokens": 100000,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "maxTokens": 100000,
+      "inputModalities": [
+       "text"
+      ]
+     },
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "leading-only"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history",
+       "tool_update": "in-history"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "in-history",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "in-history",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history",
+       "tool_update": "addition-only"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history",
+       "tool_update": "leading-only"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": null,
+       "tool_update": null
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-v5",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "tool_update": "in-history"
+      }
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "0.1.0"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-v5",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "toolUpdate": "in-history",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-v5",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "toolUpdate": "in-history",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text"
+      ]
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "0.2.0-alpha.1"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "0.2.0"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [
+     [
+      "deepseek-flash",
+      {
+       "kind": "upgrade-required",
+       "requiredVersion": "0.2.0"
+      }
+     ]
+    ],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-v5",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [
+     [
+      "deepseek-v5",
+      {
+       "kind": "unsupported"
+      }
+     ]
+    ],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-v5",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "0.1.0"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-v5",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-v5",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-v5",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "0.3.0-alpha.1"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [
+     [
+      "deepseek-v5",
+      {
+       "kind": "upgrade-required",
+       "requiredVersion": "0.3.0-alpha.1"
+      }
+     ]
+    ],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "soon"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [
+     [
+      "deepseek-flash",
+      {
+       "kind": "unsupported"
+      }
+     ]
+    ],
+    "badges": [],
+    "problems": [
+     "model \"deepseek-flash\" declares an unreadable client requirement"
+    ],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_requirements": "x"
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [
+     [
+      "deepseek-flash",
+      {
+       "kind": "unsupported"
+      }
+     ]
+    ],
+    "badges": [],
+    "problems": [
+     "model \"deepseek-flash\" declares an unreadable client requirement"
+    ],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "v0.1.0"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "0.2.0-rc.1"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "0.2.0-rc.2"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [
+     [
+      "deepseek-flash",
+      {
+       "kind": "upgrade-required",
+       "requiredVersion": "0.2.0-rc.2"
+      }
+     ]
+    ],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "0.2.0-beta"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "soon"
+      }
+     }
+    },
+    {
+     "id": "deepseek-v4-pro"
+    },
+    {
+     "id": "deepseek-v5",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [
+     [
+      "deepseek-flash",
+      {
+       "kind": "unsupported"
+      }
+     ],
+     [
+      "deepseek-v4-pro",
+      {
+       "kind": "unsupported"
+      }
+     ],
+     [
+      "deepseek-v5",
+      {
+       "kind": "unsupported"
+      }
+     ]
+    ],
+    "badges": [],
+    "problems": [
+     "model \"deepseek-flash\" declares an unreadable client requirement",
+     "model \"deepseek-v4-pro\" declares no api_capabilities.anthropic_messages"
+    ],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": {
+         "en": "New",
+         "zh": "新"
+        },
+        "tone": "info"
+       }
+      }
+     }
+    },
+    {
+     "id": "deepseek-v4-pro",
+     "name": "DeepSeek-V4-Pro",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "leading-only"
+      }
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": ""
+       }
+      }
+     }
+    },
+    {
+     "id": "deepseek-v5",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     },
+     "client_metadata": {
+      "deepseek-harness": {
+       "badge": {
+        "text": {
+         "en": "New",
+         "zh": "新"
+        },
+        "tone": "info"
+       }
+      }
+     }
+    }
+   ],
+   "overrides": {},
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [
+     [
+      "deepseek-v5",
+      {
+       "kind": "unsupported"
+      }
+     ]
+    ],
+    "badges": [
+     [
+      "deepseek-flash",
+      {
+       "text": {
+        "en": "New",
+        "zh": "新"
+       },
+       "tone": "info"
+      }
+     ]
+    ],
+    "problems": [
+     "model \"deepseek-v4-pro\" shows no badge: client_metadata[\"deepseek-harness\"].badge.text is not a string or an object of lowercase language ids including \"en\", each text 1 to 12 characters on one line"
+    ],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-v4-pro",
+     "name": "DeepSeek-V4-Pro",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "leading-only"
+      }
+     }
+    }
+   ],
+   "overrides": {
+    "deepseek-flash": {
+     "contextWindow": 7
+    }
+   },
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "inputModalities": [
+       "text"
+      ]
+     },
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 7,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "in-history"
+      }
+     }
+    },
+    {
+     "id": "deepseek-v5",
+     "name": "DeepSeek-V4-Pro",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "leading-only"
+      }
+     },
+     "client_requirements": {
+      "deepseek-harness": {
+       "min_version": "0.1.0"
+      }
+     }
+    }
+   ],
+   "overrides": {
+    "deepseek-flash": {
+     "inputModalities": [
+      "text"
+     ]
+    },
+    "deepseek-v5": {
+     "contextWindow": 9
+    }
+   },
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text"
+      ]
+     },
+     {
+      "id": "deepseek-v5",
+      "name": "DeepSeek-V4-Pro",
+      "contextWindow": 9,
+      "maxTokens": 256000,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text"
+      ]
+     },
+     {
+      "id": "deepseek-v5",
+      "name": "DeepSeek-V4-Pro",
+      "contextWindow": 9,
+      "maxTokens": 256000,
+      "inputModalities": [
+       "text"
+      ]
+     },
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": []
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-v4-pro",
+     "name": "DeepSeek-V4-Pro",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "leading-only"
+      }
+     }
+    }
+   ],
+   "overrides": {
+    "deepseek-v4-pro": {
+     "imagePixelBudget": "low"
+    },
+    "retired": {
+     "contextWindow": 1
+    }
+   },
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "inputModalities": [
+       "text"
+      ]
+     },
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": [
+     "modelOverrides.deepseek-v4-pro does not apply (Error: llm-deepseek: text-only catalog model \"deepseek-v4-pro\" cannot declare image request limits)",
+     "modelOverrides names \"retired\", which neither the model listing nor the built-in catalog describes"
+    ]
+   }
+  },
+  {
+   "rows": [
+    {
+     "id": "deepseek-v4-pro",
+     "name": "DeepSeek-V4-Pro",
+     "context_window": 1048576,
+     "max_output_tokens": 393216,
+     "input_modalities": [
+      "text"
+     ],
+     "output_modalities": [
+      "text"
+     ],
+     "api_capabilities": {
+      "anthropic_messages": {
+       "system_prompt_update": "leading-only"
+      }
+     }
+    }
+   ],
+   "overrides": {
+    "deepseek-v4-pro": {
+     "imageTargetBytes": 1
+    },
+    "retired": {
+     "contextWindow": 1
+    }
+   },
+   "routeMaxTokens": 256000,
+   "clientVersion": "0.2.0-rc.1",
+   "result": {
+    "offered": [
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "inputModalities": [
+       "text"
+      ]
+     }
+    ],
+    "resolution": [
+     {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro",
+      "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+      "contextWindow": 1048576,
+      "maxTokens": 256000,
+      "inputModalities": [
+       "text"
+      ]
+     },
+     {
+      "id": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash",
+      "contextWindow": 1048576,
+      "systemPromptUpdate": "in-history",
+      "toolUpdate": "addition-only",
+      "inputModalities": [
+       "text",
+       "image"
+      ],
+      "imageTargetBytes": 2097152
+     }
+    ],
+    "refusals": [],
+    "badges": [],
+    "problems": [],
+    "overrideErrors": [
+     "modelOverrides.deepseek-v4-pro does not apply (Error: llm-deepseek: text-only catalog model \"deepseek-v4-pro\" cannot declare image request limits)",
+     "modelOverrides names \"retired\", which neither the model listing nor the built-in catalog describes"
+    ]
+   }
+  }
+ ],
+ "refusals": [
+  {
+   "refusal": null,
+   "result": null
+  },
+  {
+   "refusal": {
+    "kind": "upgrade-required",
+    "requiredVersion": "9.0.0"
+   },
+   "result": {
+    "error": {
+     "message": "DeepSeek model \"m\" requires DeepSeek Harness 9.0.0 or later; current version is 0.2.3-alpha.3",
+     "code": "CLIENT_UPGRADE_REQUIRED",
+     "name": "LlmError"
+    }
+   }
+  },
+  {
+   "refusal": {
+    "kind": "unsupported"
+   },
+   "result": {
+    "error": {
+     "message": "DeepSeek model \"m\" is not supported by DeepSeek Harness; current version is 0.2.3-alpha.3",
+     "code": "MODEL_UNSUPPORTED",
+     "name": "LlmError"
+    }
+   }
+  }
+ ]
+}

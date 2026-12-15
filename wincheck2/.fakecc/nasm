@@ -1,0 +1,5 @@
+#!/bin/bash
+# Fake nasm for a cargo *check* cross build: writes the requested (empty) output.
+prev=""; for a in "$@"; do [ "$prev" = "-o" ] && touch "$a"; prev="$a"; done
+[ "$1" = "-v" -o "$1" = "-version" -o "$1" = "--version" ] && echo "NASM version 2.16.03"
+exit 0

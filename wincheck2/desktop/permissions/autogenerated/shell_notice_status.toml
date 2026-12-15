@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shell-notice-status"
+description = "Enables the shell_notice_status command without any pre-configured scope."
+commands.allow = ["shell_notice_status"]
+
+[[permission]]
+identifier = "deny-shell-notice-status"
+description = "Denies the shell_notice_status command without any pre-configured scope."
+commands.deny = ["shell_notice_status"]

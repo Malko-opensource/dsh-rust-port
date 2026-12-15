@@ -1,0 +1,12 @@
+import type {} from "../../../../../../gateway/declarations/packages/api/remotes/src/client/index.js";
+import type {} from "../../../../../../gateway/declarations/packages/api/remotes/src/types.js";
+import type {} from "../../../../../../gateway/declarations/packages/settings/settings/src/types.js";
+import type { Context } from "../../../../../../gateway/declarations/vendor/cordis/src/index.js";
+export type { SettingsLauncherOwnerProps, SettingsGeneralItemOwnerProps, SettingsGeneralGroupOwnerProps, SettingsGeneralGroupItemSlot, SettingsHeaderOwnerProps, SettingsOnboardingOwnerProps, SettingsNoticeOwnerProps, SettingsSectionIconOwnerProps, SettingsSectionOwnerProps, SettingsSectionViewProps, SettingsTriggerOwnerProps, } from "../../../../../../client-modules/packages/client/ui-settings/src/client/contract/slots.js";
+export type { ConfigForms } from "./config-form.js";
+export type { ConfigForm, ConfigFormSnapshot } from "../../../../../../client-modules/packages/client/ui-settings/src/client/config-form-types.js";
+export type { SettingsSchemaService } from "./schema.js";
+export type { SchemaNode } from "./schema.js";
+export type { SettingsDescribeFace, SettingsDescribeView, SettingsMirrorSnapshot, } from "../../../../../../client-modules/packages/client/ui-settings/src/client/settings-mirror.js";
+export declare const inject: string[];
+export declare function apply(ctx: Context): void;

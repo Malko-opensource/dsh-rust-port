@@ -14,7 +14,7 @@ Old reports and handoffs still say `/Volumes/Backup/...` and `/Users/potatoclone
 
 ## Changes to the rules
 - cargo is in `~/.cargo/bin`; a background shell may not have it on PATH, so start commands with `export PATH=$HOME/.cargo/bin:$PATH`.
-- Every cargo command goes through `~/factory/dsh-rust-port-checks/integrator/cargo-q.sh`, `--offline`. The Mac has 32 GB and 2 build slots shared by about four workers: expect waits, never run two of your own cargo commands at once, and wait with one `run_in_background` command.
+- Every cargo command goes through `~/factory/dsh-rust-port-checks/integrator/cargo-q.sh`, `--offline`. The Mac has 32 GB; cargo-q.sh runs one build per 8 GB of RAM (4 slots here, override with CARGO_Q_SLOTS) shared by the running workers: expect waits, never run two of your own cargo commands at once, and wait with one `run_in_background` command.
 - Reviews on this Mac use GPT (gpt-6-sol, low reasoning) instead of Grok (user decision 2026-12-13): `integrator/gpt-review.sh <name>` reads `reviews/<name>.prompt` read-only and writes `reviews/<name>.out` (last line `EXIT n`; full log `reviews/<name>.log`). Do not run grok-review.sh.
 - No git commands that change state. No commits. Do not touch `dsh-rust-port-checks/lefthook.yml`.
 - Temp files go under your check crate, never /tmp.

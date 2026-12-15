@@ -1,0 +1,9 @@
+#!/bin/bash
+# Fake MSVC librarian: creates the requested (empty) archive.
+for a in "$@"; do
+  case "$a" in
+    -out:*|/OUT:*|/out:*|-OUT:*) touch "${a#*:}";;
+  esac
+done
+case "$1" in cr*|rc*|q*|s*) [ -n "$2" ] && touch "$2";; esac
+exit 0

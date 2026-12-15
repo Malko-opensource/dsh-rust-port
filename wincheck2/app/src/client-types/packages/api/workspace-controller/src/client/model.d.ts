@@ -1,0 +1,73 @@
+import type {} from "../../../../../../gateway/declarations/packages/api/workspace-controller/src/__generated_remote_client__.js";
+import type { RemoteFailure, RemoteResult, TypertClientRemote } from "../../../../../../gateway/declarations/packages/typert/protocol/src/index.js";
+import type { WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline, WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteValue, WorkspaceInsertSessionBeforeRequest, WorkspaceOrderValue, WorkspacePinSessionRequest, WorkspacePinValue, WorkspaceUnarchiveSessionRequest, WorkspaceUnpinSessionRequest, WorkspaceValue, WorkspaceId, WorkspaceView } from "../../../../../../gateway/declarations/packages/api/workspace-controller/src/types.js";
+export type WorkspaceRemote = TypertClientRemote['workspace'];
+export type WorkspaceListPhase = 'pending' | 'ready';
+export interface WorkspaceSnapshot {
+    readonly items: readonly WorkspaceView[];
+    readonly archivedSessionIds: WorkspaceArchiveValue['archivedSessionIds'];
+    readonly pinnedSessionIds: WorkspacePinValue['pinnedSessionIds'];
+    readonly state: 'idle' | 'loading' | 'error';
+    readonly phase: WorkspaceListPhase;
+    readonly error: RemoteFailure | null;
+}
+export interface WorkspaceFollowSink {
+    replaceBaseline(value: WorkspaceBaseline): void;
+    upsertView(workspace: WorkspaceView): void;
+    removeView(workspaceId: WorkspaceId): void;
+    replaceOrder(workspaceIds: readonly WorkspaceId[]): void;
+    replaceArchived(sessionIds: WorkspaceArchiveValue['archivedSessionIds']): void;
+    replacePinned(pinnedSessionIds: WorkspacePinValue['pinnedSessionIds']): void;
+}
+export declare class ClientWorkspaceModel implements WorkspaceFollowSink {
+    private readonly remote;
+    private items;
+    private archivedSessionIds;
+    private pinnedSessionIds;
+    private state;
+    private phase;
+    private error;
+    private orderRequestGeneration;
+    private orderFrameGeneration;
+    private committedOrder;
+    private archiveRequestSeq;
+    private pinRequestSeq;
+    private readonly removedIds;
+    private readonly listeners;
+    private snapshotCache;
+    private snapshotDirty;
+    private notificationPending;
+    private notificationScheduled;
+    private notificationGeneration;
+    constructor(remote: WorkspaceRemote);
+    create(input: WorkspaceCreateRequest): Promise<RemoteResult<WorkspaceCreateValue>>;
+    initializeDefault(signal?: AbortSignal): Promise<RemoteResult<WorkspaceValue | undefined>>;
+    rename(workspaceId: WorkspaceId, title: string): Promise<RemoteResult<WorkspaceValue>>;
+    delete(workspaceId: WorkspaceId): Promise<RemoteResult<WorkspaceDeleteValue>>;
+    insertBefore(workspaceId: WorkspaceId, beforeWorkspaceId?: WorkspaceId): Promise<RemoteResult<WorkspaceOrderValue>>;
+    insertSessionBefore(workspaceId: WorkspaceInsertSessionBeforeRequest['workspaceId'], sessionId: WorkspaceInsertSessionBeforeRequest['sessionId'], beforeSessionId?: WorkspaceInsertSessionBeforeRequest['beforeSessionId']): Promise<RemoteResult<WorkspaceValue>>;
+    archiveSession(sessionId: WorkspaceArchiveSessionRequest['sessionId'], options?: Pick<WorkspaceArchiveSessionRequest, 'stopActivity'>): Promise<RemoteResult<WorkspaceArchiveValue>>;
+    unarchiveSession(sessionId: WorkspaceUnarchiveSessionRequest['sessionId']): Promise<RemoteResult<WorkspaceArchiveValue>>;
+    pinSession(sessionId: WorkspacePinSessionRequest['sessionId']): Promise<RemoteResult<WorkspacePinValue>>;
+    unpinSession(sessionId: WorkspaceUnpinSessionRequest['sessionId']): Promise<RemoteResult<WorkspacePinValue>>;
+    replaceBaseline(baseline: WorkspaceBaseline): void;
+    upsertView(workspace: WorkspaceView): void;
+    removeView(workspaceId: WorkspaceId): void;
+    replaceOrder(workspaceIds: readonly WorkspaceId[]): void;
+    replaceArchived(archivedSessionIds: WorkspaceArchiveValue['archivedSessionIds']): void;
+    replacePinned(pinnedSessionIds: WorkspacePinValue['pinnedSessionIds']): void;
+    handleCarrierFailure(): void;
+    handleStreamFailure(error: unknown): void;
+    subscribe(listener: () => void): () => void;
+    getSnapshot(): WorkspaceSnapshot;
+    private buildSnapshot;
+    private installArchived;
+    private installPinned;
+    private installOrder;
+    private upsert;
+    private remove;
+    private installViews;
+    private invalidate;
+    private flush;
+    private refreshSnapshot;
+}

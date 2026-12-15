@@ -1,0 +1,230 @@
+{
+ "sdk": [
+  {
+   "schemas": [
+    {
+     "name": "my-mcp.tool",
+     "description": "Exotic name.",
+     "parameters": {
+      "type": "object",
+      "properties": {}
+     },
+     "output": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    {
+     "name": "bash",
+     "description": "Run a shell command.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "command": {
+        "type": "string"
+       },
+       "description": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "command",
+       "description"
+      ]
+     },
+     "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "exitCode": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "exitCode"
+      ]
+     }
+    }
+   ],
+   "format": "function-body",
+   "text": "## Writing code for run_code\n\n`run_code` takes two required arguments: `code`, the body of an async TypeScript function (erasable syntax only — no `enum` or namespaces; type annotations are advisory, the code runs type-stripped), and `description`, a short summary of what the program does. The declarations below are SDK bindings for this program. A declaration does not make its name a directly callable tool; only names supplied as separate tool schemas may be called directly. When no separate `bash` schema is supplied, invoke a declared `bash` binding inside `run_code`:\n\n`run_code({ code: \"inspect(await tools.bash({ description: 'Show current directory', command: 'pwd' }))\", description: \"Show current directory\" })`\n\nInside the program:\n\n- Call tools as `await tools.name(args)` — quoted access for exotic names: `tools[\"my-tool\"](args)`. Every call resolves to its declared value, which may be an Image. Tool arguments must be lossless JSON.\n- A FAILED tool call rejects with `ToolCallError`, whose `toolName` identifies the failed tool and whose `message` is human-readable — `try/catch` it to handle and continue.\n- Independent read-only calls MAY overlap under `Promise.all` (safe calls run concurrently; mutating calls run alone, in submission order). Sequence dependent work with `await`.\n- Show selected values and images with `inspect(...values)`; every other intermediate result stays out of the conversation, so extract just what you need.\n- Inspecting a tool result directly shows the text that tool call returns; for example, `inspect(await tools.read({ file_path: 'README.md' }))` prints its line-numbered content.\n\nProgram-only SDK bindings:\n\n```ts\ntype JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }\n\ndeclare class Image { private constructor(); readonly attachmentId: string; readonly path: string; readonly width: number; readonly height: number; }\n\ndeclare function inspect(...values: unknown[]): void;\n\ninterface ToolArgsMap {\n  /** Run a shell command. */\n  bash: {\n    command: string;\n    description: string;\n  } & Record<string, JsonValue>;\n  /** Exotic name. */\n  \"my-mcp.tool\": Record<string, JsonValue>;\n}\n\ninterface ToolOutputMap {\n  bash: {\n    exitCode: number;\n  };\n  \"my-mcp.tool\": string[];\n}\n\ntype ToolName = keyof ToolOutputMap\n\ndeclare class ToolCallError extends Error {\n  readonly name: \"ToolCallError\";\n  readonly toolName: ToolName;\n}\n\ndeclare const tools: {\n  [K in ToolName]: (args: ToolArgsMap[K]) => Promise<ToolOutputMap[K]>;\n}\n```"
+  },
+  {
+   "schemas": [
+    {
+     "name": "bash",
+     "description": "Run a shell command.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "command": {
+        "type": "string"
+       },
+       "description": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "command",
+       "description"
+      ]
+     },
+     "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "exitCode": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "exitCode"
+      ]
+     }
+    },
+    {
+     "name": "read_image",
+     "description": "  multi\n line  */ doc ",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "type": "string",
+        "description": "p"
+       },
+       "mode": {
+        "oneOf": [
+         {
+          "type": "string",
+          "enum": [
+           "a"
+          ]
+         },
+         {
+          "type": "array",
+          "items": {
+           "oneOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      "required": [
+       "path"
+      ]
+     },
+     "output": {
+      "type": "string"
+     }
+    },
+    {
+     "name": "cua",
+     "description": "",
+     "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+     },
+     "output": {}
+    }
+   ],
+   "format": "scoped-repl",
+   "text": "## Writing code for run_code\n\n`run_code` takes two required arguments: `code`, the program to execute, and `description`, a short summary of what the program does. The declarations below are SDK bindings for this program. A declaration does not make its name a directly callable tool; only names supplied as separate tool schemas may be called directly. When no separate `bash` schema is supplied, invoke a declared `bash` binding inside `run_code`:\n\n`run_code({ code: \"inspect(await tools.bash({ description: 'Show current directory', command: 'pwd' }))\", description: \"Show current directory\" })`\n\nInside the program:\n\n- Call tools as `await tools.name(args)` — quoted access for exotic names: `tools[\"my-tool\"](args)`. Every call resolves to its declared value, which may be an Image. Tool arguments must be lossless JSON.\n- A FAILED tool call rejects with `ToolCallError`, whose `toolName` identifies the failed tool and whose `message` is human-readable — `try/catch` it to handle and continue.\n- Independent read-only calls MAY overlap under `Promise.all` (safe calls run concurrently; mutating calls run alone, in submission order). Sequence dependent work with `await`.\n- Show selected values and images with `inspect(...values)`; every other intermediate result stays out of the conversation, so extract just what you need.\n- Inspecting a tool result directly shows the text that tool call returns; for example, `inspect(await tools.read({ file_path: 'README.md' }))` prints its line-numbered content.\n\nProgram-only SDK bindings:\n\n```ts\ntype JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }\n\ndeclare class Image { private constructor(); readonly attachmentId: string; readonly path: string; readonly width: number; readonly height: number; }\n\ndeclare function inspect(...values: unknown[]): void;\n\ninterface ToolArgsMap {\n  /** Run a shell command. */\n  bash: {\n    command: string;\n    description: string;\n  } & Record<string, JsonValue>;\n  cua: Record<string, never>;\n  /** multi line *\\/ doc */\n  read_image: {\n    /** p */\n    path: string;\n    mode?: \"a\" | (number | null)[];\n  } & Record<string, JsonValue>;\n}\n\ninterface ToolOutputMap {\n  bash: {\n    exitCode: number;\n  };\n  cua: Image | JsonValue;\n  read_image: Image;\n}\n\ntype ToolName = keyof ToolOutputMap\n\ndeclare class ToolCallError extends Error {\n  readonly name: \"ToolCallError\";\n  readonly toolName: ToolName;\n}\n\ndeclare const tools: {\n  [K in ToolName]: (args: ToolArgsMap[K]) => Promise<ToolOutputMap[K]>;\n}\n```"
+  },
+  {
+   "schemas": [],
+   "format": "function-body",
+   "text": "## Writing code for run_code\n\n`run_code` takes two required arguments: `code`, the body of an async TypeScript function (erasable syntax only — no `enum` or namespaces; type annotations are advisory, the code runs type-stripped), and `description`, a short summary of what the program does. The declarations below are SDK bindings for this program. A declaration does not make its name a directly callable tool; only names supplied as separate tool schemas may be called directly.\n\nInside the program:\n\n- Call tools as `await tools.name(args)` — quoted access for exotic names: `tools[\"my-tool\"](args)`. Every call resolves to its declared value, which may be an Image. Tool arguments must be lossless JSON.\n- A FAILED tool call rejects with `ToolCallError`, whose `toolName` identifies the failed tool and whose `message` is human-readable — `try/catch` it to handle and continue.\n- Independent read-only calls MAY overlap under `Promise.all` (safe calls run concurrently; mutating calls run alone, in submission order). Sequence dependent work with `await`.\n- Show selected values and images with `inspect(...values)`; every other intermediate result stays out of the conversation, so extract just what you need.\n- Inspecting a tool result directly shows the text that tool call returns; for example, `inspect(await tools.read({ file_path: 'README.md' }))` prints its line-numbered content.\n\nProgram-only SDK bindings:\n\n```ts\ntype JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }\n\ndeclare class Image { private constructor(); readonly attachmentId: string; readonly path: string; readonly width: number; readonly height: number; }\n\ndeclare function inspect(...values: unknown[]): void;\n\ninterface ToolArgsMap {}\n\ninterface ToolOutputMap {}\n\ntype ToolName = keyof ToolOutputMap\n\ndeclare class ToolCallError extends Error {\n  readonly name: \"ToolCallError\";\n  readonly toolName: ToolName;\n}\n\ndeclare const tools: {\n  [K in ToolName]: (args: ToolArgsMap[K]) => Promise<ToolOutputMap[K]>;\n}\n```"
+  }
+ ],
+ "ts": [
+  {
+   "schema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "b": {
+         "type": "integer",
+         "const": 3
+        }
+       },
+       "required": [
+        "b"
+       ],
+       "additionalProperties": false
+      }
+     }
+    }
+   },
+   "text": "{\n  a?: {\n    b: 3;\n  }[];\n} & Record<string, JsonValue>"
+  },
+  {
+   "schema": {
+    "oneOf": []
+   },
+   "text": "unknown"
+  },
+  {
+   "schema": {
+    "type": "object",
+    "properties": {
+     "weird": 42
+    }
+   },
+   "text": "unknown"
+  },
+  {
+   "schema": {
+    "type": "string",
+    "enum": [
+     1,
+     2
+    ]
+   },
+   "text": "unknown"
+  },
+  {
+   "schema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "Absolute file path"
+     },
+     "limit": {
+      "type": "number"
+     },
+     "opts": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+       "deep": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "deep"
+      ]
+     }
+    },
+    "required": [
+     "path"
+    ]
+   },
+   "text": "{\n  /** Absolute file path */\n  path: string;\n  limit?: number;\n  opts?: {\n    deep: boolean;\n  } & Record<string, JsonValue>;\n} & Record<string, JsonValue>"
+  }
+ ]
+}

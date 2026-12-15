@@ -1,0 +1,21 @@
+{
+  "version": "1.18.0",
+  "loaderIntegrity": "sha512-ns5lWe44tSfbTMbVUsyB+I1819PVSw4AdpgK0RNkzfWfwy6+3IUNSxwSrfTno1/oWaS/hERNz+XLWVyga2aJBQ==",
+  "windows": {
+    "arm64": {
+      "package": "@vscode/ripgrep-win32-arm64",
+      "integrity": "sha512-vfTIjq1OHnzUjxZcHVQAMbnggp8dpGf+0QKFOZHwWPqFwXxQC8eCWM+5NUdoJ6yrElCeMzoUTXoK/LdZaniB+Q==",
+      "binarySha256": "0015ba7dfb2d8b62c39332d64e50c6e85f75230125e10c50a950ed14995c79bf"
+    },
+    "ia32": {
+      "package": "@vscode/ripgrep-win32-ia32",
+      "integrity": "sha512-//rfAE+BOw5AC2EMmepmiE36jUuevtQYNQqqlw1s3m9FlRxjxEut97RkRPHAu9BG4mSojatZx+kXZXNdyI9caQ==",
+      "binarySha256": "72ca0c53d04d8c13cd245af0aedcd1e12dd20aa24439cb0d1fc5951547f3cceb"
+    },
+    "x64": {
+      "package": "@vscode/ripgrep-win32-x64",
+      "integrity": "sha512-KNPvtElldqILHdnAetujPaowkNbpqJy3ssIGGN6F6Kve9Qi+nNLI2DN01O83JjCEVQbCzl8Ov3QZ9Eov3BR8Dg==",
+      "binarySha256": "f9dde63498b3193f098355dbec97af99dc4f6b8fa0df5ed04114a03012c042cb"
+    }
+  }
+}

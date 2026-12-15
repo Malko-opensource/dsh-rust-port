@@ -1,0 +1,5 @@
+#![allow(non_upper_case_globals)]
+pub use crate::scalar_declarations::port_chat_settings_0ce554050422::C_CHAT_SETTINGS_NAMESPACE as C_CHAT_SETTINGS_NAMESPACE;
+pub use crate::scalar_declarations::port_chat_settings_0ce554050422::C_LEGACY_TRANSCRIPT_VIEW_MODE as C_LEGACY_TRANSCRIPT_VIEW_MODE;
+pub use crate::scalar_declarations::port_chat_settings_0ce554050422::C_LEGACY_EXPANDED_TRANSCRIPT_VIEW_MODE as C_LEGACY_EXPANDED_TRANSCRIPT_VIEW_MODE;
+pub use crate::scalar_declarations::port_chat_settings_0ce554050422::C_TRANSCRIPT_VIEW_FIELD as C_TRANSCRIPT_VIEW_FIELD;

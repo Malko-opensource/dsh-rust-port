@@ -1,0 +1,18 @@
+Review (read-only) of the "schedule" change for the Rust port, BEFORE it lands in the shared tree.
+- The shared (pre-change) tree is the current directory (~/factory/dsh-rust-port: runtime/, desktop-core/).
+- The change is the patch ~/factory/dsh-rust-port-checks/integrator/schedule.patch; the patched check copy is ~/factory/dsh-rust-port-checks/core-schedule (runtime/ and desktop-core/).
+- The pinned original (TypeScript) is ~/factory/dsh-rust-port-checks/original-841f76d: packages/schedule/schedule/src/index.ts (ScheduleService) and packages/schedule/tool-schedule/src/index.ts. Goal: match its observable behaviour, not more. Thread policy: integrator/briefs/thread-policy.md (host state only on the runtime thread).
+
+What changed:
+1. New runtime/src/plugins/schedule/: mod.rs (`@deepseek-ai/dsh-schedule`: the `schedule` service over the existing schedule_activity ScheduleActivity/ScheduleDriver/ScheduleTargets; acting-Session involvement, `[SCHEDULE CHANGE]` notices to involved live Agents, `schedule/changed`, requestDrive; `provide_shared` for the desktop; the SDK plugin opening the JSON domain under <home>/storages and running the driver only while `sessionController` is provided), tool.rs (`@deepseek-ai/dsh-tool-schedule`: four tools, output schemas, presentCall cards, isConcurrencySafe, runForCaller, targetFor, modelTask, `tool:schedule` guidance at TOOL_SCHEDULE), local_time.rs (formatScheduleLocalTime), tests.rs (+ testdata recorded from the original).
+2. schedule_activity: `create_as`/`update_as` with an actor Session, `delete_returning`, an injectable management clock (`with_clock`), `ScheduleTargets::with_live_depth` (live plugin-host Agents' delegation depth, read off-thread from a snapshot), `ScheduleDriver::requester`. Fix: `Target` had derive(Deserialize) with serde's internally tagged enum, which buffers fields so `WireText` (decoded from RawValue) always failed ("invalid type: newtype struct"): every stored task failed to decode; now a hand-written Deserialize. Test modules use from_str/to_string instead of from_value/to_value for the same reason.
+3. desktop-core/src/backend.rs start_schedule_driver: the Host's own activity, targets and driver are provided as `schedule` into the plugin root (one owner; dsh-schedule stays shell-served).
+4. runtime/src/plugins/mod.rs: `pub mod schedule;` and `schedule::plugin(name)` in the served chain (integrator-owned lines, included in the patch).
+
+Please check, citing file:line, and classify each finding BLOCKER / SHOULD-FIX / NIT:
+- behaviour against the original (involvedSessionIds order, notice text and recipients, flush only when idle, error-code filtering, internal_error, schema/descriptions, guidance availability across several agent scopes, cards and isConcurrencySafe on invalid args, edit/delete semantics, cancellation);
+- thread policy: anything touching host state (Agents, Context, listeners) off the runtime thread, mailbox use, locks held across awaits;
+- teardown: driver dispose, activity close, the desktop's provided service vs the Host's own teardown order;
+- the Target deserializer (unknown fields, missing kind, sessionId null);
+- anything that silently drops behaviour instead of failing loudly.
+Keep the answer under 700 words.

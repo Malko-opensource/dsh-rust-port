@@ -1,0 +1,7 @@
+#!/bin/bash
+# Fake resource compiler for a cargo *check* cross build: writes the requested (empty) .res.
+prev=""; for a in "$@"; do
+  case "$prev" in /fo|-fo|/FO|-FO) touch "$a";; esac
+  case "$a" in /fo?*|-fo?*) touch "${a:3}";; esac
+  prev="$a"; done
+exit 0

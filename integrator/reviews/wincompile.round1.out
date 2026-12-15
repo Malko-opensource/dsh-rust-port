@@ -1,0 +1,8 @@
+**BLOCKER — [session_persistence_jsonl.rs](/Users/potato-m6/factory/dsh-rust-port-checks/wincheck2/runtime/src/plugins/session_persistence_jsonl.rs:113):** `stat` now reads metadata for `sizeBytes`, then reads it again through `file_revision`. On macOS/Linux, a concurrent write or replacement can produce a size and revision from different file states; previously both came from the same metadata result. This changes observable behavior. Derive both fields from one metadata snapshot on Unix, and use one handle’s data for both on Windows.
+
+**SHOULD-FIX — [session_files.rs](/Users/potato-m6/factory/dsh-rust-port-checks/wincheck2/runtime/src/session_files.rs:550):** `file_revision` performs an initial metadata read before `FileVersion::at`, which performs another read and opens the file. The Windows token itself has the right five fields, and `list` and `stat` call the same helper, but the extra read widens replacement races. Use the handle result directly where possible.
+
+I found no other blocker in the cfg gates, PTC failure path, or workflow. The off-Unix spawn returns an error that the new test checks as `WorkerExit`; the empty resource folder supports check/test without claiming to validate a packaged CLI. The matrix job limits and test-step limits are valid GitHub Actions syntax. [GitHub’s workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) supports job and step timeouts; [libuv’s Windows stat implementation](https://github.com/libuv/libuv/blob/v1.x/src/win/fs.c) uses the volume identity, file index, write time, and change time underlying the proposed token.
+
+**Verdict: integrate after blockers.** This was a read-only review; I did not run a Windows compile.
+EXIT 0

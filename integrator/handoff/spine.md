@@ -569,3 +569,30 @@ The previous worker stopped during the B9 replay (the section above has no check
 
 ### Not done / questions
 - The loader duplicate-id rule (later row replaces the entry) is a plugin_host change outside 10b; not made. The JS tools bridge, the `tools/result` bridge, and per-tool output schemas are not made either (other areas' tools / sdk_cli).
+
+## 2026-12-14 (new Mac) — round D: D1 (loader duplicate ids), D2 (output schemas of 23 ported tools), D3 (PTC cancel flake)
+
+Work copy `rust-spine/work` re-copied from shared twice (after toolchain-1.100 + desktop-core; again after jsbridge2 + sdk-context); `work/desktop-core` added. Snapshots: `base-G/` (shared at start), `after-D1..D3/` (on base-G), `base-H/` (shared after jsbridge2/sdk-context), `afterH-D1..D3/` (final, = shared + the three patches = work). Logs/scripts: `rust-spine/tmpG/` (full.sh now also prints thread policy; mkpatch.sh also takes *.json and desktop-core; `mut/` mutate.py + mutate-bin.py (rebuild dsh + replay ptc-turn alone) with md1/md2/md2bin/md3*/ specs and logs; `record/` = the recorders for D2 and the original-cancel probe for D3). Binaries `~/dsh-build/rust-spine-bins/dsh-{base,D1,D2,H0,FINAL}`. Patch chain `integrator/spine-D1.patch` → `spine-D2.patch` → `spine-D3.patch`, each `git apply --check -p1` clean on current shared (+ previous); shared + all three = `afterH-D3` byte for byte (plain copy, no repo). The three touch none of the files jsbridge2/sdk-context changed.
+
+### D1 — `spine-D1.patch` (plugin_host/loader.rs)
+- `unique_rows`: per group list one row per string id; a later row replaces the earlier at the earlier position (group.ts `update` Object.fromEntries + `create` `store[id] ??=` / `update(options, true, true)`). Used by mount_tree, LiveLoader::reconcile, record_disabled.
+- Test `a_repeated_id_mounts_once_with_the_later_rows_options` (mount, unchanged recompose keeps fibers, changed winner replaces the fiber — review SHOULD-FIX, added —, later/earlier disabled row, inside a group). Mutants 4/4.
+- Known differences: an id repeated in two different groups still mounts twice (the original's tree-wide store moves the entry, order depends on async group activation); integer-like ids are not moved first (Reflect.ownKeys order).
+- Review: no BLOCKER; SHOULD-FIX fixed (not re-reviewed).
+
+### D2 — `spine-D2.patch` (18 files)
+- `plugin_host/registries/tool_outputs.rs` + `fixtures/tool-output-schemas.json` recorded from the original (`dsh --profile sdk`, snapshots/sdk/bash-tool/cordis.yml + a JS plugin dumping `ctx.tools.getAll()` output.schema; `tmpG/record/record.mts`, `dump.mjs`, `dump.yml`); `fixtures/tool-output-ts.json` = the ToolOutputMap members of the recorded desktop-ptc-context prompt. Tests: coverage of the 23 names; each schema renders the recorded member.
+- One `output_schema()` per handler: fs read / write+edit (by kind) / apply_patch / glob / grep, bash, job_output/list/kill (by kind), send_message / list_agents / wait_agent, subagent (+fork), web_fetch, web_search, workflow, both skill handlers; goal and todo via new `agentflow::OutputFnTool(closure, name)` (FnTool unchanged).
+- Mutants: 2 fixture (cargo) + 5 handler (rebuild + ptc-turn replay) caught. No cargo test mounts these plugins together (the desktop root registers none without a session; tried and dropped).
+- Review: no BLOCKER; SHOULD-FIX (cargo-level handler wiring test) kept: covered by the ptc-turn snapshot.
+
+### D3 — `spine-D3.patch` (ptc/node/worker.rs, ptc/node/tests.rs, shell/signal.rs)
+- Finding: a real divergence, not a test issue. The test's binding aborts the run signal before resolving. Original (probe `tmpG/record/orig-cancel.spec.ts` on the original runtime, 5 runs/mode): per-call "stop now", retained "execution canceled; retained variables were preserved", always — its abort listener settles the evaluation synchronously and the binding answers "ended". The port observed the abort asynchronously, so it mostly replied the value and got "...cleared" (what the test asserted); "...preserved" was the 1-in-14 flake.
+- Fix: `Evaluation::ended()` (settled || signal aborted) at every child-facing settlement check; `AbortSignal::any` now aborts synchronously inside the source's abort (Shared state with weak dependents, fused state holds its sources strongly, first reason wins, no forwarding task). Test expects the original (3 runs/mode) and adds the spec's hot-loop case ("cleared"/"stop"); `any_aborts_with_its_first_source_synchronously`.
+- Mutants: 6 caught (2 worker, 4 signal; three of the signal ones make tests hang — killed after >2 min, counted caught). 50 reruns of `plugins::ptc` under load: 0 failures (before: 1/25).
+- Review: r1 BLOCKER (reason order) fixed, r2 BLOCKER (dropped intermediate fusion) fixed, r3 no BLOCKER; SHOULD-FIX (cross-thread registration race test) kept.
+- Remaining: ptc-cancel-scoped now gives "...cleared" where the original gives "...preserved" (before: "tool call aborted"): agent.cancel still reaches the run through async hops — the tool call's RegistrySignal (bool watch) → `AbortSignal::from_registry` (task) → `Run` follower task (registry/program.rs). Needs the invocation signal to be an AbortSignal (or synchronous bridging); not done here.
+
+### Checks
+- Lib suite: base-G 2395/11; D1 2397/10 (spill flake passed), D2 2398/11 (same known 11); base-H 2405/11; final (all three on base-H) 2410/10 — only the new tests differ, spill flake passed. runtime `check --lib --tests` 0, desktop check 0, build 0 each; thread policy 210 (baseline 216) each.
+- SDK replay (48): base 5 (0 changes vs B9), D1 5 (0), D2 5 (0; ptc-turn then failed only on template_echo), H0 5 (0), FINAL 8: ptc-turn, ptc-turn-scoped, ptc-cancel now pass; ptc-cancel-scoped see above.

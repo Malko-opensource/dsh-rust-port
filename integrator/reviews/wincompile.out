@@ -1,0 +1,10 @@
+## Review findings
+
+- **SHOULD-FIX — [session_files.rs](/Users/potato-m6/factory/dsh-rust-port-checks/wincheck2/runtime/src/session_files.rs:585):** The Windows path calls `FileVersion::at`, which checks path metadata before opening the file and checks metadata again on the open handle. The revision and size do come from the same handle, so the round 1 mixed-snapshot bug is fixed, but the claimed single metadata read is still inaccurate. A file replaced or removed between those checks can also produce a different result from Node’s single `stat` call. Use one handle-based query for this JSONL path if exact snapshot behavior is required.
+
+- **NIT — [.github/workflows/port-ci.yml](/Users/potato-m6/factory/dsh-rust-port-checks/wincheck2/.github/workflows/port-ci.yml:174):** “Upload binaries” still uses `always()`. It can run after cancellation or a job timeout. Use `!cancelled()` there too, consistent with the other later steps.
+
+**Verdict: integrate.** The Windows token has the original’s five fields, and `list` and `stat` use the same helper; `stat`’s revision and `sizeBytes` come from one handle snapshot. I found no macOS/Linux behavior change in the patched runtime paths. The off Unix PTC spawn still returns a visible `WorkerExit`, and the new test checks that result. The cfg gates and workflow matrix expression appear sound. The empty CLI resource folder permits CI’s check and test builds without supplying a launcher; the release preparation remains responsible for putting the launcher there.
+
+This is a source review, not a Windows compile or runtime verification.
+EXIT 0

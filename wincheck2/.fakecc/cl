@@ -1,0 +1,11 @@
+#!/bin/bash
+# Fake MSVC compiler for a cargo *check* cross build: writes empty outputs only.
+for a in "$@"; do
+  case "$a" in
+    -Fo*|/Fo*) touch "${a:3}";;
+    -Fe*|/Fe*) touch "${a:3}";;
+    -E|/E|-EP|/EP) exit 0;;
+    /OUT:*|-OUT:*|/IMPLIB:*) touch "${a#*:}";;
+  esac
+done
+exit 0
