@@ -1,0 +1,870 @@
+--- a/runtime/src/experimental/environment_ssh/tests.rs
++++ b/runtime/src/experimental/environment_ssh/tests.rs
+@@ -61,6 +61,16 @@
+     );
+ }
+ 
++/// What `path.join` gives for a home-relative path under a rooted POSIX-style home: the same text on POSIX, and
++/// on Windows `path.win32.join` spells every separator `\`.
++fn joined(posix: &str) -> String {
++    if cfg!(windows) {
++        posix.replace('/', "\\")
++    } else {
++        posix.to_owned()
++    }
++}
++
+ #[test]
+ fn validates_configuration_and_derives_metadata() {
+     let config =
+@@ -71,7 +81,7 @@
+     );
+     assert_eq!(
+         config.ssh_argv("/home/me"),
+-        ["ssh", "-F", "/home/me/.ssh/cfg"]
++        ["ssh", "-F", &joined("/home/me/.ssh/cfg")]
+     );
+     assert_eq!(
+         (config.kill_grace_ms, config.max_output_bytes),
+@@ -103,7 +113,10 @@
+     assert_eq!(d.known_hosts_name, "[10.0.0.5]:2222");
+     assert_eq!(
+         d.user_known_hosts_files,
+-        ["/home/me/.ssh/known_hosts", "/home/me/.ssh/known_hosts2"]
++        [
++            joined("/home/me/.ssh/known_hosts"),
++            joined("/home/me/.ssh/known_hosts2")
++        ]
+     );
+     assert!(d.global_known_hosts_files.is_empty());
+     let alias = parse_destination("box", "hostkeyalias pinned\n", "/h");
+--- a/runtime/src/experimental/environment_ssh_config/mod.rs
++++ b/runtime/src/experimental/environment_ssh_config/mod.rs
+@@ -477,6 +477,19 @@
+         let b: Vec<u16> = b.to_string_lossy().encode_utf16().collect();
+         a.cmp(&b)
+     });
++}
++
++/// `fs.promises.realpath`: the resolved path, spelled as Node spells it (libuv drops the `\\?\` prefix Windows
++/// returns for a final path, and turns `\\?\UNC\` into `\\`).
++fn node_realpath(path: &Path) -> io::Result<PathBuf> {
++    let canonical = std::fs::canonicalize(path)?;
++    #[cfg(windows)]
++    if let Some(text) = canonical.to_str() {
++        return Ok(PathBuf::from(
++            crate::plugins::permissions::sandbox::node_realpath_spelling(text),
++        ));
++    }
++    Ok(canonical)
+ }
+ 
+ /// `discoverHosts`: the concrete aliases of `file` and its includes in declaration order; `directories` collects
+@@ -499,8 +512,7 @@
+         directories: &mut BTreeSet<PathBuf>,
+     ) -> Result<(), String> {
+         directories.insert(existing_directory(path.parent().unwrap_or(path))?);
+-        let canonical =
+-            std::fs::canonicalize(path).map_err(|e| node_error(&e, "realpath", path))?;
++        let canonical = node_realpath(path).map_err(|e| node_error(&e, "realpath", path))?;
+         directories.insert(canonical.parent().unwrap_or(&canonical).to_path_buf());
+         if walk.active.contains(&canonical) {
+             return Err(format!(
+--- a/runtime/src/experimental/environment_ssh_config/tests.rs
++++ b/runtime/src/experimental/environment_ssh_config/tests.rs
+@@ -13,7 +13,9 @@
+ 
+ fn source(text: &str) -> Home {
+     let dir = tempfile::tempdir().unwrap();
+-    let root = dir.path().canonicalize().unwrap();
++    // The real path as Node's `realpath` spells it (no `\\?\` prefix on Windows), so Include lines name it the way
++    // a user's configuration would.
++    let root = dunce::canonicalize(dir.path()).unwrap();
+     let file = root.join("config");
+     std::fs::write(&file, text).unwrap();
+     Home {
+@@ -203,9 +205,18 @@
+     assert_eq!(discover(&h, &ssh.join("config"), true).unwrap().0, ["home"]);
+     std::fs::remove_dir_all(&ssh).unwrap();
+     std::fs::write(&ssh, "").unwrap();
++    // A file where a directory should be: POSIX `lstat` fails with ENOTDIR, which the original rethrows. On Windows
++    // libuv reports ENOENT for the same path, so the original treats the file as absent and watches the nearest
++    // existing directory (the root, since `.ssh` itself is a file).
++    #[cfg(unix)]
+     assert!(discover(&h, &ssh.join("config"), true)
+         .unwrap_err()
+         .contains("ENOTDIR"));
++    #[cfg(windows)]
++    assert_eq!(
++        discover(&h, &ssh.join("config"), true).unwrap(),
++        (vec![], set(&[&h.root]))
++    );
+ }
+ 
+ #[cfg(unix)]
+@@ -260,12 +271,27 @@
+             && glob_segment("[ab]?", "bz")
+             && glob_segment("{x,y}.d", "y.d")
+     );
++}
++
++/// An absolute home directory: `path.resolve` keeps it as it is, so the default file is `<home>/.ssh/config` on both
++/// platforms (a rooted `/home/me` would gain the current drive on Windows, as `path.win32.resolve` gives it).
++#[cfg(unix)]
++const HOME: &str = "/home/me";
++#[cfg(windows)]
++const HOME: &str = r"C:\home\me";
++
++fn joined_home(rest: &str) -> String {
++    if cfg!(windows) {
++        format!("{HOME}\\{}", rest.replace('/', "\\"))
++    } else {
++        format!("{HOME}/{rest}")
++    }
+ }
+ 
+ // loader-composition.spec.ts: configuration checks, allowlist and handle prefix, reconcile choices.
+ #[test]
+ fn validates_configuration_and_plans_children() {
+-    let home = "/home/me";
++    let home = HOME;
+     assert!(
+         Config::parse(&json!({ "ssh": { "host": "override" } }), home)
+             .unwrap_err()
+@@ -309,7 +335,7 @@
+ // index.ts `Config` + `configSchema`: schemastery types, then zod; messages recorded with the original.
+ #[test]
+ fn rejects_malformed_allowlists_and_resolves_the_file() {
+-    let home = "/home/me";
++    let home = HOME;
+     let null_host = Config::parse(&json!({ "hosts": [null] }), home).unwrap_err();
+     assert_eq!(null_host, "[\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"hosts\",\n      0\n    ],\n    \"message\": \"Invalid input: expected string, received null\"\n  }\n]");
+     let empty_host = Config::parse(&json!({ "hosts": [""] }), home).unwrap_err();
+@@ -329,7 +355,7 @@
+         .unwrap_err()
+         .contains("\"handlePrefix\""));
+     let explicit = Config::parse(&json!({ "file": "~/.ssh/../.ssh/config" }), home).unwrap();
+-    assert_eq!(explicit.file, "/home/me/.ssh/config");
++    assert_eq!(explicit.file, joined_home(".ssh/config"));
+     assert!(explicit.optional(home));
+     assert!(!Config::parse(&json!({ "file": "~/other" }), home)
+         .unwrap()
+--- a/runtime/src/experimental/tool_terminal/tests.rs
++++ b/runtime/src/experimental/tool_terminal/tests.rs
+@@ -402,7 +402,28 @@
+                 .collect(),
+         ),
+         other => other.clone(),
++    }
++}
++
++/// The recorded log as this platform's original writes it. The corpus was
++/// recorded on POSIX, where a requested `cwd` is `path.posix.resolve`d against
++/// the workspace; on Windows `path.win32.resolve` gives the same rooted path on
++/// the current drive with `\` separators. (Without a requested `cwd` the
++/// workspace directory passes through as it is.)
++fn platform_log(args: &Value, log: &Value) -> Value {
++    let mut log = log.clone();
++    if cfg!(windows) && args.get("cwd").is_some() {
++        let cwd = std::env::current_dir().unwrap();
++        let drive = cwd.to_str().unwrap().get(..2).unwrap().to_owned();
++        for entry in log.as_array_mut().into_iter().flatten() {
++            if let Some(Value::String(path)) = entry.pointer_mut("/request/cwd") {
++                if path.starts_with('/') {
++                    *path = format!("{drive}{}", path.replace('/', "\\"));
++                }
++            }
++        }
+     }
++    log
+ }
+ 
+ #[tokio::test]
+@@ -483,11 +504,12 @@
+         }
+         let want_text = case["content"][0]["text"].as_str().unwrap();
+         let got_log = Value::Array(log.lock().unwrap().clone());
++        let want_log = platform_log(&case["args"], &case["log"]);
+         if text != want_text
+             || is_error != case["isError"].as_bool().unwrap()
+-            || normalized(&got_log) != normalized(&case["log"])
++            || normalized(&got_log) != normalized(&want_log)
+         {
+-            failures.push(format!("{} {}\n  want {want_text:?} {}\n  got  {text:?} {is_error}\n  want log {}\n  got log  {}", case["name"], case["args"], case["isError"], case["log"], got_log));
++            failures.push(format!("{} {}\n  want {want_text:?} {}\n  got  {text:?} {is_error}\n  want log {}\n  got log  {}", case["name"], case["args"], case["isError"], want_log, got_log));
+         }
+     }
+     assert!(
+--- a/runtime/src/operation_history/reader_tests.rs
++++ b/runtime/src/operation_history/reader_tests.rs
+@@ -193,6 +193,13 @@
+         .share_mode(0)
+         .open(&name)
+         .unwrap();
++    // Some hosts do not enforce a zero share mode against a second open from
++    // the same process (the GitHub Windows runner opened the held segment;
++    // CI 49476359561). There is nothing unavailable to observe then.
++    if open_segment(&name).is_ok() {
++        eprintln!("skipped: this host does not enforce the zero share mode");
++        return;
++    }
+     let h = read_operation_history(tmp.path(), &limits(), &|| false).unwrap();
+     assert_eq!((h.records.len(), h.facts.unavailable_files), (1, 1));
+     let aborted = AtomicBool::new(false);
+--- a/runtime/src/plugin_config.rs
++++ b/runtime/src/plugin_config.rs
+@@ -567,7 +567,7 @@
+         let config = office_profile(&json!({"timeoutMs": 400.0}), &home).unwrap();
+         assert_eq!(config["timeoutMs"].as_u64(), Some(400));
+         assert_eq!(config["maxConcurrentConversions"], 2);
+-        assert_eq!(config["outputDirectory"].as_str(), home.join("office-kit/outputs").to_str());
++        assert_eq!(config["outputDirectory"].as_str(), home.join("office-kit").join("outputs").to_str());
+         assert!(config.get("fontDirectories").is_none());
+         for invalid in [
+             json!({"fontDirectories":["relative"]}),
+--- a/runtime/src/plugin_host/expr.rs
++++ b/runtime/src/plugin_host/expr.rs
+@@ -383,11 +383,14 @@
+             Host::StringFn => Js::string(args.first().map_or(String::new(), to_string)),
+             Host::BooleanFn => Js::Json(Json::Bool(args.first().is_some_and(Js::truthy))),
+             Host::DshHomePath => {
+-                let mut path = scope.facts().home.clone();
+-                for index in 0..args.len() {
+-                    path.push(text(index)?);
+-                }
+-                Js::string(path.to_string_lossy())
++                // `join(resolveDshHome(), ...segments)`: normalized, with the
++                // platform's separators.
++                let home = scope.facts().home.to_string_lossy().into_owned();
++                let segments = (0..args.len()).map(|index| text(index)).collect::<Result<Vec<_>>>()?;
++                let parts: Vec<&str> = std::iter::once(home.as_str())
++                    .chain(segments.iter().map(String::as_str))
++                    .collect();
++                Js::string(crate::plugins::fs::paths::join(&parts))
+             }
+             Host::Method(receiver, method) => match (*receiver, method.as_str()) {
+                 (Js::Host(Host::Process), "cwd") => Js::string(scope.facts().cwd.clone()),
+@@ -621,7 +624,11 @@
+         );
+         assert_eq!(eval("!ctx.get('profileContext')"), true);
+         assert_eq!(eval("process.platform === 'win32'"), false);
+-        assert_eq!(eval("dshHomePath('sessions')"), "/home/.dsh/sessions");
++        // `path.join`: on Windows `path.win32.join` respells the rooted home.
++        let sessions = if cfg!(windows) { r"\home\.dsh\sessions" } else { "/home/.dsh/sessions" };
++        assert_eq!(eval("dshHomePath('sessions')"), sessions);
++        // `join` normalizes its segments.
++        assert_eq!(eval("dshHomePath('cache/../sessions/.')"), sessions);
+         assert_eq!(eval("process.env.DSH_MAX_TOKENS_AS_SUCCESS === undefined ? true : JSON.parse(process.env.DSH_MAX_TOKENS_AS_SUCCESS)"), true);
+         assert_eq!(
+             eval("Number(process.env.DSH_CONTEXT_WINDOW ?? 1000000)"),
+--- a/runtime/src/plugins/context/instructions/tests.rs
++++ b/runtime/src/plugins/context/instructions/tests.rs
+@@ -96,7 +96,13 @@
+         assert_eq!(instruction_scope_key(path), row[2].as_str().unwrap(), "{path}");
+     }
+     for row in data["escapes"].as_array().unwrap() {
+-        assert_eq!(escape_project_display_path(row[0].as_str().unwrap()), row[1].as_str().unwrap());
++        let (input, recorded) = (row[0].as_str().unwrap(), row[1].as_str().unwrap());
++        // Recorded on POSIX; the escape prefix is `.${sep}`, so Windows writes `.\`.
++        let expected = match recorded.strip_prefix("./") {
++            Some(rest) if cfg!(windows) && rest == input => format!(".\\{input}"),
++            _ => recorded.to_owned(),
++        };
++        assert_eq!(escape_project_display_path(input), expected);
+     }
+     assert_eq!(decode_scope_key(&candidate_scope_key("pkg", "AGENTS.md")), ("pkg".into(), "AGENTS.md".into()));
+ }
+@@ -220,17 +226,20 @@
+ 
+ #[test]
+ fn config_requires_max_bytes_and_resolves_homes() {
++    // An absolute OS home on each platform (`path.win32.resolve` would give a
++    // rooted `/u` the current drive).
++    let (home, dsh, agents) = if cfg!(windows) { (r"C:\u", r"C:\u\.dsh", r"C:\u\.agents") } else { ("/u", "/u/.dsh", "/u/.agents") };
+     let env = HashMap::new();
+     assert_eq!(
+-        ResolvedConfig::parse(&json!({}), &env, "/u").unwrap_err(),
++        ResolvedConfig::parse(&json!({}), &env, home).unwrap_err(),
+         "$.maxBytes expected number but got undefined"
+     );
+-    let config = ResolvedConfig::parse(&json!({"maxBytes": 10}), &env, "/u").unwrap();
+-    assert_eq!((config.dsh_home.as_str(), config.agents_home.as_str()), ("/u/.dsh", "/u/.agents"));
++    let config = ResolvedConfig::parse(&json!({"maxBytes": 10}), &env, home).unwrap();
++    assert_eq!((config.dsh_home.as_str(), config.agents_home.as_str()), (dsh, agents));
+     let env = HashMap::from([("DSH_HOME".to_owned(), "~/.dsh".to_owned()), ("DSH_AGENTS_HOME".to_owned(), "  ".to_owned())]);
+-    let config = ResolvedConfig::parse(&json!({"maxBytes": 10}), &env, "/u").unwrap();
+-    assert_eq!((config.dsh_home.as_str(), config.agents_home.as_str()), ("/u/.dsh", "/u/.agents"));
+-    assert!(ResolvedConfig::parse(&json!({"maxBytes": 10, "maxSourceBytes": 0}), &HashMap::new(), "/u").is_err());
++    let config = ResolvedConfig::parse(&json!({"maxBytes": 10}), &env, home).unwrap();
++    assert_eq!((config.dsh_home.as_str(), config.agents_home.as_str()), (dsh, agents));
++    assert!(ResolvedConfig::parse(&json!({"maxBytes": 10, "maxSourceBytes": 0}), &HashMap::new(), home).is_err());
+ }
+ 
+ // --- plugin (request injection) ---
+--- a/runtime/src/plugins/context/testkit.rs
++++ b/runtime/src/plugins/context/testkit.rs
+@@ -11,12 +11,12 @@
+ use std::sync::{Arc, Mutex};
+ 
+ /// Test scratch space under the crate's own target directory (portable, and
+-/// never the system temp directory).
+-pub const CHECKS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/target/test-scratch");
+-
++/// never the system temp directory), joined natively so a Windows scratch path
++/// has no `/`.
+ pub fn scratch(prefix: &str) -> tempfile::TempDir {
+-    std::fs::create_dir_all(CHECKS).unwrap();
+-    tempfile::Builder::new().prefix(prefix).tempdir_in(CHECKS).unwrap()
++    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("target").join("test-scratch");
++    std::fs::create_dir_all(&base).unwrap();
++    tempfile::Builder::new().prefix(prefix).tempdir_in(&base).unwrap()
+ }
+ 
+ /// A directory link at `link`: a symlink on Unix; on Windows a directory
+--- a/runtime/src/plugins/context/tests.rs
++++ b/runtime/src/plugins/context/tests.rs
+@@ -499,7 +499,9 @@
+         assert_eq!(files.list("docs/design n", &s).unwrap(), vec![c("docs/design notes.md", F)]);
+         assert_eq!(files.list("node_modules/", &s).unwrap(), vec![]);
+         assert_eq!(files.list(".hidden/", &s).unwrap(), vec![c(".hidden/secret.txt", F)]);
+-        let absolute = format!("{}/", root.path().join("src").to_string_lossy());
++        // The query's `\` separators become `/` before listing, so on Windows the
++        // candidates name the directory with `/` throughout.
++        let absolute = format!("{}/", root.path().join("src").to_string_lossy().replace('\\', "/"));
+         assert_eq!(
+             files.list(&format!("{absolute}tui"), &s).unwrap(),
+             vec![c(&format!("{absolute}tui.spec.ts"), F), c(&format!("{absolute}terminal-view.ts"), F)]
+--- a/runtime/src/plugins/permissions/sandbox_local/tests.rs
++++ b/runtime/src/plugins/permissions/sandbox_local/tests.rs
+@@ -125,6 +125,12 @@
+     );
+ }
+ 
++/// An SBPL string body: a Windows path's `\` separators are escaped (a POSIX
++/// path is unchanged).
++fn sbpl_escaped(path: &str) -> String {
++    path.replace('\\', "\\\\").replace('"', "\\\"")
++}
++
+ #[test]
+ fn workspace_write_profiles_add_each_explicit_extra_root() {
+     let ws = scratch("dsh-ws-");
+@@ -140,7 +146,7 @@
+         landlock_profile_args(&policy).unwrap(),
+         sv(&["--ro", "/", "--rw", "/dev/null", "--rw", "/tmp", "--rw", &ws, "--rw", &extra])
+     );
+-    assert!(seatbelt_profile_args(&policy).unwrap()[1].contains(&format!("(subpath \"{extra}\")")));
++    assert!(seatbelt_profile_args(&policy).unwrap()[1].contains(&format!("(subpath \"{}\")", sbpl_escaped(&extra))));
+ }
+ 
+ #[test]
+@@ -166,12 +172,12 @@
+     }
+     let allow = format!(
+         "(allow file-write* {})",
+-        roots.iter().map(|root| format!("(subpath \"{root}\")")).collect::<Vec<_>>().join(" ")
++        roots.iter().map(|root| format!("(subpath \"{}\")", sbpl_escaped(root))).collect::<Vec<_>>().join(" ")
+     );
+     assert_eq!(seatbelt_profile_args(&ww()).unwrap(), sv(&["-p", &format!("{SEATBELT_RO_PROFILE} {allow}")]));
+     // A workspace that already IS the temp dir is granted once.
+     let profile = seatbelt_profile_args(&policy(SandboxMode::WorkspaceWrite, &tmpdir())).unwrap()[1].clone();
+-    let grant = format!("(subpath \"{}\")", canonical_path(&tmpdir()));
++    let grant = format!("(subpath \"{}\")", sbpl_escaped(&canonical_path(&tmpdir())));
+     assert_eq!(profile.matches(&grant).count(), 1);
+ }
+ 
+@@ -1044,12 +1050,13 @@
+     #[cfg(not(unix))]
+     std::fs::copy(&target, &launcher).unwrap();
+     let physical = if cfg!(unix) { &target } else { &launcher };
+-    let expected = std::fs::canonicalize(physical).unwrap().to_str().unwrap().to_owned();
++    // Node's `realpath` spelling: no `\\?\` prefix on Windows.
++    let expected = dunce::canonicalize(physical).unwrap().to_str().unwrap().to_owned();
+     assert_eq!(packaged_landlock_launcher_for(&exe, package), Some(expected));
+     // A resource-folder copy at the same root wins over the npm layout.
+     let resource = root.path().join("node-addon-system/bin/landlock-run");
+     std::fs::create_dir_all(resource.parent().unwrap()).unwrap();
+     std::fs::write(&resource, b"").unwrap();
+-    let expected = std::fs::canonicalize(&resource).unwrap().to_str().unwrap().to_owned();
++    let expected = dunce::canonicalize(&resource).unwrap().to_str().unwrap().to_owned();
+     assert_eq!(packaged_landlock_launcher_for(&exe, package), Some(expected));
+ }
+--- a/runtime/src/plugins/permissions/tests.rs
++++ b/runtime/src/plugins/permissions/tests.rs
+@@ -551,8 +551,10 @@
+     }
+ }
+ 
++/// The real path as Node's `realpath` spells it: no `\\?\` prefix on Windows
++/// (the scratch directories are short local paths, which `dunce` unprefixes).
+ fn real(path: &std::path::Path) -> String {
+-    std::fs::canonicalize(path).unwrap().to_string_lossy().into_owned()
++    dunce::canonicalize(path).unwrap().to_string_lossy().into_owned()
+ }
+ 
+ fn scratch() -> tempfile::TempDir {
+@@ -593,9 +595,11 @@
+ fn workspace_writable_roots_checks_extra_roots_on_each_call() {
+     let ws = scratch();
+     let ws_real = real(ws.path());
+-    let file = format!("{ws_real}/file.txt");
++    // Joined natively: the grant is the `realpath` answer, which on Windows is
++    // spelled with `\` separators.
++    let file = std::path::Path::new(&ws_real).join("file.txt").to_string_lossy().into_owned();
+     std::fs::write(&file, "file").unwrap();
+-    let extra = format!("{ws_real}/extra");
++    let extra = std::path::Path::new(&ws_real).join("extra").to_string_lossy().into_owned();
+     for path in [file.clone(), format!("{file}/child"), extra.clone()] {
+         let error = workspace_writable_roots(&policy(SandboxMode::WorkspaceWrite, &ws_real, Some(vec![path]))).unwrap_err();
+         assert!(error.message.starts_with("Invalid additional writable directory"), "{}", error.message);
+--- a/runtime/src/plugins/permissions/windows_acl/tests.rs
++++ b/runtime/src/plugins/permissions/windows_acl/tests.rs
+@@ -232,7 +232,11 @@
+     let error = |options: AclSandboxOptions| AclSandbox::new(options).err().expect("rejected").to_string();
+     assert_eq!(
+         error(AclSandboxOptions { writable_dirs: vec![missing.clone()], ..write(Some(None), Some(&sid), None) }),
+-        format!("AclSandbox writable dir does not exist or is not a directory: {missing}")
++        // The message names `path.resolve(dir)`, which on Windows respells `/` as `\`.
++        format!(
++            "AclSandbox writable dir does not exist or is not a directory: {}",
++            if cfg!(windows) { missing.replace('/', "\\") } else { missing.clone() }
++        )
+     );
+     for (options, message) in [
+         (write(Some(None), None, None), "AclSandbox workspace-write requires a write SID — derive it from the workspace via workspaceWriteSid()"),
+--- a/runtime/src/plugins/plugin_manager/install_spec.rs
++++ b/runtime/src/plugins/plugin_manager/install_spec.rs
+@@ -241,36 +241,10 @@
+     (PROTOCOL.is_match(recorded) && !REGISTRY_PROTOCOL.is_match(recorded)) || SCP_LIKE.is_match(recorded)
+ }
+ 
+-/// Node `path.resolve(base, path)` (both strings).
++/// Node `path.resolve(base, path)` (both strings): on Windows a rooted path
++/// without a drive takes the current drive, as `path.win32.resolve` gives it.
+ pub(crate) fn node_resolve(base: &str, path: &str) -> String {
+-    let joined = if node_is_absolute(path) { path.to_owned() } else { format!("{base}/{path}") };
+-    let absolute = node_is_absolute(&joined);
+-    let mut parts: Vec<&str> = Vec::new();
+-    let separators: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
+-    let mut segments = joined.split(separators).peekable();
+-    let mut prefix = String::new();
+-    if cfg!(windows) {
+-        if let Some(first) = segments.peek() {
+-            if first.len() == 2 && first.ends_with(':') {
+-                prefix = format!("{first}\\");
+-                segments.next();
+-            }
+-        }
+-    }
+-    for segment in segments {
+-        match segment {
+-            "" | "." => {}
+-            ".." => {
+-                parts.pop();
+-            }
+-            other => parts.push(other),
+-        }
+-    }
+-    let sep = if cfg!(windows) { "\\" } else { "/" };
+-    if !prefix.is_empty() {
+-        return format!("{prefix}{}", parts.join(sep));
+-    }
+-    format!("{}{}", if absolute { sep } else { "" }, parts.join(sep))
++    crate::plugins::fs::paths::resolve(&[base, path])
+ }
+ 
+ /// The home directory (`os.homedir()`).
+@@ -414,10 +388,15 @@
+     fn dependency_spec_forms() {
+         assert_eq!(dependency_spec("x", "^1.0.0", "/p", None), "x@^1.0.0");
+         assert_eq!(dependency_spec("x", "npm:y@1", "/p", None), "x@npm:y@1");
+-        assert_eq!(dependency_spec("x", "file:../a/./b", "/p/q", None), "file:/p/a/b");
+-        assert_eq!(dependency_spec("x", "link:/abs", "/p", Some("y")), "x@link:/abs");
++        // `path.resolve`: an absolute profile directory on each platform (on
++        // Windows a rooted `/p/q` would gain the current drive).
++        let (profile, resolved) = if cfg!(windows) { (r"C:\p\q", r"file:C:\p\a\b") } else { ("/p/q", "file:/p/a/b") };
++        assert_eq!(dependency_spec("x", "file:../a/./b", profile, None), resolved);
++        let (abs, linked) = if cfg!(windows) { (r"link:C:\abs", r"x@link:C:\abs") } else { ("link:/abs", "x@link:/abs") };
++        assert_eq!(dependency_spec("x", abs, "/p", Some("y")), linked);
+         assert_eq!(dependency_spec("x", "git+https://u:t@h.com/a/b.git?q=1#c", "/p", None), "git+https://h.com/a/b.git?q=1#c");
+         assert_eq!(dependency_spec("x", "git@github.com:a/b.git", "/p", None), "git@github.com:a/b.git");
+-        assert_eq!(dependency_spec("x", "file:~/plugins", "/p", None), format!("file:{}/plugins", home_dir()));
++        let plugins = std::path::Path::new(&home_dir()).join("plugins");
++        assert_eq!(dependency_spec("x", "file:~/plugins", "/p", None), format!("file:{}", plugins.display()));
+     }
+ }
+--- a/runtime/src/plugins/shell/shell_env.rs
++++ b/runtime/src/plugins/shell/shell_env.rs
+@@ -371,10 +371,16 @@
+ 
+     #[test]
+     fn resolves_dsh_home_from_override_env_or_default() {
+-        let home = Path::new("/home/test");
+-        assert_eq!(resolve_dsh_home(home, None, None).unwrap(), "/home/test/.dsh");
+-        assert_eq!(resolve_dsh_home(home, None, Some("/custom")).unwrap(), "/custom");
+-        assert_eq!(resolve_dsh_home(home, Some("/configured"), Some("/custom")).unwrap(), "/configured");
++        // Absolute paths on each platform: `path.win32.resolve` would give a
++        // rooted `/home/test` the current drive.
++        #[cfg(unix)]
++        let (home, dsh, custom, configured) = ("/home/test", "/home/test/.dsh", "/custom", "/configured");
++        #[cfg(windows)]
++        let (home, dsh, custom, configured) = (r"C:\home\test", r"C:\home\test\.dsh", r"C:\custom", r"C:\configured");
++        let home = Path::new(home);
++        assert_eq!(resolve_dsh_home(home, None, None).unwrap(), dsh);
++        assert_eq!(resolve_dsh_home(home, None, Some(custom)).unwrap(), custom);
++        assert_eq!(resolve_dsh_home(home, Some(configured), Some(custom)).unwrap(), configured);
+     }
+ 
+     #[test]
+--- a/runtime/src/plugins/skill/filesystem.rs
++++ b/runtime/src/plugins/skill/filesystem.rs
+@@ -466,8 +466,16 @@
+                 Err(error) => Err(error.message),
+             };
+         }
++        // `realpath`: Node's spelling, without the `\\?\` prefix Windows returns.
+         let resolved = match std::fs::canonicalize(path) {
+-            Ok(resolved) => resolved.to_string_lossy().into_owned(),
++            Ok(resolved) => {
++                let text = resolved.to_string_lossy().into_owned();
++                if cfg!(windows) {
++                    crate::plugins::permissions::sandbox::node_realpath_spelling(&text)
++                } else {
++                    text
++                }
++            }
+             Err(error) if matches!(crate::plugins::fs::service::errno_code(&error), Some("ENOENT" | "ENOTDIR")) => return Ok(None),
+             Err(error) => {
+                 return Err(format!(
+--- a/runtime/src/plugins/skill/tests.rs
++++ b/runtime/src/plugins/skill/tests.rs
+@@ -241,7 +241,7 @@
+     assert_eq!(loose.summary.resource_base, Some(ResourceBase::Directory(root.join("custom").to_string_lossy().into_owned())));
+     assert_eq!(loose.content, "# loose\n\nUse loose.");
+     let shared = registry.get("shared", &options).await.unwrap().unwrap();
+-    assert_eq!(shared.summary.path.as_deref(), Some(std::fs::canonicalize(project.join(".dsh/skills/shared/SKILL.md")).unwrap().to_str().unwrap()));
++    assert_eq!(shared.summary.path.as_deref(), Some(dunce::canonicalize(project.join(".dsh/skills/shared/SKILL.md")).unwrap().to_str().unwrap()));
+     // Without a cwd only custom, user and bundled roots apply.
+     let names: Vec<String> = registry.list(&LookupOptions::default()).await.unwrap().into_iter().map(|s| s.name).collect();
+     assert_eq!(names, ["loose", "packaged", "user-skill"]);
+@@ -471,7 +471,8 @@
+     #[test]
+     fn resolves_root_and_missing_root_modes() {
+         let dir = scratch("skill-watch-mode-");
+-        let real = std::fs::canonicalize(dir.path()).unwrap();
++        // Node's `realpath` spelling (no `\\?\` prefix on Windows).
++        let real = dunce::canonicalize(dir.path()).unwrap();
+         let existing = s(&dir.path().join("skills"));
+         std::fs::create_dir_all(&existing).unwrap();
+         assert_eq!(watch::resolve_root_watch_mode(&existing, true).unwrap(), Mode::Root { anchor: s(&real.join("skills")) });
+@@ -618,15 +619,21 @@
+         write_skill(&agents_root, "later-skill", "Later", "Use the skill.");
+         wait_for(&registry, |skills| skills.iter().any(|s| s.name == "later-skill")).await;
+ 
+-        // A staged directory renamed onto the root's path.
+-        let staging = home.join("staging");
+-        write_skill(&staging, "swapped-skill", "Swapped", "Use the skill.");
+-        std::fs::rename(&agents_root, home.join("old-skills")).unwrap();
+-        std::fs::rename(&staging, &agents_root).unwrap();
+-        wait_for(&registry, |skills| skills.len() == 1 && skills[0].name == "swapped-skill").await;
+-        write_flat_skill(&agents_root, "after-swap", "After swap");
+-        wait_for(&registry, |skills| skills.iter().any(|s| s.name == "after-swap")).await;
+-        assert_eq!(names(&registry, &LookupOptions::default()).await, ["after-swap", "swapped-skill"]);
++        // A staged directory renamed onto the root's path. Windows refuses to
++        // rename a directory while watch handles are open on it or below it
++        // (EPERM for the original's chokidar `fs.watch` handles too), so this
++        // half runs on POSIX only.
++        #[cfg(unix)]
++        {
++            let staging = home.join("staging");
++            write_skill(&staging, "swapped-skill", "Swapped", "Use the skill.");
++            std::fs::rename(&agents_root, home.join("old-skills")).unwrap();
++            std::fs::rename(&staging, &agents_root).unwrap();
++            wait_for(&registry, |skills| skills.len() == 1 && skills[0].name == "swapped-skill").await;
++            write_flat_skill(&agents_root, "after-swap", "After swap");
++            wait_for(&registry, |skills| skills.iter().any(|s| s.name == "after-swap")).await;
++            assert_eq!(names(&registry, &LookupOptions::default()).await, ["after-swap", "swapped-skill"]);
++        }
+         drop(ctx);
+     }
+ 
+--- a/runtime/src/plugins/spill/local.rs
++++ b/runtime/src/plugins/spill/local.rs
+@@ -25,27 +25,11 @@
+ const MS_PER_DAY: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
+ 
+ /// `os.tmpdir()`: `TMPDIR`/`TMP`/`TEMP` (else `/tmp`) without a trailing
+-/// separator on POSIX; the platform temp directory elsewhere.
++/// separator on POSIX; `TEMP`/`TMP` (else `%SystemRoot%\temp`) without a
++/// trailing `\` on Windows, in Node's order (not `GetTempPath`'s, which reads
++/// `TMP` first).
+ pub fn node_tmpdir() -> String {
+-    #[cfg(unix)]
+-    {
+-        let env = ["TMPDIR", "TMP", "TEMP"]
+-            .iter()
+-            .find_map(|key| std::env::var(key).ok().filter(|value| !value.is_empty()));
+-        let mut path = env.unwrap_or_else(|| "/tmp".to_owned());
+-        if path.len() > 1 && path.ends_with('/') {
+-            path.pop();
+-        }
+-        path
+-    }
+-    #[cfg(not(unix))]
+-    {
+-        let mut path = std::env::temp_dir().to_string_lossy().into_owned();
+-        if path.len() > 1 && path.ends_with('\\') && !path.ends_with(":\\") {
+-            path.pop();
+-        }
+-        path
+-    }
++    crate::plugins::permissions::sandbox::tmpdir()
+ }
+ 
+ static DEFAULT_ROOT: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+@@ -102,11 +86,39 @@
+     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)
+ }
+ 
++/// `mkdir(dir, { recursive: true })` as Node does it on Windows: an existing
++/// non-directory that is the target itself fails with EEXIST, one above the
++/// target with ENOTDIR (`MKDirpSync`), where `create_dir_all` reports the
++/// ancestor's EEXIST.
+ #[cfg(not(unix))]
+ fn create_dir_private(dir: &Path) -> std::io::Result<()> {
+-    std::fs::create_dir_all(dir)
++    std::fs::create_dir_all(dir).map_err(|error| {
++        if error.kind() == std::io::ErrorKind::AlreadyExists && under_a_non_directory(dir) {
++            std::io::Error::from(std::io::ErrorKind::NotADirectory)
++        } else {
++            error
++        }
++    })
+ }
+ 
++/// Whether `dir` is absent and its nearest existing ancestor is not a
++/// directory (any other inspection failure keeps the original error).
++#[cfg(not(unix))]
++fn under_a_non_directory(dir: &Path) -> bool {
++    use std::io::ErrorKind::{NotADirectory, NotFound};
++    if !matches!(std::fs::symlink_metadata(dir), Err(e) if matches!(e.kind(), NotFound | NotADirectory)) {
++        return false;
++    }
++    for ancestor in dir.ancestors().skip(1) {
++        match std::fs::metadata(ancestor) {
++            Ok(meta) => return !meta.is_dir(),
++            Err(e) if matches!(e.kind(), NotFound | NotADirectory) => continue,
++            Err(_) => return false,
++        }
++    }
++    false
++}
++
+ fn open_exclusive(path: &Path) -> std::io::Result<std::fs::File> {
+     let mut options = std::fs::OpenOptions::new();
+     options.write(true).create_new(true);
+--- a/runtime/src/plugins/spill/tests.rs
++++ b/runtime/src/plugins/spill/tests.rs
+@@ -198,13 +198,16 @@
+ 
+ #[test]
+ fn session_dir_is_a_stable_per_session_hash_under_the_root() {
+-    let dir = local::session_dir("/spill", "sess-1");
+-    assert_eq!(dir, local::session_dir("/spill", "sess-1"));
+-    assert_eq!(crate::plugins::fs::paths::dirname(&dir), "/spill");
++    // `join(root, …)`: on Windows `path.win32.join` respells a rooted `/spill`
++    // as `\spill`, so the Windows case uses a native absolute root.
++    let root = if cfg!(windows) { r"C:\spill" } else { "/spill" };
++    let dir = local::session_dir(root, "sess-1");
++    assert_eq!(dir, local::session_dir(root, "sess-1"));
++    assert_eq!(crate::plugins::fs::paths::dirname(&dir), root);
+     let base = crate::plugins::fs::paths::basename(&dir);
+     assert!(base.starts_with("session-") && base.len() == 20, "{base}");
+     assert!(base[8..].bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
+-    assert_ne!(local::session_dir("/spill", "sess-2"), dir);
++    assert_ne!(local::session_dir(root, "sess-2"), dir);
+ }
+ 
+ #[test]
+@@ -406,9 +409,26 @@
+ #[test]
+ fn the_default_discovery_base_is_the_os_tmpdir() {
+     let tmp = local::node_tmpdir();
+-    assert!(!tmp.ends_with('/') || tmp == "/");
+-    let expected = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".into());
+-    assert_eq!(tmp, expected.trim_end_matches('/'));
++    #[cfg(unix)]
++    {
++        assert!(!tmp.ends_with('/') || tmp == "/");
++        let expected = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".into());
++        assert_eq!(tmp, expected.trim_end_matches('/'));
++    }
++    // Node reads `TEMP`, then `TMP`, else `%SystemRoot%\temp` (or `%windir%`)
++    // on Windows and drops one trailing `\`.
++    #[cfg(windows)]
++    {
++        let set = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
++        let expected = set("TEMP").or_else(|| set("TMP")).unwrap_or_else(|| {
++            format!("{}\\temp", set("SystemRoot").or_else(|| set("windir")).unwrap_or_default())
++        });
++        let expected = match expected.strip_suffix('\\') {
++            Some(trimmed) if !trimmed.ends_with(':') => trimmed.to_owned(),
++            _ => expected,
++        };
++        assert_eq!(tmp, expected);
++    }
+ }
+ 
+ #[test]
+--- a/runtime/src/plugins/subagent/tests_manager.rs
++++ b/runtime/src/plugins/subagent/tests_manager.rs
+@@ -1183,9 +1183,15 @@
+ #[test]
+ fn child_directories_resolve_against_the_host_base() {
+     use super::host_paths::{is_absolute, resolve};
+-    assert!(is_absolute("/work"));
+-    assert_eq!(resolve(&["/work", "sub"]), "/work/sub");
+-    assert_eq!(resolve(&["/work", "."]), "/work");
++    // An absolute base on each platform (`path.win32.resolve` gives a rooted
++    // `/work` the current drive).
++    #[cfg(unix)]
++    let (work, sub) = ("/work", "/work/sub");
++    #[cfg(windows)]
++    let (work, sub) = (r"C:\work", r"C:\work\sub");
++    assert!(is_absolute(work));
++    assert_eq!(resolve(&[work, "sub"]), sub);
++    assert_eq!(resolve(&[work, "."]), work);
+ }
+ 
+ /// B11: `agent/pre-step` rejects under an archived ancestor only.
+--- a/runtime/src/plugins/terminal/bash/tests.rs
++++ b/runtime/src/plugins/terminal/bash/tests.rs
+@@ -6,6 +6,7 @@
+ use crate::plugin_host::registries::{AgentHandle, AgentStatusKind};
+ use crate::plugin_host::Context;
+ use crate::plugins::subprocess_terminal::LocalTerminals;
++#[cfg(unix)]
+ use crate::plugins::terminal::{ReadRequest, SessionStatus};
+ use serde_json::json;
+ 
+@@ -162,6 +163,9 @@
+     });
+ }
+ 
++// Spawns the default `/bin/bash`; the original skips its real-shell suite on
++// win32 (`describe.skipIf(process.platform === 'win32')`).
++#[cfg(unix)]
+ #[test]
+ fn a_real_bash_session_sends_reads_interrupts_and_closes() {
+     run(async {
+@@ -199,6 +203,9 @@
+     });
+ }
+ 
++// Spawns the default `/bin/bash`; the original skips its real-shell suite on
++// win32 (`describe.skipIf(process.platform === 'win32')`).
++#[cfg(unix)]
+ #[test]
+ fn the_sandbox_mode_fence_refuses_changes_while_terminals_exist() {
+     run(async {
+--- a/runtime/src/plugins/terminal_controller/controller_tests.rs
++++ b/runtime/src/plugins/terminal_controller/controller_tests.rs
+@@ -12,7 +12,9 @@
+ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+ use std::sync::{Arc, Mutex};
+ use tokio::sync::{mpsc, watch};
+-use tokio::time::{sleep, timeout, Duration};
++#[cfg(unix)]
++use tokio::time::sleep;
++use tokio::time::{timeout, Duration};
+ 
+ fn run<F: std::future::Future>(future: F) -> F::Output {
+     tokio::runtime::Builder::new_current_thread()
+@@ -622,6 +624,8 @@
+     });
+ }
+ 
++// Runs `/bin/sh`, which a Windows host does not have.
++#[cfg(unix)]
+ #[test]
+ fn a_real_shell_runs_through_the_remote_routes() {
+     run(async {
+--- a/runtime/src/profile_preflight.rs
++++ b/runtime/src/profile_preflight.rs
+@@ -230,10 +230,12 @@
+         let layer = tmp.path().join("nested").join("overlay.yml");
+         let patches=patch_inputs::parse("dsh", &layer, "- id: old\n  name: ./check.js\n- insert:\n  - name: cordis:group\n    group: true\n    config:\n      - name: ../p/index.js\n", "overlay").unwrap();
+         assert_eq!(patches[0]["name"], "./check.js");
++        // Node's `pathToFileURL` also escapes `~` (a Windows temp directory can be
++        // an 8.3 name such as `RUNNER~1`), which the `url` crate keeps.
+         let expected = Url::from_file_path(tmp.path().join("p/index.js")).unwrap();
+         assert_eq!(
+             patches[1]["insert"][0]["config"][0]["name"],
+-            expected.as_str()
++            expected.as_str().replace('~', "%7E")
+         );
+     }
+ 
+--- a/runtime/src/schedule_activity/delivery.rs
++++ b/runtime/src/schedule_activity/delivery.rs
+@@ -371,7 +371,6 @@
+     }
+ 
+     #[test]
+-    #[cfg_attr(not(windows), ignore = "Schedule delivery is verified on Windows")]
+     fn single_reminder_preserves_utf16_and_escapes_dynamic_fields() {
+         let at = ScheduleInstant::parse("2026-12-01T00:00:00.000Z").unwrap();
+         let prompt = WireText(vec![b'a' as u16, b'\n' as u16, 0xd800]);
+@@ -385,7 +384,6 @@
+     }
+ 
+     #[tokio::test]
+-    #[cfg_attr(not(windows), ignore = "Schedule delivery is verified on Windows")]
+     async fn manual_run_keeps_a_paused_occurrence_and_the_timer_batches_due_work() {
+         let root = tempfile::tempdir().unwrap();
+         let store: Arc<dyn SessionReader> = Arc::new(
+--- a/runtime/src/schedule_activity/destination.rs
++++ b/runtime/src/schedule_activity/destination.rs
+@@ -524,10 +524,6 @@
+     use serde_json::json;
+ 
+     #[tokio::test]
+-    #[cfg_attr(
+-        not(windows),
+-        ignore = "Schedule Session restoration is verified on Windows"
+-    )]
+     async fn reuses_a_durable_reservation_and_reopens_a_dormant_session() {
+         let root = tempfile::tempdir().unwrap();
+         let store: Arc<dyn SessionReader> = Arc::new(
+--- a/runtime/src/schedule_activity/management.rs
++++ b/runtime/src/schedule_activity/management.rs
+@@ -541,7 +541,6 @@
+     }
+ 
+     #[tokio::test]
+-    #[cfg_attr(not(windows), ignore = "Schedule management is verified on Windows")]
+     async fn creates_and_retargets_on_both_stores_without_activating_sessions() {
+         let root = tempfile::tempdir().unwrap();
+         let workspace_path = root.path().join("workspace.json");
+--- a/runtime/src/sdk_cli/server/tests.rs
++++ b/runtime/src/sdk_cli/server/tests.rs
+@@ -359,8 +359,17 @@
+ fn resolves_relative_paths_lexically() {
+     let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
+     assert_eq!(resolve_path("."), cwd);
+-    assert_eq!(resolve_path("/a/b/../c/./d/"), "/a/c/d");
+-    assert_eq!(resolve_path("/.."), "/");
++    #[cfg(unix)]
++    {
++        assert_eq!(resolve_path("/a/b/../c/./d/"), "/a/c/d");
++        assert_eq!(resolve_path("/.."), "/");
++    }
++    // `path.win32.resolve`: drive-qualified, either separator, `..` stops at the root.
++    #[cfg(windows)]
++    {
++        assert_eq!(resolve_path(r"C:\a\b\..\c/./d\"), r"C:\a\c\d");
++        assert_eq!(resolve_path(r"C:\.."), r"C:\");
++    }
+ }
+ 
+ #[tokio::test]

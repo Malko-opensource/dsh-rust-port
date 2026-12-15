@@ -1,0 +1,1 @@
+../../../../dsh-rust-port/runtime/src/gateway_protocol_contract.rs

@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/crash-report.mjs

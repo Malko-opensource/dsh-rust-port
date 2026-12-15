@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/tsx-projections-slot-props.mjs

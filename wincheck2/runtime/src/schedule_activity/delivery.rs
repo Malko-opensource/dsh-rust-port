@@ -371,7 +371,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Schedule delivery is verified on Windows")]
     fn single_reminder_preserves_utf16_and_escapes_dynamic_fields() {
         let at = ScheduleInstant::parse("2026-12-01T00:00:00.000Z").unwrap();
         let prompt = WireText(vec![b'a' as u16, b'\n' as u16, 0xd800]);
@@ -385,7 +384,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[cfg_attr(not(windows), ignore = "Schedule delivery is verified on Windows")]
     async fn manual_run_keeps_a_paused_occurrence_and_the_timer_batches_due_work() {
         let root = tempfile::tempdir().unwrap();
         let store: Arc<dyn SessionReader> = Arc::new(

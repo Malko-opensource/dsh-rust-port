@@ -466,8 +466,16 @@ impl FileSystemSkillProvider {
                 Err(error) => Err(error.message),
             };
         }
+        // `realpath`: Node's spelling, without the `\\?\` prefix Windows returns.
         let resolved = match std::fs::canonicalize(path) {
-            Ok(resolved) => resolved.to_string_lossy().into_owned(),
+            Ok(resolved) => {
+                let text = resolved.to_string_lossy().into_owned();
+                if cfg!(windows) {
+                    crate::plugins::permissions::sandbox::node_realpath_spelling(&text)
+                } else {
+                    text
+                }
+            }
             Err(error) if matches!(crate::plugins::fs::service::errno_code(&error), Some("ENOENT" | "ENOTDIR")) => return Ok(None),
             Err(error) => {
                 return Err(format!(

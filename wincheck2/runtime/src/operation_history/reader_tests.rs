@@ -193,6 +193,13 @@ fn real_exclusive_win32_handle_is_unavailable_after_retries_and_during_cancelled
         .share_mode(0)
         .open(&name)
         .unwrap();
+    // Some hosts do not enforce a zero share mode against a second open from
+    // the same process (the GitHub Windows runner opened the held segment;
+    // CI 49476359561). There is nothing unavailable to observe then.
+    if open_segment(&name).is_ok() {
+        eprintln!("skipped: this host does not enforce the zero share mode");
+        return;
+    }
     let h = read_operation_history(tmp.path(), &limits(), &|| false).unwrap();
     assert_eq!((h.records.len(), h.facts.unavailable_files), (1, 1));
     let aborted = AtomicBool::new(false);

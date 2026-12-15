@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/client-qualified-namespaces.test.mjs

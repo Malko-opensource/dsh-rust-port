@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/installed-cli-entry.mjs

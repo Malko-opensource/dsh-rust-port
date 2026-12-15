@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/sidebar-dock.mjs

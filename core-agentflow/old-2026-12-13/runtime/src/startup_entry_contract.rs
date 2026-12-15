@@ -1,0 +1,1 @@
+../../../../dsh-rust-port/runtime/src/startup_entry_contract.rs

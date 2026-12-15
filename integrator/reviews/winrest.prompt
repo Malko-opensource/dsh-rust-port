@@ -1,0 +1,13 @@
+Review (read-only, short) of ~/factory/dsh-rust-port-checks/integrator/winrest.patch against the shared tree (current directory). Patched sources: ~/factory/dsh-rust-port-checks/wincheck2. The pinned TypeScript original is ~/factory/dsh-rust-port-checks/original-841f76d (Node semantics are the reference: path.win32 on Windows, libuv error codes, realpath spelling).
+
+Goal: the remaining Windows-only test failures of CI run 49465153964 (list: ~/factory/dsh-rust-port-checks/wincheck2/ci/run3-win-failed.txt). Each failure was classified as a real Windows bug (fixed in product code to behave like the original on Windows) or a test that assumes POSIX (test made platform-aware, or gated with cfg(unix) and a reason). Rule: the assertions on Unix must not be weakened.
+
+Product changes to check closely:
+1. experimental/environment_ssh_config/mod.rs: discovery uses Node's realpath spelling (no \\?\ prefix on Windows) via permissions::sandbox::node_realpath_spelling, instead of std::fs::canonicalize.
+2. plugins/spill/local.rs: node_tmpdir delegates to permissions::sandbox::tmpdir (Node's order TEMP, TMP on Windows); Windows create_dir_private maps create_dir_all's AlreadyExists for an ancestor file to ENOTDIR (Node's MKDirpSync), keeps EEXIST when the target itself exists.
+3. plugin_host/expr.rs: dshHomePath uses plugins::fs::paths::join (Node path.join, normalizing) instead of PathBuf::push.
+4. plugins/plugin_manager/install_spec.rs: node_resolve delegates to plugins::fs::paths::resolve (win32 resolve adds the current drive to a rooted path; the old hand-rolled version did not). Callers: profile.rs, operations.rs, install_spec.rs.
+
+Test-only changes: environment_ssh(_config) tests, spill tests (including a keep-file that protects this process's private root from the loader test's real-tmpdir sweep), permissions/sandbox_local/windows_acl tests (dunce realpath, SBPL escaping), context tests and testkit scratch path, skill tests (rename-onto-root half gated to Unix), terminal bash/controller real-shell tests gated cfg(unix) (the original skips its real-shell suite on win32), tool_terminal corpus cwd mapped to win32 resolve on Windows, small fixtures in shell_env, subagent, sdk_cli, office profile, profile_preflight (%7E), desktop_settings (creates the settings directory), operation_history (diagnostic message only), and the Windows-only ignores removed from four schedule_activity tests.
+
+Please answer BLOCKER / SHOULD-FIX / NIT (file:line, one or two sentences each) and a verdict: integrate / integrate after blockers / do not integrate. Focus on: behaviour differences from the original introduced by the product changes (on Unix as well as Windows), and any test change that weakens a Unix assertion.

@@ -405,6 +405,27 @@ fn normalized(value: &Value) -> Value {
     }
 }
 
+/// The recorded log as this platform's original writes it. The corpus was
+/// recorded on POSIX, where a requested `cwd` is `path.posix.resolve`d against
+/// the workspace; on Windows `path.win32.resolve` gives the same rooted path on
+/// the current drive with `\` separators. (Without a requested `cwd` the
+/// workspace directory passes through as it is.)
+fn platform_log(args: &Value, log: &Value) -> Value {
+    let mut log = log.clone();
+    if cfg!(windows) && args.get("cwd").is_some() {
+        let cwd = std::env::current_dir().unwrap();
+        let drive = cwd.to_str().unwrap().get(..2).unwrap().to_owned();
+        for entry in log.as_array_mut().into_iter().flatten() {
+            if let Some(Value::String(path)) = entry.pointer_mut("/request/cwd") {
+                if path.starts_with('/') {
+                    *path = format!("{drive}{}", path.replace('/', "\\"));
+                }
+            }
+        }
+    }
+    log
+}
+
 #[tokio::test]
 async fn tools_match_the_recorded_original() {
     let corpus: Value = serde_json::from_str(include_str!("tools_corpus.json")).unwrap();
@@ -483,11 +504,12 @@ async fn tools_match_the_recorded_original() {
         }
         let want_text = case["content"][0]["text"].as_str().unwrap();
         let got_log = Value::Array(log.lock().unwrap().clone());
+        let want_log = platform_log(&case["args"], &case["log"]);
         if text != want_text
             || is_error != case["isError"].as_bool().unwrap()
-            || normalized(&got_log) != normalized(&case["log"])
+            || normalized(&got_log) != normalized(&want_log)
         {
-            failures.push(format!("{} {}\n  want {want_text:?} {}\n  got  {text:?} {is_error}\n  want log {}\n  got log  {}", case["name"], case["args"], case["isError"], case["log"], got_log));
+            failures.push(format!("{} {}\n  want {want_text:?} {}\n  got  {text:?} {is_error}\n  want log {}\n  got log  {}", case["name"], case["args"], case["isError"], want_log, got_log));
         }
     }
     assert!(

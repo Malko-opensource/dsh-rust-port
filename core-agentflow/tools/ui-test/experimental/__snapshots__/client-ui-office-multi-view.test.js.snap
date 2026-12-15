@@ -1,0 +1,19 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`multi-view > docx crash after first paint reports once and displays its format fallback > format fallback 1`] = `"<p data-office-fallback="pdf">PDF preview</p>"`;
+
+exports[`multi-view > docx render after first paint reports once and displays its format fallback > format fallback 1`] = `"<p data-office-fallback="pdf">PDF preview</p>"`;
+
+exports[`multi-view > docx unavailable after first paint reports once and displays its format fallback > format fallback 1`] = `"<p data-office-fallback="pdf">PDF preview</p>"`;
+
+exports[`multi-view > pptx crash after first paint reports once and displays its format fallback > format fallback 1`] = `"<p data-office-fallback="pdf">PDF preview</p>"`;
+
+exports[`multi-view > pptx render after first paint reports once and displays its format fallback > format fallback 1`] = `"<p data-office-fallback="pdf">PDF preview</p>"`;
+
+exports[`multi-view > pptx unavailable after first paint reports once and displays its format fallback > format fallback 1`] = `"<p data-office-fallback="pdf">PDF preview</p>"`;
+
+exports[`multi-view > xlsx crash after first paint reports once and displays its format fallback > format fallback 1`] = `"<p data-office-fallback="spreadsheet">Browser spreadsheet</p>"`;
+
+exports[`multi-view > xlsx render after first paint reports once and displays its format fallback > format fallback 1`] = `"<p data-office-fallback="spreadsheet">Browser spreadsheet</p>"`;
+
+exports[`multi-view > xlsx unavailable after first paint reports once and displays its format fallback > format fallback 1`] = `"<p data-office-fallback="spreadsheet">Browser spreadsheet</p>"`;

@@ -1,0 +1,68 @@
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {runInNewContext} from 'node:vm';
+import {afterEach,expect,it,vi} from 'vitest';
+import {flushSync} from 'svelte';
+import {resolveDesktopLocale} from '../../upstream/adapters/apps/desktop/src/locale.ts';
+
+afterEach(()=>{
+  window.dispatchEvent(new Event('pagehide'));
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+});
+
+it.runIf(process.platform==='win32')('mounts the package entry against the isolated preload, consumes Host failures and stops observing on pagehide',async () => {
+  vi.resetModules();
+  document.body.innerHTML='<div id="root"></div>';
+  const palette={matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()};
+  vi.stubGlobal('matchMedia',()=>palette);
+  const locale=resolveDesktopLocale('pt-BR'), origin='http://tauri.localhost';
+  const cancel=Promise.withResolvers();
+  const invoke=vi.fn(async(name,{token,channel})=>{
+    if(name!=='welcome_action'||token!=='welcome-proof') throw Error('Invalid welcome document');
+    if(channel==='dsh-welcome:analytics-enabled') return false;
+    if(channel==='dsh-welcome:cancel') return cancel.promise;
+    if(channel==='dsh-welcome:start') throw Error('account sign-in unavailable');
+    if(channel==='dsh-welcome:save-api-key') return {ok:false};
+    if(channel==='dsh-welcome:take-notice'||channel==='dsh-welcome:copy-link') return;
+    throw Error('Unexpected welcome channel '+channel);
+  });
+  const bridge={__TAURI_INTERNALS__:{invoke}};
+  bridge.top=bridge;
+  const script=readFileSync(resolve(import.meta.dirname,'../../desktop/src/welcome_preload.js'),'utf8');
+  const install=runInNewContext(script,{window:bridge,location:new URL(origin+'/welcome.html'),document});
+  install('welcome-proof',origin,locale,false);
+  vi.stubGlobal('dshWelcome',bridge.dshWelcome);
+  await import('../../app/src/welcome/welcome.js');
+  expect(document.documentElement.lang).toBe('pt');
+  expect(document.title).toBe(locale.messages.welcomeTitle);
+  flushSync(()=>document.getElementById('sign-in').click());
+  await vi.waitFor(()=>expect(document.getElementById('auth-status').textContent).toBe(locale.messages.welcomeAuthFailed));
+  const update={status:'signed-out',links:{usageUrl:'',topUpUrl:''},attempt:{id:'native-attempt',phase:'waiting-browser'}};
+  flushSync(()=>bridge.__DSH_WELCOME_STATE__(update));
+  flushSync(()=>document.getElementById('auth-copy').click());
+  await vi.waitFor(()=>expect(document.getElementById('auth-copy').textContent).toBe(locale.messages.welcomeAuthCopied));
+  expect(invoke).toHaveBeenCalledWith('welcome_action',{token:'welcome-proof',channel:'dsh-welcome:copy-link',args:['native-attempt']});
+  flushSync(()=>document.getElementById('auth-cancel').click());
+  expect(document.getElementById('auth-cancel').disabled).toBe(true);
+  expect(invoke).toHaveBeenCalledWith('welcome_action',{token:'welcome-proof',channel:'dsh-welcome:cancel',args:['native-attempt']});
+  flushSync(()=>bridge.__DSH_WELCOME_STATE__({...update,attempt:{...update.attempt,phase:'committing'}}));
+  cancel.resolve({...update,attempt:null});
+  await new Promise(done=>setTimeout(done,0));
+  expect(document.getElementById('auth-page').hidden).toBe(false);
+  expect(document.getElementById('auth-cancel').disabled).toBe(true);
+  flushSync(()=>bridge.__DSH_WELCOME_STATE__({...update,attempt:null}));
+  flushSync(()=>document.getElementById('api-key').click());
+  const input=document.getElementById('key-input');
+  flushSync(()=>{input.value='  sk-test  '; input.dispatchEvent(new Event('input',{bubbles:true}));});
+  flushSync(()=>document.getElementById('key-form').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true})));
+  await vi.waitFor(()=>expect(document.getElementById('key-error').textContent).toBe(locale.messages.welcomeKeyFailed));
+  expect(invoke).toHaveBeenCalledWith('welcome_action',{token:'welcome-proof',channel:'dsh-welcome:save-api-key',args:['sk-test']});
+  expect(input.value).toBe('  sk-test  ');
+  flushSync(()=>window.dispatchEvent(new Event('pagehide')));
+  expect(document.querySelector('main')).toBeNull();
+  const calls=invoke.mock.calls.length;
+  bridge.__DSH_WELCOME_STATE__(update);
+  expect(invoke).toHaveBeenCalledTimes(calls);
+  expect(palette.removeEventListener).toHaveBeenCalledOnce();
+});

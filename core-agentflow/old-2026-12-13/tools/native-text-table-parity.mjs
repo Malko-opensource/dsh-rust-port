@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/native-text-table-parity.mjs

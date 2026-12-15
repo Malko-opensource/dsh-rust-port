@@ -62,6 +62,14 @@ pub trait AgentHandle: Send + Sync {
     fn cancel_cause(&self) -> Option<crate::agent_inbox_driver::CancelCause> {
         None
     }
+    /// The activity's own abort signal (`phase.abort.signal`) when `signal`
+    /// is this agent's activity cancellation: it aborts within
+    /// `agent.cancel`, before the boolean view's waiters can run. `None`
+    /// for any other signal, and for agents without one.
+    fn activity_signal(&self, signal: &Signal) -> Option<crate::plugins::shell::signal::AbortSignal> {
+        let _ = signal;
+        None
+    }
     /// `agent.session.requestContext()` (ask A5): the latest bound request
     /// route (`request/context`: provider, model, contextWindow?,
     /// systemPromptUpdate?), `None` before the first request.

@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/configured-host-plugins.test.mjs

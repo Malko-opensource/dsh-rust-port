@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/first-pass-constant-check.mjs

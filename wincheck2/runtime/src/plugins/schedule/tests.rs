@@ -6,6 +6,7 @@
 //! testdata/expected-results.json (model content of one tool sequence).
 use super::tool::{model_task, AgentPresetsComposition, ComposedPreset, MANAGEMENT_AUTHORIZATION};
 use super::*;
+use crate::projection_cache::DomainStorage;
 use crate::plugin_host::fiber::{Fiber, FiberState};
 use crate::plugin_host::loader::Catalog;
 use crate::plugin_host::registries::agents::AgentOptions;
@@ -979,6 +980,11 @@ async fn the_package_serves_schedule_from_the_home_storage_and_delivers_only_wit
         ("@deepseek-ai/dsh-system-prompt", json!({})),
         ("@deepseek-ai/dsh-tools", json!({})),
         ("@deepseek-ai/dsh-agent", json!({})),
+        // The base bundle's storage rows, with the JSON root moved off its
+        // default: the domain opens where `storageDomain` routes it.
+        ("@deepseek-ai/dsh-storage", json!({})),
+        ("@deepseek-ai/dsh-storage-json", json!({"root": home.path().join("routed").to_string_lossy()})),
+        ("@deepseek-ai/dsh-storage-domain", json!({"backend": "json"})),
         (PACKAGE, json!({"newSessionIntervalSeconds": 120})),
     ] {
         let plugin = crate::plugins::NativeCatalog.resolve(&ctx, name).unwrap();
@@ -1026,8 +1032,49 @@ async fn the_package_serves_schedule_from_the_home_storage_and_delivers_only_wit
     let entry = service.create(request(json!({"kind": "session", "sessionId": "stored"})), Some("actor"), None).await.unwrap();
     assert_eq!(entry["involvedSessionIds"], json!(["actor", "stored"]));
     assert_eq!(changed.load(Ordering::SeqCst), 1);
-    let stored = std::fs::read_to_string(home.path().join("storages").join("schedule.json")).unwrap();
+    let stored = std::fs::read_to_string(home.path().join("routed").join("schedule.json")).unwrap();
     assert!(stored.contains(entry["id"].as_str().unwrap()));
+    assert!(!home.path().join("storages").exists());
+    // The service holds the domain open: a second open of its name is refused.
+    let domains = ctx.get::<crate::plugins::storage::DomainFacility>(crate::plugins::storage::DOMAIN_SERVICE).unwrap();
+    assert_eq!(domains.open("schedule").err().map(|error| error.code), Some("already-open"));
+}
+
+#[tokio::test]
+async fn the_package_waits_for_storage_domain() {
+    let home = tempfile::tempdir().unwrap();
+    let ctx = Root::new(RootFacts {
+        home: home.path().into(),
+        cwd: "/".into(),
+        env: HashMap::new(),
+        platform: "darwin",
+        resolve_package: Box::new(|_| None),
+    });
+    for (name, config) in [
+        ("@deepseek-ai/dsh-session-persistence-jsonl", json!({"compression": "none"})),
+        ("@deepseek-ai/dsh-llm", json!({})),
+        ("@deepseek-ai/dsh-system-prompt", json!({})),
+        ("@deepseek-ai/dsh-tools", json!({})),
+        ("@deepseek-ai/dsh-agent", json!({})),
+    ] {
+        let plugin = crate::plugins::NativeCatalog.resolve(&ctx, name).unwrap();
+        let fiber = ctx.plugin(plugin, config, Default::default()).unwrap();
+        assert_eq!(fiber.state(), FiberState::Active, "{name}: {:?}", fiber.error());
+    }
+    let schedule = ctx
+        .plugin(crate::plugins::NativeCatalog.resolve(&ctx, PACKAGE).unwrap(), json!({}), Default::default())
+        .unwrap();
+    assert_ne!(schedule.state(), FiberState::Active);
+    assert!(ctx.get::<ScheduleService>(SERVICE).is_none());
+    for (name, config) in [
+        ("@deepseek-ai/dsh-storage", json!({})),
+        ("@deepseek-ai/dsh-storage-json", json!({"root": home.path().join("storages").to_string_lossy()})),
+        ("@deepseek-ai/dsh-storage-domain", json!({"backend": "json"})),
+    ] {
+        ctx.plugin(crate::plugins::NativeCatalog.resolve(&ctx, name).unwrap(), config, Default::default()).unwrap();
+    }
+    assert_eq!(schedule.state(), FiberState::Active, "{:?}", schedule.error());
+    assert!(ctx.get::<ScheduleService>(SERVICE).is_some());
 }
 
 #[test]

@@ -623,3 +623,21 @@ Append these to integrator/integration-todo.md first.
 - Open asks:
   - Un-ignore the schedule_activity Windows-only tests (assigned to win-rest).
   - piped_spawn: the termination ladder kills without the reaper lock (spine-E r3 SF, partly by design).
+- Round F started 2026-12-15 with 3 workers: testfix (core-agentflow), win-rest (wincheck2, up to 3 CI runs on ci/winrest) and gpui2 (GPUI step 2 shell frame, farm gpui2). Resources: load 1.6/12, 23 GB free, swap 7 MB, ~/dsh-build 71 GB. Decision: 3 workers. Brief: briefs/round-f.md.
+
+### 2026-12-15 — cycle 18 landed: testfix (lib suite 0 failures)
+- Test-only patch (7 files). All 11 known failures and both hanging tests now pass:
+  - agentflow host 6, external_change and user_questions: they were driven from bare threads. They now run as tasks or nested synchronous calls, as in the original.
+  - deep_text: the pretty output at 100k levels was about 20 GB (V8 throws there). The test now checks the overflow and the text at 5,611 levels.
+  - baseline_discovery: fixtures now live in the OS temp dir.
+  - desktop_build_version: the test's own `.env` was refused, correctly.
+  - startup_reload: the settings parent folder was missing.
+  - spill private_root: the test now runs in its own child process.
+- Checks:
+  - **Full lib suite with no skips, run twice: 2481/0/78** (testfix ran it 3 times with the same result).
+  - desktop-core: 0. Port tests: 571/0. Thread policy: 208. dsh build: 0. Replay: 12/48. No orphans.
+- Housekeeping: `desktop_sessions_tests.rs` creates its scratch dirs in `<repo>/work`, and earlier backups had committed 5 leftovers. I added `/work/` to `.gitignore` and untracked them (`git rm --cached`).
+- Remaining:
+  - Remove the 2 `--skip`s from port-ci.yml once win-rest lands.
+  - agentflow `dispatcher.rs` is still keyed by ThreadId with a Condvar; host_thread.rs says to key it by Holder.
+- `~/dsh-build/core-agentflow` can be deleted.

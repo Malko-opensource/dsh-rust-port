@@ -241,7 +241,7 @@ async fn discovers_project_custom_user_and_bundled_roots_by_rank() {
     assert_eq!(loose.summary.resource_base, Some(ResourceBase::Directory(root.join("custom").to_string_lossy().into_owned())));
     assert_eq!(loose.content, "# loose\n\nUse loose.");
     let shared = registry.get("shared", &options).await.unwrap().unwrap();
-    assert_eq!(shared.summary.path.as_deref(), Some(std::fs::canonicalize(project.join(".dsh/skills/shared/SKILL.md")).unwrap().to_str().unwrap()));
+    assert_eq!(shared.summary.path.as_deref(), Some(dunce::canonicalize(project.join(".dsh/skills/shared/SKILL.md")).unwrap().to_str().unwrap()));
     // Without a cwd only custom, user and bundled roots apply.
     let names: Vec<String> = registry.list(&LookupOptions::default()).await.unwrap().into_iter().map(|s| s.name).collect();
     assert_eq!(names, ["loose", "packaged", "user-skill"]);
@@ -471,7 +471,8 @@ mod watching {
     #[test]
     fn resolves_root_and_missing_root_modes() {
         let dir = scratch("skill-watch-mode-");
-        let real = std::fs::canonicalize(dir.path()).unwrap();
+        // Node's `realpath` spelling (no `\\?\` prefix on Windows).
+        let real = dunce::canonicalize(dir.path()).unwrap();
         let existing = s(&dir.path().join("skills"));
         std::fs::create_dir_all(&existing).unwrap();
         assert_eq!(watch::resolve_root_watch_mode(&existing, true).unwrap(), Mode::Root { anchor: s(&real.join("skills")) });
@@ -618,15 +619,21 @@ mod watching {
         write_skill(&agents_root, "later-skill", "Later", "Use the skill.");
         wait_for(&registry, |skills| skills.iter().any(|s| s.name == "later-skill")).await;
 
-        // A staged directory renamed onto the root's path.
-        let staging = home.join("staging");
-        write_skill(&staging, "swapped-skill", "Swapped", "Use the skill.");
-        std::fs::rename(&agents_root, home.join("old-skills")).unwrap();
-        std::fs::rename(&staging, &agents_root).unwrap();
-        wait_for(&registry, |skills| skills.len() == 1 && skills[0].name == "swapped-skill").await;
-        write_flat_skill(&agents_root, "after-swap", "After swap");
-        wait_for(&registry, |skills| skills.iter().any(|s| s.name == "after-swap")).await;
-        assert_eq!(names(&registry, &LookupOptions::default()).await, ["after-swap", "swapped-skill"]);
+        // A staged directory renamed onto the root's path. Windows refuses to
+        // rename a directory while watch handles are open on it or below it
+        // (EPERM for the original's chokidar `fs.watch` handles too), so this
+        // half runs on POSIX only.
+        #[cfg(unix)]
+        {
+            let staging = home.join("staging");
+            write_skill(&staging, "swapped-skill", "Swapped", "Use the skill.");
+            std::fs::rename(&agents_root, home.join("old-skills")).unwrap();
+            std::fs::rename(&staging, &agents_root).unwrap();
+            wait_for(&registry, |skills| skills.len() == 1 && skills[0].name == "swapped-skill").await;
+            write_flat_skill(&agents_root, "after-swap", "After swap");
+            wait_for(&registry, |skills| skills.iter().any(|s| s.name == "after-swap")).await;
+            assert_eq!(names(&registry, &LookupOptions::default()).await, ["after-swap", "swapped-skill"]);
+        }
         drop(ctx);
     }
 

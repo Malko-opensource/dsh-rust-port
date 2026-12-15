@@ -1,0 +1,7 @@
+I found **no BLOCKER**. The rewritten agentflow and question tests still reach their named product paths under the single host thread policy. I did not find a product mismatch with the pinned original that these changes conceal.
+
+- **SHOULD-FIX** — [plugins/spill/tests.rs:265](/Users/potato-m6/factory/dsh-rust-port-checks/core-agentflow/runtime/src/plugins/spill/tests.rs:265): The fresh child process reduces interference, but it does not make the directory assertion stable. Another process’s startup sweep can remove the child’s empty root between `private_root()` and `is_dir()`. The test can therefore still fail without a product defect. Keep the root nonempty while asserting its stability, or otherwise isolate it from the sweep.
+- **NIT** — [plugins/spill/tests.rs:268](/Users/potato-m6/factory/dsh-rust-port-checks/core-agentflow/runtime/src/plugins/spill/tests.rs:268): Any inherited value of `PORTED_RUNTIME_SPILL_PRIVATE_ROOT_CHILD` bypasses the child launch. The exact test filter and success status provide the useful subprocess check; matching `"1 passed"` in harness output is brittle.
+
+I did not rerun the suite for this read-only review; the reported three runs are the test evidence I considered.
+EXIT 0

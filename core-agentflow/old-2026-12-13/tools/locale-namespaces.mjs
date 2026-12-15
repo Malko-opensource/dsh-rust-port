@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/locale-namespaces.mjs

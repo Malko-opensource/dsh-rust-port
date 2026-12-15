@@ -1,0 +1,7 @@
+**No BLOCKER remains** in the regenerated patch. The held steer in `concurrent_answers_queue_exactly_one_reply` closes the gap identified by the mutation check, and the agentflow rewrites exercise the session’s re-entry refusal under the single host thread policy.
+
+- **SHOULD-FIX:** None. I withdraw my earlier finding at [plugins/spill/tests.rs:265](/Users/potato-m6/factory/dsh-rust-port-checks/core-agentflow/runtime/src/plugins/spill/tests.rs:265). The remaining interval between root creation and the directory check is brief and also exists in the original’s worker based test.
+- **NIT:** [plugins/spill/tests.rs:266](/Users/potato-m6/factory/dsh-rust-port-checks/core-agentflow/runtime/src/plugins/spill/tests.rs:266) still treats any inherited `PORTED_RUNTIME_SPILL_PRIVATE_ROOT_CHILD` value as proof it is the child. The updated success text check at line 273 addresses my other nit.
+
+This was a read-only review; I did not rerun the suite.
+EXIT 0

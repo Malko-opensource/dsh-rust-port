@@ -12,7 +12,9 @@ use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{mpsc, watch};
-use tokio::time::{sleep, timeout, Duration};
+#[cfg(unix)]
+use tokio::time::sleep;
+use tokio::time::{timeout, Duration};
 
 fn run<F: std::future::Future>(future: F) -> F::Output {
     tokio::runtime::Builder::new_current_thread()
@@ -622,6 +624,8 @@ fn a_cleanup_failure_keeps_the_terminal_for_a_retried_close() {
     });
 }
 
+// Runs `/bin/sh`, which a Windows host does not have.
+#[cfg(unix)]
 #[test]
 fn a_real_shell_runs_through_the_remote_routes() {
     run(async {

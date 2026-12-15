@@ -1,0 +1,1 @@
+../../../../dsh-rust-port/runtime/src/fs_observation_contract.rs

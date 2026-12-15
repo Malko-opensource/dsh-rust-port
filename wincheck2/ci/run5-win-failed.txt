@@ -1,0 +1,13 @@
+desktop_profile::tests::desktop_build_version_reaches_the_host_and_its_children ... FAILED
+operation_history::reader::tests::real_exclusive_win32_handle_is_unavailable_after_retries_and_during_cancelled_retry ... FAILED
+plugins::agentflow::tests::host::cycle_mutation_into_a_publishing_goal_is_refused ... FAILED
+plugins::agentflow::tests::host::goal_activation_survives_interleaved_appends ... FAILED
+plugins::agentflow::tests::host::goal_changes_publish_after_the_append ... FAILED
+plugins::agentflow::tests::host::nested_edit_after_an_external_change_keeps_it_disarmed ... FAILED
+plugins::agentflow::tests::host::observer_joining_a_worker_that_mutates_the_agent_completes ... FAILED
+plugins::agentflow::tests::host::activation_edge_published_by_the_committer_refuses_mutation ... FAILED
+plugins::permissions::user_questions::tests::concurrent_answers_queue_exactly_one_reply ... FAILED
+plugins::plugin_manager::install_spec::tests::dependency_spec_forms ... FAILED
+plugins::skill::tests::discovers_project_custom_user_and_bundled_roots_by_rank ... FAILED
+sdk_cli::server::tests::an_sdk_shutdown_answers_a_pending_wait_and_itself_with_empty_results ... FAILED
+sdk_cli::server::tests::end_of_input_with_a_wait_in_flight_does_not_deadlock ... FAILED

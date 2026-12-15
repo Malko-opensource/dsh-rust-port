@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/windows-primary-window.ps1

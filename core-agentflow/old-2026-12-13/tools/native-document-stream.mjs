@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/native-document-stream.mjs

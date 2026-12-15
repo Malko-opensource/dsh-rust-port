@@ -1,0 +1,10 @@
+[package]
+name = "gpui2-linuxcheck"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Farm-only: type-check desktop-gpui's Linux backend choice for the linux target without the GTK -sys crates"
+[workspace]
+[dependencies]
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["runtime_shaders", "font-kit"] }

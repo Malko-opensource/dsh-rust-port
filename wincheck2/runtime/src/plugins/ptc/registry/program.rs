@@ -610,7 +610,7 @@ async fn run_code(inner: Arc<Inner>, call: ToolInvocation, scope: Option<ToolSco
     };
     let exec = outer_execution(&call, scope.as_ref());
     let tool_step = scope.and_then(|scope| scope.tool_step);
-    let signal = AbortSignal::from_registry(&call.signal, OUTER_ABORT);
+    let signal = call.abort_signal(OUTER_ABORT);
     let session = call.agent.id();
     let serialized = runtime.sandbox_mode().is_some() || runtime.retains_state();
     let program = Program { inner: inner.clone(), runtime: runtime.clone(), call, exec, tool_step };
@@ -965,17 +965,8 @@ impl Run {
         call_signal: &AbortSignal,
     ) -> Arc<Self> {
         let controller = AbortController::new();
-        let signal = controller.signal();
-        // The run-scoped abort follows the call's signal in.
-        let follower = controller.clone();
-        let outer = call_signal.clone();
-        let own = signal.clone();
-        tokio::spawn(async move {
-            tokio::select! {
-                reason = outer.wait() => follower.abort(reason),
-                _ = own.wait() => {}
-            }
-        });
+        // The run-scoped abort follows the call's signal in, within its abort.
+        let signal = AbortSignal::any(vec![call_signal.clone(), controller.signal()]);
         Arc::new(Self {
             inner: inner.clone(),
             tools,

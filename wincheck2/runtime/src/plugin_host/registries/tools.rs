@@ -59,6 +59,23 @@ impl ToolInvocation {
     pub fn root_call_id(&self) -> &str {
         &self.call_id
     }
+
+    /// The call's cancellation as an `AbortSignal` (`exec.signal`) that
+    /// aborts with `reason`. When the call carries its agent's activity
+    /// signal it aborts synchronously inside `agent.cancel`, as the
+    /// original's `AbortSignal.any` chain does; otherwise it follows the
+    /// boolean signal ([`AbortSignal::from_registry`]).
+    pub fn abort_signal(&self, reason: &str) -> crate::plugins::shell::signal::AbortSignal {
+        use crate::plugins::shell::signal::{AbortReason, AbortSignal};
+        let follower = AbortSignal::from_registry(&self.signal, reason);
+        match self.agent.activity_signal(&self.signal) {
+            Some(activity) => AbortSignal::any(vec![
+                AbortSignal::follow(&activity, AbortReason::Other(reason.to_owned())),
+                follower,
+            ]),
+            None => follower,
+        }
+    }
 }
 
 /// `ToolErrorInfo`: the structured identity of a failure (`HarnessError`

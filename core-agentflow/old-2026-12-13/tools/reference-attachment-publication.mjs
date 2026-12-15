@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/reference-attachment-publication.mjs

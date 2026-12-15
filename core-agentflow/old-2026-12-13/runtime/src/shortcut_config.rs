@@ -1,0 +1,1 @@
+../../../../dsh-rust-port/runtime/src/shortcut_config.rs

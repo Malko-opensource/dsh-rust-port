@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/electron-lifecycle-shapes.mjs

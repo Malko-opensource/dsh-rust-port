@@ -1,0 +1,9 @@
+Second round (read-only) of the "testfix" review. Context as in reviews/testfix.prompt (read it first); your first answer is reviews/testfix.out. The patch ~/factory/dsh-rust-port-checks/integrator/testfix.patch was regenerated.
+
+Changes since round 1:
+1. user_questions concurrent_answers_queue_exactly_one_reply: a mutation check showed that removing the check-and-insert in UserQuestionService::answer (`if calls.contains_key(call_id)`) survived, because the nested contender's steer had already landed in the inbox and the final eligibility check caught the outer one. The test now holds steers (counted, injected only after both contenders returned), as the threaded original test did. With that, the mutation is caught.
+2. Mutation checks on the agentflow rewrites: removing all three re-entry refusals (goal.rs `mutate` publishing guard, dispatcher.rs `refused`, interim_host.rs append's publishing_on_current_thread check) fails activation_edge_published_by_the_committer_refuses_mutation, cycle_mutation_into_a_publishing_goal_is_refused and nested_goal_mutation_during_publication_fails. Removing only the two goal guards survives: the session append refuses first (the original's refusal is the session's own, session index.ts:659), so the goal guards are redundant on one thread.
+3. Your SHOULD-FIX on spill private_root (another process's sweep can prune the child's empty root between creation and is_dir): disputed. The window is now the few microseconds between mkdtemp and stat in a fresh process, the same window the original's spec has in its own vitest worker; any fix that keeps the root nonempty would change the product (the original's root is created empty). The failure seen before was the long window in a shared test process.
+4. Your NIT: the child's success check now matches "test result: ok. 1 passed;".
+
+Please confirm whether any BLOCKER remains. Report BLOCKER / SHOULD-FIX / NIT with file:line.

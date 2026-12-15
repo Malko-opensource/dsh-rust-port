@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/native-factory-tables.mjs

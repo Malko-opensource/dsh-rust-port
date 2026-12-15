@@ -1,0 +1,1 @@
+../../../../dsh-rust-port/runtime/src/local_package_metadata.rs

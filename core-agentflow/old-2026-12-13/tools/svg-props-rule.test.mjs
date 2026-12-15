@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/svg-props-rule.test.mjs

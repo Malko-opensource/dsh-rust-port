@@ -1,0 +1,24 @@
+Review (read-only) of the "testfix" change for the Rust port, BEFORE it lands in the shared tree.
+- The shared (pre-change) tree is the current directory (~/factory/dsh-rust-port, runtime/).
+- The change is the patch ~/factory/dsh-rust-port-checks/integrator/testfix.patch (7 files, tests only); the patched check copy is ~/factory/dsh-rust-port-checks/core-agentflow/runtime/src.
+- The pinned original (TypeScript) is ~/factory/dsh-rust-port-checks/original-841f76d.
+- Thread policy: ~/factory/dsh-rust-port-checks/integrator/briefs/thread-policy.md and runtime/src/host_thread.rs (see the notes at its end: "Tests that spawn a thread to stand for another caller ... spawn a second task on the same current_thread runtime instead").
+
+Goal of the change: the lib suite passes with no known failures and no skips. Rule: if the product is wrong, fix the product as the original behaves; never weaken what a test asserts.
+
+What changed and why:
+1. plugins/agentflow/tests.rs (host module), 7 tests that drove goal/session host state from bare std::thread (now panics in debug_assert_host_thread!):
+   - goal_changes_publish_after_the_append, external_change_is_never_stranded_on_release, goal_activation_survives_interleaved_appends: the "other caller" is a tokio task on the test's current_thread runtime, with yield points so calls interleave between synchronous calls.
+   - nested_edit_after_an_external_change_keeps_it_disarmed, observer_joining_a_worker_that_mutates_the_agent_completes: the observer makes the append / pause as a synchronous nested call (the original's dispatch.ts:127 behaviour) instead of on a joined thread. `bounded` helper removed.
+   - cycle_mutation_into_a_publishing_goal_is_refused: the cycle is formed by nesting on one thread: A's create listener creates B's goal; B's listener (inside A's publication) pauses A -> REENTRANT_APPEND; A's listener then edits B -> Ok. Same final assertions plus B's create Ok and B's state.
+   - activation_edge_published_by_the_committer_refuses_mutation: no foreign delivery thread; a create from inside a user/message delivery is asserted refused (REENTRANT_APPEND), then the committer's own activation edge refuses the pause as before; same final assertions.
+2. plugins/permissions/user_questions/tests.rs concurrent_answers_queue_exactly_one_reply: `answer` is synchronous (as in the original's src/index.ts:188), so the second contender arrives nested at the first contender's reservation decision (reserve_hook test seam); asserts both reached the decision, exactly one Ok(true), the other REPLY_QUEUED, one steer, one queued reply.
+3. experimental/liveshare_protocol/js_json.rs deep_text_is_read_and_written_without_recursion: compact read/write/clone/into_plain at 100,000 levels unchanged; the pretty write at 100,000 levels (~2e10 bytes, the "hang") is replaced by: stringify_overflows(pretty) is true there (V8 throws), and the exact pretty text at STRINGIFY_STACK_LEVELS (5,611) levels.
+4. plugins/context/instructions/tests.rs baseline_discovery_matches_the_recorded_original: fixtures go under the OS temp dir (as the original spec's mkdtemp(tmpdir())) instead of runtime/target, which now sits inside a git checkout (the noMarker case walked up to that .git).
+5. desktop_profile.rs desktop_build_version_reaches_the_host_and_its_children: the profile .env set DSH_CLIENT_VERSION, which the product (like app-boot readEnvLayer, DSH_ prefix bootstrap-only) refuses. The test now loads without it, then asserts the .env is refused with the original's message.
+6. desktop_settings.rs reloads_configuration_without_replacing_the_startup_popup_choice: creates the settings file's parent dir (the PATH is desktop/settings.json).
+7. plugins/spill/tests.rs private_root_is_a_stable_absolute_directory: the per-process private root stays empty and may be pruned by another process's (or test's) startup sweep; the test re-runs itself in a fresh child process (env PORTED_RUNTIME_SPILL_PRIVATE_ROOT_CHILD) and asserts there, like the original's own vitest worker.
+
+Results: lib suite 3 runs, 2481 passed, 0 failed, 78 ignored (pre-existing #[ignore]), each.
+
+Please check: does any rewritten test assert less than the behaviour it named, or no longer exercise the product path it claims to (e.g. could a mutation of the guard it names survive)? Is any product behaviour actually wrong versus the original and hidden by these test changes? Is the spill child-process approach sound? Report BLOCKER / SHOULD-FIX / NIT with file:line.

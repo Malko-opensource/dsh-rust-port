@@ -148,14 +148,38 @@ fn archived(targets: &ScheduleTargets, id: &WireText) -> Result<bool, RunError> 
         .map_err(RunError::Storage)
 }
 
+/// What [`binding`] needs from storage, read off the host thread: the
+/// stored header of the destination (`None` when it has none).
+struct StoredDestination {
+    header: Result<Option<Header>, RunError>,
+}
+
+/// The storage reads of a destination (real I/O, off the host thread): an
+/// archived Session refuses delivery; the stored header is kept for the host
+/// stage, whose live checks come first.
+fn stored_destination(targets: &ScheduleTargets, id: &WireText) -> Result<StoredDestination, RunError> {
+    if archived(targets, id)? {
+        return Err(RunError::Archived(id.clone()));
+    }
+    let header = targets
+        .sessions
+        .as_ref()
+        .map_err(|error| RunError::Storage(error.clone()))
+        .and_then(|sessions| sessions.workspace_file_session(id, false).map_err(RunError::Storage))
+        .map(|stored| stored.map(|(header, _)| header));
+    Ok(StoredDestination { header })
+}
+
+/// Resolve the destination's sink on the host thread: a live Agent, the
+/// Session's bound writer, or a writer opened or created here (host state:
+/// the live writer table).
 fn binding(
     targets: &ScheduleTargets,
     id: WireText,
     create: Option<super::CreateSpec>,
+    stored: StoredDestination,
 ) -> Result<ResolvedDelivery, RunError> {
-    if archived(targets, &id)? {
-        return Err(RunError::Archived(id));
-    }
+    crate::debug_assert_host_thread!();
     if let Some(agent) = targets
         .agents
         .as_ref()
@@ -202,13 +226,7 @@ fn binding(
             wake: targets.wake.clone(),
         });
     }
-    let header = targets
-        .sessions
-        .as_ref()
-        .map_err(|error| RunError::Storage(error.clone()))?
-        .workspace_file_session(&id, false)
-        .map_err(RunError::Storage)?
-        .map(|(header, _)| header);
+    let header = stored.header?;
     let opened = match (header, create) {
         (Some(header), _) if header.delegation_depth != 0 => {
             return Err(RunError::TargetUnavailable(
@@ -323,32 +341,60 @@ pub(super) fn has_message(inbox: &Inbox, id: &WireText) -> bool {
 
 /// Check the previous destination without creating a Session or opening an
 /// Agent. An offline SQLite Session can still hold its acknowledged reminder.
+/// Storage work off the host thread (`offthread::blocking`); a panic fails
+/// the delivery as a storage error carrying the panic message, as the joined
+/// `spawn_blocking` task's `JoinError` did.
+async fn off_host<T: Send + 'static>(
+    job: impl FnOnce() -> Result<T, RunError> + Send + 'static,
+) -> Result<T, RunError> {
+    crate::offthread::blocking(move || {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).unwrap_or_else(|panic| {
+            let message = panic
+                .downcast_ref::<&str>()
+                .map(|text| (*text).to_owned())
+                .or_else(|| panic.downcast_ref::<String>().cloned());
+            Err(RunError::Storage(match message {
+                Some(message) => format!("task panicked with message {message:?}"),
+                None => "task panicked".into(),
+            }))
+        })
+    })
+    .await
+}
+
 pub(super) async fn outstanding(
     targets: ScheduleTargets,
     session: WireText,
     message: WireText,
 ) -> Result<(bool, Option<Holder>), RunError> {
-    tokio::task::spawn_blocking(move || {
-        if archived(&targets, &session)? {
-            return Ok((false, None));
-        }
-        if let Some(agent) = targets
-            .agents
-            .as_ref()
-            .and_then(|agents| agents.schedule_agent(&session))
-        {
-            let waiting = agent.has_reminder(&message).map_err(RunError::Storage)?;
-            return Ok((waiting, Some(Holder::Live(Arc::downgrade(&agent)))));
-        }
-        if let Some(writer) = targets
-            .writers
-            .as_ref()
-            .and_then(|writers| writers.bound(&session))
-        {
-            let inbox = writer.inbox().map_err(RunError::Storage)?;
-            let holder = targets.wake.is_some().then(|| Holder::Spine(Arc::downgrade(&writer)));
-            return Ok((has_message(&inbox, &message), holder));
-        }
+    // The archive state is storage (off the host thread); the live Agent
+    // and the bound writer are host state; an offline Session's stored
+    // inbox is storage again.
+    let archived_now = {
+        let (targets, session) = (targets.clone(), session.clone());
+        off_host(move || archived(&targets, &session)).await?
+    };
+    if archived_now {
+        return Ok((false, None));
+    }
+    if let Some(agent) = targets
+        .agents
+        .as_ref()
+        .and_then(|agents| agents.schedule_agent(&session))
+    {
+        let waiting = agent.has_reminder(&message).map_err(RunError::Storage)?;
+        return Ok((waiting, Some(Holder::Live(Arc::downgrade(&agent)))));
+    }
+    if let Some(writer) = targets
+        .writers
+        .as_ref()
+        .and_then(|writers| writers.bound(&session))
+    {
+        let inbox = writer.inbox().map_err(RunError::Storage)?;
+        let holder = targets.wake.is_some().then(|| Holder::Spine(Arc::downgrade(&writer)));
+        return Ok((has_message(&inbox, &message), holder));
+    }
+    let waiting = off_host(move || {
         let check = || -> Result<bool, String> {
             let store = targets.sessions.as_ref().map_err(Clone::clone)?;
             let Some((header, _)) = store.workspace_file_session(&session, false)? else {
@@ -357,17 +403,16 @@ pub(super) async fn outstanding(
             let history = store.read_history(&header)?;
             Ok(has_message(history.inbox()?, &message))
         };
-        let waiting = match check() {
+        Ok(match check() {
             Ok(waiting) => waiting,
             Err(error) => {
                 eprintln!("Schedule could not inspect the previous Session inbox: {error}");
                 false
             }
-        };
-        Ok((waiting, None))
+        })
     })
-    .await
-    .map_err(|error| RunError::Storage(error.to_string()))?
+    .await?;
+    Ok((waiting, None))
 }
 
 impl ScheduleActivity {
@@ -423,33 +468,36 @@ impl ScheduleActivity {
                 }
             }
         };
-        tokio::task::spawn_blocking(move || {
-            let reserved_target = create.is_some();
-            let workspace = create
-                .as_ref()
-                .and_then(|spec| spec.cwd.clone())
-                .zip(targets.workspaces.clone())
-                .zip(targets.sessions.as_ref().ok().cloned())
-                .map(|((directory, registry), sessions)| WorkspaceJoin {
-                    registry,
-                    sessions,
-                    directory,
-                });
-            let mut target = binding(&targets, reserved, create)?;
-            target.workspace = workspace;
-            if reserved_target {
-                if let Some(maximum) = targets.title_max_bytes {
-                    if let Err(error) = schedule_session_title(&task, fresh, maximum)
-                        .and_then(|title| target.name(title))
-                    {
-                        eprintln!("Schedule Session title could not be set: {error}");
-                    }
-                }
+        let reserved_target = create.is_some();
+        // Storage reads and the title (time zone data) off the host thread;
+        // the writer is resolved on it.
+        let (stored, title) = {
+            let (targets, id) = (targets.clone(), reserved.clone());
+            let maximum = targets.title_max_bytes.filter(|_| reserved_target);
+            off_host(move || {
+                let title = maximum.map(|maximum| schedule_session_title(&task, fresh, maximum));
+                stored_destination(&targets, &id).map(|stored| (stored, title))
+            })
+            .await?
+        };
+        let workspace = create
+            .as_ref()
+            .and_then(|spec| spec.cwd.clone())
+            .zip(targets.workspaces.clone())
+            .zip(targets.sessions.as_ref().ok().cloned())
+            .map(|((directory, registry), sessions)| WorkspaceJoin {
+                registry,
+                sessions,
+                directory,
+            });
+        let mut target = binding(&targets, reserved, create, stored)?;
+        target.workspace = workspace;
+        if let Some(title) = title {
+            if let Err(error) = title.and_then(|title| target.name(title)) {
+                eprintln!("Schedule Session title could not be set: {error}");
             }
-            Ok(target)
-        })
-        .await
-        .map_err(|error| RunError::Storage(error.to_string()))?
+        }
+        Ok(target)
     }
 }
 
@@ -476,10 +524,6 @@ mod tests {
     use serde_json::json;
 
     #[tokio::test]
-    #[cfg_attr(
-        not(windows),
-        ignore = "Schedule Session restoration is verified on Windows"
-    )]
     async fn reuses_a_durable_reservation_and_reopens_a_dormant_session() {
         let root = tempfile::tempdir().unwrap();
         let store: Arc<dyn SessionReader> = Arc::new(

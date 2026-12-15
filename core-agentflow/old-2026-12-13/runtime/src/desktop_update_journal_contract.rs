@@ -1,0 +1,1 @@
+../../../../dsh-rust-port/runtime/src/desktop_update_journal_contract.rs

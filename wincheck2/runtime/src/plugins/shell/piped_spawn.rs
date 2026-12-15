@@ -51,9 +51,34 @@ pub struct PipedHandle {
     pub control: Option<tokio::net::UnixStream>,
     done: watch::Receiver<Option<Outcome>>,
     terminate: Arc<dyn Fn() + Send + Sync>,
+    /// Set (under its lock) just before the child is reaped.
+    reaped: Arc<std::sync::Mutex<bool>>,
+}
+
+/// Kills a piped child's group only while the child is not reaped: its pid,
+/// and so its group id, cannot be reused before then.
+#[derive(Clone)]
+pub struct GroupKiller {
+    pid: i32,
+    reaped: Arc<std::sync::Mutex<bool>>,
+}
+
+impl GroupKiller {
+    /// SIGKILL the group unless the child was already reaped.
+    pub fn kill_unreaped(&self) {
+        let reaped = self.reaped.lock().unwrap();
+        if !*reaped {
+            kill_group(self.pid, Kill::Kill);
+        }
+    }
 }
 
 impl PipedHandle {
+    /// A killer that stays valid after the handle is gone.
+    pub fn group_killer(&self) -> GroupKiller {
+        GroupKiller { pid: self.pid, reaped: self.reaped.clone() }
+    }
+
     /// Resolves with the exit facts of the spawned command.
     pub async fn done(&self) -> Outcome {
         exited(&mut self.done.clone()).await
@@ -162,8 +187,18 @@ async fn start(spec: PipedSpawnSpec, env: Vec<(String, String)>) -> Result<Piped
             }));
         }
         let (exited_tx, done) = watch::channel(None);
+        let reaped = Arc::new(std::sync::Mutex::new(false));
+        let reaper = reaped.clone();
         tokio::spawn(async move {
-            let status = crate::offthread::blocking(move || child.wait()).await;
+            let status = crate::offthread::blocking(move || {
+                // Wait for the exit without reaping, then reap under the
+                // lock a [`GroupKiller`] checks: no kill can reach a reused id.
+                wait_unreaped(pid);
+                let mut reaped = reaper.lock().unwrap();
+                *reaped = true;
+                child.wait()
+            })
+            .await;
             let outcome = match status {
                 Ok(status) => outcome_of(status),
                 Err(_) => Outcome { exit_code: None, signal: None },
@@ -189,7 +224,21 @@ async fn start(spec: PipedSpawnSpec, env: Vec<(String, String)>) -> Result<Piped
                 }
             });
         }
-        Ok(PipedHandle { pid, stdout, stderr, control, done, terminate })
+        Ok(PipedHandle { pid, stdout, stderr, control, done, terminate, reaped })
+    }
+}
+
+/// Block until `pid` has exited, leaving it unreaped (`waitid` with
+/// `WNOWAIT`); returns early on any error other than an interruption.
+#[cfg(unix)]
+fn wait_unreaped(pid: i32) {
+    loop {
+        // SAFETY: a zeroed siginfo_t is a valid out-parameter for waitid.
+        let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+        let result = unsafe { libc::waitid(libc::P_PID, pid as libc::id_t, &mut info, libc::WEXITED | libc::WNOWAIT) };
+        if result == 0 || std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
+            return;
+        }
     }
 }
 

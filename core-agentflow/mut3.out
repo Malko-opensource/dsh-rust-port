@@ -1,0 +1,5 @@
+build 0
+    plugins::agentflow::tests::host::activation_edge_published_by_the_committer_refuses_mutation
+    plugins::agentflow::tests::host::cycle_mutation_into_a_publishing_goal_is_refused
+    plugins::agentflow::tests::host::nested_goal_mutation_during_publication_fails
+test result: FAILED. 31 passed; 3 failed; 0 ignored; 0 measured; 2525 filtered out; finished in 11.76s

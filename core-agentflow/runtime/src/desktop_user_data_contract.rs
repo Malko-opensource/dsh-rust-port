@@ -1,1 +1,1 @@
-../../../../dsh-rust-port/runtime/src/desktop_user_data_contract.rs
+pub const USER_DATA_SWITCH:&str="--user-data-dir=";

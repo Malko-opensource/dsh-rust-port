@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/client-anchored-inference.mjs

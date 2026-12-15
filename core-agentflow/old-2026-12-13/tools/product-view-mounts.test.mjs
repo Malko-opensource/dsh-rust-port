@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/product-view-mounts.test.mjs

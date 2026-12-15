@@ -1,0 +1,23 @@
+[package]
+name = "gpui2-seed"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Farm-only: seed a desktop profile for the gpui2 screenshot (not part of the patch)"
+
+[workspace]
+
+[dependencies]
+desktop-gpui = { path = "../work/desktop-gpui" }
+tokio = { version = "1", features = ["rt", "time"] }
+gpui = { version = "=0.3.0", features = ["test-support"] }
+gpui_platform = { version = "=0.3.0", features = ["runtime_shaders", "font-kit", "test-support"] }
+image = "0.25"
+
+[[bin]]
+name = "gpui2-seed"
+path = "src/main.rs"
+
+[[bin]]
+name = "gpui2-shot"
+path = "src/shot.rs"

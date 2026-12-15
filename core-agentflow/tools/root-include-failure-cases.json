@@ -1,1 +1,82 @@
-../../../dsh-rust-port/tools/root-include-failure-cases.json
+[
+  [
+    "missing",
+    null,
+    null
+  ],
+  [
+    "mapping",
+    "private: secret\n",
+    "validate"
+  ],
+  [
+    "empty",
+    "# empty\n",
+    "validate"
+  ],
+  [
+    "child",
+    "- false\n",
+    "validate"
+  ],
+  [
+    "syntax",
+    "{bad\n",
+    "parse"
+  ],
+  [
+    "alias",
+    "- *absent\n",
+    "parse"
+  ],
+  [
+    "scalarKey",
+    "🪄: 3",
+    "validate"
+  ],
+  [
+    "quote",
+    "'ķū': value",
+    "validate"
+  ],
+  [
+    "doc",
+    "---\nkey: 2",
+    "validate"
+  ],
+  [
+    "flow",
+    "{key: v}",
+    "validate"
+  ],
+  [
+    "explicit",
+    "? explicit\n: yes",
+    "validate"
+  ],
+  [
+    "anchor",
+    "&alias {ok: 42}",
+    "validate"
+  ],
+  [
+    "blockAnchor",
+    "&anchor\n  key: foo",
+    "validate"
+  ],
+  [
+    "tag",
+    "!!map {k: 1}",
+    "validate"
+  ],
+  [
+    "emptyMap",
+    "{ }",
+    "validate"
+  ],
+  [
+    "indented",
+    "---\n # comment\n     key: v",
+    "validate"
+  ]
+]

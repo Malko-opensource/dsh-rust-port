@@ -382,3 +382,27 @@ The mutation build is still in the queue. I'll pick up the results when b11f7hpn
 
 ### assistant 2026-12-11T21:35:45.839Z
 The queue is long; I'll keep waiting for the mutation build's notification.
+
+## 2026-12-15 (new Mac) — testfix: the lib suite with no known failures and no skips
+
+Worker: testfix (round F). Check crate `~/factory/dsh-rust-port-checks/core-agentflow`. The old symlink farm (runtime/, tools/, node_modules, package-lock.json) moved to `core-agentflow/old-2026-12-13/`. runtime/, tools/, desktop-core/ and inventory/ (without replay) are now real copies of shared a5baaaca; `base/src` holds the untouched shared runtime/src; AGENTS.md, app, desktop, node_modules, package*.json, progress.json, rust-toolchain.toml, upstream and work are symlinks to shared. Build dir `~/dsh-build/core-agentflow` (runtime target; `desktop-core/` target; binary `dsh-testfix`). `core-agentflow/mkpatch.sh` rebuilds `integrator/testfix.patch` (base/src vs runtime/src) and runs `git apply --check -p1` on shared.
+
+Deliverable: `integrator/testfix.patch` (7 files, tests only, no product change, apply-check clean on a5baaaca).
+
+### What was wrong, and the fix per test
+- agentflow host (7, incl. the hanging `external_change_is_never_stranded_on_release`) and `user_questions::concurrent_answers_queue_exactly_one_reply`: bare `std::thread` callers hit `debug_assert_host_thread!` (the hang was the asserting thread dying while the test thread spun on `done`). Rewritten per host_thread.rs's notes: concurrent callers are tasks on the test's current_thread runtime (goal_changes_publish_after_the_append, external_change_is_never_stranded_on_release, goal_activation_survives_interleaved_appends, with yield points); observer-side work is a synchronous nested call as in the original (nested_edit_after_an_external_change_keeps_it_disarmed, observer_joining_a_worker_that_mutates_the_agent_completes; `bounded` removed); the two-agent cycle is formed by nesting (A's create listener creates B; B's listener pauses A → REENTRANT_APPEND; A's listener edits B → Ok); the activation edge test asserts a create from inside a delivery is refused, then the committer's own edge refuses the pause. user_questions: the second contender enters nested at the first one's reservation decision (reserve_hook) and steers are held until both returned, as the threaded test held them. All final assertions kept; a few added.
+- `js_json::deep_text_is_read_and_written_without_recursion` (hang): the pretty write at 100,000 levels is ~2e10 bytes (quadratic indentation), not a hang in the writer. Compact read/write/clone/into_plain at 100,000 kept; pretty now: `stringify_overflows(pretty)` is true there (V8 throws), and the exact pretty text at STRINGIFY_STACK_LEVELS (5,611).
+- `context baseline_discovery_matches_the_recorded_original`: the fixtures sat in runtime/target, inside the dsh-rust-port-checks git checkout, so noMarker walked up to its .git. Fixtures now under the OS temp dir, like the original spec's mkdtemp(tmpdir()).
+- `desktop_profile::desktop_build_version_reaches_the_host_and_its_children`: the test itself wrote a profile `.env` with DSH_CLIENT_VERSION, which the product refuses exactly as app-boot readEnvLayer does (DSH_ prefix is bootstrap-only). The test now loads without it and then asserts the refusal and its message.
+- `desktop_settings::...reloads_configuration_without_replacing_the_startup_popup_choice`: settings PATH is desktop/settings.json; the test now creates the parent dir.
+- `spill::private_root_is_a_stable_absolute_directory`: the per-process root stays empty, so a spill-local startup sweep (another test process or a dsh replay) prunes it as an empty prior default root (original behaviour too). The test re-runs itself in a fresh child (env PORTED_RUNTIME_SPILL_PRIVATE_ROOT_CHILD), like the original's own vitest worker.
+
+### Checks
+- Lib suite, no skips, 3 runs in a row: 2481 passed, 0 failed, 78 ignored (pre-existing #[ignore]) each (final1..3.log). No orphan `dsh-ptc-runtime-node` processes.
+- `check --lib --tests`: 0 errors, no new warnings. desktop-core `cargo test`: 16 passed, 5 ignored. Port tests (`node --test tools/port.test.mjs`): 615, 571 pass, 0 fail, 44 skipped. Thread policy: 208 (= baseline).
+- Mutations (restored from base/src, diff clean): user_questions check-and-insert removed → caught (after holding steers; first version survived because the final eligibility check caught it). Goal-side re-entry guards (goal.rs mutate, dispatcher `refused`) removed → survived (the session append refuses first; redundant on one thread). Plus interim_host append's publishing check removed → caught by activation_edge, cycle_mutation and nested_goal_mutation_during_publication_fails.
+- SDK replay (snapshots/sdk, `dsh-testfix`, report core-agentflow/inventory/replay/testfix.json): 12/48, equal to the baseline.
+- GPT review: reviews/testfix.out (no BLOCKER; SHOULD-FIX spill window disputed, withdrawn in r2), reviews/testfix-r2.out (no BLOCKER; NIT: an inherited child env var skips the child launch, left).
+
+### Remaining
+- dispatcher.rs is still keyed by ThreadId with a Condvar wait (host_thread.rs notes: key by Holder). Harmless while goal calls are synchronous; its cross-thread paths are now exercised only by `dispatcher_never_strands_an_offered_event` (no host state).

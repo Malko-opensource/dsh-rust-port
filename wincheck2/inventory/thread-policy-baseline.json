@@ -12,12 +12,12 @@
   },
   "totals": {
     "thread": 62,
-    "blocking": 66,
+    "blocking": 64,
     "runtime": 4,
     "block_on": 4,
     "send_sync": 38,
     "thread_id": 36,
-    "all": 210
+    "all": 208
   },
   "files": {
     "desktop/src/command_management.rs": {
@@ -220,7 +220,7 @@
       "blocking": 9
     },
     "runtime/src/schedule_activity/destination.rs": {
-      "blocking": 4
+      "blocking": 2
     },
     "runtime/src/schedule_activity/management.rs": {
       "blocking": 2
