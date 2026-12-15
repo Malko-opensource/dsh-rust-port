@@ -1955,3 +1955,80 @@ async fn applies_an_explicit_permission_preset_before_resumed_execution() {
         .collect();
     assert_eq!(presets_logged.last(), Some(&json!("danger-full-access")), "{presets_logged:?}");
 }
+
+/// server.ts `session/created` → `subagent.started` (only a new Session
+/// whose header is `origin: subagent` with a `parentSession`, before the
+/// child's own setup events) and `subagent/end` → `subagent.finished` (only
+/// `local` runs; `status` from `successStatus`).
+#[tokio::test]
+async fn reports_in_process_subagent_starts_and_finishes() {
+    use crate::plugin_host::registries::agents::{AgentMeta, AgentSetup, CreateAgentOptions};
+    use crate::plugins::subagent::lifecycle::emit_scoped;
+    let h = harness(vec![]);
+    h.initialize().await;
+    let agents = h.ctx.get::<Agents>("agents").unwrap();
+    agents.create("root", &h.cwd(), "mock", "mock").await.unwrap();
+    let setup: AgentSetup = Box::new(|_ctx: Context, agent: AgentRef| {
+        let appended = agent.append("subagent/descriptor", json!({"provider": "spawn"}), None, false).map(drop);
+        Box::pin(async move { appended })
+    });
+    let child = agents
+        .create_with(
+            &h.ctx,
+            CreateAgentOptions {
+                session_id: "child".into(),
+                meta: AgentMeta {
+                    cwd: Some(h.cwd()),
+                    parent_session: Some("root".into()),
+                    origin: Some("subagent".into()),
+                    delegation_depth: 1,
+                    ..AgentMeta::default()
+                },
+                setup: Some(setup),
+                ..CreateAgentOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    // Not a subagent: a parented Session of another origin.
+    agents
+        .create_with(
+            &h.ctx,
+            CreateAgentOptions {
+                session_id: "other".into(),
+                meta: AgentMeta { cwd: Some(h.cwd()), parent_session: Some("root".into()), ..AgentMeta::default() },
+                ..CreateAgentOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    let frames = h.frames();
+    let started: Vec<&Value> = frames.iter().filter(|f| f["method"] == "subagent.started").collect();
+    assert_eq!(started, vec![&json!({"jsonrpc": "2.0", "method": "subagent.started", "params": {"parentSessionId": "root", "childSessionId": "child"}})]);
+    let started_at = frames.iter().position(|f| f["method"] == "subagent.started").unwrap();
+    let descriptor_at = frames
+        .iter()
+        .position(|f| f["params"]["sessionId"] == "child" && f["params"]["event"]["type"] == "subagent/descriptor")
+        .unwrap();
+    assert!(started_at < descriptor_at, "{frames:#?}");
+    let info = |stop: &str, local: bool| {
+        json!({"runId": "r", "provider": "spawn", "parentSessionId": "root", "id": "child", "local": local, "stopReason": stop})
+    };
+    emit_scoped(&h.ctx, false, &info("completed", false), "root");
+    let mut last = info("max-tokens", true);
+    last["lastAssistantMessage"] = json!([{"type": "text", "text": "partial"}]);
+    emit_scoped(&h.ctx, false, &last, "root");
+    emit_scoped(&h.ctx, false, &info("completed", true), "root");
+    let finished: Vec<Value> =
+        h.frames().into_iter().filter(|f| f["method"] == "subagent.finished").map(|f| f["params"].clone()).collect();
+    assert_eq!(
+        finished,
+        vec![
+            json!({"provider": "spawn", "agentId": "child", "parentSessionId": "root", "childSessionId": "child",
+                   "status": "error", "stopReason": "max-tokens", "lastAssistantMessage": [{"type": "text", "text": "partial"}]}),
+            json!({"provider": "spawn", "agentId": "child", "parentSessionId": "root", "childSessionId": "child",
+                   "status": "ok", "stopReason": "completed"}),
+        ]
+    );
+    agents.dispose_agent(&child).await.unwrap();
+}

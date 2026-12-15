@@ -493,6 +493,48 @@ impl SdkServer {
                 );
             },
         ))?);
+        // `subagent.started`: a new in-process child Session (origin
+        // `subagent` with a parent) was created.
+        let weak = Arc::downgrade(self);
+        listeners.push(self.ctx.on::<crate::plugin_host::registries::agents::SessionCreated>(Arc::new(
+            move |agent: &AgentRef| {
+                let Some(server) = weak.upgrade() else { return };
+                let header = agent.header();
+                let Some(parent) = header.get("parentSession").and_then(Value::as_str) else { return };
+                if header.get("origin").and_then(Value::as_str) != Some("subagent") {
+                    return;
+                }
+                server.transport.notify(
+                    "subagent.started",
+                    json!({"parentSessionId": parent, "childSessionId": agent.id()}),
+                );
+            },
+        ))?);
+        // `subagent.finished`: an in-process child's run ended
+        // (`subagent/end` with `local`); out-of-process runs are not reported.
+        let weak = Arc::downgrade(self);
+        listeners.push(self.ctx.on::<crate::plugins::subagent::lifecycle::SubagentEnd>(Arc::new(
+            move |info: &Value| {
+                let Some(server) = weak.upgrade() else { return };
+                if info.get("local").and_then(Value::as_bool) != Some(true) {
+                    return;
+                }
+                let stop = info.get("stopReason").and_then(Value::as_str).unwrap_or_default();
+                let ok = stop == "completed" || (stop == "max-tokens" && server.options.max_tokens_as_success);
+                let mut payload = json!({
+                    "provider": info.get("provider").cloned().unwrap_or(Value::Null),
+                    "agentId": info.get("id").cloned().unwrap_or(Value::Null),
+                    "parentSessionId": info.get("parentSessionId").cloned().unwrap_or(Value::Null),
+                    "childSessionId": info.get("id").cloned().unwrap_or(Value::Null),
+                    "status": if ok { "ok" } else { "error" },
+                    "stopReason": stop,
+                });
+                if let Some(message) = info.get("lastAssistantMessage") {
+                    payload["lastAssistantMessage"] = message.clone();
+                }
+                server.transport.notify("subagent.finished", payload);
+            },
+        ))?);
         *self.listeners.lock().unwrap() = listeners;
         Ok(())
     }
