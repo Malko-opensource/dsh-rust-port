@@ -349,6 +349,10 @@ impl ReadTool {
 }
 
 impl ToolHandler for ReadTool {
+    /// `ToolDefinition.output.schema`: the original's (recorded).
+    fn output_schema(&self) -> Option<serde_json::Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema("read")
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let tool = self.clone();
         Box::pin(async move { tool.run(&call).await.unwrap_or_else(|failure| failure.outcome()) })
@@ -501,6 +505,13 @@ impl MutationTool {
 struct Shared<T>(Arc<T>);
 
 impl ToolHandler for Shared<MutationTool> {
+    /// `ToolDefinition.output.schema`: the original's (recorded).
+    fn output_schema(&self) -> Option<serde_json::Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema(match self.0.kind {
+            Mutation::Write => "write",
+            Mutation::Edit => "edit",
+        })
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let tool = self.0.clone();
         Box::pin(async move { tool.run(call).await.unwrap_or_else(|failure| failure.outcome()) })
@@ -608,6 +619,10 @@ impl PatchTool {
 }
 
 impl ToolHandler for Shared<PatchTool> {
+    /// `ToolDefinition.output.schema`: the original's (recorded).
+    fn output_schema(&self) -> Option<serde_json::Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema("apply_patch")
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let tool = self.0.clone();
         Box::pin(async move { tool.run(call).await.unwrap_or_else(|failure| failure.outcome()) })

@@ -289,6 +289,10 @@ impl FetchTool {
 pub struct FetchHandler(pub Arc<FetchTool>);
 
 impl ToolHandler for FetchHandler {
+    /// `ToolDefinition.output.schema`: the original's (recorded).
+    fn output_schema(&self) -> Option<serde_json::Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema("web_fetch")
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let tool = self.0.clone();
         Box::pin(async move {

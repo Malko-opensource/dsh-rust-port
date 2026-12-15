@@ -386,6 +386,10 @@ fn job_outcome(result: &WorkflowResult, name: &str, max_chars: usize) -> Outcome
 struct Handler(Arc<WorkflowTool>);
 
 impl ToolHandler for Handler {
+    /// `ToolDefinition.output.schema`: the original's (recorded).
+    fn output_schema(&self) -> Option<serde_json::Value> {
+        crate::plugin_host::registries::tool_outputs::recorded_output_schema("workflow")
+    }
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let tool = self.0.clone();
         let root = call.call_id.clone();
