@@ -1,0 +1,6 @@
+**BLOCKER** — [agent_loop.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugins/agent_loop.rs:1866): `has_changed() == Ok(false)` does not prove that a receiver belongs to the current activity. An earlier receiver can observe the `false` sent by `rearm()` and then report no change. `activity_signal()` will give that stale receiver the new activity’s controller, so cancelling the new activity can synchronously abort a stale call. The new test retains an earlier receiver without advancing it; it does not cover this case. Activity identity needs to be independent of the receiver’s read state.
+
+**SHOULD-FIX** — [process.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugins/ptc/node/process.rs:100): using the reaper’s exit observer narrows the window, but `GroupGuard` can still send `SIGKILL` after `wait()` reaps the child and before that observer is set. The process group ID could be reused in that window. The reaper needs to coordinate the kill decision with reaping.
+
+The round-1 storage **BLOCKER is withdrawn**: the pinned original also waits for every routed backend service, and the desktop schedule is shell-served. The `off_host` panic changes address the round-1 error-type finding. This was a read-only review; I did not run builds or tests.
+EXIT 0

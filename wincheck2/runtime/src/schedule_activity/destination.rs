@@ -178,6 +178,16 @@ fn binding(
             wake: None,
         });
     }
+    if targets
+        .live_depth
+        .as_ref()
+        .and_then(|depth| depth(&id))
+        .is_some_and(|depth| depth != 0)
+    {
+        return Err(RunError::TargetUnavailable(
+            "The target Session belongs to subagent routing.",
+        ));
+    }
     let writers = targets.writers.as_ref().ok_or(RunError::TargetUnavailable(
         "The target Session has no writable native persistence provider.",
     ))?;
@@ -445,6 +455,17 @@ impl ScheduleActivity {
 
 #[cfg(test)]
 mod tests {
+    /// `serde_json::from_value` through JSON text: a buffered value cannot
+    /// yield the raw JSON a `WireText` decodes from.
+    fn from_value<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> serde_json::Result<T> {
+        serde_json::from_str(&value.to_string())
+    }
+
+    /// `serde_json::to_value` through JSON text (`WireText` serializes raw JSON).
+    fn to_value<T: serde::Serialize>(value: T) -> serde_json::Result<serde_json::Value> {
+        serde_json::from_str(&serde_json::to_string(&value)?)
+    }
+
     use super::*;
     use crate::{
         projection_cache::DomainStorage,
@@ -490,11 +511,11 @@ mod tests {
         )
         .unwrap();
         let create = |target| {
-            serde_json::from_value(json!({
+            from_value(json!({
             "title":"Reminder","prompt":"Store this","timing":{"kind":"after","after_seconds":3600},"target":target,
         })).unwrap()
         };
-        let fresh = serde_json::to_value(
+        let fresh = to_value(
             schedule
                 .create(
                     create(json!({"kind":"new","create":{"cwd":cwd}})),
@@ -505,7 +526,7 @@ mod tests {
         )
         .unwrap();
         let run =
-            |entry: &serde_json::Value| serde_json::from_value(json!({"id":entry["id"]})).unwrap();
+            |entry: &serde_json::Value| from_value(json!({"id":entry["id"]})).unwrap();
         assert!(matches!(
             schedule.run(run(&fresh), unbound).await,
             Err(RunError::TargetUnavailable(_))
@@ -524,10 +545,10 @@ mod tests {
         else {
             panic!("reserved Session should accept the retry");
         };
-        let receipt = serde_json::to_value(receipt).unwrap();
+        let receipt = to_value(receipt).unwrap();
         assert_eq!(
             receipt["lastDelivery"]["targetSessionId"],
-            serde_json::to_value(&reserved).unwrap()
+            to_value(&reserved).unwrap()
         );
         assert_eq!(receipt["target"]["kind"], "new");
         assert!(writers.bound(&reserved).is_none());
@@ -538,7 +559,7 @@ mod tests {
         let snapshot = store.read_history(&header).unwrap();
         assert!(snapshot.has_title());
         let page = snapshot.page(&Default::default()).unwrap();
-        let first = serde_json::to_value(&page.records[0]).unwrap();
+        let first = to_value(&page.records[0]).unwrap();
         let first = &first["event"];
         assert_eq!(first["type"], "session/title");
         assert_eq!(first["data"]["source"]["kind"], "user");
@@ -564,7 +585,7 @@ mod tests {
         let row: serde_json::Value = serde_json::from_str(row.get()).unwrap();
         assert!(row.get("pendingDelivery").is_none());
 
-        let existing = serde_json::to_value(
+        let existing = to_value(
             schedule
                 .create(
                     create(json!({"kind":"session","sessionId":reserved})),

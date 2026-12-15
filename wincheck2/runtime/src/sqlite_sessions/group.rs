@@ -246,7 +246,7 @@ mod tests {
 
     fn pending(store: &SqliteSessions, id: &str) -> SqliteSessionWriter {
         let header = sqlite_header(&format!(
-            r#"{{"id":"{id}","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50}}"#
+            r#"{{"id":"{id}","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50,"isSeeded":false}}"#
         ))
         .unwrap();
         let (head, reservation) = store.reserve_head(&header, None).unwrap();

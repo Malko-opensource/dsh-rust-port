@@ -1,0 +1,16 @@
+## BLOCKER
+
+- [server.rs](/Users/potato-m6/factory/dsh-rust-port-checks/wincheck2/runtime/src/experimental/inspector/server.rs:728): `CancelIoEx` targets I/O issued through the **specified handle**. `cut()` receives a `try_clone()` handle, while the blocked reader and writer use other clones. The cast from `SOCKET` to `HANDLE` is appropriate, and the borrowed socket stays alive during the call, but cancellation through this clone does not establish that the blocked calls will wake. Microsoft’s [cancellation guidance](https://learn.microsoft.com/en-us/windows/win32/fileio/canceling-pending-i-o-operations) says to specify the handle on which the I/O was performed. Fix by cancelling through the actual reader and writer handles, or use a socket shutdown design that a Windows test proves wakes both blocked operations. Keep each handle alive until its operation exits.
+
+## SHOULD-FIX
+
+- [module_files.rs](/Users/potato-m6/factory/dsh-rust-port-checks/wincheck2/runtime/src/plugins/hmr/module_files.rs:65): `js_number(index as f64)` casts integral values to `i64`. A Windows file index whose high bit is set saturates at `i64::MAX`, producing the wrong `String(stats.ino)` and possible identity collisions. Format the rounded `f64` without a signed integer cast; test values on both sides of `2^63`.
+
+- [mod.rs](/Users/potato-m6/factory/dsh-rust-port-checks/wincheck2/runtime/src/plugins/hmr/mod.rs:1019): the new `to_file_path()` error changes the message on Unix too, despite the stated Windows-only intent. Gate “File URL path must be absolute” to Windows and retain the existing Unix error.
+
+## NIT
+
+- [urls.rs](/Users/potato-m6/factory/dsh-rust-port-checks/wincheck2/runtime/src/plugins/hmr/urls.rs:35): the Windows URL parser handles the drive and UNC forms used here, but its comment claims general `fileURLToPath` behavior. It does not validate all forms Node rejects. Narrow the comment or add focused Windows cases.
+
+The session fork move matches the host-thread policy; the child ID is freshly generated, and `writers.fork` still performs the live-writer check. I found no Unix assertion weakened in the test edits. **Verdict: integrate after blockers.** The reported macOS tests and Windows cross-check establish compilation and touched-test coverage, but they do not verify cancellation of blocked I/O on distinct Windows socket handles.
+EXIT 0

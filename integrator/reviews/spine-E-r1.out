@@ -1,0 +1,14 @@
+**BLOCKER**
+
+- [agent_loop.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugins/agent_loop.rs:1869): `same_channel` does not identify an activity. `rearm()` replaces `caller_abort` but reuses the `caller` watch channel. A receiver retained from an earlier activity therefore matches and `ToolInvocation::abort_signal()` follows the *new* activity’s controller. Cancelling that activity can abort a stale call; the test covers an unrelated channel but not a stale receiver. Use a distinct channel or activity identity per rearm, and test the stale receiver and background-job cases.
+
+- [storage/mod.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugins/storage/mod.rs:311): the facility waits for **every** routed backend service. In the desktop profile, `session_projcache` routes to `sqlite`, which this catalog does not serve. `storageDomain` thus stays pending and the newly injected [schedule plugin](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugins/schedule/mod.rs:484) cannot activate. The pinned original mounts the domain facility with only `storage` injected and resolves a backend when a domain opens. Mount the facility without requiring unrelated routes.
+
+**SHOULD-FIX**
+
+- [process.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugins/ptc/node/process.rs:100): `GroupGuard` relies on an outcome forwarded by another task. If the leader has exited and been reaped but forwarding has not run, dropping the guard sends `SIGKILL` to its old process-group ID. That ID may have been reused. Tie the guard’s decision to ownership of the unreaped child, or otherwise prevent signalling after reaping.
+
+- [destination.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/schedule_activity/destination.rs:349): `off_host` converts a storage panic to the fixed text `"Schedule storage task panicked"`; the previous joined task returned the join error’s text. This changes a delivery-visible `RunError::Storage`. The offline inbox branch also now lets a blocking-task panic propagate, where the previous join mapped it to `RunError::Storage`.
+
+I found no separate first-wins or lock-ordering defect in the synchronous `AbortSignal` dependency chain. Review was read-only; I did not run builds or tests.
+EXIT 0

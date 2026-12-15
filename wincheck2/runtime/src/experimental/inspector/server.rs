@@ -124,7 +124,7 @@ impl SessionSink {
         if self.overflowed.swap(true, Ordering::SeqCst) {
             return;
         }
-        let _ = self.socket.shutdown(Shutdown::Both);
+        cut(&self.socket);
         let abort = Outbound::Abort;
         self.queued.fetch_add(abort.queued_bytes(), Ordering::SeqCst);
         if let Ok(tx) = self.tx.lock() {
@@ -366,7 +366,7 @@ impl Hub {
     fn untrack(&self, connection: u64) {
         let tracked = self.streams.lock().ok().and_then(|mut s| s.remove(&connection));
         if let Some(tracked) = tracked {
-            let _ = tracked.shutdown(Shutdown::Both);
+            cut(&tracked);
         }
     }
 
@@ -721,6 +721,27 @@ impl Drop for InspectorHandle {
     }
 }
 
+/// Node's `socket.destroy()` for a socket other threads may be blocked on: shut it down and,
+/// on Windows, cancel the reads and writes pending on it. Winsock's `shutdown` leaves a
+/// blocked `recv` or `send` waiting (POSIX wakes it with EOF or EPIPE), so a reader would
+/// never see the cut. A `recv` started after the shutdown fails at once on both.
+fn cut(socket: &TcpStream) {
+    let _ = socket.shutdown(Shutdown::Both);
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawSocket;
+        // SAFETY: the socket stays open for the borrow. CancelIoEx with no OVERLAPPED cancels
+        // the I/O any thread has pending on the socket's file object, which every `try_clone`
+        // duplicate shares; it touches no memory of ours.
+        unsafe {
+            windows_sys::Win32::System::IO::CancelIoEx(
+                socket.as_raw_socket() as usize as windows_sys::Win32::Foundation::HANDLE,
+                std::ptr::null(),
+            );
+        }
+    }
+}
+
 fn shutdown(hub: &Arc<Hub>) -> Result<(), String> {
     let deadline = Instant::now() + Duration::from_millis(hub.spec.stop_timeout_ms);
     {
@@ -753,7 +774,7 @@ fn shutdown(hub: &Arc<Hub>) -> Result<(), String> {
     }
     if let Ok(mut streams) = hub.streams.lock() {
         for (_, stream) in streams.drain() {
-            let _ = stream.shutdown(Shutdown::Both);
+            cut(&stream);
         }
     }
     {

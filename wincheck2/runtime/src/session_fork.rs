@@ -413,8 +413,7 @@ pub async fn fork_session(
     } else {
         None
     };
-    let (id, child, writer, workspace) = tokio::task::spawn_blocking({
-        let writers = writers.clone();
+    let prepared = tokio::task::spawn_blocking({
         let workspaces = workspaces.clone();
         move || {
             let source_error = |error| ForkFailure::io(format!("fork source unavailable for session \"{source_text}\": {error}"));
@@ -475,18 +474,21 @@ pub async fn fork_session(
                 agent_preset: parent.agent_preset,
             };
             let inherited = boundary as u64 + 1;
-            let writer = writers.fork(&child, Some(inherited), ForkSource {
-                session_id: &source_id,
-                end_seq: inherited,
-                events: &seed,
-            }).map_err(|error| ForkFailure::io(
-                format!("failed to fork session \"{source_text}\": {error}"),
-            ))?.ok_or_else(|| ForkFailure::new(
-                "gateway/service-unavailable", "Active Session storage cannot materialize a fork", json!({"endpoint":"session/fork"}),
-            ))?;
-            Ok::<_, ForkFailure>((id, child, writer, workspace))
+            Ok::<_, ForkFailure>((id, child, inherited, seed, workspace, source_id, source_text))
         }
     }).await.map_err(|error| ForkFailure::io(error.to_string()))??;
+    // The live writer table is host state: the fork binds its writer here, on
+    // the calling (host) task, as `create` and `open` do (thread policy).
+    let (id, child, inherited, seed, workspace, source_id, source_text) = prepared;
+    let writer = writers.fork(&child, Some(inherited), ForkSource {
+        session_id: &source_id,
+        end_seq: inherited,
+        events: &seed,
+    }).map_err(|error| ForkFailure::io(
+        format!("failed to fork session \"{source_text}\": {error}"),
+    ))?.ok_or_else(|| ForkFailure::new(
+        "gateway/service-unavailable", "Active Session storage cannot materialize a fork", json!({"endpoint":"session/fork"}),
+    ))?;
     if let Err(error) = writers.dispose(&writer).await {
         eprintln!("Forked Session storage handle cleanup failed: {error}");
     }

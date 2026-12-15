@@ -1,0 +1,1493 @@
+--- a/runtime/src/plugin_host/registries/mod.rs
++++ b/runtime/src/plugin_host/registries/mod.rs
+@@ -62,6 +62,14 @@
+     fn cancel_cause(&self) -> Option<crate::agent_inbox_driver::CancelCause> {
+         None
+     }
++    /// The activity's own abort signal (`phase.abort.signal`) when `signal`
++    /// is this agent's activity cancellation: it aborts within
++    /// `agent.cancel`, before the boolean view's waiters can run. `None`
++    /// for any other signal, and for agents without one.
++    fn activity_signal(&self, signal: &Signal) -> Option<crate::plugins::shell::signal::AbortSignal> {
++        let _ = signal;
++        None
++    }
+     /// `agent.session.requestContext()` (ask A5): the latest bound request
+     /// route (`request/context`: provider, model, contextWindow?,
+     /// systemPromptUpdate?), `None` before the first request.
+--- a/runtime/src/plugin_host/registries/tools.rs
++++ b/runtime/src/plugin_host/registries/tools.rs
+@@ -59,6 +59,23 @@
+     pub fn root_call_id(&self) -> &str {
+         &self.call_id
+     }
++
++    /// The call's cancellation as an `AbortSignal` (`exec.signal`) that
++    /// aborts with `reason`. When the call carries its agent's activity
++    /// signal it aborts synchronously inside `agent.cancel`, as the
++    /// original's `AbortSignal.any` chain does; otherwise it follows the
++    /// boolean signal ([`AbortSignal::from_registry`]).
++    pub fn abort_signal(&self, reason: &str) -> crate::plugins::shell::signal::AbortSignal {
++        use crate::plugins::shell::signal::{AbortReason, AbortSignal};
++        let follower = AbortSignal::from_registry(&self.signal, reason);
++        match self.agent.activity_signal(&self.signal) {
++            Some(activity) => AbortSignal::any(vec![
++                AbortSignal::follow(&activity, AbortReason::Other(reason.to_owned())),
++                follower,
++            ]),
++            None => follower,
++        }
++    }
+ }
+ 
+ /// `ToolErrorInfo`: the structured identity of a failure (`HarnessError`
+--- a/runtime/src/plugins/agent_loop.rs
++++ b/runtime/src/plugins/agent_loop.rs
+@@ -163,6 +163,18 @@
+     shutdown: watch::Sender<bool>,
+     /// The current run's cancel signal; reset when a run starts.
+     caller: watch::Sender<bool>,
++    /// The same cancellation as an `AbortSignal` (`phase.abort`): aborted
++    /// together with `caller`, replaced with it by [`Agent::rearm`].
++    caller_abort: Mutex<crate::plugins::shell::signal::AbortController>,
++    /// The boolean view tool calls receive (`exec.signal`): one channel per
++    /// activity, fired with `caller`, so a receiver identifies its activity
++    /// ([`AgentHandle::activity_signal`]) and a later activity's cancel
++    /// never reaches an earlier activity's calls (the original's per-turn
++    /// controller).
++    activity: Mutex<watch::Sender<bool>>,
++    /// Earlier activities' channels still held by a receiver: kept, so those
++    /// receivers stay open (never firing again) instead of reading as closed.
++    retired: Mutex<Vec<watch::Sender<bool>>>,
+     cancel_reason: CancelReason,
+     /// The memoized teardown every disposing owner awaits (`Some` once
+     /// started; the value is the result once settled).
+@@ -680,7 +692,29 @@
+     /// A fresh cancel signal for the next run (call under the activity lock).
+     fn rearm(&self) {
+         *self.cancel_reason.lock().unwrap() = None;
++        *self.caller_abort.lock().unwrap() = Default::default();
++        let previous = std::mem::replace(&mut *self.activity.lock().unwrap(), watch::channel(false).0);
++        let mut retired = self.retired.lock().unwrap();
++        retired.retain(|sender| sender.receiver_count() > 0);
++        if previous.receiver_count() > 0 {
++            retired.push(previous);
++        }
++        drop(retired);
+         self.caller.send_replace(false);
++    }
++
++    /// The current activity's cancellation for its tool calls (`exec.signal`).
++    pub(crate) fn tool_signal(&self) -> crate::plugin_host::registries::Signal {
++        self.activity.lock().unwrap().subscribe()
++    }
++
++    /// Fire the current activity's cancellation: its `AbortSignal` (and the
++    /// signals fused from it) within this call, then the boolean view.
++    fn fire_caller(&self, cause: &CancelCause) {
++        let reason = crate::plugins::shell::signal::AbortReason::Other(format!("agent canceled: {cause:?}"));
++        self.caller_abort.lock().unwrap().abort(reason);
++        self.activity.lock().unwrap().send_replace(true);
++        self.caller.send_replace(true);
+     }
+ 
+     /// Abort the current activity with `cause` under the activity lock; the
+@@ -692,10 +726,10 @@
+         if activity.running {
+             let mut reason = self.cancel_reason.lock().unwrap();
+             if reason.is_none() {
+-                *reason = Some(cause);
++                *reason = Some(cause.clone());
+             }
+             drop(reason);
+-            self.caller.send_replace(true);
++            self.fire_caller(&cause);
+         }
+     }
+ 
+@@ -821,7 +855,7 @@
+             }
+             self.abort_activity(&mut activity, CancelCause::Disposed, !ready);
+             // An idle agent has no activity to abort; its signal still fires.
+-            self.caller.send_replace(true);
++            self.fire_caller(&CancelCause::Disposed);
+         }
+         self.when_idle().await;
+         self.drain().await;
+@@ -1440,7 +1474,7 @@
+                 .get::<Tools>("tools")
+                 .ok_or_else(|| settlement("the tools service is unavailable"))?;
+             // Fires on the caller's cancel and on shutdown (dispose sets both).
+-            let signal = self.caller.subscribe();
++            let signal = self.tool_signal();
+             let tool_step = self.tool_step.lock().unwrap().clone();
+             let batch = tools
+                 .execute_step(&self.handle(), turn, step, &calls, &signal, tool_step)
+@@ -1849,6 +1883,15 @@
+     fn cancel_cause(&self) -> Option<CancelCause> {
+         Agent::cancel_cause(self)
+     }
++    fn activity_signal(
++        &self,
++        signal: &crate::plugin_host::registries::Signal,
++    ) -> Option<crate::plugins::shell::signal::AbortSignal> {
++        // Each activity has its own channel: only the current one's
++        // receivers follow its controller.
++        let current = signal.same_channel(&self.activity.lock().unwrap().subscribe());
++        current.then(|| self.caller_abort.lock().unwrap().signal())
++    }
+     fn request_context(&self) -> Option<Value> {
+         let raw = self.session.request_context().ok().flatten()?;
+         serde_json::from_str(raw.get()).ok()
+@@ -2178,6 +2221,9 @@
+             idle: watch::channel(true).0,
+             shutdown: watch::channel(false).0,
+             caller: watch::channel(false).0,
++            caller_abort: Mutex::default(),
++            activity: Mutex::new(watch::channel(false).0),
++            retired: Mutex::default(),
+             cancel_reason: CancelReason::default(),
+             teardown: Mutex::default(),
+             publication: watch::channel(false).0,
+@@ -4080,6 +4126,60 @@
+             json!({"id": id, "name": name, "arguments": "{}"})
+         }
+ 
++        /// A model-requested call's `exec.signal` is its activity's own
++        /// channel: `agent.cancel` fires it, and the call's `abort_signal`
++        /// aborts within the cancel; the next turn's calls get a fresh one.
++        #[tokio::test]
++        async fn a_cancelled_turn_fires_its_tool_calls_signal() {
++            use crate::plugin_host::registries::tools::*;
++            let host = host();
++            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
++            let llm = host.ctx.get::<Llm>("llm").unwrap();
++            let call = json!({"type": "block-end", "index": 0,
++                "block": {"type": "tool-call", "id": "c1", "name": "hold", "arguments": "{}"}});
++            let turn = vec![call, json!({"type": "finish", "reason": {"kind": "tool-calls"}})];
++            let _adapter = llm
++                .register_adapter(
++                    &host.ctx,
++                    vec!["turns".into()],
++                    Arc::new(Turns(Mutex::new(VecDeque::from([turn.clone(), turn])))),
++                )
++                .unwrap();
++            struct Hold(Arc<Mutex<Vec<(bool, bool, bool, bool)>>>);
++            impl ToolHandler for Hold {
++                fn execute(&self, call: ToolInvocation) -> crate::plugin_host::BoxFuture<'static, ToolOutcome> {
++                    let seen = self.0.clone();
++                    Box::pin(async move {
++                        let sync = call.abort_signal("tool call aborted");
++                        let own = call.agent.activity_signal(&call.signal).is_some();
++                        let fresh = !*call.signal.borrow();
++                        call.agent.cancel(CancelCause::User, true).unwrap();
++                        let within = sync.aborted();
++                        let mut signal = call.signal.clone();
++                        let fired = tokio::time::timeout(
++                            std::time::Duration::from_secs(5),
++                            crate::plugin_host::registries::aborted(&mut signal),
++                        )
++                        .await
++                        .is_ok();
++                        seen.lock().unwrap().push((own, fresh, within, fired));
++                        ToolOutcome::success(vec![json!({"type": "text", "text": "held"})], json!("held"))
++                    })
++                }
++            }
++            let seen = Arc::new(Mutex::new(Vec::new()));
++            let tools = host.ctx.get::<Tools>("tools").unwrap();
++            tools.register(&host.ctx, tool_definition("hold"), Some(Arc::new(Hold(seen.clone())))).unwrap();
++            let cwd = host._dir.path().to_string_lossy().into_owned();
++            let agent = host.agents().create("h1", &cwd, "turns", "m").await.unwrap();
++            for text in ["first", "second"] {
++                agent.followup(reminder(text)).unwrap();
++                agent.when_idle().await;
++            }
++            assert_eq!(*seen.lock().unwrap(), [(true, true, true, true), (true, true, true, true)]);
++            host.agents().dispose_agent(&agent).await.unwrap();
++        }
++
+         /// registry-composition.spec.ts "selects the nearest root and keeps an
+         /// unloaded root unavailable", "fails as UNKNOWN_TOOL before policy,
+         /// approval, guards, and wrappers", "declares and runs the tools a
+@@ -4755,6 +4855,69 @@
+             host.agents().dispose_agent(&agent).await.unwrap();
+         }
+ 
++        /// The activity's cancellation as an `AbortSignal` (`phase.abort`):
++        /// a tool call's `abort_signal` aborts inside `agent.cancel`, with
++        /// the call's reason, as the original's synchronous `AbortSignal.any`
++        /// chain does; another activity gets a fresh signal, and a signal
++        /// that is not the activity's has none.
++        #[tokio::test]
++        async fn a_tool_calls_abort_signal_aborts_within_cancel() {
++            use crate::plugin_host::registries::tools::ToolInvocation;
++            use crate::plugins::shell::signal::AbortReason;
++            let host = host();
++            let slot: Arc<Mutex<Option<Arc<Agent>>>> = Arc::default();
++            let earlier: Arc<Mutex<Option<crate::plugin_host::registries::Signal>>> = Arc::default();
++            let seen = Arc::new(Mutex::new(Vec::<(bool, bool, bool, Option<AbortReason>)>::new()));
++            host.ctx
++                .on::<AgentPreStep>(Arc::new({
++                    let (slot, seen, earlier) = (slot.clone(), seen.clone(), earlier.clone());
++                    move |input: Arc<PreStep>, _next| {
++                        let (slot, seen, earlier) = (slot.clone(), seen.clone(), earlier.clone());
++                        Box::pin(async move {
++                            let agent = slot.lock().unwrap().clone().expect("agent");
++                            let handle = agent.handle();
++                            // Neither an unrelated signal nor an earlier
++                            // activity's receiver follows this activity.
++                            let tool_signal = agent.tool_signal();
++                            let stale = earlier.lock().unwrap().replace(tool_signal.clone());
++                            let unrelated = handle.activity_signal(&crate::plugin_host::registries::never()).is_none()
++                                && handle.activity_signal(&input.signal).is_none()
++                                && stale.is_none_or(|mut stale| {
++                                    // Even after reading every value sent so far.
++                                    stale.borrow_and_update();
++                                    handle.activity_signal(&stale).is_none()
++                                });
++                            let call = ToolInvocation {
++                                agent: handle,
++                                turn: 1,
++                                step: 1,
++                                call_id: "c".into(),
++                                name: "t".into(),
++                                arguments: json!({}),
++                                call_seq: 0,
++                                signal: tool_signal,
++                            };
++                            let signal = call.abort_signal("tool call aborted");
++                            let before = signal.aborted();
++                            agent.cancel(CancelCause::User, true).unwrap();
++                            seen.lock().unwrap().push((unrelated, before, signal.aborted(), signal.reason()));
++                            Ok(PreStepDecision::Reject)
++                        })
++                    }
++                }))
++                .unwrap();
++            let agent = host.create("as1").await.unwrap();
++            *slot.lock().unwrap() = Some(agent.clone());
++            for text in ["first", "second"] {
++                agent.followup(reminder(text)).unwrap();
++                agent.when_idle().await;
++            }
++            slot.lock().unwrap().take();
++            let aborted = (true, false, true, Some(AbortReason::Other("tool call aborted".into())));
++            assert_eq!(*seen.lock().unwrap(), [aborted.clone(), aborted]);
++            host.agents().dispose_agent(&agent).await.unwrap();
++        }
++
+         /// Blocker 2: a panicking `agent/created` listener rolls back.
+         #[tokio::test]
+         async fn panicking_created_listener_rolls_back() {
+--- a/runtime/src/plugins/mod.rs
++++ b/runtime/src/plugins/mod.rs
+@@ -43,6 +43,7 @@
+ pub mod shell;
+ pub mod skill;
+ pub mod spill;
++pub mod storage;
+ pub mod subagent;
+ pub mod team;
+ pub mod subprocess_terminal;
+@@ -162,6 +163,12 @@
+     if let Some(plugin) = spill::plugin(name) {
+         return Some(plugin);
+     }
++    // dsh-storage, dsh-storage-json, dsh-storage-domain (the `storage` hub,
++    // the `json` backend and `storageDomain`, which dsh-schedule opens its
++    // domain through).
++    if let Some(plugin) = storage::plugin(name) {
++        return Some(plugin);
++    }
+     // dsh-schedule (the `schedule` service; the desktop shell serves its own
+     // and provides it into its root) and dsh-tool-schedule.
+     if let Some(plugin) = schedule::plugin(name) {
+--- a/runtime/src/plugins/ptc/node/process.rs
++++ b/runtime/src/plugins/ptc/node/process.rs
+@@ -87,8 +87,27 @@
+     pub control: Option<ControlStream>,
+     /// `None` until the process exits.
+     pub exit: watch::Receiver<Option<Outcome>>,
++    /// Kills the group if the owner goes away first.
++    pub guard: GroupGuard,
+ }
+ 
++/// Kills the child's process group when dropped before the child was
++/// reaped: an owner dropped by a panic, a timeout or the runtime's shutdown
++/// (whose tasks, the termination ladder included, never run again) leaves no
++/// Node process behind. The decision is made under the reaper's lock, so a
++/// reaped (possibly reused) id is never signalled.
++pub struct GroupGuard {
++    #[cfg(unix)]
++    killer: crate::plugins::shell::piped_spawn::GroupKiller,
++}
++
++impl Drop for GroupGuard {
++    fn drop(&mut self) {
++        #[cfg(unix)]
++        self.killer.kill_unreaped();
++    }
++}
++
+ /// The child environment request: every ambient entry removed except the
+ /// startup names (`ELECTRON_RUN_AS_NODE` included in the removal); the
+ /// subprocess seam adds the control marker.
+@@ -126,7 +145,8 @@
+         },
+     })?;
+     let exit = forward_exit(handle.exit());
+-    Ok(Spawned { pid: handle.pid, stdout: handle.stdout.take(), stderr: handle.stderr.take(), control: handle.control.take(), exit })
++    let guard = GroupGuard { killer: handle.group_killer() };
++    Ok(Spawned { pid: handle.pid, stdout: handle.stdout.take(), stderr: handle.stderr.take(), control: handle.control.take(), exit, guard })
+ }
+ 
+ /// The seam's exit facts as this module's [`Outcome`].
+--- a/runtime/src/plugins/ptc/node/tests.rs
++++ b/runtime/src/plugins/ptc/node/tests.rs
+@@ -582,3 +582,76 @@
+     assert_eq!(r.value, None);
+     s.runtime.dispose().await.unwrap();
+ }
++
++/// A test that fails (panics) or gives up (times out) while its program
++/// spins in the Node child must not leave the child running: dropping the
++/// runtime's tasks drops the worker, whose group guard kills the child.
++/// Each case runs on its own runtime, as a failing `#[tokio::test]` does,
++/// and shuts it down with a deadline so a regression fails instead of hanging.
++#[cfg(unix)]
++#[test]
++fn a_failing_or_timed_out_test_leaves_no_node_child() {
++    need_node!();
++    for panics in [true, false] {
++        let s = setup(json!({"executionMode": "per-call"}));
++        let watched = std::path::Path::new(&s.cwd()).join("pid");
++        let child = Arc::new(std::sync::atomic::AtomicI32::new(0));
++        let seen = child.clone();
++        let outcome = std::thread::Builder::new()
++            .name(format!("ptc-orphan-{panics}"))
++            .spawn(move || {
++                let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
++                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++                    runtime.block_on(async move {
++                        let run = s.run_with(
++                            "const fs = await import(\"node:fs\"); fs.writeFileSync(\"pid\", String((await import(\"node:process\")).pid)); for (;;) {}",
++                            PtcRunRequest { timeout_ms: Some(None), ..Default::default() },
++                        );
++                        tokio::pin!(run);
++                        let started = async {
++                            loop {
++                                if let Some(pid) = std::fs::read_to_string(&watched).ok().and_then(|pid| pid.trim().parse().ok()) {
++                                    seen.store(pid, std::sync::atomic::Ordering::SeqCst);
++                                    break;
++                                }
++                                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
++                            }
++                        };
++                        tokio::select! {
++                            _ = &mut run => panic!("a hot loop cannot settle"),
++                            () = started => {}
++                        }
++                        if panics {
++                            panic!("deliberate failure while the program runs");
++                        }
++                        let late = tokio::time::timeout(std::time::Duration::from_millis(200), &mut run).await;
++                        assert!(late.is_err(), "the hot loop timed out");
++                    })
++                }));
++                runtime.shutdown_timeout(std::time::Duration::from_secs(5));
++                result.is_err()
++            })
++            .unwrap()
++            .join()
++            .unwrap();
++        assert_eq!(outcome, panics);
++        let pid = child.load(std::sync::atomic::Ordering::SeqCst);
++        assert!(pid > 0, "the program reported its pid");
++        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
++        let gone = loop {
++            // SAFETY: signal 0 only checks whether the process exists.
++            if unsafe { libc::kill(pid, 0) } != 0 {
++                break true;
++            }
++            if std::time::Instant::now() > deadline {
++                break false;
++            }
++            std::thread::sleep(std::time::Duration::from_millis(20));
++        };
++        if !gone {
++            // Do not leave the orphan this test exists to catch.
++            unsafe { libc::kill(-pid, libc::SIGKILL) };
++        }
++        assert!(gone, "the Node child {pid} outlived its test (panics: {panics})");
++    }
++}
+--- a/runtime/src/plugins/ptc/node/worker.rs
++++ b/runtime/src/plugins/ptc/node/worker.rs
+@@ -179,6 +179,8 @@
+     pid: i32,
+     exit: watch::Receiver<Option<Outcome>>,
+     streams: [watch::Receiver<StreamState>; 2],
++    /// Kills the group if the worker is dropped while the child runs.
++    _guard: process::GroupGuard,
+ }
+ 
+ #[derive(Default)]
+@@ -780,11 +782,11 @@
+                 return Err((kind, self.with_control_failure(error.message)));
+             }
+         };
+-        let process::Spawned { pid, stdout, stderr, control, exit } = spawned;
++        let process::Spawned { pid, stdout, stderr, control, exit, guard } = spawned;
+         let (out_state, out_watch) = watch::channel(StreamState::Open);
+         let (err_state, err_watch) = watch::channel(StreamState::Open);
+         // Own the process before anything can fail, so cleanup terminates it.
+-        self.state.lock().unwrap().child = Some(Child { pid, exit: exit.clone(), streams: [out_watch, err_watch] });
++        self.state.lock().unwrap().child = Some(Child { pid, exit: exit.clone(), streams: [out_watch, err_watch], _guard: guard });
+         let (Some(stdout), Some(stderr), Some(control)) = (stdout, stderr, control) else {
+             let _ = out_state.send(StreamState::Failed);
+             let _ = err_state.send(StreamState::Failed);
+--- a/runtime/src/plugins/ptc/registry/program.rs
++++ b/runtime/src/plugins/ptc/registry/program.rs
+@@ -610,7 +610,7 @@
+     };
+     let exec = outer_execution(&call, scope.as_ref());
+     let tool_step = scope.and_then(|scope| scope.tool_step);
+-    let signal = AbortSignal::from_registry(&call.signal, OUTER_ABORT);
++    let signal = call.abort_signal(OUTER_ABORT);
+     let session = call.agent.id();
+     let serialized = runtime.sandbox_mode().is_some() || runtime.retains_state();
+     let program = Program { inner: inner.clone(), runtime: runtime.clone(), call, exec, tool_step };
+@@ -965,17 +965,8 @@
+         call_signal: &AbortSignal,
+     ) -> Arc<Self> {
+         let controller = AbortController::new();
+-        let signal = controller.signal();
+-        // The run-scoped abort follows the call's signal in.
+-        let follower = controller.clone();
+-        let outer = call_signal.clone();
+-        let own = signal.clone();
+-        tokio::spawn(async move {
+-            tokio::select! {
+-                reason = outer.wait() => follower.abort(reason),
+-                _ = own.wait() => {}
+-            }
+-        });
++        // The run-scoped abort follows the call's signal in, within its abort.
++        let signal = AbortSignal::any(vec![call_signal.clone(), controller.signal()]);
+         Arc::new(Self {
+             inner: inner.clone(),
+             tools,
+--- a/runtime/src/plugins/schedule/mod.rs
++++ b/runtime/src/plugins/schedule/mod.rs
+@@ -16,10 +16,10 @@
+ //!   there. Other roots (`dsh --profile`) mount [`plugin`], which opens the
+ //!   domain itself and runs its own driver.
+ //! - The original injects `agents`, `sessions`, `storageDomain` and
+-//!   `sessionPersistence`. plugin_host has no `sessions` or `storageDomain`
+-//!   service: the domain opens from the base bundle's JSON storage root
+-//!   (`<home>/storages`) and a notice flushes through `AgentHandle::flush`
+-//!   (`ctx.sessions.flush`).
++//!   `sessionPersistence`. The domain opens through `storageDomain`
++//!   ([`crate::plugins::storage`]: its route and backend); plugin_host has
++//!   no `sessions` service, so a notice flushes through
++//!   `AgentHandle::flush` (`ctx.sessions.flush`).
+ //! - Delivery needs a Session activation provider, as in the original: the
+ //!   driver runs only while `sessionController` is provided, and it delivers
+ //!   through the Session's live writer and wakes its Agent.
+@@ -30,7 +30,6 @@
+ use crate::plugin_host::registries::agents::{AgentCreated, AgentDisposed, AgentStatus};
+ use crate::plugin_host::registries::{AgentRef, AgentStatusKind, Signal};
+ use crate::plugin_host::{Context, Event, ServiceBridge};
+-use crate::projection_cache::DomainStorage;
+ use crate::schedule_activity::{
+     CatalogError, LiveDepth, ScheduleActivity, ScheduleConfig, ScheduleDriver, ScheduleTargets,
+     UpdateError, UpdateReply, ViewReply,
+@@ -482,18 +481,23 @@
+         PACKAGE
+     }
+     fn inject(&self) -> Inject {
+-        Inject::required(&["agents", "sessionPersistence"])
++        Inject::required(&["agents", crate::plugins::storage::DOMAIN_SERVICE, "sessionPersistence"])
+     }
+     fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
+         let config = ScheduleConfig::from_profile(&config)?;
++        let domains = ctx
++            .get::<crate::plugins::storage::DomainFacility>(crate::plugins::storage::DOMAIN_SERVICE)
++            .ok_or("the storageDomain service is unavailable")?;
+         let agents = ctx
+             .get::<crate::plugins::agent_loop::Agents>("agents")
+             .ok_or("the agents service is unavailable")?;
+         let persistence = ctx
+             .get::<crate::plugins::session_persistence_jsonl::SessionPersistence>("sessionPersistence")
+             .ok_or("the sessionPersistence service is unavailable")?;
+-        let storage = DomainStorage::Json(ctx.facts().home.join("storages"));
+-        let activity = Arc::new(ScheduleActivity::from_storage(storage, config)?);
++        // `ctx.storageDomain.open(scheduleDomain)`; the handle keeps the
++        // name until the domain closes at teardown.
++        let domain = domains.open(crate::schedule_activity::DOMAIN).map_err(|error| error.message)?;
++        let activity = Arc::new(ScheduleActivity::from_storage(domain.storage().clone(), config)?);
+         let facts = Arc::new(LiveFacts::default());
+         facts.track(ctx, &agents)?;
+         let wake = ctx.get::<crate::mailbox::Mailbox>("hostMailbox").map(|mailbox| {
+@@ -558,6 +562,7 @@
+                     if let Err(error) = activity.close() {
+                         eprintln!("dsh: schedule: closing the domain failed: {error}");
+                     }
++                    domain.close();
+                 })
+             })?;
+         }
+--- a/runtime/src/plugins/schedule/tests.rs
++++ b/runtime/src/plugins/schedule/tests.rs
+@@ -6,6 +6,7 @@
+ //! testdata/expected-results.json (model content of one tool sequence).
+ use super::tool::{model_task, AgentPresetsComposition, ComposedPreset, MANAGEMENT_AUTHORIZATION};
+ use super::*;
++use crate::projection_cache::DomainStorage;
+ use crate::plugin_host::fiber::{Fiber, FiberState};
+ use crate::plugin_host::loader::Catalog;
+ use crate::plugin_host::registries::agents::AgentOptions;
+@@ -979,6 +980,11 @@
+         ("@deepseek-ai/dsh-system-prompt", json!({})),
+         ("@deepseek-ai/dsh-tools", json!({})),
+         ("@deepseek-ai/dsh-agent", json!({})),
++        // The base bundle's storage rows, with the JSON root moved off its
++        // default: the domain opens where `storageDomain` routes it.
++        ("@deepseek-ai/dsh-storage", json!({})),
++        ("@deepseek-ai/dsh-storage-json", json!({"root": home.path().join("routed").to_string_lossy()})),
++        ("@deepseek-ai/dsh-storage-domain", json!({"backend": "json"})),
+         (PACKAGE, json!({"newSessionIntervalSeconds": 120})),
+     ] {
+         let plugin = crate::plugins::NativeCatalog.resolve(&ctx, name).unwrap();
+@@ -1026,10 +1032,51 @@
+     let entry = service.create(request(json!({"kind": "session", "sessionId": "stored"})), Some("actor"), None).await.unwrap();
+     assert_eq!(entry["involvedSessionIds"], json!(["actor", "stored"]));
+     assert_eq!(changed.load(Ordering::SeqCst), 1);
+-    let stored = std::fs::read_to_string(home.path().join("storages").join("schedule.json")).unwrap();
++    let stored = std::fs::read_to_string(home.path().join("routed").join("schedule.json")).unwrap();
+     assert!(stored.contains(entry["id"].as_str().unwrap()));
++    assert!(!home.path().join("storages").exists());
++    // The service holds the domain open: a second open of its name is refused.
++    let domains = ctx.get::<crate::plugins::storage::DomainFacility>(crate::plugins::storage::DOMAIN_SERVICE).unwrap();
++    assert_eq!(domains.open("schedule").err().map(|error| error.code), Some("already-open"));
+ }
+ 
++#[tokio::test]
++async fn the_package_waits_for_storage_domain() {
++    let home = tempfile::tempdir().unwrap();
++    let ctx = Root::new(RootFacts {
++        home: home.path().into(),
++        cwd: "/".into(),
++        env: HashMap::new(),
++        platform: "darwin",
++        resolve_package: Box::new(|_| None),
++    });
++    for (name, config) in [
++        ("@deepseek-ai/dsh-session-persistence-jsonl", json!({"compression": "none"})),
++        ("@deepseek-ai/dsh-llm", json!({})),
++        ("@deepseek-ai/dsh-system-prompt", json!({})),
++        ("@deepseek-ai/dsh-tools", json!({})),
++        ("@deepseek-ai/dsh-agent", json!({})),
++    ] {
++        let plugin = crate::plugins::NativeCatalog.resolve(&ctx, name).unwrap();
++        let fiber = ctx.plugin(plugin, config, Default::default()).unwrap();
++        assert_eq!(fiber.state(), FiberState::Active, "{name}: {:?}", fiber.error());
++    }
++    let schedule = ctx
++        .plugin(crate::plugins::NativeCatalog.resolve(&ctx, PACKAGE).unwrap(), json!({}), Default::default())
++        .unwrap();
++    assert_ne!(schedule.state(), FiberState::Active);
++    assert!(ctx.get::<ScheduleService>(SERVICE).is_none());
++    for (name, config) in [
++        ("@deepseek-ai/dsh-storage", json!({})),
++        ("@deepseek-ai/dsh-storage-json", json!({"root": home.path().join("storages").to_string_lossy()})),
++        ("@deepseek-ai/dsh-storage-domain", json!({"backend": "json"})),
++    ] {
++        ctx.plugin(crate::plugins::NativeCatalog.resolve(&ctx, name).unwrap(), config, Default::default()).unwrap();
++    }
++    assert_eq!(schedule.state(), FiberState::Active, "{:?}", schedule.error());
++    assert!(ctx.get::<ScheduleService>(SERVICE).is_some());
++}
++
+ #[test]
+ fn withholds_failures_that_the_tool_does_not_declare() {
+     let input = |code: &str| ScheduleFailure::Input { code: code.into(), message: "private detail".into() };
+--- a/runtime/src/plugins/shell/piped_spawn.rs
++++ b/runtime/src/plugins/shell/piped_spawn.rs
+@@ -51,9 +51,34 @@
+     pub control: Option<tokio::net::UnixStream>,
+     done: watch::Receiver<Option<Outcome>>,
+     terminate: Arc<dyn Fn() + Send + Sync>,
++    /// Set (under its lock) just before the child is reaped.
++    reaped: Arc<std::sync::Mutex<bool>>,
+ }
+ 
++/// Kills a piped child's group only while the child is not reaped: its pid,
++/// and so its group id, cannot be reused before then.
++#[derive(Clone)]
++pub struct GroupKiller {
++    pid: i32,
++    reaped: Arc<std::sync::Mutex<bool>>,
++}
++
++impl GroupKiller {
++    /// SIGKILL the group unless the child was already reaped.
++    pub fn kill_unreaped(&self) {
++        let reaped = self.reaped.lock().unwrap();
++        if !*reaped {
++            kill_group(self.pid, Kill::Kill);
++        }
++    }
++}
++
+ impl PipedHandle {
++    /// A killer that stays valid after the handle is gone.
++    pub fn group_killer(&self) -> GroupKiller {
++        GroupKiller { pid: self.pid, reaped: self.reaped.clone() }
++    }
++
+     /// Resolves with the exit facts of the spawned command.
+     pub async fn done(&self) -> Outcome {
+         exited(&mut self.done.clone()).await
+@@ -162,8 +187,18 @@
+             }));
+         }
+         let (exited_tx, done) = watch::channel(None);
++        let reaped = Arc::new(std::sync::Mutex::new(false));
++        let reaper = reaped.clone();
+         tokio::spawn(async move {
+-            let status = crate::offthread::blocking(move || child.wait()).await;
++            let status = crate::offthread::blocking(move || {
++                // Wait for the exit without reaping, then reap under the
++                // lock a [`GroupKiller`] checks: no kill can reach a reused id.
++                wait_unreaped(pid);
++                let mut reaped = reaper.lock().unwrap();
++                *reaped = true;
++                child.wait()
++            })
++            .await;
+             let outcome = match status {
+                 Ok(status) => outcome_of(status),
+                 Err(_) => Outcome { exit_code: None, signal: None },
+@@ -189,7 +224,21 @@
+                 }
+             });
+         }
+-        Ok(PipedHandle { pid, stdout, stderr, control, done, terminate })
++        Ok(PipedHandle { pid, stdout, stderr, control, done, terminate, reaped })
++    }
++}
++
++/// Block until `pid` has exited, leaving it unreaped (`waitid` with
++/// `WNOWAIT`); returns early on any error other than an interruption.
++#[cfg(unix)]
++fn wait_unreaped(pid: i32) {
++    loop {
++        // SAFETY: a zeroed siginfo_t is a valid out-parameter for waitid.
++        let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
++        let result = unsafe { libc::waitid(libc::P_PID, pid as libc::id_t, &mut info, libc::WEXITED | libc::WNOWAIT) };
++        if result == 0 || std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
++            return;
++        }
+     }
+ }
+ 
+--- a/runtime/src/plugins/shell/signal.rs
++++ b/runtime/src/plugins/shell/signal.rs
+@@ -38,9 +38,11 @@
+ /// One abort state: its reason and the signals fused from it.
+ struct Shared {
+     sender: watch::Sender<Option<AbortReason>>,
+-    /// [`AbortSignal::any`] signals following this one; they abort with it,
+-    /// synchronously, as JavaScript's `AbortSignal.any` does.
+-    dependents: std::sync::Mutex<Vec<std::sync::Weak<Shared>>>,
++    /// [`AbortSignal::any`] and [`AbortSignal::follow`] signals following
++    /// this one; they abort with it, synchronously, as JavaScript's
++    /// `AbortSignal.any` does: with this signal's reason, or with their own
++    /// fixed reason ([`AbortSignal::follow`]).
++    dependents: std::sync::Mutex<Vec<(std::sync::Weak<Shared>, Option<AbortReason>)>>,
+     /// The states a fused signal follows, kept alive while it lives (an
+     /// intermediate fusion nobody holds still forwards).
+     _sources: Vec<Arc<Shared>>,
+@@ -69,9 +71,9 @@
+             return;
+         }
+         let dependents = std::mem::take(&mut *self.dependents.lock().unwrap());
+-        for dependent in dependents {
++        for (dependent, own) in dependents {
+             if let Some(dependent) = dependent.upgrade() {
+-                dependent.abort(reason.clone());
++                dependent.abort(own.unwrap_or_else(|| reason.clone()));
+             }
+         }
+     }
+@@ -161,9 +163,7 @@
+             return fused;
+         }
+         for signal in &signals {
+-            let mut dependents = signal.shared.dependents.lock().unwrap();
+-            dependents.retain(|dependent| dependent.strong_count() > 0);
+-            dependents.push(Arc::downgrade(&controller.shared));
++            signal.register(&controller, None);
+         }
+         // A source another thread aborted while the fused signal registered.
+         if let Some(reason) = signals.iter().find_map(AbortSignal::reason) {
+@@ -172,6 +172,31 @@
+         fused
+     }
+ 
++    /// A signal that aborts with `reason` within `source`'s abort (the
++    /// synchronous counterpart of [`Self::from_registry`] for a source that
++    /// already is an [`AbortSignal`], under the reason the caller reports).
++    pub fn follow(source: &AbortSignal, reason: AbortReason) -> AbortSignal {
++        let controller = AbortController { shared: Shared::new(vec![source.shared.clone()]) };
++        let fused = controller.signal();
++        if source.aborted() {
++            controller.abort(reason);
++            return fused;
++        }
++        source.register(&controller, Some(reason.clone()));
++        // Another thread aborted the source while this one registered.
++        if source.aborted() {
++            controller.abort(reason);
++        }
++        fused
++    }
++
++    /// Make `controller` a dependent of this signal (aborted within its abort).
++    fn register(&self, controller: &AbortController, reason: Option<AbortReason>) {
++        let mut dependents = self.shared.dependents.lock().unwrap();
++        dependents.retain(|(dependent, _)| dependent.strong_count() > 0);
++        dependents.push((Arc::downgrade(&controller.shared), reason));
++    }
++
+     /// Bridge the tool registry's boolean cancellation into a reasoned signal.
+     pub fn from_registry(signal: &RegistrySignal, reason: &str) -> AbortSignal {
+         let controller = AbortController::new();
+--- /dev/null
++++ b/runtime/src/plugins/storage/mod.rs
+@@ -0,0 +1,350 @@
++//! The durable KV storage stack on plugin_host: `@deepseek-ai/dsh-storage`
++//! (the `storage` hub and its backend registry), `@deepseek-ai/dsh-storage-json`
++//! (the `json` backend) and `@deepseek-ai/dsh-storage-domain` (the
++//! `storageDomain` facility that opens declared domains over routed backends).
++//!
++//! The port's domains keep their own units and schemas
++//! ([`crate::projection_cache::DomainStorage`]): the facility does what the
++//! original's `DomainFacility.open` decides before any unit opens (the
++//! route, the backend, the `kv` facet, one open handle per domain name) and
++//! hands the consumer the medium its unit opens over. Record loading and
++//! schema validation stay with the consumer's unit (the schedule's
++//! `ScheduleActivity::from_storage`).
++//!
++//! Known differences: no `sqlite` backend package (the desktop opens its
++//! SQLite domains natively); a route naming it leaves the facility pending,
++//! as an unregistered backend service does in the original. No backend-level
++//! unit table (one open per unit name is enforced per domain name here), and
++//! no `storage.form()` consumers beyond `domain`.
++use crate::plugin_host::fiber::{Inject, Plugin};
++use crate::plugin_host::Context;
++use crate::projection_cache::DomainStorage;
++use serde_json::Value;
++use std::collections::{BTreeMap, HashSet};
++use std::path::PathBuf;
++use std::sync::{Arc, Mutex, Weak};
++
++pub const STORAGE_PACKAGE: &str = "@deepseek-ai/dsh-storage";
++pub const JSON_PACKAGE: &str = "@deepseek-ai/dsh-storage-json";
++pub const DOMAIN_PACKAGE: &str = "@deepseek-ai/dsh-storage-domain";
++/// The hub's service name.
++pub const STORAGE_SERVICE: &str = "storage";
++/// The domain facility's service name (`ctx.storageDomain`).
++pub const DOMAIN_SERVICE: &str = "storageDomain";
++
++/// `storageBackendServiceKey(name)`.
++pub fn backend_service_key(name: &str) -> String {
++    format!("storage.backend.{name}")
++}
++
++/// `StorageError` / `DomainError`: a coded failure with the original's text.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct StorageError {
++    pub code: &'static str,
++    pub message: String,
++}
++
++impl StorageError {
++    fn new(code: &'static str, message: String) -> Self {
++        Self { code, message }
++    }
++}
++
++impl std::fmt::Display for StorageError {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.write_str(&self.message)
++    }
++}
++
++/// One registered backend (`StorageBackend`): the medium its `kv` units
++/// open over.
++#[derive(Debug, PartialEq)]
++pub enum StorageBackend {
++    /// `JsonStorageBackend`: one `<unit>.json` (or `<unit>/` tree) per unit under `root`.
++    Json { root: PathBuf },
++}
++
++impl StorageBackend {
++    /// The `kv` facet's medium for one unit (`backend.kv.open`'s side that
++    /// precedes the unit: the JSON root is created with mode 0700).
++    fn kv_open(&self) -> Result<DomainStorage, StorageError> {
++        match self {
++            Self::Json { root } => {
++                create_private_dir(root)
++                    .map_err(|error| StorageError::new("io", format!("json backend root {}: {error}", root.display())))?;
++                Ok(DomainStorage::Json(root.clone()))
++            }
++        }
++    }
++}
++
++fn create_private_dir(root: &std::path::Path) -> std::io::Result<()> {
++    let mut builder = std::fs::DirBuilder::new();
++    builder.recursive(true);
++    #[cfg(unix)]
++    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
++    builder.create(root)
++}
++
++/// The `storage` hub: the backend registry and the mounted forms.
++#[derive(Default)]
++pub struct Storage {
++    backends: Mutex<Vec<(String, Arc<StorageBackend>)>>,
++    forms: Mutex<HashSet<String>>,
++}
++
++impl Storage {
++    /// `backend.register(name, backend)`; the returned disposer removes only
++    /// this registration.
++    pub fn register(self: &Arc<Self>, name: &str, backend: Arc<StorageBackend>) -> Result<impl FnOnce() + Send + 'static, StorageError> {
++        let mut backends = self.backends.lock().unwrap();
++        if backends.iter().any(|(registered, _)| registered == name) {
++            return Err(StorageError::new("duplicate-backend", format!("storage backend '{name}' is already registered")));
++        }
++        backends.push((name.to_owned(), backend.clone()));
++        let (hub, name) = (Arc::downgrade(self), name.to_owned());
++        Ok(move || {
++            if let Some(hub) = hub.upgrade() {
++                hub.backends.lock().unwrap().retain(|(registered, entry)| !(registered == &name && Arc::ptr_eq(entry, &backend)));
++            }
++        })
++    }
++
++    /// `backend.get(name)`.
++    pub fn backend(&self, name: &str) -> Result<Arc<StorageBackend>, StorageError> {
++        let backends = self.backends.lock().unwrap();
++        if let Some((_, backend)) = backends.iter().find(|(registered, _)| registered == name) {
++            return Ok(backend.clone());
++        }
++        let names: Vec<&str> = backends.iter().map(|(registered, _)| registered.as_str()).collect();
++        let registered = if names.is_empty() { "none".to_owned() } else { names.join(", ") };
++        Err(StorageError::new(
++            "backend-not-found",
++            format!("storage backend '{name}' is not registered (registered: {registered})"),
++        ))
++    }
++
++    /// `backend.names()`.
++    pub fn backend_names(&self) -> Vec<String> {
++        self.backends.lock().unwrap().iter().map(|(name, _)| name.clone()).collect()
++    }
++
++    /// `mount(form, facility)`: one facility per form.
++    fn mount(self: &Arc<Self>, form: &str) -> Result<impl FnOnce() + Send + 'static, StorageError> {
++        if !self.forms.lock().unwrap().insert(form.to_owned()) {
++            return Err(StorageError::new("duplicate-mount", format!("storage form '{form}' is already mounted")));
++        }
++        let (hub, form) = (Arc::downgrade(self), form.to_owned());
++        Ok(move || {
++            if let Some(hub) = hub.upgrade() {
++                hub.forms.lock().unwrap().remove(&form);
++            }
++        })
++    }
++
++    /// Whether `form` is mounted (`form(name)` without `form-not-mounted`).
++    pub fn has_form(&self, form: &str) -> bool {
++        self.forms.lock().unwrap().contains(form)
++    }
++}
++
++/// The validated `@deepseek-ai/dsh-storage-domain` config.
++#[derive(Clone, Debug, PartialEq)]
++pub struct DomainConfig {
++    /// Default backend of every domain without a route.
++    pub backend: String,
++    /// Per-domain backend overrides.
++    pub routes: BTreeMap<String, String>,
++}
++
++impl DomainConfig {
++    pub fn parse(config: &Value) -> Result<Self, String> {
++        let resolved = crate::plugin_config::resolve("packages/storage/storage-domain/src/index.ts", "Config", Some(config))?
++            .ok_or("Missing storage domain configuration")?;
++        let backend = resolved["backend"].as_str().ok_or("storage-domain: backend must be a string")?.to_owned();
++        let routes = resolved["routes"]
++            .as_object()
++            .map(|routes| {
++                routes.iter().filter_map(|(domain, backend)| backend.as_str().map(|backend| (domain.clone(), backend.to_owned()))).collect()
++            })
++            .unwrap_or_default();
++        Ok(Self { backend, routes })
++    }
++
++    /// Every backend the routes name, the default first, without repeats.
++    fn backends(&self) -> Vec<String> {
++        let mut names = vec![self.backend.clone()];
++        for backend in self.routes.values() {
++            if !names.contains(backend) {
++                names.push(backend.clone());
++            }
++        }
++        names
++    }
++}
++
++/// `DomainFacility` (`ctx.storageDomain`): opens declared domains over routed
++/// backends, one open handle per domain name.
++pub struct DomainFacility {
++    storage: Arc<Storage>,
++    config: DomainConfig,
++    reserved: Arc<Mutex<HashSet<String>>>,
++}
++
++impl DomainFacility {
++    pub fn new(storage: Arc<Storage>, config: DomainConfig) -> Self {
++        Self { storage, config, reserved: Arc::default() }
++    }
++
++    /// `open(spec)` up to the unit: refuse a name already open
++    /// (`already-open`), resolve the route (`backend-not-found` from the
++    /// hub), require the `kv` facet and open the unit's medium. A failure
++    /// releases the name; the handle keeps it until it is closed or dropped.
++    pub fn open(&self, name: &str) -> Result<OpenDomain, StorageError> {
++        if !self.reserved.lock().unwrap().insert(name.to_owned()) {
++            return Err(StorageError::new("already-open", format!("domain '{name}' is already open")));
++        }
++        let opened = (|| {
++            let backend = self.route(name);
++            self.storage.backend(backend)?.kv_open()
++        })();
++        match opened {
++            Ok(storage) => Ok(OpenDomain { name: name.to_owned(), storage, reserved: Arc::downgrade(&self.reserved) }),
++            Err(error) => {
++                self.reserved.lock().unwrap().remove(name);
++                Err(error)
++            }
++        }
++    }
++
++    /// The backend `name` routes to (`routes[name] ?? backend`).
++    pub fn route(&self, name: &str) -> &str {
++        self.config.routes.get(name).unwrap_or(&self.config.backend)
++    }
++
++    /// Whether `name` is open (`get(name) !== undefined`).
++    pub fn is_open(&self, name: &str) -> bool {
++        self.reserved.lock().unwrap().contains(name)
++    }
++}
++
++/// An open domain's handle: the medium its unit opens over. Closing (or
++/// dropping) it frees the name for a later open.
++pub struct OpenDomain {
++    name: String,
++    storage: DomainStorage,
++    reserved: Weak<Mutex<HashSet<String>>>,
++}
++
++impl OpenDomain {
++    pub fn name(&self) -> &str {
++        &self.name
++    }
++
++    pub fn storage(&self) -> &DomainStorage {
++        &self.storage
++    }
++
++    /// `Domain.close()`: release the name (after the consumer closed its unit).
++    pub fn close(self) {}
++}
++
++impl Drop for OpenDomain {
++    fn drop(&mut self) {
++        if let Some(reserved) = self.reserved.upgrade() {
++            reserved.lock().unwrap().remove(&self.name);
++        }
++    }
++}
++
++/// `@deepseek-ai/dsh-storage`: provides the `storage` hub.
++struct StoragePlugin;
++
++impl Plugin for StoragePlugin {
++    fn name(&self) -> &str {
++        STORAGE_PACKAGE
++    }
++    fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
++        ctx.provide(STORAGE_SERVICE, Arc::new(Storage::default()), None)?;
++        Ok(())
++    }
++}
++
++/// `@deepseek-ai/dsh-storage-json` (`inject = ['storage']`): registers the
++/// `json` backend and provides it as `storage.backend.json`.
++struct JsonPlugin;
++
++impl Plugin for JsonPlugin {
++    fn name(&self) -> &str {
++        JSON_PACKAGE
++    }
++    fn inject(&self) -> Inject {
++        Inject::required(&[STORAGE_SERVICE])
++    }
++    fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
++        let config = crate::plugin_config::resolve("packages/storage/storage-json/src/index.ts", "Config", Some(&config))?
++            .ok_or("Missing JSON storage configuration")?;
++        let root = config["root"].as_str().ok_or("storage-json: root must be a string")?;
++        let storage = ctx.get::<Storage>(STORAGE_SERVICE).ok_or("the storage service is unavailable")?;
++        let backend = Arc::new(StorageBackend::Json { root: PathBuf::from(root) });
++        let unregister = storage.register("json", backend.clone()).map_err(|error| error.message)?;
++        ctx.effect(unregister)?;
++        ctx.provide(&backend_service_key("json"), backend, None)?;
++        Ok(())
++    }
++}
++
++/// `@deepseek-ai/dsh-storage-domain` (`inject = ['storage']`): once every
++/// routed backend service is present, mounts the `domain` form and provides
++/// `storageDomain`.
++struct DomainPlugin;
++
++impl Plugin for DomainPlugin {
++    fn name(&self) -> &str {
++        DOMAIN_PACKAGE
++    }
++    fn inject(&self) -> Inject {
++        Inject::required(&[STORAGE_SERVICE])
++    }
++    fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
++        let config = DomainConfig::parse(&config)?;
++        let services: Vec<String> = config.backends().iter().map(|name| backend_service_key(name)).collect();
++        ctx.plugin(
++            Arc::new(DomainForm { config }),
++            Value::Object(Default::default()),
++            crate::plugin_host::context::Scope { inject: services, ..Default::default() },
++        )?;
++        Ok(())
++    }
++}
++
++/// `ctx.inject(backendServices, ...)` of the domain plugin.
++struct DomainForm {
++    config: DomainConfig,
++}
++
++impl Plugin for DomainForm {
++    fn name(&self) -> &str {
++        "@deepseek-ai/dsh-storage-domain:facility"
++    }
++    fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
++        let storage = ctx.get::<Storage>(STORAGE_SERVICE).ok_or("the storage service is unavailable")?;
++        let unmount = storage.mount("domain").map_err(|error| error.message)?;
++        ctx.effect(unmount)?;
++        ctx.provide(DOMAIN_SERVICE, Arc::new(DomainFacility::new(storage, self.config.clone())), None)?;
++        Ok(())
++    }
++}
++
++/// The plugins of this area by package name.
++pub fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
++    match name {
++        STORAGE_PACKAGE => Some(Arc::new(StoragePlugin)),
++        JSON_PACKAGE => Some(Arc::new(JsonPlugin)),
++        DOMAIN_PACKAGE => Some(Arc::new(DomainPlugin)),
++        _ => None,
++    }
++}
++
++#[cfg(test)]
++mod tests;
+--- /dev/null
++++ b/runtime/src/plugins/storage/tests.rs
+@@ -0,0 +1,142 @@
++//! Cases of packages/storage/storage (registry), storage-domain (open's
++//! route, already-open, release) and the three packages on a plugin-host
++//! root. Error texts are the original's (registry.ts, index.ts).
++use super::*;
++use crate::plugin_host::fiber::FiberState;
++use crate::plugin_host::loader::Catalog;
++use crate::plugin_host::{Root, RootFacts};
++use serde_json::json;
++use std::collections::HashMap;
++
++fn json_backend(root: &std::path::Path) -> Arc<StorageBackend> {
++    Arc::new(StorageBackend::Json { root: root.into() })
++}
++
++#[test]
++fn the_registry_refuses_duplicates_names_what_it_has_and_unregisters_only_its_own() {
++    let hub = Arc::new(Storage::default());
++    let missing = hub.backend("json").unwrap_err();
++    assert_eq!((missing.code, missing.message.as_str()), ("backend-not-found", "storage backend 'json' is not registered (registered: none)"));
++    let first = json_backend("/a".as_ref());
++    let unregister = hub.register("json", first.clone()).ok().unwrap();
++    let duplicate = hub.register("json", json_backend("/b".as_ref())).err().unwrap();
++    assert_eq!((duplicate.code, duplicate.message.as_str()), ("duplicate-backend", "storage backend 'json' is already registered"));
++    let _other = hub.register("memory", json_backend("/m".as_ref())).ok().unwrap();
++    assert_eq!(hub.backend_names(), ["json", "memory"]);
++    assert_eq!(hub.backend("sqlite").unwrap_err().message, "storage backend 'sqlite' is not registered (registered: json, memory)");
++    assert!(Arc::ptr_eq(&hub.backend("json").unwrap(), &first));
++    unregister();
++    // A successor's registration survives a stale disposer of its name.
++    let successor = json_backend("/c".as_ref());
++    let stale = hub.register("json", successor.clone()).ok().unwrap();
++    drop(stale);
++    assert!(Arc::ptr_eq(&hub.backend("json").unwrap(), &successor));
++}
++
++#[test]
++fn the_domain_form_mounts_once() {
++    let hub = Arc::new(Storage::default());
++    let unmount = hub.mount("domain").ok().unwrap();
++    assert!(hub.has_form("domain"));
++    let twice = hub.mount("domain").err().unwrap();
++    assert_eq!((twice.code, twice.message.as_str()), ("duplicate-mount", "storage form 'domain' is already mounted"));
++    unmount();
++    assert!(!hub.has_form("domain"));
++}
++
++#[test]
++fn open_routes_reserves_the_name_and_releases_it_on_close_or_failure() {
++    let dir = tempfile::tempdir().unwrap();
++    let hub = Arc::new(Storage::default());
++    let (json_root, other_root) = (dir.path().join("json"), dir.path().join("other"));
++    let _json = hub.register("json", json_backend(&json_root)).ok().unwrap();
++    let config = DomainConfig::parse(&json!({"backend": "json", "routes": {"routed": "other", "missing": "sqlite"}})).unwrap();
++    let facility = DomainFacility::new(hub.clone(), config);
++    assert_eq!((facility.route("schedule"), facility.route("routed")), ("json", "other"));
++
++    let schedule = facility.open("schedule").unwrap();
++    assert!(matches!(schedule.storage(), DomainStorage::Json(root) if root == &json_root));
++    assert!(json_root.is_dir());
++    #[cfg(unix)]
++    {
++        use std::os::unix::fs::PermissionsExt;
++        assert_eq!(std::fs::metadata(&json_root).unwrap().permissions().mode() & 0o777, 0o700);
++    }
++    let again = facility.open("schedule").err().unwrap();
++    assert_eq!((again.code, again.message.as_str()), ("already-open", "domain 'schedule' is already open"));
++    schedule.close();
++    let reopened = facility.open("schedule").unwrap();
++    drop(reopened);
++    assert!(!facility.is_open("schedule"));
++
++    // A failing open leaves the name free: the route's backend appears later.
++    let failed = facility.open("routed").err().unwrap();
++    assert_eq!((failed.code, failed.message.as_str()), ("backend-not-found", "storage backend 'other' is not registered (registered: json)"));
++    assert!(!facility.is_open("routed"));
++    let _other = hub.register("other", json_backend(&other_root)).ok().unwrap();
++    let routed = facility.open("routed").unwrap();
++    assert!(matches!(routed.storage(), DomainStorage::Json(root) if root == &other_root));
++    assert_eq!(facility.open("missing").err().map(|error| error.code), Some("backend-not-found"));
++}
++
++#[test]
++fn the_config_requires_a_backend() {
++    assert!(DomainConfig::parse(&json!({})).is_err());
++    assert_eq!(DomainConfig::parse(&json!({"backend": "json"})).unwrap().routes, BTreeMap::new());
++}
++
++fn root(home: &std::path::Path) -> Context {
++    Root::new(RootFacts {
++        home: home.into(),
++        cwd: "/".into(),
++        env: HashMap::new(),
++        platform: "darwin",
++        resolve_package: Box::new(|_| None),
++    })
++}
++
++#[tokio::test]
++async fn the_packages_provide_storage_domain_once_every_routed_backend_is_present() {
++    let home = tempfile::tempdir().unwrap();
++    let ctx = root(home.path());
++    let mount = |name: &str, config: Value| {
++        let plugin = crate::plugins::NativeCatalog.resolve(&ctx, name).unwrap();
++        ctx.plugin(plugin, config, Default::default()).unwrap()
++    };
++    // The domain form waits for the hub, then for every backend it routes to.
++    let domain = mount(DOMAIN_PACKAGE, json!({"backend": "json"}));
++    assert_ne!(domain.state(), FiberState::Active);
++    mount(STORAGE_PACKAGE, json!({}));
++    assert_eq!(domain.state(), FiberState::Active, "{:?}", domain.error());
++    assert!(ctx.get::<DomainFacility>(DOMAIN_SERVICE).is_none());
++    let root_dir = home.path().join("storages");
++    let json = mount(JSON_PACKAGE, json!({"root": root_dir.to_string_lossy()}));
++    assert_eq!(json.state(), FiberState::Active, "{:?}", json.error());
++    let facility = ctx.get::<DomainFacility>(DOMAIN_SERVICE).expect("storageDomain");
++    let storage = ctx.get::<Storage>(STORAGE_SERVICE).unwrap();
++    assert!(storage.has_form("domain"));
++    assert_eq!(storage.backend_names(), ["json"]);
++    assert_eq!(*ctx.get::<StorageBackend>(&backend_service_key("json")).unwrap(), StorageBackend::Json { root: root_dir.clone() });
++    let opened = facility.open("schedule").unwrap();
++    assert!(matches!(opened.storage(), DomainStorage::Json(root) if root == &root_dir));
++    drop(opened);
++
++    // Unloading the backend withdraws the facility and its registration.
++    json.stop(&ctx);
++    assert!(ctx.get::<DomainFacility>(DOMAIN_SERVICE).is_none());
++    assert!(storage.backend_names().is_empty());
++    assert!(!storage.has_form("domain"));
++
++    // A route to a backend nobody registers leaves the facility pending.
++    let pending = tempfile::tempdir().unwrap();
++    let other = root(pending.path());
++    for (name, config) in [
++        (STORAGE_PACKAGE, json!({})),
++        (JSON_PACKAGE, json!({"root": pending.path().join("s").to_string_lossy()})),
++        (DOMAIN_PACKAGE, json!({"backend": "json", "routes": {"session_projcache": "sqlite"}})),
++    ] {
++        let plugin = crate::plugins::NativeCatalog.resolve(&other, name).unwrap();
++        other.plugin(plugin, config, Default::default()).unwrap();
++    }
++    assert!(other.get::<DomainFacility>(DOMAIN_SERVICE).is_none());
++}
+--- a/runtime/src/schedule_activity/destination.rs
++++ b/runtime/src/schedule_activity/destination.rs
+@@ -146,16 +146,40 @@
+         .transpose()
+         .map(|archived| archived.unwrap_or(false))
+         .map_err(RunError::Storage)
++}
++
++/// What [`binding`] needs from storage, read off the host thread: the
++/// stored header of the destination (`None` when it has none).
++struct StoredDestination {
++    header: Result<Option<Header>, RunError>,
++}
++
++/// The storage reads of a destination (real I/O, off the host thread): an
++/// archived Session refuses delivery; the stored header is kept for the host
++/// stage, whose live checks come first.
++fn stored_destination(targets: &ScheduleTargets, id: &WireText) -> Result<StoredDestination, RunError> {
++    if archived(targets, id)? {
++        return Err(RunError::Archived(id.clone()));
++    }
++    let header = targets
++        .sessions
++        .as_ref()
++        .map_err(|error| RunError::Storage(error.clone()))
++        .and_then(|sessions| sessions.workspace_file_session(id, false).map_err(RunError::Storage))
++        .map(|stored| stored.map(|(header, _)| header));
++    Ok(StoredDestination { header })
+ }
+ 
++/// Resolve the destination's sink on the host thread: a live Agent, the
++/// Session's bound writer, or a writer opened or created here (host state:
++/// the live writer table).
+ fn binding(
+     targets: &ScheduleTargets,
+     id: WireText,
+     create: Option<super::CreateSpec>,
++    stored: StoredDestination,
+ ) -> Result<ResolvedDelivery, RunError> {
+-    if archived(targets, &id)? {
+-        return Err(RunError::Archived(id));
+-    }
++    crate::debug_assert_host_thread!();
+     if let Some(agent) = targets
+         .agents
+         .as_ref()
+@@ -202,13 +226,7 @@
+             wake: targets.wake.clone(),
+         });
+     }
+-    let header = targets
+-        .sessions
+-        .as_ref()
+-        .map_err(|error| RunError::Storage(error.clone()))?
+-        .workspace_file_session(&id, false)
+-        .map_err(RunError::Storage)?
+-        .map(|(header, _)| header);
++    let header = stored.header?;
+     let opened = match (header, create) {
+         (Some(header), _) if header.delegation_depth != 0 => {
+             return Err(RunError::TargetUnavailable(
+@@ -323,32 +341,60 @@
+ 
+ /// Check the previous destination without creating a Session or opening an
+ /// Agent. An offline SQLite Session can still hold its acknowledged reminder.
++/// Storage work off the host thread (`offthread::blocking`); a panic fails
++/// the delivery as a storage error carrying the panic message, as the joined
++/// `spawn_blocking` task's `JoinError` did.
++async fn off_host<T: Send + 'static>(
++    job: impl FnOnce() -> Result<T, RunError> + Send + 'static,
++) -> Result<T, RunError> {
++    crate::offthread::blocking(move || {
++        std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).unwrap_or_else(|panic| {
++            let message = panic
++                .downcast_ref::<&str>()
++                .map(|text| (*text).to_owned())
++                .or_else(|| panic.downcast_ref::<String>().cloned());
++            Err(RunError::Storage(match message {
++                Some(message) => format!("task panicked with message {message:?}"),
++                None => "task panicked".into(),
++            }))
++        })
++    })
++    .await
++}
++
+ pub(super) async fn outstanding(
+     targets: ScheduleTargets,
+     session: WireText,
+     message: WireText,
+ ) -> Result<(bool, Option<Holder>), RunError> {
+-    tokio::task::spawn_blocking(move || {
+-        if archived(&targets, &session)? {
+-            return Ok((false, None));
+-        }
+-        if let Some(agent) = targets
+-            .agents
+-            .as_ref()
+-            .and_then(|agents| agents.schedule_agent(&session))
+-        {
+-            let waiting = agent.has_reminder(&message).map_err(RunError::Storage)?;
+-            return Ok((waiting, Some(Holder::Live(Arc::downgrade(&agent)))));
+-        }
+-        if let Some(writer) = targets
+-            .writers
+-            .as_ref()
+-            .and_then(|writers| writers.bound(&session))
+-        {
+-            let inbox = writer.inbox().map_err(RunError::Storage)?;
+-            let holder = targets.wake.is_some().then(|| Holder::Spine(Arc::downgrade(&writer)));
+-            return Ok((has_message(&inbox, &message), holder));
+-        }
++    // The archive state is storage (off the host thread); the live Agent
++    // and the bound writer are host state; an offline Session's stored
++    // inbox is storage again.
++    let archived_now = {
++        let (targets, session) = (targets.clone(), session.clone());
++        off_host(move || archived(&targets, &session)).await?
++    };
++    if archived_now {
++        return Ok((false, None));
++    }
++    if let Some(agent) = targets
++        .agents
++        .as_ref()
++        .and_then(|agents| agents.schedule_agent(&session))
++    {
++        let waiting = agent.has_reminder(&message).map_err(RunError::Storage)?;
++        return Ok((waiting, Some(Holder::Live(Arc::downgrade(&agent)))));
++    }
++    if let Some(writer) = targets
++        .writers
++        .as_ref()
++        .and_then(|writers| writers.bound(&session))
++    {
++        let inbox = writer.inbox().map_err(RunError::Storage)?;
++        let holder = targets.wake.is_some().then(|| Holder::Spine(Arc::downgrade(&writer)));
++        return Ok((has_message(&inbox, &message), holder));
++    }
++    let waiting = off_host(move || {
+         let check = || -> Result<bool, String> {
+             let store = targets.sessions.as_ref().map_err(Clone::clone)?;
+             let Some((header, _)) = store.workspace_file_session(&session, false)? else {
+@@ -357,17 +403,16 @@
+             let history = store.read_history(&header)?;
+             Ok(has_message(history.inbox()?, &message))
+         };
+-        let waiting = match check() {
++        Ok(match check() {
+             Ok(waiting) => waiting,
+             Err(error) => {
+                 eprintln!("Schedule could not inspect the previous Session inbox: {error}");
+                 false
+             }
+-        };
+-        Ok((waiting, None))
++        })
+     })
+-    .await
+-    .map_err(|error| RunError::Storage(error.to_string()))?
++    .await?;
++    Ok((waiting, None))
+ }
+ 
+ impl ScheduleActivity {
+@@ -423,33 +468,36 @@
+                 }
+             }
+         };
+-        tokio::task::spawn_blocking(move || {
+-            let reserved_target = create.is_some();
+-            let workspace = create
+-                .as_ref()
+-                .and_then(|spec| spec.cwd.clone())
+-                .zip(targets.workspaces.clone())
+-                .zip(targets.sessions.as_ref().ok().cloned())
+-                .map(|((directory, registry), sessions)| WorkspaceJoin {
+-                    registry,
+-                    sessions,
+-                    directory,
+-                });
+-            let mut target = binding(&targets, reserved, create)?;
+-            target.workspace = workspace;
+-            if reserved_target {
+-                if let Some(maximum) = targets.title_max_bytes {
+-                    if let Err(error) = schedule_session_title(&task, fresh, maximum)
+-                        .and_then(|title| target.name(title))
+-                    {
+-                        eprintln!("Schedule Session title could not be set: {error}");
+-                    }
+-                }
++        let reserved_target = create.is_some();
++        // Storage reads and the title (time zone data) off the host thread;
++        // the writer is resolved on it.
++        let (stored, title) = {
++            let (targets, id) = (targets.clone(), reserved.clone());
++            let maximum = targets.title_max_bytes.filter(|_| reserved_target);
++            off_host(move || {
++                let title = maximum.map(|maximum| schedule_session_title(&task, fresh, maximum));
++                stored_destination(&targets, &id).map(|stored| (stored, title))
++            })
++            .await?
++        };
++        let workspace = create
++            .as_ref()
++            .and_then(|spec| spec.cwd.clone())
++            .zip(targets.workspaces.clone())
++            .zip(targets.sessions.as_ref().ok().cloned())
++            .map(|((directory, registry), sessions)| WorkspaceJoin {
++                registry,
++                sessions,
++                directory,
++            });
++        let mut target = binding(&targets, reserved, create, stored)?;
++        target.workspace = workspace;
++        if let Some(title) = title {
++            if let Err(error) = title.and_then(|title| target.name(title)) {
++                eprintln!("Schedule Session title could not be set: {error}");
+             }
+-            Ok(target)
+-        })
+-        .await
+-        .map_err(|error| RunError::Storage(error.to_string()))?
++        }
++        Ok(target)
+     }
+ }
+ 

@@ -1,0 +1,6 @@
+**No BLOCKER.** The per-activity watch channel fixes the stale-receiver identity issue. The `GroupKiller` lock also closes the reported guard-versus-reaper race: it covers both the kill decision and `child.wait()`. The `waitid(P_PID, …, WEXITED | WNOWAIT)` use is appropriate on macOS and Linux; the loop retries `EINTR`, and other errors fall through to `child.wait()`.
+
+**SHOULD-FIX** — [piped_spawn.rs](/Users/potato-m6/factory/dsh-rust-port-checks/rust-spine/work/runtime/src/plugins/shell/piped_spawn.rs:348): the termination ladder still calls `kill_group(pid, …)` without the reaper lock. Its exit-observed branches can run after the leader has been reaped, when that group ID may have been reused. The unclaimed-handle path at line 149 has the same exposure. Route these kills through ownership-aware coordination too.
+
+This was a read-only review; I did not run builds or tests.
+EXIT 0

@@ -1369,7 +1369,7 @@ async fn intent_listeners_are_awaited_before_the_mutation() {
             let (log, gate, workspace) = (write_log.clone(), write_gate.clone(), workspace.clone());
             Box::pin(async move {
                 let intent = next().await?;
-                log.lock().unwrap().push(format!("entered {} {intent:?}", target.display_path.rsplit('/').next().unwrap()));
+                log.lock().unwrap().push(format!("entered {} {intent:?}", target.display_path.rsplit(['/', '\\']).next().unwrap()));
                 gate.notified().await;
                 let captured = std::fs::read_to_string(workspace.join("a.txt")).unwrap();
                 log.lock().unwrap().push(format!("captured {captured:?}"));
@@ -1384,7 +1384,7 @@ async fn intent_listeners_are_awaited_before_the_mutation() {
             Box::pin(async move {
                 tokio::task::yield_now().await;
                 log.lock().unwrap().push("edit refused".into());
-                Err(FsError::new(format!("edit of {} refused", target.display_path.rsplit('/').next().unwrap()), FsErrorCode::NotObserved))
+                Err(FsError::new(format!("edit of {} refused", target.display_path.rsplit(['/', '\\']).next().unwrap()), FsErrorCode::NotObserved))
             }) as IntentFuture<FsVersion>
         }))
         .unwrap();
@@ -1399,20 +1399,23 @@ async fn intent_listeners_are_awaited_before_the_mutation() {
             }) as IntentFuture<FsVersion>
         }))
         .unwrap();
-    let released = async {
-        // Bounded: a chain that never reaches the listener fails instead of hanging.
-        for _ in 0..10_000 {
-            if log.lock().unwrap().iter().any(|line| line.starts_with("entered a.txt")) {
-                break;
-            }
-            tokio::task::yield_now().await;
+    // The display path is the platform's resolved path (win32 separators on Windows).
+    let entered = || log.lock().unwrap().iter().any(|line| line.starts_with("entered a.txt"));
+    let write = h.call(&agent, "write", json!({"file_path": "a.txt", "content": "after\n"}));
+    tokio::pin!(write);
+    // Bounded by time, not by yields: the write's file work on the blocking pool
+    // can outlast any fixed number of yields on a slow runner.
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !entered() {
+        assert!(tokio::time::Instant::now() < deadline, "the write-intent listener never ran");
+        tokio::select! {
+            done = &mut write => panic!("the write finished before its intent listener ran: {}", done.text),
+            () = tokio::time::sleep(std::time::Duration::from_millis(1)) => {}
         }
-        let entered = log.lock().unwrap().iter().any(|line| line.starts_with("entered a.txt"));
-        gate.notify_one();
-        assert!(entered, "the write-intent listener never ran");
-        assert_eq!(h.read("a.txt"), "before\n", "the write waits for the listener");
-    };
-    let (written, ()) = tokio::join!(h.call(&agent, "write", json!({"file_path": "a.txt", "content": "after\n"})), released);
+    }
+    gate.notify_one();
+    assert_eq!(h.read("a.txt"), "before\n", "the write waits for the listener");
+    let written = write.await;
     assert!(!written.is_error, "{}", written.text);
     assert_eq!(h.read("a.txt"), "after\n");
     // The chain ends in the caller's own fallback (`() => last`): the editor's
@@ -1423,7 +1426,8 @@ async fn intent_listeners_are_awaited_before_the_mutation() {
     let refused = h.call(&agent, "edit", json!({"file_path": "b.txt", "old_string": "keep", "new_string": "lost"})).await;
     assert!(refused.is_error);
     // The refusal keeps its code (FS_NOT_OBSERVED gets the tool's remediation text).
-    assert_eq!(refused.text, "Error: cannot modify \"{{cwd}}/b.txt\": file has not been read \u{2014} read the file, then retry");
+    let separator = std::path::MAIN_SEPARATOR;
+    assert_eq!(refused.text, format!("Error: cannot modify \"{{{{cwd}}}}{separator}b.txt\": file has not been read \u{2014} read the file, then retry"));
     assert_eq!(h.read("b.txt"), "keep\n");
     let patch = "*** Begin Patch\n*** Delete File: gone.txt\n*** End Patch";
     let deleted = h.call(&agent, "apply_patch", json!({"input": patch})).await;

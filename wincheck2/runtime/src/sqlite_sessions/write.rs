@@ -852,7 +852,7 @@ mod tests {
         super::super::schema::upgrade(&mut db, &store.database, Encoding::Zstd).unwrap();
         let id = "writer-fixture";
         let header_text =
-            format!(r#"{{"id":"{id}","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50}}"#);
+            format!(r#"{{"id":"{id}","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50,"isSeeded":false}}"#);
         let header = sqlite_header(&header_text).unwrap();
         db.execute(
             SqlFile::StoreInsertSegment.text().unwrap(),
@@ -1025,7 +1025,7 @@ mod tests {
         )
         .unwrap();
         let header = sqlite_header(&format!(
-            r#"{{"id":"writer-fixture","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50}}"#
+            r#"{{"id":"writer-fixture","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50,"isSeeded":false}}"#
         ))
         .unwrap();
 
@@ -1107,6 +1107,8 @@ mod tests {
         writer.append_batch(&[event(0)]).unwrap();
         drop(writer);
         let db = Connection::open(&store.database).unwrap();
+        // Corrupt rows the store never rewrites: lift the append-only guard first.
+        db.execute_batch("DROP TRIGGER events_no_update").unwrap();
         db.execute(
             "UPDATE events SET type='request/header', data=?1, codec=?2, source_seqs=?3 WHERE seq=0",
             params![r#"{"header":{"tools":[{"deferLoading":false}]}}"#, crate::session_sql::EVENT_CODEC_JSON, r#"["bad"]"#],
@@ -1124,6 +1126,8 @@ mod tests {
         writer.append_batch(&[event(0), event(1)]).unwrap();
         drop(writer);
         let db = Connection::open(&store.database).unwrap();
+        // Corrupt rows the store never rewrites: lift the append-only guard first.
+        db.execute_batch("DROP TRIGGER events_no_update").unwrap();
         db.execute(
             "UPDATE events SET type='agent/inbox/spliced', data=?1, codec=?2 WHERE seq=0",
             params![r#"{"inserted":[{"source":{}}]}"#, crate::session_sql::EVENT_CODEC_JSON],

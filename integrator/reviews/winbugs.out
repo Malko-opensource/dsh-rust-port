@@ -1,0 +1,4 @@
+**No BLOCKER, SHOULD-FIX, or NIT found. Verdict: integrate.**
+
+The Windows inode path now formats the rounded `f64` with shortest decimal digits and pads them to the integer’s full width. The new test covers the round 2 failure at `u64::MAX`, the `2^53 + 1` rounding case, zero, and an exact integer. The patch’s other changes match the areas reviewed in round 2; I found no new regression. This was a read-only review, with no test run.
+EXIT 0

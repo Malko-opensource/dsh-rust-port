@@ -33,14 +33,79 @@ pub struct SpawnError {
     pub failure: crate::plugins::permissions::sandbox::SpawnFailure,
 }
 
+/// An output pipe of the child (stdout or stderr).
+#[cfg(unix)]
+pub type OutputPipe = tokio::net::unix::pipe::Receiver;
+/// The child's end of the fd-7 control socket, host side.
+#[cfg(unix)]
+pub type ControlStream = tokio::net::UnixStream;
+#[cfg(not(unix))]
+pub use unsupported::{Unsupported as ControlStream, Unsupported as OutputPipe};
+
+/// Off Unix no child is ever spawned ([`spawn`] fails with `worker-exit`),
+/// so the pipe and socket types are uninhabited: code that would read them
+/// type-checks but can never run.
+#[cfg(not(unix))]
+mod unsupported {
+    use std::io;
+    use std::pin::Pin;
+    use std::task::{Context, Poll};
+    use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+
+    pub enum Unsupported {}
+
+    impl Unsupported {
+        pub fn into_split(self) -> (Self, Self) {
+            match self {}
+        }
+    }
+
+    impl AsyncRead for Unsupported {
+        fn poll_read(self: Pin<&mut Self>, _: &mut Context<'_>, _: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+            match *self.get_mut() {}
+        }
+    }
+
+    impl AsyncWrite for Unsupported {
+        fn poll_write(self: Pin<&mut Self>, _: &mut Context<'_>, _: &[u8]) -> Poll<io::Result<usize>> {
+            match *self.get_mut() {}
+        }
+        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            match *self.get_mut() {}
+        }
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            match *self.get_mut() {}
+        }
+    }
+}
+
 /// A live child: its group, output pipes, control socket and exit.
 pub struct Spawned {
     pub pid: i32,
-    pub stdout: Option<tokio::net::unix::pipe::Receiver>,
-    pub stderr: Option<tokio::net::unix::pipe::Receiver>,
-    pub control: Option<tokio::net::UnixStream>,
+    pub stdout: Option<OutputPipe>,
+    pub stderr: Option<OutputPipe>,
+    pub control: Option<ControlStream>,
     /// `None` until the process exits.
     pub exit: watch::Receiver<Option<Outcome>>,
+    /// Kills the group if the owner goes away first.
+    pub guard: GroupGuard,
+}
+
+/// Kills the child's process group when dropped before the child was
+/// reaped: an owner dropped by a panic, a timeout or the runtime's shutdown
+/// (whose tasks, the termination ladder included, never run again) leaves no
+/// Node process behind. The decision is made under the reaper's lock, so a
+/// reaped (possibly reused) id is never signalled.
+pub struct GroupGuard {
+    #[cfg(unix)]
+    killer: crate::plugins::shell::piped_spawn::GroupKiller,
+}
+
+impl Drop for GroupGuard {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        self.killer.kill_unreaped();
+    }
 }
 
 /// The child environment request: every ambient entry removed except the
@@ -80,7 +145,8 @@ pub async fn spawn(argv: Vec<String>, cwd: String) -> Result<Spawned, SpawnError
         },
     })?;
     let exit = forward_exit(handle.exit());
-    Ok(Spawned { pid: handle.pid, stdout: handle.stdout.take(), stderr: handle.stderr.take(), control: handle.control.take(), exit })
+    let guard = GroupGuard { killer: handle.group_killer() };
+    Ok(Spawned { pid: handle.pid, stdout: handle.stdout.take(), stderr: handle.stderr.take(), control: handle.control.take(), exit, guard })
 }
 
 /// The seam's exit facts as this module's [`Outcome`].
@@ -102,7 +168,7 @@ fn forward_exit(
 pub async fn spawn(argv: Vec<String>, _cwd: String) -> Result<Spawned, SpawnError> {
     Err(SpawnError {
         message: "PTC Node processes need a Unix host in this build".into(),
-        failure: crate::plugins::permissions::sandbox::SpawnFailure { code: None, syscall: None, path: Some(argv[0].clone()) },
+        failure: crate::plugins::permissions::sandbox::SpawnFailure { code: None, syscall: None, path: argv.first().cloned() },
     })
 }
 

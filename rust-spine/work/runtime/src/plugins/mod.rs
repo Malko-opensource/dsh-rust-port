@@ -37,11 +37,13 @@ pub mod permissions;
 pub mod plugin_inventory;
 pub mod plugin_manager;
 pub mod recommendations;
+pub mod schedule;
 pub mod session;
 pub mod session_persistence_jsonl;
 pub mod shell;
 pub mod skill;
 pub mod spill;
+pub mod storage;
 pub mod subagent;
 pub mod team;
 pub mod subprocess_terminal;
@@ -159,6 +161,17 @@ fn served(name: &str, recorded: bool) -> Option<Arc<dyn Plugin>> {
         return Some(plugin);
     }
     if let Some(plugin) = spill::plugin(name) {
+        return Some(plugin);
+    }
+    // dsh-storage, dsh-storage-json, dsh-storage-domain (the `storage` hub,
+    // the `json` backend and `storageDomain`, which dsh-schedule opens its
+    // domain through).
+    if let Some(plugin) = storage::plugin(name) {
+        return Some(plugin);
+    }
+    // dsh-schedule (the `schedule` service; the desktop shell serves its own
+    // and provides it into its root) and dsh-tool-schedule.
+    if let Some(plugin) = schedule::plugin(name) {
         return Some(plugin);
     }
     // dsh-file-reference-local is served since the spine's Agents::list and

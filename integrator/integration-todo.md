@@ -589,3 +589,18 @@ Append these to integrator/integration-todo.md first.
   - **Replay 8/48**, the same set as cycle 14.
 - Thread policy: 210 against a baseline of 216. I locked in the new baseline of 210 with `--write-baseline`.
 - `~/dsh-build/core-schedule` can now be deleted.
+- Round E started 2026-12-15 with 3 workers: spine-E (rust-spine), winbugs (wincheck2, up to 3 CI runs on ci/winbugs) and ask-cordis (core-ask-cordis). Resources at start: load 5.4/12, 21 GB free, swap 0, ~/dsh-build 69 GB, 4 slots. Decision: 3 workers.
+
+### 2026-12-15 — cycle 16 landed: winbugs
+- Fixes:
+  - sqlite_sessions fixtures (`isSeeded`);
+  - session_fork: `writers.fork` now runs on the host task (real bug, all OSes);
+  - startup audit: reference script realm bug, and the test now runs on all OSes;
+  - fs intent test separators;
+  - hmr Windows paths, URLs and errors;
+  - inspector `cut()` with CancelIoEx;
+  - desktop-core quit-inspection expectation.
+- Windows CI: 89 → 49 runtime failures; desktop-core 1 → 0. Run 49465153964 took 25.1 min. Run 49468606819 was cancelled after 3.3 min, so the final review fixes were not run on Windows, only the cross-check. Branch and cache deleted.
+- Checks: lib suite 2439/11 (the known 11), desktop 0, desktop-core 16/0/5, port 571/0, thread policy 210, dsh build 0, **replay 8/48**.
+- Note: `pgrep -fl dsh-ptc-runtime-node` also matches shell command lines. Use `pgrep -lf 'dsh-ptc-runtime-node.*process.js'`.
+- Remaining Windows failures (49): ssh 9, permissions 9, spill 4, skill 3, agentflow/user_questions thread policy 7, context 3, terminal 3, 11 singles. Mostly Unix-only test assumptions.

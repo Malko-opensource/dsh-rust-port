@@ -298,6 +298,7 @@ macro_rules! need_node {
     };
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn runs_erasable_typescript_in_the_resolved_directory_with_an_empty_environment() {
     need_node!();
@@ -312,6 +313,7 @@ async fn runs_erasable_typescript_in_the_resolved_directory_with_an_empty_enviro
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn returns_binding_values_and_preserves_typed_binding_rejection() {
     need_node!();
@@ -329,6 +331,7 @@ async fn returns_binding_values_and_preserves_typed_binding_rejection() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn returns_cleanly_while_an_unawaited_binding_call_is_still_running() {
     need_node!();
@@ -341,6 +344,7 @@ async fn returns_cleanly_while_an_unawaited_binding_call_is_still_running() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn retains_raw_native_stdout_and_stderr() {
     need_node!();
@@ -353,6 +357,7 @@ async fn retains_raw_native_stdout_and_stderr() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn reports_program_failures_lossy_output_and_the_output_cap() {
     need_node!();
@@ -394,6 +399,7 @@ async fn uses_the_default_deadline_and_caps_explicit_requests() {
     assert_eq!((relative.code, relative.message.as_str()), (Some(PtcRuntimeErrorCode::InvalidArgument), "ptc-runtime-node: cwd must be absolute"));
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn ends_an_unfinished_program_at_its_elapsed_deadline() {
     need_node!();
@@ -410,6 +416,7 @@ async fn ends_an_unfinished_program_at_its_elapsed_deadline() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn cancels_a_live_program_and_disposal_rejects_later_runs() {
     need_node!();
@@ -462,6 +469,7 @@ async fn cancels_a_live_program_and_disposal_rejects_later_runs() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn retained_owners_keep_state_isolate_owners_and_release() {
     need_node!();
@@ -489,6 +497,7 @@ async fn retained_owners_keep_state_isolate_owners_and_release() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn preserves_state_after_a_cooperative_timeout_during_a_tool_wait() {
     need_node!();
@@ -506,6 +515,7 @@ async fn preserves_state_after_a_cooperative_timeout_during_a_tool_wait() {
     s.runtime.dispose().await.unwrap();
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn rejects_overlapping_runs_for_one_owner() {
     need_node!();
@@ -543,6 +553,7 @@ async fn rejects_overlapping_runs_for_one_owner() {
     s.runtime.dispose().await.unwrap();
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn reports_a_missing_node_loudly() {
     need_node!();
@@ -555,4 +566,92 @@ async fn reports_a_missing_node_loudly() {
     let error = runtime.run(spec).await.unwrap().error.unwrap();
     assert_eq!(error.kind, PtcFailureKind::WorkerExit);
     assert!(error.message.starts_with("PTC programs need Node.js (/nonexistent/node)"), "{}", error.message);
+}
+
+/// Off Unix the launch has no fd-7 control socket or process group, so a
+/// run fails loudly as `worker-exit` instead of running anything.
+#[cfg(not(unix))]
+#[tokio::test]
+async fn runs_fail_as_worker_exit_off_unix() {
+    let (config, completion) = &modes()[0];
+    let s = setup(config.clone());
+    let r = s.run(&completion("1")).await;
+    let error = r.error.expect("a run must fail off Unix");
+    assert_eq!(error.kind, PtcFailureKind::WorkerExit, "{}", error.message);
+    assert!(error.message.contains("PTC Node processes need a Unix host in this build"), "{}", error.message);
+    assert_eq!(r.value, None);
+    s.runtime.dispose().await.unwrap();
+}
+
+/// A test that fails (panics) or gives up (times out) while its program
+/// spins in the Node child must not leave the child running: dropping the
+/// runtime's tasks drops the worker, whose group guard kills the child.
+/// Each case runs on its own runtime, as a failing `#[tokio::test]` does,
+/// and shuts it down with a deadline so a regression fails instead of hanging.
+#[cfg(unix)]
+#[test]
+fn a_failing_or_timed_out_test_leaves_no_node_child() {
+    need_node!();
+    for panics in [true, false] {
+        let s = setup(json!({"executionMode": "per-call"}));
+        let watched = std::path::Path::new(&s.cwd()).join("pid");
+        let child = Arc::new(std::sync::atomic::AtomicI32::new(0));
+        let seen = child.clone();
+        let outcome = std::thread::Builder::new()
+            .name(format!("ptc-orphan-{panics}"))
+            .spawn(move || {
+                let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    runtime.block_on(async move {
+                        let run = s.run_with(
+                            "const fs = await import(\"node:fs\"); fs.writeFileSync(\"pid\", String((await import(\"node:process\")).pid)); for (;;) {}",
+                            PtcRunRequest { timeout_ms: Some(None), ..Default::default() },
+                        );
+                        tokio::pin!(run);
+                        let started = async {
+                            loop {
+                                if let Some(pid) = std::fs::read_to_string(&watched).ok().and_then(|pid| pid.trim().parse().ok()) {
+                                    seen.store(pid, std::sync::atomic::Ordering::SeqCst);
+                                    break;
+                                }
+                                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                            }
+                        };
+                        tokio::select! {
+                            _ = &mut run => panic!("a hot loop cannot settle"),
+                            () = started => {}
+                        }
+                        if panics {
+                            panic!("deliberate failure while the program runs");
+                        }
+                        let late = tokio::time::timeout(std::time::Duration::from_millis(200), &mut run).await;
+                        assert!(late.is_err(), "the hot loop timed out");
+                    })
+                }));
+                runtime.shutdown_timeout(std::time::Duration::from_secs(5));
+                result.is_err()
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+        assert_eq!(outcome, panics);
+        let pid = child.load(std::sync::atomic::Ordering::SeqCst);
+        assert!(pid > 0, "the program reported its pid");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let gone = loop {
+            // SAFETY: signal 0 only checks whether the process exists.
+            if unsafe { libc::kill(pid, 0) } != 0 {
+                break true;
+            }
+            if std::time::Instant::now() > deadline {
+                break false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        };
+        if !gone {
+            // Do not leave the orphan this test exists to catch.
+            unsafe { libc::kill(-pid, libc::SIGKILL) };
+        }
+        assert!(gone, "the Node child {pid} outlived its test (panics: {panics})");
+    }
 }

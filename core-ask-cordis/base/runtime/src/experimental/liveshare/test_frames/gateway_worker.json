@@ -1,0 +1,6884 @@
+[
+ {
+  "name": "handshake headers and connection",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": [],
+      "ownerCredential": "owner-credential"
+     }
+    }
+   },
+   {
+    "open": -1
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token",
+     "x-liveshare-owner-credential": "owner-credential"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 1
+   }
+  ]
+ },
+ {
+  "name": "platform",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": [],
+      "platform": "linux"
+     }
+    }
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "22222222-2222-4222-9222-222222222222",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   }
+  ],
+  "console": [],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&platform=linux&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "full spec in the url",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "selected",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": [
+       "a",
+       "b"
+      ],
+      "sessionMode": "write",
+      "allowsFork": true,
+      "expiresAt": "2030-01-01T00:00:00.000Z",
+      "ownerCredential": ""
+     }
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   }
+  ],
+  "console": [],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=selected&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection&allowsFork=1&sessionMode=write&allowedSubjectId=a&allowedSubjectId=b&expiresAt=2030-01-01T00%3A00%3A00.000Z",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "identical registration",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   }
+  ],
+  "console": [],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "replace and unknown removal",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": 0
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "22222222-2222-4222-9222-222222222222",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Renamed",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": 0
+   },
+   {
+    "cmd": {
+     "type": "remove-share",
+     "shareId": "absent"
+    }
+   },
+   {
+    "cmd": {
+     "type": "remove-share",
+     "shareId": "share"
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker dropping one share by owner command share=absent"
+   ],
+   [
+    "warn",
+    "[liveshare] worker dropping one share by owner command share=share"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 1
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Renamed&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   }
+  ]
+ },
+ {
+  "name": "malformed command",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-shre"
+    }
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "nope",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker refused one owner command"
+   ],
+   [
+    "warn",
+    "[liveshare] worker refused one owner command"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": []
+ },
+ {
+  "name": "shutdown",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "22222222-2222-4222-9222-222222222222",
+     "share": {
+      "shareId": "other",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "cmd": {
+     "type": "shutdown"
+    }
+   },
+   {
+    "cmd": {
+     "type": "remove-share",
+     "shareId": "share"
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker shutting down command=shutdown shares=2"
+   ],
+   [
+    "warn",
+    "[liveshare] worker dropping one share by owner command share=share"
+   ]
+  ],
+  "exits": [
+   0
+  ],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=other&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   }
+  ]
+ },
+ {
+  "name": "disconnect",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "disconnect": true
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker lost its host connection shares=1"
+   ]
+  ],
+  "exits": [
+   0
+  ],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   }
+  ]
+ },
+ {
+  "name": "no ipc",
+  "steps": [
+   {
+    "noIpc": true
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   }
+  ],
+  "console": [],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 1
+   }
+  ]
+ },
+ {
+  "name": "request routing",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-rpc",
+      "id": 5,
+      "body": {
+       "op": "read",
+       "id": 9
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "advance": 7
+   },
+   {
+    "respond": {
+     "request": 0,
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "id": 5,
+     "shareId": "share",
+     "status": 200,
+     "body": {
+      "value": "ok"
+     }
+    }
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-rpc",
+      "id": 6,
+      "body": {
+       "op": "read"
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "respond": {
+     "request": 1,
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "id": 6,
+     "shareId": "share",
+     "status": 204
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "token": "T0",
+    "id": 5,
+    "shareId": "share",
+    "body": {
+     "op": "read",
+     "id": 9
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "token": "T1",
+    "id": 6,
+    "shareId": "share",
+    "body": {
+     "op": "read"
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   }
+  ],
+  "console": [
+   [
+    "log",
+    "[liveshare] worker read received share=share relayId=5 op=read streamId=9"
+   ],
+   [
+    "log",
+    "[liveshare] worker read answered share=share relayId=5 op=unknown streamId=- status=200 elapsedMs=7"
+   ],
+   [
+    "log",
+    "[liveshare] worker read received share=share relayId=6 op=read streamId=-"
+   ],
+   [
+    "log",
+    "[liveshare] worker read answered share=share relayId=6 op=unknown streamId=- status=204 elapsedMs=0"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [
+     "{\"type\":\"share-rpc-res\",\"id\":5,\"status\":200,\"body\":{\"value\":\"ok\"}}",
+     "{\"type\":\"share-rpc-res\",\"id\":6,\"status\":204}"
+    ],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 1
+   }
+  ]
+ },
+ {
+  "name": "cancellation",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-rpc",
+      "id": 5,
+      "body": {
+       "op": "read"
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-rpc",
+      "id": 5,
+      "body": {
+       "op": "read"
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-rpc-cancel",
+      "id": 99
+     }
+    ]
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-rpc-cancel",
+      "id": 5
+     }
+    ]
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-rpc",
+      "id": 7,
+      "body": {
+       "op": "read"
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "close": [
+     -1,
+     1000,
+     "done"
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "token": "T0",
+    "id": 5,
+    "shareId": "share",
+    "body": {
+     "op": "read"
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   },
+   {
+    "type": "share-rpc-cancel",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "token": "T0",
+    "shareId": "share",
+    "id": 5
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "token": "T1",
+    "id": 5,
+    "shareId": "share",
+    "body": {
+     "op": "read"
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   },
+   {
+    "type": "share-rpc-cancel",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "token": "T1",
+    "shareId": "share",
+    "id": 5
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "token": "T2",
+    "id": 7,
+    "shareId": "share",
+    "body": {
+     "op": "read"
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   },
+   {
+    "type": "share-rpc-cancel",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "token": "T2",
+    "shareId": "share",
+    "id": 7
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "log",
+    "[liveshare] worker read received share=share relayId=5 op=read streamId=-"
+   ],
+   [
+    "log",
+    "[liveshare] worker read received share=share relayId=5 op=read streamId=-"
+   ],
+   [
+    "log",
+    "[liveshare] worker read received share=share relayId=7 op=read streamId=-"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1000 reason=unknown socketReason=done retryMs=500"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   }
+  ]
+ },
+ {
+  "name": "dropped answers",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "respond": {
+     "token": "unknown",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "id": 1,
+     "shareId": "share",
+     "status": 200
+    }
+   },
+   {
+    "respond": {
+     "token": "unknown",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "id": 1,
+     "shareId": "absent",
+     "status": 200
+    }
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-rpc",
+      "id": 8,
+      "body": {
+       "op": "read"
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "respond": {
+     "request": 0,
+     "registrationToken": "22222222-2222-4222-9222-222222222222",
+     "id": 8,
+     "shareId": "share",
+     "status": 200
+    }
+   },
+   {
+    "setReadyState": [
+     -1,
+     2
+    ]
+   },
+   {
+    "respond": {
+     "request": 0,
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "id": 8,
+     "shareId": "share",
+     "status": 200
+    }
+   },
+   {
+    "respond": {
+     "request": 0,
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "id": 8,
+     "shareId": "share",
+     "status": 200
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "token": "T0",
+    "id": 8,
+    "shareId": "share",
+    "body": {
+     "op": "read"
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker dropped late read response relayId=1"
+   ],
+   [
+    "log",
+    "[liveshare] worker read received share=share relayId=8 op=read streamId=-"
+   ],
+   [
+    "warn",
+    "[liveshare] worker cannot deliver read response share=share relayId=8 — gateway is not connected"
+   ],
+   [
+    "warn",
+    "[liveshare] worker dropped late read response relayId=8"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 2
+   }
+  ]
+ },
+ {
+  "name": "access state replay",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": [],
+      "expiresAt": "2030-01-01T00:00:00Z"
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-access-state",
+      "version": 2,
+      "accessMode": "selected",
+      "allowedSubjectIds": [
+       "bob"
+      ],
+      "sessionMode": "view",
+      "allowsFork": true,
+      "expiresAt": "2030-02-01T00:00:00Z"
+     }
+    ]
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-access-state",
+      "version": 1,
+      "accessMode": "selected",
+      "allowedSubjectIds": [
+       "bob"
+      ],
+      "sessionMode": "write",
+      "allowsFork": true,
+      "expiresAt": "2030-02-01T00:00:00Z"
+     }
+    ]
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-access-state",
+      "version": 2,
+      "accessMode": "selected",
+      "allowedSubjectIds": [
+       "bob"
+      ],
+      "sessionMode": "write",
+      "allowsFork": true,
+      "expiresAt": "2030-02-01T00:00:00Z"
+     }
+    ]
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-access-state",
+      "version": 3,
+      "accessMode": "open",
+      "allowedSubjectIds": [
+       "carol"
+      ],
+      "sessionMode": "write"
+     }
+    ]
+   },
+   {
+    "close": [
+     -1,
+     1000,
+     "reconnect"
+    ]
+   },
+   {
+    "advance": 500
+   },
+   {
+    "open": -1
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-access-state",
+      "version": 1,
+      "accessMode": "selected",
+      "allowedSubjectIds": [
+       "bob"
+      ],
+      "sessionMode": "view",
+      "allowsFork": true,
+      "expiresAt": "2030-02-01T00:00:00Z"
+     }
+    ]
+   },
+   {
+    "close": [
+     -1,
+     1000,
+     "again"
+    ]
+   },
+   {
+    "advance": 1000
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-access-state",
+    "version": 2,
+    "accessMode": "selected",
+    "allowedSubjectIds": [
+     "bob"
+    ],
+    "sessionMode": "view",
+    "allowsFork": true,
+    "expiresAt": "2030-02-01T00:00:00Z",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-access-state",
+    "version": 3,
+    "accessMode": "open",
+    "allowedSubjectIds": [
+     "carol"
+    ],
+    "sessionMode": "write",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-access-state",
+    "version": 1,
+    "accessMode": "selected",
+    "allowedSubjectIds": [
+     "bob"
+    ],
+    "sessionMode": "view",
+    "allowsFork": true,
+    "expiresAt": "2030-02-01T00:00:00Z",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1000 reason=unknown socketReason=reconnect retryMs=500"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1000 reason=unknown socketReason=again retryMs=1000"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection&expiresAt=2030-01-01T00%3A00%3A00Z",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection&sessionMode=write&allowedSubjectId=carol",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=selected&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection&allowsFork=1&sessionMode=view&allowedSubjectId=bob&expiresAt=2030-02-01T00%3A00%3A00Z",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "explicit owner spec wins",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": [],
+      "sessionMode": "write",
+      "allowsFork": true,
+      "expiresAt": "2030-01-01T00:00:00Z"
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-access-state",
+      "version": 20,
+      "accessMode": "selected",
+      "allowedSubjectIds": [
+       "x"
+      ],
+      "sessionMode": "view"
+     }
+    ]
+   },
+   {
+    "cmd": {
+     "type": "remove-share",
+     "shareId": "share"
+    }
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "22222222-2222-4222-9222-222222222222",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": [
+       "owner-choice"
+      ],
+      "sessionMode": "view",
+      "allowsFork": true,
+      "expiresAt": "2030-01-01T00:00:00Z"
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-access-state",
+      "version": 1,
+      "accessMode": "open",
+      "allowedSubjectIds": [],
+      "sessionMode": "view"
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-access-state",
+    "version": 20,
+    "accessMode": "selected",
+    "allowedSubjectIds": [
+     "x"
+    ],
+    "sessionMode": "view",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "22222222-2222-4222-9222-222222222222",
+    "shareId": "share"
+   },
+   {
+    "type": "share-access-state",
+    "version": 1,
+    "accessMode": "open",
+    "allowedSubjectIds": [],
+    "sessionMode": "view",
+    "registrationToken": "22222222-2222-4222-9222-222222222222",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker dropping one share by owner command share=share"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection&allowsFork=1&sessionMode=write&expiresAt=2030-01-01T00%3A00%3A00Z",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection&allowsFork=1&sessionMode=view&allowedSubjectId=owner-choice&expiresAt=2030-01-01T00%3A00%3A00Z",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 1
+   }
+  ]
+ },
+ {
+  "name": "refused registration",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "refuse": [
+     -1,
+     401
+    ]
+   },
+   {
+    "advance": 60000
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "relay refused registration status=401",
+    "reconnectStopped": true
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=500"
+   ],
+   [
+    "warn",
+    "[liveshare] worker stopped share=share relay refused registration status=401"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   }
+  ]
+ },
+ {
+  "name": "transient limit",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 3600000
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "22222222-2222-4222-9222-222222222222",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "automatic reconnect attempts exhausted: relay answered registration status=503",
+    "reconnectStopped": true
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=500"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=1000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=2000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=4000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=8000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=16000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=32000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=64000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=128000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker stopped share=share automatic reconnect attempts exhausted: relay answered registration status=503"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "stalled handshake deadline",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "advance": 3599999
+   },
+   {
+    "advance": 1
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "22222222-2222-4222-9222-222222222222",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "reportClose": [
+     0
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "automatic reconnect deadline reached",
+    "reconnectStopped": true
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "22222222-2222-4222-9222-222222222222",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker stopped share=share automatic reconnect deadline reached"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 1
+   }
+  ]
+ },
+ {
+  "name": "replaced deadline",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "advance": 3599999
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "22222222-2222-4222-9222-222222222222",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "advance": 1
+   },
+   {
+    "open": -1
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "22222222-2222-4222-9222-222222222222",
+    "shareId": "share"
+   }
+  ],
+  "console": [],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 1
+   }
+  ]
+ },
+ {
+  "name": "capped delay",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 499
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   },
+   {
+    "count": true
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 999
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   },
+   {
+    "count": true
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 1999
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   },
+   {
+    "count": true
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 3999
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   },
+   {
+    "count": true
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 7999
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   },
+   {
+    "count": true
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 15999
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   },
+   {
+    "count": true
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 31999
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   },
+   {
+    "count": true
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 63999
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   },
+   {
+    "count": true
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 127999
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   },
+   {
+    "count": true
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 179999
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   },
+   {
+    "count": true
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 179999
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   },
+   {
+    "count": true
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=500"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=1000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=2000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=4000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=8000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=16000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=32000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=64000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=128000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ]
+  ],
+  "exits": [],
+  "counts": [
+   1,
+   2,
+   2,
+   3,
+   3,
+   4,
+   4,
+   5,
+   5,
+   6,
+   6,
+   7,
+   7,
+   8,
+   8,
+   9,
+   9,
+   10,
+   10,
+   11,
+   11,
+   12
+  ],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "admission ends the failure count",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "reconnect"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "refuse": [
+     -1,
+     503
+    ]
+   },
+   {
+    "advance": 180000
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=500"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=1000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=2000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=4000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=8000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=16000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=32000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=64000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=128000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=reconnect retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason= retryMs=180000"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "deferred close after refusal",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "deferClose": true
+   },
+   {
+    "refuse": [
+     -1,
+     500
+    ]
+   },
+   {
+    "fail": [
+     -1,
+     "socket hang up",
+     true
+    ]
+   },
+   {
+    "flush": true
+   },
+   {
+    "advance": 500
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "relay answered registration status=500"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error relay answered registration status=500 socketReason= retryMs=500"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "never opened at the limit",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "fail": [
+     -1,
+     "connect ECONNREFUSED 127.0.0.1:443",
+     true
+    ]
+   },
+   {
+    "advance": 3600000
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "connect ECONNREFUSED 127.0.0.1:443"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "automatic reconnect attempts exhausted: gateway-error connect ECONNREFUSED 127.0.0.1:443",
+    "reconnectStopped": true
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=500"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=1000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=2000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=4000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=8000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=16000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=32000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=64000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=128000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error connect ECONNREFUSED 127.0.0.1:443 socketReason= retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker stopped share=share automatic reconnect attempts exhausted: gateway-error connect ECONNREFUSED 127.0.0.1:443"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   }
+  ]
+ },
+ {
+  "name": "opened closes are not counted",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "advance": 180000
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=500"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=1000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=2000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=4000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=8000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=16000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=32000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=64000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=128000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=180000"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "socket failure backoff",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "fail": [
+     -1,
+     "boom",
+     true
+    ]
+   },
+   {
+    "advance": 499
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share",
+    "message": "boom"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error boom socketReason= retryMs=500"
+   ]
+  ],
+  "exits": [],
+  "counts": [
+   1
+  ],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "non-error failure and retired connection",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": 0
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "22222222-2222-4222-9222-222222222222",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "fail": [
+     0,
+     "plain failure",
+     false
+    ]
+   },
+   {
+    "open": -1
+   },
+   {
+    "fail": [
+     -1,
+     "plain failure",
+     false
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "22222222-2222-4222-9222-222222222222",
+    "shareId": "share"
+   },
+   {
+    "type": "share-error",
+    "registrationToken": "22222222-2222-4222-9222-222222222222",
+    "shareId": "share",
+    "message": "plain failure"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "22222222-2222-4222-9222-222222222222",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=gateway-error plain failure socketReason= retryMs=500"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": true,
+    "readyState": 3
+   }
+  ]
+ },
+ {
+  "name": "stable connection resets the schedule",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": 0
+   },
+   {
+    "advance": 30000
+   },
+   {
+    "close": [
+     0,
+     1006,
+     "stable connection lost"
+    ]
+   },
+   {
+    "advance": 500
+   },
+   {
+    "open": 1
+   },
+   {
+    "reportClose": [
+     0
+    ]
+   },
+   {
+    "advance": 1000
+   },
+   {
+    "close": [
+     1,
+     1006,
+     "short connection lost"
+    ]
+   },
+   {
+    "advance": 999
+   },
+   {
+    "count": true
+   },
+   {
+    "advance": 1
+   },
+   {
+    "open": 2
+   },
+   {
+    "advance": 30000
+   },
+   {
+    "close": [
+     2,
+     1006,
+     "stable again"
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=stable connection lost retryMs=500"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=short connection lost retryMs=1000"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=stable again retryMs=2000"
+   ]
+  ],
+  "exits": [],
+  "counts": [
+   2
+  ],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 1,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 1,
+    "terminated": false,
+    "readyState": 3
+   }
+  ]
+ },
+ {
+  "name": "missed heartbeats",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "advance": 25000
+   },
+   {
+    "advance": 25000
+   },
+   {
+    "advance": 25000
+   },
+   {
+    "advance": 500
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker heartbeat missed share=share missedPongs=1"
+   ],
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=heartbeat-timeout missedPongs=2 socketReason= retryMs=500"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 1,
+    "terminated": true,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "heartbeat cleared by traffic",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "advance": 25000
+   },
+   {
+    "pong": -1
+   },
+   {
+    "advance": 25000
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-access-state",
+      "version": 1,
+      "accessMode": "open",
+      "allowedSubjectIds": [],
+      "sessionMode": "view"
+     }
+    ]
+   },
+   {
+    "advance": 25000
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-access-state",
+    "version": 1,
+    "accessMode": "open",
+    "allowedSubjectIds": [],
+    "sessionMode": "view",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 3,
+    "terminated": false,
+    "readyState": 1
+   }
+  ]
+ },
+ {
+  "name": "no ping when not open",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "setReadyState": [
+     -1,
+     0
+    ]
+   },
+   {
+    "advance": 25000
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "unsupported frames",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "raw": [
+     -1,
+     "{not json"
+    ]
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "future-frame",
+      "id": 7
+     }
+    ]
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-rpc",
+      "id": 8,
+      "body": {}
+     }
+    ]
+   },
+   {
+    "frame": [
+     -1,
+     {
+      "type": "share-rpc-res",
+      "id": 9,
+      "status": 200
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker refused one relay frame share=share frame=unanswerable"
+   ],
+   [
+    "warn",
+    "[liveshare] worker refused one relay frame share=share frame=status=501 relayId=7"
+   ],
+   [
+    "warn",
+    "[liveshare] worker refused one relay frame share=share frame=status=400 relayId=8"
+   ],
+   [
+    "warn",
+    "[liveshare] worker refused one relay frame share=share frame=unanswerable"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [
+     "{\"type\":\"share-rpc-res\",\"id\":7,\"status\":501,\"body\":{\"error\":\"unsupported-frame\"}}",
+     "{\"type\":\"share-rpc-res\",\"id\":8,\"status\":400,\"body\":{\"error\":\"invalid-request\"}}"
+    ],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 1
+   }
+  ]
+ },
+ {
+  "name": "frames from a replaced socket",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": 0
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "22222222-2222-4222-9222-222222222222",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "frame": [
+     0,
+     {
+      "type": "share-access-state",
+      "version": 1,
+      "accessMode": "open",
+      "allowedSubjectIds": [],
+      "sessionMode": "view"
+     }
+    ]
+   },
+   {
+    "raw": [
+     0,
+     "{\"type\":\"future-frame\",\"id\":10}"
+    ]
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker refused one relay frame share=share frame=status=501 relayId=10"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 0
+   }
+  ]
+ },
+ {
+  "name": "removal between attempts",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "11111111-1111-4111-8111-111111111111",
+     "share": {
+      "shareId": "share",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": -1
+   },
+   {
+    "close": [
+     -1,
+     1006,
+     "lost"
+    ]
+   },
+   {
+    "cmd": {
+     "type": "remove-share",
+     "shareId": "share"
+    }
+   },
+   {
+    "advance": 60000
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   },
+   {
+    "type": "share-closed",
+    "registrationToken": "11111111-1111-4111-8111-111111111111",
+    "shareId": "share"
+   }
+  ],
+  "console": [
+   [
+    "warn",
+    "[liveshare] worker gateway closed share=share code=1006 reason=unknown socketReason=lost retryMs=500"
+   ],
+   [
+    "warn",
+    "[liveshare] worker dropping one share by owner command share=share"
+   ]
+  ],
+  "exits": [],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=share&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   }
+  ]
+ },
+ {
+  "name": "two shares and lone units",
+  "steps": [
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "33333333-3333-4333-a333-333333333333",
+     "share": {
+      "shareId": "a",
+      "sessionId": "session",
+      "sessionTitle": "T\ud800x",
+      "accessMode": "open",
+      "relay": "https://relay.example/base/",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "cmd": {
+     "type": "add-share",
+     "registrationToken": "44444444-4444-4444-b444-444444444444",
+     "share": {
+      "shareId": "b",
+      "sessionId": "session",
+      "sessionTitle": "Session",
+      "accessMode": "open",
+      "relay": "http://relay.invalid",
+      "gatewayToken": "gateway-token",
+      "ownerDisplayName": "Owner",
+      "allowedSubjectIds": []
+     }
+    }
+   },
+   {
+    "open": 0
+   },
+   {
+    "open": 1
+   },
+   {
+    "frame": [
+     0,
+     {
+      "type": "share-rpc",
+      "id": 1,
+      "body": {
+       "op": "r\udc00",
+       "id": null
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "frame": [
+     1,
+     {
+      "type": "share-rpc",
+      "id": 1,
+      "body": {
+       "op": "read",
+       "id": "x"
+      },
+      "actor": {
+       "providerId": "p",
+       "tenantId": "t",
+       "subjectId": "alice"
+      }
+     }
+    ]
+   },
+   {
+    "respond": {
+     "request": 1,
+     "registrationToken": "44444444-4444-4444-b444-444444444444",
+     "id": 1,
+     "shareId": "b",
+     "status": 500,
+     "body": {
+      "error": "\ud83d"
+     }
+    }
+   },
+   {
+    "respond": {
+     "request": 0,
+     "registrationToken": "33333333-3333-4333-a333-333333333333",
+     "id": 1,
+     "shareId": "a",
+     "status": 200,
+     "body": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "cmd": {
+     "type": "shutdown"
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "ready"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "33333333-3333-4333-a333-333333333333",
+    "shareId": "a"
+   },
+   {
+    "type": "share-connected",
+    "registrationToken": "44444444-4444-4444-b444-444444444444",
+    "shareId": "b"
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "33333333-3333-4333-a333-333333333333",
+    "token": "T0",
+    "id": 1,
+    "shareId": "a",
+    "body": {
+     "op": "r\udc00",
+     "id": null
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   },
+   {
+    "type": "share-rpc-request",
+    "registrationToken": "44444444-4444-4444-b444-444444444444",
+    "token": "T1",
+    "id": 1,
+    "shareId": "b",
+    "body": {
+     "op": "read",
+     "id": "x"
+    },
+    "actor": {
+     "providerId": "p",
+     "tenantId": "t",
+     "subjectId": "alice"
+    }
+   }
+  ],
+  "console": [
+   [
+    "log",
+    "[liveshare] worker read received share=a relayId=1 op=r\udc00 streamId=-"
+   ],
+   [
+    "log",
+    "[liveshare] worker read received share=b relayId=1 op=read streamId=-"
+   ],
+   [
+    "log",
+    "[liveshare] worker read answered share=b relayId=1 op=unknown streamId=- status=500 elapsedMs=0"
+   ],
+   [
+    "log",
+    "[liveshare] worker read answered share=a relayId=1 op=unknown streamId=- status=200 elapsedMs=0"
+   ],
+   [
+    "warn",
+    "[liveshare] worker shutting down command=shutdown shares=2"
+   ]
+  ],
+  "exits": [
+   0
+  ],
+  "counts": [],
+  "sockets": [
+   {
+    "url": "wss://relay.example/base/__tunnel_gateway__?shareId=a&sessionId=session&sessionTitle=T%EF%BF%BDx&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [
+     "{\"type\":\"share-rpc-res\",\"id\":1,\"status\":200,\"body\":[1,2]}"
+    ],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   },
+   {
+    "url": "ws://relay.invalid/__tunnel_gateway__?shareId=b&sessionId=session&sessionTitle=Session&accessMode=open&ownerDisplayName=Owner&protocolVersion=1&capabilities=session-mode%2Cfork%2Cacl-subjects%2Cexpiry%2Cowner-credential%2Cscoped-rpc-response%2Cunsupported-frame-refusal%2Cshare-access-state%2Cactor-credential%2Cdirect-connection",
+    "headers": {
+     "authorization": "Bearer gateway-token"
+    },
+    "sent": [
+     "{\"type\":\"share-rpc-res\",\"id\":1,\"status\":500,\"body\":{\"error\":\"\\ud83d\"}}"
+    ],
+    "pings": 0,
+    "terminated": false,
+    "readyState": 3
+   }
+  ]
+ }
+]

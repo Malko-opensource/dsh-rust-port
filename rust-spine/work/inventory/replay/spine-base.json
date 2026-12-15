@@ -1,9 +1,9 @@
 {
  "label": "spine-base",
  "port": "/Users/potato-m6/dsh-build/rust-spine-bins/dsh-base",
- "at": "2026-12-14T05:42:04.112Z",
- "passed": 5,
- "failed": 43,
+ "at": "2026-12-15T04:47:38.788Z",
+ "passed": 8,
+ "failed": 40,
  "skipped": 0,
  "total": 48,
  "scenarios": [
@@ -45,7 +45,7 @@
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays command-identity through dsh --profile sdk",
    "status": "failed",
-   "failure": "AssertionError: command-identity: sessions: expected [ Array(1) ] to deeply equal [ Array(1) ]"
+   "failure": "AssertionError: command-identity: session 0 header 1: expected { config: { …(2) }, …(1) } to deeply equal { config: { …(2) }, …(1) }"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
@@ -57,19 +57,19 @@
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays desktop-context through dsh --profile sdk",
    "status": "failed",
-   "failure": "AssertionError: desktop-context: sessions: expected [ Array(1) ] to deeply equal [ Array(1) ]"
+   "failure": "AssertionError: desktop-context: session 0 header 1: expected { config: { …(2) }, …(1) } to deeply equal { config: { …(2) }, …(1) }"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays desktop-ptc-context through dsh --profile sdk",
    "status": "failed",
-   "failure": "AssertionError: desktop-ptc-context: sessions: expected [ Array(1) ] to deeply equal [ Array(1) ]"
+   "failure": "AssertionError: desktop-ptc-context: session 0 system prompts: expected 'You are an AI agent powered by DeepSe…' to be 'You are an AI agent powered by DeepSe…' // Object.is equality"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays desktop-ptc-context-scoped through dsh --profile sdk",
    "status": "failed",
-   "failure": "AssertionError: desktop-ptc-context-scoped: sessions: expected [ Array(1) ] to deeply equal [ Array(1) ]"
+   "failure": "AssertionError: desktop-ptc-context-scoped: session 0 system prompts: expected 'You are an AI agent powered by DeepSe…' to be 'You are an AI agent powered by DeepSe…' // Object.is equality"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
@@ -121,7 +121,7 @@
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays permission-switch through dsh --profile sdk",
    "status": "failed",
-   "failure": "AssertionError: permission-switch: sessions: expected [ Array(1) ] to deeply equal [ Array(1) ]"
+   "failure": "AssertionError: permission-switch: session 0 header 1: expected { config: { …(2) }, …(1) } to deeply equal { config: { …(2) }, …(1) }"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
@@ -138,26 +138,23 @@
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays ptc-cancel through dsh --profile sdk",
-   "status": "failed",
-   "failure": "Error: STACK_TRACE_ERROR"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays ptc-cancel-scoped through dsh --profile sdk",
    "status": "failed",
-   "failure": "Error: STACK_TRACE_ERROR"
+   "failure": "AssertionError: expected { type: 'tool/result', …(5) } to match object { data: { message: { …(3) }, …(1) } }"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays ptc-turn through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: ptc-turn: session 0 system prompts: expected 'You are an AI agent powered by DeepSe…' to be 'You are an AI agent powered by DeepSe…' // Object.is equality"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays ptc-turn-scoped through dsh --profile sdk",
-   "status": "failed",
-   "failure": "AssertionError: ptc-turn-scoped: session 0 header 1: expected { config: { …(2) }, …(1) } to deeply equal { config: { …(2) }, …(1) }"
+   "status": "passed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
@@ -211,13 +208,13 @@
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-dsh-sdk-dynamic-route through dsh --profile sdk",
    "status": "failed",
-   "failure": "Error: ENOENT: no such file or directory, scandir '/private/var/folders/t9/w2rnp8ts0n1118cq189lwk740000gn/T/sdk-snapshot-subagent-dsh-sdk-dynamic-route-2NC2XN/.child-dsh/sessions'"
+   "failure": "Error: ENOENT: no such file or directory, scandir '/private/var/folders/t9/w2rnp8ts0n1118cq189lwk740000gn/T/sdk-snapshot-subagent-dsh-sdk-dynamic-route-A9aCST/.child-dsh/sessions'"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-dsh-sdk-empty-route through dsh --profile sdk",
    "status": "failed",
-   "failure": "Error: ENOENT: no such file or directory, scandir '/private/var/folders/t9/w2rnp8ts0n1118cq189lwk740000gn/T/sdk-snapshot-subagent-dsh-sdk-empty-route-nDmGzn/.child-dsh/sessions'"
+   "failure": "Error: ENOENT: no such file or directory, scandir '/private/var/folders/t9/w2rnp8ts0n1118cq189lwk740000gn/T/sdk-snapshot-subagent-dsh-sdk-empty-route-3phnkz/.child-dsh/sessions'"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
@@ -276,13 +273,13 @@
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays tool-error-details through dsh --profile sdk",
    "status": "failed",
-   "failure": "AssertionError: [{\"type\":\"tool/result\",\"data\":{\"turn\":1,\"step\":1,\"message\":{\"role\":\"tool\",\"source\":{\"kind\":\"tool\",\"callId\":\"denied-native\"},\"toolCallId\":\"denied-native\",\"content\":[{\"type\":\"text\",\"text\":\"Error: invalid arguments: missing required property \\\"description\\\"\"}],\"isError\":true,\"id\":\"21c1f"
+   "failure": "AssertionError: [{\"type\":\"tool/result\",\"data\":{\"turn\":1,\"step\":1,\"message\":{\"role\":\"tool\",\"source\":{\"kind\":\"tool\",\"callId\":\"denied-native\"},\"toolCallId\":\"denied-native\",\"content\":[{\"type\":\"text\",\"text\":\"Error: invalid arguments: missing required property \\\"description\\\"\"}],\"isError\":true,\"id\":\"16be7"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",
    "name": "TypeScript SDK snapshots over the jsonrpc runtime replays tool-error-details-scoped through dsh --profile sdk",
    "status": "failed",
-   "failure": "AssertionError: [{\"type\":\"tool/result\",\"data\":{\"turn\":1,\"step\":1,\"message\":{\"role\":\"tool\",\"source\":{\"kind\":\"tool\",\"callId\":\"denied-native\"},\"toolCallId\":\"denied-native\",\"content\":[{\"type\":\"text\",\"text\":\"Error: invalid arguments: missing required property \\\"description\\\"\"}],\"isError\":true,\"id\":\"2f274"
+   "failure": "AssertionError: [{\"type\":\"tool/result\",\"data\":{\"turn\":1,\"step\":1,\"message\":{\"role\":\"tool\",\"source\":{\"kind\":\"tool\",\"callId\":\"denied-native\"},\"toolCallId\":\"denied-native\",\"content\":[{\"type\":\"text\",\"text\":\"Error: invalid arguments: missing required property \\\"description\\\"\"}],\"isError\":true,\"id\":\"552ed"
   },
   {
    "suite": "snapshots/sdk/sdk.snapshot.ts",

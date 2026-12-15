@@ -1,0 +1,23 @@
+Review (read-only) of the "ask-cordis" change for the Rust port, BEFORE it lands in the shared tree.
+- The shared (pre-change) tree is the current directory (~/factory/dsh-rust-port: runtime/).
+- The change is the patch ~/factory/dsh-rust-port-checks/integrator/ask-cordis.patch; the patched check copy is ~/factory/dsh-rust-port-checks/core-ask-cordis (runtime/src/plugins/ask_cordis/).
+- The pinned original (TypeScript) is ~/factory/dsh-rust-port-checks/original-841f76d: packages/interaction/tool-ask-user/src/{index,timed}.ts, packages/extensions/tool-cordis/src/{index,present}.ts, packages/extensions/cordis-host-runner/src/{inspect-registry,inspect-providers,api-catalog}.ts (only the queryServiceApi/queryEventApi functions at the end; the catalog data is already generated in runtime/src/literal_initializers/port_api_catalog_41a1ed3b601d.rs). Goal: match the original's observable behaviour, not more. The existing `userQuestions` port is runtime/src/plugins/permissions/user_questions/ (unchanged).
+
+What changed:
+1. New runtime/src/plugins/ask_cordis/:
+   - ask_user.rs: `@deepseek-ai/dsh-tool-ask-user` (`ask_user_question`), legacy and timed definitions selected by the Cordis row (Config resolved through crate::plugin_config), projected parameters/output schemas, execute over UserQuestionService::ask / ask_timed, timeout and duplicate-id validation, error mapping (HarnessError -> {name, code} info), compact JSON render.
+   - inspect.rs: the `cordisInspect` registry (Host providers, mirrored Client manifest, Client query routing with `cordis/inspect-query` / `cordis/inspect-query-resolved` events, deadline, cancellation, disposal) and `@deepseek-ai/dsh-cordis-host-runner` narrowed to that registry plus the five first-party Host providers (Service, Event, Config, Runtime, Tool). Config fails loudly (TOOL_CONTEXT_UNAVAILABLE) because live Config schema projection is not ported; dynamicCordisRunner is not provided.
+   - catalog.rs: queryServiceApi / queryEventApi / referencedTypeClosure over the generated catalogs.
+   - tool.rs: `@deepseek-ai/dsh-tool-cordis` (`cordis_inspect`): schema, `{}` output schema, presentCall and isConcurrencySafe guarded by argument validity, pretty JSON render.
+   - tests.rs + testdata/expected.json recorded from the original (core-ask-cordis/record/tools.record.ts).
+2. runtime/src/plugins/ptc/registry/ts_types.rs: `supported` (assertSupportedJsonSchema verdict) made pub(crate) for manifest validation.
+3. runtime/src/plugins/mod.rs: `pub mod ask_cordis;` and `ask_cordis::plugin(name)` in the served chain (integrator-owned lines, included in the patch).
+
+Please check, citing file:line, and classify each finding BLOCKER / SHOULD-FIX / NIT:
+- behaviour against the original: schemas/descriptions/output schemas, legacy vs timed request shape (agent, wait, multiSelect, options), timeout/duplicate validation order, pending result, error info mapping, cordis query flow (validation order, INSPECT_FAILED wrapping vs pass-through, cancellation, output validation), Client routing (first failure kept, session check, timeout text, disposal), directory order and view shape, catalog projection and the type closure regex;
+- thread policy (integrator/briefs/thread-policy.md if present): host state touched off the runtime thread, locks held across awaits, listener calls while holding the registry lock;
+- teardown: registry close and provider unregistration order, pending Client queries at unload;
+- anything that silently drops behaviour instead of failing loudly.
+Keep the answer under 700 words.
+
+Round 2. Round 1 (reviews/ask-cordis-r1.out) raised: (B) the Tool provider uses ToolDefinition::to_json instead of projectToolSchema — disputed: in the port ToolDefinition already holds the projected model-facing schema (to_json emits exactly {name, description, parameters, deferLoading?}, which is projectToolSchema's shape), entries_for(agent) is the same root resolution the request header uses, and the test host_queries_answer_as_the_original_does compares the provider's listTools output with the original's recorded value; if you still see a concrete case where they differ, name it. (SF) Client success settlement now validates and claims the pending entry under one lock (resolve_client_query/deliver). (SF) A manifest without a methods array is refused. Re-check those, and report anything else.

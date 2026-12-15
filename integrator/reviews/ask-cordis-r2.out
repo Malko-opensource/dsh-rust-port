@@ -1,0 +1,6 @@
+## Findings
+
+- **SHOULD-FIX — Client request IDs start one value late.** The Rust registry increments `next_request` before formatting the ID, so its first request is `inspect-2` ([inspect.rs](/Users/potato-m6/factory/dsh-rust-port-checks/core-ask-cordis/runtime/src/plugins/ask_cordis/inspect.rs:356)). The pinned TypeScript uses `inspect-${this.nextRequest++}`, starting at `inspect-1` ([inspect-registry.ts](/Users/potato-m6/factory/dsh-rust-port-checks/original-841f76d/packages/extensions/cordis-host-runner/src/inspect-registry.ts:246)). The ID is emitted to Client listeners and is therefore observable.
+
+The round 1 Tool provider concern is resolved: `ToolDefinition::to_json` emits the projected tool fields, and I found no concrete difference for `listTools`. Success settlement now validates and claims the pending entry under one lock; missing `methods` is rejected. Listener callbacks run after the registry lock is released, and `close` settles pending queries before provider unregistration. I found no further blocker in the reviewed paths. I did not run tests for this read-only review.
+EXIT 0

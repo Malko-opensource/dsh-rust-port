@@ -9,6 +9,9 @@ use std::{
 };
 use tauri::{ipc::Channel, Manager, Url, Webview};
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
+// webview2_com's glob also exports `Result<T>` (= Result<T, webview2_com::Error>); this module's
+// `Result<T, String>` signatures mean std's.
+use std::result::Result;
 use windows::core::{w, Error, Interface, Result as WinResult, BOOL, HRESULT, PWSTR};
 use wry::{WebView as Child, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows};
 

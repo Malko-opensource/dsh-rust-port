@@ -12,17 +12,14 @@
   },
   "totals": {
     "thread": 62,
-    "blocking": 71,
+    "blocking": 66,
     "runtime": 4,
-    "block_on": 5,
+    "block_on": 4,
     "send_sync": 38,
     "thread_id": 36,
-    "all": 216
+    "all": 210
   },
   "files": {
-    "desktop/src/backend.rs": {
-      "blocking": 3
-    },
     "desktop/src/command_management.rs": {
       "blocking": 1
     },
@@ -185,16 +182,9 @@
       "runtime": 1,
       "block_on": 1
     },
-    "runtime/src/plugins/fs/tool_fs.rs": {
-      "blocking": 1,
-      "block_on": 1
-    },
     "runtime/src/plugins/fs/watch.rs": {
       "thread": 1,
       "thread_id": 5
-    },
-    "runtime/src/plugins/interim/tool_bash.rs": {
-      "blocking": 1
     },
     "runtime/src/plugins/mcp/manager.rs": {
       "thread": 1,

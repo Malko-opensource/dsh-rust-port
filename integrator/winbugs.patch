@@ -1,0 +1,767 @@
+--- a/desktop-core/src/backend_lifecycle_tests.rs
++++ b/desktop-core/src/backend_lifecycle_tests.rs
+@@ -191,12 +191,12 @@
+     assert!(inspector().is_none());
+     starting.await.unwrap();
+     let previous = inspector().unwrap();
++    // The published Host carries its agent roster and local jobs (the spine
++    // sessions): an idle roster inspects as no active or scheduled task.
+     let result = crate::quit::inspection(Some(previous.clone())).await;
+-    assert_eq!(
+-        result.as_ref().unwrap().as_ref().unwrap_err(),
+-        "desktop quit: task services are unavailable"
+-    );
+-    assert_eq!(crate::quit::decision_row(result), 1);
++    let idle = ported_runtime::desktop_tasks::Inspection { active_tasks: false, scheduled_tasks: false };
++    assert_eq!(result.as_ref().unwrap().as_ref().unwrap(), &idle);
++    assert_eq!(crate::quit::decision_row(result), 2);
+ 
+     let stopping = f.owner.controller.stop();
+     assert!(inspector().is_none());
+@@ -215,7 +215,7 @@
+     assert!(!Arc::ptr_eq(&previous.host, &current.host));
+     assert_eq!(
+         crate::quit::decision_row(crate::quit::inspection(Some(current)).await),
+-        1
++        2
+     );
+     f.owner.close().await.unwrap();
+ }
+--- a/runtime/src/experimental/inspector/server.rs
++++ b/runtime/src/experimental/inspector/server.rs
+@@ -124,7 +124,7 @@
+         if self.overflowed.swap(true, Ordering::SeqCst) {
+             return;
+         }
+-        let _ = self.socket.shutdown(Shutdown::Both);
++        cut(&self.socket);
+         let abort = Outbound::Abort;
+         self.queued.fetch_add(abort.queued_bytes(), Ordering::SeqCst);
+         if let Ok(tx) = self.tx.lock() {
+@@ -366,7 +366,7 @@
+     fn untrack(&self, connection: u64) {
+         let tracked = self.streams.lock().ok().and_then(|mut s| s.remove(&connection));
+         if let Some(tracked) = tracked {
+-            let _ = tracked.shutdown(Shutdown::Both);
++            cut(&tracked);
+         }
+     }
+ 
+@@ -721,6 +721,27 @@
+     }
+ }
+ 
++/// Node's `socket.destroy()` for a socket other threads may be blocked on: shut it down and,
++/// on Windows, cancel the reads and writes pending on it. Winsock's `shutdown` leaves a
++/// blocked `recv` or `send` waiting (POSIX wakes it with EOF or EPIPE), so a reader would
++/// never see the cut. A `recv` started after the shutdown fails at once on both.
++fn cut(socket: &TcpStream) {
++    let _ = socket.shutdown(Shutdown::Both);
++    #[cfg(windows)]
++    {
++        use std::os::windows::io::AsRawSocket;
++        // SAFETY: the socket stays open for the borrow. CancelIoEx with no OVERLAPPED cancels
++        // the I/O any thread has pending on the socket's file object, which every `try_clone`
++        // duplicate shares; it touches no memory of ours.
++        unsafe {
++            windows_sys::Win32::System::IO::CancelIoEx(
++                socket.as_raw_socket() as usize as windows_sys::Win32::Foundation::HANDLE,
++                std::ptr::null(),
++            );
++        }
++    }
++}
++
+ fn shutdown(hub: &Arc<Hub>) -> Result<(), String> {
+     let deadline = Instant::now() + Duration::from_millis(hub.spec.stop_timeout_ms);
+     {
+@@ -753,7 +774,7 @@
+     }
+     if let Ok(mut streams) = hub.streams.lock() {
+         for (_, stream) in streams.drain() {
+-            let _ = stream.shutdown(Shutdown::Both);
++            cut(&stream);
+         }
+     }
+     {
+--- a/runtime/src/experimental/inspector/tests.rs
++++ b/runtime/src/experimental/inspector/tests.rs
+@@ -803,8 +803,9 @@
+     assert!(capture::observe_request(RequestStart { url: "u", method: "GET", headers: vec![], has_body: false }).is_some());
+     assert_eq!(handle.close(), Ok(()));
+     assert_eq!(handle.close(), Ok(()));
+-    // The listener is gone once close() returns: the port refuses connections.
+-    let refused = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_secs(2));
++    // The listener is gone once close() returns: the port refuses connections. Windows
++    // retries a refused loopback SYN for about two seconds before it reports the refusal.
++    let refused = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_secs(10));
+     assert_eq!(refused.map(|_| ()).unwrap_err().kind(), std::io::ErrorKind::ConnectionRefused);
+     assert!(capture::observe_request(RequestStart { url: "u", method: "GET", headers: vec![], has_body: false }).is_none());
+ }
+--- a/runtime/src/plugins/fs/tests.rs
++++ b/runtime/src/plugins/fs/tests.rs
+@@ -1369,7 +1369,7 @@
+             let (log, gate, workspace) = (write_log.clone(), write_gate.clone(), workspace.clone());
+             Box::pin(async move {
+                 let intent = next().await?;
+-                log.lock().unwrap().push(format!("entered {} {intent:?}", target.display_path.rsplit('/').next().unwrap()));
++                log.lock().unwrap().push(format!("entered {} {intent:?}", target.display_path.rsplit(['/', '\\']).next().unwrap()));
+                 gate.notified().await;
+                 let captured = std::fs::read_to_string(workspace.join("a.txt")).unwrap();
+                 log.lock().unwrap().push(format!("captured {captured:?}"));
+@@ -1384,7 +1384,7 @@
+             Box::pin(async move {
+                 tokio::task::yield_now().await;
+                 log.lock().unwrap().push("edit refused".into());
+-                Err(FsError::new(format!("edit of {} refused", target.display_path.rsplit('/').next().unwrap()), FsErrorCode::NotObserved))
++                Err(FsError::new(format!("edit of {} refused", target.display_path.rsplit(['/', '\\']).next().unwrap()), FsErrorCode::NotObserved))
+             }) as IntentFuture<FsVersion>
+         }))
+         .unwrap();
+@@ -1399,20 +1399,23 @@
+             }) as IntentFuture<FsVersion>
+         }))
+         .unwrap();
+-    let released = async {
+-        // Bounded: a chain that never reaches the listener fails instead of hanging.
+-        for _ in 0..10_000 {
+-            if log.lock().unwrap().iter().any(|line| line.starts_with("entered a.txt")) {
+-                break;
+-            }
+-            tokio::task::yield_now().await;
++    // The display path is the platform's resolved path (win32 separators on Windows).
++    let entered = || log.lock().unwrap().iter().any(|line| line.starts_with("entered a.txt"));
++    let write = h.call(&agent, "write", json!({"file_path": "a.txt", "content": "after\n"}));
++    tokio::pin!(write);
++    // Bounded by time, not by yields: the write's file work on the blocking pool
++    // can outlast any fixed number of yields on a slow runner.
++    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(20);
++    while !entered() {
++        assert!(tokio::time::Instant::now() < deadline, "the write-intent listener never ran");
++        tokio::select! {
++            done = &mut write => panic!("the write finished before its intent listener ran: {}", done.text),
++            () = tokio::time::sleep(std::time::Duration::from_millis(1)) => {}
+         }
+-        let entered = log.lock().unwrap().iter().any(|line| line.starts_with("entered a.txt"));
+-        gate.notify_one();
+-        assert!(entered, "the write-intent listener never ran");
+-        assert_eq!(h.read("a.txt"), "before\n", "the write waits for the listener");
+-    };
+-    let (written, ()) = tokio::join!(h.call(&agent, "write", json!({"file_path": "a.txt", "content": "after\n"})), released);
++    }
++    gate.notify_one();
++    assert_eq!(h.read("a.txt"), "before\n", "the write waits for the listener");
++    let written = write.await;
+     assert!(!written.is_error, "{}", written.text);
+     assert_eq!(h.read("a.txt"), "after\n");
+     // The chain ends in the caller's own fallback (`() => last`): the editor's
+@@ -1423,7 +1426,8 @@
+     let refused = h.call(&agent, "edit", json!({"file_path": "b.txt", "old_string": "keep", "new_string": "lost"})).await;
+     assert!(refused.is_error);
+     // The refusal keeps its code (FS_NOT_OBSERVED gets the tool's remediation text).
+-    assert_eq!(refused.text, "Error: cannot modify \"{{cwd}}/b.txt\": file has not been read \u{2014} read the file, then retry");
++    let separator = std::path::MAIN_SEPARATOR;
++    assert_eq!(refused.text, format!("Error: cannot modify \"{{{{cwd}}}}{separator}b.txt\": file has not been read \u{2014} read the file, then retry"));
+     assert_eq!(h.read("b.txt"), "keep\n");
+     let patch = "*** Begin Patch\n*** Delete File: gone.txt\n*** End Patch";
+     let deleted = h.call(&agent, "apply_patch", json!({"input": patch})).await;
+--- a/runtime/src/plugins/hmr/mod.rs
++++ b/runtime/src/plugins/hmr/mod.rs
+@@ -720,7 +720,7 @@
+             inputs.push(match std::fs::read(filename) {
+                 Ok(bytes) => Value::String(String::from_utf8_lossy(&bytes).into_owned()),
+                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => Value::Null,
+-                Err(error) => return Err(node_error(&error, "open", filename)),
++                Err(error) => return Err(urls::read_error(&error, filename)),
+             });
+         }
+         let inputs = Value::Array(inputs).to_string();
+@@ -773,7 +773,7 @@
+         } else {
+             (self.inner.log.info)(format!("watching {} in {}", inspect_list(&roots), self.inner.base_dir.display()));
+         }
+-        let watch_base_dir = std::fs::canonicalize(&self.inner.base_dir)
++        let watch_base_dir = urls::realpath(&self.inner.base_dir)
+             .map_err(|error| node_error(&error, "realpath", &self.inner.base_dir))?;
+         Ok((!config.root.is_empty()).then_some(watch_base_dir))
+     }
+@@ -905,18 +905,18 @@
+ /// Real directories, with a trailing separator, of the profile and of the
+ /// targets its linked packages point to (index.ts `profileRoots`).
+ fn profile_roots(dir: &Path) -> Result<Vec<String>, String> {
+-    let real = std::fs::canonicalize(dir).map_err(|error| node_error(&error, "realpath", dir))?;
++    let real = urls::realpath(dir).map_err(|error| node_error(&error, "realpath", dir))?;
+     let modules = real.join("node_modules");
+     let mut packages = Vec::new();
+     if modules.exists() {
+-        let names = std::fs::read_dir(&modules).map_err(|error| node_error(&error, "scandir", &modules))?;
++        let names = std::fs::read_dir(&modules).map_err(|error| urls::scandir_error(&error, &modules))?;
+         for name in names {
+-            let name = name.map_err(|error| node_error(&error, "scandir", &modules))?.file_name();
++            let name = name.map_err(|error| urls::scandir_error(&error, &modules))?.file_name();
+             let path = modules.join(&name);
+             if name.to_string_lossy().starts_with('@') {
+-                let scoped = std::fs::read_dir(&path).map_err(|error| node_error(&error, "scandir", &path))?;
++                let scoped = std::fs::read_dir(&path).map_err(|error| urls::scandir_error(&error, &path))?;
+                 for child in scoped {
+-                    packages.push(path.join(child.map_err(|error| node_error(&error, "scandir", &path))?.file_name()));
++                    packages.push(path.join(child.map_err(|error| urls::scandir_error(&error, &path))?.file_name()));
+                 }
+             } else {
+                 packages.push(path);
+@@ -925,7 +925,7 @@
+     }
+     let mut roots: Vec<String> = Vec::new();
+     let mut add = |path: &Path| -> Result<(), String> {
+-        let real = std::fs::canonicalize(path).map_err(|error| node_error(&error, "realpath", path))?;
++        let real = urls::realpath(path).map_err(|error| node_error(&error, "realpath", path))?;
+         let root = format!("{}{}", real.display(), std::path::MAIN_SEPARATOR);
+         if !roots.contains(&root) {
+             roots.push(root);
+@@ -963,7 +963,7 @@
+             }
+             let Ok(metadata) = std::fs::metadata(&path) else { continue };
+             if metadata.is_dir() {
+-                let real = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
++                let real = urls::realpath(&path).unwrap_or_else(|_| path.clone());
+                 if !visited.insert(real) {
+                     continue;
+                 }
+@@ -1016,9 +1016,17 @@
+     };
+     let url = url::Url::parse(base_url).map_err(|error| error.to_string())?;
+     let joined = url.join(relative).map_err(|error| error.to_string())?;
+-    joined
+-        .to_file_path()
+-        .map_err(|()| format!("The URL must be of scheme file: {joined}"))
++    if joined.scheme() != "file" {
++        return Err(format!("The URL must be of scheme file: {joined}"));
++    }
++    joined.to_file_path().map_err(|()| {
++        if cfg!(windows) {
++            // win32 `fileURLToPath` refuses a file URL without a drive or host.
++            "File URL path must be absolute".to_owned()
++        } else {
++            format!("The URL must be of scheme file: {joined}")
++        }
++    })
+ }
+ 
+ /// The plugin (`export default Hmr`).
+--- a/runtime/src/plugins/hmr/module_files.rs
++++ b/runtime/src/plugins/hmr/module_files.rs
+@@ -39,17 +39,26 @@
+     }
+ }
+ 
+-fn inode(metadata: &std::fs::Metadata) -> u64 {
++/// `String(stats.ino)`. On Windows libuv reports the NTFS file index, a
++/// JavaScript number there (a double above 2^53).
++fn inode(path: &std::path::Path, metadata: &std::fs::Metadata) -> String {
+     #[cfg(unix)]
+     {
+         use std::os::unix::fs::MetadataExt;
+-        metadata.ino()
++        let _ = path;
++        metadata.ino().to_string()
+     }
+-    #[cfg(not(unix))]
++    #[cfg(windows)]
+     {
+         let _ = metadata;
+-        0
++        let index = crate::file_version::FileVersion::at(path).ok().flatten().map_or(0, |version| version.identity().1);
++        js_integer(index as f64)
+     }
++    #[cfg(not(any(unix, windows)))]
++    {
++        let _ = (path, metadata);
++        "0".to_owned()
++    }
+ }
+ 
+ /// JavaScript's `String(number)` for the millisecond values a stat yields.
+@@ -63,13 +72,24 @@
+     }
+ }
+ 
++/// JavaScript's `String(n)` for an integral double below 1e21: the shortest
++/// round-trip digits, padded with zeros (`2 ** 64` is `18446744073709552000`).
++#[cfg_attr(not(windows), allow(dead_code))]
++fn js_integer(value: f64) -> String {
++    let shortest = format!("{value:e}");
++    let (mantissa, exponent) = shortest.split_once('e').unwrap_or((&shortest, "0"));
++    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
++    let exponent: usize = exponent.parse().unwrap_or(0);
++    format!("{digits:0<width$}", width = exponent + 1)
++}
++
+ fn identity_of(url: &str) -> Option<FileIdentity> {
+     let path = file_url_to_path(url)?;
+     // A removed or unreadable file no longer provides the loaded module.
+-    let metadata = std::fs::metadata(path).ok()?;
++    let metadata = std::fs::metadata(&path).ok()?;
+     let modified_at = mtime_ms(&metadata);
+     Some(FileIdentity {
+-        key: format!("{}:{}:{}", inode(&metadata), metadata.len(), js_number(modified_at)),
++        key: format!("{}:{}:{}", inode(&path, &metadata), metadata.len(), js_number(modified_at)),
+         modified_at,
+     })
+ }
+@@ -181,3 +201,14 @@
+         }
+     }
+ }
++
++#[cfg(test)]
++mod js_integer_tests {
++    #[test]
++    fn prints_integral_doubles_as_javascript_does() {
++        assert_eq!(super::js_integer(0.0), "0");
++        assert_eq!(super::js_integer(1_688_849_860_263_936.0), "1688849860263936");
++        assert_eq!(super::js_integer(u64::MAX as f64), "18446744073709552000");
++        assert_eq!(super::js_integer(9_007_199_254_740_993_u64 as f64), "9007199254740992");
++    }
++}
+--- a/runtime/src/plugins/hmr/tests.rs
++++ b/runtime/src/plugins/hmr/tests.rs
+@@ -173,7 +173,7 @@
+ #[tokio::test]
+ async fn reports_unrelated_lock_file_notifications_without_reloading() {
+     let dir = tempdir("hmr-coord-");
+-    let real = std::fs::canonicalize(dir.path()).unwrap();
++    let real = dunce::canonicalize(dir.path()).unwrap();
+     let h = harness(&real, json!({ "root": [], "ignored": [], "debounce": 0 }), None, None);
+     h.hmr.dispatch_modules(changed(&[real.join("package.json.lock")]), real.clone()).await;
+     assert_eq!(*h.changes.lock().unwrap(), [path_to_file_url(&real.join("package.json.lock"))]);
+@@ -198,7 +198,7 @@
+ #[tokio::test]
+ async fn skips_registered_exact_paths_and_announces_other_module_changes() {
+     let dir = tempdir("hmr-coord-");
+-    let real = std::fs::canonicalize(dir.path()).unwrap();
++    let real = dunce::canonicalize(dir.path()).unwrap();
+     let file = real.join("nested.yml");
+     std::fs::write(&file, "[]\n").unwrap();
+     let h = harness(&real, json!({ "root": [], "awaitWriteFinish": false, "interval": 3_600_000 }), None, None);
+@@ -214,7 +214,7 @@
+ #[tokio::test]
+ async fn leaves_profile_manifests_outside_node_modules_unannounced() {
+     let dir = tempdir("hmr-coord-");
+-    let real = std::fs::canonicalize(dir.path()).unwrap();
++    let real = dunce::canonicalize(dir.path()).unwrap();
+     let h = harness(&real, json!({ "root": [] }), None, None);
+     let dep = real.join("node_modules/dep/package.json");
+     h.hmr.dispatch_modules(changed(&[real.join("pkg/package.json"), dep.clone()]), real.clone()).await;
+@@ -315,7 +315,7 @@
+ 
+ async fn profile_fixture(overlays: &[&str], recording: Recording, edit: impl FnOnce(&ProfileFacts)) -> ProfileFixture {
+     let home_dir = tempdir("hmr-profile-");
+-    let home = std::fs::canonicalize(home_dir.path()).unwrap();
++    let home = dunce::canonicalize(home_dir.path()).unwrap();
+     let dir = home.join("profiles/test");
+     std::fs::create_dir_all(&dir).unwrap();
+     std::fs::write(dir.join("package.json"), r#"{"name":"test","dsh":{"profile":{"bundles":[]}}}"#).unwrap();
+@@ -494,7 +494,7 @@
+ #[tokio::test]
+ async fn watches_a_home_patch_also_named_by_repeated_or_linked_directory_overlays_once() {
+     let home_dir = tempdir("hmr-profile-");
+-    let home = std::fs::canonicalize(home_dir.path()).unwrap();
++    let home = dunce::canonicalize(home_dir.path()).unwrap();
+     std::fs::write(home.join("cordis.patch.yml"), "[]\n").unwrap();
+     std::os::unix::fs::symlink(&home, home.join("alias-2")).unwrap();
+     let dir = home.join("profiles/test");
+@@ -565,7 +565,7 @@
+     let module = f.dir.join("node_modules/addon/index.mjs");
+     std::fs::create_dir_all(module.parent().unwrap()).unwrap();
+     std::fs::write(&module, "export default 1\n").unwrap();
+-    let url = path_to_file_url(&std::fs::canonicalize(&module).unwrap());
++    let url = path_to_file_url(&dunce::canonicalize(&module).unwrap());
+     *f.recording.loaded.lock().unwrap() = Some(vec![url.clone()]);
+     // Recorded at readiness, written afterwards: changed.
+     f.commit();
+@@ -649,7 +649,7 @@
+         let (warn, _) = warn_sink();
+         let refresh = reading_refresh(filename.clone(), observed.clone());
+         let watch = ExactWatch::start(&filename, WatchOptions::default(), refresh, warn, Arc::default()).unwrap();
+-        let expected = std::fs::canonicalize(&target).unwrap().join(filename.strip_prefix(&alias).unwrap());
++        let expected = dunce::canonicalize(&target).unwrap().join(filename.strip_prefix(&alias).unwrap());
+         assert_eq!(watch.target(), expected);
+         std::fs::create_dir_all(filename.parent().unwrap()).unwrap();
+         std::fs::write(alias.join("package.json.lock"), "held again").unwrap();
+@@ -673,7 +673,7 @@
+     std::os::unix::fs::symlink(target.path(), &alias).unwrap();
+     let h = harness(target.path(), json!({ "root": [] }), None, None);
+     let _first = h.hmr.watch_config(&alias.join("plugins.yml"), noop()).await.unwrap();
+-    let real = std::fs::canonicalize(target.path()).unwrap().join("plugins.yml");
++    let real = dunce::canonicalize(target.path()).unwrap().join("plugins.yml");
+     let second = h.hmr.watch_config(&real, noop()).await;
+     std::fs::remove_file(&alias).unwrap();
+     assert!(second.err().unwrap().contains("config path already registered"));
+@@ -812,7 +812,7 @@
+ #[test]
+ fn finds_the_nearest_existing_parent_and_its_depth() {
+     let dir = tempdir("hmr-patch-root-");
+-    let real = std::fs::canonicalize(dir.path()).unwrap();
++    let real = dunce::canonicalize(dir.path()).unwrap();
+     let found = watch_config::find_watch_root(&dir.path().join("a/b/c.yml")).unwrap();
+     assert_eq!(found, watch_config::WatchTarget { filename: real.join("a/b/c.yml"), root: real, depth: 2 });
+ }
+@@ -961,7 +961,7 @@
+ #[test]
+ fn keeps_a_module_whose_file_gains_a_hard_link_and_flags_a_rewrite() {
+     let temp = tempdir("hmr-files-");
+-    let file = std::fs::canonicalize(temp.path()).unwrap().join("index.mjs");
++    let file = dunce::canonicalize(temp.path()).unwrap().join("index.mjs");
+     std::fs::write(&file, "1").unwrap();
+     let url = path_to_file_url(&file);
+     let mut files = ModuleFiles::default();
+@@ -1002,16 +1002,26 @@
+ 
+ #[test]
+ fn computes_the_base_directory_from_the_context_base_url() {
+-    let url = Some("file:///p/profiles/x/cordis.yml");
+-    assert_eq!(base_dir_of(url, None, "/cwd").unwrap(), PathBuf::from("/p/profiles/x/"));
+-    assert_eq!(base_dir_of(url, Some("src"), "/cwd").unwrap(), PathBuf::from("/p/profiles/x/src"));
+-    assert_eq!(base_dir_of(None, None, "/cwd").unwrap(), PathBuf::from("/cwd"));
++    // A file URL names a drive on Windows; a POSIX path there has none.
++    let (url, root, cwd) = if cfg!(windows) {
++        ("file:///C:/p/profiles/x/cordis.yml", "C:\\p\\profiles\\x", "C:\\cwd")
++    } else {
++        ("file:///p/profiles/x/cordis.yml", "/p/profiles/x", "/cwd")
++    };
++    let url = Some(url);
++    assert_eq!(base_dir_of(url, None, cwd).unwrap(), PathBuf::from(root));
++    assert_eq!(base_dir_of(url, Some("src"), cwd).unwrap(), PathBuf::from(root).join("src"));
++    assert_eq!(base_dir_of(None, None, cwd).unwrap(), PathBuf::from(cwd));
++    assert_eq!(base_dir_of(Some("https://x/cordis.yml"), None, cwd).unwrap_err(), "The URL must be of scheme file: https://x/");
++    if cfg!(windows) {
++        assert_eq!(base_dir_of(Some("file:///p/cordis.yml"), None, cwd).unwrap_err(), "File URL path must be absolute");
++    }
+ }
+ 
+ #[tokio::test(start_paused = true)]
+ async fn announces_changed_files_below_module_roots_after_the_debounce() {
+     let dir = tempdir("hmr-modules-");
+-    let real = std::fs::canonicalize(dir.path()).unwrap();
++    let real = dunce::canonicalize(dir.path()).unwrap();
+     std::fs::create_dir_all(real.join("src")).unwrap();
+     std::fs::create_dir_all(real.join("node_modules/dep")).unwrap();
+     std::fs::write(real.join("src/a.ts"), "1").unwrap();
+@@ -1051,7 +1061,7 @@
+ async fn disposes_the_plugin_from_inside_its_own_transaction_through_the_fiber() {
+     use crate::plugin_host::{context::Scope, Root, RootFacts};
+     let home_dir = tempdir("hmr-fiber-");
+-    let home = std::fs::canonicalize(home_dir.path()).unwrap();
++    let home = dunce::canonicalize(home_dir.path()).unwrap();
+     let dir = home.join("profiles/test");
+     std::fs::create_dir_all(&dir).unwrap();
+     std::fs::write(dir.join("package.json"), r#"{"dsh":{"profile":{"bundles":[]}}}"#).unwrap();
+@@ -1155,7 +1165,7 @@
+ #[tokio::test]
+ async fn unloads_before_readiness_without_waiting_for_queued_reloads() {
+     let home_dir = tempdir("hmr-unready-");
+-    let home = std::fs::canonicalize(home_dir.path()).unwrap();
++    let home = dunce::canonicalize(home_dir.path()).unwrap();
+     let (ctx, recording, _ready, fiber, hmr) = queued_profile_fiber(&home).await;
+     let unload = tokio::time::timeout(Duration::from_secs(10), fiber.stop_and_settle(&ctx)).await;
+     assert!(unload.is_ok(), "the unload waited for a reload queued behind readiness");
+@@ -1170,7 +1180,7 @@
+ #[tokio::test]
+ async fn a_reload_released_by_readiness_does_not_run_once_the_unload_began() {
+     let home_dir = tempdir("hmr-quit-");
+-    let home = std::fs::canonicalize(home_dir.path()).unwrap();
++    let home = dunce::canonicalize(home_dir.path()).unwrap();
+     let (ctx, recording, ready, fiber, _hmr) = queued_profile_fiber(&home).await;
+     let commit = ready.0.lock().unwrap().take().unwrap();
+     commit();
+@@ -1207,7 +1217,7 @@
+     let module = f.dir.join("node_modules/fresh/index.mjs");
+     std::fs::create_dir_all(module.parent().unwrap()).unwrap();
+     std::fs::write(&module, "export default 1\n").unwrap();
+-    let url = path_to_file_url(&std::fs::canonicalize(&module).unwrap());
++    let url = path_to_file_url(&dunce::canonicalize(&module).unwrap());
+     f.recording.loads.lock().unwrap().push(url);
+     assert_eq!(reconcile(&f.h.hmr, vec![]).await.unwrap(), ProfileReconciliation::default());
+     // Recorded after the recomposition, so unchanged since: not stale.
+@@ -1218,7 +1228,7 @@
+ #[tokio::test(start_paused = true)]
+ async fn announces_a_module_replaced_with_the_same_size_and_time() {
+     let dir = tempdir("hmr-modules-ino-");
+-    let real = std::fs::canonicalize(dir.path()).unwrap();
++    let real = dunce::canonicalize(dir.path()).unwrap();
+     let file = real.join("a.ts");
+     let stamp = |path: &Path| {
+         let time = std::time::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
+--- a/runtime/src/plugins/hmr/urls.rs
++++ b/runtime/src/plugins/hmr/urls.rs
+@@ -7,9 +7,17 @@
+ pub fn path_to_file_url(path: &Path) -> String {
+     let text = path.to_string_lossy().replace('\\', "/");
+     let mut out = String::from("file://");
+-    if !text.starts_with('/') {
+-        out.push('/');
+-    }
++    // win32 `pathToFileURL`: a UNC path `\\server\share` keeps its host
++    // (`file://server/share`); a drive path gets `file:///C:/`.
++    let text = match text.strip_prefix("//") {
++        Some(unc) if cfg!(windows) => unc.to_owned(),
++        _ => {
++            if !text.starts_with('/') {
++                out.push('/');
++            }
++            text
++        }
++    };
+     for byte in text.bytes() {
+         match byte {
+             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' => out.push(byte as char),
+@@ -43,8 +51,22 @@
+         index += 1;
+     }
+     let text = String::from_utf8_lossy(&bytes).into_owned();
++    // The drive and UNC forms of win32 `fileURLToPath`: backslash separators,
++    // `/C:/x` loses its leading slash, and a host names a UNC share
++    // (`file://server/share` -> `\\server\share`). Root prefixes must match
++    // the realpaths HMR compares. Forms Node rejects are not validated here.
+     #[cfg(windows)]
+-    let text = text.trim_start_matches('/').to_owned();
++    let text = {
++        let text = text.replace('/', "\\");
++        let drive = text.as_bytes();
++        if drive.len() >= 3 && drive[0] == b'\\' && drive[1].is_ascii_alphabetic() && drive[2] == b':' {
++            text[1..].to_owned()
++        } else if !text.starts_with('\\') {
++            format!("\\\\{text}")
++        } else {
++            text
++        }
++    };
+     Some(PathBuf::from(text))
+ }
+ 
+@@ -109,7 +131,7 @@
+ /// Node's `canonicalPath()` of index.ts: the real path, or for a missing
+ /// file the real path of its nearest existing ancestor joined with the rest.
+ pub fn canonical_path(filename: &Path) -> Result<PathBuf, String> {
+-    match std::fs::canonicalize(filename) {
++    match realpath(filename) {
+         Ok(path) => Ok(path),
+         Err(error) if error.kind() == io::ErrorKind::NotFound => {
+             let parent = filename.parent().filter(|parent| *parent != filename);
+@@ -121,3 +143,32 @@
+         Err(error) => Err(node_error(&error, "realpath", filename)),
+     }
+ }
++
++/// Node's `realpathSync(path)`: the resolved path, without the `\\?\`
++/// verbatim prefix `std::fs::canonicalize` adds on Windows.
++pub fn realpath(path: &Path) -> io::Result<PathBuf> {
++    dunce::canonicalize(path)
++}
++
++/// The error of a failed `open` + read of `path` (`readFileSync`). libuv opens
++/// a directory on Windows (backup semantics) and its read fails with EISDIR;
++/// a plain `CreateFileW` refuses it with access denied instead.
++pub fn read_error(error: &io::Error, path: &Path) -> String {
++    #[cfg(windows)]
++    if std::fs::metadata(path).is_ok_and(|metadata| metadata.is_dir()) {
++        // ERROR_INVALID_FUNCTION, which libuv reports as EISDIR.
++        return node_error(&io::Error::from_raw_os_error(1), "open", path);
++    }
++    node_error(error, "open", path)
++}
++
++/// The error of a failed `readdirSync(path)`. On Windows libuv's scandir
++/// reports a path that is not a directory as ENOTDIR, where `FindFirstFileW`
++/// fails with a path-not-found code.
++pub fn scandir_error(error: &io::Error, path: &Path) -> String {
++    #[cfg(windows)]
++    if std::fs::metadata(path).is_ok_and(|metadata| !metadata.is_dir()) {
++        return format!("ENOTDIR: not a directory, scandir '{}'", path.display());
++    }
++    node_error(error, "scandir", path)
++}
+--- a/runtime/src/plugins/hmr/watch_config.rs
++++ b/runtime/src/plugins/hmr/watch_config.rs
+@@ -117,7 +117,7 @@
+             if !metadata.is_dir() {
+                 return Ok(Err(format!("config watch parent is not a directory: {}", root.display())));
+             }
+-            std::fs::canonicalize(&root)
++            super::urls::realpath(&root)
+                 .map(Ok)
+                 .map_err(|error| (error.kind(), node_error(&error, "realpath", &root)))
+         });
+--- a/runtime/src/session_fork.rs
++++ b/runtime/src/session_fork.rs
+@@ -413,8 +413,7 @@
+     } else {
+         None
+     };
+-    let (id, child, writer, workspace) = tokio::task::spawn_blocking({
+-        let writers = writers.clone();
++    let prepared = tokio::task::spawn_blocking({
+         let workspaces = workspaces.clone();
+         move || {
+             let source_error = |error| ForkFailure::io(format!("fork source unavailable for session \"{source_text}\": {error}"));
+@@ -475,18 +474,21 @@
+                 agent_preset: parent.agent_preset,
+             };
+             let inherited = boundary as u64 + 1;
+-            let writer = writers.fork(&child, Some(inherited), ForkSource {
+-                session_id: &source_id,
+-                end_seq: inherited,
+-                events: &seed,
+-            }).map_err(|error| ForkFailure::io(
+-                format!("failed to fork session \"{source_text}\": {error}"),
+-            ))?.ok_or_else(|| ForkFailure::new(
+-                "gateway/service-unavailable", "Active Session storage cannot materialize a fork", json!({"endpoint":"session/fork"}),
+-            ))?;
+-            Ok::<_, ForkFailure>((id, child, writer, workspace))
++            Ok::<_, ForkFailure>((id, child, inherited, seed, workspace, source_id, source_text))
+         }
+     }).await.map_err(|error| ForkFailure::io(error.to_string()))??;
++    // The live writer table is host state: the fork binds its writer here, on
++    // the calling (host) task, as `create` and `open` do (thread policy).
++    let (id, child, inherited, seed, workspace, source_id, source_text) = prepared;
++    let writer = writers.fork(&child, Some(inherited), ForkSource {
++        session_id: &source_id,
++        end_seq: inherited,
++        events: &seed,
++    }).map_err(|error| ForkFailure::io(
++        format!("failed to fork session \"{source_text}\": {error}"),
++    ))?.ok_or_else(|| ForkFailure::new(
++        "gateway/service-unavailable", "Active Session storage cannot materialize a fork", json!({"endpoint":"session/fork"}),
++    ))?;
+     if let Err(error) = writers.dispose(&writer).await {
+         eprintln!("Forked Session storage handle cleanup failed: {error}");
+     }
+--- a/runtime/src/sqlite_sessions/buffer.rs
++++ b/runtime/src/sqlite_sessions/buffer.rs
+@@ -1214,7 +1214,7 @@
+         )
+         .unwrap();
+         let header = sqlite_header(&format!(
+-            r#"{{"id":"buffered","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":10}}"#
++            r#"{{"id":"buffered","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":10,"isSeeded":false}}"#
+         ))
+         .unwrap();
+         (root, store, header)
+--- a/runtime/src/sqlite_sessions/cold_writer.rs
++++ b/runtime/src/sqlite_sessions/cold_writer.rs
+@@ -394,7 +394,7 @@
+         )
+         .unwrap();
+         let header = sqlite_header(&format!(
+-            r#"{{"id":"root","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50}}"#
++            r#"{{"id":"root","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50,"isSeeded":false}}"#
+         ))
+         .unwrap();
+         (temp, store, header)
+--- a/runtime/src/sqlite_sessions/compaction.rs
++++ b/runtime/src/sqlite_sessions/compaction.rs
+@@ -292,7 +292,7 @@
+         )
+         .unwrap();
+         let header = sqlite_header(&format!(
+-            r#"{{"id":"compact-fixture","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":10}}"#
++            r#"{{"id":"compact-fixture","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":10,"isSeeded":false}}"#
+         ))
+         .unwrap();
+         (temp, store, header)
+--- a/runtime/src/sqlite_sessions/group.rs
++++ b/runtime/src/sqlite_sessions/group.rs
+@@ -246,7 +246,7 @@
+ 
+     fn pending(store: &SqliteSessions, id: &str) -> SqliteSessionWriter {
+         let header = sqlite_header(&format!(
+-            r#"{{"id":"{id}","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50}}"#
++            r#"{{"id":"{id}","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50,"isSeeded":false}}"#
+         ))
+         .unwrap();
+         let (head, reservation) = store.reserve_head(&header, None).unwrap();
+--- a/runtime/src/sqlite_sessions/recovery.rs
++++ b/runtime/src/sqlite_sessions/recovery.rs
+@@ -444,7 +444,7 @@
+         let marker = route(&store, &WireText::from("historical"));
+         let route_bytes = fs::read(&marker).unwrap();
+         let header = sqlite_header(&format!(
+-            r#"{{"id":"new-session","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":10}}"#
++            r#"{{"id":"new-session","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":10,"isSeeded":false}}"#
+         ))
+         .unwrap();
+         let writer = store.create_pending(&header, None).unwrap();
+--- a/runtime/src/sqlite_sessions/write.rs
++++ b/runtime/src/sqlite_sessions/write.rs
+@@ -852,7 +852,7 @@
+         super::super::schema::upgrade(&mut db, &store.database, Encoding::Zstd).unwrap();
+         let id = "writer-fixture";
+         let header_text =
+-            format!(r#"{{"id":"{id}","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50}}"#);
++            format!(r#"{{"id":"{id}","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50,"isSeeded":false}}"#);
+         let header = sqlite_header(&header_text).unwrap();
+         db.execute(
+             SqlFile::StoreInsertSegment.text().unwrap(),
+@@ -1025,7 +1025,7 @@
+         )
+         .unwrap();
+         let header = sqlite_header(&format!(
+-            r#"{{"id":"writer-fixture","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50}}"#
++            r#"{{"id":"writer-fixture","version":{SQLITE_SESSION_FORMAT_VERSION},"createdAt":50,"isSeeded":false}}"#
+         ))
+         .unwrap();
+ 
+@@ -1107,6 +1107,8 @@
+         writer.append_batch(&[event(0)]).unwrap();
+         drop(writer);
+         let db = Connection::open(&store.database).unwrap();
++        // Corrupt rows the store never rewrites: lift the append-only guard first.
++        db.execute_batch("DROP TRIGGER events_no_update").unwrap();
+         db.execute(
+             "UPDATE events SET type='request/header', data=?1, codec=?2, source_seqs=?3 WHERE seq=0",
+             params![r#"{"header":{"tools":[{"deferLoading":false}]}}"#, crate::session_sql::EVENT_CODEC_JSON, r#"["bad"]"#],
+@@ -1124,6 +1126,8 @@
+         writer.append_batch(&[event(0), event(1)]).unwrap();
+         drop(writer);
+         let db = Connection::open(&store.database).unwrap();
++        // Corrupt rows the store never rewrites: lift the append-only guard first.
++        db.execute_batch("DROP TRIGGER events_no_update").unwrap();
+         db.execute(
+             "UPDATE events SET type='agent/inbox/spliced', data=?1, codec=?2 WHERE seq=0",
+             params![r#"{"inserted":[{"source":{}}]}"#, crate::session_sql::EVENT_CODEC_JSON],
+--- a/runtime/src/startup_entry_audit.rs
++++ b/runtime/src/startup_entry_audit.rs
+@@ -762,7 +762,7 @@
+         }
+     }
+ 
+-    #[cfg(windows)]
++    // Pure validation: runs on every OS (needs node and the typescript package).
+     #[test]
+     fn compare_loader_validation_with_the_pinned_typescript() {
+         let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+--- a/tools/reference-startup-entry-audit.mjs
++++ b/tools/reference-startup-entry-audit.mjs
+@@ -5,12 +5,15 @@
+ 
+ // The Windows native test invokes only these pure validation declarations from
+ // the pinned blob. The Loader expression evaluator and plugins are never loaded.
++// Inputs are parsed inside the context: isJsExpr uses `instanceof Object`, which
++// is false for objects from another realm, so a cross-realm input would hide
++// every expression (the Loader parses its YAML in its own realm).
+ const raw=readFileSync(new URL('../upstream/adapters/'+startupEntrySources[0],import.meta.url),'utf8');
+ const file=ts.createSourceFile('loader-options.ts',raw,ts.ScriptTarget.Latest,true);
+ const names=new Set(['isJsExpr','isPlainObject','validateOptions','formatIssue','formatIssues','EntryValidationError']);
+ const defs=file.statements.filter(s=>names.has(s.name?.text)).map(s=>s.getText().replace(/^export\s+/,''));
+ if(defs.length!==names.size)throw Error('Incomplete Loader validation reference');
+-const fn=runInNewContext(ts.transpileModule('(function(){'+defs.join('\n')+'\nreturn options=>{const issues=validateOptions(options,":");return {issues,message:issues.length?new EntryValidationError(issues).message:null}}})()',
++const fn=runInNewContext(ts.transpileModule('(function(){'+defs.join('\n')+'\nreturn text=>{const options=JSON.parse(text);const issues=validateOptions(options,":");return {issues,message:issues.length?new EntryValidationError(issues).message:null}}})()',
+   {compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText,{}, {timeout:1000});
+ const options=[
+   null,0,[],{}, {name:'x',disabled:{__jsExpr:'untouched'}}, {name:'x',group:true,config:[]},
+@@ -18,4 +21,4 @@
+   {name:'group',group:true,config:{}}, {name:'x',inject:{__jsExpr:'opaque'},isolate:{__jsExpr:'opaque'}},
+   {name:'x',disabled:{__jsExpr:12}}, {id:'nested:id',name:'',isolate:{yes:true,label:'',no:false}}, {__jsExpr:'1'},
+ ];
+-process.stdout.write(JSON.stringify(options.map(input=>({input,...fn(input)}))));
++process.stdout.write(JSON.stringify(options.map(input=>({input,...fn(JSON.stringify(input))}))));

@@ -81,6 +81,17 @@ impl ScheduleDriver {
         self.core.request();
     }
 
+    /// A handle that requests a drive while this driver lives
+    /// ([`Self::request`]), for services that share the driver.
+    pub fn requester(&self) -> Arc<dyn Fn() + Send + Sync> {
+        let core = Arc::downgrade(&self.core);
+        Arc::new(move || {
+            if let Some(core) = core.upgrade() {
+                core.request();
+            }
+        })
+    }
+
     pub async fn dispose(&self) {
         self.core.stopping.store(true, Ordering::Release);
         if let Some(watch) = &self.watch_agents {

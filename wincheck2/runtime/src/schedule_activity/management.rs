@@ -36,7 +36,14 @@ pub struct ScheduleTargets {
     /// Whether the live Agent of a Session written through its writer is
     /// running (the busy check `LiveAgent::is_idle` gives `LiveAgents`).
     pub(super) running: Option<Arc<dyn Fn(&crate::wire::WireText) -> bool + Send + Sync>>,
+    /// The delegation depth of a Session's live plugin-host Agent
+    /// (`delegationDepthOf(agent)`), `None` when no Agent is live; read off
+    /// the runtime thread from a snapshot its owner keeps.
+    pub(super) live_depth: Option<LiveDepth>,
 }
+
+/// See [`ScheduleTargets::with_live_depth`].
+pub type LiveDepth = Arc<dyn Fn(&WireText) -> Option<u64> + Send + Sync>;
 
 impl ScheduleTargets {
     pub fn new(
@@ -54,7 +61,15 @@ impl ScheduleTargets {
             title_max_bytes: None,
             wake: None,
             running: None,
+            live_depth: None,
         }
+    }
+
+    /// Answer the delegation depth of live plugin-host Agents: a live Agent
+    /// whose depth is above 0 is refused as a target, as a stored child is.
+    pub fn with_live_depth(mut self, depth: Option<LiveDepth>) -> Self {
+        self.live_depth = depth;
+        self
     }
 
     /// Wake the Agent of a Session whose reminder went through its writer.
@@ -142,7 +157,8 @@ impl ScheduleTargets {
         let loaded_depth = self
             .agents
             .as_ref()
-            .and_then(|agents| agents.delegation_depth(id));
+            .and_then(|agents| agents.delegation_depth(id))
+            .or_else(|| self.live_depth.as_ref().and_then(|depth| depth(id)));
         let depth = match loaded_depth {
             Some(depth) => Some(depth),
             None => self
@@ -235,6 +251,7 @@ fn revised_task(
     now: i64,
     previous: &Target,
     target: &Target,
+    actor: Option<&WireText>,
     metadata: DeliveryMetadata,
 ) -> Result<(), UpdateError> {
     let record: T_ScheduleRecord = field(task, "record")
@@ -245,6 +262,7 @@ fn revised_task(
     let mut involved = field::<Vec<WireText>>(task, "involvedSessionIds")
         .map_err(UpdateError::Storage)?
         .unwrap_or_else(|| bound_session(previous).into_iter().cloned().collect());
+    involved.extend(actor.cloned());
     involved.extend(bound_session(target).cloned());
     let mut unique = HashSet::new();
     involved.retain(|id| unique.insert(id.clone()));
@@ -287,10 +305,27 @@ impl ScheduleActivity {
         request: T_ScheduleCreateRequest,
         targets: ScheduleTargets,
     ) -> Result<T_ScheduleCatalogEntry, UpdateError> {
+        self.create_as(request, targets, None, None).await
+    }
+
+    /// [`Self::create`] for an acting Agent: its Session (`actorSessionId`)
+    /// is recorded as involved before the target's.
+    pub async fn create_as(
+        &self,
+        request: T_ScheduleCreateRequest,
+        targets: ScheduleTargets,
+        actor: Option<WireText>,
+        cancelled: Option<&tokio::sync::watch::Receiver<bool>>,
+    ) -> Result<T_ScheduleCatalogEntry, UpdateError> {
         let _transaction = self.mutations.lock().await;
+        // Cancellation is checked after the FIFO wait, before the write.
+        if cancelled.is_some_and(|signal| *signal.borrow()) {
+            return Err(UpdateError::Storage("This operation was aborted".into()));
+        }
         let backend = self.backend.clone();
         let interval = self.config.new_session_interval_ms;
-        let now = chrono::Utc::now().timestamp_millis();
+        let now = self.now_ms();
+        let signal = cancelled.cloned();
         tokio::task::spawn_blocking(move || {
             let key = format!("schedule-{}", Uuid::new_v4());
             let record = create_record(
@@ -309,7 +344,8 @@ impl ScheduleActivity {
                 )
             })?;
             let stamp = stamp.to_iso_string();
-            let involved: Vec<_> = bound_session(&target).into_iter().cloned().collect();
+            let mut involved: Vec<_> = actor.into_iter().collect();
+            involved.extend(bound_session(&target).cloned().filter(|id| !involved.contains(id)));
             let history = DeliveryHistory {
                 records: Vec::new(),
                 earlier_records_unavailable: false,
@@ -327,6 +363,10 @@ impl ScheduleActivity {
             let entry = catalog_row(&key, &raw, now, interval)
                 .map_err(UpdateError::Storage)?
                 .entry;
+            // Checked again after target validation, before the write.
+            if signal.as_ref().is_some_and(|signal| *signal.borrow()) {
+                return Err(UpdateError::Storage("This operation was aborted".into()));
+            }
             if !backend
                 .insert_new(&key, &raw)
                 .map_err(UpdateError::Storage)?
@@ -343,10 +383,25 @@ impl ScheduleActivity {
 
     pub async fn update(
         &self,
-        mut request: N_21_T_ScheduleEditRequest_V0,
+        request: N_21_T_ScheduleEditRequest_V0,
         targets: ScheduleTargets,
     ) -> Result<UpdateReply, UpdateError> {
+        self.update_as(request, targets, None, None).await
+    }
+
+    /// [`Self::update`] for an acting Agent: its Session (`actorSessionId`)
+    /// joins the involved Sessions before the new target's.
+    pub async fn update_as(
+        &self,
+        mut request: N_21_T_ScheduleEditRequest_V0,
+        targets: ScheduleTargets,
+        actor: Option<WireText>,
+        cancelled: Option<&tokio::sync::watch::Receiver<bool>>,
+    ) -> Result<UpdateReply, UpdateError> {
         let _transaction = self.mutations.lock().await;
+        if cancelled.is_some_and(|signal| *signal.borrow()) {
+            return Err(UpdateError::Storage("This operation was aborted".into()));
+        }
         let patch = &request.f_patch;
         if patch.f_title.is_missing()
             && patch.f_prompt.is_missing()
@@ -358,6 +413,8 @@ impl ScheduleActivity {
         }
         let backend = self.backend.clone();
         let interval = self.config.new_session_interval_ms;
+        let now = self.now_ms();
+        let signal = cancelled.cloned();
         tokio::task::spawn_blocking(move || {
             let replacement = std::mem::take(&mut request.f_patch.f_target);
             let replacement = if replacement.is_missing() {
@@ -393,9 +450,12 @@ impl ScheduleActivity {
                     let target = replacement.as_ref().unwrap_or(&previous);
                     if validate {
                         targets.validate(target)?;
+                        // Checked again after target validation, before the write.
+                        if signal.as_ref().is_some_and(|signal| *signal.borrow()) {
+                            return Err(UpdateError::Storage("This operation was aborted".into()));
+                        }
                     }
-                    let now = chrono::Utc::now().timestamp_millis();
-                    revised_task(&mut task, patch, now, &previous, target, metadata)?;
+                    revised_task(&mut task, patch, now, &previous, target, actor.as_ref(), metadata)?;
                     let revised = raw(&task)?;
                     let row =
                         catalog_row(&key, &revised, now, interval).map_err(UpdateError::Storage)?;
@@ -419,6 +479,17 @@ impl ScheduleActivity {
 
 #[cfg(test)]
 mod tests {
+    /// `serde_json::from_value` through JSON text: a buffered value cannot
+    /// yield the raw JSON a `WireText` decodes from.
+    fn from_value<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> serde_json::Result<T> {
+        serde_json::from_str(&value.to_string())
+    }
+
+    /// `serde_json::to_value` through JSON text (`WireText` serializes raw JSON).
+    fn to_value<T: serde::Serialize>(value: T) -> serde_json::Result<serde_json::Value> {
+        serde_json::from_str(&serde_json::to_string(&value)?)
+    }
+
     use super::*;
     use crate::{
         projection_cache::DomainStorage,
@@ -502,7 +573,7 @@ mod tests {
         for storage in storages {
             let schedule = ScheduleActivity::from_storage(storage, Default::default()).unwrap();
             let create = |target| {
-                serde_json::from_value(json!({
+                from_value(json!({
                 "title":"Reminder","prompt":"Start later","timing":{"kind":"every","every_seconds":3600},
                 "target":target,
             })).unwrap()
@@ -525,11 +596,11 @@ mod tests {
                 .create(create(json!({"kind":"new_once"})), target_source.clone())
                 .await
                 .unwrap();
-            let created = serde_json::to_value(created).unwrap();
+            let created = to_value(created).unwrap();
             assert_eq!(created["target"]["kind"], "new_once");
             let reserved = created["target"]["sessionId"].as_str().unwrap();
             assert!(reserved.starts_with("session-"));
-            let retarget = serde_json::from_value(json!({
+            let retarget = from_value(json!({
                 "id":created["id"],"action":"update","expectedUpdatedAt":created["updatedAt"],
                 "patch":{"target":{"kind":"session","sessionId":"existing"},"active":true},
             }))
@@ -541,7 +612,7 @@ mod tests {
             let UpdateReply::Entry(entry) = result else {
                 panic!("updated entry expected");
             };
-            let entry = serde_json::to_value(entry).unwrap();
+            let entry = to_value(entry).unwrap();
             assert_eq!(entry["status"], "active");
             assert_eq!(entry["target"]["sessionId"], "existing");
             assert_eq!(entry["involvedSessionIds"], json!([reserved, "existing"]));

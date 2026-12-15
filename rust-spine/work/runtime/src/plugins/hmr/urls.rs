@@ -71,7 +71,7 @@ pub fn resolve(path: &Path) -> PathBuf {
 /// A Node-style error text for a failed filesystem call
 /// (`ENOENT: no such file or directory, stat '/x'`).
 pub fn node_error(error: &io::Error, syscall: &str, path: &Path) -> String {
-    let code = match error.raw_os_error() {
+    let code: Option<(&str, &str)> = match error.raw_os_error() {
         #[cfg(unix)]
         Some(libc::ENOENT) => Some(("ENOENT", "no such file or directory")),
         #[cfg(unix)]
@@ -84,6 +84,20 @@ pub fn node_error(error: &io::Error, syscall: &str, path: &Path) -> String {
         Some(libc::EPERM) => Some(("EPERM", "operation not permitted")),
         #[cfg(unix)]
         Some(libc::ELOOP) => Some(("ELOOP", "too many symbolic links encountered")),
+        // Win32 codes as libuv's `uv_translate_sys_error` (src/win/error.c)
+        // maps them to the same six names (ENOTDIR has no Win32 source there).
+        #[cfg(windows)]
+        Some(161 | 267 | 203 | 2 | 123 | 15 | 4392 | 126 | 3 | 11001 | 11004) => {
+            Some(("ENOENT", "no such file or directory"))
+        }
+        #[cfg(windows)]
+        Some(10013 | 740 | 1920) => Some(("EACCES", "permission denied")),
+        #[cfg(windows)]
+        Some(1) => Some(("EISDIR", "illegal operation on a directory")),
+        #[cfg(windows)]
+        Some(5 | 1314) => Some(("EPERM", "operation not permitted")),
+        #[cfg(windows)]
+        Some(1921) => Some(("ELOOP", "too many symbolic links encountered")),
         _ => None,
     };
     match code {

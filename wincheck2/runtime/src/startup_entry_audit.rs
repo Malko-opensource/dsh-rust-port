@@ -762,7 +762,7 @@ mod tests {
         }
     }
 
-    #[cfg(windows)]
+    // Pure validation: runs on every OS (needs node and the typescript package).
     #[test]
     fn compare_loader_validation_with_the_pinned_typescript() {
         let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

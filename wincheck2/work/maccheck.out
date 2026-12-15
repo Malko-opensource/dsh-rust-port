@@ -1,0 +1,19 @@
+== check
+exit 0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 25s
+== lib
+exit 101
+test result: FAILED. 2439 passed; 10 failed; 78 ignored; 0 measured; 2 filtered out; finished in 23.66s
+== desktop-core
+exit 0
+test result: ok. 16 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 0.30s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+== desktop check
+exit 0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 58.52s
+== port tests
+exit 0
+ℹ pass 571
+ℹ fail 0
+== thread-policy
+thread policy (report): thread 62, blocking 66, runtime 4, block_on 4, send_sync 38, thread_id 36 (all 210); baseline thread 62, blocking 66, runtime 4, block_on 4, send_sync 38, thread_id 36 (all 210)

@@ -1,0 +1,222 @@
+[
+ {
+  "name": "schedule_create",
+  "args": {
+   "title": "  Queue check  ",
+   "prompt": " Check the queue\n",
+   "rrule": "DTSTART:20260916T010000Z\nRRULE:FREQ=DAILY",
+   "target": "this_session"
+  },
+  "isError": false,
+  "text": "{\"id\":\"<id0>\",\"kind\":\"rrule\",\"title\":\"Queue check\",\"prompt\":\"Check the queue\",\"rrule\":\"DTSTART:20260916T010000Z\\nRRULE:FREQ=DAILY\",\"scheduledAt\":\"2026-09-16T01:00:00.000Z\",\"target\":{\"kind\":\"session\",\"sessionId\":\"original\"},\"status\":\"active\",\"updatedAt\":\"2026-09-16T00:00:00.000Z\",\"scheduledAtLocal\":\"2026-09-16T01:00:00+00:00\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_create",
+  "args": {
+   "title": "Weekly",
+   "prompt": "Report",
+   "rrule": "DTSTART;TZID=Asia/Singapore:20260921T080000\nRRULE:FREQ=WEEKLY;BYDAY=MO",
+   "target": "new_once"
+  },
+  "isError": false,
+  "text": "{\"id\":\"<id1>\",\"kind\":\"rrule\",\"title\":\"Weekly\",\"prompt\":\"Report\",\"rrule\":\"DTSTART;TZID=Asia/Singapore:20260921T080000\\nRRULE:FREQ=WEEKLY;BYDAY=MO\",\"scheduledAt\":\"2026-09-21T00:00:00.000Z\",\"target\":{\"kind\":\"new_once\",\"sessionId\":\"<session>\",\"create\":{\"cwd\":\"/work\",\"agentPreset\":\"research\"}},\"status\":\"active\",\"updatedAt\":\"2026-09-16T00:00:00.000Z\",\"scheduledAtLocal\":\"2026-09-21T08:00:00+08:00\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_create",
+  "args": {
+   "title": "Fresh",
+   "prompt": "Report",
+   "rrule": "DTSTART:20260916T010000Z\nRRULE:FREQ=DAILY",
+   "target": "new"
+  },
+  "isError": false,
+  "text": "{\"id\":\"<id2>\",\"kind\":\"rrule\",\"title\":\"Fresh\",\"prompt\":\"Report\",\"rrule\":\"DTSTART:20260916T010000Z\\nRRULE:FREQ=DAILY\",\"scheduledAt\":\"2026-09-16T01:00:00.000Z\",\"target\":{\"kind\":\"new\",\"create\":{\"cwd\":\"/work\",\"agentPreset\":\"research\"}},\"status\":\"active\",\"updatedAt\":\"2026-09-16T00:00:00.000Z\",\"scheduledAtLocal\":\"2026-09-16T01:00:00+00:00\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_create",
+  "args": {
+   "title": " ",
+   "prompt": "p",
+   "rrule": "DTSTART:20260916T010000Z\nRRULE:FREQ=DAILY",
+   "target": "this_session"
+  },
+  "isError": false,
+  "text": "{\"code\":\"invalid_prompt\",\"message\":\"title is required and must be non-empty after trimming.\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_create",
+  "args": {
+   "title": "t",
+   "prompt": "p",
+   "rrule": "DTSTART:20260916T010000Z\nRRULE:FREQ=DAILY",
+   "target": "session"
+  },
+  "isError": true,
+  "text": "Error: invalid arguments: \"target\" must be one of [\"this_session\",\"new_once\",\"new\"]",
+  "error": {
+   "name": "ToolArgsError",
+   "code": "INVALID_ARGS"
+  }
+ },
+ {
+  "name": "schedule_create",
+  "args": {
+   "title": "t",
+   "prompt": "p",
+   "rrule": "DTSTART:20260916T010000Z\nRRULE:FREQ=DAILY"
+  },
+  "isError": true,
+  "text": "Error: invalid arguments: missing required property \"target\"",
+  "error": {
+   "name": "ToolArgsError",
+   "code": "INVALID_ARGS"
+  }
+ },
+ {
+  "name": "schedule_list",
+  "args": {},
+  "isError": false,
+  "text": "{\"items\":[{\"id\":\"<id2>\",\"kind\":\"rrule\",\"title\":\"Fresh\",\"prompt\":\"Report\",\"rrule\":\"DTSTART:20260916T010000Z\\nRRULE:FREQ=DAILY\",\"scheduledAt\":\"2026-09-16T01:00:00.000Z\",\"target\":{\"kind\":\"new\",\"create\":{\"cwd\":\"/work\",\"agentPreset\":\"research\"}},\"status\":\"active\",\"updatedAt\":\"2026-09-16T00:00:00.000Z\",\"scheduledAtLocal\":\"2026-09-16T01:00:00+00:00\"},{\"id\":\"<id0>\",\"kind\":\"rrule\",\"title\":\"Queue check\",\"prompt\":\"Check the queue\",\"rrule\":\"DTSTART:20260916T010000Z\\nRRULE:FREQ=DAILY\",\"scheduledAt\":\"2026-09-16T01:00:00.000Z\",\"target\":{\"kind\":\"session\",\"sessionId\":\"original\"},\"status\":\"active\",\"updatedAt\":\"2026-09-16T00:00:00.000Z\",\"scheduledAtLocal\":\"2026-09-16T01:00:00+00:00\"},{\"id\":\"<id1>\",\"kind\":\"rrule\",\"title\":\"Weekly\",\"prompt\":\"Report\",\"rrule\":\"DTSTART;TZID=Asia/Singapore:20260921T080000\\nRRULE:FREQ=WEEKLY;BYDAY=MO\",\"scheduledAt\":\"2026-09-21T00:00:00.000Z\",\"target\":{\"kind\":\"new_once\",\"sessionId\":\"session-171af0d3-bca1-4624-8677-e1658f9ae708\",\"create\":{\"cwd\":\"/work\",\"agentPreset\":\"research\"}},\"status\":\"active\",\"updatedAt\":\"2026-09-16T00:00:00.000Z\",\"scheduledAtLocal\":\"2026-09-21T08:00:00+08:00\"}],\"shown\":3,\"total\":3,\"limit\":100,\"offset\":0}",
+  "error": null
+ },
+ {
+  "name": "schedule_list",
+  "args": {
+   "limit": 1,
+   "offset": 1,
+   "active": true
+  },
+  "isError": false,
+  "text": "{\"items\":[{\"id\":\"<id0>\",\"kind\":\"rrule\",\"title\":\"Queue check\",\"prompt\":\"Check the queue\",\"rrule\":\"DTSTART:20260916T010000Z\\nRRULE:FREQ=DAILY\",\"scheduledAt\":\"2026-09-16T01:00:00.000Z\",\"target\":{\"kind\":\"session\",\"sessionId\":\"original\"},\"status\":\"active\",\"updatedAt\":\"2026-09-16T00:00:00.000Z\",\"scheduledAtLocal\":\"2026-09-16T01:00:00+00:00\"}],\"shown\":1,\"total\":3,\"limit\":1,\"offset\":1}",
+  "error": null
+ },
+ {
+  "name": "schedule_list",
+  "args": {
+   "limit": 0
+  },
+  "isError": false,
+  "text": "{\"code\":\"invalid_rule\",\"message\":\"limit must be 1-500 and offset must be a non-negative integer.\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_list",
+  "args": {
+   "limit": 1.5
+  },
+  "isError": true,
+  "text": "Error: invalid arguments: \"limit\" must be an integer",
+  "error": {
+   "name": "ToolArgsError",
+   "code": "INVALID_ARGS"
+  }
+ },
+ {
+  "name": "schedule_view",
+  "args": {
+   "id": "missing"
+  },
+  "isError": false,
+  "text": "{\"id\":\"missing\",\"code\":\"schedule_not_found\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_edit",
+  "args": {
+   "id": "<id0>",
+   "action": "update",
+   "title": "Renamed",
+   "active": false,
+   "expectedUpdatedAt": "2026-09-16T00:00:00.000Z"
+  },
+  "isError": false,
+  "text": "{\"id\":\"<id0>\",\"kind\":\"rrule\",\"title\":\"Renamed\",\"prompt\":\"Check the queue\",\"rrule\":\"DTSTART:20260916T010000Z\\nRRULE:FREQ=DAILY\",\"scheduledAt\":\"2026-09-16T01:00:00.000Z\",\"target\":{\"kind\":\"session\",\"sessionId\":\"original\"},\"status\":\"paused\",\"updatedAt\":\"2026-09-16T00:00:00.001Z\",\"scheduledAtLocal\":\"2026-09-16T01:00:00+00:00\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_edit",
+  "args": {
+   "id": "<id0>",
+   "action": "update",
+   "title": "Stale",
+   "expectedUpdatedAt": "2026-09-16T00:00:00.000Z"
+  },
+  "isError": false,
+  "text": "{\"id\":\"<id0>\",\"code\":\"schedule_conflict\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_edit",
+  "args": {
+   "id": "<id0>",
+   "action": "update",
+   "target": "new"
+  },
+  "isError": false,
+  "text": "{\"id\":\"<id0>\",\"kind\":\"rrule\",\"title\":\"Renamed\",\"prompt\":\"Check the queue\",\"rrule\":\"DTSTART:20260916T010000Z\\nRRULE:FREQ=DAILY\",\"scheduledAt\":\"2026-09-16T01:00:00.000Z\",\"target\":{\"kind\":\"new\",\"create\":{\"cwd\":\"/work\",\"agentPreset\":\"research\"}},\"status\":\"paused\",\"updatedAt\":\"2026-09-16T00:00:00.002Z\",\"scheduledAtLocal\":\"2026-09-16T01:00:00+00:00\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_edit",
+  "args": {
+   "id": "<id0>",
+   "action": "delete",
+   "title": "x"
+  },
+  "isError": false,
+  "text": "{\"code\":\"invalid_selector\",\"message\":\"delete accepts only id, action, and expectedUpdatedAt.\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_edit",
+  "args": {
+   "id": "<id0>",
+   "action": "update"
+  },
+  "isError": false,
+  "text": "{\"code\":\"invalid_selector\",\"message\":\"update requires at least one of title, prompt, rrule, target, or active.\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_view",
+  "args": {
+   "id": "<id0>"
+  },
+  "isError": false,
+  "text": "{\"id\":\"<id0>\",\"kind\":\"rrule\",\"title\":\"Renamed\",\"prompt\":\"Check the queue\",\"rrule\":\"DTSTART:20260916T010000Z\\nRRULE:FREQ=DAILY\",\"scheduledAt\":\"2026-09-16T01:00:00.000Z\",\"target\":{\"kind\":\"new\",\"create\":{\"cwd\":\"/work\",\"agentPreset\":\"research\"}},\"status\":\"paused\",\"updatedAt\":\"2026-09-16T00:00:00.002Z\",\"scheduledAtLocal\":\"2026-09-16T01:00:00+00:00\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_edit",
+  "args": {
+   "id": "<id1>",
+   "action": "delete"
+  },
+  "isError": false,
+  "text": "{\"id\":\"<id1>\",\"deleted\":true}",
+  "error": null
+ },
+ {
+  "name": "schedule_edit",
+  "args": {
+   "id": "<id1>",
+   "action": "delete"
+  },
+  "isError": false,
+  "text": "{\"id\":\"<id1>\",\"code\":\"schedule_not_found\"}",
+  "error": null
+ },
+ {
+  "name": "schedule_list",
+  "args": {
+   "active": false
+  },
+  "isError": false,
+  "text": "{\"items\":[{\"id\":\"<id0>\",\"kind\":\"rrule\",\"title\":\"Renamed\",\"prompt\":\"Check the queue\",\"rrule\":\"DTSTART:20260916T010000Z\\nRRULE:FREQ=DAILY\",\"scheduledAt\":\"2026-09-16T01:00:00.000Z\",\"target\":{\"kind\":\"new\",\"create\":{\"cwd\":\"/work\",\"agentPreset\":\"research\"}},\"status\":\"paused\",\"updatedAt\":\"2026-09-16T00:00:00.002Z\",\"scheduledAtLocal\":\"2026-09-16T01:00:00+00:00\"}],\"shown\":1,\"total\":1,\"limit\":100,\"offset\":0}",
+  "error": null
+ }
+]

@@ -117,7 +117,7 @@ pub fn find_watch_root(filename: &Path) -> Result<WatchTarget, String> {
             if !metadata.is_dir() {
                 return Ok(Err(format!("config watch parent is not a directory: {}", root.display())));
             }
-            std::fs::canonicalize(&root)
+            super::urls::realpath(&root)
                 .map(Ok)
                 .map_err(|error| (error.kind(), node_error(&error, "realpath", &root)))
         });

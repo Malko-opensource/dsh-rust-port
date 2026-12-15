@@ -1,0 +1,6 @@
+**SHOULD-FIX — [module_files.rs](/Users/potato-m6/factory/dsh-rust-port-checks/wincheck2/runtime/src/plugins/hmr/module_files.rs:55):** Converting the rounded `f64` to `u128` does not reproduce JavaScript’s `String(stats.ino)` for every Windows file index. For example, JavaScript prints the rounded value near `u64::MAX` as `18446744073709552000`; the integer cast prints `18446744073709551616`. Format the double using JavaScript’s shortest decimal representation. This can cause an HMR identity mismatch with the pinned original.
+
+I found no blocker. Moving `writers.fork` onto the calling host task follows the existing `create` and `open` policy; binding still checks for an already live child ID, and the source checks retain their order and error mapping. The inspector’s `CancelIoEx` call uses a live borrowed socket handle; cancelling pending I/O through the duplicate is consistent with the reported Windows CI result. The remaining path and fixture changes are Windows scoped or preserve Unix behavior, and the test adaptations do not weaken a Unix assertion.
+
+**Verdict: integrate after the inode formatting fix.**
+EXIT 0

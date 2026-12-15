@@ -5,7 +5,7 @@ mod destination;
 mod driver;
 pub use delivery::{RunError, RunReply};
 pub use driver::ScheduleDriver;
-pub use management::ScheduleTargets;
+pub use management::{ScheduleTargets, LiveDepth};
 use crate::{
     desktop_tasks::{ActivityResult, SessionActivities},
     live_agents::AcknowledgedReminder,
@@ -35,6 +35,7 @@ use std::{
     fs,
     io::{self, ErrorKind, Write},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 pub(crate) const DOMAIN: &str = "schedule";
@@ -57,6 +58,8 @@ pub struct ScheduleActivity {
     config: ScheduleConfig,
     mutations: tokio::sync::Mutex<()>,
     deliveries: tokio::sync::Mutex<delivery::Executions>,
+    /// The management clock (`Date.now()`); the system clock when unset.
+    clock: Option<Arc<dyn Fn() -> i64 + Send + Sync>>,
 }
 type Tasks = IndexMap<String, Box<RawValue>>;
 type Fields = IndexMap<String, Box<RawValue>>;
@@ -73,6 +76,12 @@ struct Document {
     tables: Fields,
     #[serde(default)]
     global: Option<Box<RawValue>>,
+}
+
+/// The parts of a deleted task its change notices name.
+pub struct RemovedTask {
+    pub involved_session_ids: Vec<WireText>,
+    pub title: WireText,
 }
 
 pub struct DeliveryCandidate {
@@ -266,29 +275,52 @@ impl ScheduleActivity {
         &self,
         request: N_21_T_ScheduleEditRequest_V1,
     ) -> Result<serde_json::Value, String> {
+        self.delete_returning(request, None).await.map(|(reply, _)| reply)
+    }
+
+    /// [`Self::delete`] and the removed task's `{ involvedSessionIds, title }`
+    /// (`None` unless a task was removed), for its change notices.
+    pub async fn delete_returning(
+        &self,
+        request: N_21_T_ScheduleEditRequest_V1,
+        cancelled: Option<&tokio::sync::watch::Receiver<bool>>,
+    ) -> Result<(serde_json::Value, Option<RemovedTask>), String> {
         let _transaction = self.mutations.lock().await;
+        // Cancellation is checked after the FIFO wait, before the write.
+        if cancelled.is_some_and(|signal| *signal.borrow()) {
+            return Err("This operation was aborted".into());
+        }
         let backend = self.backend.clone();
         tokio::task::spawn_blocking(move || {
             let mut conflict = false;
+            let mut removed_task = None;
             let removed = backend.delete_matching(|key, raw| {
                 if key.encode_utf16().ne(request.f_id.value().0.iter().copied()) {
                     return Ok(false);
                 }
-                decode_timing(key, raw)?;
+                let (timing, _) = decode_task(key, raw)?;
+                let fields: Fields =
+                    serde_json::from_str(raw.get()).map_err(|error| error.to_string())?;
                 if !request.f_expectedUpdatedAt.is_missing() {
-                    let fields: Fields =
-                        serde_json::from_str(raw.get()).map_err(|error| error.to_string())?;
                     conflict = !revision_matches(&fields, &request.f_expectedUpdatedAt)?;
+                }
+                if !conflict {
+                    let record: Fields = field(&fields, "record")?.ok_or("Schedule task is missing its record")?;
+                    removed_task = Some(RemovedTask {
+                        involved_session_ids: field::<Vec<WireText>>(&fields, "involvedSessionIds")?
+                            .unwrap_or_else(|| timing.destination.session_id().into_iter().cloned().collect()),
+                        title: field(&record, "title")?.ok_or("Schedule record is missing its title")?,
+                    });
                 }
                 Ok(!conflict)
             })?;
             let id = request.f_id;
             Ok(if removed > 0 {
-                serde_json::json!({ "id": id, "deleted": true })
+                (serde_json::json!({ "id": id, "deleted": true }), removed_task)
             } else if conflict {
-                serde_json::json!({ "id": id, "code": "schedule_conflict" })
+                (serde_json::json!({ "id": id, "code": "schedule_conflict" }), None)
             } else {
-                serde_json::json!({ "id": id, "code": "schedule_not_found" })
+                (serde_json::json!({ "id": id, "code": "schedule_not_found" }), None)
             })
         })
         .await
@@ -311,6 +343,7 @@ impl ScheduleActivity {
             config,
             mutations: Default::default(),
             deliveries: Default::default(),
+            clock: None,
         };
         let ready = (|| {
             for (key, raw) in activity.backend.load()? {
@@ -325,6 +358,20 @@ impl ScheduleActivity {
             return Err(error);
         }
         Ok(activity)
+    }
+
+    /// Read management times (creation, revision, catalog evaluation) from
+    /// `clock` instead of the system clock.
+    pub fn with_clock(mut self, clock: Arc<dyn Fn() -> i64 + Send + Sync>) -> Self {
+        self.clock = Some(clock);
+        self
+    }
+
+    /// The management clock in epoch milliseconds.
+    pub(crate) fn now_ms(&self) -> i64 {
+        self.clock
+            .as_ref()
+            .map_or_else(|| chrono::Utc::now().timestamp_millis(), |clock| clock())
     }
 
     pub fn close(&self) -> Result<(), String> {
@@ -424,8 +471,8 @@ impl ScheduleActivity {
     async fn catalog_rows(&self) -> Result<Vec<CatalogRow>, CatalogError> {
         let backend = self.backend.clone();
         let interval = self.config.new_session_interval_ms;
+        let now = self.now_ms();
         tokio::task::spawn_blocking(move || {
-            let now = chrono::Utc::now().timestamp_millis();
             let mut rows = backend
                 .load()?
                 .into_iter()
@@ -511,11 +558,11 @@ impl ScheduleActivity {
     pub async fn view(&self, request: T_ScheduleViewRequest) -> Result<ViewReply, CatalogError> {
         let backend = self.backend.clone();
         let interval = self.config.new_session_interval_ms;
+        let now = self.now_ms();
         tokio::task::spawn_blocking(move || {
             if let Ok(key) = String::from_utf16(&request.f_id.value().0) {
                 if let Some(raw) = backend.load()?.shift_remove(&key) {
-                    let row =
-                        catalog_row(&key, &raw, chrono::Utc::now().timestamp_millis(), interval)?;
+                    let row = catalog_row(&key, &raw, now, interval)?;
                     return Ok(ViewReply::Entry(row.entry));
                 }
             }
@@ -751,7 +798,10 @@ impl CreateSpec {
     }
 }
 
-#[derive(Deserialize, Serialize, PartialEq, Eq)]
+/// Deserialized by hand ([`Target::deserialize`]): serde buffers an
+/// internally tagged enum's fields, and a buffered field cannot yield the
+/// raw JSON a [`WireText`] decodes from.
+#[derive(Serialize, PartialEq, Eq)]
 #[serde(
     tag = "kind",
     rename_all = "snake_case",
@@ -776,6 +826,57 @@ enum Target {
         #[serde(default)]
         create: CreateSpec,
     },
+}
+
+impl<'de> Deserialize<'de> for Target {
+    fn deserialize<D: serde::Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        /// The members, refusing a repeated key as the derive does.
+        struct Members;
+        impl<'de> serde::de::Visitor<'de> for Members {
+            type Value = IndexMap<String, Box<RawValue>>;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a Schedule target object")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut access: A) -> Result<Self::Value, A::Error> {
+                let mut fields = IndexMap::new();
+                while let Some((key, value)) = access.next_entry::<String, Box<RawValue>>()? {
+                    if fields.contains_key(&key) {
+                        return Err(A::Error::custom(format!("duplicate field `{key}`")));
+                    }
+                    fields.insert(key, value);
+                }
+                Ok(fields)
+            }
+        }
+        let fields = decoder.deserialize_map(Members)?;
+        fn parse<T: DeserializeOwned, E: Error>(raw: &RawValue) -> Result<T, E> {
+            serde_json::from_str(raw.get()).map_err(E::custom)
+        }
+        let kind: String = parse(fields.get("kind").ok_or_else(|| D::Error::missing_field("kind"))?)?;
+        let allowed: &'static [&'static str] = match kind.as_str() {
+            "session" => &["kind", "sessionId"],
+            "new_once" => &["kind", "sessionId", "create"],
+            "new" => &["kind", "create"],
+            other => return Err(D::Error::unknown_variant(other, &["session", "new_once", "new"])),
+        };
+        if let Some(extra) = fields.keys().find(|key| !allowed.contains(&key.as_str())) {
+            return Err(D::Error::unknown_field(extra, allowed));
+        }
+        let session = fields.get("sessionId").map(|raw| parse::<WireText, D::Error>(raw)).transpose()?;
+        let create = fields
+            .get("create")
+            .map(|raw| parse::<CreateSpec, D::Error>(raw))
+            .transpose()?
+            .unwrap_or_default();
+        Ok(match kind.as_str() {
+            "session" => Target::Session {
+                session_id: session.ok_or_else(|| D::Error::missing_field("sessionId"))?,
+            },
+            "new_once" => Target::NewOnce { session_id: session, create },
+            _ => Target::New { create },
+        })
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -1393,9 +1494,42 @@ fn prepare_delivery(
 
 #[cfg(test)]
 mod tests {
+    /// `serde_json::from_value` through JSON text: a buffered value cannot
+    /// yield the raw JSON a `WireText` decodes from.
+    fn from_value<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> serde_json::Result<T> {
+        serde_json::from_str(&value.to_string())
+    }
+
+    /// `serde_json::to_value` through JSON text (`WireText` serializes raw JSON).
+    fn to_value<T: serde::Serialize>(value: T) -> serde_json::Result<serde_json::Value> {
+        serde_json::from_str(&serde_json::to_string(&value)?)
+    }
+
     use super::*;
     use crate::sqlite_storage::JournalMode;
     use serde_json::json;
+
+    // Stored targets decode by kind; malformed ones are refused.
+    #[test]
+    fn decodes_stored_targets_and_refuses_malformed_ones() {
+        let decode = |text: &str| serde_json::from_str::<Target>(text);
+        assert!(matches!(decode(r#"{"kind":"session","sessionId":"s"}"#), Ok(Target::Session { .. })));
+        assert!(matches!(decode(r#"{"kind":"new_once","sessionId":"s","create":{"cwd":"/w"}}"#), Ok(Target::NewOnce { session_id: Some(_), .. })));
+        assert!(matches!(decode(r#"{"kind":"new_once"}"#), Ok(Target::NewOnce { session_id: None, .. })));
+        assert!(matches!(decode(r#"{"kind":"new","create":{}}"#), Ok(Target::New { .. })));
+        for malformed in [
+            r#"{"kind":"session"}"#,
+            r#"{"kind":"session","sessionId":"s","extra":1}"#,
+            r#"{"kind":"new","sessionId":"s"}"#,
+            r#"{"kind":"other"}"#,
+            r#"{"sessionId":"s"}"#,
+            r#"{"kind":"new_once","sessionId":null}"#,
+            r#"{"kind":"session","sessionId":"a","sessionId":"b"}"#,
+            r#"{"kind":"new","create":{"cwd":"/w","other":1}}"#,
+        ] {
+            assert!(decode(malformed).is_err(), "{malformed}");
+        }
+    }
 
     // `schedule/deliveryLimits` reports the configured interval in seconds, the default 60 without a profile value,
     // and touches no storage (the directory stays empty).
@@ -1445,7 +1579,7 @@ mod tests {
 
         let targets = ScheduleTargets::new(None, Err("Session store unused in this fixture".into()), None, false);
         let request = |expected| {
-            serde_json::from_value(json!({"id":"paused","action":"delete","expectedUpdatedAt":expected}))
+            from_value(json!({"id":"paused","action":"delete","expectedUpdatedAt":expected}))
                 .unwrap()
         };
         for storage in [DomainStorage::Json(root.path().into()), DomainStorage::MountedSqlite(unit)] {
@@ -1459,7 +1593,7 @@ mod tests {
             assert_eq!(tasks.keys().map(String::as_str).collect::<Vec<_>>(), ["active"]);
 
             let update = |expected| {
-                serde_json::from_value(json!({
+                from_value(json!({
                     "id":"active", "action":"update", "expectedUpdatedAt":expected,
                     "patch":{"title":"\u{feff} Edited \u{a0}","prompt":" New prompt ","active":false},
                 })).unwrap()
@@ -1472,7 +1606,7 @@ mod tests {
             let UpdateReply::Entry(entry) = reply else {
                 panic!("edited catalog entry missing")
             };
-            let entry = serde_json::to_value(entry).unwrap();
+            let entry = to_value(entry).unwrap();
             assert_eq!(entry["status"], "paused");
             assert_eq!(entry["scheduledAt"], "2026-12-12T00:01:00.000Z");
             assert_eq!(entry["title"], "Edited");
@@ -1742,7 +1876,7 @@ mod tests {
             assert_eq!(activity.kinds(&"first".into()).await.unwrap(), [DOMAIN]);
             assert_eq!(activity.kinds(&reserved).await.unwrap(), [DOMAIN]);
             assert!(activity.kinds(&"never".into()).await.unwrap().is_empty());
-            let catalog = serde_json::to_value(activity.catalog().await.unwrap()).unwrap();
+            let catalog = to_value(activity.catalog().await.unwrap()).unwrap();
             let order: Vec<_> = catalog
                 .as_array()
                 .unwrap()
@@ -1751,7 +1885,7 @@ mod tests {
                 .collect();
             assert_eq!(order, ["legacy", "new", "once", "paused"]);
             let request = serde_json::from_str(r#"{"active":true,"limit":1,"offset":1}"#).unwrap();
-            let page = serde_json::to_value(activity.list(request).await.unwrap()).unwrap();
+            let page = to_value(activity.list(request).await.unwrap()).unwrap();
             assert_eq!(page["items"][0]["id"], "new");
             assert_eq!(page["total"].as_f64(), Some(3.0));
             let request = serde_json::from_str(r#"{"id":"missing"}"#).unwrap();
