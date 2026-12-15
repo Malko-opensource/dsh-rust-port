@@ -89,7 +89,28 @@ impl Gate {
 }
 
 /// Dropped with the backend's event handler: the backend released its watch.
-struct Released(#[allow(dead_code)] std::sync::mpsc::Sender<()>);
+/// It also holds the handler's reference to the change callback and lets go
+/// of it before signalling, so when close returns the backend holds nothing
+/// of the caller's (a separate capture could drop after the signal).
+struct Released {
+    report: Option<WatchCallback>,
+    _signal: std::sync::mpsc::Sender<()>,
+}
+
+impl Released {
+    fn report(&self, error: Option<String>) {
+        if let Some(report) = &self.report {
+            report(error);
+        }
+    }
+}
+
+impl Drop for Released {
+    fn drop(&mut self) {
+        // Runs before the fields drop: the callback goes, then the signal.
+        self.report.take();
+    }
+}
 
 /// The forms a backend may report one path in: as given, and canonical
 /// (FSEvents reports real paths, e.g. `/private/var/...` for `/var/...`).
@@ -133,11 +154,10 @@ pub fn open(path: &str, directory: bool, changed: WatchCallback) -> Result<Watch
     }
     let roots = forms(&root);
     let targets = forms(&path);
-    let report = changed.clone();
     let gate = Arc::new(Gate::default());
     let admitted = gate.clone();
     let (release, released) = std::sync::mpsc::channel();
-    let release = Released(release);
+    let release = Released { report: Some(changed.clone()), _signal: release };
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
         let _ = &release;
         match result {
@@ -146,10 +166,10 @@ pub fn open(path: &str, directory: bool, changed: WatchCallback) -> Result<Watch
                 return;
             }
             if event.paths.iter().any(|entry| relevant(directory, &roots, &targets, entry)) {
-                admitted.run(|| report(None));
+                admitted.run(|| release.report(None));
             }
         }
-        Err(error) => admitted.run(|| report(Some(error.to_string()))),
+        Err(error) => admitted.run(|| release.report(Some(error.to_string()))),
         }
     })
     .map_err(|error| FsError::new(error.to_string(), FsErrorCode::IoError))?;
@@ -199,6 +219,21 @@ mod tests {
             close().unwrap();
             assert_eq!(Arc::strong_count(&changed), 1, "close returned before the backend released the watch");
         }
+    }
+
+    /// The release guard lets go of the callback before it signals: inotify
+    /// drops the handler on its own thread, so a close that wakes on the
+    /// signal must find the callback already released (Linux CI saw a strong
+    /// count of 2 when the callback was a separate capture).
+    #[test]
+    fn the_release_signal_follows_the_callback_release() {
+        let changed: WatchCallback = Arc::new(|_| {});
+        let (signal, released) = mpsc::channel();
+        let guard = Released { report: Some(changed.clone()), _signal: signal };
+        let dropper = thread::spawn(move || drop(guard));
+        let _ = released.recv();
+        assert_eq!(Arc::strong_count(&changed), 1, "signalled before the callback was released");
+        dropper.join().unwrap();
     }
 
     /// A change callback that closes its own watch through the real close

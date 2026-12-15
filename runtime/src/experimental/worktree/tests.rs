@@ -175,6 +175,23 @@ fn filter_overrides_cover_every_configured_driver_once() {
     );
 }
 
+/// A fixture Git call, as harness.ts `git()` runs it: hooks off and no system or global configuration, so the
+/// host's own settings (e.g. a global `filter.lfs.process` from `git lfs install` on CI runners) cannot change
+/// the fixture. The product's commands go through [`git`] with the ambient configuration, as in the original.
+#[cfg(unix)]
+fn fixture_git(cwd: &std::path::Path, args: &[&str]) -> std::process::Output {
+    let mut argv = vec!["-c", "core.hooksPath=/dev/null"];
+    argv.extend_from_slice(args);
+    let isolated = [
+        ("GIT_CONFIG_NOSYSTEM", "1"),
+        ("GIT_CONFIG_GLOBAL", ""),
+        ("GIT_CONFIG_PARAMETERS", ""),
+        ("GIT_CONFIG_COUNT", "0"),
+    ]
+    .map(|(k, v)| (k.to_string(), v.to_string()));
+    git(cwd, &argv, &isolated)
+}
+
 #[cfg(unix)]
 fn git(cwd: &std::path::Path, args: &[&str], env: &[(String, String)]) -> std::process::Output {
     let mut command = std::process::Command::new("git");
@@ -187,7 +204,7 @@ fn git(cwd: &std::path::Path, args: &[&str], env: &[(String, String)]) -> std::p
     }
     let output = command.output().expect("git runs");
     assert!(
-        output.status.success() || args[0] == "config",
+        output.status.success() || args[if args[0] == "-c" { 2 } else { 0 }] == "config",
         "git {args:?}: {}",
         String::from_utf8_lossy(&output.stderr)
     );
@@ -217,7 +234,7 @@ fn checkout_plan_disables_required_filters_without_changing_config() {
             &["config", "user.email", "worktree@example.invalid"],
             &["config", "commit.gpgSign", "false"],
         ] {
-            git(&root, args, &[]);
+            fixture_git(&root, args);
         }
         std::fs::write(root.join("tracked.txt"), &committed).unwrap();
         std::fs::write(
@@ -225,8 +242,8 @@ fn checkout_plan_disables_required_filters_without_changing_config() {
             format!("*.txt filter={driver} -text\n"),
         )
         .unwrap();
-        git(&root, &["add", ".gitattributes", "tracked.txt"], &[]);
-        git(&root, &["commit", "-q", "-m", "attributes"], &[]);
+        fixture_git(&root, &["add", ".gitattributes", "tracked.txt"]);
+        fixture_git(&root, &["commit", "-q", "-m", "attributes"]);
         let marker = root.join("filter-executed");
         let command = format!(
             "sh -c 'printf \"executed\\n\" >> \"{}\"; printf \"filtered\\n\"; cat'",
@@ -238,16 +255,15 @@ fn checkout_plan_disables_required_filters_without_changing_config() {
             ("required", "true"),
             ("unused", "preserved"),
         ] {
-            git(
+            fixture_git(
                 &root,
                 &["config", &format!("filter.{driver}.{attribute}"), value],
-                &[],
             );
         }
         let configuration = std::fs::read(root.join(".git/config")).unwrap();
         // Control: an ordinary checkout runs the filter.
         let control = root.join("ordinary-checkout");
-        git(
+        fixture_git(
             &root,
             &[
                 "worktree",
@@ -257,7 +273,6 @@ fn checkout_plan_disables_required_filters_without_changing_config() {
                 "ordinary",
                 control.to_str().unwrap(),
             ],
-            &[],
         );
         assert!(std::fs::read_to_string(&marker)
             .unwrap()
@@ -272,7 +287,7 @@ fn checkout_plan_disables_required_filters_without_changing_config() {
         std::fs::create_dir_all(&path).unwrap();
         let path_text = path.to_str().unwrap();
         let root_text = root.to_str().unwrap();
-        let base = String::from_utf8(git(&root, &["rev-parse", "HEAD"], &[]).stdout).unwrap();
+        let base = String::from_utf8(fixture_git(&root, &["rev-parse", "HEAD"]).stdout).unwrap();
         let base = base.trim();
         let mut query_stdout = String::new();
         for step in create_commands(root_text, "unfiltered", path_text, base)
@@ -344,15 +359,15 @@ fn refuses_names_outside_the_pool_unregistered_directories_and_escaping_links() 
         &["config", "user.email", "f@example.invalid"],
         &["config", "commit.gpgSign", "false"],
     ] {
-        git(&root, args, &[]);
+        fixture_git(&root, args);
     }
     std::fs::write(root.join("tracked.txt"), "initial\n").unwrap();
-    git(&root, &["add", "tracked.txt"], &[]);
-    git(&root, &["commit", "-q", "-m", "initial"], &[]);
+    fixture_git(&root, &["add", "tracked.txt"]);
+    fixture_git(&root, &["commit", "-q", "-m", "initial"]);
     let pool = root.join(".agents/worktrees");
     std::fs::create_dir_all(pool.join("plain")).unwrap();
     let outside = root.join("elsewhere");
-    git(
+    fixture_git(
         &root,
         &[
             "worktree",
@@ -362,10 +377,9 @@ fn refuses_names_outside_the_pool_unregistered_directories_and_escaping_links() 
             "elsewhere",
             outside.to_str().unwrap(),
         ],
-        &[],
     );
     std::os::unix::fs::symlink(&outside, pool.join("redirect")).unwrap();
-    git(
+    fixture_git(
         &root,
         &[
             "worktree",
@@ -375,10 +389,9 @@ fn refuses_names_outside_the_pool_unregistered_directories_and_escaping_links() 
             "inside",
             pool.join("inside").to_str().unwrap(),
         ],
-        &[],
     );
     let listing =
-        String::from_utf8(git(&root, &["worktree", "list", "--porcelain", "-z"], &[]).stdout)
+        String::from_utf8(fixture_git(&root, &["worktree", "list", "--porcelain", "-z"]).stdout)
             .unwrap();
     let root_text = root.to_str().unwrap();
     for name in [
