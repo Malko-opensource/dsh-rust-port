@@ -576,3 +576,16 @@ Append these to integrator/integration-todo.md first.
   - **SDK replay 8/48**: the baseline 5 plus ptc-cancel, ptc-turn and ptc-turn-scoped (`inventory/replay/cycle14-spineD.json`).
 - Resources at resume: load 50 from Spotlight (mds_stores) indexing after the reboot, 19 GB free, swap 0, ~/dsh-build 76 GB, no orphans.
 - Next-round brief written: briefs/round-e.md (spine-E, winbugs, ask-cordis).
+
+### 2026-12-15 — cycle 15 landed: wincompile + schedule
+- wincompile.patch:
+  - Windows compile fixes for session_files::file_identity, the ptc/node Unix-only types, startup_entry_audit, hmr urls, and webview2 Result.
+  - port-ci.yml: per-OS timeouts, test build and run as separate steps, 2 skips, cache-on-failure.
+- schedule.patch: dsh-schedule service and dsh-tool-schedule (4 tools) on plugin_host; the decoder fix for schedule_activity `Target`; desktop-core provides its schedule into the plugin root.
+- Checks:
+  - runtime check: 0 errors.
+  - Full lib suite with the 2 skips: 2437/11/78. The 11 are the known set: agentflow 6, user_questions, baseline_discovery, desktop_build_version, desktop_settings startup_reload, spill private_root.
+  - desktop check: 0. desktop-core: 16/0/5. Port tests: 571/0. dsh build: 0. No orphans.
+  - **Replay 8/48**, the same set as cycle 14.
+- Thread policy: 210 against a baseline of 216. I locked in the new baseline of 210 with `--write-baseline`.
+- `~/dsh-build/core-schedule` can now be deleted.
