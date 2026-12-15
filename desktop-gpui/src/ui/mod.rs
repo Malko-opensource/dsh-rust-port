@@ -2,7 +2,7 @@
 //! main window's Shell view and its elements, and the text input.
 pub mod app;
 pub mod conversation;
-mod markdown_view;
+pub mod markdown_view;
 pub mod shell;
 pub mod text_input;
 pub mod theme;

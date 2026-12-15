@@ -743,9 +743,21 @@ struct State {
 
 type Operation = Box<dyn FnOnce() + Send>;
 
+/// One change notification an operation produced on the worker thread.
+enum Notice {
+    Reference(String),
+    Record(String),
+}
+
 /// `LocalCredentialProvider`.
 pub struct LocalCredentialProvider {
     ctx: Context,
+    /// The host's `hostMailbox`, read at `apply` on the host thread.
+    host: Option<crate::mailbox::Mailbox>,
+    /// Notices the worker produced, in operation order, not yet delivered.
+    notices: Mutex<Vec<Notice>>,
+    /// Whether a delivery is draining `notices`.
+    delivering: AtomicBool,
     spec: Spec,
     state: Mutex<State>,
     closed: AtomicBool,
@@ -771,6 +783,9 @@ impl LocalCredentialProvider {
             .expect("credentials-local worker");
         Arc::new(Self {
             ctx: ctx.clone(),
+            host: ctx.get::<crate::mailbox::Mailbox>("hostMailbox").map(|mailbox| (*mailbox).clone()),
+            notices: Mutex::default(),
+            delivering: AtomicBool::new(false),
             spec,
             state: Mutex::default(),
             closed: AtomicBool::new(false),
@@ -789,26 +804,102 @@ impl LocalCredentialProvider {
     }
 
     /// Queue one exclusive document operation behind every earlier one.
+    /// Its change notifications reach the listeners on the host thread
+    /// before the returned future resolves.
     fn enqueue<T: Send + 'static>(
         self: &Arc<Self>,
         operation: impl FnOnce(&Arc<Self>) -> Result<T, String> + Send + 'static,
     ) -> BoxFuture<'static, Result<T, String>> {
         let (sender, receiver) = tokio::sync::oneshot::channel();
+        let queued = self.submit(move |me| {
+            // With a host mailbox the worker also schedules delivery, so a
+            // future dropped after this send strands nothing (a delivery
+            // finding the queue drained does nothing). Without one, the
+            // awaiting caller delivers, unless it already stopped waiting.
+            if sender.send(operation(me)).is_err() || me.host.is_some() {
+                me.deliver();
+            }
+        });
         let me = self.clone();
-        let queued = self
-            .queue
+        Box::pin(async move {
+            if !queued {
+                return Err("credentials-local: the operation queue is closed".into());
+            }
+            let result = receiver
+                .await
+                .map_err(|_| "credentials-local: the operation was dropped".to_owned())?;
+            me.deliver();
+            result
+        })
+    }
+
+    /// Queue an operation nobody awaits; its notices are delivered from
+    /// the worker.
+    fn enqueue_detached(self: &Arc<Self>, operation: impl FnOnce(&Arc<Self>) + Send + 'static) {
+        self.submit(move |me| {
+            operation(me);
+            me.deliver();
+        });
+    }
+
+    fn submit(self: &Arc<Self>, job: impl FnOnce(&Arc<Self>) + Send + 'static) -> bool {
+        let me = self.clone();
+        self.queue
             .lock()
             .unwrap()
             .as_ref()
-            .map(|queue| queue.send(Box::new(move || {
-                let _ = sender.send(operation(&me));
-            })));
-        Box::pin(async move {
-            if !matches!(queued, Some(Ok(()))) {
-                return Err("credentials-local: the operation queue is closed".into());
+            .is_some_and(|queue| queue.send(Box::new(move || job(&me))).is_ok())
+    }
+
+    fn notice(&self, notice: Notice) {
+        self.notices.lock().unwrap().push(notice);
+    }
+
+    /// Fan the pending notices out on the host thread, oldest first: inline
+    /// when the caller is there (or no host mailbox is composed: a test
+    /// root, a bare embedding), else through the host's `hostMailbox`.
+    /// Listeners are host state (`Context::listeners` asserts the runtime
+    /// thread). Every delivery drains one shared queue in operation order,
+    /// so an awaited write's own notices (and any earlier ones) have been
+    /// fanned out when its future resolves.
+    fn deliver(self: &Arc<Self>) {
+        if self.notices.lock().unwrap().is_empty() {
+            return;
+        }
+        match self.host.as_ref().filter(|_| !crate::host_thread::is_host_thread()) {
+            Some(mailbox) => {
+                let me = self.clone();
+                if let Err(error) = mailbox.post(move |_| me.fan_out()) {
+                    eprintln!("dsh: credentials-local: {error}");
+                }
             }
-            receiver.await.unwrap_or_else(|_| Err("credentials-local: the operation was dropped".into()))
-        })
+            None => self.fan_out(),
+        }
+    }
+
+    /// Drain the queue one notice at a time. A delivery that starts while
+    /// another runs (a listener driving a credential write to completion)
+    /// leaves its notices to the running one, which keeps the order.
+    fn fan_out(&self) {
+        while !self.delivering.swap(true, Ordering::SeqCst) {
+            loop {
+                let next = {
+                    let mut notices = self.notices.lock().unwrap();
+                    (!notices.is_empty()).then(|| notices.remove(0))
+                };
+                match next {
+                    Some(Notice::Reference(reference)) => notify_updated(&self.ctx, &reference),
+                    Some(Notice::Record(key)) => notify_record_updated(&self.ctx, &key),
+                    None => break,
+                }
+            }
+            self.delivering.store(false, Ordering::SeqCst);
+            // A notice queued after the last check and before the release
+            // found the guard held: go round again for it.
+            if self.notices.lock().unwrap().is_empty() {
+                break;
+            }
+        }
     }
 
     fn write_locked<T>(&self, operation: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
@@ -886,10 +977,10 @@ impl LocalCredentialProvider {
             (refs, records)
         };
         for reference in changed_refs {
-            notify_updated(&self.ctx, &reference);
+            self.notice(Notice::Reference(reference));
         }
         for key in changed_records {
-            notify_record_updated(&self.ctx, &key);
+            self.notice(Notice::Record(key));
         }
         Ok(())
     }
@@ -908,10 +999,7 @@ impl LocalCredentialProvider {
     }
 
     fn queue_refresh(self: &Arc<Self>) {
-        drop(self.enqueue(|me| {
-            me.refresh();
-            Ok(())
-        }));
+        self.enqueue_detached(|me| me.refresh());
     }
 
     fn warn_ignored_keys(&self, document: &CredentialsDocument) {
@@ -961,7 +1049,7 @@ impl LocalCredentialProvider {
                         }
                     }
                 }
-                notify_updated(&me.ctx, &reference);
+                me.notice(Notice::Reference(reference.clone()));
                 Ok(())
             })
         })
@@ -1194,7 +1282,7 @@ impl CredentialProvider for Service {
                         None => state.document.records.push((key.clone(), next.clone())),
                     }
                 }
-                notify_record_updated(&me.ctx, &key);
+                me.notice(Notice::Record(key.clone()));
                 Ok(Some(next))
             })
         })
@@ -1225,7 +1313,7 @@ impl CredentialProvider for Service {
                     state.text = Some(rendered);
                     state.document.records.retain(|(k, _)| *k != key);
                 }
-                notify_record_updated(&me.ctx, &key);
+                me.notice(Notice::Record(key.clone()));
                 Ok(())
             })
         })

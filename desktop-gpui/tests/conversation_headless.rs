@@ -202,6 +202,59 @@ fn a_closed_tab_keeps_its_request_and_reopening_answers_it(cx: &mut TestAppConte
     shutdown(&fixture.host, cx);
 }
 
+/// Fenced code in three languages, echoed back by the loopback model.
+const CODE_PROMPT: &str = "Three fences:\n```rust\nfn main() { let n = 1; }\n```\n```py\ndef add(a, b):\n    return a + b\n```\n```json\n{\"ok\": true}\n```";
+
+#[gpui::test]
+fn fenced_code_renders_highlighted_once_the_highlight_thread_answers(cx: &mut TestAppContext) {
+    use desktop_gpui::{model::highlight::{self, TokenClass}, ui::markdown_view};
+    let fixture = fixture();
+    let (shell, conversation, _session, cx) = open(&fixture, cx);
+    type_prompt(cx, &conversation, CODE_PROMPT);
+    cx.simulate_keystrokes("enter");
+    wait(cx, &conversation, "the settled turn", |c, _| !c.transcript.running && c.transcript.rows().len() == 2);
+    let Row::Text { key, markdown, .. } = rows(cx, &conversation)[1].clone() else { panic!("no reply row") };
+    assert_eq!(markdown, format!("Echo: {CODE_PROMPT}"));
+    // Blocks of the reply: 0 the paragraph, 1..=3 the fences. Rendering them
+    // asks the highlight thread (nothing else does); the view re-renders on
+    // each published result until every block is coloured.
+    let fences = [(1, "rust", "fn main() { let n = 1; }", "fn"), (2, "py", "def add(a, b):\n    return a + b", "def"), (3, "json", "{\"ok\": true}", "true")];
+    for _ in 0..500 {
+        cx.run_until_parked();
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        let done = fences.iter().all(|(at, _, code, _)| highlight::latest(&format!("{key}.{at}")).is_some_and(|result| result.text == *code));
+        if done {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    for (at, lang, code, keyword) in fences {
+        let result = highlight::latest(&format!("{key}.{at}")).unwrap_or_else(|| panic!("{lang} block never highlighted"));
+        assert_eq!(result.text, code);
+        let first = result.spans.iter().find(|(range, _)| &code[range.clone()] == keyword).unwrap_or_else(|| panic!("{lang}: {:?}", result.spans));
+        assert!(matches!(first.1.class, Some(TokenClass::Keyword | TokenClass::Constant)), "{lang}: {first:?}");
+        // The runs the block draws with: coloured, and the frame draws them.
+        let runs = markdown_view::code_runs(&format!("{key}.{at}"), Some(lang), code, &highlight::Palette::LIGHT);
+        assert!(runs.iter().any(|(_, style)| style.color.is_some()), "{lang}: {runs:?}");
+    }
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // A published result notifies the conversation (it re-renders).
+    let notified = std::rc::Rc::new(std::cell::Cell::new(0));
+    let counter = notified.clone();
+    let _watch = cx.update(|_, cx| cx.observe(&conversation, move |_, _| counter.set(counter.get() + 1)));
+    let _ = highlight::request("headless.probe", Some("rust"), "let probe = 1;");
+    for _ in 0..500 {
+        cx.run_until_parked();
+        if notified.get() > 0 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(notified.get() > 0, "the conversation was not notified of the highlight result");
+    drop((shell, conversation));
+    shutdown(&fixture.host, cx);
+}
+
 const TOOL_PROMPT: &str = r#"#tool loopback_command {"description":"List files","command":"ls -la"}"#;
 
 #[gpui::test]

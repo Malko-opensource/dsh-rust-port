@@ -1,9 +1,12 @@
 //! Markdown blocks ([`crate::model::markdown`]) as GPUI elements.
 //!
-//! Code renders in plain monospace (no syntax-highlighting crate is in the
-//! offline cache); links are styled, not opened (file links and previews are
-//! a later slice).
-use crate::model::markdown::{Block, Inline, Style};
+//! Fenced code is coloured by [`crate::model::highlight`] (plain until the
+//! highlight thread's result for the block arrives); links are styled, not
+//! opened (file links and previews are a later slice).
+use crate::model::{
+    highlight::{self, Palette, Token},
+    markdown::{Block, Inline, Style},
+};
 use crate::ui::theme;
 use gpui::{
     AnyElement, FontStyle, FontWeight, HighlightStyle, Role, SharedString, StrikethroughStyle, StyledText, UnderlineStyle,
@@ -78,9 +81,29 @@ pub fn code_block(key: &str, lang: Option<&str>, text: &str) -> AnyElement {
                 .font_family(mono_family())
                 .text_size(px(12.5))
                 .line_height(px(18.))
-                .child(SharedString::from(text.to_owned())),
+                .child(StyledText::new(SharedString::from(text.to_owned())).with_highlights(code_runs(key, lang, text, theme::code_palette()))),
         )
         .into_any_element()
+}
+
+/// The coloured runs of a code block's text: the highlight thread's latest
+/// result for this block (`key`) when it fits `text`; none while it works.
+pub fn code_runs(key: &str, lang: Option<&str>, text: &str, palette: &Palette) -> Vec<(std::ops::Range<usize>, HighlightStyle)> {
+    if lang.is_none() {
+        return Vec::new();
+    }
+    let Some(result) = highlight::request(key, lang, text) else { return Vec::new() };
+    result.spans_for(text).iter().map(|(range, token)| (range.clone(), token_style(token, palette))).collect()
+}
+
+fn token_style(token: &Token, palette: &Palette) -> HighlightStyle {
+    HighlightStyle {
+        color: token.class.map(|class| gpui::rgb(palette.color(class)).into()),
+        font_weight: token.bold.then_some(FontWeight::BOLD),
+        font_style: token.italic.then_some(FontStyle::Italic),
+        underline: token.underline.then_some(UnderlineStyle { thickness: px(1.), color: None, wavy: false }),
+        ..HighlightStyle::default()
+    }
 }
 
 /// Render blocks as a column of elements; `key` makes their ids unique.
