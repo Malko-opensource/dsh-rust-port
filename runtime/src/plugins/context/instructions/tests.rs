@@ -169,7 +169,10 @@ fn config_for(root: &Path, case: &Value) -> ResolvedConfig {
 #[test]
 fn baseline_discovery_matches_the_recorded_original() {
     let cases: Value = serde_json::from_str(include_str!("../testdata/instructions-files.json")).unwrap();
-    let scratch = scratch("instr-");
+    // The fixtures were recorded with no project marker above them, and the
+    // walk to the root goes past the fixture (noMarker): like the original's
+    // spec (mkdtemp under os.tmpdir()), keep them out of any checkout.
+    let scratch = tempfile::Builder::new().prefix("dsh-instr-").tempdir().unwrap();
     for case in cases.as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
         let root = scratch.path().join(name);

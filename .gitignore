@@ -11,3 +11,6 @@ inventory/replay/*.vitest.json
 # build output (may be a symlink to a cache dir on some machines)
 /runtime/target
 /desktop/target
+
+# test scratch dirs (desktop-sessions-* fixtures)
+/work/

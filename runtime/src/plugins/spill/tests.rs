@@ -259,6 +259,21 @@ fn save_text_file_gives_distinct_paths_to_two_saves_of_one_name() {
 
 #[test]
 fn private_root_is_a_stable_absolute_directory() {
+    // The root is created once per process and stays empty here, so another
+    // process's startup sweep may prune it as an empty prior default root, as
+    // it would the original's. Like the original's spec (its own vitest
+    // worker), check it in a fresh process right after it is created.
+    const CHILD: &str = "PORTED_RUNTIME_SPILL_PRIVATE_ROOT_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "plugins::spill::tests::private_root_is_a_stable_absolute_directory", "--test-threads=1"])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success() && stdout.contains("test result: ok. 1 passed;"), "{stdout}{}", String::from_utf8_lossy(&output.stderr));
+        return;
+    }
     let first = local::private_root().unwrap();
     assert!(crate::plugins::fs::paths::is_absolute(&first));
     assert_eq!(local::private_root().unwrap(), first);
