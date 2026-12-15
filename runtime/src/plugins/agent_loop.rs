@@ -3930,6 +3930,13 @@ mod tests {
             assert!(stat["revision"]
                 .as_str()
                 .is_some_and(|r| r.split(':').count() == 5));
+            // Revision and size come from one stat snapshot: the token's third field is the size.
+            let path = stat["location"]["path"].as_str().unwrap();
+            assert_eq!(stat["sizeBytes"].as_u64(), Some(std::fs::metadata(path).unwrap().len()));
+            assert_eq!(
+                stat["revision"].as_str().unwrap().split(':').nth(2),
+                Some(stat["sizeBytes"].to_string().as_str())
+            );
             assert!(persistence.stat("absent").unwrap().is_none());
             let (header, events) = persistence.read_events("k7", 1, 2).unwrap();
             assert_eq!(header["id"], "k7");

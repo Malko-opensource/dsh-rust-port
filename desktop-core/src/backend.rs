@@ -473,7 +473,7 @@ fn start_schedule_driver(host: &mut Host, thread: Arc<HostThread>) {
             eprintln!("Schedule change notification failed: {error}");
         }
     };
-    let driver = ScheduleDriver::start(activity.clone(), host.schedule_targets(), move || {
+    let changed: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
         if crate::host_thread::policy::is_host_thread() {
             notify();
         } else if let Err(error) = thread.post({
@@ -483,8 +483,30 @@ fn start_schedule_driver(host: &mut Host, thread: Arc<HostThread>) {
             eprintln!("Schedule change notification failed: {error}");
         }
     });
+    let driver = ScheduleDriver::start(activity.clone(), host.schedule_targets(), {
+        let changed = changed.clone();
+        move || changed()
+    });
     match driver {
-        Ok(driver) => *host.schedule_driver.get_mut() = Some(driver),
+        Ok(driver) => {
+            // The plugin root's `schedule` (tool-schedule) is this Host's
+            // schedule: the same activity, targets and driver, no second owner.
+            if host.spine_sessions.is_some() {
+                if let Ok(root) = &*host.plugin_root {
+                    let targets = host.schedule_targets();
+                    let hooks = ported_runtime::plugins::schedule::ScheduleHooks { changed, drive: driver.requester() };
+                    if let Err(error) = ported_runtime::plugins::schedule::provide_shared(
+                        root.context(),
+                        activity.clone(),
+                        Arc::new(move || targets.clone()),
+                        hooks,
+                    ) {
+                        eprintln!("Desktop plugin root serves no schedule: {error}");
+                    }
+                }
+            }
+            *host.schedule_driver.get_mut() = Some(driver)
+        }
         Err(error) => eprintln!("Schedule time source could not start: {error}"),
     }
 }

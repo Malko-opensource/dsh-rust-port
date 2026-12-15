@@ -265,6 +265,7 @@ fn text_reply(text: String) -> Value {
     json!({"output": [{"type": "text", "text": text}], "stopReason": "completed"})
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn runs_a_script_end_to_end_with_events() {
     assert!(node_available(), "needs Node.js");
@@ -290,6 +291,7 @@ async fn runs_a_script_end_to_end_with_events() {
     assert_eq!(labels, ["test-flow child 1", "test-flow child 2"]);
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn forwards_schema_and_agent_options_and_captures_args() {
     assert!(node_available(), "needs Node.js");
@@ -310,6 +312,7 @@ async fn forwards_schema_and_agent_options_and_captures_args() {
     assert_eq!(result.value, json!([1, 3]));
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn start_rejects_invalid_requests_before_publishing() {
     assert!(node_available(), "needs Node.js");
@@ -346,6 +349,7 @@ async fn start_rejects_invalid_requests_before_publishing() {
     assert!(!s.names().contains(&"workflow/start".to_owned()));
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn reports_fatal_hook_errors_caps_and_child_start_failures() {
     assert!(node_available(), "needs Node.js");
@@ -412,6 +416,7 @@ async fn reports_fatal_hook_errors_caps_and_child_start_failures() {
     run.dispose().await;
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn cancellation_settles_runs_children_and_lifecycle() {
     assert!(node_available(), "needs Node.js");

@@ -298,6 +298,7 @@ macro_rules! need_node {
     };
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn runs_erasable_typescript_in_the_resolved_directory_with_an_empty_environment() {
     need_node!();
@@ -312,6 +313,7 @@ async fn runs_erasable_typescript_in_the_resolved_directory_with_an_empty_enviro
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn returns_binding_values_and_preserves_typed_binding_rejection() {
     need_node!();
@@ -329,6 +331,7 @@ async fn returns_binding_values_and_preserves_typed_binding_rejection() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn returns_cleanly_while_an_unawaited_binding_call_is_still_running() {
     need_node!();
@@ -341,6 +344,7 @@ async fn returns_cleanly_while_an_unawaited_binding_call_is_still_running() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn retains_raw_native_stdout_and_stderr() {
     need_node!();
@@ -353,6 +357,7 @@ async fn retains_raw_native_stdout_and_stderr() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn reports_program_failures_lossy_output_and_the_output_cap() {
     need_node!();
@@ -394,6 +399,7 @@ async fn uses_the_default_deadline_and_caps_explicit_requests() {
     assert_eq!((relative.code, relative.message.as_str()), (Some(PtcRuntimeErrorCode::InvalidArgument), "ptc-runtime-node: cwd must be absolute"));
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn ends_an_unfinished_program_at_its_elapsed_deadline() {
     need_node!();
@@ -410,6 +416,7 @@ async fn ends_an_unfinished_program_at_its_elapsed_deadline() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn cancels_a_live_program_and_disposal_rejects_later_runs() {
     need_node!();
@@ -462,6 +469,7 @@ async fn cancels_a_live_program_and_disposal_rejects_later_runs() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn retained_owners_keep_state_isolate_owners_and_release() {
     need_node!();
@@ -489,6 +497,7 @@ async fn retained_owners_keep_state_isolate_owners_and_release() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn preserves_state_after_a_cooperative_timeout_during_a_tool_wait() {
     need_node!();
@@ -506,6 +515,7 @@ async fn preserves_state_after_a_cooperative_timeout_during_a_tool_wait() {
     s.runtime.dispose().await.unwrap();
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn rejects_overlapping_runs_for_one_owner() {
     need_node!();
@@ -543,6 +553,7 @@ async fn rejects_overlapping_runs_for_one_owner() {
     s.runtime.dispose().await.unwrap();
 }
 
+#[cfg_attr(not(unix), ignore = "PTC Node processes need a Unix host (fd-7 control socket, process groups)")]
 #[tokio::test]
 async fn reports_a_missing_node_loudly() {
     need_node!();
@@ -555,4 +566,19 @@ async fn reports_a_missing_node_loudly() {
     let error = runtime.run(spec).await.unwrap().error.unwrap();
     assert_eq!(error.kind, PtcFailureKind::WorkerExit);
     assert!(error.message.starts_with("PTC programs need Node.js (/nonexistent/node)"), "{}", error.message);
+}
+
+/// Off Unix the launch has no fd-7 control socket or process group, so a
+/// run fails loudly as `worker-exit` instead of running anything.
+#[cfg(not(unix))]
+#[tokio::test]
+async fn runs_fail_as_worker_exit_off_unix() {
+    let (config, completion) = &modes()[0];
+    let s = setup(config.clone());
+    let r = s.run(&completion("1")).await;
+    let error = r.error.expect("a run must fail off Unix");
+    assert_eq!(error.kind, PtcFailureKind::WorkerExit, "{}", error.message);
+    assert!(error.message.contains("PTC Node processes need a Unix host in this build"), "{}", error.message);
+    assert_eq!(r.value, None);
+    s.runtime.dispose().await.unwrap();
 }

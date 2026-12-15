@@ -111,24 +111,11 @@ impl SessionPersistence {
         let Some(header) = self.store.header_for_id(&id)? else {
             return Ok(None);
         };
-        let identity = match std::fs::metadata(&path) {
-            Ok(identity) => identity,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        // One snapshot gives the same token as `list` (`fileRevision`) and the size.
+        let (revision, size_bytes) = match crate::session_files::file_identity(&path) {
+            Ok(Some(identity)) => identity,
+            Ok(None) => return Ok(None),
             Err(error) => return Err(error.to_string()),
-        };
-        let revision = {
-            use std::os::unix::fs::MetadataExt;
-            let ns =
-                |seconds: i64, nanos: i64| i128::from(seconds) * 1_000_000_000 + i128::from(nanos);
-            let file = format!(
-                "{}:{}:{}:{}:{}",
-                identity.dev(),
-                identity.ino(),
-                identity.size(),
-                ns(identity.mtime(), identity.mtime_nsec()),
-                ns(identity.ctime(), identity.ctime_nsec()),
-            );
-            file
         };
         let format_status = if header.stored_version == crate::session_files::CURRENT {
             "current"
@@ -139,7 +126,7 @@ impl SessionPersistence {
             "header": header,
             "formatStatus": format_status,
             "revision": revision,
-            "sizeBytes": identity.len(),
+            "sizeBytes": size_bytes,
             "location": { "kind": "jsonl", "path": path.to_string_lossy() },
         })))
     }

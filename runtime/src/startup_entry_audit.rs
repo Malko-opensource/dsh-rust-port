@@ -786,6 +786,7 @@ mod tests {
                 .collect::<Vec<_>>();
             assert_eq!(json!(rendered), row["issues"]);
             let rejection = Rejected {
+                options: row["input"].clone(),
                 id: String::new(),
                 module: String::new(),
                 issues: actual,

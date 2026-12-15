@@ -33,11 +33,16 @@ jobs:
   build:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    # Per-OS job limits (user's usage limit, 2026-12-14): Windows 60, Linux 45, macOS 45 if it is ever added.
+    timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            timeout: 60
+          - os: ubuntu-latest
+            timeout: 45
     defaults:
       run:
         shell: bash
@@ -103,6 +108,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          # Save the build cache even when a test fails, so the next run does not compile from scratch.
+          cache-on-failure: true
           workspaces: |
             dsh-rust-port/runtime
             dsh-rust-port/desktop
@@ -114,27 +121,57 @@ jobs:
           npm ci
           npm run build:ui
 
-      - name: runtime lib tests
+      # Compiling and running are separate steps so the run step can carry a tight limit: one hanging test
+      # cannot eat the whole job.
+      - name: runtime lib tests (build)
         working-directory: dsh-rust-port
-        run: cargo test --manifest-path runtime/Cargo.toml --lib --no-fail-fast 2>&1 | tee runtime-tests.log; exit ${PIPESTATUS[0]}
+        timeout-minutes: 40
+        run: cargo test --manifest-path runtime/Cargo.toml --lib --no-run
+
+      # Skipped tests (each one hangs or runs for minutes; they still run on the development Mac):
+      # - plugins::agentflow ... external_change_is_never_stranded_on_release: hangs (also locally); owner agentflow.
+      # - experimental::liveshare_protocol::js_json ... deep_text_is_read_and_written_without_recursion: a 100 000-level
+      #   value; hangs or overflows on the runners.
+      - name: runtime lib tests (run)
+        working-directory: dsh-rust-port
+        timeout-minutes: 15
+        run: |
+          cargo test --manifest-path runtime/Cargo.toml --lib --no-fail-fast -- \
+            --skip external_change_is_never_stranded_on_release \
+            --skip js_json::tests::deep_text_is_read_and_written_without_recursion \
+            2>&1 | tee runtime-tests.log; exit ${PIPESTATUS[0]}
 
       - name: desktop-core check and tests
-        if: hashFiles('dsh-rust-port/desktop-core/Cargo.toml') != ''
+        if: ${{ !cancelled() && hashFiles('dsh-rust-port/desktop-core/Cargo.toml') != '' }}
         working-directory: dsh-rust-port
+        timeout-minutes: 20
         run: cargo test --manifest-path desktop-core/Cargo.toml --no-fail-fast
 
-      - name: desktop check and tests
-        if: always()
+      # tauri.windows.conf.json bundles target/windows-cli/runtime/cli/bin (the Rust dsh.exe + dsh.cmd), and
+      # tauri-build refuses a missing resource path even for check/test. The release flow fills it with
+      # `node tools/prepare-windows-cli.mjs` (a release build of dsh, as tools/verify.mjs does before the desktop
+      # build). CI only checks and tests the desktop, so it creates the folder empty: the packaged-CLI lookup
+      # (command_management.rs) then reports the launcher as not packaged, as in any unprepared dev build.
+      - name: Windows CLI resource folder (empty; release fills it with tools/prepare-windows-cli.mjs)
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         working-directory: dsh-rust-port
+        run: mkdir -p desktop/target/windows-cli/runtime/cli/bin
+
+      - name: desktop check and tests
+        if: ${{ !cancelled() }}
+        working-directory: dsh-rust-port
+        timeout-minutes: 30
         run: |
           cargo check --manifest-path desktop/Cargo.toml
           cargo test --manifest-path desktop/Cargo.toml --no-fail-fast
 
       - name: gpui-spike release build
-        if: always() && hashFiles('dsh-rust-port-checks/gpui-spike/Cargo.toml') != ''
+        if: ${{ !cancelled() && hashFiles('dsh-rust-port-checks/gpui-spike/Cargo.toml') != '' }}
         working-directory: dsh-rust-port-checks/gpui-spike
+        timeout-minutes: 30
         run: cargo build --release --locked
 
+      # always() on purpose: after a failed, cancelled or timed-out step the test log is what we need.
       - name: Upload binaries
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

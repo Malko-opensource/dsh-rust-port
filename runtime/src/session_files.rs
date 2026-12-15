@@ -545,35 +545,43 @@ pub trait SessionReader: Send + Sync {
 /// The original's stat-derived JSONL revision (`fileRevision`:
 /// `dev:ino:size:mtimeNs:ctimeNs`): file metadata, not a checksum, so a log
 /// replaced by a new file with the same bytes still moves it. `None` when
-/// the file is gone. Without stable inode numbers off Unix, the token is
-/// size, modification and creation time.
+/// the file is gone.
 fn file_revision(path: &Path) -> Result<Option<String>, String> {
-    let metadata = match fs::metadata(path) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(format!("{}: {error}", path.display())),
-    };
+    file_identity(path)
+        .map(|identity| identity.map(|(revision, _)| revision))
+        .map_err(|error| format!("{}: {error}", path.display()))
+}
+
+/// One stat snapshot of a JSONL log (the original's `JsonlPhysicalIdentity`):
+/// its `fileRevision` token and its size, both from the same metadata read.
+/// `None` when the file is gone. On Windows the five fields are Node's
+/// there, read from one open handle: volume serial number, file index,
+/// size, last-write and change time (in Unix ns).
+pub(crate) fn file_identity(path: &Path) -> io::Result<Option<(String, u64)>> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
+        let metadata = match fs::metadata(path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
         let ns = |seconds: i64, nanos: i64| i128::from(seconds) * 1_000_000_000 + i128::from(nanos);
-        Ok(Some(format!(
+        let revision = format!(
             "{}:{}:{}:{}:{}",
             metadata.dev(),
             metadata.ino(),
             metadata.size(),
             ns(metadata.mtime(), metadata.mtime_nsec()),
             ns(metadata.ctime(), metadata.ctime_nsec()),
-        )))
+        );
+        Ok(Some((revision, metadata.len())))
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
-        let ns = |time: io::Result<std::time::SystemTime>| {
-            time.ok()
-                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-                .map_or(0, |elapsed| elapsed.as_nanos())
-        };
-        Ok(Some(format!("{}:{}:{}", metadata.len(), ns(metadata.modified()), ns(metadata.created()))))
+        Ok(crate::file_version::FileVersion::at(path)?.map(|version| {
+            (String::from_utf16_lossy(&version.wire_version().0), version.size)
+        }))
     }
 }
 

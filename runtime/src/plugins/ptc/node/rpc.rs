@@ -82,7 +82,7 @@ impl Shared {
 
 impl Rpc {
     /// Connect over `stream`; incoming calls and the closure arrive on the receiver.
-    pub fn start(stream: tokio::net::UnixStream, max: usize) -> (Rpc, mpsc::UnboundedReceiver<Incoming>) {
+    pub fn start(stream: super::process::ControlStream, max: usize) -> (Rpc, mpsc::UnboundedReceiver<Incoming>) {
         let (outgoing, mut lines) = mpsc::unbounded_channel::<Option<String>>();
         let (incoming, receiver) = mpsc::unbounded_channel();
         let shared = Arc::new(Shared {

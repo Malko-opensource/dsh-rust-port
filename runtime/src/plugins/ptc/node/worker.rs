@@ -1027,7 +1027,7 @@ async fn drain(mut stream: watch::Receiver<StreamState>, grace_ms: f64) -> bool 
 /// Stream one output pipe into the active evaluation as UTF-8 text.
 async fn read_stream(
     worker: Weak<ProgramWorker>,
-    mut pipe: tokio::net::unix::pipe::Receiver,
+    mut pipe: process::OutputPipe,
     stderr: bool,
     state: watch::Sender<StreamState>,
 ) {

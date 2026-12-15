@@ -291,6 +291,17 @@ impl ScheduleActivity {
 
 #[cfg(test)]
 mod tests {
+    /// `serde_json::from_value` through JSON text: a buffered value cannot
+    /// yield the raw JSON a `WireText` decodes from.
+    fn from_value<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> serde_json::Result<T> {
+        serde_json::from_str(&value.to_string())
+    }
+
+    /// `serde_json::to_value` through JSON text (`WireText` serializes raw JSON).
+    fn to_value<T: serde::Serialize>(value: T) -> serde_json::Result<serde_json::Value> {
+        serde_json::from_str(&serde_json::to_string(&value)?)
+    }
+
     use super::*;
     use crate::{
         desktop_tasks::AgentView,
@@ -419,23 +430,23 @@ mod tests {
             Default::default(),
         )
         .unwrap();
-        let request = serde_json::from_value(json!({
+        let request = from_value(json!({
             "title":"Test title","prompt":"Original body","timing":{"kind":"after","after_seconds":3600},
             "target":{"kind":"session","sessionId":"schedule-fixture"},
         })).unwrap();
         let entry =
-            serde_json::to_value(schedule.create(request, targets.clone()).await.unwrap()).unwrap();
-        let patch = serde_json::from_value(
+            to_value(schedule.create(request, targets.clone()).await.unwrap()).unwrap();
+        let patch = from_value(
             json!({"id":entry["id"],"action":"update","patch":{"active":false}}),
         )
         .unwrap();
         schedule.update(patch, targets.clone()).await.unwrap();
-        let request = || serde_json::from_value(json!({"id":entry["id"]})).unwrap();
+        let request = || from_value(json!({"id":entry["id"]})).unwrap();
         let RunReply::Entry(delivered) = schedule.run(request(), targets.clone()).await.unwrap()
         else {
             panic!("manual delivery reply expected");
         };
-        let delivered = serde_json::to_value(delivered).unwrap();
+        let delivered = to_value(delivered).unwrap();
         assert_eq!(delivered["status"], "paused");
         assert_eq!(delivered["scheduledAt"], entry["scheduledAt"]);
         let inbox = binding.inbox().unwrap();
@@ -443,7 +454,7 @@ mod tests {
         assert_eq!(queue.len(), 1);
         assert_eq!(
             delivered["lastDelivery"]["messageId"],
-            serde_json::to_value(queue[0].id()).unwrap()
+            to_value(queue[0].id()).unwrap()
         );
         assert!(store
             .workspace_file_session(&header.id, false)
@@ -490,7 +501,7 @@ mod tests {
                 && batch.contains("first-due")
                 && batch.contains("second-due")
         );
-        let message_id = serde_json::to_value(queue[1].id()).unwrap();
+        let message_id = to_value(queue[1].id()).unwrap();
         for id in ["first-due", "second-due"] {
             let reply = schedule
                 .view(T_ScheduleViewRequest {
@@ -501,7 +512,7 @@ mod tests {
             let ViewReply::Entry(entry) = reply else {
                 panic!("timed catalog entry missing")
             };
-            let entry = serde_json::to_value(entry).unwrap();
+            let entry = to_value(entry).unwrap();
             assert_eq!(entry["lastDelivery"]["messageId"], message_id);
             assert!(entry["scheduledAt"].as_str().unwrap() > original.as_str());
         }
