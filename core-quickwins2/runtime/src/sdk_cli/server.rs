@@ -1069,7 +1069,7 @@ impl SdkServer {
                     if let Some((permissions, mode)) = permissions {
                         permissions.set(&agent, &mode)?;
                     }
-                    { let _ = (selected, &agent); Ok(()) }
+                    agent.model_select(&resumed_selection(selected, agent.model_current()))
                 })
             });
             agents

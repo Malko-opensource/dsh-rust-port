@@ -26,7 +26,7 @@ fn save(cx: &mut App, window: AnyWindowHandle, out: &PathBuf, name: &str) {
 }
 
 async fn until(cx: &mut AsyncApp, what: &str, done: impl Fn(&mut App) -> bool) {
-    for _ in 0..400 {
+    for _ in 0..600 {
         if cx.update(|cx| done(cx)) {
             return;
         }
@@ -48,6 +48,13 @@ fn conversation(cx: &mut App, session: &str) -> Option<Entity<Conversation>> {
 const PROMPT: &str = "Grammar check\n```kotlin\n// Kotlin\nfun greet(name: String): String = \"Hello, $name!\"\n```\n```swift\n// Swift\nlet answer: Int = 42\n```\n```toml\n# TOML\n[package]\nname = \"demo\"\n```\n```elixir\n# Elixir\ndef hello(name), do: \"hi #{name}\"\n```\n```graphql\n# GraphQL\nquery Item($id: ID!) { item(id: $id) { name } }\n```";
 
 fn main() {
+    // A timeout or failed capture prints its reason and exits 1: a panic
+    // inside the AppKit run loop would abort (SIGABRT) and raise the macOS
+    // crash dialog in front of the user.
+    std::panic::set_hook(Box::new(|info| {
+        eprintln!("FAILED: {info}");
+        std::process::exit(1);
+    }));
     let mut args = std::env::args().skip(1);
     let home = std::fs::canonicalize(args.next().unwrap()).unwrap();
     let out = PathBuf::from(args.next().unwrap());
@@ -64,7 +71,12 @@ fn main() {
         cx.spawn(async move |cx| {
             let executor = cx.background_executor().clone();
             let pause = |ms| executor.timer(Duration::from_millis(ms));
-            until(cx, "the main window", |cx| main_window(cx).is_some()).await;
+            let tick = std::cell::Cell::new(0u32);
+            until(cx, "the main window", |cx| {
+                tick.set(tick.get() + 1);
+                if tick.get() % 100 == 0 { let a = cx.global::<ShellApp>(); eprintln!("state: main={} welcome={} entered={} error={:?}", a.main.is_some(), a.welcome.is_some(), a.entered, a.startup_error); }
+                main_window(cx).is_some()
+            }).await;
             until(cx, "the live shell", |cx| {
                 let main = cx.global::<ShellApp>().main.unwrap();
                 main.update(cx, |shell, _, _| shell.live && shell.catalog.is_some()).unwrap_or(false)

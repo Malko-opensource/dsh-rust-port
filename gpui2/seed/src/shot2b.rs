@@ -53,6 +53,13 @@ fn welcome_window(cx: &mut App) -> Option<AnyWindowHandle> {
 }
 
 fn main() {
+    // A timeout or failed capture prints its reason and exits 1: a panic
+    // inside the AppKit run loop would abort (SIGABRT) and raise the macOS
+    // crash dialog in front of the user.
+    std::panic::set_hook(Box::new(|info| {
+        eprintln!("FAILED: {info}");
+        std::process::exit(1);
+    }));
     let mut args = std::env::args().skip(1);
     let mode = args.next().unwrap();
     let home = std::fs::canonicalize(args.next().unwrap()).unwrap();

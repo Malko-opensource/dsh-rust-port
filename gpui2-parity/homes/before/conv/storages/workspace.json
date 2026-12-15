@@ -1,0 +1,38 @@
+{
+  "unit": {
+    "name": "workspace",
+    "version": 2
+  },
+  "global": {
+    "initialized": true,
+    "workspaceIds": [
+      "33f17b2b-7f71-4d73-81f6-7323b04b433b",
+      "b40d6606-d4a5-45dc-a79d-f75c2800254d"
+    ],
+    "archivedSessionIds": [],
+    "pinnedSessionIds": []
+  },
+  "tables": {
+    "workspaces": {
+      "b40d6606-d4a5-45dc-a79d-f75c2800254d": {
+        "path": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui2-parity/homes/before/seed/projects/atlas-app",
+        "title": "atlas-app",
+        "sessionIds": [
+          "session-930f0097-1aa1-4369-b294-82a38d5c8f38",
+          "session-2253b23a-2eea-40ee-a382-f6b075589f3f"
+        ],
+        "createdAt": "2026-12-15T12:04:27.446Z",
+        "updatedAt": "2026-12-15T12:04:29.001Z"
+      },
+      "33f17b2b-7f71-4d73-81f6-7323b04b433b": {
+        "path": "/Users/potato-m6/factory/dsh-rust-port-checks/gpui2-parity/homes/before/seed/projects/notes",
+        "title": "notes",
+        "sessionIds": [
+          "session-2efe8489-ff57-45e9-82b8-b3c62a48cc44"
+        ],
+        "createdAt": "2026-12-15T12:04:27.451Z",
+        "updatedAt": "2026-12-15T12:04:30.529Z"
+      }
+    }
+  }
+}

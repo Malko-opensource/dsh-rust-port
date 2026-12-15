@@ -15,6 +15,13 @@ const LANGS: &[(&str, &str)] = &[
 ];
 
 fn main() {
+    // A timeout or failed capture prints its reason and exits 1: a panic
+    // inside the AppKit run loop would abort (SIGABRT) and raise the macOS
+    // crash dialog in front of the user.
+    std::panic::set_hook(Box::new(|info| {
+        eprintln!("FAILED: {info}");
+        std::process::exit(1);
+    }));
     let root = std::path::PathBuf::from(std::env::args().nth(1).unwrap());
     let set = syntaxes();
     for (dir, name) in LANGS {

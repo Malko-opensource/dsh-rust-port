@@ -1,0 +1,6 @@
+**No BLOCKER.** I found no actionable findings in this read-only review.
+
+The vendored grammars have redistribution licences recorded alongside them; the packer uses local files and keeps syntect’s full default set. The language mappings and documented omissions match the stated decisions.
+
+I did not run the patched crate, so runtime behavior and startup cost remain unmeasured in this review.
+EXIT 0

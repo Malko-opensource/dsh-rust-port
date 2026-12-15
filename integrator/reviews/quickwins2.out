@@ -1,0 +1,6 @@
+I found no BLOCKER, SHOULD-FIX, or NIT findings in the four reviewed changes.
+
+The restore marker precedes setup events, matching the original’s resume order. Route comparison preserves reasoning effort only for the same provider and model. The series flag is read only after an entered decision and consumed on the first request attempt. I found no missing `PreStep` constructors in the patched runtime.
+
+This was a read-only code review; I did not run tests.
+EXIT 0

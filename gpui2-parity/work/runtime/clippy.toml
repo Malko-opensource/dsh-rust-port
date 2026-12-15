@@ -1,0 +1,24 @@
+# Paths are checked against this crate's tokio features (rt, not rt-multi-thread):
+# entries that exist only with rt-multi-thread carry allow-invalid so they stay valid
+# when the lint is denied. sdk_cli::run (the main runtime) carries an #[allow].
+# Thread policy, layer A (integrator/briefs/thread-policy.md): host state stays on the
+# runtime thread. Threads, blocking-pool jobs and extra runtimes start only through
+# src/offthread.rs (blocking, thread); src/mailbox.rs and src/host_thread.rs carry
+# `#![allow(clippy::disallowed_methods)]`. #[cfg(test)] code is not compiled by the
+# authoritative pass, `cargo clippy --lib`.
+# Report mode: the lint keeps clippy's default level (warn). When the ratchet
+# (tools/thread-policy.mjs, inventory/thread-policy-baseline.json) reaches zero, deny it:
+# `[lints.clippy] disallowed_methods = "deny"` in Cargo.toml.
+disallowed-methods = [
+  { path = "std::thread::spawn", reason = "thread policy: use offthread::thread (gets a Mailbox, not host handles)" },
+  { path = "std::thread::Builder::spawn", reason = "thread policy: use offthread::thread (gets a Mailbox, not host handles)" },
+  { path = "std::thread::Builder::spawn_scoped", reason = "thread policy: use offthread::blocking or offthread::thread" },
+  { path = "tokio::task::spawn_blocking", reason = "thread policy: use offthread::blocking" },
+  { path = "tokio::runtime::Handle::spawn_blocking", reason = "thread policy: use offthread::blocking" },
+  { path = "tokio::runtime::Runtime::new", reason = "thread policy: one current_thread runtime per process (sdk_cli); other threads post to a Mailbox", allow-invalid = true },
+  { path = "tokio::runtime::Builder::new_current_thread", reason = "thread policy: no nested runtimes; await on the host runtime, or offthread::thread for a wire runtime" },
+  { path = "tokio::runtime::Runtime::block_on", reason = "thread policy: no nested runtimes driving host code; only sdk_cli::run's main runtime (allowed there)" },
+  { path = "tokio::runtime::Runtime::spawn_blocking", reason = "thread policy: use offthread::blocking" },
+  { path = "tokio::runtime::Builder::new_multi_thread", reason = "thread policy: host state lives on one current_thread runtime", allow-invalid = true },
+  { path = "tokio::runtime::Handle::block_on", reason = "thread policy: never block a thread on the host runtime; await, or Mailbox::request(..).wait() from a foreign thread" },
+]

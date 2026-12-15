@@ -1,0 +1,13 @@
+import { createRequire } from 'node:module'
+const require = createRequire(process.env.ORIG + '/apps/web/package.json')
+const { chromium } = require('playwright')
+const [url, out] = process.argv.slice(2)
+const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const ctx = await browser.newContext({ viewport: { width: 1180, height: 761 }, deviceScaleFactor: 2, locale: 'en-US' })
+const page = await ctx.newPage()
+page.on('console', m => { if (m.type() === 'error') console.log('console:', m.text().slice(0, 200)) })
+await page.goto(url)
+await page.waitForTimeout(5000)
+await page.screenshot({ path: out })
+console.log(await page.evaluate(() => document.body.innerText.slice(0, 600)))
+await browser.close()

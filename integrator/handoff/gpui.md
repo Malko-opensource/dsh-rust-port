@@ -181,3 +181,34 @@ Farm `gpui2/work`: desktop-gpui/, runtime/, desktop-core/, tools/ re-synced from
 - syntect's default set lacks grammars the original lists: kotlin, swift, toml, ini/properties, powershell, fish, dotenv, log, csv, http, asciidoc, julia, dart, elixir, fsharp, vb, verilog/system-verilog, graphql, proto, hcl, nix, vue, svelte, cmake → plain. Approximations: TS/TSX/JSX → JavaScript grammar, scss/less → CSS, mdx → Markdown. Hints outside the original's table use syntect's lookup (e.g. `tcl`, `matlab`, `ocaml` highlight here, plain in the original).
 - Colours follow shiki's scope rules, but Sublime and VS Code grammars scope some tokens differently, so individual tokens can differ (e.g. Python docstrings grey). The diff fence draws through the Diff grammar, not the original's diff rows. Long-line cut counts bytes, not UTF-16 units.
 - First paint of a block is plain until the highlight thread answers (the original is synchronous for its boot grammars). No copy button / line numbers (not in this slice).
+
+## 2026-12-15 (new Mac) — extra code-fence grammars (gpui-grammars, E-221)
+
+Farm `gpui2/work`: desktop-gpui/, runtime/, desktop-core/, tools/ re-synced from shared 6acd3d56 (cycle 26). Build dir `~/dsh-build/gpui2` (+ `/seed`; keep both). One network fetch only: `gpui2/grammar-fetch/bat` = sharkdp/bat tag v0.27.0 (commit a1a7917e6bdceb8ba0563254b339935df914c9db) plus the 22 submodules needed, at the commits bat pins. bat used, not two-face: two-face's grammars are bat's (submodule), so it covers nothing more. No new crates; every build `--offline --locked`; Cargo.lock unchanged. Farm-only helpers: `gpui2/mkpatch-grammars.sh`, `gpui2/mut/run-grammars.py` (+ `mut-grammars.log`), `gpui2/seed/src/shot_grammars.rs` (`gpui-grammars-shot HOME OUT`), `gpui2/seed/src/grammar_stress.rs` (`grammar-stress <bat>/tests/syntax-tests/source`), excluded grammars in `gpui2/grammar-excluded/`.
+
+### integrator/gpui-grammars.patch (55 files, desktop-gpui/ only; `git apply --check -p1` clean on shared 6acd3d56)
+- `grammars/`: 31 .sublime-syntax files in 20 dirs, unmodified (a few renamed to drop spaces), each dir with its upstream LICENSE; `bat-LICENSE-MIT/APACHE` for bat's own files (CSV, log) and bat's conversions; `grammars/SOURCES.txt` = origin repo, commit, licence per dir, and what was left out and why.
+- `build.rs` (new) + `[build-dependencies] syntect` (same version/features): defaults (newline set) + `add_from_folder(grammars/)` → `OUT_DIR/syntaxes.packdump` (`dump_to_uncompressed_file`, the format of syntect's own default dump). `highlight::syntaxes()` loads it once (`include_bytes!` + `from_uncompressed_data`), still on the highlight thread.
+- `syntax_name`: kotlin, swift, toml, fish, dotenv, log, csv ("Separated Values", bat's auto-detecting CSV/TSV/pipe), http, asciidoc, julia, dart, elixir, verilog + system-verilog → SystemVerilog, graphql, proto, hcl → Terraform, nix, vue, svelte, cmake. Aliases come from the original's table (env, adoc, jl, ex/exs, v/sv/svh/systemverilog, gql, protobuf, tf/tfvars, ...).
+- Tests: `vendored_languages_get_a_syntax_and_colours` (21 hints: expected syntax and more than one token class on a sample; other aliases; skipped hints stay plain), `the_packed_set_is_the_full_default_set_plus_the_vendored_grammars` (every default syntax present, 31 extras, every non-templated vendored regex compiles with fancy-regex, no unlinked push/set). Two older tests used `toml` as their plain example; they now use `ini`.
+
+### Languages
+- Added (21 hints → 20 syntaxes): Kotlin (Unlicense), Swift, TOML, Fish, DotENV, log (bat), CSV (bat), HTTP, AsciiDoc, Julia, Dart, Elixir (+HTML (EEx)), SystemVerilog (Apache-2.0; also used for verilog), GraphQL (WTFPL), Protobuf (+text), Terraform (+JSON (Terraform)), Nix, Vue, Svelte, CMake (+4 helper syntaxes). All MIT unless noted.
+- Skipped, licence: INI (clintberry/sublime-text-2-ini, which also covers properties), F# (hoest/sublimetext-fsharp), Verilog (pro711/sublime-verilog). None of the three repositories has a licence (GitHub licence API 404). VB: no grammar in bat or two-face.
+- Failed under fancy-regex (left out): PowerShell, `` `u\{(?:(?:10)?([0-9a-fA-F]){1,4}|0?\g<1>{1,5})} `` → "Regex uses currently unimplemented feature: Subroutine Call". Regular Expressions (Elixir): "Parsing error at position 139: Target of repeat operator is invalid". Elixir regex literals stay unscoped inside (the include is skipped by syntect).
+- Stress run (grammar-stress over bat's syntax-test sources for all 21): 0 parse errors in every file; no file took more than 0.37 s (debug build).
+
+### Results
+- desktop-gpui `cargo-q.sh test --offline --locked`: lib 132 passed / 1 ignored, conversation_headless 7, flows_headless 4, shell_headless 4; no desktop-gpui warnings.
+- Windows `check --target x86_64-pc-windows-msvc --lib --tests --locked` (wincheck2/.fakecc): clean, 0 desktop-gpui warnings (build.rs runs on the host).
+- Release `dsh-desktop-gpui` (macOS arm64): before (shared 6acd3d56) 64,630,688 B, after 64,785,264 B (+154,576 B). Stripped: 49,485,032 → 49,633,576 B (+148,544 B). The dump is 453 KB vs syntect's 368 KB default dump, which is no longer linked in.
+- Mutants G1–G13 (mapping arms removed or redirected, alias rows, a stray `ini`/`powershell` arm, defaults instead of the packed set, build.rs packing only CSV): 13/13 caught. Sources restored byte for byte (cmp).
+- Screenshot `gpui2/screenshots/gpui-grammars.png` md5 bd2e1d9e4ed8ea0c18f5b121aa7eaff4 (identical second capture `-again`): Kotlin, Swift, TOML, Elixir, GraphQL fences, coloured.
+- GPT gpui-grammars round 1: "No BLOCKER", no findings.
+
+### Shot harness incident
+- The first captures timed out at "the main window" because the app opened the welcome window. Since cycle 26, the old `gpui2/shot-home` profile no longer counts as having a key (`needs_welcome`). It was not a stale frame. Fix: a fresh profile `gpui2/shot-home-grammars` seeded with the current `gpui2-seed`. Old shot-home copies now need reseeding the same way.
+- Each timeout panicked inside the AppKit run loop. That aborted (SIGABRT, "failed to initiate panic, error 3") and showed the macOS crash dialog: 5 .ips reports in ~/Library/Logs/DiagnosticReports, kept. Every seed binary (gpui2-seed, gpui2/gpui2b/gpui3/gpui-syntect/gpui-grammars-shot, grammar-stress) now installs a panic hook that prints `FAILED: <reason>` and calls `std::process::exit(1)`. Verified by forcing the timeout on the old profile: exit 1, no new .ips file. The capture after it: exit 0, no new .ips file.
+
+### Known differences
+- Still plain: ini/properties, F#, VB, PowerShell. verilog uses SystemVerilog. Vue/Svelte blocks with `lang="ts"`/scss/stylus/etc. fall back to plain inside (no TypeScript/SCSS grammar vendored; the embeds escape to Plain Text). Hints outside the original's table now also reach the extras by extension (kt, kts, tsv, gql, svelte, ...).

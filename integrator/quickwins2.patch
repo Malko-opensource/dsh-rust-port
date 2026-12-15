@@ -1,0 +1,630 @@
+diff -ruN a/runtime/src/plugin_host/registries/agents.rs b/runtime/src/plugin_host/registries/agents.rs
+--- a/runtime/src/plugin_host/registries/agents.rs	2026-12-15 20:42:25
++++ b/runtime/src/plugin_host/registries/agents.rs	2026-12-15 20:43:35
+@@ -62,6 +62,11 @@
+     pub provider: String,
+     pub model: String,
+     pub signal: Signal,
++    /// `startsRequestSeries` of the entered decision: a listener that enters
++    /// a step which starts a new request series sets it (the goal round
++    /// driver). Kept beside the decision so listeners that rebuild
++    /// `Enter { messages }` keep it, as the original's spreads do.
++    pub starts_request_series: std::sync::atomic::AtomicBool,
+ }
+ 
+ /// A step proposal: enter with these model-visible messages, or reject.
+diff -ruN a/runtime/src/plugins/agent_loop.rs b/runtime/src/plugins/agent_loop.rs
+--- a/runtime/src/plugins/agent_loop.rs	2026-12-15 20:42:25
++++ b/runtime/src/plugins/agent_loop.rs	2026-12-15 21:02:07
+@@ -152,6 +152,9 @@
+     /// This instance logged its own `request/header` (`requestHeaderLogged`):
+     /// later steps seed their controls from it, not from the options.
+     header_logged: std::sync::atomic::AtomicBool,
++    /// The entered pre-step decision's `startsRequestSeries`: the step's
++    /// first request attempt starts a new request series.
++    starts_series: std::sync::atomic::AtomicBool,
+     projection: Mutex<crate::runtime_context::Projection>,
+     /// The entries the current model step declared (`ToolStep.capture` in
+     /// preStep): its model request lists them and its calls run only them.
+@@ -1101,6 +1104,7 @@
+             provider: context.provider.clone(),
+             model: context.model.clone(),
+             signal: self.caller.subscribe(),
++            starts_request_series: Default::default(),
+         });
+         let contexts: Vec<(String, String)> = assembly
+             .as_ref()
+@@ -1125,7 +1129,7 @@
+                 Ok(PreStepDecision::Enter { messages })
+             })
+         });
+-        let decision = pre_step_chain(self.listeners::<AgentPreStep>(), input, inner)
++        let decision = pre_step_chain(self.listeners::<AgentPreStep>(), input.clone(), inner)
+             .await
+             .map_err(settlement)?;
+         self.pump();
+@@ -1135,6 +1139,10 @@
+         let PreStepDecision::Enter { messages } = decision else {
+             return Ok(StepAdmission::Blocked);
+         };
++        self.starts_series.store(
++            input.starts_request_series.load(std::sync::atomic::Ordering::SeqCst),
++            std::sync::atomic::Ordering::SeqCst,
++        );
+         let messages = messages
+             .iter()
+             .map(inbox_message)
+@@ -1178,6 +1186,9 @@
+         step: u64,
+     ) -> Result<StepProgress, AttemptFailure> {
+         self.pump();
++        // Only the step's first attempt starts a request series
++        // (`firstAttempt && decision.startsRequestSeries`).
++        let mut starts_series = self.starts_series.swap(false, std::sync::atomic::Ordering::SeqCst);
+         // One attempt per iteration; `agent/request-error` may ask for
+         // another, which prepares its call (model info, tools, config) anew.
+         loop {
+@@ -1279,7 +1290,7 @@
+                     Some("addition-only") => ToolUpdateMode::AdditionOnly,
+                     _ => ToolUpdateMode::Unsupported,
+                 },
+-                starts_series: false,
++                starts_series: std::mem::take(&mut starts_series),
+             };
+             let tools: Vec<Value> = definitions.iter().map(|tool| tool.to_json()).collect();
+             let history = {
+@@ -2227,6 +2238,7 @@
+             listed: Default::default(),
+             request: Mutex::new(request),
+             header_logged: std::sync::atomic::AtomicBool::new(false),
++            starts_series: std::sync::atomic::AtomicBool::new(false),
+             projection: Mutex::default(),
+             tool_step: Mutex::default(),
+             running: Mutex::new(Activity::default()),
+@@ -2574,7 +2586,10 @@
+             .header_for_id(&id.as_str().into())?
+             .ok_or_else(|| format!("session \"{id}\" was not found"))?;
+         let session = self.persistence.open(&id)?;
+-        let repaired = match session.close_interrupted_turn() {
++        let repaired = match session
++            .close_interrupted_turn()
++            .and_then(|()| session.end_restored_seed())
++        {
+             Ok(()) => session.flush(None).await,
+             Err(error) => Err(error),
+         };
+@@ -3006,6 +3021,100 @@
+                 .collect();
+             assert!(types.iter().any(|kind| kind == "assistant/attempt"), "{types:?}");
+             assert!(!types.iter().any(|kind| kind == "assistant/message"), "{types:?}");
++        }
++
++        /// request-reconstruction.spec.ts: a `request/header` series marker
++        /// follows only an entered step whose decision starts a request
++        /// series (`startsRequestSeries`); with a changed header the change
++        /// keeps `startsSeries`; a listener that rebuilds `Enter` keeps it.
++        async fn series_reasons(change_header: bool, rebuilders: bool) -> Vec<(Value, Value)> {
++            struct Capture;
++            impl crate::plugin_host::registries::llm::Adapter for Capture {
++                fn model_info(&self, _: &str, _: &str) -> Result<crate::plugin_host::registries::llm::ModelInfo, String> {
++                    Ok(crate::plugin_host::registries::llm::ModelInfo::default())
++                }
++                fn stream(&self, _options: GenerateOptions) -> crate::plugin_host::registries::llm::BoxStream {
++                    Box::new(crate::plugin_host::registries::llm::Chunks(
++                        vec![json!({"type": "finish", "reason": {"kind": "stop"}})].into(),
++                    ))
++                }
++            }
++            let host = host();
++            let llm = host.ctx.get::<Llm>("llm").unwrap();
++            let _adapter = llm.register_adapter(&host.ctx, vec!["cap".into()], Arc::new(Capture)).unwrap();
++            // A context-appending wrapper that rebuilds the decision from
++            // its messages, on either side of the series listener.
++            let rebuild = |label: &'static str| -> Arc<dyn Fn(Arc<PreStep>, PreStepNext) -> crate::plugin_host::BoxFuture<'static, Result<PreStepDecision, String>> + Send + Sync> {
++                Arc::new(move |_input: Arc<PreStep>, next: PreStepNext| {
++                    Box::pin(async move {
++                        match next().await? {
++                            PreStepDecision::Enter { mut messages } => {
++                                messages.push(reminder(label));
++                                Ok(PreStepDecision::Enter { messages })
++                            }
++                            PreStepDecision::Reject => Ok(PreStepDecision::Reject),
++                        }
++                    })
++                })
++            };
++            if rebuilders {
++                host.ctx.on::<AgentPreStep>(rebuild("outer context")).unwrap();
++            }
++            host.ctx
++                .on::<AgentPreStep>(Arc::new(|input: Arc<PreStep>, next: PreStepNext| {
++                    Box::pin(async move {
++                        let decision = next().await?;
++                        if input.turn == 2 && matches!(decision, PreStepDecision::Enter { .. }) {
++                            input.starts_request_series.store(true, Ordering::SeqCst);
++                        }
++                        Ok(decision)
++                    })
++                }))
++                .unwrap();
++            if rebuilders {
++                host.ctx.on::<AgentPreStep>(rebuild("inner context")).unwrap();
++            }
++            let cwd = host._dir.path().to_string_lossy().into_owned();
++            let agent = host.agents().create("s1", &cwd, "cap", "m").await.unwrap();
++            agent.followup(reminder("first")).unwrap();
++            agent.when_idle().await;
++            if change_header {
++                agent
++                    .select_model(&crate::plugin_host::registries::agents::ModelSelection {
++                        provider: "cap".into(),
++                        model: "m2".into(),
++                        reasoning_effort: None,
++                    })
++                    .unwrap();
++            }
++            agent.followup(reminder("second series")).unwrap();
++            agent.when_idle().await;
++            agent.followup(reminder("third")).unwrap();
++            agent.when_idle().await;
++            agent
++                .session()
++                .logical_events()
++                .unwrap()
++                .iter()
++                .map(|text| serde_json::from_str::<Value>(text).unwrap())
++                .filter(|event| event["type"] == "request/header")
++                .map(|event| (event["data"]["reason"].clone(), event["data"]["startsSeries"].clone()))
++                .collect()
++        }
++
++        #[tokio::test]
++        async fn starts_a_new_request_series_only_when_the_admitted_step_asks_for_one() {
++            assert_eq!(series_reasons(false, false).await, [(json!("initial"), Value::Null), (json!("series"), Value::Null)]);
++        }
++
++        #[tokio::test]
++        async fn retains_the_explicit_series_boundary_when_that_request_also_changes_its_header() {
++            assert_eq!(series_reasons(true, false).await, [(json!("initial"), Value::Null), (json!("change"), json!(true))]);
++        }
++
++        #[tokio::test]
++        async fn keeps_the_series_declaration_when_a_listener_rebuilds_the_enter_decision() {
++            assert_eq!(series_reasons(false, true).await, [(json!("initial"), Value::Null), (json!("series"), Value::Null)]);
+         }
+ 
+         /// Ask A6: the step resolves its call config (`prepareCall`): the
+diff -ruN a/runtime/src/plugins/agentflow/goal_round_driver.rs b/runtime/src/plugins/agentflow/goal_round_driver.rs
+--- a/runtime/src/plugins/agentflow/goal_round_driver.rs	2026-12-13 10:41:30
++++ b/runtime/src/plugins/agentflow/goal_round_driver.rs	2026-12-15 21:02:43
+@@ -2,7 +2,7 @@
+ //! automatic same-session goal rounds and their race fences.
+ //!
+ //! Host facts come through `interim_host` seams. Host facts the Rust host
+-//! does not offer yet (`subagents.waitForTreeWork`, `startsRequestSeries`)
++//! does not offer yet (`subagents.waitForTreeWork`)
+ //! are listed as known differences.
+ use super::goal::{GoalChangedEvent, GoalRef, GoalService, GoalView};
+ use super::interim_host::{
+@@ -677,8 +677,8 @@
+             self.request_drive(&agent);
+             return Ok(PreStepDecision::Reject);
+         }
+-        // The original adds `startsRequestSeries: true` (index.ts:451); the
+-        // Rust pre-step decision has no such field yet.
++        // `{ ...decision, startsRequestSeries: true }` (index.ts:451).
++        input.starts_request_series.store(true, Ordering::SeqCst);
+         Ok(decision)
+     }
+ }
+diff -ruN a/runtime/src/plugins/agentflow/plan_mode.rs b/runtime/src/plugins/agentflow/plan_mode.rs
+--- a/runtime/src/plugins/agentflow/plan_mode.rs	2026-12-14 03:06:36
++++ b/runtime/src/plugins/agentflow/plan_mode.rs	2026-12-15 21:03:15
+@@ -440,6 +440,39 @@
+     }))
+ }
+ 
++/// The `ctx.inject(['commands'], ...)` child: `/plan` while a command
++/// registry is composed, also when it is mounted after plan mode.
++struct PlanCommand(Arc<PlanModeController>);
++
++impl Plugin for PlanCommand {
++    fn name(&self) -> &str {
++        "@deepseek-ai/dsh-plan-mode#commands"
++    }
++    fn inject(&self) -> Inject {
++        Inject::required(&["commands"])
++    }
++    fn apply(&self, ctx: &Context, _config: Value) -> Result<(), String> {
++        let commands = ctx.get::<Commands>("commands").ok_or("the commands service is unavailable")?;
++        let handler = self.0.clone();
++        commands.register_with_input(
++            ctx,
++            CommandDefinition {
++                definition_id: Some("@deepseek-ai/dsh-plan-mode".into()),
++                name: "plan".into(),
++                description: "Enter or leave plan mode".into(),
++                accepts_attachments: true,
++                record_input: true,
++                handler: Arc::new(move |invocation: CommandInvocation| {
++                    let controller = handler.clone();
++                    Box::pin(async move { command(&controller, &invocation) })
++                }),
++            },
++            "[off|message]",
++        )?;
++        Ok(())
++    }
++}
++
+ struct PlanModePlugin;
+ 
+ impl Plugin for PlanModePlugin {
+@@ -522,24 +555,9 @@
+                 Ok(PreStepDecision::Enter { messages })
+             }) as BoxFuture<'static, Result<PreStepDecision, String>>
+         }))?;
+-        if let Some(commands) = ctx.get::<Commands>("commands") {
+-            let handler = controller.clone();
+-            commands.register_with_input(
+-                ctx,
+-                CommandDefinition {
+-                    definition_id: Some("@deepseek-ai/dsh-plan-mode".into()),
+-                    name: "plan".into(),
+-                    description: "Enter or leave plan mode".into(),
+-                    accepts_attachments: true,
+-                    record_input: true,
+-                    handler: Arc::new(move |invocation: CommandInvocation| {
+-                        let controller = handler.clone();
+-                        Box::pin(async move { command(&controller, &invocation) })
+-                    }),
+-                },
+-                "[off|message]",
+-            )?;
+-        }
++        // `ctx.inject(['commands'], ...)`: the command child activates only
++        // when (and whenever) a command registry is composed.
++        ctx.plugin(Arc::new(PlanCommand(controller.clone())), Value::Null, Default::default())?;
+         let tools = ctx.get::<Tools>("tools").ok_or("tools service is unavailable")?;
+         let exit = controller.clone();
+         let exit_ctx = ctx.clone();
+diff -ruN a/runtime/src/plugins/agentflow/tests.rs b/runtime/src/plugins/agentflow/tests.rs
+--- a/runtime/src/plugins/agentflow/tests.rs	2026-12-15 15:23:58
++++ b/runtime/src/plugins/agentflow/tests.rs	2026-12-15 20:54:22
+@@ -993,7 +993,48 @@
+         assert_eq!((round["revision"].as_u64(), round["round"].as_u64()), (Some(1), Some(1)));
+     }
+ 
++    /// goal-round-driver.spec.ts "admits exact numbered rounds until the
++    /// durable round cap": each admitted round starts a request series.
+     #[tokio::test]
++    async fn admits_exact_numbered_rounds_until_the_durable_round_cap() {
++        let h = host(&[("@deepseek-ai/dsh-goal", json!({})), ("@deepseek-ai/dsh-goal-round-driver", json!({}))]);
++        let script = h.script();
++        script.replies.lock().unwrap().extend([text_reply("round one"), text_reply("round two")]);
++        let agent = h.agent("round-cap").await;
++        let goals = h.ctx.get::<GoalService>("goals").unwrap();
++        let created = goals
++            .create(&agent, &CreateGoalRequest { objective: "finish twice".into(), max_goal_rounds: Some(2.0) })
++            .unwrap();
++        let blocked = |events: &[Value]| {
++            events.iter().any(|event| event["type"] == "goal/change" && event["data"]["operation"] == "block")
++        };
++        let reached = wait_until(|| blocked(&h.events(&agent))).await;
++        let events = h.events(&agent);
++        assert!(reached, "{}", trace(&events));
++        let goal = goals.get(&agent).unwrap().unwrap();
++        assert_eq!(goal.goal.id, created.goal.id);
++        assert_eq!((goal.goal.phase.as_str(), goal.rounds_started, goal.activation), ("blocked", 2, "disarmed"));
++        let reason = goal.goal.blocked_reason.unwrap();
++        assert_eq!(
++            (reason.code.as_str(), reason.message.as_str()),
++            ("round-limit", "Goal reached its configured limit of 2 rounds.")
++        );
++        assert_eq!(script.bodies.lock().unwrap().len(), 2);
++        let rounds: Vec<u64> = of_type(&events, "user/message")
++            .iter()
++            .filter(|event| event["data"]["source"]["kind"] == "goal")
++            .filter_map(|event| event["data"]["source"]["round"].as_u64())
++            .filter(|round| *round > 0)
++            .collect();
++        assert_eq!(rounds, [1, 2]);
++        let bodies = script.bodies.lock().unwrap();
++        assert!(bodies[0].to_string().contains("Round: 1/2"));
++        assert!(bodies[1].to_string().contains("Round: 2/2"));
++        let reasons: Vec<&Value> = of_type(&events, "request/header").into_iter().map(|event| &event["data"]["reason"]).collect();
++        assert_eq!(reasons, [&json!("initial"), &json!("series")], "{}", trace(&events));
++    }
++
++    #[tokio::test]
+     async fn goal_round_is_admitted_behind_competing_human_input() {
+         let done = |events: &[Value]| events.iter().any(|event| event["type"] == "goal/change" && event["data"]["operation"] == "block");
+         let (h, agent, events, reached) = competing_round(done).await;
+@@ -1597,6 +1638,25 @@
+         }
+         h.mount("@deepseek-ai/dsh-plan-mode", json!({"section": "Plan carefully."}));
+         h
++    }
++
++    /// plan-mode.spec.ts "registers only when a commands service is
++    /// composed": the `ctx.inject(['commands'])` child registers `/plan` once
++    /// a command registry is mounted, also after plan mode itself.
++    #[tokio::test]
++    async fn plan_registers_only_when_a_commands_service_is_composed() {
++        let h = plan_host(None);
++        assert!(h.ctx.get::<crate::plugin_host::registries::commands::Commands>("commands").is_none());
++        h.mount("@deepseek-ai/dsh-commands", json!({}));
++        let agent = h.agent("plain-plan-command").await;
++        let commands = h.ctx.get::<crate::plugin_host::registries::commands::Commands>("commands").unwrap();
++        assert_eq!(
++            commands.list_for(&agent),
++            [json!({"definitionId": "@deepseek-ai/dsh-plan-mode", "name": "plan", "description": "Enter or leave plan mode", "input": {"hint": "[off|message]", "attachments": true}})]
++        );
++        let (_tx, signal) = watch::channel(false);
++        assert!(commands.execute(&agent, "/mode", vec![], signal.clone()).await.unwrap().is_none());
++        assert!(commands.execute(&agent, "/plan", vec![], signal).await.unwrap().is_some());
+     }
+ 
+     fn review(selected: &[&str], custom: Option<&str>) -> Value {
+diff -ruN a/runtime/src/plugins/context/instructions/tests.rs b/runtime/src/plugins/context/instructions/tests.rs
+--- a/runtime/src/plugins/context/instructions/tests.rs	2026-12-15 15:50:28
++++ b/runtime/src/plugins/context/instructions/tests.rs	2026-12-15 20:45:17
+@@ -296,6 +296,7 @@
+         provider: "mock".into(),
+         model: "mock".into(),
+         signal: never(),
++        starts_request_series: Default::default(),
+     });
+     let decision = pre_step_chain(
+         ctx.listeners::<AgentPreStep>(),
+diff -ruN a/runtime/src/plugins/context/testkit.rs b/runtime/src/plugins/context/testkit.rs
+--- a/runtime/src/plugins/context/testkit.rs	2026-12-15 15:50:28
++++ b/runtime/src/plugins/context/testkit.rs	2026-12-15 20:43:35
+@@ -219,6 +219,7 @@
+         provider: "mock".into(),
+         model: "mock".into(),
+         signal: signal.unwrap_or_else(never),
++        starts_request_series: Default::default(),
+     });
+     let inner_messages = vec![proposed.clone()];
+     let decision = pre_step_chain(
+diff -ruN a/runtime/src/plugins/leaves2/checkpoint_policy.rs b/runtime/src/plugins/leaves2/checkpoint_policy.rs
+--- a/runtime/src/plugins/leaves2/checkpoint_policy.rs	2026-12-14 03:06:36
++++ b/runtime/src/plugins/leaves2/checkpoint_policy.rs	2026-12-15 20:43:35
+@@ -456,6 +456,7 @@
+             provider: "mock".into(),
+             model: "mock".into(),
+             signal,
++            starts_request_series: Default::default(),
+         });
+         let order = h.order.clone();
+         let decision = pre_step_chain(
+diff -ruN a/runtime/src/plugins/skill/tests.rs b/runtime/src/plugins/skill/tests.rs
+--- a/runtime/src/plugins/skill/tests.rs	2026-12-15 15:50:28
++++ b/runtime/src/plugins/skill/tests.rs	2026-12-15 20:43:35
+@@ -303,7 +303,7 @@
+ 
+ async fn step(ctx: &Context, agent: &Arc<TestAgent>, claimed: Vec<Value>) -> Vec<Value> {
+     let handle: AgentRef = agent.clone();
+-    let input = Arc::new(PreStep { agent: handle, turn: 1, step: 1, messages: claimed.clone(), provider: "m".into(), model: "m".into(), signal: never() });
++    let input = Arc::new(PreStep { agent: handle, turn: 1, step: 1, messages: claimed.clone(), provider: "m".into(), model: "m".into(), signal: never(), starts_request_series: Default::default() });
+     let decision = pre_step_chain(ctx.listeners::<AgentPreStep>(), input, Box::new(move || Box::pin(async move { Ok(PreStepDecision::Enter { messages: claimed }) })))
+         .await
+         .unwrap();
+diff -ruN a/runtime/src/sdk_cli/server/tests.rs b/runtime/src/sdk_cli/server/tests.rs
+--- a/runtime/src/sdk_cli/server/tests.rs	2026-12-15 20:42:25
++++ b/runtime/src/sdk_cli/server/tests.rs	2026-12-15 20:43:42
+@@ -2032,3 +2032,90 @@
+     );
+     agents.dispose_agent(&child).await.unwrap();
+ }
++
++/// resume.spec.ts "restores a non-main identity, preserves history and
++/// origin, and appends a new turn": the restored log keeps its history, then
++/// gains the restore marker (session index.ts constructor) and the
++/// initialized route's selection, with no request; a log that already ends
++/// in the marker gains no second one.
++#[tokio::test]
++async fn resume_marks_the_restored_seed_and_selects_the_initialized_route() {
++    let first = harness(vec![Reply::Text("remembered")]);
++    first.initialize().await;
++    first.prompt("saved-session", "remember kiwi").await.unwrap();
++    first.call("session/wait", json!({"sessionId": "saved-session"})).await.unwrap();
++    let original = first.events("saved-session");
++    first.server.shutdown().await.unwrap();
++    first.ctx.dispose_all().await;
++
++    let second = harness_in(first.dir.clone(), vec![Reply::Text("again")]);
++    second
++        .call("initialize", json!({"cwd": second.cwd(), "provider": "mock", "model": "resumed-model", "maxTokens": 123}))
++        .await
++        .unwrap();
++    second.call("session/resume", json!({"sessionId": "saved-session"})).await.unwrap();
++    let restored = second.events("saved-session");
++    assert_eq!(restored[..original.len()], original[..]);
++    let suffix: Vec<(&Value, &Value)> =
++        restored[original.len()..].iter().map(|event| (&event["type"], &event["data"])).collect();
++    assert_eq!(
++        suffix,
++        [
++            (&json!("session/end-seed"), &json!({})),
++            (&json!("model/selection"), &json!({"provider": "mock", "model": "resumed-model"})),
++        ]
++    );
++    second.server.shutdown().await.unwrap();
++    second.ctx.dispose_all().await;
++
++    // The same route again: nothing to select, so the log ends in the marker;
++    // restoring it once more adds no further marker.
++    for round in 0..2 {
++        let next = harness_in(first.dir.clone(), vec![]);
++        next.call("initialize", json!({"cwd": next.cwd(), "provider": "mock", "model": "resumed-model"}))
++            .await
++            .unwrap();
++        next.call("session/resume", json!({"sessionId": "saved-session"})).await.unwrap();
++        let events = next.events("saved-session");
++        let markers = events.iter().filter(|event| event["type"] == "session/end-seed").count();
++        assert_eq!((round, markers, &events.last().unwrap()["type"]), (round, 2, &json!("session/end-seed")));
++        next.server.shutdown().await.unwrap();
++        next.ctx.dispose_all().await;
++    }
++}
++
++/// resume.spec.ts "applies the initialized route and effort on resume":
++/// the route replaces the restored selection; a route without an effort
++/// keeps the restored effort only for the same provider and model.
++#[tokio::test]
++async fn applies_the_initialized_route_and_effort_on_resume() {
++    use crate::plugin_host::registries::agents::ModelSelection;
++    for (model, effort, expected) in [("mock", None, Some("high")), ("other", None, None), ("mock", Some("low"), Some("low"))] {
++        let first = harness(vec![Reply::Text("remembered")]);
++        first.initialize().await;
++        first.prompt("saved-effort", "remember").await.unwrap();
++        first.call("session/wait", json!({"sessionId": "saved-effort"})).await.unwrap();
++        first
++            .agent("saved-effort")
++            .unwrap()
++            .select_model(&ModelSelection { provider: "mock".into(), model: "mock".into(), reasoning_effort: Some("high".into()) })
++            .unwrap();
++        first.server.shutdown().await.unwrap();
++        first.ctx.dispose_all().await;
++
++        let second = harness_in(first.dir.clone(), vec![]);
++        let mut init = json!({"cwd": second.cwd(), "provider": "mock", "model": model});
++        if let Some(effort) = effort {
++            init["reasoningEffort"] = json!(effort);
++        }
++        second.call("initialize", init).await.unwrap();
++        second.call("session/resume", json!({"sessionId": "saved-effort"})).await.unwrap();
++        assert_eq!(
++            second.agent("saved-effort").unwrap().current_selection(),
++            Some(ModelSelection { provider: "mock".into(), model: model.into(), reasoning_effort: expected.map(Into::into) }),
++            "{model} / {effort:?}"
++        );
++        second.server.shutdown().await.unwrap();
++        second.ctx.dispose_all().await;
++    }
++}
+diff -ruN a/runtime/src/sdk_cli/server.rs b/runtime/src/sdk_cli/server.rs
+--- a/runtime/src/sdk_cli/server.rs	2026-12-15 20:42:25
++++ b/runtime/src/sdk_cli/server.rs	2026-12-15 21:01:38
+@@ -47,8 +47,8 @@
+ 
+ use crate::plugin_host::fiber::{Inject, Plugin};
+ use crate::plugin_host::registries::agents::{
+-    AgentDisposed, AgentError, AgentOptions, AgentSetup, AgentStatus, ResumeAgentOptions,
+-    SessionEvent,
++    AgentDisposed, AgentError, AgentOptions, AgentSetup, AgentStatus, ModelSelection,
++    ResumeAgentOptions, SessionEvent,
+ };
+ use crate::plugin_host::registries::commands::Commands;
+ use crate::plugin_host::registries::llm::{Llm, LlmStream};
+@@ -367,6 +367,20 @@
+ /// path of the longest existing ancestor joined with the rest. Interim: used
+ /// only when an `fs` service is composed, until the fs port exposes these
+ /// two operations through the host.
++/// The resume selection (server.ts createSession `setup`): the initialized
++/// route, keeping the restored reasoning effort when the route names none
++/// and the restored selection is the same provider and model.
++fn resumed_selection(mut selection: ModelSelection, previous: Option<ModelSelection>) -> ModelSelection {
++    if selection.reasoning_effort.is_none() {
++        if let Some(previous) = previous.filter(|previous| {
++            previous.provider == selection.provider && previous.model == selection.model
++        }) {
++            selection.reasoning_effort = previous.reasoning_effort;
++        }
++    }
++    selection
++}
++
+ fn real_directory(dir: &str) -> String {
+     let mut rest = Vec::new();
+     let mut current = Some(std::path::Path::new(dir));
+@@ -1036,10 +1050,26 @@
+                 return Err(format!("subagent session \"{session_id}\" cannot be resumed directly; resume its root session instead"));
+             }
+             // An explicit preset is persisted during setup, before the agent
+-            // runs; the model selection itself is the agents service's.
+-            let setup = permissions.map(|(permissions, mode)| -> AgentSetup {
+-                Box::new(move |_ctx: Context, agent: AgentRef| {
+-                    Box::pin(async move { permissions.set(&agent, &mode) })
++            // runs; then the initialized route replaces the restored
++            // Session's model selection (server.ts createSession).
++            let agent_options = AgentOptions {
++                provider: Some(route.provider.clone()),
++                model: Some(route.model.clone()),
++                reasoning_effort: route.reasoning_effort.clone(),
++                max_tokens: route.max_tokens,
++                ..AgentOptions::default()
++            };
++            let selected = ModelSelection {
++                provider: route.provider.clone(),
++                model: route.model.clone(),
++                reasoning_effort: route.reasoning_effort.clone(),
++            };
++            let setup: AgentSetup = Box::new(move |_ctx: Context, agent: AgentRef| {
++                Box::pin(async move {
++                    if let Some((permissions, mode)) = permissions {
++                        permissions.set(&agent, &mode)?;
++                    }
++                    agent.model_select(&resumed_selection(selected, agent.model_current()))
+                 })
+             });
+             agents
+@@ -1047,13 +1077,9 @@
+                     None,
+                     ResumeAgentOptions {
+                         session_id: session_id.to_owned(),
+-                        agent_options: AgentOptions {
+-                            provider: Some(route.provider.clone()),
+-                            model: Some(route.model.clone()),
+-                            ..AgentOptions::default()
+-                        },
++                        agent_options,
+                         signal: None,
+-                        setup,
++                        setup: Some(setup),
+                     },
+                 )
+                 .await?
+@@ -1069,8 +1095,8 @@
+                 .create(session_id, &cwd, &route.provider, &route.model)
+                 .await?
+         };
+-        // `agentOptions.reasoningEffort` / `maxTokens`: the agents service
+-        // takes only provider and model (spine ask 19).
++        // `agentOptions.reasoningEffort` / `maxTokens` of a new Session: the
++        // agents service's `create` takes only provider and model (spine ask 19).
+         let _ = (&route.reasoning_effort, route.max_tokens);
+         let record = Arc::new(Record {
+             agent,
+diff -ruN a/runtime/src/sqlite_sessions/buffer.rs b/runtime/src/sqlite_sessions/buffer.rs
+--- a/runtime/src/sqlite_sessions/buffer.rs	2026-12-15 14:13:13
++++ b/runtime/src/sqlite_sessions/buffer.rs	2026-12-15 21:00:12
+@@ -589,6 +589,26 @@
+         Ok(())
+     }
+ 
++    /// The restore marker (session index.ts constructor): a restored log
++    /// that does not already end in `session/end-seed` receives a plain one
++    /// after its interrupted-turn closers.
++    pub(crate) fn end_restored_seed(&self) -> WriteResult {
++        let mut live = self.live_log.lock().unwrap();
++        let log = live.as_mut().ok_or(HANDLE_CLOSED)?;
++        let last = log.logical_events_from(log.len().saturating_sub(1))?;
++        let marked = last.last().is_some_and(|row| {
++            serde_json::from_str::<serde_json::Value>(row)
++                .is_ok_and(|event| event["type"] == "session/end-seed")
++        });
++        if !marked {
++            self.append_locked(
++                log,
++                vec![SessionEventInput::from_payload("session/end-seed".into(), &serde_json::json!({}))?],
++            )?;
++        }
++        Ok(())
++    }
++
+     /// Return the claim an interrupted turn left for an unopened step to the
+     /// next-turn head (`inbox.restoreInterrupted`).
+     pub(crate) fn restore_interrupted_claims(&self) -> WriteResult {

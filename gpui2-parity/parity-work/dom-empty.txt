@@ -1,0 +1,10 @@
+-apple-system, "system-ui", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif, -apple-system, "system-ui", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif
+body. 0,0 1180x761 font=16px/normal/400 color=rgb(15, 17, 21) bg=rgb(255, 255, 255) pad=0px radius=0px border=0px rgb(15, 17, 21)|0px rgb(15, 17, 21)|0px rgb(15, 17, 21) gap=normal " "
+div.MrGSrq_root[presentation] 0,0 1180x761 font=16px/normal/400 color=rgb(15, 17, 21) bg=rgba(0, 0, 0, 0) pad=24px radius=0px border=0px rgb(15, 17, 21)|0px rgb(15, 17, 21)|0px rgb(15, 17, 21) gap=normal ""
+div.MrGSrq.KgANTq[dialog] 400,276 380x210 font=16px/normal/400 color=rgb(15, 17, 21) bg=rgb(255, 255, 255) pad=0px 0px 24px radius=28px border=1px rgba(0, 0, 0, 0)|1px rgba(0, 0, 0, 0)|1px rgba(0, 0, 0, 0) gap=20px ""
+h2.KgANTq 425,301 84x24 font=16px/24px/500 color=rgb(15, 17, 21) bg=rgba(0, 0, 0, 0) pad=0px radius=0px border=0px rgb(15, 17, 21)|0px rgb(15, 17, 21)|0px rgb(15, 17, 21) gap=normal "Get started"
+button.KgANTq 727,299 28x28 font=13.3333px/normal/400 color=rgb(15, 17, 21) bg=rgba(0, 0, 0, 0) pad=6px radius=8px border=0px rgb(15, 17, 21)|0px rgb(15, 17, 21)|0px rgb(15, 17, 21) gap=normal ""
+svg. 734,306 14x14 font=13.3333px/normal/400 color=rgb(15, 17, 21) bg=rgba(0, 0, 0, 0) pad=0px radius=0px border=0px rgb(15, 17, 21)|0px rgb(15, 17, 21)|0px rgb(15, 17, 21) gap=normal ""
+p.KgANTq 401,339 378x66 font=14px/22px/400 color=rgb(15, 17, 21) bg=rgba(0, 0, 0, 0) pad=0px 24px radius=0px border=0px rgb(15, 17, 21)|0px rgb(15, 17, 21)|0px rgb(15, 17, 21) gap=normal "Sign in to your DeepSeek account or add "
+button.PQB4UG.PQB4UG.PQB4UG_md.KgANTq 562,425 109x36 font=14px/22px/400 color=rgb(15, 17, 21) bg=rgba(0, 0, 0, 0) pad=0px 14px radius=12px border=1px rgba(0, 0, 0, 0)|1px rgba(0, 0, 0, 0)|1px rgba(0, 0, 0, 0) gap=4px "Add API Key"
+button.PQB4UG.PQB4UG.PQB4UG_md.KgANTq 678,425 77x36 font=14px/22px/500 color=rgb(255, 255, 255) bg=rgb(15, 17, 21) pad=0px 16px radius=12px border=0px rgb(255, 255, 255)|0px rgb(255, 255, 255)|0px rgb(255, 255, 255) gap=4px "Sign in"

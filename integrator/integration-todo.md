@@ -828,3 +828,13 @@ Use the local cross-check for now (`x86_64-pc-windows-msvc`, fake cl in wincheck
 - The 7 remaining cause-1 scenarios are blocked on cause 3, the JS-bridge listeners (`tools/execute`, `session/event`, `agent/pre-step`, `agent/status`, `agent/inbox/inserted`) and a bridged `subagents` service. That is the next round.
 - Checks: lib suite 2506/0/74 with no skips, desktop 0, desktop-core 0, port tests 571/0, thread policy 208, dsh build 0, **replay 17/48**, no orphans.
 - `~/dsh-build/core-subagent` (22 GB) can be deleted.
+- 2026-12-15: the gpui *-shot harnesses aborted on wait timeouts (macOS crash dialogs in front of the user, 5 .ips reports). gpui-grammars must change them to print the reason and exit(1), and find the timeout cause. gpui-parity was warned to do the same in any capture tool.
+
+### 2026-12-15 — cycle 29 landed: gpui-grammars (E-221)
+- 31 vendored `.sublime-syntax` files under desktop-gpui/grammars/ with their LICENSE files, from bat v0.27.0 (a1a7917e) and its pinned submodules; provenance in grammars/SOURCES.txt.
+- build.rs packs syntect's defaults plus the extras into one dump (build-dependency syntect, same version; no Cargo.lock change).
+- Added: kotlin, swift, toml, fish, dotenv, log, csv, http, asciidoc, julia, dart, elixir, verilog (via SystemVerilog), system-verilog, graphql, proto, hcl (Terraform), nix, vue, svelte, cmake.
+- Skipped, no licence: ini/properties, fsharp, the own verilog grammar. Skipped, no grammar: vb. Failed under fancy-regex: PowerShell (subroutine call) and the Elixir regex sub-grammar (Elixir itself works).
+- Size: +151 KB unstripped, +145 KB stripped.
+- Checks: desktop-gpui lib 132/0/1, conversation 7, flows 4, shell 4. Windows cross-check clean. Mutants 13/13. GPT: no BLOCKER.
+- The shot harness now exits(1) on timeout (forced-timeout test: no new .ips). The timeouts came from the old shot-home profile opening the welcome window; it has been reseeded as shot-home-grammars.

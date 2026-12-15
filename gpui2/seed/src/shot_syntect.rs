@@ -48,6 +48,13 @@ fn conversation(cx: &mut App, session: &str) -> Option<Entity<Conversation>> {
 const PROMPT: &str = "Highlight check\n```rust\n// Sum the even numbers.\nfn even_sum(values: &[i64]) -> i64 {\n    values.iter().filter(|v| *v % 2 == 0).sum()\n}\n```\n```python\ndef greet(name: str) -> str:\n    \"\"\"Say hello.\"\"\"\n    return f\"Hello, {name}!\"\n```\n```ts\nexport const answer: number = 42\nconsole.log(`answer=${answer}`, true)\n```";
 
 fn main() {
+    // A timeout or failed capture prints its reason and exits 1: a panic
+    // inside the AppKit run loop would abort (SIGABRT) and raise the macOS
+    // crash dialog in front of the user.
+    std::panic::set_hook(Box::new(|info| {
+        eprintln!("FAILED: {info}");
+        std::process::exit(1);
+    }));
     let mut args = std::env::args().skip(1);
     let home = std::fs::canonicalize(args.next().unwrap()).unwrap();
     let out = PathBuf::from(args.next().unwrap());

@@ -1,0 +1,28 @@
+{
+  "unit": {
+    "name": "workspace",
+    "version": 2
+  },
+  "global": {
+    "initialized": true,
+    "workspaceIds": [
+      "e711daaa-3f6a-4417-bfb6-30b697e98b4a"
+    ],
+    "archivedSessionIds": [],
+    "pinnedSessionIds": [],
+    "defaultWorkspaceId": "e711daaa-3f6a-4417-bfb6-30b697e98b4a"
+  },
+  "tables": {
+    "workspaces": {
+      "e711daaa-3f6a-4417-bfb6-30b697e98b4a": {
+        "path": "/Users/potato-m6/Documents/deepseek-harness/default-workspace",
+        "title": "default-workspace",
+        "sessionIds": [
+          "session-dd864d22-4a93-415d-af00-cca31a44d6d6"
+        ],
+        "createdAt": "2026-12-15T12:03:29.021Z",
+        "updatedAt": "2026-12-15T12:03:29.087Z"
+      }
+    }
+  }
+}
