@@ -248,16 +248,19 @@ pub async fn sync_tools(
     };
     // A disposer may run on the MCP thread (a lost connection clears its
     // tools there): its host work is posted to the host thread.
+    // The host route outlives the cell, so a disposer that runs after the
+    // cell is gone still reaches the host thread.
     let cell = Arc::downgrade(&opts.registrar);
+    let route = opts.registrar.route();
     let disposers = disposers
         .into_iter()
         .map(|(name, dispose)| {
-            let cell = cell.clone();
+            let (cell, route) = (cell.clone(), route.clone());
             let on_host: Disposer = Arc::new(move || {
                 let dispose = dispose.clone();
                 match cell.upgrade() {
                     Some(cell) => cell.post_host(move || dispose()),
-                    None => dispose(),
+                    None => route.post(move || dispose()),
                 }
             });
             (name, on_host)

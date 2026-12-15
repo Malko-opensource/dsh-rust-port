@@ -34,6 +34,9 @@ M = {
  'G28': ('src/loopback.rs', 'if said.contains("#think") {', 'if said.contains("#nothink") {', ['--lib', 'scripts_tool_steps']),
  'G29': ('src/host.rs', '        for asked in waiting {\n            let _ = sender.send(ApprovalEvent::Asked(asked));\n        }', '        let _ = waiting;', ['--test', 'conversation_headless', 'a_new_listener_sees']),
  'G30': ('src/loopback.rs', 'let id = format!("call-{}", earlier + 1);', 'let id = format!("call-{}", 1 + 0 * earlier);', ['--lib', 'scripts_tool_steps']),
+ 'G31': ('src/host.rs', '() = window.closed() => continue,', '() = async { let _ = &window; std::future::pending::<()>().await } => continue,', ['--test', 'conversation_headless', 'a_closed_window_delegates']),
+ 'G32': ('src/host.rs', 'if self.approvals.generation.load(Ordering::Relaxed) != generation {', 'if false && self.approvals.generation.load(Ordering::Relaxed) != generation {', ['--test', 'conversation_headless', 'a_new_listener_sees']),
+ 'G33': ('src/ui/shell.rs', 'self.approvals.update(cx, |approvals, _| approvals.generation = listener.generation);', 'let _ = &listener.generation;', ['--test', 'conversation_headless', 'a_tool_call_waits']),
 }
 for name in sys.argv[1:] or M:
     path, old, new, test = M[name]

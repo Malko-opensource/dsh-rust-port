@@ -1599,3 +1599,39 @@ async fn a_command_resolves_through_the_receiving_agents_scope() {
         .unwrap();
     assert_eq!(plain["kind"], "prompt", "{plain}");
 }
+
+/// Windows CI (cycles 17-19): a `session/wait` woken by the disposal idle
+/// suspended on `await undefined` (then `tokio::task::yield_now`, whose
+/// wake-up waits for the scheduler's next park) and the teardown `settle`,
+/// woken in the same scheduler tick, read it as blocked and aborted it, so
+/// the wait never answered. Here the request itself wakes the settling task
+/// right before its suspension: the request must still finish.
+#[tokio::test]
+async fn settle_lets_a_request_suspended_on_a_microtask_finish() {
+    let mut requests = Requests::default();
+    let gate = Arc::new(tokio::sync::Notify::new());
+    let start = Arc::new(tokio::sync::Notify::new());
+    let done = Arc::new(AtomicBool::new(false));
+    {
+        let (gate, start, done) = (gate.clone(), start.clone(), done.clone());
+        requests
+            .admit(async move {
+                gate.notified().await;
+                start.notify_one();
+                microtask().await;
+                done.store(true, Ordering::SeqCst);
+            })
+            .await;
+    }
+    let settler = tokio::spawn({
+        let start = start.clone();
+        async move {
+            start.notified().await;
+            requests.settle().await;
+        }
+    });
+    tokio::task::yield_now().await;
+    gate.notify_one();
+    settler.await.unwrap();
+    assert!(done.load(Ordering::SeqCst), "settle abandoned a runnable request");
+}

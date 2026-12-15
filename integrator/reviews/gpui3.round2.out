@@ -1,0 +1,6 @@
+- **BLOCKER — [shell.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/ui/shell.rs:410):** Closing a tab with a pending approval removes its conversation and card, but the window’s approval receiver stays open. The Host therefore keeps waiting for an answer the visible UI can no longer give. On tab close, explicitly withdraw or delegate that Session’s pending requests, or keep an accessible approval card until they settle. Add a headless test that closes the *tab* during a pending request and verifies the request and teardown complete.
+
+- **SHOULD-FIX — [host.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/host.rs:524):** Replacing the listening window re-shows pending requests, but `answer_approval` accepts only a request key. The old window can still answer its stale card after replacement. Tie answers to the listener generation and reject answers from a superseded window.
+
+The round 1 closed-window delegation and single-user-row echo fixes are covered by the new tests.
+EXIT 0

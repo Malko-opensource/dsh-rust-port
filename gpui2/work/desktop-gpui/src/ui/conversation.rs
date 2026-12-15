@@ -39,6 +39,8 @@ pub fn bind_keys(cx: &mut App) {
 #[derive(Default)]
 pub struct Approvals {
     pub desk: Desk,
+    /// The window's listener generation (see `ShellHost::approvals`).
+    pub generation: u64,
 }
 
 impl EventEmitter<()> for Approvals {}
@@ -328,7 +330,7 @@ impl Conversation {
             }
             // Delivered or not, the request no longer waits on this card
             // (a failed delivery means the Host withdrew it).
-            if let Err(error) = host.answer_approval(key, answer) {
+            if let Err(error) = host.answer_approval(approvals.generation, key, answer) {
                 eprintln!("approval answer not delivered: {error}");
             }
             approvals.desk.settled(key);

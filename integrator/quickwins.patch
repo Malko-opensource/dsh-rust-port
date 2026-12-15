@@ -1,0 +1,1313 @@
+--- a/runtime/src/plugin_host/registries/commands.rs
++++ b/runtime/src/plugin_host/registries/commands.rs
+@@ -349,12 +349,38 @@
+                 text: format!("/{name} does not accept attachments"),
+             });
+         }
+-        if !attachments.is_empty() && agent.context().get_any("attachments").is_none() {
+-            return settle(CommandResult::Error {
+-                text: format!(
+-                    "/{name}: attachments are unavailable because no attachment store is composed"
+-                ),
+-            });
++        let mut attachments = attachments;
++        if !attachments.is_empty() {
++            let Some(store) = crate::plugins::attachments::attachments(&agent.context()) else {
++                return settle(CommandResult::Error {
++                    text: format!(
++                        "/{name}: attachments are unavailable because no attachment store is composed"
++                    ),
++                });
++            };
++            let settle_thrown = |error: &str| {
++                let _ = agent.append(
++                    "command/done",
++                    json!({"commandId": command_id, "kind": "error", "text": error}),
++                    None,
++                    false,
++                );
++            };
++            match admit_command_attachments(store.as_ref(), &attachments).await {
++                Ok(blocks) => attachments = blocks,
++                Err(Admission::Refused(text)) => return settle(CommandResult::Error { text }),
++                Err(Admission::Thrown(error)) => {
++                    settle_thrown(&error);
++                    return Err(error);
++                }
++            }
++            // Cancellation is honored before the handler runs: admission may
++            // await slow storage (the committed objects stay unreferenced).
++            if *signal.borrow() {
++                let error = "command aborted".to_owned();
++                settle_thrown(&error);
++                return Err(error);
++            }
+         }
+         let invocation = CommandInvocation {
+             command_id: command_id.clone(),
+@@ -379,8 +405,66 @@
+                 );
+                 Err(error)
+             }
++        }
++    }
++}
++
++/// Why command attachment admission failed: an `AttachmentError` settles
++/// the command as an error result, anything else is thrown.
++enum Admission {
++    Refused(String),
++    Thrown(String),
++}
++
++/// `admitCommandAttachments`: admit the encoded images as one batch and
++/// restore the submitted order as `{type: 'image', attachment}` blocks. No
++/// file-receipt resolver is composed in this build, so a file attachment is
++/// an unknown receipt.
++async fn admit_command_attachments(
++    store: &dyn crate::plugins::attachments::AttachmentStore,
++    attachments: &[Value],
++) -> Result<Vec<Value>, Admission> {
++    use crate::plugins::attachments as store_api;
++    if attachments.iter().any(|attachment| attachment["type"] == "file") {
++        return Err(Admission::Refused(
++            "File upload receipt is unknown for this session.".into(),
++        ));
++    }
++    let mut images = Vec::new();
++    for attachment in attachments.iter().filter(|attachment| attachment["type"] == "image") {
++        let mut input = json!({"data": attachment["data"], "mediaType": attachment["mediaType"]});
++        if let Some(name) = attachment.get("name").filter(|name| !name.is_null()) {
++            input["name"] = name.clone();
+         }
++        let image: store_api::EncodedImage = serde_json::from_value(input)
++            .map_err(|error| Admission::Thrown(format!("command attachment: {error}")))?;
++        images.push(image);
+     }
++    let refs = if images.is_empty() {
++        Vec::new()
++    } else {
++        store_api::admit_encoded_images(store, images).await.map_err(|failure| {
++            let text = store_api::failure_message(&failure);
++            if store_api::attachment_error_of(&failure).is_some() {
++                Admission::Refused(text)
++            } else {
++                Admission::Thrown(text)
++            }
++        })?
++    };
++    let mut refs = refs.into_iter();
++    attachments
++        .iter()
++        .filter(|attachment| attachment["type"] == "image")
++        .map(|_| {
++            let reference = refs
++                .next()
++                .ok_or_else(|| Admission::Thrown("Image batch returned an incomplete result".into()))?;
++            let attachment = serde_json::to_value(&reference)
++                .map_err(|error| Admission::Thrown(error.to_string()))?;
++            Ok(json!({"type": "image", "attachment": attachment}))
++        })
++        .collect()
+ }
+ 
+ #[cfg(test)]
+--- a/runtime/src/plugins/agent_loop.rs
++++ b/runtime/src/plugins/agent_loop.rs
+@@ -2534,7 +2534,7 @@
+         self.resume_owned(Some(owner), options).await
+     }
+ 
+-    async fn resume_owned(
++    pub(crate) async fn resume_owned(
+         &self,
+         owner: Option<&Context>,
+         options: ResumeAgentOptions,
+--- a/runtime/src/plugins/attachments/mod.rs
++++ b/runtime/src/plugins/attachments/mod.rs
+@@ -16,7 +16,9 @@
+ //! prompt admission performs through `LocalAttachments::admit_prompt_images`.
+ pub mod local;
+ 
+-pub use crate::attachment_store::{EncodedFile, FileRef, ImageInput, RequestResult, StoreFailure};
++pub use crate::attachment_store::{
++    EncodedFile, EncodedImage, FileRef, ImageInput, RequestResult, StoreFailure,
++};
+ pub use crate::raster::request::Target as ImageRequestTarget;
+ pub use crate::read_image::{AttachmentRef, Limits as ImageLimits};
+ 
+@@ -143,6 +145,47 @@
+     ctx.get::<AttachmentsService>("attachments").map(|service| service.0.clone())
+ }
+ 
++/// `admitEncodedImages(attachments, images)` over the service seam:
++/// canonical base64 on every member, then `saveImages` (batch limits,
++/// per-image validation, ordered commit).
++pub async fn admit_encoded_images(
++    store: &dyn AttachmentStore,
++    images: Vec<EncodedImage>,
++) -> Result<Vec<AttachmentRef>> {
++    struct Batch<'a>(&'a dyn AttachmentStore);
++    impl crate::attachment_store::ImageBatchAdmission for Batch<'_> {
++        async fn save_images(&self, inputs: Vec<ImageInput>) -> Result<Vec<AttachmentRef>> {
++            self.0.save_images(inputs).await
++        }
++    }
++    crate::attachment_store::admit_encoded_images(&Batch(store), images).await
++}
++
++/// An `AttachmentError` thrown by the store, if this failure is one
++/// (`error instanceof AttachmentError`).
++pub fn attachment_error_of(failure: &StoreFailure) -> Option<&crate::error_classes::NativeError> {
++    match failure {
++        StoreFailure::Attachment(error)
++            if error.is_instance_of("packages/attachment/attachment/src/error.ts", "AttachmentError") =>
++        {
++            Some(error)
++        }
++        _ => None,
++    }
++}
++
++/// The message a failed store call rejects with.
++pub fn failure_message(failure: &StoreFailure) -> String {
++    match failure {
++        StoreFailure::Attachment(error) => error.message_string(),
++        StoreFailure::Io(error) => error.to_string(),
++        StoreFailure::Aborted(reason) => reason.message.clone(),
++        StoreFailure::Rejected(cause) => cause
++            .downcast_ref::<crate::error_classes::NativeError>()
++            .map_or_else(|| "attachment store rejected the image".to_owned(), |error| error.message_string()),
++    }
++}
++
+ /// The plugins of this package family.
+ pub fn plugin(name: &str) -> Option<Arc<dyn crate::plugin_host::Plugin>> {
+     local::plugin(name)
+--- a/runtime/src/plugins/credentials/local.rs
++++ b/runtime/src/plugins/credentials/local.rs
+@@ -742,10 +742,47 @@
+ }
+ 
+ type Operation = Box<dyn FnOnce() + Send>;
++
++/// One change notification an operation produced on the worker thread.
++enum Notice {
++    Reference(String),
++    Record(String),
++}
++
++/// Fan the notices out on the host thread: inline when the caller is
++/// there (or no host mailbox is composed: a test root, a bare embedding),
++/// else posted to the host's `hostMailbox` in order. Listeners are host
++/// state (`Context::listeners` asserts the runtime thread).
++fn deliver(ctx: &Context, host: Option<&crate::mailbox::Mailbox>, notices: Vec<Notice>) {
++    if notices.is_empty() {
++        return;
++    }
++    let ctx = ctx.clone();
++    let fan_out = move || {
++        for notice in notices {
++            match notice {
++                Notice::Reference(reference) => notify_updated(&ctx, &reference),
++                Notice::Record(key) => notify_record_updated(&ctx, &key),
++            }
++        }
++    };
++    match host.filter(|_| !crate::host_thread::is_host_thread()) {
++        Some(mailbox) => {
++            if let Err(error) = mailbox.post(move |_| fan_out()) {
++                eprintln!("dsh: credentials-local: {error}");
++            }
++        }
++        None => fan_out(),
++    }
++}
+ 
+ /// `LocalCredentialProvider`.
+ pub struct LocalCredentialProvider {
+     ctx: Context,
++    /// The host's `hostMailbox`, read at `apply` on the host thread.
++    host: Option<crate::mailbox::Mailbox>,
++    /// Notices of the operation running on the worker, delivered once it ends.
++    notices: Mutex<Vec<Notice>>,
+     spec: Spec,
+     state: Mutex<State>,
+     closed: AtomicBool,
+@@ -771,6 +808,8 @@
+             .expect("credentials-local worker");
+         Arc::new(Self {
+             ctx: ctx.clone(),
++            host: ctx.get::<crate::mailbox::Mailbox>("hostMailbox").map(|mailbox| (*mailbox).clone()),
++            notices: Mutex::default(),
+             spec,
+             state: Mutex::default(),
+             closed: AtomicBool::new(false),
+@@ -789,28 +828,60 @@
+     }
+ 
+     /// Queue one exclusive document operation behind every earlier one.
++    /// Its change notifications reach the listeners on the host thread
++    /// before the returned future resolves.
+     fn enqueue<T: Send + 'static>(
+         self: &Arc<Self>,
+         operation: impl FnOnce(&Arc<Self>) -> Result<T, String> + Send + 'static,
+     ) -> BoxFuture<'static, Result<T, String>> {
+         let (sender, receiver) = tokio::sync::oneshot::channel();
++        let queued = self.submit(move |me| {
++            let result = operation(me);
++            let notices = me.take_notices();
++            if let Err((_, notices)) = sender.send((result, notices)) {
++                // The caller stopped waiting: the notices still go out.
++                deliver(&me.ctx, me.host.as_ref(), notices);
++            }
++        });
++        let (ctx, host) = (self.ctx.clone(), self.host.clone());
++        Box::pin(async move {
++            if !queued {
++                return Err("credentials-local: the operation queue is closed".into());
++            }
++            let (result, notices) = receiver
++                .await
++                .map_err(|_| "credentials-local: the operation was dropped".to_owned())?;
++            deliver(&ctx, host.as_ref(), notices);
++            result
++        })
++    }
++
++    /// Queue an operation nobody awaits; its notices are delivered from
++    /// the worker.
++    fn enqueue_detached(self: &Arc<Self>, operation: impl FnOnce(&Arc<Self>) + Send + 'static) {
++        self.submit(move |me| {
++            operation(me);
++            deliver(&me.ctx, me.host.as_ref(), me.take_notices());
++        });
++    }
++
++    fn submit(self: &Arc<Self>, job: impl FnOnce(&Arc<Self>) + Send + 'static) -> bool {
+         let me = self.clone();
+-        let queued = self
+-            .queue
++        self.queue
+             .lock()
+             .unwrap()
+             .as_ref()
+-            .map(|queue| queue.send(Box::new(move || {
+-                let _ = sender.send(operation(&me));
+-            })));
+-        Box::pin(async move {
+-            if !matches!(queued, Some(Ok(()))) {
+-                return Err("credentials-local: the operation queue is closed".into());
+-            }
+-            receiver.await.unwrap_or_else(|_| Err("credentials-local: the operation was dropped".into()))
+-        })
++            .is_some_and(|queue| queue.send(Box::new(move || job(&me))).is_ok())
+     }
+ 
++    fn notice(&self, notice: Notice) {
++        self.notices.lock().unwrap().push(notice);
++    }
++
++    fn take_notices(&self) -> Vec<Notice> {
++        std::mem::take(&mut *self.notices.lock().unwrap())
++    }
++
+     fn write_locked<T>(&self, operation: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+         let parent = self.spec.filename.parent().unwrap_or(Path::new("/"));
+         crate::atomic_write::mkdir(parent, Some(0o700)).map_err(|error| io_text(&error, parent))?;
+@@ -886,10 +957,10 @@
+             (refs, records)
+         };
+         for reference in changed_refs {
+-            notify_updated(&self.ctx, &reference);
++            self.notice(Notice::Reference(reference));
+         }
+         for key in changed_records {
+-            notify_record_updated(&self.ctx, &key);
++            self.notice(Notice::Record(key));
+         }
+         Ok(())
+     }
+@@ -908,10 +979,7 @@
+     }
+ 
+     fn queue_refresh(self: &Arc<Self>) {
+-        drop(self.enqueue(|me| {
+-            me.refresh();
+-            Ok(())
+-        }));
++        self.enqueue_detached(|me| me.refresh());
+     }
+ 
+     fn warn_ignored_keys(&self, document: &CredentialsDocument) {
+@@ -961,7 +1029,7 @@
+                         }
+                     }
+                 }
+-                notify_updated(&me.ctx, &reference);
++                me.notice(Notice::Reference(reference.clone()));
+                 Ok(())
+             })
+         })
+@@ -1194,7 +1262,7 @@
+                         None => state.document.records.push((key.clone(), next.clone())),
+                     }
+                 }
+-                notify_record_updated(&me.ctx, &key);
++                me.notice(Notice::Record(key.clone()));
+                 Ok(Some(next))
+             })
+         })
+@@ -1225,7 +1293,7 @@
+                     state.text = Some(rendered);
+                     state.document.records.retain(|(k, _)| *k != key);
+                 }
+-                notify_record_updated(&me.ctx, &key);
++                me.notice(Notice::Record(key.clone()));
+                 Ok(())
+             })
+         })
+--- a/runtime/src/plugins/credentials/tests.rs
++++ b/runtime/src/plugins/credentials/tests.rs
+@@ -488,4 +488,74 @@
+     let c = reread.credentials();
+     assert_eq!(block(c.resolve(KEY)).unwrap().unwrap().value, r##"#\u"##);
+     assert_eq!(block(c.resolve(OTHER)).unwrap().unwrap().value, r##"#a\u0000b"##);
++}
++
++/// gpui2b finding (thread policy): with a host mailbox, the worker's change
++/// notifications (a write's and an external edit's) reach the listeners on
++/// the host thread, never on `dsh-credentials-local`
++/// (`Context::listeners` asserts the runtime thread).
++#[test]
++fn change_notifications_run_on_the_host_thread() {
++    let dir = tempfile::Builder::new().prefix("cred-").tempdir_in(scratch()).unwrap();
++    let path = dir.path().join(".credentials.yaml");
++    write_doc(&path, "version: 1\nrefs:\n  DSH_CRED_TEST: one\n");
++    let ctx = Root::new(RootFacts {
++        home: dir.path().to_path_buf(),
++        cwd: String::new(),
++        env: HashMap::new(),
++        platform: "linux",
++        resolve_package: Box::new(|_| None),
++    });
++    let (mailbox, lane) = crate::mailbox::mailbox("test-host");
++    let host_thread = std::thread::Builder::new()
++        .name("test-host".into())
++        .spawn(move || {
++            crate::host_thread::enter();
++            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
++            tokio::task::LocalSet::new().block_on(&runtime, lane.run(crate::mailbox::HostCx::new(None)));
++        })
++        .unwrap();
++    ctx.provide("hostMailbox", Arc::new(mailbox.clone()), None).unwrap();
++    let seen: Arc<Mutex<Vec<(String, bool)>>> = Arc::default();
++    let sink = seen.clone();
++    ctx.on::<ReferenceUpdated>(Arc::new(move |r: &str| {
++        sink.lock().unwrap().push((r.to_owned(), crate::host_thread::is_host_thread()));
++    }))
++    .unwrap();
++    let records = seen.clone();
++    ctx.on::<RecordUpdated>(Arc::new(move |k: &str| {
++        records.lock().unwrap().push((k.to_owned(), crate::host_thread::is_host_thread()));
++    }))
++    .unwrap();
++    let fiber = ctx
++        .plugin(Arc::new(LocalCredentialsPlugin), json!({"path": path.to_string_lossy(), "debounceMs": 20}), Scope::default())
++        .unwrap();
++    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
++    let wait_for = |count: usize| {
++        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
++        while seen.lock().unwrap().len() < count {
++            assert!(std::time::Instant::now() < deadline, "{:?}", seen.lock().unwrap());
++            std::thread::sleep(std::time::Duration::from_millis(20));
++        }
++    };
++    let credentials = ctx.get::<Credentials>("credentials").unwrap();
++    block(credentials.set(KEY, "two")).unwrap();
++    wait_for(1);
++    block(credentials.delete_record("mcp-client/none")).unwrap();
++    block(credentials.modify_record(
++        "mcp-client/srv",
++        Box::new(|_| Box::pin(async { Ok(Some(CredentialRecord::Grant { payload: json!({"token": "t"}) })) })),
++    ))
++    .unwrap();
++    wait_for(2);
++    std::thread::sleep(std::time::Duration::from_millis(100));
++    write_doc(&path, "version: 1\nrefs:\n  DSH_CRED_TEST: two\n  DSH_CRED_OTHER: new\n");
++    // The edit changes one reference, adds one and drops the stored record.
++    wait_for(4);
++    let seen = seen.lock().unwrap().clone();
++    let on_host = |subject: &str| (subject.to_owned(), true);
++    assert_eq!(seen, [on_host(KEY), on_host("mcp-client/srv"), on_host(OTHER), on_host("mcp-client/srv")]);
++    fiber.stop(&ctx);
++    mailbox.shutdown();
++    host_thread.join().unwrap();
+ }
+--- a/runtime/src/plugins/mcp/client/mod.rs
++++ b/runtime/src/plugins/mcp/client/mod.rs
+@@ -76,13 +76,36 @@
+ /// runs on its own thread, so this never blocks the work it waits for.
+ /// When the host gains deferred activation, return the readiness future
+ /// instead of blocking here.
+-fn await_activation(readiness: &connection::Readiness) -> Option<ErrorValue> {
++/// Wait for the first attempt. A host-thread caller (`apply`) passes its
++/// status cell: host work the attempt hands over (tool registration) runs
++/// here meanwhile, since the host thread cannot serve its mailbox while it
++/// waits.
++fn await_activation(readiness: &connection::Readiness, lane: Option<&status::StatusCell>) -> Option<ErrorValue> {
++    use status::LaneMessage;
+     let readiness = readiness.clone();
+     let (sender, receiver) = std::sync::mpsc::channel();
++    if let Some(cell) = lane {
++        cell.set_apply_lane(Some(sender.clone()));
++    }
+     runtime::spawn(async move {
+-        let _ = sender.send(readiness.wait().await);
++        let _ = sender.send(LaneMessage::Settled(readiness.wait().await));
+     });
+-    receiver.recv().unwrap_or_else(|_| Some(ErrorValue::plain("MCP client disposed")))
++    let settled = loop {
++        match receiver.recv() {
++            Ok(LaneMessage::Job(job)) => job(),
++            Ok(LaneMessage::Settled(settled)) => break settled,
++            Err(_) => break Some(ErrorValue::plain("MCP client disposed")),
++        }
++    };
++    if let Some(cell) = lane {
++        cell.set_apply_lane(None);
++        while let Ok(message) = receiver.try_recv() {
++            if let LaneMessage::Job(job) = message {
++                job();
++            }
++        }
++    }
++    settled
+ }
+ 
+ /// The `mcp-client` plugin.
+@@ -152,6 +175,8 @@
+         ctx.fiber(),
+         Arc::new(move |message: &str| warn_ctx.warn(format!("{warn_label}: {message}"))),
+     );
++    status.set_route(crate::plugins::mcp::manager::HostRoute::of(ctx));
++    let lane = status.clone();
+     {
+         let ctx_release = ctx.clone();
+         let server = config.server_name.clone();
+@@ -186,7 +211,7 @@
+         *slot.lock().unwrap() = Some(supervisor.readiness.clone());
+         return Ok(());
+     }
+-    let error = await_activation(&supervisor.readiness);
++    let error = await_activation(&supervisor.readiness, Some(&lane));
+     if error.is_some() && config.fail_on_startup_error {
+         return Err(format!("{label}: initial connection or tool synchronization failed"));
+     }
+@@ -270,7 +295,7 @@
+         }
+         let attempt = readiness.lock().unwrap().take();
+         if let Some(attempt) = attempt {
+-            await_activation(&attempt);
++            await_activation(&attempt, None);
+         }
+         Ok(ServerInstance {
+             fiber,
+--- a/runtime/src/plugins/mcp/client/status.rs
++++ b/runtime/src/plugins/mcp/client/status.rs
+@@ -7,6 +7,7 @@
+ use crate::plugin_host::{Context, Fiber};
+ use serde_json::{json, Value};
+ use std::collections::HashMap;
++use crate::plugins::mcp::manager::HostRoute;
+ use std::sync::{Arc, Mutex, Weak};
+ 
+ /// `McpConnectionStatus`.
+@@ -90,8 +91,22 @@
+     /// Live registrations by public tool name (definition identity in the original).
+     registrations: Mutex<HashMap<String, usize>>,
+     warn: Mutex<Arc<dyn Fn(&str) + Send + Sync>>,
++    /// The host thread for registrations made on the MCP thread (thread
++    /// policy): the host's `hostMailbox`, read at `apply`.
++    route: Mutex<HostRoute>,
++    /// While the host thread is blocked in this instance's `apply` waiting
++    /// for the first attempt, host work is handed to that wait instead.
++    apply_lane: Mutex<Option<std::sync::mpsc::Sender<LaneMessage>>>,
+ }
+ 
++/// What an `apply` blocked on its first attempt receives.
++pub(super) enum LaneMessage {
++    /// Host work from the MCP thread.
++    Job(Box<dyn FnOnce() + Send>),
++    /// The first attempt settled.
++    Settled(Option<crate::plugins::mcp::wire::error::ErrorValue>),
++}
++
+ impl StatusCell {
+     fn new(warn: Arc<dyn Fn(&str) + Send + Sync>) -> Arc<Self> {
+         Arc::new(Self {
+@@ -101,9 +116,71 @@
+             next: Mutex::new(0),
+             registrations: Mutex::default(),
+             warn: Mutex::new(warn),
++            route: Mutex::default(),
++            apply_lane: Mutex::default(),
+         })
+     }
+ 
++    /// Route host work through `route` (set at each `apply`).
++    pub fn set_route(&self, route: HostRoute) {
++        *self.route.lock().unwrap() = route;
++    }
++
++    /// Hand host work to a blocked `apply` through `sender`, or stop (`None`).
++    pub(super) fn set_apply_lane(&self, sender: Option<std::sync::mpsc::Sender<LaneMessage>>) {
++        *self.apply_lane.lock().unwrap() = sender;
++    }
++
++    /// Run `job` where host state may be touched, without blocking the
++    /// calling runtime: here on the host thread; in the host's `apply` while
++    /// it blocks on the first attempt; else on the host thread through its
++    /// mailbox (here when the host composes none: a test root).
++    pub async fn on_host<T: Send + 'static>(&self, job: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
++        if crate::host_thread::is_host_thread() {
++            return Ok(job());
++        }
++        let job = match self.to_apply_lane(job) {
++            Ok(answer) => {
++                return answer
++                    .await
++                    .map_err(|_| "mcp-client: the host's activation ended before its work ran".to_owned())
++            }
++            Err(job) => job,
++        };
++        let route = self.route.lock().unwrap().clone();
++        route.run_await(job).await
++    }
++
++    /// Queue `job` for the host thread without waiting (inline there).
++    pub fn post_host(&self, job: impl FnOnce() + Send + 'static) {
++        if crate::host_thread::is_host_thread() {
++            return job();
++        }
++        if let Err(job) = self.to_apply_lane(job) {
++            let route = self.route.lock().unwrap().clone();
++            route.post(job);
++        }
++    }
++
++    /// Hand `job` to a blocked `apply`, or give it back when none waits. The
++    /// lane is cleared under this lock before that `apply` drains and drops
++    /// its receiver, so a handed job always runs.
++    fn to_apply_lane<T: Send + 'static, J: FnOnce() -> T + Send + 'static>(
++        &self,
++        job: J,
++    ) -> Result<tokio::sync::oneshot::Receiver<T>, J> {
++        let lane = self.apply_lane.lock().unwrap();
++        let Some(sender) = lane.as_ref() else {
++            return Err(job);
++        };
++        let (reply, answer) = tokio::sync::oneshot::channel();
++        // A send fails only once the receiver is gone, which the lock rules out.
++        let _ = sender.send(LaneMessage::Job(Box::new(move || {
++            let _ = reply.send(job());
++        })));
++        Ok(answer)
++    }
++
+     pub fn current(&self) -> Status {
+         self.value.lock().unwrap().clone()
+     }
+@@ -171,6 +248,12 @@
+         definition: ToolDefinition,
+         handler: Arc<dyn ToolHandler>,
+     ) -> Result<Disposer, String> {
++        // Thread policy: with a host mailbox composed, registrations are made
++        // on the host thread (a test root without one registers in place).
++        debug_assert!(
++            crate::host_thread::is_host_thread() || !self.route.lock().unwrap().has_host(),
++            "mcp-client: tool registration off the host thread"
++        );
+         let tools = ctx.get::<Tools>("tools").ok_or("tools service is not available")?;
+         let name = definition.name.clone();
+         // Known difference (ask 24): the registry has no agent scopes, so a
+--- a/runtime/src/plugins/mcp/client/tools.rs
++++ b/runtime/src/plugins/mcp/client/tools.rs
+@@ -193,43 +193,76 @@
+     if !eligible() {
+         return Ok(previous);
+     }
+-    for (_, dispose) in previous {
+-        dispose();
+-    }
+-    let mut disposers: Disposers = Vec::new();
+-    let registered = match &opts.loader {
+-        None => {
+-            let mut outcome = Ok(());
+-            for (public, _, built) in &definitions {
+-                match opts.registrar.register(ctx, built.definition.clone(), built.handler.clone()) {
+-                    Ok(dispose) => disposers.push((public.clone(), dispose)),
+-                    Err(error) => {
+-                        outcome = Err(error);
+-                        break;
++    // Registration is host state: it runs on the host thread (thread
++    // policy) while this task, on the MCP thread, awaits it.
++    let registrar = opts.registrar.clone();
++    let loader = opts.loader.clone();
++    let host_ctx = ctx.clone();
++    let registration = opts
++        .registrar
++        .on_host(move || {
++            for (_, dispose) in previous {
++                dispose();
++            }
++            let mut disposers: Disposers = Vec::new();
++            let registered = match &loader {
++                None => {
++                    let mut outcome = Ok(());
++                    for (public, _, built) in &definitions {
++                        match registrar.register(&host_ctx, built.definition.clone(), built.handler.clone()) {
++                            Ok(dispose) => disposers.push((public.clone(), dispose)),
++                            Err(error) => {
++                                outcome = Err(error);
++                                break;
++                            }
++                        }
+                     }
++                    outcome
+                 }
++                Some(loader) => {
++                    let offered: Vec<(String, BuiltTool)> =
++                        definitions.iter().map(|(_, raw, built)| (raw.clone(), built.clone())).collect();
++                    loader.publish(offered).map(|dispose| disposers.push((loader.name.clone(), dispose)))
++                }
++            };
++            if registered.is_err() {
++                for (_, dispose) in disposers.drain(..) {
++                    dispose();
++                }
+             }
+-            outcome
+-        }
+-        Some(loader) => {
+-            let offered: Vec<(String, BuiltTool)> =
+-                definitions.iter().map(|(_, raw, built)| (raw.clone(), built.clone())).collect();
+-            loader.publish(offered).map(|dispose| disposers.push((loader.name.clone(), dispose)))
++            (registered, disposers)
++        })
++        .await;
++    let disposers = match registration {
++        Ok((Ok(()), disposers)) => disposers,
++        Ok((Err(error), _)) | Err(error) => {
++            ctx.warn(format!(
++                "mcp-client({}): tool registration failed, no tools registered: Error: {error}",
++                opts.server_name
++            ));
++            let failure = ErrorValue::local("MCP tool registration failed", "MCP_TOOL_REGISTRATION_FAILED")
++                .with_mark(Mark::Registration)
++                .with_cause(ErrorValue::plain(error));
++            return Err((failure, Vec::new()));
+         }
+     };
+-    if let Err(error) = registered {
+-        for (_, dispose) in disposers {
+-            dispose();
+-        }
+-        ctx.warn(format!(
+-            "mcp-client({}): tool registration failed, no tools registered: Error: {error}",
+-            opts.server_name
+-        ));
+-        let failure = ErrorValue::local("MCP tool registration failed", "MCP_TOOL_REGISTRATION_FAILED")
+-            .with_mark(Mark::Registration)
+-            .with_cause(ErrorValue::plain(error));
+-        return Err((failure, Vec::new()));
+-    }
++    // A disposer may run on the MCP thread (a lost connection clears its
++    // tools there): its host work is posted to the host thread.
++    let cell = Arc::downgrade(&opts.registrar);
++    let disposers = disposers
++        .into_iter()
++        .map(|(name, dispose)| {
++            let cell = cell.clone();
++            let on_host: Disposer = Arc::new(move || {
++                let dispose = dispose.clone();
++                match cell.upgrade() {
++                    Some(cell) => cell.post_host(move || dispose()),
++                    None => dispose(),
++                }
++            });
++            (name, on_host)
++        })
++        .collect::<Disposers>();
+     if let Some(recovery) = &opts.recovery {
+         (recovery.publish)(Arc::new(sends));
+     }
+--- a/runtime/src/plugins/mcp/manager.rs
++++ b/runtime/src/plugins/mcp/manager.rs
+@@ -977,6 +977,11 @@
+         HostRoute(ctx.get::<crate::mailbox::Mailbox>("hostMailbox").map(|mailbox| (*mailbox).clone()))
+     }
+ 
++    /// Whether the host composes a mailbox (host work must then reach it).
++    pub fn has_host(&self) -> bool {
++        self.0.is_some()
++    }
++
+     fn remote(&self) -> Option<&crate::mailbox::Mailbox> {
+         self.0.as_ref().filter(|_| !crate::host_thread::is_host_thread())
+     }
+@@ -985,6 +990,15 @@
+     pub fn run<T: Send + 'static>(&self, job: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+         match self.remote() {
+             Some(mailbox) => mailbox.request(move |_| job()).wait().map_err(|error| error.to_string()),
++            None => Ok(job()),
++        }
++    }
++
++    /// Run `job` on the host thread and await its answer without blocking
++    /// the calling runtime (the MCP thread).
++    pub async fn run_await<T: Send + 'static>(&self, job: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
++        match self.remote() {
++            Some(mailbox) => mailbox.request(move |_| job()).await.map_err(|error| error.to_string()),
+             None => Ok(job()),
+         }
+     }
+--- a/runtime/src/plugins/mcp/tests.rs
++++ b/runtime/src/plugins/mcp/tests.rs
+@@ -1645,4 +1645,24 @@
+             format!("Invalid result for tools/call: [\n  {{\n    \"code\": \"custom\",\n    \"message\": \"content is required when the body carries '{key}' \u{2014} another result family cannot default into an empty tools/call success\",\n    \"path\": []\n  }}\n]")
+         );
+     }
++}
++
++/// quickwins (replay cause 7): a directly configured client's `apply`
++/// blocks the host thread until the first attempt settled, so the host
++/// cannot serve its mailbox meanwhile: the attempt's tool registration runs
++/// in that wait, on the host thread.
++#[test]
++fn a_blocked_apply_registers_its_tools_on_the_host_thread() {
++    let fixture = Fixture::new();
++    let config = fixture.config("fixture", &modern_fixture(None, false), json!({}));
++    bounded("direct client apply", 30, move || {
++        crate::host_thread::enter();
++        let h = host(&[]);
++        // A mailbox nobody serves: work posted there would never run.
++        let (mailbox, _idle) = crate::mailbox::mailbox("idle-host");
++        h.ctx.provide("hostMailbox", Arc::new(mailbox), None).unwrap();
++        h.mount("@deepseek-ai/dsh-mcp-client", config);
++        let names = h.names();
++        assert!(names.contains(&"mcp__fixture__add".to_owned()), "{names:?}");
++    });
+ }
+--- a/runtime/src/sdk_cli/server/tests.rs
++++ b/runtime/src/sdk_cli/server/tests.rs
+@@ -1634,4 +1634,309 @@
+     gate.notify_one();
+     settler.await.unwrap();
+     assert!(done.load(Ordering::SeqCst), "settle abandoned a runnable request");
++}
++
++// ------------------------------------------- image admission (server.spec.ts)
++
++/// An attachment store that records `saveImages` and answers one reference
++/// per image (`{ saveImages }` in server.spec.ts / commands.spec.ts).
++struct RecordingStore {
++    limits: crate::plugins::attachments::ImageLimits,
++    saved: Mutex<Vec<(Vec<u8>, String, Option<String>)>>,
++}
++
++impl RecordingStore {
++    fn provide(ctx: &Context) -> Arc<RecordingStore> {
++        let store = Arc::new(RecordingStore {
++            limits: crate::raster::Settings::default().limits,
++            saved: Mutex::default(),
++        });
++        let service = crate::plugins::attachments::AttachmentsService(store.clone());
++        ctx.provide("attachments", Arc::new(service), None).unwrap();
++        store
++    }
++}
++
++fn image_ref() -> Value {
++    json!({"attachmentId": "sha256:image", "mediaType": "image/png", "bytes": 1, "width": 1, "height": 1, "name": "diagram.png"})
++}
++
++impl crate::plugins::attachments::AttachmentStore for RecordingStore {
++    fn image_limits(&self) -> &crate::plugins::attachments::ImageLimits {
++        &self.limits
++    }
++    fn validate_image(
++        &self,
++        _input: crate::plugins::attachments::ImageInput,
++    ) -> BoxFuture<'_, crate::plugins::attachments::Result<()>> {
++        Box::pin(async { Ok(()) })
++    }
++    fn save_image(
++        &self,
++        _input: crate::plugins::attachments::ImageInput,
++    ) -> BoxFuture<'_, crate::plugins::attachments::Result<crate::plugins::attachments::AttachmentRef>> {
++        Box::pin(std::future::pending())
++    }
++    fn save_images(
++        &self,
++        inputs: Vec<crate::plugins::attachments::ImageInput>,
++    ) -> BoxFuture<'_, crate::plugins::attachments::Result<Vec<crate::plugins::attachments::AttachmentRef>>> {
++        Box::pin(async move {
++            let mut refs = Vec::new();
++            for input in inputs {
++                let name = match &input.name {
++                    crate::wire::MaybeMissing::Present(name) => Some(String::from_utf16_lossy(&name.0)),
++                    crate::wire::MaybeMissing::Missing => None,
++                };
++                let media = serde_json::to_value(input.media_type).unwrap().as_str().unwrap().to_owned();
++                self.saved.lock().unwrap().push((input.data, media, name));
++                refs.push(serde_json::from_value(image_ref()).unwrap());
++            }
++            Ok(refs)
++        })
++    }
++    fn read_image(
++        &self,
++        _reference: crate::plugins::attachments::AttachmentRef,
++        _signal: Option<crate::atomic_write::AbortSignal>,
++    ) -> BoxFuture<'_, crate::plugins::attachments::Result<crate::plugins::attachments::StoredImage>> {
++        Box::pin(std::future::pending())
++    }
++}
++
++/// The content of the first user message queued into `id`'s Session.
++fn queued_content(h: &Harness, id: &str) -> Value {
++    h.events(id)
++        .into_iter()
++        .find_map(|event| match event["type"].as_str() {
++            Some("agent/inbox/spliced") => event["data"]["inserted"]
++                .as_array()
++                .and_then(|inserted| inserted.iter().find(|message| message["source"]["kind"] == "user"))
++                .map(|message| message["content"].clone()),
++            Some("user/message") if event["data"]["source"]["kind"] == "user" => Some(event["data"]["content"].clone()),
++            _ => None,
++        })
++        .unwrap_or_else(|| panic!("no user message in {:#?}", h.events(id)))
+ }
++
++#[tokio::test]
++async fn admits_sdk_images_before_the_message_enters_the_session() {
++    for entry in ["prompt", "query", "image-only", "whitespace"] {
++        let h = harness(vec![]);
++        let store = RecordingStore::provide(&h.ctx);
++        h.initialize().await;
++        let text = match entry {
++            "image-only" => "",
++            "whitespace" => "  ",
++            _ => "inspect",
++        };
++        let image = json!({"type": "image", "data": "AQ==", "mimeType": "image/png", "name": "diagram.png"});
++        let blocks = if entry == "image-only" {
++            json!([image])
++        } else {
++            json!([{"type": "text", "text": text}, image])
++        };
++        let method = if entry == "prompt" { "session/prompt" } else { "session/query" };
++        h.call(method, json!({"sessionId": "image", "contentBlocks": blocks})).await.unwrap();
++        assert_eq!(
++            *store.saved.lock().unwrap(),
++            [(vec![1u8], "image/png".to_owned(), Some("diagram.png".to_owned()))],
++            "{entry}"
++        );
++        let mut expected = Vec::new();
++        if entry != "image-only" {
++            expected.push(json!({"type": "text", "text": text}));
++        }
++        expected.push(json!({"type": "image", "attachment": image_ref()}));
++        assert_eq!(queued_content(&h, "image"), Value::Array(expected), "{entry}");
++    }
++}
++
++#[tokio::test]
++async fn rejects_inline_sdk_images_when_the_composition_has_no_attachment_store() {
++    let h = harness(vec![]);
++    h.initialize().await;
++    let error = h
++        .call(
++            "session/prompt",
++            json!({"sessionId": "image", "contentBlocks": [{"type": "image", "data": "AQ==", "mimeType": "image/png"}]}),
++        )
++        .await
++        .unwrap_err();
++    assert_eq!(error, "SDK image prompt requires an attachment store");
++    assert!(!h.events("image").iter().any(|e| e["type"] == "user/message" || e["type"] == "agent/inbox/spliced"));
++}
++
++#[tokio::test]
++async fn non_canonical_sdk_images_fail_admission() {
++    // admitEncodedImages: canonical base64 before `saveImages`.
++    let h = harness(vec![]);
++    let store = RecordingStore::provide(&h.ctx);
++    h.initialize().await;
++    let error = h
++        .call(
++            "session/prompt",
++            json!({"sessionId": "image", "contentBlocks": [{"type": "image", "data": "AQ", "mimeType": "image/png"}]}),
++        )
++        .await
++        .unwrap_err();
++    assert_eq!(error, "Image upload is not canonical base64.");
++    assert!(store.saved.lock().unwrap().is_empty());
++}
++
++#[tokio::test]
++async fn admits_named_images_through_the_native_command_executor() {
++    use crate::plugin_host::registries::commands::{CommandDefinition, CommandResult};
++    for order in ["image-first", "text-first"] {
++        let h = harness(vec![]);
++        h.initialize().await;
++        let store = RecordingStore::provide(&h.ctx);
++        let seen: Arc<Mutex<Vec<(String, Vec<Value>)>>> = Arc::default();
++        let sink = seen.clone();
++        h.ctx
++            .get::<Commands>("commands")
++            .unwrap()
++            .register(
++                &h.ctx,
++                CommandDefinition {
++                    definition_id: Some("@deepseek-ai/dsh-plan-mode".into()),
++                    name: "plan".into(),
++                    description: "Plan".into(),
++                    accepts_attachments: true,
++                    record_input: true,
++                    handler: Arc::new(move |invocation| {
++                        sink.lock().unwrap().push((invocation.raw_input.clone(), invocation.attachments.clone()));
++                        Box::pin(async { Ok(CommandResult::Success { text: None, source_event_seq: None }) })
++                    }),
++                },
++            )
++            .unwrap();
++        let image = json!({"type": "image", "data": "AQ==", "mimeType": "image/png", "name": "diagram.png"});
++        let text = json!({"type": "text", "text": "/plan inspect"});
++        let blocks = if order == "image-first" { json!([image, text]) } else { json!([text, image]) };
++        let response = h.call("session/query", json!({"sessionId": "images", "contentBlocks": blocks})).await.unwrap();
++        assert_eq!(response["kind"], "command", "{order}: {response}");
++        assert_eq!(response["execution"]["result"]["kind"], "success", "{order}: {response}");
++        assert_eq!(
++            *store.saved.lock().unwrap(),
++            [(vec![1u8], "image/png".to_owned(), Some("diagram.png".to_owned()))],
++            "{order}"
++        );
++        assert_eq!(
++            *seen.lock().unwrap(),
++            [(" inspect".to_owned(), vec![json!({"type": "image", "attachment": image_ref()})])],
++            "{order}"
++        );
++    }
++}
++
++#[tokio::test]
++async fn a_refused_command_attachment_settles_as_an_error_result() {
++    // commands: an AttachmentError during admission settles the command
++    // (`command/done` kind error) before the handler runs.
++    use crate::plugin_host::registries::commands::{CommandDefinition, CommandResult};
++    let h = harness(vec![]);
++    h.initialize().await;
++    RecordingStore::provide(&h.ctx);
++    let ran = Arc::new(AtomicUsize::new(0));
++    let counter = ran.clone();
++    h.ctx
++        .get::<Commands>("commands")
++        .unwrap()
++        .register(
++            &h.ctx,
++            CommandDefinition {
++                definition_id: Some("@deepseek-ai/dsh-plan-mode".into()),
++                name: "plan".into(),
++                description: "Plan".into(),
++                accepts_attachments: true,
++                record_input: true,
++                handler: Arc::new(move |_| {
++                    counter.fetch_add(1, Ordering::SeqCst);
++                    Box::pin(async { Ok(CommandResult::Success { text: None, source_event_seq: None }) })
++                }),
++            },
++        )
++        .unwrap();
++    let blocks = json!([{"type": "text", "text": "/plan inspect"}, {"type": "image", "data": "AQ", "mimeType": "image/png"}]);
++    let response = h.call("session/query", json!({"sessionId": "bad", "contentBlocks": blocks})).await.unwrap();
++    assert_eq!(
++        response["execution"]["result"],
++        json!({"kind": "error", "text": "Image upload is not canonical base64."}),
++        "{response}"
++    );
++    assert_eq!(ran.load(Ordering::SeqCst), 0);
++}
++
++// ------------------------------------- resume permissionMode (resume.spec.ts)
++
++fn mount_permissions(h: &Harness) {
++    struct UnusedShell;
++    impl ServiceBridge for UnusedShell {
++        fn project(&self) -> Option<Value> {
++            // `get sandboxMode() { return this.ctx.sandboxPolicy.defaultMode }`
++            Some(json!({"sandboxMode": "danger-full-access"}))
++        }
++    }
++    h.ctx.provide("shell", Arc::new(()), Some(Arc::new(UnusedShell))).unwrap();
++    for (name, config) in [
++        ("@deepseek-ai/dsh-sandbox-policy", json!({"mode": "danger-full-access", "workspaceRoot": h.cwd()})),
++        ("@deepseek-ai/dsh-user-approval", json!({"policy": "never"})),
++        ("@deepseek-ai/dsh-permission-presets", json!({})),
++    ] {
++        let plugin = crate::plugins::permissions::plugin(name).unwrap();
++        let fiber = h.ctx.plugin(plugin, config, Default::default()).unwrap();
++        assert_eq!(fiber.state(), FiberState::Active, "{name}: {:?}", fiber.error());
++    }
++}
++
++/// A Session `saved` persisted under `dir` by a server that then shut down.
++async fn saved_session(dir: &Arc<tempfile::TempDir>) {
++    let first = harness_in(dir.clone(), vec![Reply::Text("remembered")]);
++    first.initialize().await;
++    first.prompt("saved", "remember").await.unwrap();
++    first.call("session/wait", json!({"sessionId": "saved"})).await.unwrap();
++    first.call("shutdown", json!({})).await.unwrap();
++    first.ctx.dispose_all().await;
++}
++
++#[tokio::test]
++async fn rejects_unsupported_permission_overrides_before_opening_history_and_permits_retry() {
++    let dir = Arc::new(temp_dir());
++    saved_session(&dir).await;
++    let h = harness_in(dir, vec![]);
++    h.initialize().await;
++    assert_eq!(
++        h.call("session/resume", json!({"sessionId": "saved", "permissionMode": "danger-full-access"})).await.unwrap_err(),
++        "session/resume permissionMode requires the permission-presets service"
++    );
++    mount_permissions(&h);
++    let unknown = h
++        .call("session/resume", json!({"sessionId": "saved", "permissionMode": "unknown"}))
++        .await
++        .unwrap_err();
++    assert!(unknown.contains("unknown preset"), "{unknown}");
++    assert!(h.agent("saved").is_none());
++    h.call("session/resume", json!({"sessionId": "saved", "permissionMode": "danger-full-access"})).await.unwrap();
++    assert!(h.agent("saved").is_some());
++}
++
++#[tokio::test]
++async fn applies_an_explicit_permission_preset_before_resumed_execution() {
++    let dir = Arc::new(temp_dir());
++    saved_session(&dir).await;
++    let h = harness_in(dir, vec![]);
++    mount_permissions(&h);
++    h.initialize().await;
++    h.call("session/resume", json!({"sessionId": "saved", "permissionMode": "danger-full-access"})).await.unwrap();
++    let agent: AgentRef = h.agent("saved").unwrap();
++    let presets = h.ctx.get::<PermissionPresetService>("permissionPresets").unwrap();
++    assert_eq!(presets.current(&agent).unwrap(), "danger-full-access");
++    let presets_logged: Vec<Value> = h
++        .events("saved")
++        .into_iter()
++        .filter(|event| event["type"] == "permission/preset")
++        .map(|event| event["data"]["preset"].clone())
++        .collect();
++    assert_eq!(presets_logged.last(), Some(&json!("danger-full-access")), "{presets_logged:?}");
++}
+--- a/runtime/src/sdk_cli/server.rs
++++ b/runtime/src/sdk_cli/server.rs
+@@ -47,7 +47,8 @@
+ 
+ use crate::plugin_host::fiber::{Inject, Plugin};
+ use crate::plugin_host::registries::agents::{
+-    AgentDisposed, AgentError, AgentStatus, SessionEvent,
++    AgentDisposed, AgentError, AgentOptions, AgentSetup, AgentStatus, ResumeAgentOptions,
++    SessionEvent,
+ };
+ use crate::plugin_host::registries::commands::Commands;
+ use crate::plugin_host::registries::llm::{Llm, LlmStream};
+@@ -55,6 +56,7 @@
+ use crate::plugin_host::registries::{AgentHandle, AgentRef, AgentStatusKind, Signal};
+ use crate::plugin_host::{Context, Effect, ServiceBridge};
+ use crate::plugins::agent_loop::{Agent, Agents};
++use crate::plugins::permissions::permission_presets::PermissionPresetService;
+ use crate::plugins::session_persistence_jsonl::SessionPersistence;
+ use serde_json::{json, Map, Value};
+ use std::collections::HashMap;
+@@ -581,9 +583,7 @@
+             return Err("the llm service is unavailable".into());
+         }
+         // `llm.resolveCallConfig(...)` has no host equivalent yet (spine ask 19).
+-        // `awaitStartup`: only the MCP manager reports startup work, and this
+-        // build composes none, so the configured wait has nothing to hold.
+-        let _ = self.options.startup_wait_ms;
++        self.await_startup().await;
+         *self.route.lock().unwrap() = Some(Route {
+             cwd,
+             provider,
+@@ -603,6 +603,28 @@
+             Ordering::SeqCst,
+         );
+         Ok(json!({"serverInfo": {"name": "deepseek-harness-sdk-runtime", "version": "0.0.1"}}))
++    }
++
++    /// `awaitStartup`: wait, for at most `startupWaitMs`, until no MCP
++    /// manager server is in its first connection attempt, so its tools reach
++    /// the first prompt. An exhausted budget logs the servers still pending.
++    async fn await_startup(&self) {
++        use crate::plugins::mcp::manager::McpServerManager;
++        let timeout_ms = self.options.startup_wait_ms;
++        let Some(manager) = self.ctx.get::<McpServerManager>("mcpManager") else {
++            return;
++        };
++        if timeout_ms == 0 {
++            return;
++        }
++        let signal = crate::plugins::mcp::wire::signal::AbortSignal::timeout(timeout_ms);
++        let pending = manager.when_settled(signal).await;
++        if !pending.is_empty() {
++            self.ctx.warn(format!(
++                "sdk-jsonrpc-server: initialize continues after {timeout_ms} ms while MCP servers are still connecting: {}",
++                pending.join(", ")
++            ));
++        }
+     }
+ 
+     /// `prompt`: queue one identified prompt.
+@@ -626,7 +648,7 @@
+         // An agent-loop reload disposes the loop's agents while this record
+         // survives: validate it against the live registry before delivery.
+         self.assert_live(&record, session_id)?;
+-        let content = self.durable_prompt_content(blocks)?;
++        let content = self.durable_prompt_content(blocks).await?;
+         self.throw_if_aborted()?;
+         self.assert_live(&record, session_id)?;
+         let mut source = json!({"kind": "user"});
+@@ -642,29 +664,46 @@
+     /// `durablePromptContent`: encoded images enter the attachment store.
+     /// Malformed `contentBlocks` fail where `blocks.filter(encodedImage)`
+     /// throws, with V8's messages.
+-    fn durable_prompt_content(&self, blocks: Option<Value>) -> Result<Value, String> {
+-        let items = match &blocks {
++    async fn durable_prompt_content(&self, blocks: Option<Value>) -> Result<Value, String> {
++        let items = match blocks {
+             None => return Err("Cannot read properties of undefined (reading 'filter')".into()),
+             Some(Value::Null) => return Err("Cannot read properties of null (reading 'filter')".into()),
+             Some(Value::Array(items)) => items,
+             Some(_) => return Err("blocks.filter is not a function".into()),
+         };
+-        let mut has_images = false;
+-        for block in items {
++        // `'data' in block` throws for a primitive whose type is "image",
++        // which JSON cannot produce: only objects carry `type`.
++        let encoded = |block: &Value| block["type"] == "image" && block.get("data").is_some();
++        let mut images = Vec::new();
++        for block in &items {
+             if block.is_null() {
+                 return Err("Cannot read properties of null (reading 'type')".into());
+             }
+-            if block["type"] == "image" {
+-                // `'data' in block` throws for a primitive whose type is "image",
+-                // which JSON cannot produce: only objects carry `type`.
+-                has_images |= block.get("data").is_some();
++            if encoded(block) {
++                images.push(encoded_image(block)?);
+             }
+         }
+-        if has_images {
+-            // No attachment store service is composed in this build.
+-            return Err("SDK image prompt requires an attachment store".into());
++        if images.is_empty() {
++            return Ok(Value::Array(items));
+         }
+-        Ok(blocks.unwrap_or(Value::Null))
++        let store = crate::plugins::attachments::attachments(&self.ctx)
++            .ok_or("SDK image prompt requires an attachment store")?;
++        let refs = crate::plugins::attachments::admit_encoded_images(store.as_ref(), images)
++            .await
++            .map_err(|failure| crate::plugins::attachments::failure_message(&failure))?;
++        let mut refs = refs.into_iter();
++        items
++            .into_iter()
++            .map(|block| {
++                if !encoded(&block) {
++                    return Ok(block);
++                }
++                let reference = refs.next().ok_or("SDK image prompt: incomplete attachment batch")?;
++                let attachment = serde_json::to_value(&reference).map_err(|error| error.to_string())?;
++                Ok(json!({"type": "image", "attachment": attachment}))
++            })
++            .collect::<Result<Vec<_>, String>>()
++            .map(Value::Array)
+     }
+ 
+     /// `session/query`: a recognized native command, else a prompt.
+@@ -927,12 +966,17 @@
+         permission_mode: Option<&str>,
+     ) -> Result<Arc<Record>, String> {
+         let route = self.route()?;
+-        if permission_mode.is_some() {
+-            // No `permissionPresets` service is composed in this build.
+-            return Err(
+-                "session/resume permissionMode requires the permission-presets service".into(),
+-            );
+-        }
++        let permissions = match permission_mode {
++            None => None,
++            Some(mode) => {
++                let permissions = self
++                    .ctx
++                    .get::<PermissionPresetService>("permissionPresets")
++                    .ok_or("session/resume permissionMode requires the permission-presets service")?;
++                permissions.resolve(mode)?;
++                Some((permissions, mode.to_owned()))
++            }
++        };
+         let agents = self.agents()?;
+         let agent = if resume {
+             let origin = self
+@@ -949,8 +993,27 @@
+             if origin.as_deref() == Some("subagent") {
+                 return Err(format!("subagent session \"{session_id}\" cannot be resumed directly; resume its root session instead"));
+             }
++            // An explicit preset is persisted during setup, before the agent
++            // runs; the model selection itself is the agents service's.
++            let setup = permissions.map(|(permissions, mode)| -> AgentSetup {
++                Box::new(move |_ctx: Context, agent: AgentRef| {
++                    Box::pin(async move { permissions.set(&agent, &mode) })
++                })
++            });
+             agents
+-                .resume(session_id, &route.provider, &route.model)
++                .resume_owned(
++                    None,
++                    ResumeAgentOptions {
++                        session_id: session_id.to_owned(),
++                        agent_options: AgentOptions {
++                            provider: Some(route.provider.clone()),
++                            model: Some(route.model.clone()),
++                            ..AgentOptions::default()
++                        },
++                        signal: None,
++                        setup,
++                    },
++                )
+                 .await?
+         } else {
+             // `fs.processPath(await fs.resolve(cwd))` with an fs service; the
+@@ -1436,3 +1499,18 @@
+     });
+     input
+ }
++
++/// One SDK encoded image block (`{type, data, mimeType, name?}`) as the
++/// attachment admission input (`{data, mediaType, name?}`).
++fn encoded_image(block: &Value) -> Result<crate::plugins::attachments::EncodedImage, String> {
++    if !block["data"].is_string() || block.get("name").is_some_and(|name| !name.is_string()) {
++        return Err("SDK encoded images require string data, a supported mimeType and an optional string name".into());
++    }
++    let mut input = json!({"data": block["data"], "mediaType": block.get("mimeType").cloned().unwrap_or(Value::Null)});
++    if let Some(name) = block.get("name") {
++        input["name"] = name.clone();
++    }
++    // The original passes any `mimeType` to `saveImages`, whose batch
++    // validation refuses an unaccepted type.
++    serde_json::from_value(input).map_err(|_| "Image type is not accepted by this deployment.".to_owned())
++}

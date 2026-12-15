@@ -207,10 +207,12 @@ mod windows {
     };
     use tokio::sync::mpsc;
     use windows_sys::Win32::Foundation::{
-        CloseHandle, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_MORE_DATA, ERROR_PIPE_CONNECTED, GetLastError, HANDLE,
+        CloseHandle, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_MORE_DATA, ERROR_NO_DATA, ERROR_PIPE_CONNECTED, GetLastError, HANDLE,
         INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
     };
-    use windows_sys::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, PIPE_ACCESS_INBOUND, ReadFile};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, FlushFileBuffers, PIPE_ACCESS_INBOUND, ReadFile,
+    };
     use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
     use windows_sys::Win32::System::Pipes::{
         ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
@@ -220,6 +222,8 @@ mod windows {
 
     /// How long one client may take to send its line.
     const READ_WAIT_MS: u32 = 2000;
+    /// How long a later launch waits for the owner to read its line.
+    const DELIVERY_WAIT_MS: u64 = 5000;
     /// How often the accept loop checks whether the owner still listens.
     const ACCEPT_POLL_MS: u32 = 500;
 
@@ -245,12 +249,35 @@ mod windows {
     }
 
     /// The later launch: open the owner's pipe (retry ~2 s while the owner
-    /// is still creating it or another client holds the instance), write one line.
+    /// is still creating it or another client holds the instance), write one
+    /// line and wait until the owner has read it. Closing right after the write
+    /// could lose the line: an instance the owner has not called
+    /// ConnectNamedPipe on yet fails that call with ERROR_NO_DATA once the client
+    /// is gone. Electron's second instance (the original's
+    /// `requestSingleInstanceLock`) likewise waits for the owner's answer.
+    /// The owner normally ends the wait itself (its reader gives up after
+    /// READ_WAIT_MS and disconnects); DELIVERY_WAIT_MS bounds it for an owner
+    /// that is alive but not serving. As on Unix, a written line counts as
+    /// sent: the flush's result is not an error (it also fails when the owner
+    /// disconnects right after reading).
     pub(super) fn send(pipe: &str, args: &[String]) -> io::Result<()> {
+        use std::os::windows::io::AsRawHandle;
         let mut last = None;
         for _ in 0..40 {
             match std::fs::OpenOptions::new().write(true).open(pipe) {
-                Ok(mut stream) => return stream.write_all(encode(args).as_bytes()),
+                Ok(mut stream) => {
+                    stream.write_all(encode(args).as_bytes())?;
+                    let (done, flushed) = std::sync::mpsc::channel();
+                    let waiter = std::thread::Builder::new().name("dsh-single-instance-send".into()).spawn(move || {
+                        // SAFETY: a valid handle owned by `stream`, which this thread keeps open.
+                        unsafe { FlushFileBuffers(stream.as_raw_handle() as HANDLE) };
+                        let _ = done.send(());
+                    });
+                    if waiter.is_ok() {
+                        let _ = flushed.recv_timeout(std::time::Duration::from_millis(DELIVERY_WAIT_MS));
+                    }
+                    return Ok(());
+                }
                 Err(error) => last = Some(error),
             }
             std::thread::sleep(std::time::Duration::from_millis(50));
@@ -290,6 +317,9 @@ mod windows {
         }
         match unsafe { GetLastError() } {
             ERROR_PIPE_CONNECTED => return Ok(true),
+            // A client connected, wrote and closed before this call: what it
+            // wrote is still in the pipe, so read it.
+            ERROR_NO_DATA => return Ok(true),
             ERROR_IO_PENDING => {}
             _ => return Err(io::Error::last_os_error()),
         }

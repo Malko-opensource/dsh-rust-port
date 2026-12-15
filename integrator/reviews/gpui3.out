@@ -1,0 +1,4 @@
+No BLOCKER. The round 3 fixes keep a pending approval available when its Session tab is reopened and reject answers from a superseded window.
+
+- **SHOULD-FIX — [text_input.rs:515](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/ui/text_input.rs:515):** For a multi-line IME range that crosses a wrapped line, `bounds_for_range` replaces the end position with the start. That reports a zero-width range on the first line, so the candidate or selection position can be wrong. Return bounds covering the affected line or lines, and add a headless composition test that wraps Korean preedit text.
+EXIT 0

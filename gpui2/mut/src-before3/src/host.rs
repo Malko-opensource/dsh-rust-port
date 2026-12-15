@@ -74,6 +74,13 @@ pub struct ShellHost {
     approvals: Arc<ApprovalDesk>,
 }
 
+/// A window's subscription to approval requests ([`ShellHost::approvals`]).
+pub struct ApprovalListener {
+    /// Pass with every answer: a later listener supersedes this one.
+    pub generation: u64,
+    pub events: mpsc::UnboundedReceiver<ApprovalEvent>,
+}
+
 /// What the approval answerer tells the window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ApprovalEvent {
@@ -90,6 +97,8 @@ pub enum ApprovalEvent {
 #[derive(Default)]
 struct ApprovalDesk {
     window: Mutex<Option<mpsc::UnboundedSender<ApprovalEvent>>>,
+    /// The listening window's generation: a superseded window's answers are refused.
+    generation: AtomicU64,
     /// Waiting requests: what the window was told and the answer's sender.
     replies: Mutex<HashMap<u64, (ApprovalAsk, oneshot::Sender<Answer>)>>,
     next: AtomicU64,
@@ -119,6 +128,20 @@ impl ApprovalDesk {
         Some((key, answer))
     }
 
+    /// The listening window's sender, if one still listens.
+    fn listening(&self) -> Option<mpsc::UnboundedSender<ApprovalEvent>> {
+        let mut window = self.window.lock().unwrap();
+        if window.as_ref().is_some_and(|sender| sender.is_closed()) {
+            *window = None;
+        }
+        window.clone()
+    }
+
+    /// Drop a request nobody can answer any more.
+    fn forget(&self, key: u64) {
+        self.replies.lock().unwrap().remove(&key);
+    }
+
     fn withdraw(&self, key: u64) {
         self.replies.lock().unwrap().remove(&key);
         if let Some(window) = self.window.lock().unwrap().as_ref() {
@@ -132,17 +155,32 @@ impl ApprovalDesk {
         Arc::new(move |request: Arc<ApprovalRequest>, next: ported_runtime::plugins::permissions::user_approval::ApprovalNext| {
             let desk = desk.clone();
             Box::pin(async move {
-                let Some((key, answer)) = desk.ask(&request) else { return next().await };
-                let answered = match request.signal.clone() {
-                    None => answer.await,
-                    Some(mut signal) => tokio::select! {
+                let Some((key, mut answer)) = desk.ask(&request) else { return next().await };
+                let signal = request.signal.clone();
+                let aborted = async move {
+                    match signal {
+                        Some(mut signal) => ported_runtime::plugin_host::registries::aborted(&mut signal).await,
+                        None => std::future::pending().await,
+                    }
+                };
+                tokio::pin!(aborted);
+                // Wait for the answer while a window listens; a window that
+                // closes hands the request to its replacement (which was
+                // shown it again), or, with none, the request delegates.
+                let answered = loop {
+                    let Some(window) = desk.listening() else {
+                        desk.forget(key);
+                        return next().await;
+                    };
+                    tokio::select! {
                         biased;
-                        () = ported_runtime::plugin_host::registries::aborted(&mut signal) => {
+                        () = &mut aborted => {
                             desk.withdraw(key);
                             return Ok(ApprovalOutcome::Cancelled);
                         }
-                        answered = answer => answered,
-                    },
+                        answered = &mut answer => break answered,
+                        () = window.closed() => continue,
+                    }
                 };
                 match answered {
                     Ok(Answer::AllowedOnce) => Ok(ApprovalOutcome::AllowedOnce),
@@ -479,9 +517,10 @@ impl ShellHost {
 
     /// Listen for approval requests (one listener: a later call replaces the
     /// earlier one, whose pending requests delegate when it is dropped).
-    pub fn approvals(&self) -> mpsc::UnboundedReceiver<ApprovalEvent> {
+    pub fn approvals(&self) -> ApprovalListener {
         let (sender, receiver) = mpsc::unbounded_channel();
         let mut window = self.approvals.window.lock().unwrap();
+        let generation = self.approvals.generation.fetch_add(1, Ordering::Relaxed) + 1;
         // Requests still waiting (a recreated window) are shown again, oldest first.
         let mut waiting: Vec<ApprovalAsk> = self.approvals.replies.lock().unwrap().values().map(|(asked, _)| asked.clone()).collect();
         waiting.sort_by_key(|asked| asked.key);
@@ -489,12 +528,17 @@ impl ShellHost {
             let _ = sender.send(ApprovalEvent::Asked(asked));
         }
         *window = Some(sender);
-        receiver
+        ApprovalListener { generation, events: receiver }
     }
 
     /// Answer a pending request. `Err` when it is no longer waiting
     /// (withdrawn, or answered already).
-    pub fn answer_approval(&self, key: u64, answer: Answer) -> Result<(), String> {
+    pub fn answer_approval(&self, generation: u64, key: u64, answer: Answer) -> Result<(), String> {
+        // Checked under the window lock, so a replacement cannot slip in between.
+        let _window = self.approvals.window.lock().unwrap();
+        if self.approvals.generation.load(Ordering::Relaxed) != generation {
+            return Err("this window no longer answers approvals".into());
+        }
         let (_, reply) = self.approvals.replies.lock().unwrap().remove(&key).ok_or("the approval request is no longer waiting")?;
         reply.send(answer).map_err(|_| "the approval request is no longer waiting".to_string())
     }

@@ -68,22 +68,16 @@ jobs:
           git checkout --quiet "$CHECKS_REF"
           ls gpui-spike
 
-      # Standard runners for private repositories have about 7 GB of memory; the runtime crate's single rustc needs
-      # more, so give the runner swap / a larger page file.
-      - name: Linux disk space and swap
-        if: runner.os == 'Linux'
+      # Public-repository standard runners (2026-12-15, run 49499735692): 4 cores, 16 GB, ~145 GB disk on both OSes.
+      # The earlier swap file and page-file steps were for the private 7 GB runners; the first public run built
+      # everything well inside 16 GB, so they are gone. This step only records the specs in the log.
+      - name: Runner specs
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
-          dir=/mnt; [ -w /mnt ] || dir=/
-          sudo fallocate -l 12G "$dir/ci-swap" && sudo chmod 600 "$dir/ci-swap" && sudo mkswap "$dir/ci-swap" && sudo swapon "$dir/ci-swap"
-          free -g; df -h / /mnt || true
-      - name: Windows page file
-        if: runner.os == 'Windows'
-        uses: al-cheb/configure-pagefile-action@9b6da52fb72a3c6147c1aad2df22d8d905681adc # v1.5
-        with:
-          minimum-size: 16GB
-          maximum-size: 24GB
-          disk-root: 'C:'
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -NoProfile -Command "\$c = Get-CimInstance Win32_ComputerSystem; \$d = Get-PSDrive C; 'cores ' + \$env:NUMBER_OF_PROCESSORS + ', RAM ' + [math]::Round(\$c.TotalPhysicalMemory/1GB,1) + ' GB, C: free ' + [math]::Round(\$d.Free/1GB) + ' GB of ' + [math]::Round((\$d.Free+\$d.Used)/1GB) + ' GB'; Get-CimInstance Win32_PageFileUsage | ForEach-Object { 'pagefile ' + \$_.Name + ' ' + \$_.AllocatedBaseSize + ' MB' }"
+          else
+            echo "cores $(nproc)"; free -g; df -h /
+          fi
 
       - name: Linux system packages (GTK, WebKitGTK, GPUI/X11/Wayland)
         if: runner.os == 'Linux'

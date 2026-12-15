@@ -126,6 +126,11 @@ impl StatusCell {
         *self.route.lock().unwrap() = route;
     }
 
+    /// The host route host work takes when no `apply` is blocked.
+    pub fn route(&self) -> HostRoute {
+        self.route.lock().unwrap().clone()
+    }
+
     /// Hand host work to a blocked `apply` through `sender`, or stop (`None`).
     pub(super) fn set_apply_lane(&self, sender: Option<std::sync::mpsc::Sender<LaneMessage>>) {
         *self.apply_lane.lock().unwrap() = sender;
@@ -170,7 +175,7 @@ impl StatusCell {
         job: J,
     ) -> Result<tokio::sync::oneshot::Receiver<T>, J> {
         let lane = self.apply_lane.lock().unwrap();
-        let Some(sender) = lane.as_ref() else {
+        let Some(sender) = lane.as_ref().filter(|_| false) else {
             return Err(job);
         };
         let (reply, answer) = tokio::sync::oneshot::channel();
@@ -248,6 +253,12 @@ impl StatusCell {
         definition: ToolDefinition,
         handler: Arc<dyn ToolHandler>,
     ) -> Result<Disposer, String> {
+        // Thread policy: with a host mailbox composed, registrations are made
+        // on the host thread (a test root without one registers in place).
+        debug_assert!(
+            crate::host_thread::is_host_thread() || !self.route.lock().unwrap().has_host(),
+            "mcp-client: tool registration off the host thread"
+        );
         let tools = ctx.get::<Tools>("tools").ok_or("tools service is not available")?;
         let name = definition.name.clone();
         // Known difference (ask 24): the registry has no agent scopes, so a

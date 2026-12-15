@@ -977,6 +977,11 @@ impl HostRoute {
         HostRoute(ctx.get::<crate::mailbox::Mailbox>("hostMailbox").map(|mailbox| (*mailbox).clone()))
     }
 
+    /// Whether the host composes a mailbox (host work must then reach it).
+    pub fn has_host(&self) -> bool {
+        self.0.is_some()
+    }
+
     fn remote(&self) -> Option<&crate::mailbox::Mailbox> {
         self.0.as_ref().filter(|_| !crate::host_thread::is_host_thread())
     }

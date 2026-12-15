@@ -1,0 +1,226 @@
+--- a/.github/workflows/port-ci.yml
++++ b/.github/workflows/port-ci.yml
+@@ -68,22 +68,16 @@
+           git checkout --quiet "$CHECKS_REF"
+           ls gpui-spike
+ 
+-      # Standard runners for private repositories have about 7 GB of memory; the runtime crate's single rustc needs
+-      # more, so give the runner swap / a larger page file.
+-      - name: Linux disk space and swap
+-        if: runner.os == 'Linux'
++      # Public-repository standard runners (2026-12-15, run 49499735692): 4 cores, 16 GB, ~145 GB disk on both OSes.
++      # The earlier swap file and page-file steps were for the private 7 GB runners; the first public run built
++      # everything well inside 16 GB, so they are gone. This step only records the specs in the log.
++      - name: Runner specs
+         run: |
+-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+-          dir=/mnt; [ -w /mnt ] || dir=/
+-          sudo fallocate -l 12G "$dir/ci-swap" && sudo chmod 600 "$dir/ci-swap" && sudo mkswap "$dir/ci-swap" && sudo swapon "$dir/ci-swap"
+-          free -g; df -h / /mnt || true
+-      - name: Windows page file
+-        if: runner.os == 'Windows'
+-        uses: al-cheb/configure-pagefile-action@9b6da52fb72a3c6147c1aad2df22d8d905681adc # v1.5
+-        with:
+-          minimum-size: 16GB
+-          maximum-size: 24GB
+-          disk-root: 'C:'
++          if [ "$RUNNER_OS" = Windows ]; then
++            powershell -NoProfile -Command "\$c = Get-CimInstance Win32_ComputerSystem; \$d = Get-PSDrive C; 'cores ' + \$env:NUMBER_OF_PROCESSORS + ', RAM ' + [math]::Round(\$c.TotalPhysicalMemory/1GB,1) + ' GB, C: free ' + [math]::Round(\$d.Free/1GB) + ' GB of ' + [math]::Round((\$d.Free+\$d.Used)/1GB) + ' GB'; Get-CimInstance Win32_PageFileUsage | ForEach-Object { 'pagefile ' + \$_.Name + ' ' + \$_.AllocatedBaseSize + ' MB' }"
++          else
++            echo "cores $(nproc)"; free -g; df -h /
++          fi
+ 
+       - name: Linux system packages (GTK, WebKitGTK, GPUI/X11/Wayland)
+         if: runner.os == 'Linux'
+--- a/desktop-gpui/src/platform/single_instance.rs
++++ b/desktop-gpui/src/platform/single_instance.rs
+@@ -207,10 +207,12 @@
+     };
+     use tokio::sync::mpsc;
+     use windows_sys::Win32::Foundation::{
+-        CloseHandle, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_MORE_DATA, ERROR_PIPE_CONNECTED, GetLastError, HANDLE,
++        CloseHandle, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_MORE_DATA, ERROR_NO_DATA, ERROR_PIPE_CONNECTED, GetLastError, HANDLE,
+         INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+     };
+-    use windows_sys::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, PIPE_ACCESS_INBOUND, ReadFile};
++    use windows_sys::Win32::Storage::FileSystem::{
++        FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, FlushFileBuffers, PIPE_ACCESS_INBOUND, ReadFile,
++    };
+     use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
+     use windows_sys::Win32::System::Pipes::{
+         ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
+@@ -245,12 +247,26 @@
+     }
+ 
+     /// The later launch: open the owner's pipe (retry ~2 s while the owner
+-    /// is still creating it or another client holds the instance), write one line.
++    /// is still creating it or another client holds the instance), write one
++    /// line and wait until the owner has read it. Closing right after the write
++    /// could lose the line: an instance the owner has not called
++    /// ConnectNamedPipe on yet fails that call with ERROR_NO_DATA once the client
++    /// is gone. Electron's second instance (the original's
++    /// `requestSingleInstanceLock`) likewise waits for the owner's answer. The
++    /// wait is bounded by the owner: its reader gives up after READ_WAIT_MS and
++    /// disconnects, which ends the flush.
+     pub(super) fn send(pipe: &str, args: &[String]) -> io::Result<()> {
++        use std::os::windows::io::AsRawHandle;
+         let mut last = None;
+         for _ in 0..40 {
+             match std::fs::OpenOptions::new().write(true).open(pipe) {
+-                Ok(mut stream) => return stream.write_all(encode(args).as_bytes()),
++                Ok(mut stream) => {
++                    stream.write_all(encode(args).as_bytes())?;
++                    // SAFETY: a valid handle owned by `stream`. A failure only
++                    // means the owner disconnected after reading or giving up.
++                    unsafe { FlushFileBuffers(stream.as_raw_handle() as HANDLE) };
++                    return Ok(());
++                }
+                 Err(error) => last = Some(error),
+             }
+             std::thread::sleep(std::time::Duration::from_millis(50));
+@@ -290,6 +306,9 @@
+         }
+         match unsafe { GetLastError() } {
+             ERROR_PIPE_CONNECTED => return Ok(true),
++            // A client connected, wrote and closed before this call: what it
++            // wrote is still in the pipe, so read it.
++            ERROR_NO_DATA => return Ok(true),
+             ERROR_IO_PENDING => {}
+             _ => return Err(io::Error::last_os_error()),
+         }
+--- a/runtime/src/experimental/worktree/tests.rs
++++ b/runtime/src/experimental/worktree/tests.rs
+@@ -175,7 +175,24 @@
+     );
+ }
+ 
++/// A fixture Git call, as harness.ts `git()` runs it: hooks off and no system or global configuration, so the
++/// host's own settings (e.g. a global `filter.lfs.process` from `git lfs install` on CI runners) cannot change
++/// the fixture. The product's commands go through [`git`] with the ambient configuration, as in the original.
+ #[cfg(unix)]
++fn fixture_git(cwd: &std::path::Path, args: &[&str]) -> std::process::Output {
++    let mut argv = vec!["-c", "core.hooksPath=/dev/null"];
++    argv.extend_from_slice(args);
++    let isolated = [
++        ("GIT_CONFIG_NOSYSTEM", "1"),
++        ("GIT_CONFIG_GLOBAL", ""),
++        ("GIT_CONFIG_PARAMETERS", ""),
++        ("GIT_CONFIG_COUNT", "0"),
++    ]
++    .map(|(k, v)| (k.to_string(), v.to_string()));
++    git(cwd, &argv, &isolated)
++}
++
++#[cfg(unix)]
+ fn git(cwd: &std::path::Path, args: &[&str], env: &[(String, String)]) -> std::process::Output {
+     let mut command = std::process::Command::new("git");
+     command.current_dir(cwd).args(args);
+@@ -187,7 +204,7 @@
+     }
+     let output = command.output().expect("git runs");
+     assert!(
+-        output.status.success() || args[0] == "config",
++        output.status.success() || args[if args[0] == "-c" { 2 } else { 0 }] == "config",
+         "git {args:?}: {}",
+         String::from_utf8_lossy(&output.stderr)
+     );
+@@ -217,7 +234,7 @@
+             &["config", "user.email", "worktree@example.invalid"],
+             &["config", "commit.gpgSign", "false"],
+         ] {
+-            git(&root, args, &[]);
++            fixture_git(&root, args);
+         }
+         std::fs::write(root.join("tracked.txt"), &committed).unwrap();
+         std::fs::write(
+@@ -225,8 +242,8 @@
+             format!("*.txt filter={driver} -text\n"),
+         )
+         .unwrap();
+-        git(&root, &["add", ".gitattributes", "tracked.txt"], &[]);
+-        git(&root, &["commit", "-q", "-m", "attributes"], &[]);
++        fixture_git(&root, &["add", ".gitattributes", "tracked.txt"]);
++        fixture_git(&root, &["commit", "-q", "-m", "attributes"]);
+         let marker = root.join("filter-executed");
+         let command = format!(
+             "sh -c 'printf \"executed\\n\" >> \"{}\"; printf \"filtered\\n\"; cat'",
+@@ -238,16 +255,15 @@
+             ("required", "true"),
+             ("unused", "preserved"),
+         ] {
+-            git(
++            fixture_git(
+                 &root,
+                 &["config", &format!("filter.{driver}.{attribute}"), value],
+-                &[],
+             );
+         }
+         let configuration = std::fs::read(root.join(".git/config")).unwrap();
+         // Control: an ordinary checkout runs the filter.
+         let control = root.join("ordinary-checkout");
+-        git(
++        fixture_git(
+             &root,
+             &[
+                 "worktree",
+@@ -257,7 +273,6 @@
+                 "ordinary",
+                 control.to_str().unwrap(),
+             ],
+-            &[],
+         );
+         assert!(std::fs::read_to_string(&marker)
+             .unwrap()
+@@ -272,7 +287,7 @@
+         std::fs::create_dir_all(&path).unwrap();
+         let path_text = path.to_str().unwrap();
+         let root_text = root.to_str().unwrap();
+-        let base = String::from_utf8(git(&root, &["rev-parse", "HEAD"], &[]).stdout).unwrap();
++        let base = String::from_utf8(fixture_git(&root, &["rev-parse", "HEAD"]).stdout).unwrap();
+         let base = base.trim();
+         let mut query_stdout = String::new();
+         for step in create_commands(root_text, "unfiltered", path_text, base)
+@@ -344,15 +359,15 @@
+         &["config", "user.email", "f@example.invalid"],
+         &["config", "commit.gpgSign", "false"],
+     ] {
+-        git(&root, args, &[]);
++        fixture_git(&root, args);
+     }
+     std::fs::write(root.join("tracked.txt"), "initial\n").unwrap();
+-    git(&root, &["add", "tracked.txt"], &[]);
+-    git(&root, &["commit", "-q", "-m", "initial"], &[]);
++    fixture_git(&root, &["add", "tracked.txt"]);
++    fixture_git(&root, &["commit", "-q", "-m", "initial"]);
+     let pool = root.join(".agents/worktrees");
+     std::fs::create_dir_all(pool.join("plain")).unwrap();
+     let outside = root.join("elsewhere");
+-    git(
++    fixture_git(
+         &root,
+         &[
+             "worktree",
+@@ -362,10 +377,9 @@
+             "elsewhere",
+             outside.to_str().unwrap(),
+         ],
+-        &[],
+     );
+     std::os::unix::fs::symlink(&outside, pool.join("redirect")).unwrap();
+-    git(
++    fixture_git(
+         &root,
+         &[
+             "worktree",
+@@ -375,10 +389,9 @@
+             "inside",
+             pool.join("inside").to_str().unwrap(),
+         ],
+-        &[],
+     );
+     let listing =
+-        String::from_utf8(git(&root, &["worktree", "list", "--porcelain", "-z"], &[]).stdout)
++        String::from_utf8(fixture_git(&root, &["worktree", "list", "--porcelain", "-z"]).stdout)
+             .unwrap();
+     let root_text = root.to_str().unwrap();
+     for name in [

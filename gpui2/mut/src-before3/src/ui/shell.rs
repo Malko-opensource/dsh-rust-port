@@ -268,7 +268,9 @@ impl Shell {
             }
         }));
         // Approval requests from the Host's answerer.
-        let mut asked = self.host.approvals();
+        let listener = self.host.approvals();
+        let mut asked = listener.events;
+        self.approvals.update(cx, |approvals, _| approvals.generation = listener.generation);
         let approvals = self.approvals.downgrade();
         self.streams.push(cx.spawn(async move |_, cx| {
             while let Some(event) = asked.recv().await {

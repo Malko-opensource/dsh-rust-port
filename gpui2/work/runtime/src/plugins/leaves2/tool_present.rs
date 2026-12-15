@@ -195,7 +195,34 @@ impl Present {
     }
 }
 
+/// `output.schema` as `defineTool` normalizes it (recorded from the original:
+/// record/output-schemas.ts in the core-replay check crate).
+pub fn output_schema() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "turn": {"type": "integer"},
+            "files": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {"path": {"type": "string"}, "description": {"type": "string"}},
+                    "required": ["path"],
+                },
+            },
+        },
+        "required": ["turn", "files"],
+    })
+}
+
 impl ToolHandler for Present {
+    /// `ToolDefinition.output.schema`: the program SDK types `present` with it.
+    fn output_schema(&self) -> Option<Value> {
+        Some(output_schema())
+    }
+
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         let this = Present {
             ctx: self.ctx.clone(),
@@ -542,5 +569,22 @@ mod tests {
         assert_eq!(definition.name, "present");
         assert!(definition.description.starts_with("Declare existing files as final deliverables for the user. Hosts may show"));
         assert_eq!(definition.parameters["required"], json!(["files"]));
+    }
+
+    /// The output schema is the original's (recorded with
+    /// record/output-schemas.ts) and renders the run_code SDK member of the
+    /// recorded snapshots/sdk/desktop-ptc-context system prompt.
+    #[tokio::test]
+    async fn the_output_schema_matches_the_recorded_one_and_its_program_typing() {
+        let recorded: Value = serde_json::from_str(include_str!("testdata/output-schemas.json")).unwrap();
+        assert_eq!(output_schema(), recorded["present"]);
+        // The registered handler declares it (the program SDK reads it from the entry).
+        let h = setup();
+        let entry = h.ctx.get::<Tools>("tools").unwrap().entry_for(TOOL, None).unwrap().unwrap();
+        assert_eq!(entry.handler.unwrap().output_schema(), Some(output_schema()));
+        assert_eq!(
+            crate::plugins::ptc::registry::ts_types::json_schema_to_ts(&output_schema(), 1),
+            "{\n    turn: number;\n    files: {\n      path: string;\n      description?: string;\n    }[];\n  }"
+        );
     }
 }

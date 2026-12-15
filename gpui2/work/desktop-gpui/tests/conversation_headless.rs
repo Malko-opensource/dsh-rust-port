@@ -155,6 +155,9 @@ fn a_typed_prompt_streams_a_reply_into_the_transcript(cx: &mut TestAppContext) {
     let settled = rows(cx, &conversation);
     assert!(matches!(&settled[0], Row::User { pending: false, text, .. } if text == &draft), "{settled:?}");
     assert!(matches!(&settled[1], Row::Text { streaming: false, markdown, .. } if markdown == &format!("Echo: {draft}")), "{settled:?}");
+    // The echo retired into the durable row: one user row, no pending echo.
+    assert_eq!(settled.iter().filter(|row| matches!(row, Row::User { .. })).count(), 1);
+    assert!(conversation.read_with(cx, |c, _| c.transcript.echoes().is_empty()));
 
     // What a screen reader sees: the transcript log, the multi-line prompt,
     // the markdown paragraph and list, the model seat and the Send button.
@@ -164,6 +167,38 @@ fn a_typed_prompt_streams_a_reply_into_the_transcript(cx: &mut TestAppContext) {
         assert!(tree.contains(label), "a11y tree lacks {label}");
     }
     drop((shell, conversation));
+    shutdown(&fixture.host, cx);
+}
+
+#[gpui::test]
+fn a_closed_tab_keeps_its_request_and_reopening_answers_it(cx: &mut TestAppContext) {
+    let fixture = fixture();
+    let (shell, conversation, session, cx) = open(&fixture, cx);
+    type_prompt(cx, &conversation, TOOL_PROMPT);
+    cx.simulate_keystrokes("enter");
+    wait(cx, &conversation, "the approval card", |c, cx| c.pending_approval(cx).is_some());
+    // Close the tab: the conversation goes, the request stays the Session's.
+    shell.update(cx, |shell, cx| shell.close_tab(&format!("session:{session}"), cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(shell.read_with(cx, |shell, _| shell.conversations.is_empty()));
+    assert!(shell.read_with(cx, |shell, cx| shell.approvals.read(cx).desk.waiting(&session)));
+    // Reopening the Session shows the card again; its answer reaches the Host.
+    shell.update(cx, |shell, cx| shell.select_session(&session, cx));
+    let mut reopened = None;
+    for _ in 0..200 {
+        cx.run_until_parked();
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        reopened = shell.read_with(cx, |shell, _| shell.conversations.get(&session).cloned());
+        if reopened.is_some() {
+            break;
+        }
+    }
+    let reopened = reopened.expect("the conversation reopens");
+    wait(cx, &reopened, "the card again", |c, cx| c.transcript.opened && c.pending_approval(cx).is_some());
+    let key = reopened.read_with(cx, |c, cx| c.pending_approval(cx).unwrap().request.key);
+    reopened.update(cx, |c, cx| c.answer(key, desktop_gpui::model::approval::Answer::AllowedOnce, cx));
+    wait(cx, &reopened, "the settled turn", |c, _| !c.transcript.running && c.transcript.tool("call-1").is_some_and(|t| t.result.is_some()));
+    drop((shell, conversation, reopened));
     shutdown(&fixture.host, cx);
 }
 
@@ -262,17 +297,20 @@ fn a_new_listener_sees_the_requests_still_waiting() {
     let host = fixture.host.clone();
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     runtime.block_on(async {
-        let mut first = host.approvals();
+        let mut first = host.approvals().events;
         let session = host.create_session(None, Some(fixture.home.join("project"))).await.unwrap();
         let mut frames = host.follow(session.clone()).await.unwrap();
         host.prompt(session.clone(), "r1".into(), TOOL_PROMPT.into()).await.unwrap();
         let within = Duration::from_secs(10);
         let Ok(Some(ApprovalEvent::Asked(asked))) = tokio::time::timeout(within, first.recv()).await else { panic!("no request") };
-        let mut second = host.approvals();
+        let listener = host.approvals();
+        let mut second = listener.events;
         let Ok(Some(ApprovalEvent::Asked(again))) = tokio::time::timeout(within, second.recv()).await else { panic!("not shown again") };
         assert_eq!(again, asked);
-        host.answer_approval(again.key, Answer::AllowedOnce).unwrap();
-        assert!(host.answer_approval(again.key, Answer::AllowedOnce).is_err(), "answered twice");
+        // The superseded window's stale card cannot answer.
+        assert!(host.answer_approval(listener.generation - 1, again.key, Answer::Rejected).is_err());
+        host.answer_approval(listener.generation, again.key, Answer::AllowedOnce).unwrap();
+        assert!(host.answer_approval(listener.generation, again.key, Answer::AllowedOnce).is_err(), "answered twice");
         loop {
             let frame = tokio::time::timeout(Duration::from_secs(10), frames.recv()).await.unwrap().unwrap().unwrap();
             if frame.contains("\"tool/result\"") {
@@ -280,6 +318,56 @@ fn a_new_listener_sees_the_requests_still_waiting() {
                 break;
             }
         }
+        // A window that stops listening with a request pending: it
+        // delegates (no other answerer: unavailable), the turn ends, and
+        // the Host still shuts down.
+        drop((first, second));
+        host.prompt(session.clone(), "r2".into(), TOOL_PROMPT.into()).await.unwrap();
+        // Turn 1's remaining frames come first; turn 2 ends after its result.
+        let (mut delegated, mut ended) = (false, false);
+        while let Ok(Some(Ok(frame))) = tokio::time::timeout(Duration::from_secs(10), frames.recv()).await {
+            if frame.contains("\"tool/result\"") && frame.contains("call-3") {
+                assert!(frame.contains("not approved (unavailable)"), "{frame}");
+                delegated = true;
+            }
+            if delegated && frame.contains("\"turn/end\"") {
+                ended = true;
+                break;
+            }
+        }
+        assert!(ended, "the turn did not end");
+        let mut late = host.approvals().events;
+        let window = tokio::time::timeout(Duration::from_millis(300), late.recv()).await;
+        assert!(window.is_err(), "a delegated request was shown again: {window:?}");
+        host.shutdown().await.unwrap();
+    });
+}
+
+/// A window that closes while a request is pending (no window listens
+/// when the request is asked either): the request delegates.
+#[test]
+fn a_closed_window_delegates_its_pending_request() {
+    use desktop_gpui::host::ApprovalEvent;
+    let fixture = fixture();
+    let host = fixture.host.clone();
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    runtime.block_on(async {
+        let mut window = host.approvals().events;
+        let session = host.create_session(None, Some(fixture.home.join("project"))).await.unwrap();
+        let mut frames = host.follow(session.clone()).await.unwrap();
+        host.prompt(session.clone(), "r1".into(), TOOL_PROMPT.into()).await.unwrap();
+        let Ok(Some(ApprovalEvent::Asked(_))) = tokio::time::timeout(Duration::from_secs(10), window.recv()).await else { panic!("no request") };
+        // The window closes while the card waits.
+        drop(window);
+        let mut result = None;
+        while let Ok(Some(Ok(frame))) = tokio::time::timeout(Duration::from_secs(10), frames.recv()).await {
+            if frame.contains("\"tool/result\"") {
+                result = Some(frame);
+                break;
+            }
+        }
+        let result = result.expect("the pending request stayed parked");
+        assert!(result.contains("not approved (unavailable)"), "{result}");
         host.shutdown().await.unwrap();
     });
 }

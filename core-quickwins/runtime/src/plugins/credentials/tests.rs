@@ -559,3 +559,16 @@ fn change_notifications_run_on_the_host_thread() {
     mailbox.shutdown();
     host_thread.join().unwrap();
 }
+
+/// GPT quickwins SHOULD-FIX: notices reach listeners in operation order even
+/// when a later write's future is awaited first.
+#[test]
+fn notices_keep_operation_order_whichever_write_is_awaited_first() {
+    let h = boot(None);
+    let c = h.credentials();
+    let first = c.set(KEY, "one");
+    let second = c.set(OTHER, "two");
+    block(second).unwrap();
+    block(first).unwrap();
+    assert_eq!(*h.seen.lock().unwrap(), [KEY, OTHER]);
+}

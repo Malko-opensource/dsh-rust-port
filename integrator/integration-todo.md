@@ -733,3 +733,49 @@ Use the local cross-check for now (`x86_64-pc-windows-msvc`, fake cl in wincheck
 - Fix: `present` and `plugin_manager` now declare the original's output schemas (testdata recorded from the original). desktop-ptc-context and desktop-ptc-context-scoped now pass.
 - Checks: lib suite with no skips 2488/0/74, port tests 571/0, thread policy 208, dsh build 0, **replay 14/48**, no orphans.
 - `~/dsh-build/core-replay` can be deleted.
+
+### 2026-12-15 ~18:05 — PAUSED (the user is moving the Mac). How to resume
+- **Shared tree:** clean at cycle 23 (port 8c734aef, checks 31985fbb, both pushed). No cycle checks are running, and no cargo, dsh, node or gh processes are left.
+- **ci-verify (stopped locally; its CI run continues on GitHub):**
+  - Run **49499735692**, port-ci.yml on port/2026-12-12 at c7cd44d6 (cycle 22), dispatched 08:40 UTC.
+  - Collect it with `gh run view 49499735692 -R Malko-opensource/dsh-rust-port --json jobs`, then download the artifacts `runtime-tests-<OS>-c7cd44d6…`.
+  - Then resume the worker brief (Round H "ci-verify" in briefs/round-g.md): classify the failures, read the runner specs, decide whether swap and pagefile are still needed, and produce ci-verify.patch. Nothing else was dispatched; there is no throwaway branch to delete.
+- **gpui3 (stopped during GPT review round 2):**
+  - `integrator/gpui3.patch` exists (18:01). Review files: `reviews/gpui3.round1.out` and `gpui3.out` (round 2 ended EXIT 0).
+  - There is no final report. Before landing, re-check that gpui3.out has no open BLOCKER, run the desktop-gpui tests, `git apply --check`, and read the gpui3 section of handoff/gpui.md if it was written. Farm: gpui2/work, build dir ~/dsh-build/gpui2.
+- **quickwins (stopped mid-implementation):**
+  - The check crate `core-quickwins` exists (copied from shared after cycle 23 was pushed), and it was editing `initialize` (awaitStartup). There is no patch and no review yet.
+  - Resume from the Round H "quickwins" brief: diff `core-quickwins` against `base` to see what is done. Build dir: ~/dsh-build/core-quickwins.
+
+### 2026-12-15 (after the move) — CI run 49499735692 collected (port c7cd44d6, cycle 22, first public run, cold cache)
+- **Windows, 65.7 min:**
+  - Runtime build 8.1 min; **runtime run 1.6 min, 2208/0/19**.
+  - desktop-core 6.4 min OK; desktop 12.4 min OK; gpui-spike release 20.9 min OK; cache save 5.9 min.
+  - **desktop-gpui 8.6 min: 86/1.** `platform::single_instance::windows_tests::a_second_launch_hands_its_arguments_to_the_first` panicked at single_instance.rs:531 with "delivered".
+- **Linux, 34.0 min:**
+  - Runtime build 3.7 min; **runtime run 0.9 min, 2486/1/74**.
+  - desktop-core 3.1 min OK; desktop 7.1 min OK; **desktop-gpui 4.6 min OK**; gpui-spike 11.6 min OK.
+  - The 1 failure: `experimental::worktree::tests::checkout_plan_disables_required_filters_without_changing_config`. The runner's global git-lfs smudge filter fails in the fixture repo ("missing protocol"): an environment problem, so the test needs config isolation.
+- Logs are in wincheck2/ci/run49499735692/.
+- Awaiting-CI items now confirmed: sdk_cli microtask fix (Windows passes), winrest round 2, cycle 18 tests on Windows, Linux runtime suite, desktop-gpui on Linux.
+- Still open: Windows desktop-gpui single instance, and Linux worktree lfs isolation (both go to ci-verify).
+- Resources at restart: load 26 (Spotlight re-index), 19 GB free, swap 0, ~/dsh-build 117 GB.
+
+### 2026-12-15 — cycle 24 landed: gpui3 (GPUI step 3, first slice: conversation)
+- desktop-gpui only (18 files; no Cargo or lockfile changes):
+  - live transcript: markdown, collapsed reasoning, tool cards (preparing/running/done/error/stopped), stop/failed/limit notices, scroll pinning;
+  - composer: multi-line, Korean IME, Send/Queue/Stop, model shown read-only;
+  - approval card: Enter allows, Escape rejects. Requests belong to the Session, survive a tab close, and are handed on when a window closes; stale windows are refused.
+  - Logic lives in `model/{transcript,tool_card,markdown,scroll_follow,composer,approval}`, tested against the original's specs.
+- Checks:
+  - desktop-gpui: lib 117/0/1, conversation_headless 6, flows_headless 4, shell_headless 4.
+  - desktop-core: 16/0/5. Windows cross-check: clean.
+  - Mutants: 33/33 caught. GPT r3: no BLOCKER (open SF: IME candidate bounds when preedit wraps).
+- Screenshots: gpui3-korean / -approval / -english.png, 3 distinct md5s.
+- Integrator decisions:
+  - Tool-card titles follow the original desktop client (tool name), not `presentCall`; the original client does not use presentCall.
+  - Syntax highlighting: no crate in the offline cache, so code is plain monospace for now. Fetching syntect or tree-sitter needs user approval (network).
+- Runtime asks for the next rounds:
+  1. The desktop profile mounts no tools (`tools: []`). Real tool cards and approvals need fs/shell in the desktop root.
+  2. The Host gateway has no client-side `$events` call/result waterfall (`approval/request` is not in EMIT_EVENTS). The Svelte app and webview islands need it.
+- Not in this slice: input triggers, attachments, queue edits, permission presets, model choice.

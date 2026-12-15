@@ -583,9 +583,7 @@ impl SdkServer {
             return Err("the llm service is unavailable".into());
         }
         // `llm.resolveCallConfig(...)` has no host equivalent yet (spine ask 19).
-        // `awaitStartup`: only the MCP manager reports startup work, and this
-        // build composes none, so the configured wait has nothing to hold.
-        let _ = self.options.startup_wait_ms;
+        self.await_startup().await;
         *self.route.lock().unwrap() = Some(Route {
             cwd,
             provider,
@@ -605,6 +603,28 @@ impl SdkServer {
             Ordering::SeqCst,
         );
         Ok(json!({"serverInfo": {"name": "deepseek-harness-sdk-runtime", "version": "0.0.1"}}))
+    }
+
+    /// `awaitStartup`: wait, for at most `startupWaitMs`, until no MCP
+    /// manager server is in its first connection attempt, so its tools reach
+    /// the first prompt. An exhausted budget logs the servers still pending.
+    async fn await_startup(&self) {
+        use crate::plugins::mcp::manager::McpServerManager;
+        let timeout_ms = self.options.startup_wait_ms;
+        let Some(manager) = self.ctx.get::<McpServerManager>("mcpManager") else {
+            return;
+        };
+        if timeout_ms == 0 {
+            return;
+        }
+        let signal = crate::plugins::mcp::wire::signal::AbortSignal::timeout(timeout_ms);
+        let pending = manager.when_settled(signal).await;
+        if !pending.is_empty() {
+            self.ctx.warn(format!(
+                "sdk-jsonrpc-server: initialize continues after {timeout_ms} ms while MCP servers are still connecting: {}",
+                pending.join(", ")
+            ));
+        }
     }
 
     /// `prompt`: queue one identified prompt.

@@ -749,39 +749,12 @@ enum Notice {
     Record(String),
 }
 
-/// Fan the notices out on the host thread: inline when the caller is
-/// there (or no host mailbox is composed: a test root, a bare embedding),
-/// else posted to the host's `hostMailbox` in order. Listeners are host
-/// state (`Context::listeners` asserts the runtime thread).
-fn deliver(ctx: &Context, host: Option<&crate::mailbox::Mailbox>, notices: Vec<Notice>) {
-    if notices.is_empty() {
-        return;
-    }
-    let ctx = ctx.clone();
-    let fan_out = move || {
-        for notice in notices {
-            match notice {
-                Notice::Reference(reference) => notify_updated(&ctx, &reference),
-                Notice::Record(key) => notify_record_updated(&ctx, &key),
-            }
-        }
-    };
-    match host.filter(|_| !crate::host_thread::is_host_thread()) {
-        Some(mailbox) => {
-            if let Err(error) = mailbox.post(move |_| fan_out()) {
-                eprintln!("dsh: credentials-local: {error}");
-            }
-        }
-        None => fan_out(),
-    }
-}
-
 /// `LocalCredentialProvider`.
 pub struct LocalCredentialProvider {
     ctx: Context,
     /// The host's `hostMailbox`, read at `apply` on the host thread.
     host: Option<crate::mailbox::Mailbox>,
-    /// Notices of the operation running on the worker, delivered once it ends.
+    /// Notices the worker produced, in operation order, not yet delivered.
     notices: Mutex<Vec<Notice>>,
     spec: Spec,
     state: Mutex<State>,
@@ -836,22 +809,20 @@ impl LocalCredentialProvider {
     ) -> BoxFuture<'static, Result<T, String>> {
         let (sender, receiver) = tokio::sync::oneshot::channel();
         let queued = self.submit(move |me| {
-            let result = operation(me);
-            let notices = me.take_notices();
-            if let Err((_, notices)) = sender.send((result, notices)) {
+            if sender.send(operation(me)).is_err() {
                 // The caller stopped waiting: the notices still go out.
-                deliver(&me.ctx, me.host.as_ref(), notices);
+                me.deliver();
             }
         });
-        let (ctx, host) = (self.ctx.clone(), self.host.clone());
+        let me = self.clone();
         Box::pin(async move {
             if !queued {
                 return Err("credentials-local: the operation queue is closed".into());
             }
-            let (result, notices) = receiver
+            let result = receiver
                 .await
                 .map_err(|_| "credentials-local: the operation was dropped".to_owned())?;
-            deliver(&ctx, host.as_ref(), notices);
+            me.deliver();
             result
         })
     }
@@ -861,7 +832,7 @@ impl LocalCredentialProvider {
     fn enqueue_detached(self: &Arc<Self>, operation: impl FnOnce(&Arc<Self>) + Send + 'static) {
         self.submit(move |me| {
             operation(me);
-            deliver(&me.ctx, me.host.as_ref(), me.take_notices());
+            me.deliver();
         });
     }
 
@@ -878,8 +849,36 @@ impl LocalCredentialProvider {
         self.notices.lock().unwrap().push(notice);
     }
 
-    fn take_notices(&self) -> Vec<Notice> {
-        std::mem::take(&mut *self.notices.lock().unwrap())
+    /// Fan the pending notices out on the host thread, oldest first: inline
+    /// when the caller is there (or no host mailbox is composed: a test
+    /// root, a bare embedding), else through the host's `hostMailbox`.
+    /// Listeners are host state (`Context::listeners` asserts the runtime
+    /// thread). Every delivery drains one shared queue in operation order,
+    /// so an awaited write's own notices (and any earlier ones) have been
+    /// fanned out when its future resolves.
+    fn deliver(self: &Arc<Self>) {
+        if self.notices.lock().unwrap().is_empty() {
+            return;
+        }
+        match self.host.as_ref().filter(|_| !crate::host_thread::is_host_thread()) {
+            Some(mailbox) => {
+                let me = self.clone();
+                if let Err(error) = mailbox.post(move |_| me.fan_out()) {
+                    eprintln!("dsh: credentials-local: {error}");
+                }
+            }
+            None => self.fan_out(),
+        }
+    }
+
+    fn fan_out(&self) {
+        let notices = std::mem::take(&mut *self.notices.lock().unwrap());
+        for notice in notices {
+            match notice {
+                Notice::Reference(reference) => notify_updated(&self.ctx, &reference),
+                Notice::Record(key) => notify_record_updated(&self.ctx, &key),
+            }
+        }
     }
 
     fn write_locked<T>(&self, operation: impl FnOnce() -> Result<T, String>) -> Result<T, String> {

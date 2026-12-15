@@ -1,6 +1,6 @@
 diff -ruN a/desktop-gpui/src/host.rs b/desktop-gpui/src/host.rs
 --- a/desktop-gpui/src/host.rs	2026-12-15 16:59:04
-+++ b/desktop-gpui/src/host.rs	2026-12-15 17:56:11
++++ b/desktop-gpui/src/host.rs	2026-12-15 19:42:00
 @@ -17,11 +17,14 @@
  };
  use serde_json::{json, Value};
@@ -18,13 +18,20 @@ diff -ruN a/desktop-gpui/src/host.rs b/desktop-gpui/src/host.rs
  
  pub use crate::model::quit::CloseOutcome;
  
-@@ -68,8 +71,91 @@
+@@ -68,8 +71,129 @@
      backend: OnceLock<Backend>,
      failure: Arc<Mutex<Option<String>>>,
      closed: OnceLock<()>,
 +    approvals: Arc<ApprovalDesk>,
  }
  
++/// A window's subscription to approval requests ([`ShellHost::approvals`]).
++pub struct ApprovalListener {
++    /// Pass with every answer: a later listener supersedes this one.
++    pub generation: u64,
++    pub events: mpsc::UnboundedReceiver<ApprovalEvent>,
++}
++
 +/// What the approval answerer tells the window.
 +#[derive(Debug, Clone, PartialEq, Eq)]
 +pub enum ApprovalEvent {
@@ -41,6 +48,8 @@ diff -ruN a/desktop-gpui/src/host.rs b/desktop-gpui/src/host.rs
 +#[derive(Default)]
 +struct ApprovalDesk {
 +    window: Mutex<Option<mpsc::UnboundedSender<ApprovalEvent>>>,
++    /// The listening window's generation: a superseded window's answers are refused.
++    generation: AtomicU64,
 +    /// Waiting requests: what the window was told and the answer's sender.
 +    replies: Mutex<HashMap<u64, (ApprovalAsk, oneshot::Sender<Answer>)>>,
 +    next: AtomicU64,
@@ -70,6 +79,20 @@ diff -ruN a/desktop-gpui/src/host.rs b/desktop-gpui/src/host.rs
 +        Some((key, answer))
 +    }
 +
++    /// The listening window's sender, if one still listens.
++    fn listening(&self) -> Option<mpsc::UnboundedSender<ApprovalEvent>> {
++        let mut window = self.window.lock().unwrap();
++        if window.as_ref().is_some_and(|sender| sender.is_closed()) {
++            *window = None;
++        }
++        window.clone()
++    }
++
++    /// Drop a request nobody can answer any more.
++    fn forget(&self, key: u64) {
++        self.replies.lock().unwrap().remove(&key);
++    }
++
 +    fn withdraw(&self, key: u64) {
 +        self.replies.lock().unwrap().remove(&key);
 +        if let Some(window) = self.window.lock().unwrap().as_ref() {
@@ -83,17 +106,32 @@ diff -ruN a/desktop-gpui/src/host.rs b/desktop-gpui/src/host.rs
 +        Arc::new(move |request: Arc<ApprovalRequest>, next: ported_runtime::plugins::permissions::user_approval::ApprovalNext| {
 +            let desk = desk.clone();
 +            Box::pin(async move {
-+                let Some((key, answer)) = desk.ask(&request) else { return next().await };
-+                let answered = match request.signal.clone() {
-+                    None => answer.await,
-+                    Some(mut signal) => tokio::select! {
++                let Some((key, mut answer)) = desk.ask(&request) else { return next().await };
++                let signal = request.signal.clone();
++                let aborted = async move {
++                    match signal {
++                        Some(mut signal) => ported_runtime::plugin_host::registries::aborted(&mut signal).await,
++                        None => std::future::pending().await,
++                    }
++                };
++                tokio::pin!(aborted);
++                // Wait for the answer while a window listens; a window that
++                // closes hands the request to its replacement (which was
++                // shown it again), or, with none, the request delegates.
++                let answered = loop {
++                    let Some(window) = desk.listening() else {
++                        desk.forget(key);
++                        return next().await;
++                    };
++                    tokio::select! {
 +                        biased;
-+                        () = ported_runtime::plugin_host::registries::aborted(&mut signal) => {
++                        () = &mut aborted => {
 +                            desk.withdraw(key);
 +                            return Ok(ApprovalOutcome::Cancelled);
 +                        }
-+                        answered = answer => answered,
-+                    },
++                        answered = &mut answer => break answered,
++                        () = window.closed() => continue,
++                    }
 +                };
 +                match answered {
 +                    Ok(Answer::AllowedOnce) => Ok(ApprovalOutcome::AllowedOnce),
@@ -110,7 +148,7 @@ diff -ruN a/desktop-gpui/src/host.rs b/desktop-gpui/src/host.rs
  impl ShellHost {
      /// Start the shell's tokio runtime. The Backend starts with [`ShellHost::mount`].
      pub fn start() -> std::io::Result<Arc<Self>> {
-@@ -83,6 +169,7 @@
+@@ -83,6 +207,7 @@
              backend: OnceLock::new(),
              failure: Arc::default(),
              closed: OnceLock::new(),
@@ -118,7 +156,7 @@ diff -ruN a/desktop-gpui/src/host.rs b/desktop-gpui/src/host.rs
          }))
      }
  
-@@ -124,9 +211,12 @@
+@@ -124,9 +249,12 @@
          let backend = self.backend.get().expect("set above");
          backend.start().await.map_err(|failure| failure.message_string())?;
          let host = self.access()?;
@@ -131,7 +169,7 @@ diff -ruN a/desktop-gpui/src/host.rs b/desktop-gpui/src/host.rs
                      root.ready();
                      if options.loopback {
                          // A root fiber effect: it lives as long as the root.
-@@ -188,6 +278,20 @@
+@@ -188,6 +316,20 @@
          native_session::session_prompt(|| self.access(), request.to_string()).await.map(drop).map_err(|failure| plain(&failure))
      }
  
@@ -152,7 +190,7 @@ diff -ruN a/desktop-gpui/src/host.rs b/desktop-gpui/src/host.rs
      /// The Host's Remote events (`$events`: `api-session/added|removed|
      /// status|activity|error`), pumped from a local task on the host thread.
      /// Ends when the receiver is dropped or the Host closes its streams.
-@@ -361,6 +465,38 @@
+@@ -361,6 +503,44 @@
      /// See `prompt_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
      pub fn prompt(self: &Arc<Self>, session_id: String, request_id: String, text: String) -> impl Future<Output = Result<(), String>> + 'static {
          self.on_runtime(move |host| async move { host.prompt_on_host(session_id, request_id, text).await })
@@ -170,9 +208,10 @@ diff -ruN a/desktop-gpui/src/host.rs b/desktop-gpui/src/host.rs
 +
 +    /// Listen for approval requests (one listener: a later call replaces the
 +    /// earlier one, whose pending requests delegate when it is dropped).
-+    pub fn approvals(&self) -> mpsc::UnboundedReceiver<ApprovalEvent> {
++    pub fn approvals(&self) -> ApprovalListener {
 +        let (sender, receiver) = mpsc::unbounded_channel();
 +        let mut window = self.approvals.window.lock().unwrap();
++        let generation = self.approvals.generation.fetch_add(1, Ordering::Relaxed) + 1;
 +        // Requests still waiting (a recreated window) are shown again, oldest first.
 +        let mut waiting: Vec<ApprovalAsk> = self.approvals.replies.lock().unwrap().values().map(|(asked, _)| asked.clone()).collect();
 +        waiting.sort_by_key(|asked| asked.key);
@@ -180,12 +219,17 @@ diff -ruN a/desktop-gpui/src/host.rs b/desktop-gpui/src/host.rs
 +            let _ = sender.send(ApprovalEvent::Asked(asked));
 +        }
 +        *window = Some(sender);
-+        receiver
++        ApprovalListener { generation, events: receiver }
 +    }
 +
 +    /// Answer a pending request. `Err` when it is no longer waiting
 +    /// (withdrawn, or answered already).
-+    pub fn answer_approval(&self, key: u64, answer: Answer) -> Result<(), String> {
++    pub fn answer_approval(&self, generation: u64, key: u64, answer: Answer) -> Result<(), String> {
++        // Checked under the window lock, so a replacement cannot slip in between.
++        let _window = self.approvals.window.lock().unwrap();
++        if self.approvals.generation.load(Ordering::Relaxed) != generation {
++            return Err("this window no longer answers approvals".into());
++        }
 +        let (_, reply) = self.approvals.replies.lock().unwrap().remove(&key).ok_or("the approval request is no longer waiting")?;
 +        reply.send(answer).map_err(|_| "the approval request is no longer waiting".to_string())
      }
@@ -3440,8 +3484,8 @@ diff -ruN a/desktop-gpui/src/ui/app.rs b/desktop-gpui/src/ui/app.rs
      let data = ShellHost::paths(&options.home).data;
 diff -ruN a/desktop-gpui/src/ui/conversation.rs b/desktop-gpui/src/ui/conversation.rs
 --- a/desktop-gpui/src/ui/conversation.rs	1970-01-01 09:00:00
-+++ b/desktop-gpui/src/ui/conversation.rs	2026-12-15 17:37:38
-@@ -0,0 +1,790 @@
++++ b/desktop-gpui/src/ui/conversation.rs	2026-12-15 19:40:30
+@@ -0,0 +1,792 @@
 +//! One Session's conversation in the dock: the transcript (live from
 +//! `session/follow`), the composer (send and stop through desktop_sessions,
 +//! the read-only model seat) and the approval card that takes the
@@ -3483,6 +3527,8 @@ diff -ruN a/desktop-gpui/src/ui/conversation.rs b/desktop-gpui/src/ui/conversati
 +#[derive(Default)]
 +pub struct Approvals {
 +    pub desk: Desk,
++    /// The window's listener generation (see `ShellHost::approvals`).
++    pub generation: u64,
 +}
 +
 +impl EventEmitter<()> for Approvals {}
@@ -3772,7 +3818,7 @@ diff -ruN a/desktop-gpui/src/ui/conversation.rs b/desktop-gpui/src/ui/conversati
 +            }
 +            // Delivered or not, the request no longer waits on this card
 +            // (a failed delivery means the Host withdrew it).
-+            if let Err(error) = host.answer_approval(key, answer) {
++            if let Err(error) = host.answer_approval(approvals.generation, key, answer) {
 +                eprintln!("approval answer not delivered: {error}");
 +            }
 +            approvals.desk.settled(key);
@@ -4433,7 +4479,7 @@ diff -ruN a/desktop-gpui/src/ui/mod.rs b/desktop-gpui/src/ui/mod.rs
  pub mod theme;
 diff -ruN a/desktop-gpui/src/ui/shell.rs b/desktop-gpui/src/ui/shell.rs
 --- a/desktop-gpui/src/ui/shell.rs	2026-12-15 16:59:04
-+++ b/desktop-gpui/src/ui/shell.rs	2026-12-15 17:36:58
++++ b/desktop-gpui/src/ui/shell.rs	2026-12-15 19:42:38
 @@ -15,6 +15,8 @@
      sidebar::{self, Expansion, GroupNode, SessionList, UNGROUPED_KEY},
      workspaces::{Phase, WorkspaceSnapshot},
@@ -4466,12 +4512,14 @@ diff -ruN a/desktop-gpui/src/ui/shell.rs b/desktop-gpui/src/ui/shell.rs
              _subscriptions: vec![subscription],
          };
          if let Some(error) = cx.try_global::<crate::ui::app::ShellApp>().and_then(|app| app.startup_error.clone()) {
-@@ -256,9 +267,53 @@
+@@ -256,9 +267,55 @@
                  .ok();
              }
          }));
 +        // Approval requests from the Host's answerer.
-+        let mut asked = self.host.approvals();
++        let listener = self.host.approvals();
++        let mut asked = listener.events;
++        self.approvals.update(cx, |approvals, _| approvals.generation = listener.generation);
 +        let approvals = self.approvals.downgrade();
 +        self.streams.push(cx.spawn(async move |_, cx| {
 +            while let Some(event) = asked.recv().await {
@@ -4520,7 +4568,7 @@ diff -ruN a/desktop-gpui/src/ui/shell.rs b/desktop-gpui/src/ui/shell.rs
      /// `session/list`; Host events seen meanwhile replay over its answer.
      pub fn refresh_list(&mut self, cx: &mut Context<Self>) {
          self.sessions.begin_pull();
-@@ -282,6 +337,14 @@
+@@ -282,6 +339,14 @@
          // pull may predate a Session created meanwhile).
          if let Some(id) = removed_session(&frame) {
              self.dock.forget_session(&id);
@@ -4535,7 +4583,7 @@ diff -ruN a/desktop-gpui/src/ui/shell.rs b/desktop-gpui/src/ui/shell.rs
          }
          match self.sessions.apply_event(&frame) {
              Ok(true) => {
-@@ -530,6 +593,7 @@
+@@ -530,6 +595,7 @@
  
  impl Render for Shell {
      fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -4996,8 +5044,8 @@ diff -ruN a/desktop-gpui/src/ui/views.rs b/desktop-gpui/src/ui/views.rs
                  .role(Role::TabPanel)
 diff -ruN a/desktop-gpui/tests/conversation_headless.rs b/desktop-gpui/tests/conversation_headless.rs
 --- a/desktop-gpui/tests/conversation_headless.rs	1970-01-01 09:00:00
-+++ b/desktop-gpui/tests/conversation_headless.rs	2026-12-15 17:55:25
-@@ -0,0 +1,285 @@
++++ b/desktop-gpui/tests/conversation_headless.rs	2026-12-15 19:40:30
+@@ -0,0 +1,373 @@
 +//! Headless GPUI flows of the conversation (GPUI step 3, first slice) over
 +//! the real desktop root and the loopback model: a typed prompt streams a
 +//! reply into the transcript; a tool call shows its card, the Host's
@@ -5155,6 +5203,9 @@ diff -ruN a/desktop-gpui/tests/conversation_headless.rs b/desktop-gpui/tests/con
 +    let settled = rows(cx, &conversation);
 +    assert!(matches!(&settled[0], Row::User { pending: false, text, .. } if text == &draft), "{settled:?}");
 +    assert!(matches!(&settled[1], Row::Text { streaming: false, markdown, .. } if markdown == &format!("Echo: {draft}")), "{settled:?}");
++    // The echo retired into the durable row: one user row, no pending echo.
++    assert_eq!(settled.iter().filter(|row| matches!(row, Row::User { .. })).count(), 1);
++    assert!(conversation.read_with(cx, |c, _| c.transcript.echoes().is_empty()));
 +
 +    // What a screen reader sees: the transcript log, the multi-line prompt,
 +    // the markdown paragraph and list, the model seat and the Send button.
@@ -5164,6 +5215,38 @@ diff -ruN a/desktop-gpui/tests/conversation_headless.rs b/desktop-gpui/tests/con
 +        assert!(tree.contains(label), "a11y tree lacks {label}");
 +    }
 +    drop((shell, conversation));
++    shutdown(&fixture.host, cx);
++}
++
++#[gpui::test]
++fn a_closed_tab_keeps_its_request_and_reopening_answers_it(cx: &mut TestAppContext) {
++    let fixture = fixture();
++    let (shell, conversation, session, cx) = open(&fixture, cx);
++    type_prompt(cx, &conversation, TOOL_PROMPT);
++    cx.simulate_keystrokes("enter");
++    wait(cx, &conversation, "the approval card", |c, cx| c.pending_approval(cx).is_some());
++    // Close the tab: the conversation goes, the request stays the Session's.
++    shell.update(cx, |shell, cx| shell.close_tab(&format!("session:{session}"), cx));
++    cx.update(|window, cx| window.draw(cx).clear(cx));
++    assert!(shell.read_with(cx, |shell, _| shell.conversations.is_empty()));
++    assert!(shell.read_with(cx, |shell, cx| shell.approvals.read(cx).desk.waiting(&session)));
++    // Reopening the Session shows the card again; its answer reaches the Host.
++    shell.update(cx, |shell, cx| shell.select_session(&session, cx));
++    let mut reopened = None;
++    for _ in 0..200 {
++        cx.run_until_parked();
++        cx.update(|window, cx| window.draw(cx).clear(cx));
++        reopened = shell.read_with(cx, |shell, _| shell.conversations.get(&session).cloned());
++        if reopened.is_some() {
++            break;
++        }
++    }
++    let reopened = reopened.expect("the conversation reopens");
++    wait(cx, &reopened, "the card again", |c, cx| c.transcript.opened && c.pending_approval(cx).is_some());
++    let key = reopened.read_with(cx, |c, cx| c.pending_approval(cx).unwrap().request.key);
++    reopened.update(cx, |c, cx| c.answer(key, desktop_gpui::model::approval::Answer::AllowedOnce, cx));
++    wait(cx, &reopened, "the settled turn", |c, _| !c.transcript.running && c.transcript.tool("call-1").is_some_and(|t| t.result.is_some()));
++    drop((shell, conversation, reopened));
 +    shutdown(&fixture.host, cx);
 +}
 +
@@ -5262,17 +5345,20 @@ diff -ruN a/desktop-gpui/tests/conversation_headless.rs b/desktop-gpui/tests/con
 +    let host = fixture.host.clone();
 +    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
 +    runtime.block_on(async {
-+        let mut first = host.approvals();
++        let mut first = host.approvals().events;
 +        let session = host.create_session(None, Some(fixture.home.join("project"))).await.unwrap();
 +        let mut frames = host.follow(session.clone()).await.unwrap();
 +        host.prompt(session.clone(), "r1".into(), TOOL_PROMPT.into()).await.unwrap();
 +        let within = Duration::from_secs(10);
 +        let Ok(Some(ApprovalEvent::Asked(asked))) = tokio::time::timeout(within, first.recv()).await else { panic!("no request") };
-+        let mut second = host.approvals();
++        let listener = host.approvals();
++        let mut second = listener.events;
 +        let Ok(Some(ApprovalEvent::Asked(again))) = tokio::time::timeout(within, second.recv()).await else { panic!("not shown again") };
 +        assert_eq!(again, asked);
-+        host.answer_approval(again.key, Answer::AllowedOnce).unwrap();
-+        assert!(host.answer_approval(again.key, Answer::AllowedOnce).is_err(), "answered twice");
++        // The superseded window's stale card cannot answer.
++        assert!(host.answer_approval(listener.generation - 1, again.key, Answer::Rejected).is_err());
++        host.answer_approval(listener.generation, again.key, Answer::AllowedOnce).unwrap();
++        assert!(host.answer_approval(listener.generation, again.key, Answer::AllowedOnce).is_err(), "answered twice");
 +        loop {
 +            let frame = tokio::time::timeout(Duration::from_secs(10), frames.recv()).await.unwrap().unwrap().unwrap();
 +            if frame.contains("\"tool/result\"") {
@@ -5280,6 +5366,56 @@ diff -ruN a/desktop-gpui/tests/conversation_headless.rs b/desktop-gpui/tests/con
 +                break;
 +            }
 +        }
++        // A window that stops listening with a request pending: it
++        // delegates (no other answerer: unavailable), the turn ends, and
++        // the Host still shuts down.
++        drop((first, second));
++        host.prompt(session.clone(), "r2".into(), TOOL_PROMPT.into()).await.unwrap();
++        // Turn 1's remaining frames come first; turn 2 ends after its result.
++        let (mut delegated, mut ended) = (false, false);
++        while let Ok(Some(Ok(frame))) = tokio::time::timeout(Duration::from_secs(10), frames.recv()).await {
++            if frame.contains("\"tool/result\"") && frame.contains("call-3") {
++                assert!(frame.contains("not approved (unavailable)"), "{frame}");
++                delegated = true;
++            }
++            if delegated && frame.contains("\"turn/end\"") {
++                ended = true;
++                break;
++            }
++        }
++        assert!(ended, "the turn did not end");
++        let mut late = host.approvals().events;
++        let window = tokio::time::timeout(Duration::from_millis(300), late.recv()).await;
++        assert!(window.is_err(), "a delegated request was shown again: {window:?}");
++        host.shutdown().await.unwrap();
++    });
++}
++
++/// A window that closes while a request is pending (no window listens
++/// when the request is asked either): the request delegates.
++#[test]
++fn a_closed_window_delegates_its_pending_request() {
++    use desktop_gpui::host::ApprovalEvent;
++    let fixture = fixture();
++    let host = fixture.host.clone();
++    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
++    runtime.block_on(async {
++        let mut window = host.approvals().events;
++        let session = host.create_session(None, Some(fixture.home.join("project"))).await.unwrap();
++        let mut frames = host.follow(session.clone()).await.unwrap();
++        host.prompt(session.clone(), "r1".into(), TOOL_PROMPT.into()).await.unwrap();
++        let Ok(Some(ApprovalEvent::Asked(_))) = tokio::time::timeout(Duration::from_secs(10), window.recv()).await else { panic!("no request") };
++        // The window closes while the card waits.
++        drop(window);
++        let mut result = None;
++        while let Ok(Some(Ok(frame))) = tokio::time::timeout(Duration::from_secs(10), frames.recv()).await {
++            if frame.contains("\"tool/result\"") {
++                result = Some(frame);
++                break;
++            }
++        }
++        let result = result.expect("the pending request stayed parked");
++        assert!(result.contains("not approved (unavailable)"), "{result}");
 +        host.shutdown().await.unwrap();
 +    });
 +}
