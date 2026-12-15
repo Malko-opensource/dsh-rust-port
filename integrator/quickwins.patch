@@ -186,7 +186,7 @@
      local::plugin(name)
 --- a/runtime/src/plugins/credentials/local.rs
 +++ b/runtime/src/plugins/credentials/local.rs
-@@ -742,10 +742,47 @@
+@@ -742,10 +742,22 @@
  }
  
  type Operation = Box<dyn FnOnce() + Send>;
@@ -196,54 +196,30 @@
 +    Reference(String),
 +    Record(String),
 +}
-+
-+/// Fan the notices out on the host thread: inline when the caller is
-+/// there (or no host mailbox is composed: a test root, a bare embedding),
-+/// else posted to the host's `hostMailbox` in order. Listeners are host
-+/// state (`Context::listeners` asserts the runtime thread).
-+fn deliver(ctx: &Context, host: Option<&crate::mailbox::Mailbox>, notices: Vec<Notice>) {
-+    if notices.is_empty() {
-+        return;
-+    }
-+    let ctx = ctx.clone();
-+    let fan_out = move || {
-+        for notice in notices {
-+            match notice {
-+                Notice::Reference(reference) => notify_updated(&ctx, &reference),
-+                Notice::Record(key) => notify_record_updated(&ctx, &key),
-+            }
-+        }
-+    };
-+    match host.filter(|_| !crate::host_thread::is_host_thread()) {
-+        Some(mailbox) => {
-+            if let Err(error) = mailbox.post(move |_| fan_out()) {
-+                eprintln!("dsh: credentials-local: {error}");
-+            }
-+        }
-+        None => fan_out(),
-+    }
-+}
  
  /// `LocalCredentialProvider`.
  pub struct LocalCredentialProvider {
      ctx: Context,
 +    /// The host's `hostMailbox`, read at `apply` on the host thread.
 +    host: Option<crate::mailbox::Mailbox>,
-+    /// Notices of the operation running on the worker, delivered once it ends.
++    /// Notices the worker produced, in operation order, not yet delivered.
 +    notices: Mutex<Vec<Notice>>,
++    /// Whether a delivery is draining `notices`.
++    delivering: AtomicBool,
      spec: Spec,
      state: Mutex<State>,
      closed: AtomicBool,
-@@ -771,6 +808,8 @@
+@@ -771,6 +783,9 @@
              .expect("credentials-local worker");
          Arc::new(Self {
              ctx: ctx.clone(),
 +            host: ctx.get::<crate::mailbox::Mailbox>("hostMailbox").map(|mailbox| (*mailbox).clone()),
 +            notices: Mutex::default(),
++            delivering: AtomicBool::new(false),
              spec,
              state: Mutex::default(),
              closed: AtomicBool::new(false),
-@@ -789,28 +828,60 @@
+@@ -789,26 +804,102 @@
      }
  
      /// Queue one exclusive document operation behind every earlier one.
@@ -255,22 +231,25 @@
      ) -> BoxFuture<'static, Result<T, String>> {
          let (sender, receiver) = tokio::sync::oneshot::channel();
 +        let queued = self.submit(move |me| {
-+            let result = operation(me);
-+            let notices = me.take_notices();
-+            if let Err((_, notices)) = sender.send((result, notices)) {
-+                // The caller stopped waiting: the notices still go out.
-+                deliver(&me.ctx, me.host.as_ref(), notices);
++            // With a host mailbox the worker also schedules delivery, so a
++            // future dropped after this send strands nothing (a delivery
++            // finding the queue drained does nothing). Without one, the
++            // awaiting caller delivers, unless it already stopped waiting.
++            if sender.send(operation(me)).is_err() || me.host.is_some() {
++                me.deliver();
 +            }
 +        });
-+        let (ctx, host) = (self.ctx.clone(), self.host.clone());
+         let me = self.clone();
+-        let queued = self
+-            .queue
 +        Box::pin(async move {
 +            if !queued {
 +                return Err("credentials-local: the operation queue is closed".into());
 +            }
-+            let (result, notices) = receiver
++            let result = receiver
 +                .await
 +                .map_err(|_| "credentials-local: the operation was dropped".to_owned())?;
-+            deliver(&ctx, host.as_ref(), notices);
++            me.deliver();
 +            result
 +        })
 +    }
@@ -280,14 +259,12 @@
 +    fn enqueue_detached(self: &Arc<Self>, operation: impl FnOnce(&Arc<Self>) + Send + 'static) {
 +        self.submit(move |me| {
 +            operation(me);
-+            deliver(&me.ctx, me.host.as_ref(), me.take_notices());
++            me.deliver();
 +        });
 +    }
 +
 +    fn submit(self: &Arc<Self>, job: impl FnOnce(&Arc<Self>) + Send + 'static) -> bool {
-         let me = self.clone();
--        let queued = self
--            .queue
++        let me = self.clone();
 +        self.queue
              .lock()
              .unwrap()
@@ -302,20 +279,61 @@
 -            receiver.await.unwrap_or_else(|_| Err("credentials-local: the operation was dropped".into()))
 -        })
 +            .is_some_and(|queue| queue.send(Box::new(move || job(&me))).is_ok())
-     }
- 
++    }
++
 +    fn notice(&self, notice: Notice) {
 +        self.notices.lock().unwrap().push(notice);
 +    }
 +
-+    fn take_notices(&self) -> Vec<Notice> {
-+        std::mem::take(&mut *self.notices.lock().unwrap())
++    /// Fan the pending notices out on the host thread, oldest first: inline
++    /// when the caller is there (or no host mailbox is composed: a test
++    /// root, a bare embedding), else through the host's `hostMailbox`.
++    /// Listeners are host state (`Context::listeners` asserts the runtime
++    /// thread). Every delivery drains one shared queue in operation order,
++    /// so an awaited write's own notices (and any earlier ones) have been
++    /// fanned out when its future resolves.
++    fn deliver(self: &Arc<Self>) {
++        if self.notices.lock().unwrap().is_empty() {
++            return;
++        }
++        match self.host.as_ref().filter(|_| !crate::host_thread::is_host_thread()) {
++            Some(mailbox) => {
++                let me = self.clone();
++                if let Err(error) = mailbox.post(move |_| me.fan_out()) {
++                    eprintln!("dsh: credentials-local: {error}");
++                }
++            }
++            None => self.fan_out(),
++        }
 +    }
 +
++    /// Drain the queue one notice at a time. A delivery that starts while
++    /// another runs (a listener driving a credential write to completion)
++    /// leaves its notices to the running one, which keeps the order.
++    fn fan_out(&self) {
++        while !self.delivering.swap(true, Ordering::SeqCst) {
++            loop {
++                let next = {
++                    let mut notices = self.notices.lock().unwrap();
++                    (!notices.is_empty()).then(|| notices.remove(0))
++                };
++                match next {
++                    Some(Notice::Reference(reference)) => notify_updated(&self.ctx, &reference),
++                    Some(Notice::Record(key)) => notify_record_updated(&self.ctx, &key),
++                    None => break,
++                }
++            }
++            self.delivering.store(false, Ordering::SeqCst);
++            // A notice queued after the last check and before the release
++            // found the guard held: go round again for it.
++            if self.notices.lock().unwrap().is_empty() {
++                break;
++            }
++        }
+     }
+ 
      fn write_locked<T>(&self, operation: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-         let parent = self.spec.filename.parent().unwrap_or(Path::new("/"));
-         crate::atomic_write::mkdir(parent, Some(0o700)).map_err(|error| io_text(&error, parent))?;
-@@ -886,10 +957,10 @@
+@@ -886,10 +977,10 @@
              (refs, records)
          };
          for reference in changed_refs {
@@ -328,7 +346,7 @@
          }
          Ok(())
      }
-@@ -908,10 +979,7 @@
+@@ -908,10 +999,7 @@
      }
  
      fn queue_refresh(self: &Arc<Self>) {
@@ -340,7 +358,7 @@
      }
  
      fn warn_ignored_keys(&self, document: &CredentialsDocument) {
-@@ -961,7 +1029,7 @@
+@@ -961,7 +1049,7 @@
                          }
                      }
                  }
@@ -349,7 +367,7 @@
                  Ok(())
              })
          })
-@@ -1194,7 +1262,7 @@
+@@ -1194,7 +1282,7 @@
                          None => state.document.records.push((key.clone(), next.clone())),
                      }
                  }
@@ -358,7 +376,7 @@
                  Ok(Some(next))
              })
          })
-@@ -1225,7 +1293,7 @@
+@@ -1225,7 +1313,7 @@
                      state.text = Some(rendered);
                      state.document.records.retain(|(k, _)| *k != key);
                  }
@@ -369,11 +387,10 @@
          })
 --- a/runtime/src/plugins/credentials/tests.rs
 +++ b/runtime/src/plugins/credentials/tests.rs
-@@ -488,4 +488,74 @@
-     let c = reread.credentials();
+@@ -489,3 +489,86 @@
      assert_eq!(block(c.resolve(KEY)).unwrap().unwrap().value, r##"#\u"##);
      assert_eq!(block(c.resolve(OTHER)).unwrap().unwrap().value, r##"#a\u0000b"##);
-+}
+ }
 +
 +/// gpui2b finding (thread policy): with a host mailbox, the worker's change
 +/// notifications (a write's and an external edit's) reach the listeners on
@@ -443,7 +460,20 @@
 +    fiber.stop(&ctx);
 +    mailbox.shutdown();
 +    host_thread.join().unwrap();
- }
++}
++
++/// GPT quickwins SHOULD-FIX: notices reach listeners in operation order even
++/// when a later write's future is awaited first.
++#[test]
++fn notices_keep_operation_order_whichever_write_is_awaited_first() {
++    let h = boot(None);
++    let c = h.credentials();
++    let first = c.set(KEY, "one");
++    let second = c.set(OTHER, "two");
++    block(second).unwrap();
++    block(first).unwrap();
++    assert_eq!(*h.seen.lock().unwrap(), [KEY, OTHER]);
++}
 --- a/runtime/src/plugins/mcp/client/mod.rs
 +++ b/runtime/src/plugins/mcp/client/mod.rs
 @@ -76,13 +76,36 @@
@@ -546,18 +576,23 @@
  impl StatusCell {
      fn new(warn: Arc<dyn Fn(&str) + Send + Sync>) -> Arc<Self> {
          Arc::new(Self {
-@@ -101,9 +116,71 @@
+@@ -101,9 +116,76 @@
              next: Mutex::new(0),
              registrations: Mutex::default(),
              warn: Mutex::new(warn),
 +            route: Mutex::default(),
 +            apply_lane: Mutex::default(),
          })
-     }
- 
++    }
++
 +    /// Route host work through `route` (set at each `apply`).
 +    pub fn set_route(&self, route: HostRoute) {
 +        *self.route.lock().unwrap() = route;
++    }
++
++    /// The host route host work takes when no `apply` is blocked.
++    pub fn route(&self) -> HostRoute {
++        self.route.lock().unwrap().clone()
 +    }
 +
 +    /// Hand host work to a blocked `apply` through `sender`, or stop (`None`).
@@ -583,8 +618,8 @@
 +        };
 +        let route = self.route.lock().unwrap().clone();
 +        route.run_await(job).await
-+    }
-+
+     }
+ 
 +    /// Queue `job` for the host thread without waiting (inline there).
 +    pub fn post_host(&self, job: impl FnOnce() + Send + 'static) {
 +        if crate::host_thread::is_host_thread() {
@@ -618,7 +653,7 @@
      pub fn current(&self) -> Status {
          self.value.lock().unwrap().clone()
      }
-@@ -171,6 +248,12 @@
+@@ -171,6 +253,12 @@
          definition: ToolDefinition,
          handler: Arc<dyn ToolHandler>,
      ) -> Result<Disposer, String> {
@@ -633,7 +668,7 @@
          // Known difference (ask 24): the registry has no agent scopes, so a
 --- a/runtime/src/plugins/mcp/client/tools.rs
 +++ b/runtime/src/plugins/mcp/client/tools.rs
-@@ -193,43 +193,76 @@
+@@ -193,43 +193,79 @@
      if !eligible() {
          return Ok(previous);
      }
@@ -724,16 +759,19 @@
 -    }
 +    // A disposer may run on the MCP thread (a lost connection clears its
 +    // tools there): its host work is posted to the host thread.
++    // The host route outlives the cell, so a disposer that runs after the
++    // cell is gone still reaches the host thread.
 +    let cell = Arc::downgrade(&opts.registrar);
++    let route = opts.registrar.route();
 +    let disposers = disposers
 +        .into_iter()
 +        .map(|(name, dispose)| {
-+            let cell = cell.clone();
++            let (cell, route) = (cell.clone(), route.clone());
 +            let on_host: Disposer = Arc::new(move || {
 +                let dispose = dispose.clone();
 +                match cell.upgrade() {
 +                    Some(cell) => cell.post_host(move || dispose()),
-+                    None => dispose(),
++                    None => route.post(move || dispose()),
 +                }
 +            });
 +            (name, on_host)
@@ -801,7 +839,7 @@
  }
 --- a/runtime/src/sdk_cli/server/tests.rs
 +++ b/runtime/src/sdk_cli/server/tests.rs
-@@ -1634,4 +1634,309 @@
+@@ -1634,4 +1634,324 @@
      gate.notify_one();
      settler.await.unwrap();
      assert!(done.load(Ordering::SeqCst), "settle abandoned a runnable request");
@@ -888,7 +926,7 @@
 +            _ => None,
 +        })
 +        .unwrap_or_else(|| panic!("no user message in {:#?}", h.events(id)))
- }
++}
 +
 +#[tokio::test]
 +async fn admits_sdk_images_before_the_message_enters_the_session() {
@@ -999,7 +1037,7 @@
 +            "{order}"
 +        );
 +    }
-+}
+ }
 +
 +#[tokio::test]
 +async fn a_refused_command_attachment_settles_as_an_error_result() {
@@ -1042,17 +1080,23 @@
 +// ------------------------------------- resume permissionMode (resume.spec.ts)
 +
 +fn mount_permissions(h: &Harness) {
-+    struct UnusedShell;
++    mount_permissions_with(h, "danger-full-access", "never");
++}
++
++/// resume.spec.ts `withPermissions`: sandbox policy `mode`, a shell that
++/// reports it, approval `policy`, permission presets.
++fn mount_permissions_with(h: &Harness, mode: &'static str, policy: &str) {
++    struct UnusedShell(&'static str);
 +    impl ServiceBridge for UnusedShell {
 +        fn project(&self) -> Option<Value> {
 +            // `get sandboxMode() { return this.ctx.sandboxPolicy.defaultMode }`
-+            Some(json!({"sandboxMode": "danger-full-access"}))
++            Some(json!({"sandboxMode": self.0}))
 +        }
 +    }
-+    h.ctx.provide("shell", Arc::new(()), Some(Arc::new(UnusedShell))).unwrap();
++    h.ctx.provide("shell", Arc::new(()), Some(Arc::new(UnusedShell(mode)))).unwrap();
 +    for (name, config) in [
-+        ("@deepseek-ai/dsh-sandbox-policy", json!({"mode": "danger-full-access", "workspaceRoot": h.cwd()})),
-+        ("@deepseek-ai/dsh-user-approval", json!({"policy": "never"})),
++        ("@deepseek-ai/dsh-sandbox-policy", json!({"mode": mode, "workspaceRoot": h.cwd()})),
++        ("@deepseek-ai/dsh-user-approval", json!({"policy": policy})),
 +        ("@deepseek-ai/dsh-permission-presets", json!({})),
 +    ] {
 +        let plugin = crate::plugins::permissions::plugin(name).unwrap();
@@ -1082,6 +1126,13 @@
 +        "session/resume permissionMode requires the permission-presets service"
 +    );
 +    mount_permissions(&h);
++    // The preset resolves before history is read: a missing Session with an
++    // unknown preset reports the preset.
++    let missing = h
++        .call("session/resume", json!({"sessionId": "missing", "permissionMode": "unknown"}))
++        .await
++        .unwrap_err();
++    assert!(missing.contains("unknown preset"), "{missing}");
 +    let unknown = h
 +        .call("session/resume", json!({"sessionId": "saved", "permissionMode": "unknown"}))
 +        .await
@@ -1097,7 +1148,9 @@
 +    let dir = Arc::new(temp_dir());
 +    saved_session(&dir).await;
 +    let h = harness_in(dir, vec![]);
-+    mount_permissions(&h);
++    // Defaults derive workspace-write: only the explicit override yields
++    // danger-full-access.
++    mount_permissions_with(&h, "workspace-write", "ask");
 +    h.initialize().await;
 +    h.call("session/resume", json!({"sessionId": "saved", "permissionMode": "danger-full-access"})).await.unwrap();
 +    let agent: AgentRef = h.agent("saved").unwrap();

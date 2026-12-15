@@ -1,0 +1,54 @@
+[package]
+name = "desktop-gpui"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "GPUI desktop shell over desktop-core (integrator/briefs/gpui-migration.md step 2)"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "dsh-desktop-gpui"
+path = "src/main.rs"
+
+[dependencies]
+# Pinned (gpui-migration.md section 3): the crates.io release of Zed's GPUI and
+# its platform selector, same version line. `font-kit`: without it the macOS
+# platform renders no text. `runtime_shaders`: no Metal Toolchain here; release
+# builds with the toolchain installed can drop it.
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["runtime_shaders", "font-kit"] }
+# Toolkit-free platform logic and the runtime it links (sibling crates).
+desktop-core = { path = "../desktop-core" }
+ported-runtime = { path = "../runtime" }
+tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "sync", "time", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+dunce = "1"
+uuid = { version = "1", features = ["v4"] }
+unicode-segmentation = "1"
+unicode-normalization = "0.1"
+# Update checks (the same pins as desktop/ and runtime/).
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls", "system-proxy"] }
+semver = "=1.0.28"
+yaml-rust2 = { version = "=0.11.1", default-features = false }
+tempfile = "3"
+sys-locale = "0.3"
+syntect = { version = "5.3.0", default-features = false, features = ["default-fancy"] }
+
+# Linux (gpui-migration.md section 11): the GLib pump and the GTK backend
+# choice webview islands need. Same versions wry 0.58.2 pulls in.
+[target.'cfg(target_os = "linux")'.dependencies]
+glib = "=0.22.11"
+gdk = "=0.19.0"
+gtk = "=0.19.0"
+
+# Windows: single instance (named mutex + pipe), the tray, the OS release
+# for update eligibility. Same line as runtime/ and desktop/.
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading", "Win32_System_Pipes", "Win32_System_IO", "Win32_Storage_FileSystem", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Wdk_System_SystemServices", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_System_Registry"] }
+
+[dev-dependencies]
+gpui = { version = "=0.3.0", features = ["test-support"] }

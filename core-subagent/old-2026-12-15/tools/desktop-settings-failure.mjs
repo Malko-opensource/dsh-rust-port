@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/desktop-settings-failure.mjs

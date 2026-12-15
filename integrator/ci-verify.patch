@@ -32,6 +32,455 @@
  
        - name: Linux system packages (GTK, WebKitGTK, GPUI/X11/Wayland)
          if: runner.os == 'Linux'
+--- a/desktop-gpui/src/host.rs
++++ b/desktop-gpui/src/host.rs
+@@ -17,14 +17,11 @@
+ };
+ use serde_json::{json, Value};
+ use std::{
+-    collections::HashMap,
+     future::Future,
+     path::PathBuf,
+-    sync::{Arc, Mutex, OnceLock, atomic::{AtomicU64, Ordering}},
++    sync::{Arc, Mutex, OnceLock},
+ };
+-use tokio::sync::{mpsc, oneshot};
+-use ported_runtime::plugins::permissions::{ApprovalOutcome, ApprovalRequest, ApprovalRequestEvent};
+-use crate::model::approval::{Answer, Request as ApprovalAsk};
++use tokio::sync::mpsc;
+ 
+ pub use crate::model::quit::CloseOutcome;
+ 
+@@ -71,127 +68,6 @@
+     backend: OnceLock<Backend>,
+     failure: Arc<Mutex<Option<String>>>,
+     closed: OnceLock<()>,
+-    approvals: Arc<ApprovalDesk>,
+-}
+-
+-/// A window's subscription to approval requests ([`ShellHost::approvals`]).
+-pub struct ApprovalListener {
+-    /// Pass with every answer: a later listener supersedes this one.
+-    pub generation: u64,
+-    pub events: mpsc::UnboundedReceiver<ApprovalEvent>,
+-}
+-
+-/// What the approval answerer tells the window.
+-#[derive(Debug, Clone, PartialEq, Eq)]
+-pub enum ApprovalEvent {
+-    /// A request waits for the card's answer.
+-    Asked(ApprovalAsk),
+-    /// The Host withdrew it (its turn was cancelled): no answer is taken.
+-    Withdrawn(u64),
+-}
+-
+-/// The shell's `approval/request` answerer (the original client's
+-/// `ctx.remote.$on('approval/request', …)` in ui-approval): requests go to
+-/// the window that listens; without one they delegate to `next()`, as a
+-/// request without a Session scope does in the original.
+-#[derive(Default)]
+-struct ApprovalDesk {
+-    window: Mutex<Option<mpsc::UnboundedSender<ApprovalEvent>>>,
+-    /// The listening window's generation: a superseded window's answers are refused.
+-    generation: AtomicU64,
+-    /// Waiting requests: what the window was told and the answer's sender.
+-    replies: Mutex<HashMap<u64, (ApprovalAsk, oneshot::Sender<Answer>)>>,
+-    next: AtomicU64,
+-}
+-
+-impl ApprovalDesk {
+-    /// Hand a request to the window: its key and the answer's receiver, or
+-    /// `None` when no window listens.
+-    fn ask(&self, request: &ApprovalRequest) -> Option<(u64, oneshot::Receiver<Answer>)> {
+-        let window = self.window.lock().unwrap();
+-        let window = window.as_ref()?;
+-        let key = self.next.fetch_add(1, Ordering::Relaxed) + 1;
+-        let (reply, answer) = oneshot::channel();
+-        let asked = ApprovalAsk {
+-            key,
+-            session_id: request.agent.id().to_string(),
+-            tool_name: request.tool_name.clone(),
+-            call_id: request.call_id.clone(),
+-            reason: request.reason.clone(),
+-            display_reason: request.display_reason.clone(),
+-        };
+-        self.replies.lock().unwrap().insert(key, (asked.clone(), reply));
+-        if window.send(ApprovalEvent::Asked(asked)).is_err() {
+-            self.replies.lock().unwrap().remove(&key);
+-            return None;
+-        }
+-        Some((key, answer))
+-    }
+-
+-    /// The listening window's sender, if one still listens.
+-    fn listening(&self) -> Option<mpsc::UnboundedSender<ApprovalEvent>> {
+-        let mut window = self.window.lock().unwrap();
+-        if window.as_ref().is_some_and(|sender| sender.is_closed()) {
+-            *window = None;
+-        }
+-        window.clone()
+-    }
+-
+-    /// Drop a request nobody can answer any more.
+-    fn forget(&self, key: u64) {
+-        self.replies.lock().unwrap().remove(&key);
+-    }
+-
+-    fn withdraw(&self, key: u64) {
+-        self.replies.lock().unwrap().remove(&key);
+-        if let Some(window) = self.window.lock().unwrap().as_ref() {
+-            let _ = window.send(ApprovalEvent::Withdrawn(key));
+-        }
+-    }
+-
+-    /// The listener the root composes.
+-    fn listener(self: &Arc<Self>) -> Arc<<ApprovalRequestEvent as ported_runtime::plugin_host::Event>::Listener> {
+-        let desk = self.clone();
+-        Arc::new(move |request: Arc<ApprovalRequest>, next: ported_runtime::plugins::permissions::user_approval::ApprovalNext| {
+-            let desk = desk.clone();
+-            Box::pin(async move {
+-                let Some((key, mut answer)) = desk.ask(&request) else { return next().await };
+-                let signal = request.signal.clone();
+-                let aborted = async move {
+-                    match signal {
+-                        Some(mut signal) => ported_runtime::plugin_host::registries::aborted(&mut signal).await,
+-                        None => std::future::pending().await,
+-                    }
+-                };
+-                tokio::pin!(aborted);
+-                // Wait for the answer while a window listens; a window that
+-                // closes hands the request to its replacement (which was
+-                // shown it again), or, with none, the request delegates.
+-                let answered = loop {
+-                    let Some(window) = desk.listening() else {
+-                        desk.forget(key);
+-                        return next().await;
+-                    };
+-                    tokio::select! {
+-                        biased;
+-                        () = &mut aborted => {
+-                            desk.withdraw(key);
+-                            return Ok(ApprovalOutcome::Cancelled);
+-                        }
+-                        answered = &mut answer => break answered,
+-                        () = window.closed() => continue,
+-                    }
+-                };
+-                match answered {
+-                    Ok(Answer::AllowedOnce) => Ok(ApprovalOutcome::AllowedOnce),
+-                    Ok(Answer::Rejected) => Ok(ApprovalOutcome::Rejected),
+-                    // The window went away unanswered: delegate (the
+-                    // original's interaction-domain unload).
+-                    Err(_) => next().await,
+-                }
+-            })
+-        })
+-    }
+ }
+ 
+ impl ShellHost {
+@@ -207,7 +83,6 @@
+             backend: OnceLock::new(),
+             failure: Arc::default(),
+             closed: OnceLock::new(),
+-            approvals: Arc::default(),
+         }))
+     }
+ 
+@@ -249,12 +124,9 @@
+         let backend = self.backend.get().expect("set above");
+         backend.start().await.map_err(|failure| failure.message_string())?;
+         let host = self.access()?;
+-        let approvals = self.approvals.listener();
+         host.run(move |host| {
+             let root_errors = match &*host.plugin_root {
+                 Ok(root) => {
+-                    // The shell answers approvals (a root fiber effect).
+-                    let _ = root.context().on::<ApprovalRequestEvent>(approvals)?;
+                     root.ready();
+                     if options.loopback {
+                         // A root fiber effect: it lives as long as the root.
+@@ -316,20 +188,6 @@
+         native_session::session_prompt(|| self.access(), request.to_string()).await.map(drop).map_err(|failure| plain(&failure))
+     }
+ 
+-    /// `session/cancel`: stop the Session's running turn.
+-    async fn cancel_on_host(&self, session_id: String) -> Result<(), String> {
+-        let request = json!({ "sessionId": session_id }).to_string();
+-        native_session::session_cancel(|| self.access(), request).await.map(drop).map_err(|failure| plain(&failure))
+-    }
+-
+-    /// `session/modelCatalog`: the owner's default model and choices (the
+-    /// read-only model seat).
+-    async fn model_catalog_on_host(&self) -> Result<Value, String> {
+-        let packet = native_session::session_model_catalog(|| self.access()).await.map_err(|failure| plain(&failure))?;
+-        let packet: Value = serde_json::from_str(&packet).map_err(|error| error.to_string())?;
+-        Ok(packet["value"].clone())
+-    }
+-
+     /// The Host's Remote events (`$events`: `api-session/added|removed|
+     /// status|activity|error`), pumped from a local task on the host thread.
+     /// Ends when the receiver is dropped or the Host closes its streams.
+@@ -505,44 +363,6 @@
+         self.on_runtime(move |host| async move { host.prompt_on_host(session_id, request_id, text).await })
+     }
+ 
+-    /// See `cancel_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+-    pub fn cancel(self: &Arc<Self>, session_id: String) -> impl Future<Output = Result<(), String>> + 'static {
+-        self.on_runtime(move |host| async move { host.cancel_on_host(session_id).await })
+-    }
+-
+-    /// See `model_catalog_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+-    pub fn model_catalog(self: &Arc<Self>) -> impl Future<Output = Result<Value, String>> + 'static {
+-        self.on_runtime(move |host| async move { host.model_catalog_on_host().await })
+-    }
+-
+-    /// Listen for approval requests (one listener: a later call replaces the
+-    /// earlier one, whose pending requests delegate when it is dropped).
+-    pub fn approvals(&self) -> ApprovalListener {
+-        let (sender, receiver) = mpsc::unbounded_channel();
+-        let mut window = self.approvals.window.lock().unwrap();
+-        let generation = self.approvals.generation.fetch_add(1, Ordering::Relaxed) + 1;
+-        // Requests still waiting (a recreated window) are shown again, oldest first.
+-        let mut waiting: Vec<ApprovalAsk> = self.approvals.replies.lock().unwrap().values().map(|(asked, _)| asked.clone()).collect();
+-        waiting.sort_by_key(|asked| asked.key);
+-        for asked in waiting {
+-            let _ = sender.send(ApprovalEvent::Asked(asked));
+-        }
+-        *window = Some(sender);
+-        ApprovalListener { generation, events: receiver }
+-    }
+-
+-    /// Answer a pending request. `Err` when it is no longer waiting
+-    /// (withdrawn, or answered already).
+-    pub fn answer_approval(&self, generation: u64, key: u64, answer: Answer) -> Result<(), String> {
+-        // Checked under the window lock, so a replacement cannot slip in between.
+-        let _window = self.approvals.window.lock().unwrap();
+-        if self.approvals.generation.load(Ordering::Relaxed) != generation {
+-            return Err("this window no longer answers approvals".into());
+-        }
+-        let (_, reply) = self.approvals.replies.lock().unwrap().remove(&key).ok_or("the approval request is no longer waiting")?;
+-        reply.send(answer).map_err(|_| "the approval request is no longer waiting".to_string())
+-    }
+-
+     /// See `events_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+     pub fn events(self: &Arc<Self>) -> impl Future<Output = Result<mpsc::UnboundedReceiver<Frame>, String>> + 'static {
+         self.on_runtime(move |host| async move { host.events_on_host().await })
+--- a/desktop-gpui/src/loopback.rs
++++ b/desktop-gpui/src/loopback.rs
+@@ -1,31 +1,16 @@
+-//! The loopback model (development and tests): no request leaves the
+-//! process. Registered over the desktop route `deepseek-official` only when
+-//! the shell is started with `--loopback` or by the tests.
+-//!
+-//! It echoes the last owner text back in a few paced deltas, so a turn
+-//! visibly streams. Two markers script the rest of a turn:
+-//! - `#think` anywhere in the prompt: a reasoning block streams first.
+-//! - a prompt starting `#tool NAME ARGS`: the first step calls tool `NAME`
+-//!   with the argument text `ARGS`; the step after its result echoes.
+-//!
+-//! It also registers the tool `loopback_command` (development only): it asks
+-//! the Host's approval service for permission (`approval/request`, the
+-//! path a sandbox escalation takes), then answers `ran: COMMAND` without
+-//! running anything, or fails when the answer is not "allowed once". The
+-//! desktop profile registers no tools of its own yet.
++//! The loopback model (development and tests): it echoes the last owner
++//! text back in a few paced deltas, so a turn visibly streams and no request
++//! leaves the process. Registered over the desktop route `deepseek-official`
++//! only when the shell is started with `--loopback` or by the tests.
+ use ported_runtime::{
+     plugin_host::BoxFuture,
+     plugin_host::registries::llm::{Adapter, BoxStream, ChunkStream, GenerateOptions, Llm, ModelInfo},
+-    plugin_host::registries::tools::{ToolDefinition, ToolHandler, ToolInvocation, ToolOutcome, Tools},
+-    plugins::permissions::{ApprovalOutcome, ApprovalRequest, ApprovalService},
+ };
+ use serde_json::{json, Value};
+-use std::sync::{Arc, Weak};
++use std::sync::Arc;
+ 
+-/// The development tool's name.
+-pub const TOOL: &str = "loopback_command";
+-
+-/// The loopback model.
++/// The loopback model: echoes the last user text back in a few deltas with
++/// a short pause between them, so the transcript visibly streams.
+ struct Loopback;
+ 
+ impl Adapter for Loopback {
+@@ -37,51 +22,17 @@
+         Box::pin(async move { Ok(vec![listed]) })
+     }
+     fn stream(&self, options: GenerateOptions) -> BoxStream {
+-        Box::new(Paced { rest: script(&options.body).into() })
+-    }
+-}
+-
+-/// The chunks of one model call.
+-pub fn script(body: &Value) -> Vec<Value> {
+-    let said = last_user_text(body).unwrap_or_default();
+-    let last_role = body["messages"].as_array().and_then(|messages| messages.last()).map(|message| message["role"].clone());
+-    if let Some(rest) = said.strip_prefix("#tool ") {
+-        // The first step of the turn calls the tool; the next one answers.
+-        if last_role == Some(json!("user")) {
+-            let (name, args) = rest.split_once(' ').unwrap_or((rest, "{}"));
+-            // Unique per Session: earlier assistant messages count.
+-            let earlier = body["messages"].as_array().map_or(0, |messages| messages.iter().filter(|m| m["role"] == "assistant").count());
+-            let id = format!("call-{}", earlier + 1);
+-            let mut chunks = vec![json!({"type": "block-start", "index": 0, "blockType": "tool-call"})];
+-            // The arguments stream in two pieces, so a card is seen preparing.
+-            let split = args.char_indices().nth(args.chars().count() / 2).map_or(args.len(), |(at, _)| at);
+-            for piece in [&args[..split], &args[split..]] {
+-                chunks.push(json!({"type": "tool-call-delta", "index": 0, "id": id, "name": name, "argumentsDelta": piece}));
+-            }
+-            chunks.push(json!({"type": "block-end", "index": 0, "block": {"type": "tool-call", "id": id, "name": name, "arguments": args}}));
+-            chunks.push(json!({"type": "finish", "reason": {"kind": "tool-calls"}}));
+-            return chunks;
++        let said = last_user_text(&options.body).unwrap_or_default();
++        let reply = format!("Echo: {said}");
++        let mut chunks = vec![json!({"type": "block-start", "index": 0, "blockType": "text"})];
++        let words: Vec<&str> = reply.split_inclusive(' ').collect();
++        for word in &words {
++            chunks.push(json!({"type": "text-delta", "index": 0, "text": word}));
+         }
++        chunks.push(json!({"type": "block-end", "index": 0, "block": {"type": "text", "text": reply}}));
++        chunks.push(json!({"type": "finish", "reason": {"kind": "stop"}}));
++        Box::new(Paced { rest: chunks.into() })
+     }
+-    let mut chunks = Vec::new();
+-    let mut index = 0;
+-    if said.contains("#think") {
+-        let thought = "Reading the request.\nThe user wants an echo.\n\nReplying now.";
+-        chunks.push(json!({"type": "block-start", "index": index, "blockType": "reasoning"}));
+-        for line in thought.split_inclusive('\n') {
+-            chunks.push(json!({"type": "reasoning-delta", "index": index, "text": line}));
+-        }
+-        chunks.push(json!({"type": "block-end", "index": index, "block": {"type": "reasoning", "text": thought}}));
+-        index += 1;
+-    }
+-    let reply = format!("Echo: {said}");
+-    chunks.push(json!({"type": "block-start", "index": index, "blockType": "text"}));
+-    for word in reply.split_inclusive(' ') {
+-        chunks.push(json!({"type": "text-delta", "index": index, "text": word}));
+-    }
+-    chunks.push(json!({"type": "block-end", "index": index, "block": {"type": "text", "text": reply}}));
+-    chunks.push(json!({"type": "finish", "reason": {"kind": "stop"}}));
+-    chunks
+ }
+ 
+ struct Paced {
+@@ -113,90 +64,7 @@
+     })
+ }
+ 
+-/// `loopback_command`: asks for approval, then pretends to run.
+-struct Command {
+-    approval: Weak<ApprovalService>,
+-}
+-
+-impl ToolHandler for Command {
+-    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
+-        let approval = self.approval.upgrade();
+-        Box::pin(async move {
+-            let Some(approval) = approval else { return ToolOutcome::failure("the approval service is unavailable", None) };
+-            let command = call.arguments["command"].as_str().unwrap_or("").to_owned();
+-            let reason = call.arguments["reason"].as_str().map(str::to_owned);
+-            let outcome = approval
+-                .request(ApprovalRequest {
+-                    agent: call.agent.clone(),
+-                    tool_name: TOOL.into(),
+-                    call_id: Some(call.call_id.clone()),
+-                    reason,
+-                    display_reason: None,
+-                    signal: Some(call.signal.clone()),
+-                })
+-                .await;
+-            match outcome {
+-                Ok(ApprovalOutcome::AllowedOnce) => {
+-                    ToolOutcome::success(vec![json!({"type": "text", "text": format!("ran: {command}")})], json!({"command": command}))
+-                }
+-                Ok(other) => ToolOutcome::failure(format!("not approved ({})", other.as_str()), None),
+-                Err(error) => ToolOutcome::failure(error, None),
+-            }
+-        })
+-    }
+-}
+-
+ pub fn register(root: &ported_runtime::desktop_root::DesktopRoot) -> Result<ported_runtime::plugin_host::Effect, String> {
+-    let ctx = root.context();
+-    let llm = ctx.get::<Llm>("llm").ok_or("the root has no llm registry")?;
+-    if let (Some(tools), Some(approval)) = (ctx.get::<Tools>("tools"), ctx.get::<ApprovalService>("approval")) {
+-        let definition = ToolDefinition {
+-            name: TOOL.into(),
+-            description: "Development only: asks for approval, then reports the command without running it.".into(),
+-            parameters: json!({"type": "object", "properties": {
+-                "description": {"type": "string"}, "command": {"type": "string"}, "reason": {"type": "string"},
+-            }}),
+-            defer_loading: false,
+-        };
+-        // A root fiber effect: it lives as long as the root.
+-        let _ = tools.register(ctx, definition, Some(Arc::new(Command { approval: Arc::downgrade(&approval) })))?;
+-    }
+-    llm.register_adapter(ctx, vec!["deepseek-official".into()], Arc::new(Loopback))
++    let llm = root.context().get::<Llm>("llm").ok_or("the root has no llm registry")?;
++    llm.register_adapter(root.context(), vec!["deepseek-official".into()], Arc::new(Loopback))
+ }
+-
+-#[cfg(test)]
+-mod tests {
+-    use super::*;
+-
+-    /// The owner's prompt, then (after a tool step) the tool's result.
+-    fn body(text: &str, last_role: &str) -> Value {
+-        let mut messages = vec![json!({"role": "user", "content": [{"type": "text", "text": text}]})];
+-        if last_role != "user" {
+-            messages.push(json!({"role": last_role, "content": [{"type": "text", "text": "x"}]}));
+-        }
+-        json!({ "messages": messages })
+-    }
+-
+-    #[test]
+-    fn scripts_tool_steps_reasoning_and_echoes() {
+-        let call = script(&body("#tool loopback_command {\"command\":\"ls\"}", "user"));
+-        assert_eq!(call[0]["blockType"], "tool-call");
+-        let args: String = call.iter().filter_map(|chunk| chunk["argumentsDelta"].as_str()).collect();
+-        assert_eq!(args, "{\"command\":\"ls\"}");
+-        assert_eq!(call.last().unwrap()["reason"]["kind"], "tool-calls");
+-        assert_eq!(call[1]["id"], "call-1");
+-        // A later turn's call gets its own id.
+-        let later = json!({"messages": [
+-            {"role": "user", "content": "#tool x {}"}, {"role": "assistant", "content": []}, {"role": "tool", "content": []},
+-            {"role": "assistant", "content": []}, {"role": "user", "content": "#tool x {}"},
+-        ]});
+-        assert_eq!(script(&later)[1]["id"], "call-3");
+-        // After the tool result: the echo.
+-        let after = script(&body("#tool loopback_command {}", "tool"));
+-        assert_eq!(after[0]["blockType"], "text");
+-        let thought = script(&body("hi #think", "user"));
+-        assert_eq!(thought[0]["blockType"], "reasoning");
+-        let text: String = thought.iter().filter(|chunk| chunk["type"] == "text-delta").filter_map(|chunk| chunk["text"].as_str()).collect();
+-        assert_eq!(text, "Echo: hi #think");
+-    }
+-}
+--- a/desktop-gpui/src/model/mod.rs
++++ b/desktop-gpui/src/model/mod.rs
+@@ -1,17 +1,11 @@
+ //! Toolkit-free view models (gpui-migration.md section 7).
+-pub mod approval;
+-pub mod composer;
+ pub mod deep_link;
+ pub mod dock;
+-pub mod markdown;
+ pub mod picker;
+ pub mod quit;
+-pub mod scroll_follow;
+ pub mod settings;
+ pub mod sidebar;
+ pub mod text_search;
+-pub mod tool_card;
+-pub mod transcript;
+ pub mod tray;
+ pub mod update;
+ pub mod welcome;
 --- a/desktop-gpui/src/platform/single_instance.rs
 +++ b/desktop-gpui/src/platform/single_instance.rs
 @@ -207,10 +207,12 @@
@@ -49,7 +498,16 @@
      use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
      use windows_sys::Win32::System::Pipes::{
          ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
-@@ -245,12 +247,26 @@
+@@ -220,6 +222,8 @@
+ 
+     /// How long one client may take to send its line.
+     const READ_WAIT_MS: u32 = 2000;
++    /// How long a later launch waits for the owner to read its line.
++    const DELIVERY_WAIT_MS: u64 = 5000;
+     /// How often the accept loop checks whether the owner still listens.
+     const ACCEPT_POLL_MS: u32 = 500;
+ 
+@@ -245,12 +249,35 @@
      }
  
      /// The later launch: open the owner's pipe (retry ~2 s while the owner
@@ -59,9 +517,12 @@
 +    /// could lose the line: an instance the owner has not called
 +    /// ConnectNamedPipe on yet fails that call with ERROR_NO_DATA once the client
 +    /// is gone. Electron's second instance (the original's
-+    /// `requestSingleInstanceLock`) likewise waits for the owner's answer. The
-+    /// wait is bounded by the owner: its reader gives up after READ_WAIT_MS and
-+    /// disconnects, which ends the flush.
++    /// `requestSingleInstanceLock`) likewise waits for the owner's answer.
++    /// The owner normally ends the wait itself (its reader gives up after
++    /// READ_WAIT_MS and disconnects); DELIVERY_WAIT_MS bounds it for an owner
++    /// that is alive but not serving. As on Unix, a written line counts as
++    /// sent: the flush's result is not an error (it also fails when the owner
++    /// disconnects right after reading).
      pub(super) fn send(pipe: &str, args: &[String]) -> io::Result<()> {
 +        use std::os::windows::io::AsRawHandle;
          let mut last = None;
@@ -70,15 +531,21 @@
 -                Ok(mut stream) => return stream.write_all(encode(args).as_bytes()),
 +                Ok(mut stream) => {
 +                    stream.write_all(encode(args).as_bytes())?;
-+                    // SAFETY: a valid handle owned by `stream`. A failure only
-+                    // means the owner disconnected after reading or giving up.
-+                    unsafe { FlushFileBuffers(stream.as_raw_handle() as HANDLE) };
++                    let (done, flushed) = std::sync::mpsc::channel();
++                    let waiter = std::thread::Builder::new().name("dsh-single-instance-send".into()).spawn(move || {
++                        // SAFETY: a valid handle owned by `stream`, which this thread keeps open.
++                        unsafe { FlushFileBuffers(stream.as_raw_handle() as HANDLE) };
++                        let _ = done.send(());
++                    });
++                    if waiter.is_ok() {
++                        let _ = flushed.recv_timeout(std::time::Duration::from_millis(DELIVERY_WAIT_MS));
++                    }
 +                    return Ok(());
 +                }
                  Err(error) => last = Some(error),
              }
              std::thread::sleep(std::time::Duration::from_millis(50));
-@@ -290,6 +306,9 @@
+@@ -290,6 +317,9 @@
          }
          match unsafe { GetLastError() } {
              ERROR_PIPE_CONNECTED => return Ok(true),
@@ -88,6 +555,582 @@
              ERROR_IO_PENDING => {}
              _ => return Err(io::Error::last_os_error()),
          }
+--- a/desktop-gpui/src/ui/app.rs
++++ b/desktop-gpui/src/ui/app.rs
+@@ -92,7 +92,6 @@
+ pub fn install(host: Arc<ShellHost>, options: AppOptions, cx: &mut App) {
+     text_input::bind_keys(cx);
+     shell::bind_keys(cx);
+-    crate::ui::conversation::bind_keys(cx);
+     cx.bind_keys([KeyBinding::new(crate::primary!("q"), Quit, None)]);
+     cx.set_quit_mode(QuitMode::Explicit);
+     let data = ShellHost::paths(&options.home).data;
+--- a/desktop-gpui/src/ui/mod.rs
++++ b/desktop-gpui/src/ui/mod.rs
+@@ -1,8 +1,6 @@
+ //! The GPUI side: the app (start, menus, single instance, quit order), the
+ //! main window's Shell view and its elements, and the text input.
+ pub mod app;
+-pub mod conversation;
+-mod markdown_view;
+ pub mod shell;
+ pub mod text_input;
+ pub mod theme;
+--- a/desktop-gpui/src/ui/shell.rs
++++ b/desktop-gpui/src/ui/shell.rs
+@@ -15,8 +15,6 @@
+     sidebar::{self, Expansion, GroupNode, SessionList, UNGROUPED_KEY},
+     workspaces::{Phase, WorkspaceSnapshot},
+ };
+-use crate::host::ApprovalEvent;
+-use crate::ui::conversation::{Approvals, Conversation};
+ use crate::ui::text_input::{TextInput, TextInputEvent};
+ use crate::ui::theme;
+ use gpui::{
+@@ -79,12 +77,6 @@
+     tasks: std::collections::HashMap<u64, Task<()>>,
+     next_task: u64,
+     creating: bool,
+-    /// The pending approvals of every Session (the cards read them).
+-    pub approvals: Entity<Approvals>,
+-    /// The conversation of each open dock tab.
+-    pub conversations: std::collections::HashMap<String, Entity<Conversation>>,
+-    /// `session/modelCatalog` (the model seat's names).
+-    pub catalog: Option<serde_json::Value>,
+     _subscriptions: Vec<Subscription>,
+ }
+ 
+@@ -127,9 +119,6 @@
+             tasks: Default::default(),
+             next_task: 0,
+             creating: false,
+-            approvals: cx.new(|_| Approvals::default()),
+-            conversations: Default::default(),
+-            catalog: None,
+             _subscriptions: vec![subscription],
+         };
+         if let Some(error) = cx.try_global::<crate::ui::app::ShellApp>().and_then(|app| app.startup_error.clone()) {
+@@ -267,53 +256,7 @@
+                 .ok();
+             }
+         }));
+-        // Approval requests from the Host's answerer.
+-        let listener = self.host.approvals();
+-        let mut asked = listener.events;
+-        self.approvals.update(cx, |approvals, _| approvals.generation = listener.generation);
+-        let approvals = self.approvals.downgrade();
+-        self.streams.push(cx.spawn(async move |_, cx| {
+-            while let Some(event) = asked.recv().await {
+-                let alive = approvals.update(cx, |approvals, cx| {
+-                    match event {
+-                        ApprovalEvent::Asked(request) => approvals.desk.push(request),
+-                        ApprovalEvent::Withdrawn(key) => approvals.desk.withdraw(key),
+-                    }
+-                    cx.notify();
+-                });
+-                if alive.is_err() {
+-                    break;
+-                }
+-            }
+-        }));
+-        let host = self.host.clone();
+-        self.hold(cx, async move |this, cx| {
+-            let catalog = host.model_catalog().await.ok();
+-            this.update(cx, |this, cx| {
+-                this.catalog = catalog.clone();
+-                for conversation in this.conversations.values() {
+-                    conversation.update(cx, |conversation, cx| conversation.set_catalog(catalog.clone(), cx));
+-                }
+-                cx.notify();
+-            })
+-            .ok();
+-        });
+         self.live = true;
+-    }
+-
+-    /// A conversation for every open Session tab (created when its tab
+-    /// opens, dropped with it).
+-    fn sync_conversations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+-        let open: std::collections::HashSet<String> =
+-            self.dock.tabs.iter().map(|tab| { let crate::model::dock::TabContent::Session(id) = &tab.content; id.clone() }).collect();
+-        self.conversations.retain(|id, _| open.contains(id));
+-        for id in open {
+-            if !self.conversations.contains_key(&id) {
+-                let (host, approvals, catalog) = (self.host.clone(), self.approvals.clone(), self.catalog.clone());
+-                let conversation = cx.new(|cx| Conversation::new(host, id.clone(), approvals, catalog, window, cx));
+-                self.conversations.insert(id, conversation);
+-            }
+-        }
+     }
+ 
+     /// `session/list`; Host events seen meanwhile replay over its answer.
+@@ -339,14 +282,6 @@
+         // pull may predate a Session created meanwhile).
+         if let Some(id) = removed_session(&frame) {
+             self.dock.forget_session(&id);
+-            if let Some(conversation) = self.conversations.get(&id) {
+-                conversation.update(cx, |conversation, cx| conversation.mark_removed(cx));
+-            }
+-            // Its pending requests delegate when their replies drop.
+-            self.approvals.update(cx, |approvals, cx| {
+-                approvals.desk.forget_session(&id);
+-                cx.notify();
+-            });
+         }
+         match self.sessions.apply_event(&frame) {
+             Ok(true) => {
+@@ -595,7 +530,6 @@
+ 
+ impl Render for Shell {
+     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+-        self.sync_conversations(window, cx);
+         let groups = self.groups();
+         let picker = self.picker_view();
+         let sidebar = self.render_sidebar(&groups, cx);
+--- a/desktop-gpui/src/ui/text_input.rs
++++ b/desktop-gpui/src/ui/text_input.rs
+@@ -1,6 +1,5 @@
+-//! A text input with IME support: single-line (the picker's search field,
+-//! the welcome key) or multi-line (the conversation composer: soft-wrapped,
+-//! Shift+Enter inserts a line break, Up/Down move between visual rows).
++//! A single-line text input with IME support (the picker's search field;
++//! step 3's composer grows from the same element).
+ //!
+ //! Adapted from GPUI 0.3.0's `examples/input.rs` (Apache-2.0, Zed Industries)
+ //! through the step-0 spike's composer: the `EntityInputHandler`
+@@ -39,9 +38,6 @@
+         Copy,
+         Submit,
+         Cancel,
+-        Newline,
+-        Up,
+-        Down,
+     ]
+ );
+ 
+@@ -59,14 +55,6 @@
+     /// A password field: drawn as bullets, not copied, not exposed to
+     /// accessibility as a value.
+     masked: bool,
+-    /// Several lines (the composer): wrapped layout, Shift+Enter breaks.
+-    multiline: bool,
+-    /// The last wrapped layout of a multi-line input: each hard line's start
+-    /// offset, its layout and its top (relative to the element).
+-    wrapped: Vec<(usize, gpui::WrappedLine, Pixels)>,
+-    line_height: Pixels,
+-    /// Input is refused (a disabled composer).
+-    disabled: bool,
+ }
+ 
+ /// The bullet a masked input draws per character.
+@@ -176,54 +164,8 @@
+ 
+     fn paste(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
+         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+-            let text = if self.multiline { text.replace("\r\n", "\n") } else { text.replace("\n", " ") };
+-            self.replace_text_in_range(None, &text, window, cx);
+-        }
+-    }
+-
+-    fn newline(&mut self, _: &Newline, window: &mut Window, cx: &mut Context<Self>) {
+-        if self.multiline {
+-            self.replace_text_in_range(None, "\n", window, cx);
+-        }
+-    }
+-
+-    fn up(&mut self, _: &Up, window: &mut Window, cx: &mut Context<Self>) {
+-        self.vertical(-1.0, window, cx);
+-    }
+-
+-    fn down(&mut self, _: &Down, window: &mut Window, cx: &mut Context<Self>) {
+-        self.vertical(1.0, window, cx);
+-    }
+-
+-    /// Move the cursor one visual row up or down (multi-line only).
+-    fn vertical(&mut self, rows: f32, window: &mut Window, cx: &mut Context<Self>) {
+-        if !self.multiline {
+-            return;
+-        }
+-        let Some(position) = self.position_for_offset(self.cursor_offset()) else { return };
+-        let target = point(position.x, position.y + self.line_height * rows + self.line_height / 2.);
+-        let offset = if target.y < px(0.) { 0 } else { self.offset_for_position(target) };
+-        self.move_to(offset, window, cx);
+-    }
+-
+-    /// The top-left of `offset` inside the element (multi-line layout).
+-    fn position_for_offset(&self, offset: usize) -> Option<Point<Pixels>> {
+-        let (start, line, top) = self.wrapped.iter().rev().find(|(start, _, _)| *start <= offset)?;
+-        let local = line.position_for_index(offset - start, self.line_height)?;
+-        Some(point(local.x, *top + local.y))
+-    }
+-
+-    /// The content offset nearest to a point inside the element.
+-    fn offset_for_position(&self, position: Point<Pixels>) -> usize {
+-        let Some((start, line, top)) = self.wrapped.iter().rev().find(|(_, _, top)| *top <= position.y).or(self.wrapped.first()) else {
+-            return 0;
+-        };
+-        let local = point(position.x, (position.y - *top).max(px(0.)));
+-        let height = line.size(self.line_height).height;
+-        if local.y >= height {
+-            return start + line.len();
++            self.replace_text_in_range(None, &text.replace("\n", " "), window, cx);
+         }
+-        start + line.closest_index_for_position(local, self.line_height).unwrap_or_else(|index| index).min(line.len())
+     }
+ 
+     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
+@@ -261,10 +203,6 @@
+         if self.content.is_empty() {
+             return 0;
+         }
+-        if self.multiline {
+-            let Some(bounds) = self.last_bounds else { return 0 };
+-            return self.offset_for_position(position - bounds.origin);
+-        }
+ 
+         let (Some(bounds), Some(line)) = (self.last_bounds.as_ref(), self.last_layout.as_ref())
+         else {
+@@ -440,9 +378,6 @@
+         window: &mut Window,
+         cx: &mut Context<Self>,
+     ) {
+-        if self.disabled {
+-            return;
+-        }
+         let range = range_utf16
+             .as_ref()
+             .map(|range_utf16| self.range_from_utf16(range_utf16))
+@@ -468,9 +403,6 @@
+         window: &mut Window,
+         cx: &mut Context<Self>,
+     ) {
+-        if self.disabled {
+-            return;
+-        }
+         let range = range_utf16
+             .as_ref()
+             .map(|range_utf16| self.range_from_utf16(range_utf16))
+@@ -509,15 +441,6 @@
+         _window: &mut Window,
+         _cx: &mut Context<Self>,
+     ) -> Option<Bounds<Pixels>> {
+-        if self.multiline {
+-            let range = self.range_from_utf16(&range_utf16);
+-            let start = self.position_for_offset(range.start)?;
+-            let end = self.position_for_offset(range.end).filter(|end| end.y == start.y).unwrap_or(start);
+-            return Some(Bounds::from_corners(
+-                bounds.origin + start,
+-                bounds.origin + point(end.x, start.y + self.line_height),
+-            ));
+-        }
+         let last_layout = self.last_layout.as_ref()?;
+         if last_layout.text != self.content {
+             return None;
+@@ -554,9 +477,6 @@
+         _cx: &mut Context<Self>,
+     ) -> Option<usize> {
+         let line_point = self.last_bounds?.localize(&point)?;
+-        if self.multiline {
+-            return Some(self.offset_to_utf16(self.offset_for_position(line_point)));
+-        }
+         let last_layout = self.last_layout.as_ref()?;
+ 
+         if last_layout.text != self.content {
+@@ -575,67 +495,6 @@
+     line: Option<ShapedLine>,
+     cursor: Option<PaintQuad>,
+     selection: Option<PaintQuad>,
+-    /// Multi-line: the wrapped lines with their tops, and the selection rows.
+-    lines: Vec<(usize, gpui::WrappedLine, Pixels)>,
+-    selections: Vec<PaintQuad>,
+-}
+-
+-/// Shape a multi-line input at the element's width: lines with their tops,
+-/// the cursor and the selection rows (offsets are content offsets).
+-fn multiline_prepaint(
+-    input: &TextInput,
+-    display_text: SharedString,
+-    runs: &[TextRun],
+-    font_size: Pixels,
+-    bounds: Bounds<Pixels>,
+-    window: &mut Window,
+-) -> PrepaintState {
+-    let line_height = window.line_height();
+-    let shaped = window.text_system().shape_text(display_text.clone(), font_size, runs, Some(bounds.size.width), None).unwrap_or_default();
+-    let mut lines = Vec::new();
+-    let (mut start, mut top) = (0usize, px(0.));
+-    for line in shaped {
+-        let height = line.size(line_height).height.max(line_height);
+-        let len = line.len();
+-        lines.push((start, line, top));
+-        start += len + 1;
+-        top += height;
+-    }
+-    let empty = input.content.is_empty();
+-    let locate = |offset: usize| -> Point<Pixels> {
+-        if empty {
+-            return point(px(0.), px(0.));
+-        }
+-        lines
+-            .iter()
+-            .rev()
+-            .find(|(start, _, _)| *start <= offset)
+-            .and_then(|(start, line, top)| line.position_for_index(offset - start, line_height).map(|p| point(p.x, *top + p.y)))
+-            .unwrap_or(point(px(0.), px(0.)))
+-    };
+-    let selected = input.selected_range.clone();
+-    let mut selections = Vec::new();
+-    let mut cursor = None;
+-    if selected.is_empty() {
+-        let at = locate(input.cursor_offset());
+-        cursor = Some(fill(Bounds::new(bounds.origin + at, size(px(2.), line_height)), gpui::blue()));
+-    } else {
+-        let (from, to) = (locate(selected.start), locate(selected.end));
+-        let color = rgba(0x3311ff30);
+-        let row = |x0: Pixels, x1: Pixels, y: Pixels| fill(Bounds::from_corners(bounds.origin + point(x0, y), bounds.origin + point(x1, y + line_height)), color);
+-        if from.y == to.y {
+-            selections.push(row(from.x, to.x, from.y));
+-        } else {
+-            selections.push(row(from.x, bounds.size.width, from.y));
+-            let mut y = from.y + line_height;
+-            while y < to.y {
+-                selections.push(row(px(0.), bounds.size.width, y));
+-                y += line_height;
+-            }
+-            selections.push(row(px(0.), to.x, to.y));
+-        }
+-    }
+-    PrepaintState { line: None, cursor, selection: None, lines, selections }
+ }
+ 
+ impl Element for TextElement {
+@@ -659,27 +518,8 @@
+     ) -> (LayoutId, Self::RequestLayoutState) {
+         let mut style = Style::default();
+         style.size.width = relative(1.).into();
+-        let input = self.input.read(cx);
+-        if !input.multiline {
+-            style.size.height = window.line_height().into();
+-            return (window.request_layout(style, [], cx), ());
+-        }
+-        // Multi-line: as tall as the wrapped text at the offered width.
+-        let text = if input.content.is_empty() { input.placeholder.clone() } else { input.content.clone() };
+-        let text_style = window.text_style();
+-        let font_size = text_style.font_size.to_pixels(window.rem_size());
+-        let line_height = window.line_height();
+-        let run = TextRun { len: text.len(), font: text_style.font(), color: text_style.color, background_color: None, underline: None, strikethrough: None };
+-        let layout = window.request_measured_layout(style, move |known, available, window, _cx| {
+-            let width = known.width.or(match available.width {
+-                gpui::AvailableSpace::Definite(width) => Some(width),
+-                _ => None,
+-            });
+-            let lines = window.text_system().shape_text(text.clone(), font_size, std::slice::from_ref(&run), width, None).unwrap_or_default();
+-            let height = lines.iter().map(|line| line.size(line_height).height).fold(px(0.), |sum, h| sum + h).max(line_height);
+-            size(width.unwrap_or(px(0.)), height)
+-        });
+-        (layout, ())
++        style.size.height = window.line_height().into();
++        (window.request_layout(style, [], cx), ())
+     }
+ 
+     fn prepaint(
+@@ -742,9 +582,6 @@
+         };
+ 
+         let font_size = style.font_size.to_pixels(window.rem_size());
+-        if input.multiline {
+-            return multiline_prepaint(input, display_text, &runs, font_size, bounds, window);
+-        }
+         let line = window
+             .text_system()
+             .shape_line(display_text, font_size, &runs, None);
+@@ -783,8 +620,6 @@
+             line: Some(line),
+             cursor,
+             selection,
+-            lines: Vec::new(),
+-            selections: Vec::new(),
+         }
+     }
+ 
+@@ -804,28 +639,6 @@
+             ElementInputHandler::new(bounds, self.input.clone()),
+             cx,
+         );
+-        if prepaint.line.is_none() {
+-            // Multi-line.
+-            for selection in prepaint.selections.drain(..) {
+-                window.paint_quad(selection);
+-            }
+-            let line_height = window.line_height();
+-            for (_, line, top) in &prepaint.lines {
+-                let _ = line.paint(bounds.origin + point(px(0.), *top), line_height, gpui::TextAlign::Left, Some(bounds), window, cx);
+-            }
+-            if focus_handle.is_focused(window)
+-                && let Some(cursor) = prepaint.cursor.take()
+-            {
+-                window.paint_quad(cursor);
+-            }
+-            let lines = std::mem::take(&mut prepaint.lines);
+-            self.input.update(cx, |input, _cx| {
+-                input.wrapped = lines;
+-                input.line_height = line_height;
+-                input.last_bounds = Some(bounds);
+-            });
+-            return;
+-        }
+         if let Some(selection) = prepaint.selection.take() {
+             window.paint_quad(selection)
+         }
+@@ -859,13 +672,7 @@
+             .flex()
+             .id("composer")
+             .key_context("TextInput")
+-            .role(if self.masked {
+-                gpui::Role::PasswordInput
+-            } else if self.multiline {
+-                gpui::Role::MultilineTextInput
+-            } else {
+-                gpui::Role::TextInput
+-            })
++            .role(if self.masked { gpui::Role::PasswordInput } else { gpui::Role::TextInput })
+             .aria_label(self.label.clone());
+         let input = if self.masked { input } else { input.aria_value(self.content.clone()) };
+         input
+@@ -884,9 +691,6 @@
+             .on_action(cx.listener(Self::home))
+             .on_action(cx.listener(Self::end))
+             .on_action(cx.listener(Self::show_character_palette))
+-            .on_action(cx.listener(Self::newline))
+-            .on_action(cx.listener(Self::up))
+-            .on_action(cx.listener(Self::down))
+             .on_action(cx.listener(Self::paste))
+             .on_action(cx.listener(Self::cut))
+             .on_action(cx.listener(Self::copy))
+@@ -897,24 +701,14 @@
+             .bg(rgb(0xeeeeee))
+             .line_height(px(24.))
+             .text_size(px(16.))
+-            .child(if self.multiline {
++            .child(
+                 div()
+-                    .id("composer-lines")
+-                    .w_full()
+-                    .max_h(px(24. * 8. + 8.))
+-                    .overflow_y_scroll()
+-                    .p(px(4.))
+-                    .bg(white())
+-                    .child(TextElement { input: cx.entity() })
+-            } else {
+-                div()
+-                    .id("single-line")
+                     .h(px(24. + 4. * 2.))
+                     .w_full()
+                     .p(px(4.))
+                     .bg(white())
+-                    .child(TextElement { input: cx.entity() })
+-            })
++                    .child(TextElement { input: cx.entity() }),
++            )
+     }
+ }
+ 
+@@ -953,31 +747,9 @@
+             last_bounds: None,
+             is_selecting: false,
+             masked: false,
+-            multiline: false,
+-            wrapped: Vec::new(),
+-            line_height: px(24.),
+-            disabled: false,
+         }
+     }
+ 
+-    /// A multi-line input (see `multiline`).
+-    pub fn multiline(mut self) -> Self {
+-        self.multiline = true;
+-        self
+-    }
+-
+-    /// Refuse or accept input (a disabled composer keeps its text).
+-    pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
+-        if self.disabled != disabled {
+-            self.disabled = disabled;
+-            cx.notify();
+-        }
+-    }
+-
+-    pub fn is_disabled(&self) -> bool {
+-        self.disabled
+-    }
+-
+     /// A password input (see `masked`).
+     pub fn masked(mut self) -> Self {
+         self.masked = true;
+@@ -1013,9 +785,6 @@
+     /// is part of what is submitted), so the last syllable is neither lost
+     /// nor submitted twice. The text stays.
+     fn submit(&mut self, _: &Submit, _window: &mut Window, cx: &mut Context<Self>) {
+-        if self.disabled {
+-            return;
+-        }
+         self.marked_range = None;
+         cx.emit(TextInputEvent::Submit(self.content.trim().to_owned()));
+     }
+@@ -1042,9 +811,6 @@
+         KeyBinding::new("home", Home, Some("TextInput")),
+         KeyBinding::new("end", End, Some("TextInput")),
+         KeyBinding::new("enter", Submit, Some("TextInput")),
+-        KeyBinding::new("shift-enter", Newline, Some("TextInput")),
+-        KeyBinding::new("up", Up, Some("TextInput")),
+-        KeyBinding::new("down", Down, Some("TextInput")),
+         KeyBinding::new("escape", Cancel, Some("TextInput")),
+         KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, Some("TextInput")),
+     ]);
+--- a/desktop-gpui/src/ui/theme.rs
++++ b/desktop-gpui/src/ui/theme.rs
+@@ -34,12 +34,3 @@
+ pub fn panel() -> Rgba {
+     rgb(0xffffff)
+ }
+-pub fn code_background() -> Rgba {
+-    rgb(0xf5f6f8)
+-}
+-pub fn user_bubble() -> Rgba {
+-    rgb(0xeef1f6)
+-}
+-pub fn warning() -> Rgba {
+-    rgb(0xd99a1e)
+-}
+--- a/desktop-gpui/src/ui/views.rs
++++ b/desktop-gpui/src/ui/views.rs
+@@ -235,15 +235,21 @@
+                         cx.notify();
+                     }))
+             }));
+-        let body = match self.dock.active_session().and_then(|session| Some((session, self.conversations.get(session)?))) {
+-            Some((session, conversation)) => div()
+-                .id("conversation-tab")
++        let body = match self.dock.active_session() {
++            Some(session) => div()
++                .id("conversation-placeholder")
++                .role(Role::TabPanel)
+                 .aria_label(SharedString::from(self.session_label(session)))
+                 .flex()
+                 .flex_col()
+                 .flex_1()
+-                .min_h_0()
+-                .child(conversation.clone()),
++                .items_center()
++                .justify_center()
++                .gap_2()
++                .text_color(theme::muted())
++                .child(div().text_size(px(16.)).text_color(theme::TEXT).child(self.session_label(session)))
++                .child("The conversation view arrives in step 3.")
++                .child(div().text_size(px(11.)).child(session.to_owned())),
+             None => div()
+                 .id("conversation-placeholder")
+                 .role(Role::TabPanel)
 --- a/runtime/src/experimental/worktree/tests.rs
 +++ b/runtime/src/experimental/worktree/tests.rs
 @@ -175,7 +175,24 @@

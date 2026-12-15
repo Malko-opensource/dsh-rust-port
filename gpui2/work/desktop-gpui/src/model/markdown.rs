@@ -379,7 +379,8 @@ impl Parser<'_> {
                         body.pop();
                     }
                 }
-                let lang = info.split_whitespace().next().map(str::to_owned);
+                // The language word as the original keeps it (render.tsx renderCode).
+                let lang = info.split_whitespace().next().and_then(super::highlight::fence_language).map(str::to_owned);
                 out.push(Block::Code { lang, text: body.join("\n"), closed });
                 continue;
             }
@@ -1045,5 +1046,14 @@ mod tests {
         assert_eq!(parse("    indented\n\n    code\n")[0], Block::Code { lang: None, text: "indented\n\ncode".into(), closed: true });
         // A streamed fence that has not closed yet is still code.
         assert_eq!(blocks[4], Block::Code { lang: Some("rust".into()), text: "fn main() {}".into(), closed: false });
+        // The language word is cut as the original cuts it (`c++` → `c`, `{.py}` → none).
+        assert_eq!(parse("```c++ main.cpp
+int a;
+```
+")[0], Block::Code { lang: Some("c".into()), text: "int a;".into(), closed: true });
+        assert_eq!(parse("```{.py}
+x
+```
+")[0], Block::Code { lang: None, text: "x".into(), closed: true });
     }
 }

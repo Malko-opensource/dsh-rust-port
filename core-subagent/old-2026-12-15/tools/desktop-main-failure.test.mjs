@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/desktop-main-failure.test.mjs

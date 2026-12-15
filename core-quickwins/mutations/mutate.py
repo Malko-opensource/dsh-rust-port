@@ -33,8 +33,8 @@ M = [
   '        let lane = self.apply_lane.lock().unwrap();\n        let Some(sender) = lane.as_ref().filter(|_| false) else {',
   'plugins::mcp::tests::a_blocked_apply_registers'),
   ('credentials notices delivered per operation', 'plugins/credentials/local.rs',
-  '        let notices = std::mem::take(&mut *self.notices.lock().unwrap());',
-  '        let notices = { let mut all = self.notices.lock().unwrap(); let n = all.len(); all.drain(n.saturating_sub(1)..).collect::<Vec<_>>() };',
+  '(!notices.is_empty()).then(|| notices.remove(0))',
+  'notices.pop()',
   'credentials::tests::notices_keep_operation_order'),
 ]
 env = dict(os.environ, PATH=os.path.expanduser('~/.cargo/bin') + ':/opt/homebrew/bin:' + os.environ['PATH'])

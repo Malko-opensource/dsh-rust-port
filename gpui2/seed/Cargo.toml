@@ -31,3 +31,7 @@ path = "src/shot2b.rs"
 [[bin]]
 name = "gpui3-shot"
 path = "src/shot3.rs"
+
+[[bin]]
+name = "gpui-syntect-shot"
+path = "src/shot_syntect.rs"

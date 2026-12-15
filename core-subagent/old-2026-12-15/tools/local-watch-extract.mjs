@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/local-watch-extract.mjs

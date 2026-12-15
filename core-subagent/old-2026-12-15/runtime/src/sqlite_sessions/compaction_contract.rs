@@ -1,0 +1,1 @@
+../../../../../dsh-rust-port/runtime/src/sqlite_sessions/compaction_contract.rs

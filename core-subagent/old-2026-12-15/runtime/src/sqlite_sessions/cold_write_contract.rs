@@ -1,0 +1,1 @@
+../../../../../dsh-rust-port/runtime/src/sqlite_sessions/cold_write_contract.rs

@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/desktop-quit-lifecycle.test.mjs

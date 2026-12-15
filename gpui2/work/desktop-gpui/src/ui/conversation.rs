@@ -11,6 +11,7 @@ use crate::host::ShellHost;
 use crate::model::{
     approval::{self, Answer, Desk},
     composer::{self, BarFacts, Effect, Primary, Settled, SubmitMachine},
+    highlight,
     markdown,
     scroll_follow::{Metrics, ScrollFollow, TRANSCRIPT_THRESHOLD},
     tool_card::{self, RowState},
@@ -129,8 +130,24 @@ impl Conversation {
             _subscriptions: vec![input, pending],
         };
         conversation.open(cx);
+        conversation.follow_highlights(cx);
         conversation.approvals_changed(window, cx);
         conversation
+    }
+
+    /// Re-render when the highlight thread publishes code-block colours
+    /// (blocks render plain until theirs arrive).
+    fn follow_highlights(&mut self, cx: &mut Context<Self>) {
+        let mut updates = highlight::updates();
+        let id = self.next_task;
+        self.next_task += 1;
+        self.tasks.insert(id, cx.spawn(async move |this, cx| {
+            while updates.changed().await.is_ok() {
+                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                    break;
+                }
+            }
+        }));
     }
 
     /// Follow the Session: snapshot, then live frames.

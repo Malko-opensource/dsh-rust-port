@@ -1871,17 +1871,23 @@ async fn a_refused_command_attachment_settles_as_an_error_result() {
 // ------------------------------------- resume permissionMode (resume.spec.ts)
 
 fn mount_permissions(h: &Harness) {
-    struct UnusedShell;
+    mount_permissions_with(h, "danger-full-access", "never");
+}
+
+/// resume.spec.ts `withPermissions`: sandbox policy `mode`, a shell that
+/// reports it, approval `policy`, permission presets.
+fn mount_permissions_with(h: &Harness, mode: &'static str, policy: &str) {
+    struct UnusedShell(&'static str);
     impl ServiceBridge for UnusedShell {
         fn project(&self) -> Option<Value> {
             // `get sandboxMode() { return this.ctx.sandboxPolicy.defaultMode }`
-            Some(json!({"sandboxMode": "danger-full-access"}))
+            Some(json!({"sandboxMode": self.0}))
         }
     }
-    h.ctx.provide("shell", Arc::new(()), Some(Arc::new(UnusedShell))).unwrap();
+    h.ctx.provide("shell", Arc::new(()), Some(Arc::new(UnusedShell(mode)))).unwrap();
     for (name, config) in [
-        ("@deepseek-ai/dsh-sandbox-policy", json!({"mode": "danger-full-access", "workspaceRoot": h.cwd()})),
-        ("@deepseek-ai/dsh-user-approval", json!({"policy": "never"})),
+        ("@deepseek-ai/dsh-sandbox-policy", json!({"mode": mode, "workspaceRoot": h.cwd()})),
+        ("@deepseek-ai/dsh-user-approval", json!({"policy": policy})),
         ("@deepseek-ai/dsh-permission-presets", json!({})),
     ] {
         let plugin = crate::plugins::permissions::plugin(name).unwrap();
@@ -1911,6 +1917,13 @@ async fn rejects_unsupported_permission_overrides_before_opening_history_and_per
         "session/resume permissionMode requires the permission-presets service"
     );
     mount_permissions(&h);
+    // The preset resolves before history is read: a missing Session with an
+    // unknown preset reports the preset.
+    let missing = h
+        .call("session/resume", json!({"sessionId": "missing", "permissionMode": "unknown"}))
+        .await
+        .unwrap_err();
+    assert!(missing.contains("unknown preset"), "{missing}");
     let unknown = h
         .call("session/resume", json!({"sessionId": "saved", "permissionMode": "unknown"}))
         .await
@@ -1926,7 +1939,9 @@ async fn applies_an_explicit_permission_preset_before_resumed_execution() {
     let dir = Arc::new(temp_dir());
     saved_session(&dir).await;
     let h = harness_in(dir, vec![]);
-    mount_permissions(&h);
+    // Defaults derive workspace-write: only the explicit override yields
+    // danger-full-access.
+    mount_permissions_with(&h, "workspace-write", "ask");
     h.initialize().await;
     h.call("session/resume", json!({"sessionId": "saved", "permissionMode": "danger-full-access"})).await.unwrap();
     let agent: AgentRef = h.agent("saved").unwrap();

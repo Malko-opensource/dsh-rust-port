@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/windows-package-resources.mjs

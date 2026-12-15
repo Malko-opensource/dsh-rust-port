@@ -1,0 +1,8 @@
+**SHOULD-FIX:** The Windows send path ignores the result of `FlushFileBuffers`. If the owner disconnects before reading a complete line, `acquire()` can still return `Secondary` even though no activation was delivered. The flush also has no client-side timeout: the 2-second limit bounds `read_line` once a reader starts, but does not bound a client waiting for the accept thread to run. Handle flush failure and set a finite wait if a bounded second launch is required.
+
+**NIT:** Treating `ERROR_NO_DATA` as a connection to read is consistent with the close-before-`ConnectNamedPipe` race. The patch touches only `#[cfg(windows)]` pipe code, so Unix behavior is unchanged.
+
+The Git fixture helper matches `harness.ts` for the listed config variables and hooks setting; product command steps still use ambient configuration. Looking at `args[2]` after the two `-c` arguments is correct. The workflow’s Bash escaping preserves PowerShell’s `$` variables on Windows; the Linux commands are ordinary runner commands.
+
+**Verdict: fix.**
+EXIT 0

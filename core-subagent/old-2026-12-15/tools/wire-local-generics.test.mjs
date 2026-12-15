@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/wire-local-generics.test.mjs

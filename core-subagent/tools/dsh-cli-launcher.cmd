@@ -1,1 +1,4 @@
-../../../dsh-rust-port/tools/dsh-cli-launcher.cmd
+@echo off
+setlocal DisableDelayedExpansion
+"%~dp0dsh.exe" %*
+exit /b %ERRORLEVEL%

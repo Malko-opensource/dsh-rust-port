@@ -1,0 +1,189 @@
+[
+ {
+  "name": "M1 scoped prompt entries visible to every agent",
+  "file": "plugin_host/registries/system_prompt.rs",
+  "from": ".is_none_or(|receiver| Some(receiver.as_str()) == agent)",
+  "to": ".is_none_or(|_| true)",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M2 meta drops parentSession",
+  "file": "plugins/subagent/interim_host.rs",
+  "from": "parent_session: text(\"parentSession\"),",
+  "to": "parent_session: None,",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M3 setup failure loses its SubagentError",
+  "file": "plugins/subagent/interim_host.rs",
+  "from": "                    *failed.lock().unwrap() = Some(error);\n                    text",
+  "to": "                    drop(error);\n                    text",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M4 options drop subagentDepth",
+  "file": "plugins/subagent/interim_host.rs",
+  "from": "        subagent_depth: options.subagent_depth,\n    }\n}\n\n/// The refusal",
+  "to": "        subagent_depth: None,\n    }\n}\n\n/// The refusal",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M5 owner_ctx falls back to the service context",
+  "file": "plugins/subagent/interim_host.rs",
+  "from": ".ok_or_else(|| Failure::Other(OWNER_ENDED.into()))\n    }",
+  "to": ".or_else(|| Some(self.ctx.clone())).ok_or_else(|| Failure::Other(OWNER_ENDED.into()))\n    }",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M6 durable header without type",
+  "file": "plugins/subagent/interim_host.rs",
+  "from": "fields.entry(\"type\").or_insert_with(|| \"session\".into());",
+  "to": "let _ = fields;",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M7 sessionQuery without live projections",
+  "file": "plugins/subagent/session_host_binding.rs",
+  "from": "ProjectionRegistry::configured(|_| false).with_live(projections)",
+  "to": "{ drop(projections); ProjectionRegistry::configured(|_| false) }",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M8 model.current drops the effort",
+  "file": "plugins/subagent/interim_host.rs",
+  "from": "            reasoning_effort: selection.reasoning_effort,\n        }))",
+  "to": "            reasoning_effort: None,\n        }))",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M9 unseeded child gets an inherited count",
+  "file": "plugins/subagent/interim_host.rs",
+  "from": "options.seed.as_ref().map(|_| options.inherited_event_count)",
+  "to": "Some(options.inherited_event_count)",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M10 scoped context replaces nothing",
+  "file": "plugin_host/registries/system_prompt.rs",
+  "from": "Some(index) if scoped => contexts[index] = entry.clone(),",
+  "to": "Some(_index) if scoped => {}",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M11 subagent.started for any parented Session",
+  "file": "sdk_cli/server.rs",
+  "from": "                if header.get(\"origin\").and_then(Value::as_str) != Some(\"subagent\") {\n                    return;\n                }",
+  "to": "",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M12 subagent.finished for out-of-process runs",
+  "file": "sdk_cli/server.rs",
+  "from": "                if info.get(\"local\").and_then(Value::as_bool) != Some(true) {\n                    return;\n                }",
+  "to": "",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M13 no session/created emission",
+  "file": "plugins/agent_loop.rs",
+  "from": "contained(&self.ctx, crate::plugin_host::registries::agents::SessionCreated::NAME, || listener(&created));",
+  "to": "let _ = (&listener, &created);",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M14 max-tokens reported ok without the option",
+  "file": "sdk_cli/server.rs",
+  "from": "let ok = stop == \"completed\" || (stop == \"max-tokens\" && server.options.max_tokens_as_success);",
+  "to": "let ok = stop == \"completed\" || stop == \"max-tokens\";",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M15 the orphan of an owner that ended during setup is kept",
+  "file": "plugins/subagent/interim_host.rs",
+  "from": "                if let Some(orphan) = agents.get(&session_id) {\n                    let _ = agents.dispose_agent(&orphan).await;\n                }",
+  "to": "let _ = &session_id;",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M16 live() only finds listed agents",
+  "file": "plugins/subagent/interim_host.rs",
+  "from": ".and_then(|agents| agents.registered(&self.handle))",
+  "to": ".and_then(|agents| agents.get(&self.handle.id()))",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ },
+ {
+  "name": "M17 session-query config gate removed",
+  "file": "plugins/subagent/session_host_binding.rs",
+  "from": "check_session_query_config(&config)?;",
+  "to": "let _ = &config;",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ }
+]

@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/component-menu.mjs

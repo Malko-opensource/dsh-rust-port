@@ -779,3 +779,32 @@ Use the local cross-check for now (`x86_64-pc-windows-msvc`, fake cl in wincheck
   1. The desktop profile mounts no tools (`tools: []`). Real tool cards and approvals need fs/shell in the desktop root.
   2. The Host gateway has no client-side `$events` call/result waterfall (`approval/request` is not in EMIT_EVENTS). The Svelte app and webview islands need it.
 - Not in this slice: input triggers, attachments, queue edits, permission presets, model choice.
+- 2026-12-15: gpui3 finished and landed (cycle 24). Added subagent-seams (replay cause 1). Resources: load 11.4/12, 12 GB free, 2 builds running, swap 0. Workers now: ci-verify, quickwins, subagent-seams.
+
+### 2026-12-15 — syntect fetched once (E-220, user approval relayed by the parent session)
+- In the scratch copy gpui2/syntect-fetch/desktop-gpui: `cargo add syntect --no-default-features --features default-fancy`, then `cargo fetch`.
+- Pinned: syntect 5.3.0 plus 10 new crates (bincode, bit-set, bit-vec, fancy-regex 0.16.2, linked-hash-map, plist, quick-xml, time-macros, yaml-rust). No onig.
+- The pinned Cargo.toml and Cargo.lock are saved as integrator/syntect-Cargo.{toml,lock}. All later builds are `--offline`.
+- 2026-12-15: started gpui-syntect (code-block highlighting with the pinned syntect, offline). Resources: load 6/12, 18 GB free, 2 builds running, swap 0. Workers now: ci-verify, quickwins, subagent-seams, gpui-syntect (4, matching 4 slots).
+- 2026-12-15: user correction "지원언어를 줄이진마": keep the full default syntect syntax set and report the size only (ledger E-220 updated). Passed on to gpui-syntect.
+
+### 2026-12-15 — cycles 25 + 26 landed (pushed together)
+- **Cycle 25, quickwins:**
+  - SDK `durable_prompt_content` admits images through `attachments`, and `commands.execute` admits command attachments.
+  - `session/resume` applies `permissionMode` through `permissionPresets`, and `initialize` waits for MCP startup.
+  - MCP `sync_tools` registers on the host (StatusCell::on_host, HostRoute::run_await, apply lane).
+  - Credential notices are drained on the host in order (new test).
+  - inline-image-prompt now passes.
+  - Moved causes:
+    - command-attachments now fails like cause 14 (no command/run event);
+    - session-resume needs `session/end-seed` and model re-selection;
+    - mcp-manager needs the passive OAuth client (~590 lines).
+  - Checks: lib suite 2498/0/74 with no skips, desktop 0, desktop-core 0, port tests 571/0, thread policy 208, dsh build 0, **replay 15/48**, no orphans.
+- **Cycle 26, gpui-syntect (E-220):**
+  - Fenced code highlighting with the pinned syntect 5.3.0 (fancy-regex). The full default syntax set and the original's 108-alias table are ported, with a fallback to syntect's own lookup.
+  - Highlighting runs on its own thread, incrementally while streaming, with capped caches.
+  - Release binary +0.86 MiB (+0.80 MiB stripped).
+  - Checks: desktop-gpui lib 130/0/1, conversation_headless 7, flows 4, shell 4. Windows cross-check clean. Mutants 18/19 (the survivor only changes which block colours first).
+  - Screenshot gpui2/screenshots/gpui-syntect.png.
+- Next: cycle 27 adds the extra grammars (E-221).
+- `~/dsh-build/core-quickwins` can be deleted.

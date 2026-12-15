@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/generate-provider-error-patterns.mjs

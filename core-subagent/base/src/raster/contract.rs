@@ -1,0 +1,23 @@
+pub(super) fn media(s:&str)->Option<&'static str>{match s{"png"=>Some("image/png"),"jpeg"=>Some("image/jpeg"),"webp"=>Some("image/webp"),"gif"=>Some("image/gif"),_=>None}}
+pub(super) const UNSUPPORTED_IMAGE: (&str,&str) = ("INVALID_IMAGE","Unsupported or malformed image data.");
+pub(super) const BAD_DECODE: (&str,&str) = ("INVALID_IMAGE","Unsupported or malformed image data.");
+pub(super) const PIXEL_LIMIT: (&str,&str) = ("IMAGE_TOO_MANY_PIXELS","Image exceeds the configured decoded-pixel limit.");
+pub(super) const SIDE_LIMIT: (&str,&str) = ("IMAGE_DIMENSION_TOO_LARGE","Image exceeds the configured per-side pixel limit.");
+pub(super) const INVALID_NORMALIZED: (&str,&str) = ("ATTACHMENT_WRITE_FAILED","Image normalization did not produce a single-frame 8-bit sRGB image with matching metadata.");
+pub const IMAGE_ENCODING_QUALITIES: &[i32] = &[85, 75, 60];
+pub const WEBP_ENCODING_EFFORT: i32 = 0;
+pub(super) const EMPTY_IMAGE: (&str,&str) = ("INVALID_IMAGE","Image is empty.");
+pub(super) const WRONG_IMAGE_TYPE: (&str,&str) = ("IMAGE_TYPE_MISMATCH","Declared image type does not match its bytes.");
+pub(super) const SOURCE_BYTES: (&str,&str) = ("IMAGE_TOO_LARGE","Image exceeds the configured byte limit.");
+pub(super) const DEFAULT_MAX_IMAGE_BYTES: usize = 52428800;
+pub(super) const DEFAULT_MAX_IMAGES_PER_MESSAGE: usize = 20;
+pub(super) const DEFAULT_MAX_MESSAGE_IMAGE_BYTES: usize = 209715200;
+pub(super) const DEFAULT_MAX_IMAGE_PIXELS: usize = 64000000;
+pub(super) const DEFAULT_MAX_IMAGE_DIMENSION: usize = 65535;
+pub(super) const DEFAULT_NORMALIZED_IMAGE_MAX_PIXELS: usize = 4194304;
+pub(super) const DEFAULT_NORMALIZED_IMAGE_MAX_DIMENSION: usize = 8192;
+pub(super) const DEFAULT_NORMALIZED_IMAGE_MAX_BYTES: usize = 4194304;
+pub(super) const DEFAULT_IMAGE_COMPRESSION_CONCURRENCY: usize = 2;
+pub(super) const MAX_IMAGE_COMPRESSION_CONCURRENCY: usize = 8;
+pub(super) const IMAGE_COUNT: (&str,&str) = ("TOO_MANY_IMAGES","Image batch exceeds the configured image-count limit.");
+pub(super) const MESSAGE_BYTES: (&str,&str) = ("IMAGES_TOO_LARGE","Image batch exceeds the configured aggregate image-byte limit.");

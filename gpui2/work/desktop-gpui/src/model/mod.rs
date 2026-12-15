@@ -3,6 +3,7 @@ pub mod approval;
 pub mod composer;
 pub mod deep_link;
 pub mod dock;
+pub mod highlight;
 pub mod markdown;
 pub mod picker;
 pub mod quit;

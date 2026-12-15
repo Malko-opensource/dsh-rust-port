@@ -1,0 +1,4 @@
+- **BLOCKER — unbounded pending work:** [highlight.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/model/highlight.rs:483) caps completed results and sessions at 512, but `pending` has no cap. Rendering a transcript with many distinct code blocks can queue and retain every block’s full text while the single worker catches up. Bound the pending queue, prioritize visible or recent blocks, and add a stress test with more than 512 keys.
+
+- **SHOULD-FIX — quadratic work while streaming:** [highlight.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/model/highlight.rs:352) clones all completed spans and copies the full text into each new result. Tokenization is incremental, but frequent updates to a large block still repeatedly copy its accumulated output. Share immutable completed runs or publish only changed runs, then test repeated small appends to a large block.
+EXIT 0

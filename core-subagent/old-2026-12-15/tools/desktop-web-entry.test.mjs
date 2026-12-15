@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/desktop-web-entry.test.mjs

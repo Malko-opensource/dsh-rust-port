@@ -1,0 +1,4 @@
+- **SHOULD-FIX — queue ordering work runs on the UI thread:** [highlight.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/model/highlight.rs:490) scans up to 512 pending entries whenever an insertion exceeds capacity. Rendering many fenced blocks can repeat that scan for each block while holding the shared mutex. Keep pending requests in an ordered bounded structure, or maintain the oldest key as requests change. The worker’s newest-request scan at line 513 is off the UI thread.
+
+The round 2 cap bounds pending requests, and the newest-request test covers the intended eviction behavior. I found **No BLOCKER**. This was a source review; I did not run a build or tests.
+EXIT 0

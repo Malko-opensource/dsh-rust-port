@@ -1,1 +1,42 @@
-../../../dsh-rust-port/tools/native-errno-support.rs.in
+//! ECMAScript operations used by generated filesystem-error predicates.
+//! Object owners implement the live operations, including proxy traps, inherited
+//! properties, foreign-realm Error identity and thrown getters. The equality
+//! operation performs a single property read followed by strict string equality.
+use std::{convert::Infallible, io};
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Kind { Null, Undefined, Object, Other }
+pub trait ErrnoValue {
+    type Thrown;
+    fn kind(&self) -> Kind;
+    fn instance_of_error(&mut self) -> Result<bool, Self::Thrown>;
+    fn has_code(&mut self) -> Result<bool, Self::Thrown>;
+    fn code_equals(&mut self, ascii: &str) -> Result<bool, Self::Thrown>;
+}
+
+struct FileError(&'static str);
+impl FileError {
+    // Only predicates comparing ENOENT are published for io::Error. The Windows
+    // classification is shared by file reads and the operation history collector.
+    fn new(error: &io::Error) -> Self {
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::Foundation::*;
+            let code = match error.raw_os_error().map(|n| n as u32) {
+                Some(ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND | ERROR_BAD_NETPATH |
+                    ERROR_BAD_PATHNAME | ERROR_DIRECTORY | ERROR_ENVVAR_NOT_FOUND |
+                    ERROR_INVALID_DRIVE | ERROR_INVALID_NAME | ERROR_MOD_NOT_FOUND) => "ENOENT",
+                _ => "",
+            };
+            Self(code)
+        }
+        #[cfg(not(windows))]
+        { Self(if error.kind() == io::ErrorKind::NotFound { "ENOENT" } else { "" }) }
+    }
+}
+impl ErrnoValue for FileError {
+    type Thrown = Infallible;
+    fn kind(&self) -> Kind { Kind::Object }
+    fn instance_of_error(&mut self) -> Result<bool, Infallible> { Ok(true) }
+    fn has_code(&mut self) -> Result<bool, Infallible> { Ok(true) }
+    fn code_equals(&mut self, ascii: &str) -> Result<bool, Infallible> { Ok(self.0 == ascii) }
+}

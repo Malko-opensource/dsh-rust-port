@@ -1,0 +1,13 @@
+[
+ {
+  "name": "M15 the orphan of an owner that ended during setup is kept",
+  "file": "plugins/subagent/interim_host.rs",
+  "from": "                if let Some(orphan) = agents.get(&session_id) {\n                    let _ = agents.dispose_agent(&orphan).await;\n                }",
+  "to": "let _ = &session_id;",
+  "tests": [
+   "plugins::subagent::tests_spine",
+   "scoped_sections_and_contexts",
+   "reports_in_process_subagent"
+  ]
+ }
+]

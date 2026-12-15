@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/platform-client-metadata.mjs

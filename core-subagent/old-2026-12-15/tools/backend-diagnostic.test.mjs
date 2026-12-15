@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/backend-diagnostic.test.mjs

@@ -756,6 +756,8 @@ pub struct LocalCredentialProvider {
     host: Option<crate::mailbox::Mailbox>,
     /// Notices the worker produced, in operation order, not yet delivered.
     notices: Mutex<Vec<Notice>>,
+    /// Whether a delivery is draining `notices`.
+    delivering: AtomicBool,
     spec: Spec,
     state: Mutex<State>,
     closed: AtomicBool,
@@ -783,6 +785,7 @@ impl LocalCredentialProvider {
             ctx: ctx.clone(),
             host: ctx.get::<crate::mailbox::Mailbox>("hostMailbox").map(|mailbox| (*mailbox).clone()),
             notices: Mutex::default(),
+            delivering: AtomicBool::new(false),
             spec,
             state: Mutex::default(),
             closed: AtomicBool::new(false),
@@ -809,8 +812,11 @@ impl LocalCredentialProvider {
     ) -> BoxFuture<'static, Result<T, String>> {
         let (sender, receiver) = tokio::sync::oneshot::channel();
         let queued = self.submit(move |me| {
-            if sender.send(operation(me)).is_err() {
-                // The caller stopped waiting: the notices still go out.
+            // With a host mailbox the worker also schedules delivery, so a
+            // future dropped after this send strands nothing (a delivery
+            // finding the queue drained does nothing). Without one, the
+            // awaiting caller delivers, unless it already stopped waiting.
+            if sender.send(operation(me)).is_err() || me.host.is_some() {
                 me.deliver();
             }
         });
@@ -871,12 +877,27 @@ impl LocalCredentialProvider {
         }
     }
 
+    /// Drain the queue one notice at a time. A delivery that starts while
+    /// another runs (a listener driving a credential write to completion)
+    /// leaves its notices to the running one, which keeps the order.
     fn fan_out(&self) {
-        let notices = std::mem::take(&mut *self.notices.lock().unwrap());
-        for notice in notices {
-            match notice {
-                Notice::Reference(reference) => notify_updated(&self.ctx, &reference),
-                Notice::Record(key) => notify_record_updated(&self.ctx, &key),
+        while !self.delivering.swap(true, Ordering::SeqCst) {
+            loop {
+                let next = {
+                    let mut notices = self.notices.lock().unwrap();
+                    (!notices.is_empty()).then(|| notices.remove(0))
+                };
+                match next {
+                    Some(Notice::Reference(reference)) => notify_updated(&self.ctx, &reference),
+                    Some(Notice::Record(key)) => notify_record_updated(&self.ctx, &key),
+                    None => break,
+                }
+            }
+            self.delivering.store(false, Ordering::SeqCst);
+            // A notice queued after the last check and before the release
+            // found the guard held: go round again for it.
+            if self.notices.lock().unwrap().is_empty() {
+                break;
             }
         }
     }

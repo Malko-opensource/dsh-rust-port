@@ -1,0 +1,1 @@
+../../../../dsh-rust-port/runtime/src/dump_contracts.rs

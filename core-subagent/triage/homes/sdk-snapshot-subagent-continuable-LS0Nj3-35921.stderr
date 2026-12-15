@@ -1,0 +1,2 @@
+dsh: [compaction-basic (@deepseek-ai/dsh-compaction-basic)] step compaction failed: compaction-basic: no context capacity for deepseek-official/deepseek-v4-flash; configure contextWindow on that adapter model; continuing the turn
+dsh: [agent (@deepseek-ai/dsh-agent)] session b89a2007-9da8-4898-a885-fcc2bba9eee7: llm-replay: script exhausted — session requested model call #3 but its script has only 2; re-record the scenario

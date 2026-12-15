@@ -175,7 +175,7 @@ impl StatusCell {
         job: J,
     ) -> Result<tokio::sync::oneshot::Receiver<T>, J> {
         let lane = self.apply_lane.lock().unwrap();
-        let Some(sender) = lane.as_ref().filter(|_| false) else {
+        let Some(sender) = lane.as_ref() else {
             return Err(job);
         };
         let (reply, answer) = tokio::sync::oneshot::channel();

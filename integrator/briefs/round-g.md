@@ -90,3 +90,16 @@ From handoff/replay-triage.md:
 Also the gpui2b finding: `credentials::notify_updated` runs listeners from the `dsh-credentials-local` thread, which trips the assert at `plugin_host/events.rs:45`. Move the notification onto the host.
 
 Goal: replay > 14/48, with each newly passing scenario named.
+
+## subagent-seams (Round H, added after cycle 24; check crate core-subagent, build dir ~/dsh-build/core-subagent)
+This is cause 1 in handoff/replay-triage.md (9 scenarios): spawn-in-process, fork-in-process, mixed, continuable, continuable-inheritance, list-agents, send-message, activation-limit, team-default-enabled.
+
+Wire `plugins/subagent/interim_host.rs` (`SpineHost`) to the spine, following the plan in replay-triage.md:
+1. create/resume over `Agents::create_with`/`resume_with`;
+2. a real `ChildScope` over the child Context (tool registration, guard, tools/result, restrict, sections, working directory, presets);
+3. options/model over the existing handle methods;
+4. stat/read over SessionPersistence, and sessionQuery through `session_host_binding::observer`.
+
+Behaviour must match the original (`packages/subagent*`). Child logs must match the recorded fixtures.
+
+This is expected to take 2–3 rounds. Deliver this round's slice as a patch that keeps everything green, and name which scenarios pass and what is left. Scenarios that also need JS-bridge listeners (cause 3) may stay failing; name them.

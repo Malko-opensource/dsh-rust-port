@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/product-view-part-call.mjs

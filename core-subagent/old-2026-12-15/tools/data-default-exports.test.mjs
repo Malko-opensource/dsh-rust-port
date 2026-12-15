@@ -1,0 +1,1 @@
+../../../dsh-rust-port/tools/data-default-exports.test.mjs
