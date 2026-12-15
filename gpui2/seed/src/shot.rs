@@ -21,6 +21,13 @@ fn main() {
     let host = ShellHost::start().unwrap();
     gpui_platform::application().run(move |cx: &mut App| {
         app::install(host.clone(), AppOptions { home, mount: MountOptions { loopback: true } }, cx);
+        // Registered after the shell's fallback: its future is polled after it.
+        let probe = host.clone();
+        cx.on_app_quit(move |_| {
+            let probe = probe.clone();
+            async move { println!("system quit: backend closed = {}", probe.is_closed()); }
+        })
+        .detach();
         app::show_main(cx);
         cx.spawn(async move |cx| {
             let pause = |ms| cx.background_executor().timer(Duration::from_millis(ms));
@@ -48,7 +55,12 @@ fn main() {
             });
             pause(800).await;
             cx.update(|cx| save(cx, &out, "gpui2-settings.png"));
-            cx.update(app::request_quit);
+            // A system-initiated quit (no Quit action), with a request in flight.
+            cx.update(|cx| {
+                let main = cx.global::<ShellApp>().main.unwrap();
+                main.update(cx, |shell, _, cx| shell.refresh_list(cx)).unwrap();
+                cx.quit();
+            });
         }).detach();
     });
     println!("quit cleanly");

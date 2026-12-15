@@ -9,9 +9,11 @@
 //! close the Backend on a thread of its own while GPUI keeps running, and
 //! only then `cx.quit()`. A quit the system starts (logout, Dock → Quit on
 //! macOS) bypasses the shell's action; its `on_app_quit` fallback closes the
-//! Backend with a bounded wait.
+//! Backend after GPUI dropped the windows, with a bounded wait. Every task a
+//! view starts is owned by the view (see `Shell::hold`), so dropping the
+//! windows releases the Host admissions those tasks held.
 use crate::host::{MountOptions, ShellHost};
-use crate::model::quit::{QuitFlow, Step};
+use crate::model::quit::{CloseOutcome, QuitFlow, Step};
 use crate::ui::shell::{self, OpenSettings, Shell};
 use crate::ui::text_input;
 use gpui::{
@@ -62,6 +64,23 @@ pub fn install(host: Arc<ShellHost>, options: AppOptions, cx: &mut App) {
         quit_after_close: None,
     });
     cx.on_action(|_: &Quit, cx| request_quit(cx));
+        // The system's own quit (logout, Dock → Quit) skips the action. GPUI
+        // runs quit observers, then drops every window (and with them the
+        // views' tasks and the Host admissions they hold), then polls the
+        // observers' futures for 200 ms. So the close starts in the future,
+        // after the windows are gone, and waits there (bounded) for the
+        // Backend: nothing on this thread still holds an admission.
+        let fallback = cx.global::<ShellApp>().host.clone();
+        cx.on_app_quit(move |cx| {
+            let pending = cx.global::<ShellApp>().quit_after_close.is_none() && !fallback.is_closed();
+            let host = fallback.clone();
+            async move {
+                if pending && !host.shutdown_blocking(FALLBACK_CLOSE_WAIT) {
+                    eprintln!("Desktop Host cleanup did not finish before the app quit");
+                }
+            }
+        })
+        .detach();
     // Settings from the menu: forward to the main window's view.
     cx.on_action(|_: &OpenSettings, cx| {
         if let Some(main) = cx.global::<ShellApp>().main {
@@ -81,7 +100,13 @@ pub fn request_quit(cx: &mut App) {
 
 fn run_step(step: Step, cx: &mut App) {
     match step {
-        Step::Nothing | Step::Restore => {}
+        Step::Nothing => {}
+        // Declined, or the close could not start: the window comes back.
+        Step::Restore => {
+            if cx.global::<ShellApp>().main.is_none() {
+                show_main(cx);
+            }
+        }
         Step::Inspect => {
             let host = cx.global::<ShellApp>().host.clone();
             cx.spawn(async move |cx| {
@@ -129,9 +154,13 @@ fn run_step(step: Step, cx: &mut App) {
             app.main = None;
             let finished = app.host.shutdown_in_background();
             cx.spawn(async move |cx| {
-                let _ = finished.await;
+                // A dropped sender: the close never ran.
+                let outcome = finished.await.unwrap_or_else(|_| CloseOutcome::NotStarted("Desktop Host cleanup stopped".into()));
                 cx.update(|cx| {
-                    let step = cx.global_mut::<ShellApp>().quit.backend_closed();
+                    if let CloseOutcome::NotStarted(error) = &outcome {
+                        eprintln!("{error}");
+                    }
+                    let step = cx.global_mut::<ShellApp>().quit.close_finished(outcome);
                     run_step(step, cx);
                 });
             })
@@ -203,18 +232,6 @@ pub fn run(options: AppOptions, host: Arc<ShellHost>, instance: Option<crate::pl
     application.run(move |cx: &mut App| {
         install(host.clone(), options, cx);
         menus(cx);
-        // The system's own quit (logout, Dock → Quit) skips the action: close
-        // the Backend here, waiting a bounded time on this thread.
-        let fallback = host.clone();
-        cx.on_app_quit(move |cx| {
-            if cx.global::<ShellApp>().quit_after_close.is_none() && !fallback.is_closed() {
-                if !fallback.shutdown_blocking(FALLBACK_CLOSE_WAIT) {
-                    eprintln!("Desktop Host cleanup did not finish before the app quit");
-                }
-            }
-            async {}
-        })
-        .detach();
         if let Some(mut instance) = instance {
             cx.spawn(async move |cx| {
                 while let Some(_activation) = instance.activations.recv().await {

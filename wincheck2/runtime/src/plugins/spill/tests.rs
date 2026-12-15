@@ -412,7 +412,9 @@ fn the_default_discovery_base_is_the_os_tmpdir() {
     #[cfg(unix)]
     {
         assert!(!tmp.ends_with('/') || tmp == "/");
-        let expected = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".into());
+        // Node reads `TMPDIR`, then `TMP`, then `TEMP`, else `/tmp`.
+        let set = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+        let expected = set("TMPDIR").or_else(|| set("TMP")).or_else(|| set("TEMP")).unwrap_or_else(|| "/tmp".into());
         assert_eq!(tmp, expected.trim_end_matches('/'));
     }
     // Node reads `TEMP`, then `TMP`, else `%SystemRoot%\temp` (or `%windir%`)

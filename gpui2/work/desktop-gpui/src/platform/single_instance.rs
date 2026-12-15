@@ -12,6 +12,10 @@
 //! reports [`Instance::Primary`] there today).
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 use tokio::sync::mpsc;
 
 /// A later launch's arguments (without the program path).
@@ -55,6 +59,12 @@ pub fn socket_path(data: &Path) -> PathBuf {
     std::env::temp_dir().join(format!("dsh-gpui-{:016x}.sock", hasher.finish()))
 }
 
+/// Connections read at the same time.
+const MAX_READERS: usize = 8;
+
+/// The longest activation line read (arguments of one launch).
+const MAX_LINE: u64 = 64 * 1024;
+
 /// Encode one activation line.
 pub fn encode(args: &[String]) -> String {
     serde_json::to_string(args).expect("strings encode") + "\n"
@@ -71,6 +81,8 @@ pub fn acquire(data: &Path, args: &[String]) -> io::Result<Instance> {
     use std::fs::{File, TryLockError};
     use std::os::unix::net::{UnixListener, UnixStream};
     std::fs::create_dir_all(data)?;
+    // One spelling per profile: the socket path hashes the canonical path.
+    let data = &std::fs::canonicalize(data)?;
     let lock = File::options().create(true).truncate(false).write(true).open(data.join("single-instance.lock"))?;
     let socket = socket_path(data);
     match lock.try_lock() {
@@ -79,16 +91,39 @@ pub fn acquire(data: &Path, args: &[String]) -> io::Result<Instance> {
             let _ = std::fs::remove_file(&socket);
             let listener = UnixListener::bind(&socket)?;
             let (sender, activations) = mpsc::unbounded_channel();
+            let readers = Arc::new(AtomicUsize::new(0));
             std::thread::Builder::new().name("dsh-single-instance".into()).spawn(move || {
                 for stream in listener.incoming() {
                     let Ok(stream) = stream else { continue };
-                    let mut line = String::new();
-                    if io::BufReader::new(stream).read_line(&mut line).is_ok() {
-                        if let Some(activation) = decode(&line) {
-                            if sender.send(activation).is_err() {
-                                break;
+                    // One reader per connection, bounded in time and size: a
+                    // client that never finishes its line holds up nobody.
+                    // A burst of clients gets a bounded number of readers;
+                    // the rest are dropped (the launcher retries or gives up).
+                    if readers.fetch_add(1, Ordering::AcqRel) >= MAX_READERS {
+                        readers.fetch_sub(1, Ordering::AcqRel);
+                        continue;
+                    }
+                    let slot = readers.clone();
+                    let reader_sender = sender.clone();
+                    let spawned = std::thread::Builder::new().name("dsh-single-instance-read".into()).spawn(move || {
+                        let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(2)));
+                        let mut line = String::new();
+                        let mut reader = io::BufReader::new(io::Read::take(stream, MAX_LINE));
+                        // Only a complete line counts (EOF or the size limit
+                        // before the newline is a broken launch).
+                        if reader.read_line(&mut line).is_ok() && line.ends_with('\n') {
+                            if let Some(activation) = decode(&line) {
+                                let _ = reader_sender.send(activation);
                             }
                         }
+                        slot.fetch_sub(1, Ordering::AcqRel);
+                    });
+                    // No reader thread: give the slot back.
+                    if spawned.is_err() {
+                        readers.fetch_sub(1, Ordering::AcqRel);
+                    }
+                    if sender.is_closed() {
+                        break;
                     }
                 }
             })?;
@@ -146,7 +181,37 @@ mod tests {
     }
 
     #[test]
+    fn a_silent_client_does_not_block_later_activations() {
+        let dir = tempfile::tempdir().unwrap();
+        let Instance::Primary(mut primary) = acquire(dir.path(), &[]).unwrap() else { panic!("first is primary") };
+        let real = std::fs::canonicalize(dir.path()).unwrap();
+        // Connects and never sends a line.
+        let _silent = std::os::unix::net::UnixStream::connect(socket_path(&real)).unwrap();
+        // Another spelling of the same profile reaches the same socket.
+        let spelled = dir.path().join(".").join("");
+        assert!(matches!(acquire(&spelled, &["again".to_string()]).unwrap(), Instance::Secondary));
+        let mut got = None;
+        for _ in 0..300 {
+            if let Ok(activation) = primary.activations.try_recv() {
+                got = Some(activation);
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(got.expect("delivered despite the silent client").args, ["again"]);
+    }
+
+    #[test]
     fn activation_lines_round_trip_and_reject_garbage() {
+        // A line cut off before its newline is not an activation.
+        let dir = tempfile::tempdir().unwrap();
+        let Instance::Primary(mut primary) = acquire(dir.path(), &[]).unwrap() else { panic!("first is primary") };
+        let real = std::fs::canonicalize(dir.path()).unwrap();
+        let mut cut = std::os::unix::net::UnixStream::connect(socket_path(&real)).unwrap();
+        cut.write_all(encode(&["cut".to_string()]).trim_end().as_bytes()).unwrap();
+        drop(cut);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(primary.activations.try_recv().is_err());
         let args = vec!["a b".to_string(), "\"q\"".to_string()];
         assert_eq!(decode(&encode(&args)).unwrap().args, args);
         assert!(decode("not json\n").is_none());

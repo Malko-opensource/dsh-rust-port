@@ -43,3 +43,32 @@ also Linux), context 3, terminal/bash/controller 3, tool_terminal, office profil
 sdk_cli, profile_preflight, operation_history, desktop_profile/settings 2, and schedule_activity::destination::
 reuses_a_durable_reservation_and_reopens_a_dormant_session (now: host-thread assertion at sqlite_sessions/live.rs:108,
 LiveSqliteSessions::create reached from spawn_blocking in the schedule area — same pattern as the session_fork fix).
+
+## 2026-12-15 — win-rest (remaining Windows-only failures after winbugs)
+Farm wincheck2 re-synced from shared a5baaaca (cycle 17), later merged with cycle 18 (47e45d24, testfix). Deliverable
+integrator/winrest.patch (27 files, `git apply --check -p1` clean on shared 47e45d24; rebuild with wincheck2/.mkpatch-winrest.sh).
+GPT review: round 1 two SHOULD-FIX (Windows tmpdir fallback in the test; ENOTDIR mapping only for an ancestor file), both fixed;
+round 2 one SHOULD-FIX (Unix tmpdir test should mirror TMPDIR/TMP/TEMP), fixed; verdict "integrate"
+(reviews/winrest.round1.out, reviews/winrest.out).
+Product fixes (behave as the original on Windows): ssh-config discovery realpath in Node spelling (no \\?\); spill node_tmpdir =
+permissions::sandbox::tmpdir (TEMP before TMP) and Windows recursive mkdir under a file -> ENOTDIR (MKDirpSync); expr dshHomePath via
+paths::join (normalizing, win32 separators); install_spec node_resolve = paths::resolve (win32 resolve adds the current drive);
+skill file realpath in Node spelling. Tests: POSIX fixtures made platform-aware (win32 join/resolve forms, drive-qualified homes,
+dunce realpath, SBPL escaping, `/`-normalized file-reference query), real-shell terminal tests cfg(unix) (original skips them on
+win32), skill rename-onto-root half cfg(unix) (Windows refuses to rename a watched directory), operation_history share-mode test
+skips when the host does not enforce share mode 0, schedule_activity: 4 Windows-only ignores removed (pass on macOS).
+CI (throwaway ci/winrest, Windows only; desktop and gpui-spike off on the branch):
+- 49476359561: windows 31.8 min (build 15.0, run 2.0, desktop-core 10.7): runtime 2192/13 (was 2130/49), desktop-core 21/0.
+  Remaining: agentflow 6 + user_questions 1 (fixed since in cycle 18), desktop_profile (fixed in cycle 18), operation_history
+  share-mode (now skips), install_spec link case and skill summary.path (fixed after the run), sdk_cli
+  an_sdk_shutdown_answers_a_pending_wait... and end_of_input_with_a_wait_in_flight... (new on Windows since cycle 17, passed in
+  49465153964; not touched by this patch; macOS passes). Log ci/run5-win.log, list ci/run5-win-failed.txt.
+- 49481378240 (0.2 min) and 49481730049 (0.3 min): my mistakes, dispatched on the old commit after a failed commit step, cancelled.
+  They count against the 3-run cap, so the round-2 changes are not run on Windows.
+Round-2 commit (never pushed, clone removed): 47e45d24 + winrest.patch + the branch-only port-ci.yml edit (ubuntu matrix row
+removed, desktop and gpui-spike steps `if: false`; script wincheck2/work/ci-branch-workflow.py).
+Untested on Windows (cross-check compiles them): skill/filesystem.rs realpath spelling, install_spec link test, operation_history
+skip, spill ENOTDIR ancestor check (run 1 passed the spill test with the simpler round-1 mapping), spill tmpdir test
+fallbacks, expr normalization assertion, cycle-18 test fixes on Windows.
+Branch ci/winrest and its Actions cache (12148909477, 399 MB) deleted. Lesson: check every step's exit code before dispatch and
+dispatch only after `git rev-parse origin/ci/<branch>` equals the intended commit.

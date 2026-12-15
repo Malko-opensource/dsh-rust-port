@@ -95,9 +95,10 @@ impl SessionList {
     /// then replay the events recorded since [`SessionList::begin_pull`].
     /// A full pull may drop identities without a removal event.
     pub fn apply_list(&mut self, packet: &str) -> Result<(), String> {
-        let replay = self.pulling.take().unwrap_or_default();
+        // Validate first: a malformed answer keeps the list and the replay log.
         let packet: Value = serde_json::from_str(packet).map_err(|error| error.to_string())?;
         let items = packet["value"]["items"].as_array().ok_or("session/list packet has no items")?;
+        let replay = self.pulling.take().unwrap_or_default();
         let main = self.main_view().map(str::to_owned);
         self.ids.clear();
         self.by_id.clear();
@@ -885,6 +886,12 @@ mod tests {
         sessions.apply_list(r#"{"ok":true,"value":{"items":[{"sessionId":"early","updatedAt":1,"running":false,"blank":false}]}}"#).unwrap();
         assert_eq!(sessions.ids, ["early", "late"]);
         assert!(sessions.by_id["late"].running);
+        // A malformed answer keeps recording; the next good one replays.
+        sessions.begin_pull();
+        sessions.apply_event(r#"{"type":"emit","event":"api-session/status","args":["late",false]}"#).unwrap();
+        assert!(sessions.apply_list("{}").is_err());
+        sessions.apply_list(r#"{"ok":true,"value":{"items":[{"sessionId":"late","updatedAt":5,"running":true}]}}"#).unwrap();
+        assert!(!sessions.by_id["late"].running, "the replay survived the bad answer");
         // Recording stops with the answer.
         sessions.apply_event(r#"{"type":"emit","event":"api-session/removed","args":["late"]}"#).unwrap();
         sessions.apply_list(r#"{"ok":true,"value":{"items":[{"sessionId":"early","updatedAt":1}]}}"#).unwrap();

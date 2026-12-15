@@ -264,3 +264,4 @@ fn quit_closes_the_backend_before_the_app_quits(cx: &mut TestAppContext) {
     assert!(fixture.host.is_closed());
     assert!((**cx).update(|cx| cx.windows().is_empty()), "the windows went first");
 }
+

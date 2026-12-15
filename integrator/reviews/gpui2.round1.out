@@ -1,0 +1,20 @@
+**BLOCKER**
+
+- [app.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/ui/app.rs:136) calls `backend_closed()` after awaiting the shutdown receiver even if the sender was dropped. [host.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/host.rs:321) drops that sender when the shutdown thread cannot start. That path reaches `cx.quit()` with the Backend still open. Advance the quit flow only after a successful close, and handle shutdown startup failure explicitly.
+
+- [app.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/ui/app.rs:225) runs `shutdown_blocking` on the UI thread in the system quit callback. It can wait five seconds for Backend teardown while GPUI tasks holding Host admissions cannot run—the deadlock described in `handoff/gpui.md`. If the wait expires, GPUI quits while teardown is incomplete. This path needs a quit sequence that keeps the UI executor running until close completes.
+
+**SHOULD-FIX**
+
+- [single_instance.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/platform/single_instance.rs:119) accepts one socket connection at a time and blocks in `read_line()` without a timeout or line limit. A client that connects but sends no newline prevents every later activation from being delivered.
+
+- [sidebar.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/model/sidebar.rs:107) takes and clears the pull replay log before validating the `session/list` packet. A malformed answer loses events received during the pull. Parse first, then commit the list and replay log.
+
+- The Linux island choice is present, but [linux.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/platform/linux.rs:112) has no caller for `init_gtk` or `GlibPump`, and the planned inline/detached island interface is absent. This is unfinished product integration for the section 11 step 2 scope; the reported scratch type check does not establish a Linux build of this crate.
+
+**NIT**
+
+- [single_instance.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/platform/single_instance.rs:56) hashes the supplied data path without canonicalizing it. Different spellings of the same profile can produce different socket paths, causing a secondary launch to time out despite the shared lock.
+
+The event replay and removal-only tab closing are otherwise consistent in the paths inspected. The CI step includes a lockfile and uses `--locked`; Windows and Linux execution remain unverified by the reported macOS tests.
+EXIT 0

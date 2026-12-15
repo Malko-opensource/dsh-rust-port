@@ -1,0 +1,9 @@
+**No BLOCKER.** The round 2 quit finding is addressed: `Backend::close()` now finishes before the explicit path calls `cx.quit()`. A teardown that ran and returned an error is recorded and still exits, consistent with the Tauri quit path. A teardown that could not start restores the window. Runtime-owned Host requests also address the UI admission deadlock identified in round 1.
+
+**SHOULD-FIX**
+
+- [single_instance.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/platform/single_instance.rs:123): if spawning a reader thread fails, the reader count stays incremented. Repeated failures can exhaust all eight slots until the primary process restarts. Decrement the count on the spawn error path.
+- [linux.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/platform/linux.rs): the island entry points still have no caller in this slice. The reported scratch check does not establish that the full crate builds or that the GLib pump works on Linux; keep that as an open step 5 integration check.
+
+The new complete-line rule closes the cut-off activation case. The remaining single-instance issue is failure handling for thread creation, not the earlier unbounded-reader behavior.
+EXIT 0

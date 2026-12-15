@@ -641,3 +641,19 @@ Append these to integrator/integration-todo.md first.
   - Remove the 2 `--skip`s from port-ci.yml once win-rest lands.
   - agentflow `dispatcher.rs` is still keyed by ThreadId with a Condvar; host_thread.rs says to key it by Holder.
 - `~/dsh-build/core-agentflow` can be deleted.
+
+### 2026-12-15 — cycle 19 landed: winrest + port-ci skips removed
+- winrest:
+  - Real Windows bugs fixed: `\\?\` realpath in ssh_config and skill, TEMP/TMP order (node_tmpdir), ENOTDIR for mkdir under a file, `dshHomePath` join, `install_spec` resolve without a drive letter.
+  - Unix-only test assumptions fixed per test, or gated `cfg(unix)` where the original skips on win32.
+  - schedule_activity Windows-only tests un-ignored.
+  - Windows CI run 49476359561 (31.8 min): 2192/13 (was 2130/49); desktop-core 21/0. 8 of the 13 were fixed in cycle 18, 3 more in this patch.
+  - Not run on Windows: the round-2 changes. 2 runs were dispatched by mistake on an old commit and cancelled at 0.2 and 0.3 min; the 3-run cap is used up and no extra run was granted.
+- port-ci.yml: removed the two `--skip`s and their comment, since the hangs are fixed in cycle 18.
+- Checks:
+  - lib suite with no skips: 2484/1/74. The 1 is `shell::bash_local::read_output_is_consuming_marks_stderr_and_separates_sections`, a flake under load ("a[stderr]\nb" instead of "a\n[stderr]\nb"). It passed 5 of 5 alone, and spine-E saw it once too.
+  - desktop-core: 0. desktop: 0. Port tests: 571/0. Thread policy: 208. dsh build: 0. Replay: 12/48. No orphans.
+- Next round:
+  - bash_local separator race, which may be a real ordering bug;
+  - sdk_cli on Windows: `an_sdk_shutdown_answers_a_pending_wait…` and `end_of_input_with_a_wait_in_flight…` (new since cycle 17, timing);
+  - one Windows CI run to verify cycles 18 and 19.

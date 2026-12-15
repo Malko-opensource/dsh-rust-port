@@ -120,6 +120,18 @@ mod tests {
         assert_eq!(pane.active.as_deref(), Some("first"));
     }
 
+    // Ours: the middle tab, where previous and next differ.
+    #[test]
+    fn closing_a_middle_active_tab_prefers_the_previous_one() {
+        let mut pane = DockPane::default();
+        for (index, id) in ["a", "b", "c"].iter().enumerate() {
+            pane.open_tab(tab(id), index).unwrap();
+        }
+        pane.focus_tab("b");
+        pane.close_tab("b");
+        assert_eq!(pane.active.as_deref(), Some("a"));
+    }
+
     #[test]
     fn closing_an_inactive_tab_keeps_focus_and_the_last_leaves_none() {
         let mut pane = DockPane::default();

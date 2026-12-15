@@ -1,6 +1,6 @@
-**SHOULD-FIX — [spill/tests.rs](/Users/potato-m6/factory/dsh-rust-port-checks/wincheck2/runtime/src/plugins/spill/tests.rs:408):** The Windows temp-dir assertion calls `unwrap()` after checking `TEMP` and `TMP`. Node has a fallback when both are absent, so this test can panic in a valid environment; derive the expected fallback too.
+**SHOULD-FIX** — [spill/tests.rs](/Users/potato-m6/factory/dsh-rust-port-checks/wincheck2/runtime/src/plugins/spill/tests.rs:412): the Unix expectation still checks only `TMPDIR` before falling back to `/tmp`. The patched `node_tmpdir()` also checks `TMP` and `TEMP`, so the test fails when `TMPDIR` is unset and either is set. Mirror that fallback order in the test.
 
-**SHOULD-FIX — [spill/local.rs](/Users/potato-m6/factory/dsh-rust-port-checks/wincheck2/runtime/src/plugins/spill/local.rs:94):** The new `create_dir_private` branch maps *any* failure to inspect the target to `ENOTDIR`. Confirm an ancestor file before translating, so an inspection failure such as access denied retains its original error.
+The two round 1 fixes address their reported cases. I found no blocker in the other listed changes or the remaining patch.
 
-I found no Unix assertion weakened by the test edits, and no other product change that diverges from the pinned Node behavior in the reviewed paths. **Verdict: integrate**; the two edge cases are worth fixing.
+**Verdict: integrate** after the test expectation is corrected.
 EXIT 0

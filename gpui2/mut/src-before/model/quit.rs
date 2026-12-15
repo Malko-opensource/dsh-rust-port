@@ -47,17 +47,30 @@ pub const DETAILS: [Option<&str>; 6] = [
     Some("Running tasks will be interrupted, and scheduled tasks will not run while the app is closed."),
 ];
 
+/// How a Backend close ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CloseOutcome {
+    Closed,
+    /// The teardown ran and reported a failure (the Host is stopped as far
+    /// as it could be).
+    Failed(String),
+    /// The close never ran (its thread or runtime could not start).
+    NotStarted(String),
+}
+
 #[derive(Debug, Default)]
 pub struct QuitFlow {
     pub phase: Phase,
     /// The platform confirms quitting with running or scheduled tasks
     /// (the original does on Windows; macOS and Linux quit at once).
     pub confirms: bool,
+    /// The failure a close that ran reported (the quit went ahead).
+    pub close_failure: Option<String>,
 }
 
 impl QuitFlow {
     pub fn new(confirms: bool) -> Self {
-        Self { phase: Phase::Idle, confirms }
+        Self { phase: Phase::Idle, confirms, close_failure: None }
     }
 
     /// A quit request (menu, shortcut, last window closed).
@@ -98,7 +111,37 @@ impl QuitFlow {
         Step::CloseBackend
     }
 
-    /// The Backend finished closing (successfully or not: the app quits either way).
+    /// The close finished. A close that ran and failed still quits, as the
+    /// Tauri shell does (desktop/src/quit.rs logs the cleanup failure, then
+    /// exits): the teardown has stopped the Host, and keeping a windowless
+    /// app alive would not bring it back. A close that never ran does not.
+    pub fn close_finished(&mut self, outcome: CloseOutcome) -> Step {
+        match outcome {
+            CloseOutcome::Closed => self.backend_closed(),
+            CloseOutcome::Failed(error) => {
+                let step = self.backend_closed();
+                if step == Step::QuitApp {
+                    self.close_failure = Some(error);
+                }
+                step
+            }
+            CloseOutcome::NotStarted(_) => self.close_failed(),
+        }
+    }
+
+    /// The Backend could not be closed (its cleanup did not even start):
+    /// the app does not quit with the Backend open; back to idle, so the
+    /// shell restores its window and a later request tries again.
+    pub fn close_failed(&mut self) -> Step {
+        if self.phase != Phase::Closing {
+            return Step::Nothing;
+        }
+        self.phase = Phase::Idle;
+        Step::Restore
+    }
+
+    /// The Backend finished closing (a teardown that reported a failure has
+    /// still stopped the Host: the app quits).
     pub fn backend_closed(&mut self) -> Step {
         if self.phase != Phase::Closing {
             return Step::Nothing;
@@ -122,6 +165,30 @@ mod tests {
         assert_eq!(flow.request(), Step::Nothing);
         assert_eq!(flow.backend_closed(), Step::QuitApp);
         assert_eq!(flow.phase, Phase::Done);
+    }
+
+    #[test]
+    fn a_close_that_ran_and_failed_quits_and_records_why() {
+        let mut flow = QuitFlow::new(false);
+        flow.request();
+        flow.inspected(2);
+        assert_eq!(flow.close_finished(CloseOutcome::Failed("teardown: x".into())), Step::QuitApp);
+        assert_eq!(flow.close_failure.as_deref(), Some("teardown: x"));
+        let mut flow = QuitFlow::new(false);
+        flow.request();
+        flow.inspected(2);
+        assert_eq!(flow.close_finished(CloseOutcome::NotStarted("no thread".into())), Step::Restore);
+        assert_eq!(flow.close_failure, None);
+    }
+
+    #[test]
+    fn a_close_that_cannot_start_does_not_quit() {
+        let mut flow = QuitFlow::new(false);
+        flow.request();
+        assert_eq!(flow.inspected(2), Step::CloseBackend);
+        assert_eq!(flow.close_failed(), Step::Restore);
+        assert_eq!(flow.backend_closed(), Step::Nothing, "no quit after a failed close");
+        assert_eq!(flow.request(), Step::Inspect, "a later request starts over");
     }
 
     #[test]

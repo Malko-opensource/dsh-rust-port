@@ -18,7 +18,7 @@ use crate::model::{
 use crate::ui::text_input::{TextInput, TextInputEvent};
 use crate::ui::theme;
 use gpui::{
-    App, Context, Entity, FocusHandle, Focusable, IntoElement, KeyBinding, PathPromptOptions, Render, SharedString,
+    App, AsyncApp, AsyncWindowContext, Context, WeakEntity, Entity, FocusHandle, Focusable, IntoElement, KeyBinding, PathPromptOptions, Render, SharedString,
     Subscription, Task, Window, actions, div, prelude::*, px,
 };
 use std::{path::PathBuf, sync::Arc};
@@ -71,6 +71,11 @@ pub struct Shell {
     pub live: bool,
     focus: FocusHandle,
     streams: Vec<Task<()>>,
+    /// Request tasks this view started, owned so that dropping the view
+    /// (window closed, app quitting) drops them and the Host admissions
+    /// their requests hold. Each removes itself when done.
+    tasks: std::collections::HashMap<u64, Task<()>>,
+    next_task: u64,
     creating: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -111,6 +116,8 @@ impl Shell {
             live: false,
             focus,
             streams: Vec::new(),
+            tasks: Default::default(),
+            next_task: 0,
             creating: false,
             _subscriptions: vec![subscription],
         };
@@ -133,11 +140,52 @@ impl Shell {
                     })
                     .ok();
                 })
+                // The mount must finish even if this window closes first.
                 .detach();
             }
             None => shell.start_live(cx),
         }
         shell
+    }
+
+    /// Start a request task the view owns (see `tasks`).
+    fn hold(&mut self, cx: &mut Context<Self>, work: impl AsyncFnOnce(WeakEntity<Self>, &mut AsyncApp) + 'static) {
+        let id = self.next_task;
+        self.next_task += 1;
+        let task = cx.spawn(async move |this, cx| {
+            work(this.clone(), cx).await;
+            this.update(cx, |this, _| this.release(id)).ok();
+        });
+        self.tasks.insert(id, task);
+    }
+
+    /// [`Shell::hold`] for work that needs the window.
+    fn hold_in(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+        work: impl AsyncFnOnce(WeakEntity<Self>, &mut AsyncWindowContext) + 'static,
+    ) {
+        let id = self.next_task;
+        self.next_task += 1;
+        let task = cx.spawn_in(window, async move |this, cx| {
+            work(this.clone(), cx).await;
+            this.update(cx, |this, _| this.release(id)).ok();
+        });
+        self.tasks.insert(id, task);
+    }
+
+    /// A held task finished: forget it (detached, as it is still running
+    /// its last poll).
+    fn release(&mut self, id: u64) {
+        if let Some(task) = self.tasks.remove(&id) {
+            task.detach();
+        }
+    }
+
+    /// Request tasks still running (tests).
+    pub fn pending_tasks(&self) -> usize {
+        self.tasks.len()
     }
 
     /// Open the live streams, then pull the list. Events first, so nothing
@@ -212,7 +260,7 @@ impl Shell {
     pub fn refresh_list(&mut self, cx: &mut Context<Self>) {
         self.sessions.begin_pull();
         let host = self.host.clone();
-        cx.spawn(async move |this, cx| {
+        self.hold(cx, async move |this, cx| {
             let listed = host.call("session/list".into(), "{}".into()).await;
             this.update(cx, |this, cx| {
                 if let Err(error) = listed.and_then(|packet| this.sessions.apply_list(&packet)) {
@@ -223,8 +271,7 @@ impl Shell {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
     }
 
     fn on_event(&mut self, frame: String, cx: &mut Context<Self>) {
@@ -317,7 +364,7 @@ impl Shell {
         }
         self.creating = true;
         let host = self.host.clone();
-        cx.spawn(async move |this, cx| {
+        self.hold(cx, async move |this, cx| {
             let created = host.create_session(Some(workspace.clone()), None).await;
             this.update(cx, |this, cx| {
                 this.creating = false;
@@ -331,8 +378,7 @@ impl Shell {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
     }
 
     pub fn set_picker_open(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -376,7 +422,7 @@ impl Shell {
                     multiple: false,
                     prompt: Some(copy::ADD_WORKSPACE.trim_end_matches('…').into()),
                 });
-                cx.spawn_in(window, async move |this, cx| {
+                self.hold_in(window, cx, async move |this, cx| {
                     let answer = match answer.await {
                         Ok(Ok(Some(paths))) => Ok(paths.first().map(|path| path.to_string_lossy().into_owned())),
                         Ok(Ok(None)) | Err(_) => Ok(None),
@@ -388,12 +434,11 @@ impl Shell {
                         cx.notify();
                     })
                     .ok();
-                })
-                .detach();
+                });
             }
             PickerEffect::Adopt(path) => {
                 let host = self.host.clone();
-                cx.spawn_in(window, async move |this, cx| {
+                self.hold_in(window, cx, async move |this, cx| {
                     let created = host.create_workspace(PathBuf::from(path)).await;
                     this.update_in(cx, |this, window, cx| {
                         let effect = this.picker.adopted(created);
@@ -401,8 +446,7 @@ impl Shell {
                         cx.notify();
                     })
                     .ok();
-                })
-                .detach();
+                });
             }
         }
         cx.notify();

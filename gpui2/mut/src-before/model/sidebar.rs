@@ -51,6 +51,10 @@ pub struct SessionList {
     /// Projection values seen for Sessions (`title`, `sessionListMetadata`),
     /// kept apart so a later list pull does not lose them.
     projections: HashMap<String, Projected>,
+    /// Host events applied while a `session/list` pull is in flight; they
+    /// are replayed over its answer (the original's list mutation log), as
+    /// the pull may have been cut before they happened.
+    pulling: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -77,11 +81,24 @@ fn summary_from(item: &Value) -> Option<SessionSummary> {
 }
 
 impl SessionList {
-    /// Replace the list from a `session/list` packet (`{ok, value: {items}}`).
+    /// A `session/list` pull starts: record events until it answers.
+    pub fn begin_pull(&mut self) {
+        self.pulling = Some(Vec::new());
+    }
+
+    /// The pull failed: stop recording.
+    pub fn abandon_pull(&mut self) {
+        self.pulling = None;
+    }
+
+    /// Replace the list from a `session/list` packet (`{ok, value: {items}}`),
+    /// then replay the events recorded since [`SessionList::begin_pull`].
     /// A full pull may drop identities without a removal event.
     pub fn apply_list(&mut self, packet: &str) -> Result<(), String> {
+        // Validate first: a malformed answer keeps the list and the replay log.
         let packet: Value = serde_json::from_str(packet).map_err(|error| error.to_string())?;
         let items = packet["value"]["items"].as_array().ok_or("session/list packet has no items")?;
+        let replay = self.pulling.take().unwrap_or_default();
         let main = self.main_view().map(str::to_owned);
         self.ids.clear();
         self.by_id.clear();
@@ -92,6 +109,9 @@ impl SessionList {
             }
         }
         self.ready = true;
+        for frame in replay {
+            let _ = self.apply_event(&frame);
+        }
         if let Some(main) = main {
             self.set_main_view(Some(&main));
         }
@@ -110,6 +130,9 @@ impl SessionList {
     /// One Host event (`{"type":"emit","event":...,"args":[...]}` from the
     /// `$events` stream). Returns whether the list changed.
     pub fn apply_event(&mut self, frame: &str) -> Result<bool, String> {
+        if let Some(log) = &mut self.pulling {
+            log.push(frame.to_owned());
+        }
         let frame: Value = serde_json::from_str(frame).map_err(|error| error.to_string())?;
         if frame["type"] != "emit" {
             return Ok(false);
@@ -849,6 +872,30 @@ mod tests {
         assert_eq!(sessions.main_view(), Some("s1"));
         assert_eq!(sessions.effective().by_id["s1"].title, "안녕");
         assert!(!sessions.apply_event(r#"{"type":"ready","clientId":"x"}"#).unwrap());
+    }
+
+    // Ours: manager.ts's list mutation log (`recordMutation` replayed over a pull).
+    #[test]
+    fn events_during_a_pull_are_replayed_over_its_answer() {
+        let mut sessions = SessionList::default();
+        sessions.begin_pull();
+        sessions
+            .apply_event(r#"{"type":"emit","event":"api-session/added","args":[{"sessionId":"late","updatedAt":5,"running":true,"blank":false}]}"#)
+            .unwrap();
+        // The pull was cut before `late` existed.
+        sessions.apply_list(r#"{"ok":true,"value":{"items":[{"sessionId":"early","updatedAt":1,"running":false,"blank":false}]}}"#).unwrap();
+        assert_eq!(sessions.ids, ["early", "late"]);
+        assert!(sessions.by_id["late"].running);
+        // A malformed answer keeps recording; the next good one replays.
+        sessions.begin_pull();
+        sessions.apply_event(r#"{"type":"emit","event":"api-session/status","args":["late",false]}"#).unwrap();
+        assert!(sessions.apply_list("{}").is_err());
+        sessions.apply_list(r#"{"ok":true,"value":{"items":[{"sessionId":"late","updatedAt":5,"running":true}]}}"#).unwrap();
+        assert!(!sessions.by_id["late"].running, "the replay survived the bad answer");
+        // Recording stops with the answer.
+        sessions.apply_event(r#"{"type":"emit","event":"api-session/removed","args":["late"]}"#).unwrap();
+        sessions.apply_list(r#"{"ok":true,"value":{"items":[{"sessionId":"early","updatedAt":1}]}}"#).unwrap();
+        assert_eq!(sessions.ids, ["early"]);
     }
 
     // Ours: WorkspaceBrowser's reveal effect (`Object.hasOwn(groupExpansion, currentGroup)`).

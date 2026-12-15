@@ -68,3 +68,39 @@ Farm: `dsh-rust-port-checks/gpui-core` (copies of shared runtime/desktop/tools/i
   - Linux gnu (runtime, desktop-core): same three C libs + ported-runtime (no x86_64-linux-gnu-g++); spike also the GTK/WebKit -sys crates (glib, gio, gobject, gdk, gdk-pixbuf, atk, pango, cairo, javascriptcore, soup3: pkg-config). gpui_platform_linux and gpui_platform checked.
   - desktop-core itself, runtime and gpui-spike are therefore not type-checked for those targets here; PC #3 (msvc) and a Linux machine/CI (port-ci.yml) are the places.
 - Wayland webview islands: options and recommendation in gpui-migration.md §11 (XWayland mode for inline islands; detached top-level windows on Wayland-only; WPE offscreen later).
+
+## 2026-12-15 (new Mac) — step 2, first slice: desktop-gpui shell frame (gpui2)
+
+Brief: integrator/briefs/round-f.md "gpui2"; plan gpui-migration.md §6 step 2, §7, §10, §11.
+Farm: `dsh-rust-port-checks/gpui2/work` (runtime/, desktop-core/, desktop/, tools/ copied from shared a5baaaca; node_modules is a symlink to shared's, package.json copied, for runtime/build.rs). Build dir `~/dsh-build/gpui2` (keep for the next step-2 slices). Farm-only helpers (not in the patch): `gpui2/seed` (`gpui2-seed HOME` seeds a profile; `gpui2-shot HOME OUT` runs the real macOS app, saves frames with `Window::render_to_image`, then does a system-initiated quit and prints whether the Backend closed), `gpui2/linuxcheck` (type-checks platform/linux.rs's backend choice for x86_64-unknown-linux-gnu), `gpui2/mut/run.py` (mutants), `gpui2/mkpatch.sh`.
+
+### What landed in integrator/gpui2.patch (desktop-gpui/ + port-ci.yml step)
+- Toolkit-free: `host.rs` ShellHost over desktop_core::Backend (mount, session/list|create|prompt, `$events` / `session/control` / `session/follow` / Workspace feed pumped to tokio channels from host-thread local tasks, workspace/create, quit roster row, shutdown variants). Every request runs as a task on the shell's tokio runtime (`on_runtime`): GPUI only awaits the JoinHandle, so no UI task ever holds a Host admission. `model/`: sidebar (tree.ts deriveGroups + ordering + a live SessionList: list pull, api-session/added|removed|status|activity, control `title`/`sessionListMetadata`, pull replay log), workspaces feed fold, picker rules + path suffixes, text search (fuzzysort tier approximated), settings ledger/shell, dock tab ops, quit phase machine. `platform/`: single instance (lock + Unix socket, bounded readers; Windows stub), linux (§11 backend choice, XWayland mode, `init_gtk`, `GlibPump`).
+- GPUI: `ui/app.rs` (QuitMode::Explicit; Quit → roster inspection → Windows confirm → windows removed → Backend closes on its own thread while GPUI runs → `cx.quit()`; close that cannot start → window restored; system-initiated quit → `on_app_quit` fallback closes in its future after GPUI dropped the windows, bounded 5 s; menus; single-instance activations; on_reopen), `ui/shell.rs` + `views.rs` (sidebar, dock, picker popover + native folder dialog + folder-error dialog, Settings modal; AccessKit roles/labels everywhere), `ui/text_input.rs` (spike composer generalised).
+- port-ci.yml: step "desktop-gpui tests" (`cargo test --manifest-path desktop-gpui/Cargo.toml --locked --no-fail-fast`) and the debug binary in the artifacts. Not run.
+
+### Results
+- `cargo-q.sh test --offline` in desktop-gpui: lib 54 passed, shell_headless 4 passed (3 runs clean). desktop-core 16 passed / 5 ignored (unchanged crate).
+- Mutants 14/14 caught (quit order, close failure, list main-view, blank-first sectioning, picker settle rule, dock neighbour, settings order, picker refocus, single-instance write/canonical path/complete line, pull replay).
+- Live macOS: screenshots `gpui2/screenshots/gpui2-{main,picker,settings}.png`; single instance: second launch exits in 25 ms; system-initiated quit with a request in flight: Backend closed = true (false before the runtime-owned requests).
+- Linux: crate cross-check stops at GTK/sqlite/zstd/aws-lc -sys build scripts (no pkg-config/sysroot), gpui + gpui_platform_linux checked; `application()` type-checked separately. `init_gtk`/`GlibPump` have no caller until islands land (step 5) — verify on Linux then.
+- GPT gpui2: round 1 2 BLOCKER (quit after a close that never ran; blocking fallback deadlock) + 3 SF + NIT → fixed; round 2 BLOCKER (failed close counted as success) → CloseOutcome; failed-but-run teardown still quits (Tauri parity, accepted in round 3); round 3 "No BLOCKER", SF reader-slot leak fixed, SF Linux entry points left open.
+
+### Known differences (this slice)
+- Sidebar: no per-Session UI status (pending approval/question, unread/failed marks), no running-subagent counts, no search, no flat / nested-folder modes, no manual drag order or pin/archive actions (pins/archives shown from the registry). Titles come only from the `title` projection; with the loopback model they stay "Untitled".
+- Workspace picker: native folder dialog instead of the composed directory-flow slot; no default-Workspace initialisation on first run (onboarding); subsequence-tier ranking differs from fuzzysort inside the tier.
+- Settings: navigation only; section content placeholders; Account row only when signed in is modelled but not wired to account/watch; no onboarding coordinator, connection pill, update indicator.
+- Dock: one pane, Session tabs only; no splits/floats/drag/undo; conversation placeholder (step 3).
+- English copy only; quit confirmation copy shortened to "Quit?" + the original's detail lines (Windows only).
+
+### What the deferred pieces need
+- Tray: GPUI 0.3 has no tray API → platform code under desktop-core or a small crate per OS (macOS NSStatusItem via objc2, Windows Shell_NotifyIcon via windows-rs, Linux StatusNotifierItem/libayatana-appindicator); port shell_tray.rs/shell_tray_contract.rs menu semantics (language, show window, quit → the same QuitFlow); tray "quit" must go through `request_quit`.
+- Deep links: macOS `cx.on_open_urls` (Info.plist CFBundleURLTypes in a real .app bundle), Windows registry + the single-instance pipe carrying argv (shell_protocol `activates_from_launch` / contract rules), Linux .desktop `x-scheme-handler` + argv through the same socket; the activation channel already carries argv (currently only activates).
+- Updates: port the toolkit-free update feed/eligibility/journal/signature/download (desktop/src/update_*) into desktop-core, a GPUI update indicator + mandatory-update window, and quit-for-install through `Backend::stop_for_update` plus QuitFlow (journal QuitRequested as Tauri's begin_stop does).
+- Onboarding: welcome window/flow (welcome_flow.rs, welcome_window), the `settings.onboarding` coordinator (one ordered step at a time while the main Session is blank), first-run default Workspace (`workspace_protocol::initialize_default`), credential entry (welcome credentials in desktop-core) — needs a GPUI modal layer and text inputs (TextInput exists).
+- Also open: Windows single instance (named mutex + pipe), Windows build on PC #3 / CI run of the new step, a real .app bundle (identity, icon, Info.plist), Linux run (GlibPump, XWayland mode).
+
+#### Integrator correction (2026-12-15): screenshots
+In the gpui2 report, `gpui2-main.png`, `gpui2-picker.png` and `gpui2-settings.png` were all the same file: the empty first-start screen.
+- The real picker and settings captures were `picker-small.png` and `settings-small.png`. Both now also sit under the gpui2-* names.
+- `gpui2-main.png` still shows only the empty first start. Re-capture it with seeded Sessions in the next step-2 slice.

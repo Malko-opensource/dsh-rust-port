@@ -17,10 +17,13 @@ use ported_runtime::{
 };
 use serde_json::{json, Value};
 use std::{
+    future::Future,
     path::PathBuf,
     sync::{Arc, Mutex, OnceLock},
 };
 use tokio::sync::mpsc;
+
+pub use crate::model::quit::CloseOutcome;
 
 /// One live frame (JSON text) of a Host stream, or the stream's failure.
 pub type Frame = Result<String, String>;
@@ -108,7 +111,7 @@ impl ShellHost {
     /// Mount the desktop profile under `home` through the Backend, then fire
     /// the root's `appReady` (the window is up). The Host's plugins read
     /// `$DSH_HOME` from the process environment, as in the Tauri shell.
-    pub async fn mount(&self, home: PathBuf, options: MountOptions) -> Result<MountFacts, String> {
+    async fn mount_on_host(&self, home: PathBuf, options: MountOptions) -> Result<MountFacts, String> {
         let runtime = self.runtime.lock().unwrap().as_ref().ok_or("the shell has shut down")?.handle().clone();
         let paths = Self::paths(&home);
         for path in [&paths.home, &paths.data, &paths.resources] {
@@ -145,12 +148,12 @@ impl ShellHost {
 
     /// A unary Session host method (`session/list`, ...): the `{ok, value}`
     /// packet, or the IPC failure text.
-    pub async fn call(&self, endpoint: String, request: String) -> Result<String, String> {
+    async fn call_on_host(&self, endpoint: String, request: String) -> Result<String, String> {
         native_session::session_host_request(|| self.access(), endpoint, request, None).await
     }
 
     /// `session/create` in a Workspace (or a bare `cwd`); the new Session id.
-    pub async fn create_session(&self, workspace_id: Option<String>, cwd: Option<PathBuf>) -> Result<String, String> {
+    async fn create_session_on_host(&self, workspace_id: Option<String>, cwd: Option<PathBuf>) -> Result<String, String> {
         let mut request = serde_json::Map::new();
         if let Some(id) = workspace_id {
             request.insert("workspaceId".into(), json!(id));
@@ -175,7 +178,7 @@ impl ShellHost {
     }
 
     /// `session/prompt` (mode queue).
-    pub async fn prompt(&self, session_id: String, request_id: String, text: String) -> Result<(), String> {
+    async fn prompt_on_host(&self, session_id: String, request_id: String, text: String) -> Result<(), String> {
         let request = json!({
             "sessionId": session_id,
             "requestId": request_id,
@@ -188,7 +191,7 @@ impl ShellHost {
     /// The Host's Remote events (`$events`: `api-session/added|removed|
     /// status|activity|error`), pumped from a local task on the host thread.
     /// Ends when the receiver is dropped or the Host closes its streams.
-    pub async fn events(&self) -> Result<mpsc::UnboundedReceiver<Frame>, String> {
+    async fn events_on_host(&self) -> Result<mpsc::UnboundedReceiver<Frame>, String> {
         let host = self.access()?;
         host.spawn(move |host| async move {
             let streams = (*host.streams).clone();
@@ -223,7 +226,7 @@ impl ShellHost {
 
     /// `session/control`: one baseline of every attached Session's
     /// projections, then per-event projection changes (titles, list metadata).
-    pub async fn control(&self) -> Result<mpsc::UnboundedReceiver<Frame>, String> {
+    async fn control_on_host(&self) -> Result<mpsc::UnboundedReceiver<Frame>, String> {
         let host = self.access()?;
         host.spawn(move |host| async move {
             let session_host = host.session_host.as_ref().ok_or("the profile mounts no Session controller")?;
@@ -236,7 +239,7 @@ impl ShellHost {
 
     /// `session/follow` with the assistant stream (step 3's conversation; the
     /// tests use it to wait for a turn).
-    pub async fn follow(&self, session_id: String) -> Result<mpsc::UnboundedReceiver<Frame>, String> {
+    async fn follow_on_host(&self, session_id: String) -> Result<mpsc::UnboundedReceiver<Frame>, String> {
         let host = self.access()?;
         host.spawn(move |host| async move {
             let session_host = host.session_host.as_ref().ok_or("the profile mounts no Session controller")?;
@@ -256,7 +259,7 @@ impl ShellHost {
     /// one frame per committed change. The feed calls back on the host thread
     /// when a registry commit lands; the subscription ends when the receiver
     /// is gone (next frame) or the Host drops its feed.
-    pub async fn workspaces(&self) -> Result<mpsc::UnboundedReceiver<Frame>, String> {
+    async fn workspaces_on_host(&self) -> Result<mpsc::UnboundedReceiver<Frame>, String> {
         let host = self.access()?;
         host.run(move |host| {
             host.workspace_services.clone()?;
@@ -276,7 +279,7 @@ impl ShellHost {
     }
 
     /// `workspace/create` for a picked directory: the Workspace id.
-    pub async fn create_workspace(&self, path: PathBuf) -> Result<String, String> {
+    async fn create_workspace_on_host(&self, path: PathBuf) -> Result<String, String> {
         let host = self.access()?;
         let request = json!({ "path": path }).to_string();
         let packet = host
@@ -296,6 +299,73 @@ impl ShellHost {
             .ok_or_else(|| format!("workspace/create answered no workspace: {value}"))
     }
 
+    /// Run a request on the shell's tokio runtime and return a future for its
+    /// answer (any executor may await it). The request, and the Host
+    /// admission it holds, live in that runtime task: a UI task dropped or
+    /// parked while the app quits never keeps an admission the Backend's
+    /// teardown waits for.
+    fn on_runtime<T, F, Fut>(self: &Arc<Self>, work: F) -> impl Future<Output = Result<T, String>> + 'static
+    where
+        F: FnOnce(Arc<Self>) -> Fut + Send + 'static,
+        Fut: Future<Output = Result<T, String>> + Send + 'static,
+        T: Send + 'static,
+    {
+        let handle = self.runtime.lock().unwrap().as_ref().map(|runtime| runtime.handle().clone());
+        let host = self.clone();
+        let task = handle.map(|handle| handle.spawn(async move { work(host).await }));
+        async move {
+            match task {
+                Some(task) => task.await.map_err(|error| format!("the request stopped: {error}"))?,
+                None => Err("the shell has shut down".into()),
+            }
+        }
+    }
+
+    /// See `mount_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+    pub fn mount(self: &Arc<Self>, home: PathBuf, options: MountOptions) -> impl Future<Output = Result<MountFacts, String>> + 'static {
+        self.on_runtime(move |host| async move { host.mount_on_host(home, options).await })
+    }
+
+    /// See `call_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+    pub fn call(self: &Arc<Self>, endpoint: String, request: String) -> impl Future<Output = Result<String, String>> + 'static {
+        self.on_runtime(move |host| async move { host.call_on_host(endpoint, request).await })
+    }
+
+    /// See `create_session_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+    pub fn create_session(self: &Arc<Self>, workspace_id: Option<String>, cwd: Option<PathBuf>) -> impl Future<Output = Result<String, String>> + 'static {
+        self.on_runtime(move |host| async move { host.create_session_on_host(workspace_id, cwd).await })
+    }
+
+    /// See `prompt_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+    pub fn prompt(self: &Arc<Self>, session_id: String, request_id: String, text: String) -> impl Future<Output = Result<(), String>> + 'static {
+        self.on_runtime(move |host| async move { host.prompt_on_host(session_id, request_id, text).await })
+    }
+
+    /// See `events_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+    pub fn events(self: &Arc<Self>) -> impl Future<Output = Result<mpsc::UnboundedReceiver<Frame>, String>> + 'static {
+        self.on_runtime(move |host| async move { host.events_on_host().await })
+    }
+
+    /// See `control_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+    pub fn control(self: &Arc<Self>) -> impl Future<Output = Result<mpsc::UnboundedReceiver<Frame>, String>> + 'static {
+        self.on_runtime(move |host| async move { host.control_on_host().await })
+    }
+
+    /// See `follow_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+    pub fn follow(self: &Arc<Self>, session_id: String) -> impl Future<Output = Result<mpsc::UnboundedReceiver<Frame>, String>> + 'static {
+        self.on_runtime(move |host| async move { host.follow_on_host(session_id).await })
+    }
+
+    /// See `workspaces_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+    pub fn workspaces(self: &Arc<Self>) -> impl Future<Output = Result<mpsc::UnboundedReceiver<Frame>, String>> + 'static {
+        self.on_runtime(move |host| async move { host.workspaces_on_host().await })
+    }
+
+    /// See `create_workspace_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+    pub fn create_workspace(self: &Arc<Self>, path: PathBuf) -> impl Future<Output = Result<String, String>> + 'static {
+        self.on_runtime(move |host| async move { host.create_workspace_on_host(path).await })
+    }
+
     /// The quit roster check's dialog row (`desktop_core::quit`).
     pub async fn quit_row(&self) -> usize {
         let inspector = self.access().ok().map(HostUse::detach);
@@ -306,32 +376,48 @@ impl ShellHost {
     /// order, then the thread exits), then stop the shell's runtime. Blocks
     /// nothing; the caller must keep the UI thread running meanwhile (UI
     /// tasks parked on a request hold Host admissions the teardown drains).
-    pub async fn shutdown(&self) {
-        if let Some(backend) = self.backend.get() {
-            if let Err(failure) = backend.close().await {
-                eprintln!("Desktop Host cleanup failed: {}", failure.message_string());
-            }
+    ///
+    /// The answer is the Backend's close result. A failed close has still
+    /// run the teardown (the Host is stopped as far as it could be).
+    pub async fn shutdown(&self) -> Result<(), String> {
+        let closed = match self.backend.get() {
+            Some(backend) => backend.close().await.map_err(|failure| failure.message_string()),
+            None => Ok(()),
+        };
+        if let Err(error) = &closed {
+            eprintln!("Desktop Host cleanup failed: {error}");
         }
         if let Some(runtime) = self.runtime.lock().unwrap().take() {
             runtime.shutdown_background();
         }
         let _ = self.closed.set(());
+        closed
     }
 
-    /// [`ShellHost::shutdown`] on a thread of its own; the returned receiver
-    /// resolves when it finished (on any executor).
-    pub fn shutdown_in_background(self: &Arc<Self>) -> tokio::sync::oneshot::Receiver<()> {
+    /// [`ShellHost::shutdown`] on a thread of its own. The receiver (any
+    /// executor) answers how the close ended (a dropped sender means it did
+    /// not start).
+    pub fn shutdown_in_background(self: &Arc<Self>) -> tokio::sync::oneshot::Receiver<CloseOutcome> {
         let (done, finished) = tokio::sync::oneshot::channel();
+        let done = Arc::new(Mutex::new(Some(done)));
+        let answer = done.clone();
         let host = self.clone();
         let spawned = std::thread::Builder::new().name("dsh-shell-quit".into()).spawn(move || {
-            match tokio::runtime::Builder::new_current_thread().enable_all().build() {
-                Ok(runtime) => runtime.block_on(host.shutdown()),
-                Err(error) => eprintln!("Desktop Host cleanup could not start: {error}"),
+            let result = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+                Ok(runtime) => match runtime.block_on(host.shutdown()) {
+                    Ok(()) => CloseOutcome::Closed,
+                    Err(error) => CloseOutcome::Failed(error),
+                },
+                Err(error) => CloseOutcome::NotStarted(format!("Desktop Host cleanup could not start: {error}")),
+            };
+            if let Some(done) = answer.lock().unwrap().take() {
+                let _ = done.send(result);
             }
-            let _ = done.send(());
         });
         if let Err(error) = spawned {
-            eprintln!("Desktop Host cleanup could not start: {error}");
+            if let Some(done) = done.lock().unwrap().take() {
+                let _ = done.send(CloseOutcome::NotStarted(format!("Desktop Host cleanup could not start: {error}")));
+            }
         }
         finished
     }
@@ -347,7 +433,7 @@ impl ShellHost {
         let host = self.clone();
         let spawned = std::thread::Builder::new().name("dsh-shell-quit".into()).spawn(move || {
             if let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() {
-                runtime.block_on(host.shutdown());
+                let _ = runtime.block_on(host.shutdown());
             }
             let _ = done.send(());
         });
