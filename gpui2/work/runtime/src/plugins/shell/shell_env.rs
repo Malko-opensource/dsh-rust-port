@@ -371,10 +371,16 @@ mod tests {
 
     #[test]
     fn resolves_dsh_home_from_override_env_or_default() {
-        let home = Path::new("/home/test");
-        assert_eq!(resolve_dsh_home(home, None, None).unwrap(), "/home/test/.dsh");
-        assert_eq!(resolve_dsh_home(home, None, Some("/custom")).unwrap(), "/custom");
-        assert_eq!(resolve_dsh_home(home, Some("/configured"), Some("/custom")).unwrap(), "/configured");
+        // Absolute paths on each platform: `path.win32.resolve` would give a
+        // rooted `/home/test` the current drive.
+        #[cfg(unix)]
+        let (home, dsh, custom, configured) = ("/home/test", "/home/test/.dsh", "/custom", "/configured");
+        #[cfg(windows)]
+        let (home, dsh, custom, configured) = (r"C:\home\test", r"C:\home\test\.dsh", r"C:\custom", r"C:\configured");
+        let home = Path::new(home);
+        assert_eq!(resolve_dsh_home(home, None, None).unwrap(), dsh);
+        assert_eq!(resolve_dsh_home(home, None, Some(custom)).unwrap(), custom);
+        assert_eq!(resolve_dsh_home(home, Some(configured), Some(custom)).unwrap(), configured);
     }
 
     #[test]

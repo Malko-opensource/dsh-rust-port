@@ -1,0 +1,1 @@
+dsh: [compaction-basic (@deepseek-ai/dsh-compaction-basic)] step compaction failed: compaction-basic: no context capacity for deepseek-official/deepseek-v4-flash; configure contextWindow on that adapter model; continuing the turn

@@ -11,12 +11,12 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 /// Test scratch space under the crate's own target directory (portable, and
-/// never the system temp directory).
-pub const CHECKS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/target/test-scratch");
-
+/// never the system temp directory), joined natively so a Windows scratch path
+/// has no `/`.
 pub fn scratch(prefix: &str) -> tempfile::TempDir {
-    std::fs::create_dir_all(CHECKS).unwrap();
-    tempfile::Builder::new().prefix(prefix).tempdir_in(CHECKS).unwrap()
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("target").join("test-scratch");
+    std::fs::create_dir_all(&base).unwrap();
+    tempfile::Builder::new().prefix(prefix).tempdir_in(&base).unwrap()
 }
 
 /// A directory link at `link`: a symlink on Unix; on Windows a directory

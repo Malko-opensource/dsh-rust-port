@@ -125,6 +125,12 @@ fn bwrap_and_landlock_profiles_match_the_original() {
     );
 }
 
+/// An SBPL string body: a Windows path's `\` separators are escaped (a POSIX
+/// path is unchanged).
+fn sbpl_escaped(path: &str) -> String {
+    path.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
 #[test]
 fn workspace_write_profiles_add_each_explicit_extra_root() {
     let ws = scratch("dsh-ws-");
@@ -140,7 +146,7 @@ fn workspace_write_profiles_add_each_explicit_extra_root() {
         landlock_profile_args(&policy).unwrap(),
         sv(&["--ro", "/", "--rw", "/dev/null", "--rw", "/tmp", "--rw", &ws, "--rw", &extra])
     );
-    assert!(seatbelt_profile_args(&policy).unwrap()[1].contains(&format!("(subpath \"{extra}\")")));
+    assert!(seatbelt_profile_args(&policy).unwrap()[1].contains(&format!("(subpath \"{}\")", sbpl_escaped(&extra))));
 }
 
 #[test]
@@ -166,12 +172,12 @@ fn seatbelt_workspace_write_grants_the_workspace_tmp_and_the_user_temp_dir() {
     }
     let allow = format!(
         "(allow file-write* {})",
-        roots.iter().map(|root| format!("(subpath \"{root}\")")).collect::<Vec<_>>().join(" ")
+        roots.iter().map(|root| format!("(subpath \"{}\")", sbpl_escaped(root))).collect::<Vec<_>>().join(" ")
     );
     assert_eq!(seatbelt_profile_args(&ww()).unwrap(), sv(&["-p", &format!("{SEATBELT_RO_PROFILE} {allow}")]));
     // A workspace that already IS the temp dir is granted once.
     let profile = seatbelt_profile_args(&policy(SandboxMode::WorkspaceWrite, &tmpdir())).unwrap()[1].clone();
-    let grant = format!("(subpath \"{}\")", canonical_path(&tmpdir()));
+    let grant = format!("(subpath \"{}\")", sbpl_escaped(&canonical_path(&tmpdir())));
     assert_eq!(profile.matches(&grant).count(), 1);
 }
 
@@ -1044,12 +1050,13 @@ fn the_packaged_landlock_launcher_is_found_beside_the_installed_binary() {
     #[cfg(not(unix))]
     std::fs::copy(&target, &launcher).unwrap();
     let physical = if cfg!(unix) { &target } else { &launcher };
-    let expected = std::fs::canonicalize(physical).unwrap().to_str().unwrap().to_owned();
+    // Node's `realpath` spelling: no `\\?\` prefix on Windows.
+    let expected = dunce::canonicalize(physical).unwrap().to_str().unwrap().to_owned();
     assert_eq!(packaged_landlock_launcher_for(&exe, package), Some(expected));
     // A resource-folder copy at the same root wins over the npm layout.
     let resource = root.path().join("node-addon-system/bin/landlock-run");
     std::fs::create_dir_all(resource.parent().unwrap()).unwrap();
     std::fs::write(&resource, b"").unwrap();
-    let expected = std::fs::canonicalize(&resource).unwrap().to_str().unwrap().to_owned();
+    let expected = dunce::canonicalize(&resource).unwrap().to_str().unwrap().to_owned();
     assert_eq!(packaged_landlock_launcher_for(&exe, package), Some(expected));
 }

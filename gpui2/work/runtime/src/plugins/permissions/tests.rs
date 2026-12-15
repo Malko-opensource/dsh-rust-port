@@ -551,8 +551,10 @@ fn policy(mode: SandboxMode, root: &str, extra: Option<Vec<String>>) -> SandboxE
     }
 }
 
+/// The real path as Node's `realpath` spells it: no `\\?\` prefix on Windows
+/// (the scratch directories are short local paths, which `dunce` unprefixes).
 fn real(path: &std::path::Path) -> String {
-    std::fs::canonicalize(path).unwrap().to_string_lossy().into_owned()
+    dunce::canonicalize(path).unwrap().to_string_lossy().into_owned()
 }
 
 fn scratch() -> tempfile::TempDir {
@@ -593,9 +595,11 @@ fn workspace_writable_roots_grants_dedupes_and_rejects_aliases() {
 fn workspace_writable_roots_checks_extra_roots_on_each_call() {
     let ws = scratch();
     let ws_real = real(ws.path());
-    let file = format!("{ws_real}/file.txt");
+    // Joined natively: the grant is the `realpath` answer, which on Windows is
+    // spelled with `\` separators.
+    let file = std::path::Path::new(&ws_real).join("file.txt").to_string_lossy().into_owned();
     std::fs::write(&file, "file").unwrap();
-    let extra = format!("{ws_real}/extra");
+    let extra = std::path::Path::new(&ws_real).join("extra").to_string_lossy().into_owned();
     for path in [file.clone(), format!("{file}/child"), extra.clone()] {
         let error = workspace_writable_roots(&policy(SandboxMode::WorkspaceWrite, &ws_real, Some(vec![path]))).unwrap_err();
         assert!(error.message.starts_with("Invalid additional writable directory"), "{}", error.message);

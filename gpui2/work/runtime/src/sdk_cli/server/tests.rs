@@ -359,8 +359,17 @@ async fn initialize_rejects_malformed_values_at_the_wire_boundary() {
 fn resolves_relative_paths_lexically() {
     let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
     assert_eq!(resolve_path("."), cwd);
-    assert_eq!(resolve_path("/a/b/../c/./d/"), "/a/c/d");
-    assert_eq!(resolve_path("/.."), "/");
+    #[cfg(unix)]
+    {
+        assert_eq!(resolve_path("/a/b/../c/./d/"), "/a/c/d");
+        assert_eq!(resolve_path("/.."), "/");
+    }
+    // `path.win32.resolve`: drive-qualified, either separator, `..` stops at the root.
+    #[cfg(windows)]
+    {
+        assert_eq!(resolve_path(r"C:\a\b\..\c/./d\"), r"C:\a\c\d");
+        assert_eq!(resolve_path(r"C:\.."), r"C:\");
+    }
 }
 
 #[tokio::test]

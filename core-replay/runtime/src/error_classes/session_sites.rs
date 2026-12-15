@@ -1,0 +1,8 @@
+use super::{NativeError,NativeCause,WireText,join_text};
+pub fn invalid_marker(p_path: &WireText, p_error: NativeCause) -> NativeError { super::port_index_9fc3a0eae0d5::HarnessError(&(join_text([WireText::from("Stored Segment routing record is invalid: "), p_path.clone(), WireText::from("")])), &(WireText::from("SESSION_STORAGE_CORRUPT")), Some(p_error)) }
+pub fn changed_database() -> NativeError { super::port_index_9fc3a0eae0d5::HarnessError(&(WireText::from("Recorded Segment storage differs from the configured database; restore the original configuration")), &(WireText::from("SESSION_STORAGE_IDENTITY")), None) }
+pub fn missing_database() -> NativeError { super::port_index_9fc3a0eae0d5::HarnessError(&(WireText::from("Recorded Segment database is missing; restore it before opening the Session")), &(WireText::from("SESSION_STORAGE_MISSING")), None) }
+pub fn missing_session(p_id: &WireText) -> NativeError { super::port_errors_9433e41f428d::SessionPersistenceNotFoundError(&(p_id.clone())) }
+pub fn missing_listed_session() -> NativeError { super::port_index_9fc3a0eae0d5::HarnessError(&(WireText::from("Recorded Segment Session is missing; restore its database before listing Sessions")), &(WireText::from("SESSION_STORAGE_MISSING")), None) }
+pub fn orphaned_database() -> NativeError { super::port_index_9fc3a0eae0d5::HarnessError(&(WireText::from("The Segment database is missing but routing records remain; restore the database before using Sessions")), &(WireText::from("SESSION_STORAGE_MISSING")), None) }
+pub fn missing_jsonl(p_id: &WireText) -> NativeError { super::port_errors_9433e41f428d::SessionPersistenceNotFoundError(&(p_id.clone())) }

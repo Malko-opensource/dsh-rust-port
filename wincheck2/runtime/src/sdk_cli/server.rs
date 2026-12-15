@@ -789,7 +789,7 @@ impl SdkServer {
             // `subagents.waitForTreeWork(agent)`: no subagent service is
             // composed in this build, so there is no descendant work; the
             // await still lets an idle listener wake the agent first.
-            tokio::task::yield_now().await;
+            microtask().await;
             let children = false;
             self.assert_live(&record, session_id)?;
             if !children
@@ -1205,7 +1205,7 @@ impl SdkServer {
                             // loader is composed, so this is the one
                             // suspension of `await undefined`; lines drained
                             // after it dispatch before initialize completes.
-                            tokio::task::yield_now().await;
+                            microtask().await;
                         }
                         let result = server.handle(&method, &params).await;
                         let succeeded = result.is_ok();
@@ -1250,6 +1250,24 @@ impl SdkServer {
         let _ = replies.wait_for(|count| *count == 0).await;
         requests.settle().await;
     }
+}
+
+/// One suspension on already-settled work (`await undefined`): the request
+/// stays runnable, so [`Requests::quiesce`] lets it continue before teardown
+/// abandons the blocked ones. `tokio::task::yield_now` defers its wake-up to
+/// the scheduler's next park, so a request suspended there read as blocked
+/// until then and a `settle` in the same scheduler tick aborted it (seen on
+/// Windows: a pending `session/wait` got no reply at shutdown or EOF).
+pub(crate) fn microtask() -> impl Future<Output = ()> {
+    let mut yielded = false;
+    std::future::poll_fn(move |cx| {
+        if yielded {
+            return std::task::Poll::Ready(());
+        }
+        yielded = true;
+        cx.waker().wake_by_ref();
+        std::task::Poll::Pending
+    })
 }
 
 /// In-flight request tasks and whether each is runnable.

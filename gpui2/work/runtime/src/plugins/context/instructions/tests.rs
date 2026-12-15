@@ -96,7 +96,13 @@ fn scope_keys_and_escapes_match_the_original() {
         assert_eq!(instruction_scope_key(path), row[2].as_str().unwrap(), "{path}");
     }
     for row in data["escapes"].as_array().unwrap() {
-        assert_eq!(escape_project_display_path(row[0].as_str().unwrap()), row[1].as_str().unwrap());
+        let (input, recorded) = (row[0].as_str().unwrap(), row[1].as_str().unwrap());
+        // Recorded on POSIX; the escape prefix is `.${sep}`, so Windows writes `.\`.
+        let expected = match recorded.strip_prefix("./") {
+            Some(rest) if cfg!(windows) && rest == input => format!(".\\{input}"),
+            _ => recorded.to_owned(),
+        };
+        assert_eq!(escape_project_display_path(input), expected);
     }
     assert_eq!(decode_scope_key(&candidate_scope_key("pkg", "AGENTS.md")), ("pkg".into(), "AGENTS.md".into()));
 }
@@ -169,7 +175,10 @@ fn config_for(root: &Path, case: &Value) -> ResolvedConfig {
 #[test]
 fn baseline_discovery_matches_the_recorded_original() {
     let cases: Value = serde_json::from_str(include_str!("../testdata/instructions-files.json")).unwrap();
-    let scratch = scratch("instr-");
+    // The fixtures were recorded with no project marker above them, and the
+    // walk to the root goes past the fixture (noMarker): like the original's
+    // spec (mkdtemp under os.tmpdir()), keep them out of any checkout.
+    let scratch = tempfile::Builder::new().prefix("dsh-instr-").tempdir().unwrap();
     for case in cases.as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
         let root = scratch.path().join(name);
@@ -217,17 +226,20 @@ fn baseline_discovery_matches_the_recorded_original() {
 
 #[test]
 fn config_requires_max_bytes_and_resolves_homes() {
+    // An absolute OS home on each platform (`path.win32.resolve` would give a
+    // rooted `/u` the current drive).
+    let (home, dsh, agents) = if cfg!(windows) { (r"C:\u", r"C:\u\.dsh", r"C:\u\.agents") } else { ("/u", "/u/.dsh", "/u/.agents") };
     let env = HashMap::new();
     assert_eq!(
-        ResolvedConfig::parse(&json!({}), &env, "/u").unwrap_err(),
+        ResolvedConfig::parse(&json!({}), &env, home).unwrap_err(),
         "$.maxBytes expected number but got undefined"
     );
-    let config = ResolvedConfig::parse(&json!({"maxBytes": 10}), &env, "/u").unwrap();
-    assert_eq!((config.dsh_home.as_str(), config.agents_home.as_str()), ("/u/.dsh", "/u/.agents"));
+    let config = ResolvedConfig::parse(&json!({"maxBytes": 10}), &env, home).unwrap();
+    assert_eq!((config.dsh_home.as_str(), config.agents_home.as_str()), (dsh, agents));
     let env = HashMap::from([("DSH_HOME".to_owned(), "~/.dsh".to_owned()), ("DSH_AGENTS_HOME".to_owned(), "  ".to_owned())]);
-    let config = ResolvedConfig::parse(&json!({"maxBytes": 10}), &env, "/u").unwrap();
-    assert_eq!((config.dsh_home.as_str(), config.agents_home.as_str()), ("/u/.dsh", "/u/.agents"));
-    assert!(ResolvedConfig::parse(&json!({"maxBytes": 10, "maxSourceBytes": 0}), &HashMap::new(), "/u").is_err());
+    let config = ResolvedConfig::parse(&json!({"maxBytes": 10}), &env, home).unwrap();
+    assert_eq!((config.dsh_home.as_str(), config.agents_home.as_str()), (dsh, agents));
+    assert!(ResolvedConfig::parse(&json!({"maxBytes": 10, "maxSourceBytes": 0}), &HashMap::new(), home).is_err());
 }
 
 // --- plugin (request injection) ---

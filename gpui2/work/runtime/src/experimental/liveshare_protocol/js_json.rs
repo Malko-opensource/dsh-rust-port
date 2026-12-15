@@ -960,7 +960,27 @@ mod tests {
         assert_eq!(depth(&value), levels);
         let copy = value.clone();
         assert_eq!(stringify(&copy), text);
-        assert!(stringify_pretty(&copy).ends_with("\n]"));
+        // `JSON.stringify(v, null, 2)` is recursive in V8 and overflows here;
+        // pretty text is quadratic in the depth (two spaces per level per
+        // line, ~2e10 bytes at this depth), so it is written whole at the
+        // deepest nesting V8 writes it.
+        assert!(stringify_overflows(&copy, true));
+        let pretty_levels = STRINGIFY_STACK_LEVELS as usize;
+        let pretty = parse(&format!("{}42{}", "[".repeat(pretty_levels), "]".repeat(pretty_levels))).unwrap();
+        assert!(!stringify_overflows(&pretty, true));
+        let mut expected = String::new();
+        for level in 1..=pretty_levels {
+            expected.push('[');
+            expected.push('\n');
+            expected.push_str(&" ".repeat(2 * level));
+        }
+        expected.push_str("42");
+        for level in (0..pretty_levels).rev() {
+            expected.push('\n');
+            expected.push_str(&" ".repeat(2 * level));
+            expected.push(']');
+        }
+        assert_eq!(stringify_pretty(&pretty), expected);
         drop(copy);
         let plain = value.into_plain();
         assert_eq!(depth(&plain), levels);

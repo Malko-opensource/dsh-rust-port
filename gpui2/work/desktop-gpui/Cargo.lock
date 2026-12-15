@@ -1238,13 +1238,19 @@ dependencies = [
  "gpui_platform",
  "gtk",
  "ported-runtime",
+ "raw-window-handle",
+ "reqwest",
+ "semver",
  "serde",
  "serde_json",
+ "sys-locale",
  "tempfile",
  "tokio",
  "unicode-normalization",
  "unicode-segmentation",
  "uuid",
+ "windows-sys 0.61.2",
+ "yaml-rust2",
 ]
 
 [[package]]

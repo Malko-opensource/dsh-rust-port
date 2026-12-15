@@ -524,10 +524,6 @@ mod tests {
     use serde_json::json;
 
     #[tokio::test]
-    #[cfg_attr(
-        not(windows),
-        ignore = "Schedule Session restoration is verified on Windows"
-    )]
     async fn reuses_a_durable_reservation_and_reopens_a_dormant_session() {
         let root = tempfile::tempdir().unwrap();
         let store: Arc<dyn SessionReader> = Arc::new(

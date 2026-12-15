@@ -499,7 +499,9 @@ mod file_reference_cases {
         assert_eq!(files.list("docs/design n", &s).unwrap(), vec![c("docs/design notes.md", F)]);
         assert_eq!(files.list("node_modules/", &s).unwrap(), vec![]);
         assert_eq!(files.list(".hidden/", &s).unwrap(), vec![c(".hidden/secret.txt", F)]);
-        let absolute = format!("{}/", root.path().join("src").to_string_lossy());
+        // The query's `\` separators become `/` before listing, so on Windows the
+        // candidates name the directory with `/` throughout.
+        let absolute = format!("{}/", root.path().join("src").to_string_lossy().replace('\\', "/"));
         assert_eq!(
             files.list(&format!("{absolute}tui"), &s).unwrap(),
             vec![c(&format!("{absolute}tui.spec.ts"), F), c(&format!("{absolute}terminal-view.ts"), F)]

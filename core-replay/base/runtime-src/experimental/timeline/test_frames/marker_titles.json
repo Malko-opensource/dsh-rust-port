@@ -1,0 +1,20 @@
+{
+  "node": "v26.13.1",
+  "cases": [
+    {
+      "text": "{\"format\":\"dsh-timeline-tree\",\"version\":1,\"title\":\"﷐󰀀\",\"tasks\":[{\"id\":\"a\",\"title\":\"A\"}]}",
+      "canonical": "{\"format\":\"dsh-timeline-tree\",\"version\":1,\"title\":\"﷐󰀀\",\"tasks\":[{\"id\":\"a\",\"title\":\"A\"}]}",
+      "digest": "5077185cf47f0b0bad993130a44003f95ca8d870c89613d4e43d75bc92db1865"
+    },
+    {
+      "text": "{\"format\":\"dsh-timeline-tree\",\"version\":1,\"title\":\"�\",\"tasks\":[{\"id\":\"a\",\"title\":\"A\"}]}",
+      "canonical": "{\"format\":\"dsh-timeline-tree\",\"version\":1,\"title\":\"�\",\"tasks\":[{\"id\":\"a\",\"title\":\"A\"}]}",
+      "digest": "aa3c8de3f40ec6ad2e06032a145bcf939f5580034bc8a9785624c1a16c273e44"
+    },
+    {
+      "text": "{\"format\":\"dsh-timeline-tree\",\"version\":1,\"title\":\"\\ud800\",\"tasks\":[{\"id\":\"a\",\"title\":\"A\"}]}",
+      "canonical": "{\"format\":\"dsh-timeline-tree\",\"version\":1,\"title\":\"\\ud800\",\"tasks\":[{\"id\":\"a\",\"title\":\"A\"}]}",
+      "digest": "e90f70fc12c8cd0538f67a07979eca07076cf5803d0e71ca34f37fde6fcaec41"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+**Verdict: integrate.** I found no BLOCKER or SHOULD-FIX.
+
+The diagnosis for (2) is sound. `Tracked` marks a request runnable when its waker fires; `yield_now()` can leave that flag clear until a later scheduler turn, allowing `settle()` to abort the request. The new `microtask()` wakes through `FlagWaker` during its first poll, so `quiesce()` keeps the request alive for its second poll. I found no other `yield_now()` in the inspected request paths in `server.rs` or `server/query.rs`; the remaining one is in `quiesce()` itself.
+
+The initialize ordering is preserved: admission polls the request through its first suspension before draining the next line. The bash test also still checks the per-read separator and consuming reads; observing both streams before the first read and gating `c` removes the reported timing race.
+
+**NIT:** The bash test’s polling loop has a 10-second limit, so an exceptionally stalled runner can still fail, though the output-splitting race is addressed. I reviewed the patch and source; I did not run tests.
+EXIT 0

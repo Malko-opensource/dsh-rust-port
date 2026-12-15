@@ -230,10 +230,12 @@ mod tests {
         let layer = tmp.path().join("nested").join("overlay.yml");
         let patches=patch_inputs::parse("dsh", &layer, "- id: old\n  name: ./check.js\n- insert:\n  - name: cordis:group\n    group: true\n    config:\n      - name: ../p/index.js\n", "overlay").unwrap();
         assert_eq!(patches[0]["name"], "./check.js");
+        // Node's `pathToFileURL` also escapes `~` (a Windows temp directory can be
+        // an 8.3 name such as `RUNNER~1`), which the `url` crate keeps.
         let expected = Url::from_file_path(tmp.path().join("p/index.js")).unwrap();
         assert_eq!(
             patches[1]["insert"][0]["config"][0]["name"],
-            expected.as_str()
+            expected.as_str().replace('~', "%7E")
         );
     }
 

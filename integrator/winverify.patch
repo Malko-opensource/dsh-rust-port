@@ -1,0 +1,122 @@
+--- a/runtime/src/plugins/shell/bash_local.rs
++++ b/runtime/src/plugins/shell/bash_local.rs
+@@ -641,11 +641,28 @@
+     #[tokio::test]
+     async fn read_output_is_consuming_marks_stderr_and_separates_sections() {
+         let bash = executor(BashConfig::default());
+-        let mut spec = bash.resolve(request("printf a; printf b >&2; sleep 0.3; echo c")).unwrap();
++        // The separator is decided per read (as in the original), so the test
++        // waits on the non-consuming readers until both chunks are captured,
++        // reads once, and only then lets the command print "c" (a gate file).
++        let dir = tempfile::tempdir().unwrap();
++        let gate = dir.path().join("gate");
++        let command = format!(
++            "printf a; printf b >&2; while [ ! -e '{}' ]; do sleep 0.02; done; echo c",
++            gate.display()
++        );
++        let mut spec = bash.resolve(request(&command)).unwrap();
+         spec.on_expiry = Expiry::None;
+         let process = bash.execute(spec).await.unwrap();
+-        let first = read_until(&process, "b").await;
+-        assert_eq!(first, "a\n[stderr]\nb");
++        let (stdout, stderr) = (process.observed_stdout(), process.observed_stderr());
++        for _ in 0..500 {
++            if stdout.read_from(0).text == "a" && stderr.read_from(0).text == "b" {
++                break;
++            }
++            tokio::time::sleep(Duration::from_millis(20)).await;
++        }
++        assert_eq!(process.read_output().delta, "a\n[stderr]\nb");
++        assert_eq!(process.read_output().delta, "");
++        std::fs::write(&gate, "").unwrap();
+         process.done().await;
+         assert_eq!(process.read_output().delta, "c\n");
+         assert_eq!(process.read_output().delta, "");
+--- a/runtime/src/sdk_cli/server.rs
++++ b/runtime/src/sdk_cli/server.rs
+@@ -789,7 +789,7 @@
+             // `subagents.waitForTreeWork(agent)`: no subagent service is
+             // composed in this build, so there is no descendant work; the
+             // await still lets an idle listener wake the agent first.
+-            tokio::task::yield_now().await;
++            microtask().await;
+             let children = false;
+             self.assert_live(&record, session_id)?;
+             if !children
+@@ -1205,7 +1205,7 @@
+                             // loader is composed, so this is the one
+                             // suspension of `await undefined`; lines drained
+                             // after it dispatch before initialize completes.
+-                            tokio::task::yield_now().await;
++                            microtask().await;
+                         }
+                         let result = server.handle(&method, &params).await;
+                         let succeeded = result.is_ok();
+@@ -1250,6 +1250,24 @@
+         let _ = replies.wait_for(|count| *count == 0).await;
+         requests.settle().await;
+     }
++}
++
++/// One suspension on already-settled work (`await undefined`): the request
++/// stays runnable, so [`Requests::quiesce`] lets it continue before teardown
++/// abandons the blocked ones. `tokio::task::yield_now` defers its wake-up to
++/// the scheduler's next park, so a request suspended there read as blocked
++/// until then and a `settle` in the same scheduler tick aborted it (seen on
++/// Windows: a pending `session/wait` got no reply at shutdown or EOF).
++pub(crate) fn microtask() -> impl Future<Output = ()> {
++    let mut yielded = false;
++    std::future::poll_fn(move |cx| {
++        if yielded {
++            return std::task::Poll::Ready(());
++        }
++        yielded = true;
++        cx.waker().wake_by_ref();
++        std::task::Poll::Pending
++    })
+ }
+ 
+ /// In-flight request tasks and whether each is runnable.
+--- a/runtime/src/sdk_cli/server/tests.rs
++++ b/runtime/src/sdk_cli/server/tests.rs
+@@ -1598,4 +1598,40 @@
+         .await
+         .unwrap();
+     assert_eq!(plain["kind"], "prompt", "{plain}");
++}
++
++/// Windows CI (cycles 17-19): a `session/wait` woken by the disposal idle
++/// suspended on `await undefined` (then `tokio::task::yield_now`, whose
++/// wake-up waits for the scheduler's next park) and the teardown `settle`,
++/// woken in the same scheduler tick, read it as blocked and aborted it, so
++/// the wait never answered. Here the request itself wakes the settling task
++/// right before its suspension: the request must still finish.
++#[tokio::test]
++async fn settle_lets_a_request_suspended_on_a_microtask_finish() {
++    let mut requests = Requests::default();
++    let gate = Arc::new(tokio::sync::Notify::new());
++    let start = Arc::new(tokio::sync::Notify::new());
++    let done = Arc::new(AtomicBool::new(false));
++    {
++        let (gate, start, done) = (gate.clone(), start.clone(), done.clone());
++        requests
++            .admit(async move {
++                gate.notified().await;
++                start.notify_one();
++                microtask().await;
++                done.store(true, Ordering::SeqCst);
++            })
++            .await;
++    }
++    let settler = tokio::spawn({
++        let start = start.clone();
++        async move {
++            start.notified().await;
++            requests.settle().await;
++        }
++    });
++    tokio::task::yield_now().await;
++    gate.notify_one();
++    settler.await.unwrap();
++    assert!(done.load(Ordering::SeqCst), "settle abandoned a runnable request");
+ }

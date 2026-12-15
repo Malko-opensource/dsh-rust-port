@@ -1576,63 +1576,40 @@ async fn a_cancelled_ask_timed_leaves_no_registration() {
 #[tokio::test]
 async fn concurrent_answers_queue_exactly_one_reply() {
     // Both contenders pass the early checks and meet at the reservation
-    // decision; a steer is then held until the other contender has returned
-    // or reached steering too. Only the check-and-insert can separate them.
+    // decision; a steer is then held until the other contender has returned,
+    // so its reply is not yet in the inbox. Only the check-and-insert can
+    // separate them. Host state has one thread (thread policy) and `answer`
+    // is synchronous, as in the original, so the second contender arrives
+    // the one way it can there: nested, at the first one's reservation
+    // decision.
     let h = host(true);
     let agent = continued_agent(&h, "late-concurrent").await;
     let service = h.service();
-    let meet = Arc::new((Mutex::new(0usize), std::sync::Condvar::new()));
-    // A rendezvous that timed out ran some other schedule: counted, then
-    // asserted absent, so the test proves the interleaving it names.
-    let missed = Arc::new(AtomicUsize::new(0));
-    let missed_meeting = missed.clone();
+    // Contenders that reached the reservation decision.
+    let reached = Arc::new(AtomicUsize::new(0));
+    let inner: Arc<Mutex<Option<Result<bool, QuestionError>>>> = Arc::default();
+    let (count, slot, weak, nested_agent) = (reached.clone(), inner.clone(), Arc::downgrade(&service), agent.clone());
     *service.reserve_hook.lock().unwrap() = Some(Arc::new(move || {
-        let (count, arrived) = &*meet;
-        let mut count = count.lock().unwrap();
-        *count += 1;
-        arrived.notify_all();
-        let (count, waited) = arrived.wait_timeout_while(count, Duration::from_secs(5), |count| *count < 2).unwrap();
-        drop(count);
-        if waited.timed_out() {
-            missed_meeting.fetch_add(1, Ordering::SeqCst);
+        if count.fetch_add(1, Ordering::SeqCst) != 0 {
+            return;
         }
+        let service = weak.upgrade().unwrap();
+        *slot.lock().unwrap() = Some(service.answer(&nested_agent, TIMED_CALL, &batch()));
     }));
-    // (contenders steering, contenders returned)
-    let progress = Arc::new((Mutex::new((0usize, 0usize)), std::sync::Condvar::new()));
-    let held = progress.clone();
-    let steers = h.steers.clone();
-    let missed_hold = missed.clone();
+    // Steers are held (counted, not yet injected) until both have returned.
+    let held: Arc<Mutex<Vec<(AgentRef, Value)>>> = Arc::default();
+    let (steers, hold) = (h.steers.clone(), held.clone());
     *service.steer_hook.lock().unwrap() = Some(Arc::new(move |agent: &AgentRef, message: Value| {
         steers.fetch_add(1, Ordering::SeqCst);
-        let (lock, changed) = &*held;
-        let mut state = lock.lock().unwrap();
-        state.0 += 1;
-        changed.notify_all();
-        let (state, waited) = changed
-            .wait_timeout_while(state, Duration::from_secs(5), |(steering, returned)| *steering < 2 && *returned == 0)
-            .unwrap();
-        drop(state);
-        if waited.timed_out() {
-            missed_hold.fetch_add(1, Ordering::SeqCst);
-        }
-        agent.inject(message)
+        hold.lock().unwrap().push((agent.clone(), message));
+        Ok(())
     }));
-    let threads: Vec<_> = (0..2)
-        .map(|_| {
-            let (service, agent, progress) = (service.clone(), agent.clone(), progress.clone());
-            let runtime = tokio::runtime::Handle::current();
-            std::thread::spawn(move || {
-                let _entered = runtime.enter();
-                let outcome = service.answer(&agent, TIMED_CALL, &batch());
-                let (lock, changed) = &*progress;
-                lock.lock().unwrap().1 += 1;
-                changed.notify_all();
-                outcome
-            })
-        })
-        .collect();
-    let outcomes: Vec<_> = threads.into_iter().map(|thread| thread.join().unwrap()).collect();
-    assert_eq!(missed.load(Ordering::SeqCst), 0, "a rendezvous timed out: the schedule was not the intended one");
+    let outer = service.answer(&agent, TIMED_CALL, &batch());
+    for (agent, message) in std::mem::take(&mut *held.lock().unwrap()) {
+        agent.inject(message).unwrap();
+    }
+    assert_eq!(reached.load(Ordering::SeqCst), 2, "both contenders reach the reservation decision");
+    let outcomes = [inner.lock().unwrap().take().expect("the second contender ran"), outer];
     assert_eq!(outcomes.iter().filter(|outcome| **outcome == Ok(true)).count(), 1, "{outcomes:?}");
     assert!(outcomes.iter().all(|outcome| *outcome == Ok(true) || outcome.as_ref().unwrap_err().is_user("REPLY_QUEUED")));
     assert_eq!(h.steers.load(Ordering::SeqCst), 1);

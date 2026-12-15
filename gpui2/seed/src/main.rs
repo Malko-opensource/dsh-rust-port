@@ -12,6 +12,8 @@ fn main() {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     rt.block_on(async {
         host.mount(home.clone(), MountOptions { loopback: true }).await.unwrap();
+        // A stored key: the app opens the workspace, not the welcome window.
+        assert!(host.save_api_key("sk-gpui2b-seed".into()).await.unwrap());
         let mut spaces = Vec::new();
         for name in ["atlas-app", "notes"] {
             let dir = home.join("projects").join(name);

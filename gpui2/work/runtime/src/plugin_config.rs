@@ -567,7 +567,7 @@ mod office_profile_tests {
         let config = office_profile(&json!({"timeoutMs": 400.0}), &home).unwrap();
         assert_eq!(config["timeoutMs"].as_u64(), Some(400));
         assert_eq!(config["maxConcurrentConversions"], 2);
-        assert_eq!(config["outputDirectory"].as_str(), home.join("office-kit/outputs").to_str());
+        assert_eq!(config["outputDirectory"].as_str(), home.join("office-kit").join("outputs").to_str());
         assert!(config.get("fontDirectories").is_none());
         for invalid in [
             json!({"fontDirectories":["relative"]}),

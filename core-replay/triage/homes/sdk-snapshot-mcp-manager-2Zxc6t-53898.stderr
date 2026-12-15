@@ -1,0 +1,6 @@
+
+thread 'dsh-mcp' (1153247) panicked at src/plugin_host/registries/tools.rs:707:9:
+host state reached off the runtime thread at ported_runtime::plugin_host::registries::tools src/plugin_host/registries/tools.rs:707 on thread "dsh-mcp": not the runtime thread entered by host_thread::enter
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+dsh: [compaction-basic (@deepseek-ai/dsh-compaction-basic)] step compaction failed: compaction-basic: no context capacity for deepseek-official/deepseek-v4-flash; configure contextWindow on that adapter model; continuing the turn
+dsh: [mcp-client] mcp-client(configured): cleanup incomplete

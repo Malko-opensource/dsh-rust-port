@@ -1,0 +1,46 @@
+# Round G (2026-12-15)
+
+Rules: briefs/resume-newmac.md, which builds on resume-common.md. Base everything on the shared tree as of cycle 20 (705cf60b).
+
+Each worker delivers one patch, `integrator/<name>.patch`. It must use `diff -uN` with a/ and b/ labels, and `git apply --check -p1` must be clean on shared. Before you report, run a GPT review with `integrator/gpt-review.sh <name>`.
+
+The full lib suite now runs with **no skips**. Known flake: `shell::bash_local::read_output_is_consuming_marks_stderr_and_separates_sections` under load.
+
+Check for orphans with `pgrep -lf 'dsh-ptc-runtime-node.*process.js'`. Never stop processes you did not start.
+
+CI dispatch hygiene:
+- Run every step with `set -e`.
+- Dispatch only after `git rev-parse origin/ci/<branch>` equals the commit you mean to test.
+- Every dispatched run counts toward the cap, including cancelled ones.
+
+## winverify (farm: wincheck2, build dir ~/dsh-build/gpui-core)
+1. **bash_local race.** The test sometimes gets "a[stderr]\nb" instead of "a\n[stderr]\nb". Find out whether the product's section separator depends on chunk timing, and compare with the original's bash_local behaviour. Fix the product if it diverges, otherwise make the test deterministic.
+2. **sdk_cli on Windows** (new since cycle 17, timing):
+   - `an_sdk_shutdown_answers_a_pending_wait_and_itself_with_empty_results`
+   - `end_of_input_with_a_wait_in_flight_does_not_deadlock`
+   After "Agent turn canceled", the pending wait got no reply. Find the cause.
+3. **Windows CI verification** of cycles 18–20 plus your fixes: at most 3 runs on the throwaway branch `ci/winverify`, `workflow_dispatch` only. Run the full workflow, including desktop-gpui and Linux, at least once.
+   - Report minutes per job.
+   - Afterwards delete the branch and its caches.
+   - No secrets.
+   - Classify every remaining failure on Windows and Linux.
+
+## gpui2b (GPUI step 2, second slice; farm gpui2, build dir ~/dsh-build/gpui2)
+Re-sync the farm from shared first; desktop-gpui is now in shared. Read the gpui2 section at the bottom of handoff/gpui.md, including the integrator's screenshot correction.
+
+This slice:
+- Welcome/onboarding, as the original's first-run flow.
+- Tray / menu-bar item, as the original.
+- Deep links: register the scheme on macOS, and route links through single instance to the running app.
+- Update and mandatory update: the check, the prompt and the blocking mandatory screen, following the original's update flow. No real network call in tests; use a fixture endpoint.
+- Single instance on Windows: named mutex plus pipe, compile-checked with the fake-cl cross-check (see handoff/ci.md).
+- Re-capture `gpui2-main.png` with seeded Sessions. Check each screenshot's md5 so that every name is a different, real capture.
+
+UI logic goes in plain Rust modules, tested against the original's recorded values. Add headless GPUI tests. No network, no CI.
+
+## replay-triage (new check crate core-replay, build dir ~/dsh-build/core-replay)
+The SDK replay passes 12/48. For each of the 36 failing scenarios, record the first divergence (section and a short reason) with `tools/original-replay.mjs` against a shared build. Group the scenarios by cause and write the table to `handoff/replay-triage.md`.
+
+Then port or fix the single cause that unblocks the most scenarios, if it is at most about one worker-round of work; otherwise report its size. Packages go onto plugin_host the way handoff/schedule.md and handoff/ask-cordis.md describe, with registration lines in your report.
+
+Goal: replay > 12/48, with every newly passing scenario named.

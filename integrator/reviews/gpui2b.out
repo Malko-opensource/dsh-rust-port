@@ -1,0 +1,11 @@
+**No BLOCKER found in the round-2 changes.** The main-window close path now retains and hides the Windows window; policy responses are discarded when their generation is stale; the pipe resets its event before each read; and the tray uses a hidden top-level window that can receive `TaskbarCreated`. Windows execution remains unverified: the reported cross-check type-checks that code but does not run it.
+
+## SHOULD-FIX
+
+- [policy.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/update/policy.rs:225) collects the entire policy response with `response.bytes()` before parsing it. A policy endpoint can therefore make the client allocate an unbounded response. Read with a size cap, as [feed.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/update/feed.rs:175) already does for feed metadata.
+- [app.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/ui/app.rs:263) stores a newly opened main-window handle only after the open task completes. A second focus request in that interval can request another main window. Gate window creation while an open is pending.
+
+## NIT
+
+- [app.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/ui/app.rs:264) still describes closing as “the window goes,” although the Windows and macOS paths now retain it.
+EXIT 0

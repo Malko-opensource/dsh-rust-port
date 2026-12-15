@@ -478,6 +478,7 @@ mod startup_reload_tests {
     fn reloads_configuration_without_replacing_the_startup_popup_choice() {
         let dir = tempfile::tempdir().unwrap();
         let file = SettingsFile::new(dir.path());
+        std::fs::create_dir_all(file.path.parent().unwrap()).unwrap();
         std::fs::write(&file.path, "invalid json").unwrap();
         let state = StartupSettings::open(dir.path());
         let initial_popup = state.allow_test_auth_popup_window;

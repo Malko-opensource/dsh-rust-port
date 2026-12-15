@@ -673,3 +673,20 @@ Append these to integrator/integration-todo.md first.
 - Screenshots: the report named three identical files. I corrected this (see handoff/gpui.md): picker and settings are real; main must be re-captured with seeded Sessions.
 - Not done yet: Windows and Linux builds, the .app bundle, tray, deep links, updates, onboarding.
 - Resources after round F: load 4.1/12, 19 GB free, swap 7 MB, ~/dsh-build 88 GB. No workers running.
+- Round G started 2026-12-15 with 3 workers: winverify (flakes + Windows/Linux CI check, up to 3 runs on ci/winverify), gpui2b (step 2 second slice) and replay-triage (core-replay). Resources: load 4.1/12, 19 GB free, swap 7 MB, ~/dsh-build 88 GB. Brief: briefs/round-g.md.
+
+### 2026-12-15 — cycle 21 landed: gpui2b (GPUI step 2, second slice)
+- desktop-gpui only (31 files):
+  - welcome/onboarding (3 pages, API key rules);
+  - tray (Windows only, as the original);
+  - close now hides the window (Windows notice; macOS hides the app; Linux recreates the window);
+  - deep links (`dsh://open`, macOS Info.plist, Windows HKCU in release or dev env);
+  - update feed check, prompt, indicator, mandatory policy (backoff, stale answers dropped) and the blocking screen. Download and install are not ported;
+  - Windows single instance (mutex plus overlapped pipe).
+- New dependencies, all already offline: reqwest, semver, yaml-rust2, sys-locale; windows-sys and raw-window-handle on Windows.
+- Re-applied the exec bit on `macos/bundle.sh` after the patch.
+- Checks:
+  - desktop-gpui: lib 87/0/1, flows_headless 4/0, shell_headless 4/0.
+  - Windows cross-check: clean. Mutants: 18/18 caught. GPT r2: no BLOCKER.
+- Screenshots are now 5 distinct verified captures (gpui2/screenshots). The earlier identical files came from `render_to_image` returning a stale frame; the harness now forces a redraw.
+- Runtime bug found: `credentials::notify_updated` runs listeners from the `dsh-credentials-local` thread (`plugin_host/events.rs:45` host-thread assert, debug builds). Next round.

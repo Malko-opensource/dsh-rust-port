@@ -61,6 +61,16 @@ fn describes_the_end_of_the_ssh_process() {
     );
 }
 
+/// What `path.join` gives for a home-relative path under a rooted POSIX-style home: the same text on POSIX, and
+/// on Windows `path.win32.join` spells every separator `\`.
+fn joined(posix: &str) -> String {
+    if cfg!(windows) {
+        posix.replace('/', "\\")
+    } else {
+        posix.to_owned()
+    }
+}
+
 #[test]
 fn validates_configuration_and_derives_metadata() {
     let config =
@@ -71,7 +81,7 @@ fn validates_configuration_and_derives_metadata() {
     );
     assert_eq!(
         config.ssh_argv("/home/me"),
-        ["ssh", "-F", "/home/me/.ssh/cfg"]
+        ["ssh", "-F", &joined("/home/me/.ssh/cfg")]
     );
     assert_eq!(
         (config.kill_grace_ms, config.max_output_bytes),
@@ -103,7 +113,10 @@ fn resolves_destinations_from_ssh_g() {
     assert_eq!(d.known_hosts_name, "[10.0.0.5]:2222");
     assert_eq!(
         d.user_known_hosts_files,
-        ["/home/me/.ssh/known_hosts", "/home/me/.ssh/known_hosts2"]
+        [
+            joined("/home/me/.ssh/known_hosts"),
+            joined("/home/me/.ssh/known_hosts2")
+        ]
     );
     assert!(d.global_known_hosts_files.is_empty());
     let alias = parse_destination("box", "hostkeyalias pinned\n", "/h");

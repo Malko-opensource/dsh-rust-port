@@ -1,0 +1,874 @@
+{
+  "revision": "841f76d3c51966375ebed9b25512ebce4ac02079",
+  "folders": [
+    "packages/core",
+    "packages/api"
+  ],
+  "modules": [
+    {
+      "path": "packages/api/gateway/src/access.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/gateway/src/access.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/gateway/src/client/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/gateway/src/client/index.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/gateway/src/client/journal-stream.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/gateway/src/client/journal-stream.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/gateway/src/client/remote-events.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/gateway/src/client/remote-events.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/gateway/src/client/remote-stream.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/gateway/src/client/remote-stream.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/gateway/src/client/snapshot-stream.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/gateway/src/client/snapshot-stream.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/gateway/src/client/stream-client.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/gateway/src/client/stream-client.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/gateway/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/gateway/src/index.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/gateway/src/remote-error-codes.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/gateway/src/remote-error-codes.ts:8:1: unsupported module statement InterfaceDeclaration"
+    },
+    {
+      "path": "packages/api/gateway/src/stream-protocol.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/gateway/src/stream-protocol.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/gateway/src/stream-server.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/gateway/src/stream-server.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/gateway/src/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/gateway/src/types.ts:6:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/job-controller/src/client/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/job-controller/src/client/index.ts:10:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/job-controller/src/client/model.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/job-controller/src/client/model.ts:9:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/job-controller/src/client/service.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/job-controller/src/client/service.ts:10:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/job-controller/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/job-controller/src/index.ts:11:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/job-controller/src/observe.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/job-controller/src/observe.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/job-controller/src/rows.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/job-controller/src/rows.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/job-controller/src/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/job-controller/src/types.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/job-controller/src/wake.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/job-controller/src/wake.ts:9:1: unsupported module statement ClassDeclaration"
+    },
+    {
+      "path": "packages/api/remote-access/src/client/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/remote-access/src/client/index.ts:15:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/remote-access/src/client/mount.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/remote-access/src/client/mount.ts:9:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/remote-access/src/client/state.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/remote-access/src/client/state.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/remote-access/src/client/when-allowed.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/remote-access/src/client/when-allowed.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/remote-access/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/remote-access/src/index.ts:10:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/remote-access/src/snapshot.ts",
+      "status": "supported",
+      "exports": [
+        "REMOTE_ACCESS_SNAPSHOT_KEY"
+      ]
+    },
+    {
+      "path": "packages/api/remote-access/src/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/remote-access/src/types.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/remotes/src/client/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/remotes/src/client/index.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/remotes/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/remotes/src/index.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/remotes/src/remote-events.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/remotes/src/remote-events.ts:9:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/remotes/src/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/remotes/src/types.ts:12:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/agent.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/agent.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/archived-session-gate.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/archived-session-gate.ts:12:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/assistant-stream.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/assistant-stream.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/catalog.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/catalog.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/contract/events.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/contract/events.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/contract/session.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/contract/session.ts:10:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/contract/sessions.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/contract/sessions.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/contract/snapshot.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/contract/snapshot.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/index.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/ordered-baseline.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/ordered-baseline.ts:11:1: expected a synchronous function with a single return"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/scope.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/scope.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/session-wire-event.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/session-wire-event.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/assistant-stream.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/sessions/assistant-stream.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/buffered-pages.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/sessions/buffered-pages.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/directories.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/sessions/directories.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/facets.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/sessions/facets.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/history-records.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/sessions/history-records.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/lineage.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/sessions/lineage.ts:5:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/manager.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/sessions/manager.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/notifier.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/sessions/notifier.ts:1:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/projection-store.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/sessions/projection-store.ts:15:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/remotes.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/sessions/remotes.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/service.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/sessions/service.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/session.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/sessions/session.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/time-zone.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/time-zone.ts:8:1: expected a synchronous function with a single return"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/transport.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/client/transport.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/commands.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/commands.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/continuation.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/continuation.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/control.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/control.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/file-references.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/file-references.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/history.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/history.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/history/assistant-stream.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/history/controller.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/history/controller.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/history/listener.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/history/listener.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/index.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/list.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/list.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/media-references.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/media-references.ts:10:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/remote-events.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/remote-events.ts:2:1: unsupported module statement TypeAliasDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/session-resource.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/session-resource.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/skill-catalog.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/skill-catalog.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/state/controller.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/state/controller.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/state/listener.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/state/listener.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/types.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/session-controller/src/web/controller.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/session-controller/src/web/controller.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/settings-controller/src/credentials.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/settings-controller/src/credentials.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/settings-controller/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/settings-controller/src/index.ts:10:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/settings-controller/src/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/settings-controller/src/types.ts:10:1: unsupported declaration modifier"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/agent.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/agent.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/client/bindings.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/client/bindings.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/client/close-requests.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/client/close-requests.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/client/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/client/index.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/client/inventory.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/client/inventory.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/client/model.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/client/model.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/client/retention.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/client/retention.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/client/roster.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/client/roster.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/client/shell-preference.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/client/shell-preference.ts:9:3: expected a return expression"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/index.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/retention.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/retention.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/screen.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/screen.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/shells.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/shells.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/stream.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/stream.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/terminal.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/terminal.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/terminal-controller/src/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/terminal-controller/src/types.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-controller/src/client/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-controller/src/client/index.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-controller/src/client/model.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-controller/src/client/model.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-controller/src/client/service.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-controller/src/client/service.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-controller/src/commands.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-controller/src/commands.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-controller/src/default-directory.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-controller/src/default-directory.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-controller/src/default-workspace.ts",
+      "status": "supported",
+      "exports": [
+        "DEFAULT_WORKSPACE_DIRECTORY",
+        "workspaceDisplayTitle"
+      ]
+    },
+    {
+      "path": "packages/api/workspace-controller/src/directory-picker.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-controller/src/directory-picker.ts:6:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-controller/src/feed.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-controller/src/feed.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-controller/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-controller/src/index.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-controller/src/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-controller/src/types.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-files/src/changes.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-files/src/changes.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-files/src/client/change-feed.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-files/src/client/change-feed.ts:12:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-files/src/client/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-files/src/client/index.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-files/src/client/provider.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-files/src/client/provider.ts:24:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-files/src/client/remote.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-files/src/client/remote.ts:6:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-files/src/client/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-files/src/client/types.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-files/src/descent.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-files/src/descent.ts:6:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-files/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-files/src/index.ts:26:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-files/src/search.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-files/src/search.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/api/workspace-files/src/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/api/workspace-files/src/types.ts:22:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent-default-model/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent-default-model/src/index.ts:6:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent-loop/src/agent.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent-loop/src/agent.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent-loop/src/assistant-stream.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent-loop/src/assistant-stream.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent-loop/src/constants.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent-loop/src/constants.ts:6:1: unsupported module statement ExportDeclaration"
+    },
+    {
+      "path": "packages/core/agent-loop/src/inbox.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent-loop/src/inbox.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent-loop/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent-loop/src/index.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent-loop/src/runtime-context.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent-loop/src/runtime-context.ts:6:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent-tool-presentation/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent-tool-presentation/src/index.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent/src/archive-admission.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent/src/archive-admission.ts:10:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent/src/consumed-work.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent/src/consumed-work.ts:15:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent/src/dispatch.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent/src/dispatch.ts:9:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent/src/index.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent/src/model-selection.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent/src/model-selection.ts:4:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent/src/projection.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent/src/projection.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent/src/runtime-types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent/src/runtime-types.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/agent/src/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/agent/src/types.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/scope/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/scope/src/index.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/scope/src/store.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/scope/src/store.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/session/src/fork-error.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/session/src/fork-error.ts:10:1: unsupported module statement TypeAliasDeclaration"
+    },
+    {
+      "path": "packages/core/session/src/fork.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/session/src/fork.ts:6:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/session/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/session/src/index.ts:9:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/session/src/known-event-types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/session/src/known-event-types.ts:22:14: expected constant literal"
+    },
+    {
+      "path": "packages/core/session/src/preparation.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/session/src/preparation.ts:6:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/session/src/repair.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/session/src/repair.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/session/src/request-header.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/session/src/request-header.ts:10:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/session/src/seq-ranges.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/session/src/seq-ranges.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/session/src/surface.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/session/src/surface.ts:11:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/session/src/tool-history.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/session/src/tool-history.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/session/src/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/session/src/types.ts:1:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/session/src/validation.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/session/src/validation.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/system-prompt/src/admission.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/system-prompt/src/admission.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/system-prompt/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/system-prompt/src/index.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/system-prompt/src/projection.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/system-prompt/src/projection.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tool-registry-native/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tool-registry-native/src/index.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tool-registry-ptc/src/client.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tool-registry-ptc/src/client.ts:2:1: unsupported module statement ExportDeclaration"
+    },
+    {
+      "path": "packages/core/tool-registry-ptc/src/config.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tool-registry-ptc/src/config.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tool-registry-ptc/src/errors.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tool-registry-ptc/src/errors.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tool-registry-ptc/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tool-registry-ptc/src/index.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tool-registry-ptc/src/program-images.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tool-registry-ptc/src/program-images.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tool-registry-ptc/src/ptc-calls.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tool-registry-ptc/src/ptc-calls.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tool-registry-ptc/src/ptc.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tool-registry-ptc/src/ptc.ts:9:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tool-registry-ptc/src/runtime-types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tool-registry-ptc/src/runtime-types.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tool-registry-ptc/src/ts-types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tool-registry-ptc/src/ts-types.ts:9:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tool-registry-ptc/src/types.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tool-registry-ptc/src/types.ts:7:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/agent-tools.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/agent-tools.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/batch.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/batch.ts:14:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/contracts.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/contracts.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/entries.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/entries.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/error-codes.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/error-codes.ts:21:1: unsupported module statement TypeAliasDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/events.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/events.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/index.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/index.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/json-schema.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/json-schema.ts:14:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/native-registry.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/native-registry.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/pipeline.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/presentation.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/presentation.ts:8:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/registry.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/registry.ts:2:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/schema.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/schema.ts:3:1: unsupported module statement ImportDeclaration"
+    },
+    {
+      "path": "packages/core/tools/src/step.ts",
+      "status": "unsupported",
+      "diagnostic": "packages/core/tools/src/step.ts:2:1: unsupported module statement ImportDeclaration"
+    }
+  ]
+}

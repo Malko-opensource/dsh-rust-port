@@ -1066,7 +1066,7 @@ mod tests {
 
         let home = tempfile::tempdir().unwrap();
         let prepared = PreparedDesktopProfile::prepare(home.path()).unwrap();
-        fs::write(prepared.dir.join(".env"), "DSH_CLIENT_VERSION=profile-value\n").unwrap();
+        let env_file = prepared.dir.join(".env");
         let profile = prepared.with_client_version("1.2.3-port").load().unwrap();
         let entry = profile.launch_environment.snapshot.get("DSH_CLIENT_VERSION").unwrap();
         assert_eq!(entry.source, Source::Process);
@@ -1075,6 +1075,12 @@ mod tests {
         profile.launch_environment.configure_child(&mut child);
         assert_eq!(child.get_envs().find(|(name, _)| *name == "DSH_CLIENT_VERSION"),
             Some((OsStr::new("DSH_CLIENT_VERSION"), Some(OsStr::new("1.2.3-port")))));
+        // Only the launching environment may set it: a profile `.env` that
+        // does is refused (app-boot readEnvLayer, `DSH_` is bootstrap-only).
+        fs::write(&env_file, "DSH_CLIENT_VERSION=profile-value\n").unwrap();
+        let refused = PreparedDesktopProfile::prepare(home.path()).unwrap().with_client_version("1.2.3-port").load().err().unwrap();
+        assert!(refused.contains(&format!("{} sets \"DSH_CLIENT_VERSION\", which only the launching environment may set", env_file.display())), "{refused}");
+        assert!(refused.ends_with("export DSH_CLIENT_VERSION instead of putting it in a .env file"), "{refused}");
     }
 
     #[test]

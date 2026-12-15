@@ -1,0 +1,4 @@
+dsh: [tool-subagent-dsh-sdk-diagnostic (@deepseek-ai/dsh-tool-subagent)] subagent provider "dsh-sdk-diagnostic" not registered yet; the "subagent_dsh_sdk" tool will register when it appears
+dsh: [tool-subagent-dsh-sdk-diagnostic-second (@deepseek-ai/dsh-tool-subagent)] subagent provider "dsh-sdk-diagnostic-second" not registered yet; the "subagent_dsh_sdk_second" tool will register when it appears
+dsh: [await-external-subagents (file:///Users/potato-m6/factory/dsh-rust-port-checks/original-841f76d/packages/test-support/session-snapshot/tests/fixtures/subagent-settlement-barrier.ts)] activation failed: listener for "tools/execute" is not bridged to JavaScript plugins yet
+dsh: [compaction-basic (@deepseek-ai/dsh-compaction-basic)] step compaction failed: compaction-basic: no context capacity for deepseek-official/deepseek-v4-flash; configure contextWindow on that adapter model; continuing the turn

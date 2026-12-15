@@ -1029,14 +1029,23 @@ mod host {
         let created = goals.create(&agent, &CreateGoalRequest { objective: "A".into(), max_goal_rounds: None }).unwrap();
         goals.pause(&agent, &created.goal.goal_ref()).unwrap();
         assert_eq!(*seen.lock().unwrap(), [("create".to_owned(), 1), ("pause".to_owned(), 2)]);
-        // Concurrent mutations on one revision: exactly one wins.
+        // Concurrent mutations on one revision: exactly one wins. Concurrent
+        // callers are tasks on the host thread (thread policy), as they are
+        // callers on the original's one event loop.
         let paused = goals.get(&agent).unwrap().unwrap().goal.goal_ref();
-        let results: Vec<bool> = std::thread::scope(|scope| {
-            let handles: Vec<_> = (0..4)
-                .map(|_| scope.spawn(|| goals.resume(&agent, &paused).is_ok()))
-                .collect();
-            handles.into_iter().map(|handle| handle.join().unwrap()).collect()
-        });
+        let contenders: Vec<_> = (0..4)
+            .map(|_| {
+                let (goals, agent, paused) = (goals.clone(), agent.clone(), paused.clone());
+                tokio::spawn(async move {
+                    tokio::task::yield_now().await;
+                    goals.resume(&agent, &paused).is_ok()
+                })
+            })
+            .collect();
+        let mut results = Vec::new();
+        for contender in contenders {
+            results.push(contender.await.unwrap());
+        }
         assert_eq!(results.iter().filter(|ok| **ok).count(), 1, "{results:?}");
     }
 
@@ -1202,11 +1211,13 @@ mod host {
         assert_eq!(*seen.lock().unwrap(), ["create", "pause"]);
     }
 
-    /// An external goal/change delivered on another thread while this thread
-    /// owns the dispatcher is applied before the dispatcher is released, so
-    /// it is never stranded (goal.spec.ts:528 disarm), 200 times.
+    /// An external goal/change delivered by another caller (a second task on
+    /// the host thread, as callers share the original's one loop) while this
+    /// task takes and releases the dispatcher between its own calls is
+    /// applied, never stranded (goal.spec.ts:528 disarm), 200 times.
     #[tokio::test]
     async fn external_change_is_never_stranded_on_release() {
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
         let h = host(&[("@deepseek-ai/dsh-goal", json!({}))]);
         let agent = h.agent("stranded").await;
         let goals = h.ctx.get::<GoalService>("goals").unwrap();
@@ -1218,18 +1229,25 @@ mod host {
             edited["objective"] = json!(format!("external {round}"));
             let change = json!({"kind": "goal/change", "version": 1, "operation": "edit", "goal": edited,
                 "roundsStarted": created.rounds_started, "createdAt": created.created_at, "updatedAt": created.updated_at});
-            let done = std::sync::atomic::AtomicBool::new(false);
-            std::thread::scope(|scope| {
-                scope.spawn(|| {
-                    agent.append("goal/change", change.clone(), None, false).unwrap();
-                    done.store(true, std::sync::atomic::Ordering::SeqCst);
-                });
-                // Hold and release the dispatcher repeatedly (a refused resume
-                // changes nothing) while the other thread delivers.
-                while !done.load(std::sync::atomic::Ordering::SeqCst) {
-                    assert!(goals.resume(&agent, &created.goal.goal_ref()).is_err());
-                }
-            });
+            let done = Arc::new(AtomicBool::new(false));
+            let external = {
+                let (agent, done) = (agent.clone(), done.clone());
+                tokio::spawn(async move {
+                    // Let the other task take the dispatcher first.
+                    for _ in 0..round % 3 {
+                        tokio::task::yield_now().await;
+                    }
+                    agent.append("goal/change", change, None, false).unwrap();
+                    done.store(true, SeqCst);
+                })
+            };
+            // Hold and release the dispatcher repeatedly (a refused resume
+            // changes nothing) while the other task delivers.
+            while !done.load(SeqCst) {
+                assert!(goals.resume(&agent, &created.goal.goal_ref()).is_err());
+                tokio::task::yield_now().await;
+            }
+            external.await.unwrap();
             let current = goals.get(&agent).unwrap().unwrap();
             assert_eq!((current.goal.revision, current.activation), (created.goal.revision + 1, "disarmed"), "round {round}");
             goals.complete(&agent, &current.goal.goal_ref()).unwrap();
@@ -1242,14 +1260,17 @@ mod host {
         let agent = h.agent("interleave").await;
         let goals = h.ctx.get::<GoalService>("goals").unwrap();
         let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        // The writer is another task on the host thread; both yield between
+        // their calls so the appends interleave with the goal's turns.
         let writer = {
             let (agent, stop) = (agent.clone(), stop.clone());
-            std::thread::spawn(move || {
+            tokio::spawn(async move {
                 let mut count = 0u64;
                 while !stop.load(std::sync::atomic::Ordering::SeqCst) && count < 400 {
                     count += 1;
                     let id = format!("noise-{count}");
                     agent.append("user/message", json!({"role": "user", "content": [{"type": "text", "text": "noise"}], "source": {"kind": "user"}, "id": id}), None, true).unwrap();
+                    tokio::task::yield_now().await;
                 }
             })
         };
@@ -1267,12 +1288,16 @@ mod host {
         for _ in 0..20 {
             let created = goals.create(&agent, &CreateGoalRequest { objective: "A".into(), max_goal_rounds: None }).unwrap();
             assert_eq!(created.activation, "armed");
+            tokio::task::yield_now().await;
             assert_eq!(goals.get(&agent).unwrap().unwrap().activation, "armed");
+            tokio::task::yield_now().await;
             goals.disarm(&agent).unwrap();
+            tokio::task::yield_now().await;
             goals.complete(&agent, &created.goal.goal_ref()).unwrap();
+            tokio::task::yield_now().await;
         }
         stop.store(true, std::sync::atomic::Ordering::SeqCst);
-        writer.join().unwrap();
+        writer.await.unwrap();
         assert_eq!(arms.load(std::sync::atomic::Ordering::SeqCst), 20);
     }
 
@@ -1349,15 +1374,6 @@ mod host {
         assert!(!queued_round, "{}", trace(&events));
     }
 
-    /// Run `f` on its own thread and fail instead of hanging.
-    fn bounded<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let _ = tx.send(f());
-        });
-        rx.recv_timeout(Duration::from_secs(10)).expect("finishes without hanging")
-    }
-
     fn external_edit(goals: &GoalService, agent: &AgentRef, objective: &str) -> Value {
         let current = goals.get(agent).unwrap().unwrap();
         let mut edited = current.goal.to_json();
@@ -1367,9 +1383,11 @@ mod host {
             "roundsStarted": current.rounds_started, "createdAt": current.created_at, "updatedAt": current.updated_at})
     }
 
-    /// An external change appended on another thread while a `goal/changed`
-    /// observer runs disarms before a nested edit reads the activation, and
-    /// the edit keeps it disarmed (goal index.ts:262, 598).
+    /// An external change appended while a `goal/changed` observer runs (a
+    /// synchronous nested append, the only way another write reaches the
+    /// session during the observer on the original's one loop) disarms
+    /// before a nested edit reads the activation, and the edit keeps it
+    /// disarmed (goal index.ts:262, 598).
     #[tokio::test]
     async fn nested_edit_after_an_external_change_keeps_it_disarmed() {
         use super::super::goal::{EditGoalRequest, GoalChangedEvent};
@@ -1383,25 +1401,21 @@ mod host {
                     return;
                 }
                 let external = external_edit(&service, agent, "external");
-                let writer = agent.clone();
-                std::thread::spawn(move || writer.append("goal/change", external, None, false).unwrap()).join().unwrap();
+                agent.append("goal/change", external, None, false).unwrap();
                 let current = service.get(agent).unwrap().unwrap();
                 let request = EditGoalRequest { objective: Some("local".into()), max_goal_rounds: None };
                 service.edit(agent, &current.goal.goal_ref(), &request).unwrap();
             }))
             .unwrap();
-        let service = goals.clone();
-        let target = agent.clone();
-        bounded(move || {
-            service.create(&target, &CreateGoalRequest { objective: "A".into(), max_goal_rounds: None }).unwrap();
-        });
+        goals.create(&agent, &CreateGoalRequest { objective: "A".into(), max_goal_rounds: None }).unwrap();
         let current = goals.get(&agent).unwrap().unwrap();
         assert_eq!((current.goal.revision, current.goal.objective.as_str(), current.activation), (3, "local", "disarmed"));
     }
 
-    /// A `goal/changed` observer that starts and joins a worker which pauses
-    /// the same agent completes, as the synchronous nested call does in the
-    /// original (dispatch.ts:127).
+    /// A `goal/changed` observer whose work pauses the same agent completes,
+    /// as the synchronous nested call does in the original (dispatch.ts:127).
+    /// Under the thread policy a worker never touches host state, so the
+    /// observer makes the call itself on the host thread.
     #[tokio::test]
     async fn observer_joining_a_worker_that_mutates_the_agent_completes() {
         use super::super::goal::GoalChangedEvent;
@@ -1414,109 +1428,89 @@ mod host {
                 if change.operation != "create" {
                     return;
                 }
-                let (service, agent, goal_ref) = (service.clone(), agent.clone(), change.goal_ref.clone());
-                std::thread::spawn(move || service.pause(&agent, &goal_ref).map(|_| ()).map_err(|error| error.message))
-                    .join()
-                    .unwrap()
-                    .unwrap();
+                service.pause(agent, &change.goal_ref).map(|_| ()).map_err(|error| error.message).unwrap();
             }))
             .unwrap();
-        let service = goals.clone();
-        let target = agent.clone();
-        bounded(move || {
-            service.create(&target, &CreateGoalRequest { objective: "A".into(), max_goal_rounds: None }).unwrap();
-        });
+        goals.create(&agent, &CreateGoalRequest { objective: "A".into(), max_goal_rounds: None }).unwrap();
         let current = goals.get(&agent).unwrap().unwrap();
         assert_eq!((current.goal.revision, current.goal.phase.as_str(), current.activation), (2, "paused", "disarmed"));
     }
 
-    /// A cycle across two agents' publications: B's listener pausing A
-    /// while A publishes its create (and waits on B) fails as the pinned
-    /// nested append does, instead of committing a pause that A's create
-    /// then overwrites with `armed` (session index.ts:659).
+    /// A cycle across two agents' publications: A's create publishes and its
+    /// listener creates B's goal; B's listener, nested inside A's
+    /// publication, pauses A. The pause fails as the pinned nested append
+    /// does, instead of committing a pause that A's create then overwrites
+    /// with `armed` (session index.ts:659); A's listener then edits B, whose
+    /// publication is over (single loop: the nesting is the only cycle).
     #[tokio::test]
     async fn cycle_mutation_into_a_publishing_goal_is_refused() {
         use super::super::goal::EditGoalRequest;
         use super::super::interim_host::{on_session_event, REENTRANT_APPEND};
-        use std::sync::mpsc;
         let h = host(&[("@deepseek-ai/dsh-goal", json!({}))]);
         let a = h.agent("cycle-a").await;
         let b = h.agent("cycle-b").await;
         let goals = h.ctx.get::<GoalService>("goals").unwrap();
-        let (a_publishing, a_published) = mpsc::channel::<()>();
-        let (b_publishing, b_published) = mpsc::channel::<()>();
-        let (a_published, b_published) = (Mutex::new(a_published), Mutex::new(b_published));
+        let created_b: Arc<Mutex<Option<Result<(), String>>>> = Arc::default();
         let paused: Arc<Mutex<Option<Result<(), String>>>> = Arc::default();
         let edited: Arc<Mutex<Option<Result<(), String>>>> = Arc::default();
         let (service, (a_id, b_id)) = (goals.clone(), (a.clone(), b.clone()));
-        let (paused_slot, edited_slot) = (paused.clone(), edited.clone());
+        let (created_slot, paused_slot, edited_slot) = (created_b.clone(), paused.clone(), edited.clone());
         on_session_event(&h.ctx, move |agent: &AgentRef, event: &Value| {
             if event["type"] != "goal/change" || event["data"]["operation"] != "create" {
                 return;
             }
             if agent.id() == a_id.id() {
-                // A publishes its create, then waits on B's dispatcher.
-                let _ = a_publishing.send(());
-                b_published.lock().unwrap().recv_timeout(Duration::from_secs(10)).unwrap();
+                // A publishes its create, then B publishes its own inside it.
+                let request = CreateGoalRequest { objective: "B".into(), max_goal_rounds: None };
+                let outcome = service.create(&b_id, &request).map(|_| ()).map_err(|error| error.message);
+                *created_slot.lock().unwrap() = Some(outcome);
                 let current = service.get(&b_id).unwrap().unwrap();
                 let request = EditGoalRequest { objective: Some("from A".into()), max_goal_rounds: None };
                 let outcome = service.edit(&b_id, &current.goal.goal_ref(), &request).map(|_| ()).map_err(|error| error.message);
                 *edited_slot.lock().unwrap() = Some(outcome);
             } else if agent.id() == b_id.id() {
-                // B publishes its create, lets A block on it, then pauses A.
-                let _ = b_publishing.send(());
-                a_published.lock().unwrap().recv_timeout(Duration::from_secs(10)).unwrap();
-                std::thread::sleep(Duration::from_millis(200));
+                // B publishes its create while A still publishes, then pauses A.
                 let current = service.get(&a_id).unwrap().unwrap();
                 let outcome = service.pause(&a_id, &current.goal.goal_ref()).map(|_| ()).map_err(|error| error.message);
                 *paused_slot.lock().unwrap() = Some(outcome);
             }
         })
         .unwrap();
-        let (first, second) = (goals.clone(), goals.clone());
-        let (target_a, target_b) = (a.clone(), b.clone());
-        let thread_a = std::thread::spawn(move || {
-            first.create(&target_a, &CreateGoalRequest { objective: "A".into(), max_goal_rounds: None }).map(|_| ()).map_err(|error| error.message)
-        });
-        let thread_b = std::thread::spawn(move || {
-            second.create(&target_b, &CreateGoalRequest { objective: "B".into(), max_goal_rounds: None }).map(|_| ()).map_err(|error| error.message)
-        });
-        bounded(move || {
-            thread_a.join().unwrap().unwrap();
-            thread_b.join().unwrap().unwrap();
-        });
+        goals.create(&a, &CreateGoalRequest { objective: "A".into(), max_goal_rounds: None }).unwrap();
+        assert_eq!(created_b.lock().unwrap().clone(), Some(Ok(())));
         assert_eq!(paused.lock().unwrap().clone(), Some(Err(REENTRANT_APPEND.to_owned())));
         assert_eq!(edited.lock().unwrap().clone(), Some(Ok(())));
         let current = goals.get(&a).unwrap().unwrap();
         assert_eq!((current.goal.revision, current.goal.phase.as_str(), current.activation), (1, "active", "armed"));
+        let current = goals.get(&b).unwrap().unwrap();
+        assert_eq!((current.goal.revision, current.goal.objective.as_str()), (2, "from A"));
     }
 
-    /// When another thread delivers the session's events, the committer
-    /// publishes its own activation edge as that delivery would: a mutation
-    /// from an activation listener re-enters and fails (session index.ts:659).
+    /// The committer publishes its own activation edge inside its
+    /// publication, as the session's delivery does on the original's one
+    /// loop: a mutation from an activation listener re-enters and fails
+    /// (session index.ts:659). Another caller's delivery cannot be in flight
+    /// at the same time on the host thread: an append from inside a delivery
+    /// is itself refused (asserted below).
     #[tokio::test]
     async fn activation_edge_published_by_the_committer_refuses_mutation() {
         use super::super::goal::GoalActivationChangedEvent;
         use super::super::interim_host::{on_session_event, REENTRANT_APPEND};
-        use std::sync::mpsc;
         let h = host(&[("@deepseek-ai/dsh-goal", json!({}))]);
         let agent = h.agent("fallback").await;
         let goals = h.ctx.get::<GoalService>("goals").unwrap();
-        let (delivering, delivered) = mpsc::channel::<()>();
-        let (go, wait) = mpsc::channel::<()>();
-        let wait = Mutex::new(wait);
-        on_session_event(&h.ctx, move |_agent: &AgentRef, event: &Value| {
+        let during_delivery: Arc<Mutex<Option<Result<(), String>>>> = Arc::default();
+        let (slot, service) = (during_delivery.clone(), goals.clone());
+        on_session_event(&h.ctx, move |agent: &AgentRef, event: &Value| {
             if event["type"] == "user/message" && event["data"]["id"] == "hold" {
-                let _ = delivering.send(());
-                let _ = wait.lock().unwrap().recv_timeout(Duration::from_secs(10));
+                let request = CreateGoalRequest { objective: "during".into(), max_goal_rounds: None };
+                *slot.lock().unwrap() = Some(service.create(agent, &request).map(|_| ()).map_err(|error| error.message));
             }
         })
         .unwrap();
-        let writer = agent.clone();
-        let holder = std::thread::spawn(move || {
-            writer.append("user/message", json!({"role": "user", "content": [{"type": "text", "text": "hold"}], "source": {"kind": "user"}, "id": "hold"}), None, true).unwrap();
-        });
-        delivered.recv_timeout(Duration::from_secs(10)).unwrap();
+        agent.append("user/message", json!({"role": "user", "content": [{"type": "text", "text": "hold"}], "source": {"kind": "user"}, "id": "hold"}), None, true).unwrap();
+        assert_eq!(during_delivery.lock().unwrap().clone(), Some(Err(REENTRANT_APPEND.to_owned())));
+        assert!(goals.get(&agent).unwrap().is_none());
         let outcome: Arc<Mutex<Option<Result<(), String>>>> = Arc::default();
         let (slot, service, target) = (outcome.clone(), goals.clone(), agent.clone());
         h.ctx
@@ -1529,10 +1523,7 @@ mod host {
                 *slot.lock().unwrap() = Some(result);
             }))
             .unwrap();
-        let (service, target) = (goals.clone(), agent.clone());
-        let created = bounded(move || service.create(&target, &CreateGoalRequest { objective: "A".into(), max_goal_rounds: None }).unwrap());
-        let _ = go.send(());
-        holder.join().unwrap();
+        let created = goals.create(&agent, &CreateGoalRequest { objective: "A".into(), max_goal_rounds: None }).unwrap();
         assert_eq!(outcome.lock().unwrap().clone(), Some(Err(REENTRANT_APPEND.to_owned())));
         assert_eq!(created.activation, "armed");
         let current = goals.get(&agent).unwrap().unwrap();

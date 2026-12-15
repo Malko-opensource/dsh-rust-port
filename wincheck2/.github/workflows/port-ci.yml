@@ -165,6 +165,15 @@ jobs:
           cargo check --manifest-path desktop/Cargo.toml
           cargo test --manifest-path desktop/Cargo.toml --no-fail-fast
 
+      # The GPUI shell (gpui-migration.md step 2): model unit tests and headless GPUI tests (GPUI's test
+      # platform: no display server needed), plus the binary. Linux needs the GTK -sys crates above (the
+      # webview-island GLib pump links glib/gdk/gtk).
+      - name: desktop-gpui tests
+        if: ${{ !cancelled() && hashFiles('dsh-rust-port/desktop-gpui/Cargo.toml') != '' }}
+        working-directory: dsh-rust-port
+        timeout-minutes: 30
+        run: cargo test --manifest-path desktop-gpui/Cargo.toml --locked --no-fail-fast
+
       - name: gpui-spike release build
         if: ${{ !cancelled() && hashFiles('dsh-rust-port-checks/gpui-spike/Cargo.toml') != '' }}
         working-directory: dsh-rust-port-checks/gpui-spike
@@ -182,4 +191,6 @@ jobs:
           path: |
             dsh-rust-port-checks/gpui-spike/target/release/gpui-spike
             dsh-rust-port-checks/gpui-spike/target/release/gpui-spike.exe
+            dsh-rust-port/desktop-gpui/target/debug/dsh-desktop-gpui
+            dsh-rust-port/desktop-gpui/target/debug/dsh-desktop-gpui.exe
             dsh-rust-port/runtime-tests.log

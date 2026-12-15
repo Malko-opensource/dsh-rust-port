@@ -383,11 +383,14 @@ impl<'s, 'a> Parser<'s, 'a> {
             Host::StringFn => Js::string(args.first().map_or(String::new(), to_string)),
             Host::BooleanFn => Js::Json(Json::Bool(args.first().is_some_and(Js::truthy))),
             Host::DshHomePath => {
-                let mut path = scope.facts().home.clone();
-                for index in 0..args.len() {
-                    path.push(text(index)?);
-                }
-                Js::string(path.to_string_lossy())
+                // `join(resolveDshHome(), ...segments)`: normalized, with the
+                // platform's separators.
+                let home = scope.facts().home.to_string_lossy().into_owned();
+                let segments = (0..args.len()).map(|index| text(index)).collect::<Result<Vec<_>>>()?;
+                let parts: Vec<&str> = std::iter::once(home.as_str())
+                    .chain(segments.iter().map(String::as_str))
+                    .collect();
+                Js::string(crate::plugins::fs::paths::join(&parts))
             }
             Host::Method(receiver, method) => match (*receiver, method.as_str()) {
                 (Js::Host(Host::Process), "cwd") => Js::string(scope.facts().cwd.clone()),
@@ -621,7 +624,11 @@ mod tests {
         );
         assert_eq!(eval("!ctx.get('profileContext')"), true);
         assert_eq!(eval("process.platform === 'win32'"), false);
-        assert_eq!(eval("dshHomePath('sessions')"), "/home/.dsh/sessions");
+        // `path.join`: on Windows `path.win32.join` respells the rooted home.
+        let sessions = if cfg!(windows) { r"\home\.dsh\sessions" } else { "/home/.dsh/sessions" };
+        assert_eq!(eval("dshHomePath('sessions')"), sessions);
+        // `join` normalizes its segments.
+        assert_eq!(eval("dshHomePath('cache/../sessions/.')"), sessions);
         assert_eq!(eval("process.env.DSH_MAX_TOKENS_AS_SUCCESS === undefined ? true : JSON.parse(process.env.DSH_MAX_TOKENS_AS_SUCCESS)"), true);
         assert_eq!(
             eval("Number(process.env.DSH_CONTEXT_WINDOW ?? 1000000)"),

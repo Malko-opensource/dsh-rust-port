@@ -241,36 +241,10 @@ fn non_registry_value(recorded: &str) -> bool {
     (PROTOCOL.is_match(recorded) && !REGISTRY_PROTOCOL.is_match(recorded)) || SCP_LIKE.is_match(recorded)
 }
 
-/// Node `path.resolve(base, path)` (both strings).
+/// Node `path.resolve(base, path)` (both strings): on Windows a rooted path
+/// without a drive takes the current drive, as `path.win32.resolve` gives it.
 pub(crate) fn node_resolve(base: &str, path: &str) -> String {
-    let joined = if node_is_absolute(path) { path.to_owned() } else { format!("{base}/{path}") };
-    let absolute = node_is_absolute(&joined);
-    let mut parts: Vec<&str> = Vec::new();
-    let separators: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
-    let mut segments = joined.split(separators).peekable();
-    let mut prefix = String::new();
-    if cfg!(windows) {
-        if let Some(first) = segments.peek() {
-            if first.len() == 2 && first.ends_with(':') {
-                prefix = format!("{first}\\");
-                segments.next();
-            }
-        }
-    }
-    for segment in segments {
-        match segment {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            other => parts.push(other),
-        }
-    }
-    let sep = if cfg!(windows) { "\\" } else { "/" };
-    if !prefix.is_empty() {
-        return format!("{prefix}{}", parts.join(sep));
-    }
-    format!("{}{}", if absolute { sep } else { "" }, parts.join(sep))
+    crate::plugins::fs::paths::resolve(&[base, path])
 }
 
 /// The home directory (`os.homedir()`).
@@ -414,10 +388,15 @@ mod tests {
     fn dependency_spec_forms() {
         assert_eq!(dependency_spec("x", "^1.0.0", "/p", None), "x@^1.0.0");
         assert_eq!(dependency_spec("x", "npm:y@1", "/p", None), "x@npm:y@1");
-        assert_eq!(dependency_spec("x", "file:../a/./b", "/p/q", None), "file:/p/a/b");
-        assert_eq!(dependency_spec("x", "link:/abs", "/p", Some("y")), "x@link:/abs");
+        // `path.resolve`: an absolute profile directory on each platform (on
+        // Windows a rooted `/p/q` would gain the current drive).
+        let (profile, resolved) = if cfg!(windows) { (r"C:\p\q", r"file:C:\p\a\b") } else { ("/p/q", "file:/p/a/b") };
+        assert_eq!(dependency_spec("x", "file:../a/./b", profile, None), resolved);
+        let (abs, linked) = if cfg!(windows) { (r"link:C:\abs", r"x@link:C:\abs") } else { ("link:/abs", "x@link:/abs") };
+        assert_eq!(dependency_spec("x", abs, "/p", Some("y")), linked);
         assert_eq!(dependency_spec("x", "git+https://u:t@h.com/a/b.git?q=1#c", "/p", None), "git+https://h.com/a/b.git?q=1#c");
         assert_eq!(dependency_spec("x", "git@github.com:a/b.git", "/p", None), "git@github.com:a/b.git");
-        assert_eq!(dependency_spec("x", "file:~/plugins", "/p", None), format!("file:{}/plugins", home_dir()));
+        let plugins = std::path::Path::new(&home_dir()).join("plugins");
+        assert_eq!(dependency_spec("x", "file:~/plugins", "/p", None), format!("file:{}", plugins.display()));
     }
 }

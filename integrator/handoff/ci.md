@@ -72,3 +72,21 @@ skip, spill ENOTDIR ancestor check (run 1 passed the spill test with the simpler
 fallbacks, expr normalization assertion, cycle-18 test fixes on Windows.
 Branch ci/winrest and its Actions cache (12148909477, 399 MB) deleted. Lesson: check every step's exit code before dispatch and
 dispatch only after `git rev-parse origin/ci/<branch>` equals the intended commit.
+
+## 2026-12-15 — winverify (round G; bash_local race, sdk_cli wait on Windows, CI of cycles 18-20)
+Farm wincheck2 re-synced from shared 705cf60b (cycle 20, with desktop-gpui; rsync per dir, target/node_modules excluded).
+Deliverable integrator/winverify.patch (3 files, `git apply --check -p1` clean on 705cf60b; rebuild with wincheck2/.mkpatch-winverify.sh,
+which now also diffs desktop-gpui and .github). GPT review reviews/winverify.out: "integrate", no BLOCKER/SHOULD-FIX (one NIT: 10 s poll cap).
+- bash_local: product's read_output decides the stdout/stderr separator per read, exactly as the original's readOutput
+  (bash-local/src/index.ts ~342-357), so "a" + "[stderr]\nb" over two reads is original behaviour. Test made deterministic:
+  waits on observed_stdout/observed_stderr, reads once, then releases "c" through a gate file (was `sleep 0.3`).
+- sdk_cli (Windows-only failures since cycle 17): Requests::quiesce/settle counts a request as runnable only while its FlagWaker
+  is woken; tokio::task::yield_now defers its wake to the next scheduler park, so a session/wait suspended there (the
+  `await waitForTreeWork` point) read as blocked and a settle in the same tick (teardown done -> shutdown reply -> exit ->
+  finish_requests) aborted it: no reply. Fix: server.rs microtask() (wakes itself immediately) in wait and initialize.
+  New test settle_lets_a_request_suspended_on_a_microtask_finish; mutation (microtask = yield_now) caught, restored (cmp).
+  Not reproduced end-to-end on macOS (40 loops, also with simulated slow sqlite writes): the model test shows the mechanism.
+- macOS: check OK; lib 2486/0 (74 ignored) twice, no skips; desktop-core 16/0; desktop check OK; port tests 571/0; thread-policy 208.
+CI: run 49486556589 on ci/winverify (fb64861a = 705cf60b + bash_local fix only; sdk_cli fix came later), full workflow unmodified,
+dispatched 07:16 UTC; STILL RUNNING when this worker stopped (handback forced). Runs used: 1 of 3. Branch ci/winverify and its
+Actions caches NOT yet deleted — the integrator must read the run, then delete both. Throwaway clone: wincheck2/work/ci-clone.

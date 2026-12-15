@@ -641,11 +641,28 @@ mod tests {
     #[tokio::test]
     async fn read_output_is_consuming_marks_stderr_and_separates_sections() {
         let bash = executor(BashConfig::default());
-        let mut spec = bash.resolve(request("printf a; printf b >&2; sleep 0.3; echo c")).unwrap();
+        // The separator is decided per read (as in the original), so the test
+        // waits on the non-consuming readers until both chunks are captured,
+        // reads once, and only then lets the command print "c" (a gate file).
+        let dir = tempfile::tempdir().unwrap();
+        let gate = dir.path().join("gate");
+        let command = format!(
+            "printf a; printf b >&2; while [ ! -e '{}' ]; do sleep 0.02; done; echo c",
+            gate.display()
+        );
+        let mut spec = bash.resolve(request(&command)).unwrap();
         spec.on_expiry = Expiry::None;
         let process = bash.execute(spec).await.unwrap();
-        let first = read_until(&process, "b").await;
-        assert_eq!(first, "a\n[stderr]\nb");
+        let (stdout, stderr) = (process.observed_stdout(), process.observed_stderr());
+        for _ in 0..500 {
+            if stdout.read_from(0).text == "a" && stderr.read_from(0).text == "b" {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(process.read_output().delta, "a\n[stderr]\nb");
+        assert_eq!(process.read_output().delta, "");
+        std::fs::write(&gate, "").unwrap();
         process.done().await;
         assert_eq!(process.read_output().delta, "c\n");
         assert_eq!(process.read_output().delta, "");

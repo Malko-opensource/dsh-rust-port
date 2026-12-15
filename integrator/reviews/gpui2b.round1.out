@@ -1,0 +1,12 @@
+## BLOCKER
+
+- **Main-window close destroys the window instead of hiding it.** [app.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/ui/app.rs:253) returns `true` from the close callback, and the Windows notice path calls `remove_window()`. A later focus creates a new `Shell`. The original keeps the page and Host running in the same hidden window, so this loses window and view state. Hide the existing window and raise that same window on activation.
+
+- **Concurrent policy checks can clear a newer mandatory block.** [updates.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/ui/updates.rs:110) increments a generation, but applies every response without checking it. A slow earlier “no force” response can arrive after a manual check establishes a block and remove the mandatory screen. Reject stale responses or serialize checks.
+
+- **The Windows pipe reader can discard a valid activation longer than 4 KiB.** [single_instance.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/platform/single_instance.rs:323) reuses a manual-reset event across overlapped reads without resetting it. After one chunk signals the event, the next pending read can appear complete immediately and fail `GetOverlappedResult`. Reset the event before each read or create one per operation.
+
+## SHOULD-FIX
+
+- **Explorer restart will not restore the tray icon.** [tray_windows.rs](/Users/potato-m6/factory/dsh-rust-port-checks/gpui2/work/desktop-gpui/src/platform/tray_windows.rs:105) uses a message-only window, which does not receive the broadcast `TaskbarCreated` message handled at line 219. Use a hidden top-level window or another restart notification path. On Windows, losing the tray after the main window closes also removes its visible way back.
+EXIT 0
