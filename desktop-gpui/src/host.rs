@@ -299,6 +299,28 @@ impl ShellHost {
             .ok_or_else(|| format!("workspace/create answered no workspace: {value}"))
     }
 
+    /// The welcome facts (`desktop_welcome::WelcomeState`: signed in, API
+    /// key stored, locale preference). An unmounted welcome service is an error.
+    async fn welcome_on_host(&self) -> Result<ported_runtime::desktop_welcome::WelcomeState, String> {
+        let host = self.access()?;
+        let service = host.welcome.clone()?;
+        host.blocking(move || service.read()).await.map_err(|error| error.to_string())?
+    }
+
+    /// Store the official provider's API key (`saveApiKey`): whether the write completed.
+    async fn save_api_key_on_host(&self, value: String) -> Result<bool, String> {
+        let host = self.access()?;
+        let Ok(service) = host.welcome.clone() else { return Ok(false) };
+        host.blocking(move || service.save(&value)).await.map_err(|error| error.to_string())
+    }
+
+    /// The safe account projection (`AccountView`) the welcome window shows.
+    async fn account_view_on_host(&self) -> Result<Value, String> {
+        let host = self.access()?;
+        let service = host.welcome.clone()?;
+        host.blocking(move || service.account_view()).await.map_err(|error| error.to_string())?
+    }
+
     /// Run a request on the shell's tokio runtime and return a future for its
     /// answer (any executor may await it). The request, and the Host
     /// admission it holds, live in that runtime task: a UI task dropped or
@@ -364,6 +386,31 @@ impl ShellHost {
     /// See `create_workspace_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
     pub fn create_workspace(self: &Arc<Self>, path: PathBuf) -> impl Future<Output = Result<String, String>> + 'static {
         self.on_runtime(move |host| async move { host.create_workspace_on_host(path).await })
+    }
+
+    /// See `welcome_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+    pub fn welcome(self: &Arc<Self>) -> impl Future<Output = Result<ported_runtime::desktop_welcome::WelcomeState, String>> + 'static {
+        self.on_runtime(move |host| async move { host.welcome_on_host().await })
+    }
+
+    /// See `save_api_key_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+    pub fn save_api_key(self: &Arc<Self>, value: String) -> impl Future<Output = Result<bool, String>> + 'static {
+        self.on_runtime(move |host| async move { host.save_api_key_on_host(value).await })
+    }
+
+    /// See `account_view_on_host`; runs on the shell's runtime (see [`ShellHost::on_runtime`]).
+    pub fn account_view(self: &Arc<Self>) -> impl Future<Output = Result<Value, String>> + 'static {
+        self.on_runtime(move |host| async move { host.account_view_on_host().await })
+    }
+
+    /// Any future on the shell's runtime (update checks: reqwest needs
+    /// tokio). It holds no Host admission.
+    pub fn background<T, Fut>(self: &Arc<Self>, work: Fut) -> impl Future<Output = Result<T, String>> + 'static
+    where
+        Fut: Future<Output = T> + Send + 'static,
+        T: Send + 'static,
+    {
+        self.on_runtime(move |_| async move { Ok(work.await) })
     }
 
     /// The quit roster check's dialog row (`desktop_core::quit`).

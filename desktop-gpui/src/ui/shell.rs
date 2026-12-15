@@ -121,6 +121,9 @@ impl Shell {
             creating: false,
             _subscriptions: vec![subscription],
         };
+        if let Some(error) = cx.try_global::<crate::ui::app::ShellApp>().and_then(|app| app.startup_error.clone()) {
+            shell.status = error.into();
+        }
         match mount {
             Some((home, options)) => {
                 let host = shell.host.clone();
@@ -558,5 +561,6 @@ impl Render for Shell {
             .when(picker.menu_open, |root| root.child(self.render_picker(&picker, cx)))
             .when_some(self.picker.error.clone(), |root, message| root.child(self.render_folder_error(message, cx)))
             .when(self.settings.open, |root| root.child(self.render_settings(window, cx)))
+            .children(cx.try_global::<crate::ui::app::ShellApp>().is_some().then(|| crate::ui::updates::render_mandatory(window, cx)).flatten())
     }
 }

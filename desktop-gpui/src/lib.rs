@@ -9,4 +9,5 @@ pub mod host;
 pub mod loopback;
 pub mod model;
 pub mod platform;
+pub mod update;
 pub mod ui;
