@@ -17,6 +17,7 @@
 //! - Interim ports ([`interim`]) keep captured data or a narrowed behavior
 //!   until their packages are ported; each still registers through the host.
 pub mod action_cards;
+pub mod ask_cordis;
 pub mod agent_loop;
 pub mod session_host;
 pub mod agentflow;
@@ -43,6 +44,7 @@ pub mod session_persistence_jsonl;
 pub mod shell;
 pub mod skill;
 pub mod spill;
+pub mod storage;
 pub mod subagent;
 pub mod team;
 pub mod subprocess_terminal;
@@ -162,9 +164,20 @@ fn served(name: &str, recorded: bool) -> Option<Arc<dyn Plugin>> {
     if let Some(plugin) = spill::plugin(name) {
         return Some(plugin);
     }
+    // dsh-storage, dsh-storage-json, dsh-storage-domain (the `storage` hub,
+    // the `json` backend and `storageDomain`, which dsh-schedule opens its
+    // domain through).
+    if let Some(plugin) = storage::plugin(name) {
+        return Some(plugin);
+    }
     // dsh-schedule (the `schedule` service; the desktop shell serves its own
     // and provides it into its root) and dsh-tool-schedule.
     if let Some(plugin) = schedule::plugin(name) {
+        return Some(plugin);
+    }
+    // dsh-tool-ask-user, dsh-tool-cordis and the inspection registry of
+    // dsh-cordis-host-runner (`cordisInspect` only; no dynamicCordisRunner).
+    if let Some(plugin) = ask_cordis::plugin(name) {
         return Some(plugin);
     }
     // dsh-file-reference-local is served since the spine's Agents::list and

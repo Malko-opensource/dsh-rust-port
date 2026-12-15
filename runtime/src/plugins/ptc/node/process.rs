@@ -87,6 +87,25 @@ pub struct Spawned {
     pub control: Option<ControlStream>,
     /// `None` until the process exits.
     pub exit: watch::Receiver<Option<Outcome>>,
+    /// Kills the group if the owner goes away first.
+    pub guard: GroupGuard,
+}
+
+/// Kills the child's process group when dropped before the child was
+/// reaped: an owner dropped by a panic, a timeout or the runtime's shutdown
+/// (whose tasks, the termination ladder included, never run again) leaves no
+/// Node process behind. The decision is made under the reaper's lock, so a
+/// reaped (possibly reused) id is never signalled.
+pub struct GroupGuard {
+    #[cfg(unix)]
+    killer: crate::plugins::shell::piped_spawn::GroupKiller,
+}
+
+impl Drop for GroupGuard {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        self.killer.kill_unreaped();
+    }
 }
 
 /// The child environment request: every ambient entry removed except the
@@ -126,7 +145,8 @@ pub async fn spawn(argv: Vec<String>, cwd: String) -> Result<Spawned, SpawnError
         },
     })?;
     let exit = forward_exit(handle.exit());
-    Ok(Spawned { pid: handle.pid, stdout: handle.stdout.take(), stderr: handle.stderr.take(), control: handle.control.take(), exit })
+    let guard = GroupGuard { killer: handle.group_killer() };
+    Ok(Spawned { pid: handle.pid, stdout: handle.stdout.take(), stderr: handle.stderr.take(), control: handle.control.take(), exit, guard })
 }
 
 /// The seam's exit facts as this module's [`Outcome`].

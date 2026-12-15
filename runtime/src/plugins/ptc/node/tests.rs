@@ -582,3 +582,76 @@ async fn runs_fail_as_worker_exit_off_unix() {
     assert_eq!(r.value, None);
     s.runtime.dispose().await.unwrap();
 }
+
+/// A test that fails (panics) or gives up (times out) while its program
+/// spins in the Node child must not leave the child running: dropping the
+/// runtime's tasks drops the worker, whose group guard kills the child.
+/// Each case runs on its own runtime, as a failing `#[tokio::test]` does,
+/// and shuts it down with a deadline so a regression fails instead of hanging.
+#[cfg(unix)]
+#[test]
+fn a_failing_or_timed_out_test_leaves_no_node_child() {
+    need_node!();
+    for panics in [true, false] {
+        let s = setup(json!({"executionMode": "per-call"}));
+        let watched = std::path::Path::new(&s.cwd()).join("pid");
+        let child = Arc::new(std::sync::atomic::AtomicI32::new(0));
+        let seen = child.clone();
+        let outcome = std::thread::Builder::new()
+            .name(format!("ptc-orphan-{panics}"))
+            .spawn(move || {
+                let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    runtime.block_on(async move {
+                        let run = s.run_with(
+                            "const fs = await import(\"node:fs\"); fs.writeFileSync(\"pid\", String((await import(\"node:process\")).pid)); for (;;) {}",
+                            PtcRunRequest { timeout_ms: Some(None), ..Default::default() },
+                        );
+                        tokio::pin!(run);
+                        let started = async {
+                            loop {
+                                if let Some(pid) = std::fs::read_to_string(&watched).ok().and_then(|pid| pid.trim().parse().ok()) {
+                                    seen.store(pid, std::sync::atomic::Ordering::SeqCst);
+                                    break;
+                                }
+                                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                            }
+                        };
+                        tokio::select! {
+                            _ = &mut run => panic!("a hot loop cannot settle"),
+                            () = started => {}
+                        }
+                        if panics {
+                            panic!("deliberate failure while the program runs");
+                        }
+                        let late = tokio::time::timeout(std::time::Duration::from_millis(200), &mut run).await;
+                        assert!(late.is_err(), "the hot loop timed out");
+                    })
+                }));
+                runtime.shutdown_timeout(std::time::Duration::from_secs(5));
+                result.is_err()
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+        assert_eq!(outcome, panics);
+        let pid = child.load(std::sync::atomic::Ordering::SeqCst);
+        assert!(pid > 0, "the program reported its pid");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let gone = loop {
+            // SAFETY: signal 0 only checks whether the process exists.
+            if unsafe { libc::kill(pid, 0) } != 0 {
+                break true;
+            }
+            if std::time::Instant::now() > deadline {
+                break false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        };
+        if !gone {
+            // Do not leave the orphan this test exists to catch.
+            unsafe { libc::kill(-pid, libc::SIGKILL) };
+        }
+        assert!(gone, "the Node child {pid} outlived its test (panics: {panics})");
+    }
+}

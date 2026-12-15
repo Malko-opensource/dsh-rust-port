@@ -179,6 +179,8 @@ struct Child {
     pid: i32,
     exit: watch::Receiver<Option<Outcome>>,
     streams: [watch::Receiver<StreamState>; 2],
+    /// Kills the group if the worker is dropped while the child runs.
+    _guard: process::GroupGuard,
 }
 
 #[derive(Default)]
@@ -780,11 +782,11 @@ impl ProgramWorker {
                 return Err((kind, self.with_control_failure(error.message)));
             }
         };
-        let process::Spawned { pid, stdout, stderr, control, exit } = spawned;
+        let process::Spawned { pid, stdout, stderr, control, exit, guard } = spawned;
         let (out_state, out_watch) = watch::channel(StreamState::Open);
         let (err_state, err_watch) = watch::channel(StreamState::Open);
         // Own the process before anything can fail, so cleanup terminates it.
-        self.state.lock().unwrap().child = Some(Child { pid, exit: exit.clone(), streams: [out_watch, err_watch] });
+        self.state.lock().unwrap().child = Some(Child { pid, exit: exit.clone(), streams: [out_watch, err_watch], _guard: guard });
         let (Some(stdout), Some(stderr), Some(control)) = (stdout, stderr, control) else {
             let _ = out_state.send(StreamState::Failed);
             let _ = err_state.send(StreamState::Failed);

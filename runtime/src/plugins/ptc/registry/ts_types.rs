@@ -69,7 +69,7 @@ fn scalar_matches(kind: &str, value: &Value) -> bool {
 
 /// `assertSupportedJsonSchema(schema)` as a verdict (`checkSchemaNode`
 /// without violation texts, iterative like the original).
-fn supported(schema: &Value) -> bool {
+pub(crate) fn supported(schema: &Value) -> bool {
     let mut stack: Vec<&Value> = vec![schema];
     while let Some(node) = stack.pop() {
         let Some(map) = node.as_object() else { return false };

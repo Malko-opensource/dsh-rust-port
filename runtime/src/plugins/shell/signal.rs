@@ -38,9 +38,11 @@ impl AbortReason {
 /// One abort state: its reason and the signals fused from it.
 struct Shared {
     sender: watch::Sender<Option<AbortReason>>,
-    /// [`AbortSignal::any`] signals following this one; they abort with it,
-    /// synchronously, as JavaScript's `AbortSignal.any` does.
-    dependents: std::sync::Mutex<Vec<std::sync::Weak<Shared>>>,
+    /// [`AbortSignal::any`] and [`AbortSignal::follow`] signals following
+    /// this one; they abort with it, synchronously, as JavaScript's
+    /// `AbortSignal.any` does: with this signal's reason, or with their own
+    /// fixed reason ([`AbortSignal::follow`]).
+    dependents: std::sync::Mutex<Vec<(std::sync::Weak<Shared>, Option<AbortReason>)>>,
     /// The states a fused signal follows, kept alive while it lives (an
     /// intermediate fusion nobody holds still forwards).
     _sources: Vec<Arc<Shared>>,
@@ -69,9 +71,9 @@ impl Shared {
             return;
         }
         let dependents = std::mem::take(&mut *self.dependents.lock().unwrap());
-        for dependent in dependents {
+        for (dependent, own) in dependents {
             if let Some(dependent) = dependent.upgrade() {
-                dependent.abort(reason.clone());
+                dependent.abort(own.unwrap_or_else(|| reason.clone()));
             }
         }
     }
@@ -161,15 +163,38 @@ impl AbortSignal {
             return fused;
         }
         for signal in &signals {
-            let mut dependents = signal.shared.dependents.lock().unwrap();
-            dependents.retain(|dependent| dependent.strong_count() > 0);
-            dependents.push(Arc::downgrade(&controller.shared));
+            signal.register(&controller, None);
         }
         // A source another thread aborted while the fused signal registered.
         if let Some(reason) = signals.iter().find_map(AbortSignal::reason) {
             controller.abort(reason);
         }
         fused
+    }
+
+    /// A signal that aborts with `reason` within `source`'s abort (the
+    /// synchronous counterpart of [`Self::from_registry`] for a source that
+    /// already is an [`AbortSignal`], under the reason the caller reports).
+    pub fn follow(source: &AbortSignal, reason: AbortReason) -> AbortSignal {
+        let controller = AbortController { shared: Shared::new(vec![source.shared.clone()]) };
+        let fused = controller.signal();
+        if source.aborted() {
+            controller.abort(reason);
+            return fused;
+        }
+        source.register(&controller, Some(reason.clone()));
+        // Another thread aborted the source while this one registered.
+        if source.aborted() {
+            controller.abort(reason);
+        }
+        fused
+    }
+
+    /// Make `controller` a dependent of this signal (aborted within its abort).
+    fn register(&self, controller: &AbortController, reason: Option<AbortReason>) {
+        let mut dependents = self.shared.dependents.lock().unwrap();
+        dependents.retain(|(dependent, _)| dependent.strong_count() > 0);
+        dependents.push((Arc::downgrade(&controller.shared), reason));
     }
 
     /// Bridge the tool registry's boolean cancellation into a reasoned signal.

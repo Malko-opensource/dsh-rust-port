@@ -16,10 +16,10 @@
 //!   there. Other roots (`dsh --profile`) mount [`plugin`], which opens the
 //!   domain itself and runs its own driver.
 //! - The original injects `agents`, `sessions`, `storageDomain` and
-//!   `sessionPersistence`. plugin_host has no `sessions` or `storageDomain`
-//!   service: the domain opens from the base bundle's JSON storage root
-//!   (`<home>/storages`) and a notice flushes through `AgentHandle::flush`
-//!   (`ctx.sessions.flush`).
+//!   `sessionPersistence`. The domain opens through `storageDomain`
+//!   ([`crate::plugins::storage`]: its route and backend); plugin_host has
+//!   no `sessions` service, so a notice flushes through
+//!   `AgentHandle::flush` (`ctx.sessions.flush`).
 //! - Delivery needs a Session activation provider, as in the original: the
 //!   driver runs only while `sessionController` is provided, and it delivers
 //!   through the Session's live writer and wakes its Agent.
@@ -30,7 +30,6 @@ use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::agents::{AgentCreated, AgentDisposed, AgentStatus};
 use crate::plugin_host::registries::{AgentRef, AgentStatusKind, Signal};
 use crate::plugin_host::{Context, Event, ServiceBridge};
-use crate::projection_cache::DomainStorage;
 use crate::schedule_activity::{
     CatalogError, LiveDepth, ScheduleActivity, ScheduleConfig, ScheduleDriver, ScheduleTargets,
     UpdateError, UpdateReply, ViewReply,
@@ -482,18 +481,23 @@ impl Plugin for SchedulePlugin {
         PACKAGE
     }
     fn inject(&self) -> Inject {
-        Inject::required(&["agents", "sessionPersistence"])
+        Inject::required(&["agents", crate::plugins::storage::DOMAIN_SERVICE, "sessionPersistence"])
     }
     fn apply(&self, ctx: &Context, config: Value) -> Result<(), String> {
         let config = ScheduleConfig::from_profile(&config)?;
+        let domains = ctx
+            .get::<crate::plugins::storage::DomainFacility>(crate::plugins::storage::DOMAIN_SERVICE)
+            .ok_or("the storageDomain service is unavailable")?;
         let agents = ctx
             .get::<crate::plugins::agent_loop::Agents>("agents")
             .ok_or("the agents service is unavailable")?;
         let persistence = ctx
             .get::<crate::plugins::session_persistence_jsonl::SessionPersistence>("sessionPersistence")
             .ok_or("the sessionPersistence service is unavailable")?;
-        let storage = DomainStorage::Json(ctx.facts().home.join("storages"));
-        let activity = Arc::new(ScheduleActivity::from_storage(storage, config)?);
+        // `ctx.storageDomain.open(scheduleDomain)`; the handle keeps the
+        // name until the domain closes at teardown.
+        let domain = domains.open(crate::schedule_activity::DOMAIN).map_err(|error| error.message)?;
+        let activity = Arc::new(ScheduleActivity::from_storage(domain.storage().clone(), config)?);
         let facts = Arc::new(LiveFacts::default());
         facts.track(ctx, &agents)?;
         let wake = ctx.get::<crate::mailbox::Mailbox>("hostMailbox").map(|mailbox| {
@@ -558,6 +562,7 @@ impl Plugin for SchedulePlugin {
                     if let Err(error) = activity.close() {
                         eprintln!("dsh: schedule: closing the domain failed: {error}");
                     }
+                    domain.close();
                 })
             })?;
         }

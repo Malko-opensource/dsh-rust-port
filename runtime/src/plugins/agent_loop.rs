@@ -163,6 +163,18 @@ pub struct Agent {
     shutdown: watch::Sender<bool>,
     /// The current run's cancel signal; reset when a run starts.
     caller: watch::Sender<bool>,
+    /// The same cancellation as an `AbortSignal` (`phase.abort`): aborted
+    /// together with `caller`, replaced with it by [`Agent::rearm`].
+    caller_abort: Mutex<crate::plugins::shell::signal::AbortController>,
+    /// The boolean view tool calls receive (`exec.signal`): one channel per
+    /// activity, fired with `caller`, so a receiver identifies its activity
+    /// ([`AgentHandle::activity_signal`]) and a later activity's cancel
+    /// never reaches an earlier activity's calls (the original's per-turn
+    /// controller).
+    activity: Mutex<watch::Sender<bool>>,
+    /// Earlier activities' channels still held by a receiver: kept, so those
+    /// receivers stay open (never firing again) instead of reading as closed.
+    retired: Mutex<Vec<watch::Sender<bool>>>,
     cancel_reason: CancelReason,
     /// The memoized teardown every disposing owner awaits (`Some` once
     /// started; the value is the result once settled).
@@ -680,7 +692,29 @@ impl Agent {
     /// A fresh cancel signal for the next run (call under the activity lock).
     fn rearm(&self) {
         *self.cancel_reason.lock().unwrap() = None;
+        *self.caller_abort.lock().unwrap() = Default::default();
+        let previous = std::mem::replace(&mut *self.activity.lock().unwrap(), watch::channel(false).0);
+        let mut retired = self.retired.lock().unwrap();
+        retired.retain(|sender| sender.receiver_count() > 0);
+        if previous.receiver_count() > 0 {
+            retired.push(previous);
+        }
+        drop(retired);
         self.caller.send_replace(false);
+    }
+
+    /// The current activity's cancellation for its tool calls (`exec.signal`).
+    pub(crate) fn tool_signal(&self) -> crate::plugin_host::registries::Signal {
+        self.activity.lock().unwrap().subscribe()
+    }
+
+    /// Fire the current activity's cancellation: its `AbortSignal` (and the
+    /// signals fused from it) within this call, then the boolean view.
+    fn fire_caller(&self, cause: &CancelCause) {
+        let reason = crate::plugins::shell::signal::AbortReason::Other(format!("agent canceled: {cause:?}"));
+        self.caller_abort.lock().unwrap().abort(reason);
+        self.activity.lock().unwrap().send_replace(true);
+        self.caller.send_replace(true);
     }
 
     /// Abort the current activity with `cause` under the activity lock; the
@@ -692,10 +726,10 @@ impl Agent {
         if activity.running {
             let mut reason = self.cancel_reason.lock().unwrap();
             if reason.is_none() {
-                *reason = Some(cause);
+                *reason = Some(cause.clone());
             }
             drop(reason);
-            self.caller.send_replace(true);
+            self.fire_caller(&cause);
         }
     }
 
@@ -821,7 +855,7 @@ impl Agent {
             }
             self.abort_activity(&mut activity, CancelCause::Disposed, !ready);
             // An idle agent has no activity to abort; its signal still fires.
-            self.caller.send_replace(true);
+            self.fire_caller(&CancelCause::Disposed);
         }
         self.when_idle().await;
         self.drain().await;
@@ -1440,7 +1474,7 @@ impl Agent {
                 .get::<Tools>("tools")
                 .ok_or_else(|| settlement("the tools service is unavailable"))?;
             // Fires on the caller's cancel and on shutdown (dispose sets both).
-            let signal = self.caller.subscribe();
+            let signal = self.tool_signal();
             let tool_step = self.tool_step.lock().unwrap().clone();
             let batch = tools
                 .execute_step(&self.handle(), turn, step, &calls, &signal, tool_step)
@@ -1849,6 +1883,15 @@ impl AgentHandle for Agent {
     fn cancel_cause(&self) -> Option<CancelCause> {
         Agent::cancel_cause(self)
     }
+    fn activity_signal(
+        &self,
+        signal: &crate::plugin_host::registries::Signal,
+    ) -> Option<crate::plugins::shell::signal::AbortSignal> {
+        // Each activity has its own channel: only the current one's
+        // receivers follow its controller.
+        let current = signal.same_channel(&self.activity.lock().unwrap().subscribe());
+        current.then(|| self.caller_abort.lock().unwrap().signal())
+    }
     fn request_context(&self) -> Option<Value> {
         let raw = self.session.request_context().ok().flatten()?;
         serde_json::from_str(raw.get()).ok()
@@ -2178,6 +2221,9 @@ impl Agents {
             idle: watch::channel(true).0,
             shutdown: watch::channel(false).0,
             caller: watch::channel(false).0,
+            caller_abort: Mutex::default(),
+            activity: Mutex::new(watch::channel(false).0),
+            retired: Mutex::default(),
             cancel_reason: CancelReason::default(),
             teardown: Mutex::default(),
             publication: watch::channel(false).0,
@@ -4080,6 +4126,60 @@ mod tests {
             json!({"id": id, "name": name, "arguments": "{}"})
         }
 
+        /// A model-requested call's `exec.signal` is its activity's own
+        /// channel: `agent.cancel` fires it, and the call's `abort_signal`
+        /// aborts within the cancel; the next turn's calls get a fresh one.
+        #[tokio::test]
+        async fn a_cancelled_turn_fires_its_tool_calls_signal() {
+            use crate::plugin_host::registries::tools::*;
+            let host = host();
+            host.ctx.plugin(package("@deepseek-ai/dsh-tools"), json!({}), Scope::default()).unwrap();
+            let llm = host.ctx.get::<Llm>("llm").unwrap();
+            let call = json!({"type": "block-end", "index": 0,
+                "block": {"type": "tool-call", "id": "c1", "name": "hold", "arguments": "{}"}});
+            let turn = vec![call, json!({"type": "finish", "reason": {"kind": "tool-calls"}})];
+            let _adapter = llm
+                .register_adapter(
+                    &host.ctx,
+                    vec!["turns".into()],
+                    Arc::new(Turns(Mutex::new(VecDeque::from([turn.clone(), turn])))),
+                )
+                .unwrap();
+            struct Hold(Arc<Mutex<Vec<(bool, bool, bool, bool)>>>);
+            impl ToolHandler for Hold {
+                fn execute(&self, call: ToolInvocation) -> crate::plugin_host::BoxFuture<'static, ToolOutcome> {
+                    let seen = self.0.clone();
+                    Box::pin(async move {
+                        let sync = call.abort_signal("tool call aborted");
+                        let own = call.agent.activity_signal(&call.signal).is_some();
+                        let fresh = !*call.signal.borrow();
+                        call.agent.cancel(CancelCause::User, true).unwrap();
+                        let within = sync.aborted();
+                        let mut signal = call.signal.clone();
+                        let fired = tokio::time::timeout(
+                            std::time::Duration::from_secs(5),
+                            crate::plugin_host::registries::aborted(&mut signal),
+                        )
+                        .await
+                        .is_ok();
+                        seen.lock().unwrap().push((own, fresh, within, fired));
+                        ToolOutcome::success(vec![json!({"type": "text", "text": "held"})], json!("held"))
+                    })
+                }
+            }
+            let seen = Arc::new(Mutex::new(Vec::new()));
+            let tools = host.ctx.get::<Tools>("tools").unwrap();
+            tools.register(&host.ctx, tool_definition("hold"), Some(Arc::new(Hold(seen.clone())))).unwrap();
+            let cwd = host._dir.path().to_string_lossy().into_owned();
+            let agent = host.agents().create("h1", &cwd, "turns", "m").await.unwrap();
+            for text in ["first", "second"] {
+                agent.followup(reminder(text)).unwrap();
+                agent.when_idle().await;
+            }
+            assert_eq!(*seen.lock().unwrap(), [(true, true, true, true), (true, true, true, true)]);
+            host.agents().dispose_agent(&agent).await.unwrap();
+        }
+
         /// registry-composition.spec.ts "selects the nearest root and keeps an
         /// unloaded root unavailable", "fails as UNKNOWN_TOOL before policy,
         /// approval, guards, and wrappers", "declares and runs the tools a
@@ -4752,6 +4852,69 @@ mod tests {
                 *statuses.lock().unwrap(),
                 ["running", "idle", "running", "idle"]
             );
+            host.agents().dispose_agent(&agent).await.unwrap();
+        }
+
+        /// The activity's cancellation as an `AbortSignal` (`phase.abort`):
+        /// a tool call's `abort_signal` aborts inside `agent.cancel`, with
+        /// the call's reason, as the original's synchronous `AbortSignal.any`
+        /// chain does; another activity gets a fresh signal, and a signal
+        /// that is not the activity's has none.
+        #[tokio::test]
+        async fn a_tool_calls_abort_signal_aborts_within_cancel() {
+            use crate::plugin_host::registries::tools::ToolInvocation;
+            use crate::plugins::shell::signal::AbortReason;
+            let host = host();
+            let slot: Arc<Mutex<Option<Arc<Agent>>>> = Arc::default();
+            let earlier: Arc<Mutex<Option<crate::plugin_host::registries::Signal>>> = Arc::default();
+            let seen = Arc::new(Mutex::new(Vec::<(bool, bool, bool, Option<AbortReason>)>::new()));
+            host.ctx
+                .on::<AgentPreStep>(Arc::new({
+                    let (slot, seen, earlier) = (slot.clone(), seen.clone(), earlier.clone());
+                    move |input: Arc<PreStep>, _next| {
+                        let (slot, seen, earlier) = (slot.clone(), seen.clone(), earlier.clone());
+                        Box::pin(async move {
+                            let agent = slot.lock().unwrap().clone().expect("agent");
+                            let handle = agent.handle();
+                            // Neither an unrelated signal nor an earlier
+                            // activity's receiver follows this activity.
+                            let tool_signal = agent.tool_signal();
+                            let stale = earlier.lock().unwrap().replace(tool_signal.clone());
+                            let unrelated = handle.activity_signal(&crate::plugin_host::registries::never()).is_none()
+                                && handle.activity_signal(&input.signal).is_none()
+                                && stale.is_none_or(|mut stale| {
+                                    // Even after reading every value sent so far.
+                                    stale.borrow_and_update();
+                                    handle.activity_signal(&stale).is_none()
+                                });
+                            let call = ToolInvocation {
+                                agent: handle,
+                                turn: 1,
+                                step: 1,
+                                call_id: "c".into(),
+                                name: "t".into(),
+                                arguments: json!({}),
+                                call_seq: 0,
+                                signal: tool_signal,
+                            };
+                            let signal = call.abort_signal("tool call aborted");
+                            let before = signal.aborted();
+                            agent.cancel(CancelCause::User, true).unwrap();
+                            seen.lock().unwrap().push((unrelated, before, signal.aborted(), signal.reason()));
+                            Ok(PreStepDecision::Reject)
+                        })
+                    }
+                }))
+                .unwrap();
+            let agent = host.create("as1").await.unwrap();
+            *slot.lock().unwrap() = Some(agent.clone());
+            for text in ["first", "second"] {
+                agent.followup(reminder(text)).unwrap();
+                agent.when_idle().await;
+            }
+            slot.lock().unwrap().take();
+            let aborted = (true, false, true, Some(AbortReason::Other("tool call aborted".into())));
+            assert_eq!(*seen.lock().unwrap(), [aborted.clone(), aborted]);
             host.agents().dispose_agent(&agent).await.unwrap();
         }
 
