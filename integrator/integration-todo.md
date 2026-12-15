@@ -657,3 +657,19 @@ Append these to integrator/integration-todo.md first.
   - bash_local separator race, which may be a real ordering bug;
   - sdk_cli on Windows: `an_sdk_shutdown_answers_a_pending_wait…` and `end_of_input_with_a_wait_in_flight…` (new since cycle 17, timing);
   - one Windows CI run to verify cycles 18 and 19.
+
+### 2026-12-15 — cycle 20 landed: gpui2 (GPUI step 2, first slice)
+- New product crate `desktop-gpui/`, with its own Cargo.lock:
+  - ShellHost on desktop_core::Backend; Host requests run on the shell's own tokio runtime.
+  - Live Session sidebar (tree.ts port), dock/tab frame (dockkit rules), workspace picker (WorkspacePicker rules plus a native folder dialog), settings shell (navigation only).
+  - Quit order: close the Backend first, then `cx.quit()`, with an `on_app_quit` fallback of at most 5 s. A close that cannot start does not quit.
+  - Single instance on macOS and Linux (lock file plus Unix socket; the Windows version is a stub).
+  - Linux backend choice, `init_gtk` and `GlibPump`. They have no caller until step 5 (GPT SF open).
+- port-ci.yml: desktop-gpui step (`--locked`); not run on CI yet.
+- Checks:
+  - desktop-gpui: lib 54/0, shell_headless 4/0 (build dir ~/dsh-build/gpui2).
+  - desktop-core: 0. Port tests: 571/0. Thread policy: 208.
+  - Mutants: 14/14 caught. GPT r3: no BLOCKER.
+- Screenshots: the report named three identical files. I corrected this (see handoff/gpui.md): picker and settings are real; main must be re-captured with seeded Sessions.
+- Not done yet: Windows and Linux builds, the .app bundle, tray, deep links, updates, onboarding.
+- Resources after round F: load 4.1/12, 19 GB free, swap 7 MB, ~/dsh-build 88 GB. No workers running.
