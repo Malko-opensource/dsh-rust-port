@@ -1,0 +1,6 @@
+#![allow(non_snake_case, unused_parens, unused_variables, dead_code)]
+
+pub(crate) fn f_linked_expression_at_3293<'a>(p_active: Option<crate::wire_json::JsonRef<'a>>, p_requestId: Option<crate::wire_json::JsonRef<'a>>, p_query: Option<crate::wire_json::JsonRef<'a>>) -> Result<super::LinkedProjection<'a>, super::LinkedReadError> {
+    Ok(super::LinkedProjection::Object(vec![("v", super::LinkedProjection::Value(super::LinkedValue::Number({ use crate::data_values::Declaration as D; match &crate::data_modules::lookup("packages/experimental/inspector/src/shared/bridge/version.ts").expect("generated module").1.iter().find(|(n, public, alias, _)| *n == "INSPECTOR_PROTOCOL_VERSION" && *public && !*alias).expect("generated binding").3 { D::Number(v) => *v, _ => unreachable!("generated primitive") } }))), ("t", super::LinkedProjection::Value(super::LinkedValue::Text(vec![113, 117, 101, 114, 121, 47, 114, 101, 113, 117, 101, 115, 116]))), ("sourceId", super::LinkedProjection::Input(super::linked_property(p_active,"sourceId",false)?)), ("generation", super::LinkedProjection::Input(super::linked_property(p_active,"generation",false)?)), ("requestId", super::LinkedProjection::Input(p_requestId)), ("query", super::LinkedProjection::Input(p_query))]))
+}
+

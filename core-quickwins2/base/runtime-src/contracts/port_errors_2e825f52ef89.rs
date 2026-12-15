@@ -1,0 +1,24 @@
+#![allow(non_camel_case_types)]
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum T_EnvironmentErrorCode {
+    #[serde(rename = "ENVIRONMENT_UNREACHABLE")] V_ENVIRONMENT_UNREACHABLE,
+    #[serde(rename = "ENVIRONMENT_OUTCOME_UNKNOWN")] V_ENVIRONMENT_OUTCOME_UNKNOWN,
+    #[serde(rename = "ENVIRONMENT_REQUEST_REFUSED")] V_ENVIRONMENT_REQUEST_REFUSED,
+    #[serde(rename = "ENVIRONMENT_RUN_FAILED")] V_ENVIRONMENT_RUN_FAILED,
+    #[serde(rename = "ENVIRONMENT_INVALID_RESULT")] V_ENVIRONMENT_INVALID_RESULT,
+    #[serde(rename = "ENVIRONMENT_DISPOSED")] V_ENVIRONMENT_DISPOSED,
+}
+impl T_EnvironmentErrorCode {
+    pub const ALL: &'static [Self] = &[Self::V_ENVIRONMENT_UNREACHABLE, Self::V_ENVIRONMENT_OUTCOME_UNKNOWN, Self::V_ENVIRONMENT_REQUEST_REFUSED, Self::V_ENVIRONMENT_RUN_FAILED, Self::V_ENVIRONMENT_INVALID_RESULT, Self::V_ENVIRONMENT_DISPOSED];
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::V_ENVIRONMENT_UNREACHABLE => "ENVIRONMENT_UNREACHABLE",
+            Self::V_ENVIRONMENT_OUTCOME_UNKNOWN => "ENVIRONMENT_OUTCOME_UNKNOWN",
+            Self::V_ENVIRONMENT_REQUEST_REFUSED => "ENVIRONMENT_REQUEST_REFUSED",
+            Self::V_ENVIRONMENT_RUN_FAILED => "ENVIRONMENT_RUN_FAILED",
+            Self::V_ENVIRONMENT_INVALID_RESULT => "ENVIRONMENT_INVALID_RESULT",
+            Self::V_ENVIRONMENT_DISPOSED => "ENVIRONMENT_DISPOSED",
+        }
+    }
+}

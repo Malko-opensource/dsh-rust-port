@@ -193,43 +193,79 @@ pub async fn sync_tools(
     if !eligible() {
         return Ok(previous);
     }
-    for (_, dispose) in previous {
-        dispose();
-    }
-    let mut disposers: Disposers = Vec::new();
-    let registered = match &opts.loader {
-        None => {
-            let mut outcome = Ok(());
-            for (public, _, built) in &definitions {
-                match opts.registrar.register(ctx, built.definition.clone(), built.handler.clone()) {
-                    Ok(dispose) => disposers.push((public.clone(), dispose)),
-                    Err(error) => {
-                        outcome = Err(error);
-                        break;
+    // Registration is host state: it runs on the host thread (thread
+    // policy) while this task, on the MCP thread, awaits it.
+    let registrar = opts.registrar.clone();
+    let loader = opts.loader.clone();
+    let host_ctx = ctx.clone();
+    let registration = opts
+        .registrar
+        .on_host(move || {
+            for (_, dispose) in previous {
+                dispose();
+            }
+            let mut disposers: Disposers = Vec::new();
+            let registered = match &loader {
+                None => {
+                    let mut outcome = Ok(());
+                    for (public, _, built) in &definitions {
+                        match registrar.register(&host_ctx, built.definition.clone(), built.handler.clone()) {
+                            Ok(dispose) => disposers.push((public.clone(), dispose)),
+                            Err(error) => {
+                                outcome = Err(error);
+                                break;
+                            }
+                        }
                     }
+                    outcome
+                }
+                Some(loader) => {
+                    let offered: Vec<(String, BuiltTool)> =
+                        definitions.iter().map(|(_, raw, built)| (raw.clone(), built.clone())).collect();
+                    loader.publish(offered).map(|dispose| disposers.push((loader.name.clone(), dispose)))
+                }
+            };
+            if registered.is_err() {
+                for (_, dispose) in disposers.drain(..) {
+                    dispose();
                 }
             }
-            outcome
-        }
-        Some(loader) => {
-            let offered: Vec<(String, BuiltTool)> =
-                definitions.iter().map(|(_, raw, built)| (raw.clone(), built.clone())).collect();
-            loader.publish(offered).map(|dispose| disposers.push((loader.name.clone(), dispose)))
+            (registered, disposers)
+        })
+        .await;
+    let disposers = match registration {
+        Ok((Ok(()), disposers)) => disposers,
+        Ok((Err(error), _)) | Err(error) => {
+            ctx.warn(format!(
+                "mcp-client({}): tool registration failed, no tools registered: Error: {error}",
+                opts.server_name
+            ));
+            let failure = ErrorValue::local("MCP tool registration failed", "MCP_TOOL_REGISTRATION_FAILED")
+                .with_mark(Mark::Registration)
+                .with_cause(ErrorValue::plain(error));
+            return Err((failure, Vec::new()));
         }
     };
-    if let Err(error) = registered {
-        for (_, dispose) in disposers {
-            dispose();
-        }
-        ctx.warn(format!(
-            "mcp-client({}): tool registration failed, no tools registered: Error: {error}",
-            opts.server_name
-        ));
-        let failure = ErrorValue::local("MCP tool registration failed", "MCP_TOOL_REGISTRATION_FAILED")
-            .with_mark(Mark::Registration)
-            .with_cause(ErrorValue::plain(error));
-        return Err((failure, Vec::new()));
-    }
+    // A disposer may run on the MCP thread (a lost connection clears its
+    // tools there): its host work is posted to the host thread.
+    // The host route outlives the cell, so a disposer that runs after the
+    // cell is gone still reaches the host thread.
+    let cell = Arc::downgrade(&opts.registrar);
+    let route = opts.registrar.route();
+    let disposers = disposers
+        .into_iter()
+        .map(|(name, dispose)| {
+            let (cell, route) = (cell.clone(), route.clone());
+            let on_host: Disposer = Arc::new(move || {
+                let dispose = dispose.clone();
+                match cell.upgrade() {
+                    Some(cell) => cell.post_host(move || dispose()),
+                    None => route.post(move || dispose()),
+                }
+            });
+            (name, on_host)
+        })
+        .collect::<Disposers>();
     if let Some(recovery) = &opts.recovery {
         (recovery.publish)(Arc::new(sends));
     }

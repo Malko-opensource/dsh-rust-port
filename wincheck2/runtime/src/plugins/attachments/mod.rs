@@ -16,7 +16,9 @@
 //! prompt admission performs through `LocalAttachments::admit_prompt_images`.
 pub mod local;
 
-pub use crate::attachment_store::{EncodedFile, FileRef, ImageInput, RequestResult, StoreFailure};
+pub use crate::attachment_store::{
+    EncodedFile, EncodedImage, FileRef, ImageInput, RequestResult, StoreFailure,
+};
 pub use crate::raster::request::Target as ImageRequestTarget;
 pub use crate::read_image::{AttachmentRef, Limits as ImageLimits};
 
@@ -141,6 +143,47 @@ pub struct AttachmentsService(pub Arc<dyn AttachmentStore>);
 /// `ctx.attachments`, when a provider is mounted.
 pub fn attachments(ctx: &Context) -> Option<Arc<dyn AttachmentStore>> {
     ctx.get::<AttachmentsService>("attachments").map(|service| service.0.clone())
+}
+
+/// `admitEncodedImages(attachments, images)` over the service seam:
+/// canonical base64 on every member, then `saveImages` (batch limits,
+/// per-image validation, ordered commit).
+pub async fn admit_encoded_images(
+    store: &dyn AttachmentStore,
+    images: Vec<EncodedImage>,
+) -> Result<Vec<AttachmentRef>> {
+    struct Batch<'a>(&'a dyn AttachmentStore);
+    impl crate::attachment_store::ImageBatchAdmission for Batch<'_> {
+        async fn save_images(&self, inputs: Vec<ImageInput>) -> Result<Vec<AttachmentRef>> {
+            self.0.save_images(inputs).await
+        }
+    }
+    crate::attachment_store::admit_encoded_images(&Batch(store), images).await
+}
+
+/// An `AttachmentError` thrown by the store, if this failure is one
+/// (`error instanceof AttachmentError`).
+pub fn attachment_error_of(failure: &StoreFailure) -> Option<&crate::error_classes::NativeError> {
+    match failure {
+        StoreFailure::Attachment(error)
+            if error.is_instance_of("packages/attachment/attachment/src/error.ts", "AttachmentError") =>
+        {
+            Some(error)
+        }
+        _ => None,
+    }
+}
+
+/// The message a failed store call rejects with.
+pub fn failure_message(failure: &StoreFailure) -> String {
+    match failure {
+        StoreFailure::Attachment(error) => error.message_string(),
+        StoreFailure::Io(error) => error.to_string(),
+        StoreFailure::Aborted(reason) => reason.message.clone(),
+        StoreFailure::Rejected(cause) => cause
+            .downcast_ref::<crate::error_classes::NativeError>()
+            .map_or_else(|| "attachment store rejected the image".to_owned(), |error| error.message_string()),
+    }
 }
 
 /// The plugins of this package family.

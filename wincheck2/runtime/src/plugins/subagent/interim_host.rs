@@ -27,12 +27,18 @@
 //!   resolveModelInfo/isModelInCatalog`, `workingDirectory.ensure`,
 //!   the scoped lifecycle dispatch and `ctx.logger.warn`. (A, D, E)
 //!
-//! [`SpineHost`] is the interim implementation over today's spine. What the
-//! spine cannot do yet fails with a `SubagentError` naming the missing API;
-//! the report lists each as a known difference.
+//! [`SpineHost`] is the implementation over today's spine: children are
+//! created and resumed through `Agents::create_with/resume_with` under the
+//! manager's `activationOwner` scope, `setup` runs over the child's
+//! agent-scoped context ([`SpineChildScope`]), agents read their options and
+//! model through `AgentHandle`, and `stat/read` go to `sessionPersistence`.
+//! What the spine still cannot do (`tools.restrict`, `agentPresets`, the
+//! `llm` route and catalog reads of spine ask 19) fails with an error
+//! naming the missing API; the report lists each as a known difference.
 use super::error::{Failure, SubagentError, SubagentErrorCode};
 use super::types::{AgentOptions, ModelSelection};
 use crate::agent_inbox_driver::CancelCause;
+use crate::plugin_host::registries::agents::{AgentMeta, AgentSetup, CreateAgentOptions, ResumeAgentOptions};
 use crate::plugin_host::registries::{AgentHandle, AgentRef, Signal};
 use crate::plugin_host::{BoxFuture, Context};
 use crate::plugins::agent_loop::{Agent, Agents};
@@ -326,7 +332,8 @@ pub trait SubagentHost: Send + Sync {
     fn caller(&self, agent: &AgentRef) -> AgentRc;
     /// Whether `sessionPersistence` exists.
     fn has_persistence(&self) -> bool;
-    /// `sessionPersistence.stat(id)`: the stored header, if any.
+    /// `sessionPersistence.stat(id)`: the stored Session's stat (with its
+    /// header), if any.
     fn stat(&self, id: &str, signal: Signal) -> BoxFuture<'static, Result<Option<Value>, Failure>>;
     /// `persistence.open(id, 'read')` then `read(seq, 1)`: the stored header
     /// and the event at `seq`.
@@ -374,6 +381,9 @@ pub struct SpineHost {
     me: Weak<SpineHost>,
     ctx: Context,
     observer: Option<Arc<dyn ObserveSession>>,
+    /// The manager's `activationOwner` scope (`this.ownerCtx`) while it
+    /// lives: the owner of every child agent this host creates or resumes.
+    owner: Mutex<Option<Context>>,
 }
 
 /// `sessionQuery.observeSession` as the host binds it (the session-host
@@ -384,18 +394,18 @@ pub trait ObserveSession: Send + Sync {
 
 impl SpineHost {
     pub fn new(ctx: Context) -> Arc<Self> {
-        Arc::new_cyclic(|me| Self { me: me.clone(), ctx, observer: None })
+        Arc::new_cyclic(|me| Self { me: me.clone(), ctx, observer: None, owner: Mutex::new(None) })
     }
 
     /// A host whose `sessionQuery` is `observer`.
     pub fn with_observer(ctx: Context, observer: Arc<dyn ObserveSession>) -> Arc<Self> {
-        Arc::new_cyclic(|me| Self { me: me.clone(), ctx, observer: Some(observer) })
+        Arc::new_cyclic(|me| Self { me: me.clone(), ctx, observer: Some(observer), owner: Mutex::new(None) })
     }
 
     /// A view of a registered agent. Views are not cached (a cached view
     /// would keep its agent alive); identity is the spine handle's.
     fn wrap(&self, agent: Arc<Agent>) -> AgentRc {
-        Arc::new(SpineAgent { agent, host: self.ctx.clone() })
+        Arc::new(SpineAgent { handle: agent, host: self.ctx.clone() })
     }
 
     /// The exact agent behind `handle`: the registered one if it is that
@@ -514,16 +524,62 @@ impl SubagentHost for SpineHost {
     fn has_sessions(&self) -> bool {
         self.sessions().is_some()
     }
-    fn create_agent(&self, _options: CreateChild) -> BoxFuture<'static, Result<OwnedChild, Failure>> {
-        Box::pin(async { Err(unavailable("agents.create with meta, seed and setup (spine ask 7)")) })
+    fn create_agent(&self, options: CreateChild) -> BoxFuture<'static, Result<OwnedChild, Failure>> {
+        let agents = self.ctx.get::<Agents>("agents");
+        let owner = self.owner_ctx();
+        let failed: Arc<Mutex<Option<Failure>>> = Arc::default();
+        let session_id = options.session_id.clone();
+        let spine = CreateAgentOptions {
+            session_id: options.session_id,
+            meta: agent_meta(&options.meta),
+            // A fresh (unseeded) child has no inherited prefix.
+            inherited_event_count: options.seed.as_ref().map(|_| options.inherited_event_count),
+            seed: options.seed.map(|seed| seed.iter().map(|event| (**event).clone()).collect()),
+            parent_source: options.parent_source,
+            agent_options: spine_options(&options.agent_options),
+            signal: Some(options.signal),
+            setup: Some(self.spine_setup(options.setup, failed.clone())),
+        };
+        let host = self.ctx.clone();
+        Box::pin(async move {
+            let agents = agents.ok_or_else(|| Failure::Other("the agents service is unavailable".into()))?;
+            let owner = owner?;
+            let created = agents.create_with(&owner, spine).await;
+            adopt_child(host, agents, owner, session_id, created, failed).await
+        })
     }
-    fn resume_agent(&self, _options: ResumeChild) -> BoxFuture<'static, Result<OwnedChild, Failure>> {
-        Box::pin(async { Err(unavailable("agents.resume with setup (spine ask 7)")) })
+    fn resume_agent(&self, options: ResumeChild) -> BoxFuture<'static, Result<OwnedChild, Failure>> {
+        let agents = self.ctx.get::<Agents>("agents");
+        let owner = self.owner_ctx();
+        let failed: Arc<Mutex<Option<Failure>>> = Arc::default();
+        let session_id = options.session_id.clone();
+        let spine = ResumeAgentOptions {
+            session_id: options.session_id,
+            agent_options: spine_options(&options.agent_options),
+            signal: Some(options.signal),
+            setup: Some(self.spine_setup(options.setup, failed.clone())),
+        };
+        let host = self.ctx.clone();
+        Box::pin(async move {
+            let agents = agents.ok_or_else(|| Failure::Other("the agents service is unavailable".into()))?;
+            let owner = owner?;
+            let created = agents.resume_with(&owner, spine).await;
+            adopt_child(host, agents, owner, session_id, created, failed).await
+        })
     }
     fn own_listeners(&self, listeners: OwnerListeners) -> Result<OwnerScope, Failure> {
         use crate::plugin_host::registries::agents::{AgentDisposed, SessionEvent};
         let host = self.me.clone();
         let install = move |ctx: &Context| -> Result<(), String> {
+            if let Some(me) = host.upgrade() {
+                *me.owner.lock().unwrap() = Some(ctx.clone());
+                let forget = host.clone();
+                ctx.effect(move || {
+                    if let Some(me) = forget.upgrade() {
+                        me.owner.lock().unwrap().take();
+                    }
+                })?;
+            }
             let (events, on_event) = (host.clone(), listeners.on_event);
             ctx.on::<SessionEvent>(Arc::new(move |agent: &AgentRef, event: &Value| {
                 if let Some(host) = events.upgrade() {
@@ -552,11 +608,24 @@ impl SubagentHost for SpineHost {
     fn has_persistence(&self) -> bool {
         self.ctx.has("sessionPersistence")
     }
-    fn stat(&self, _id: &str, _signal: Signal) -> BoxFuture<'static, Result<Option<Value>, Failure>> {
-        Box::pin(async { Err(unavailable("sessionPersistence.stat (spine ask 8)")) })
+    fn stat(&self, id: &str, _signal: Signal) -> BoxFuture<'static, Result<Option<Value>, Failure>> {
+        // `sessionPersistence.stat(id)`: the stored header, if any.
+        let stored = match self.sessions() {
+            Some(sessions) => sessions.stat(id).map_err(Failure::Other),
+            None => Err(Failure::Other("the sessionPersistence service is unavailable".into())),
+        };
+        Box::pin(async move { stored })
     }
-    fn read_event(&self, _id: &str, _seq: u64) -> BoxFuture<'static, Result<(Value, Option<Value>), Failure>> {
-        Box::pin(async { Err(unavailable("sessionPersistence.read (spine ask 8)")) })
+    fn read_event(&self, id: &str, seq: u64) -> BoxFuture<'static, Result<(Value, Option<Value>), Failure>> {
+        // `persistence.open(id, 'read')` then `read(seq, 1)`.
+        let read = match self.sessions() {
+            Some(sessions) => sessions
+                .read_events(id, seq, 1)
+                .map(|(header, events)| (session_header(header), events.into_iter().next()))
+                .map_err(Failure::Other),
+            None => Err(Failure::Other("the sessionPersistence service is unavailable".into())),
+        };
+        Box::pin(async move { read })
     }
     fn has_session_query(&self) -> bool {
         self.query().is_some()
@@ -604,9 +673,289 @@ impl SubagentHost for SpineHost {
     }
 }
 
-/// A spine agent seen through [`HostAgent`]; what the spine lacks fails.
+/// A stored header in the form `session.header` has (the log's first
+/// line, `type: "session"`), so a durable read compares equal to it.
+fn session_header(mut header: Value) -> Value {
+    if let Some(fields) = header.as_object_mut() {
+        fields.entry("type").or_insert_with(|| "session".into());
+    }
+    header
+}
+
+/// `CreateAgentOptions.meta` from `childSessionMeta`'s JSON form.
+fn agent_meta(meta: &Value) -> AgentMeta {
+    let text = |key: &str| meta.get(key).and_then(Value::as_str).map(str::to_owned);
+    AgentMeta {
+        cwd: text("cwd"),
+        parent_session: text("parentSession"),
+        is_seeded: meta.get("isSeeded").and_then(Value::as_bool).unwrap_or(false),
+        origin: text("origin"),
+        delegation_depth: meta.get("delegationDepth").and_then(Value::as_u64).unwrap_or(0),
+        agent_preset: text("agentPreset"),
+    }
+}
+
+/// The spine's `AgentOptions` (an explicitly undefined effort is absent).
+fn spine_options(options: &AgentOptions) -> crate::plugin_host::registries::agents::AgentOptions {
+    crate::plugin_host::registries::agents::AgentOptions {
+        provider: options.provider.clone(),
+        model: options.model.clone(),
+        reasoning_effort: options.effort().map(str::to_owned),
+        max_tokens: options.max_tokens,
+        subagent_depth: options.subagent_depth,
+    }
+}
+
+/// `agent.options` as the subagent packages read it.
+fn from_spine_options(options: &crate::plugin_host::registries::agents::AgentOptions) -> AgentOptions {
+    AgentOptions {
+        provider: options.provider.clone(),
+        model: options.model.clone(),
+        reasoning_effort: options.reasoning_effort.clone().map(Some),
+        max_tokens: options.max_tokens,
+        subagent_depth: options.subagent_depth,
+    }
+}
+
+/// The refusal of a child creation without a live owner scope.
+const OWNER_ENDED: &str = "the subagent manager's activation owner scope has ended";
+
+fn owner_live(owner: &Context) -> bool {
+    owner.fiber().state() == crate::plugin_host::fiber::FiberState::Active
+}
+
+/// A child published under `owner`: if the owner ended while the child was
+/// being set up, the spine refuses to tie them (`own` fails after the child
+/// was published); dispose that child and fail instead of leaving it unowned.
+async fn adopt_child(
+    host: Context,
+    agents: Arc<Agents>,
+    owner: Context,
+    session_id: String,
+    created: Result<Arc<Agent>, String>,
+    failed: Arc<Mutex<Option<Failure>>>,
+) -> Result<OwnedChild, Failure> {
+    let agent = match created {
+        Ok(agent) => agent,
+        Err(error) => {
+            // The spine ties the child to its owner last; an owner that ended
+            // meanwhile refuses that, leaving the published child behind.
+            // The id was unclaimed when creation began, so it is this child.
+            if !owner_live(&owner) {
+                if let Some(orphan) = agents.get(&session_id) {
+                    let _ = agents.dispose_agent(&orphan).await;
+                }
+                return Err(Failure::Other(OWNER_ENDED.into()));
+            }
+            return Err(failed.lock().unwrap().take().unwrap_or(Failure::Other(error)));
+        }
+    };
+    // Once the spine tied the child to the owner, the owner's end disposes it.
+    Ok(owned_child(host, agents, agent))
+}
+
+/// The `AgentHandle` of a created or resumed child: `dispose` disposes
+/// exactly this agent (a replacement under its id is left alone).
+fn owned_child(host: Context, agents: Arc<Agents>, agent: Arc<Agent>) -> OwnedChild {
+    let disposed = agent.clone();
+    OwnedChild {
+        agent: Arc::new(SpineAgent { handle: agent, host }),
+        dispose: Arc::new(move || {
+            let (agents, agent) = (agents.clone(), disposed.clone());
+            Box::pin(async move { agents.dispose_agent(&agent).await.map_err(Failure::Other) })
+        }),
+    }
+}
+
+impl SpineHost {
+    /// `this.ownerCtx`: the live activation owner scope. Children are never
+    /// created outside it: once it ended (or before it exists) creation fails.
+    fn owner_ctx(&self) -> Result<Context, Failure> {
+        self.owner
+            .lock()
+            .unwrap()
+            .clone()
+            .filter(owner_live)
+            .ok_or_else(|| Failure::Other(OWNER_ENDED.into()))
+    }
+
+    /// `setup(childCtx, child)` over the spine's agent-scoped context. The
+    /// spine reports a setup failure as text; the original failure (with
+    /// its code) is kept in `failed` for the caller.
+    fn spine_setup(&self, setup: ChildSetup, failed: Arc<Mutex<Option<Failure>>>) -> AgentSetup {
+        let host = self.ctx.clone();
+        Box::new(move |ctx: Context, agent: AgentRef| {
+            let scope: Arc<dyn ChildScope> = Arc::new(SpineChildScope { ctx, agent: agent.clone() });
+            let child: AgentRc = Arc::new(SpineAgent { handle: agent, host });
+            let running = setup(scope, child);
+            Box::pin(async move {
+                running.await.map_err(|error| {
+                    let text = error.message();
+                    *failed.lock().unwrap() = Some(error);
+                    text
+                })
+            })
+        })
+    }
+}
+
+/// A token for one tool execution (`exec` identity) from its call id.
+fn exec_token(call_id: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    call_id.hash(&mut hasher);
+    hasher.finish()
+}
+
+/// The child's agent-scoped context inside `setup`: every registration is
+/// receiver-scoped to the child and withdrawn when it disposes.
+struct SpineChildScope {
+    ctx: Context,
+    agent: AgentRef,
+}
+
+/// A [`ScopedTool`] as a spine tool handler.
+struct ScopedToolHandler {
+    tool: ScopedTool,
+}
+
+impl ScopedToolHandler {
+    fn run(&self, call: &ToolInvocation, parent: Option<&str>) -> crate::plugin_host::registries::tools::ToolOutcome {
+        use crate::plugin_host::registries::tools::ToolOutcome;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let concluded = Arc::new(AtomicBool::new(false));
+        let exec = ToolExec {
+            token: exec_token(&call.call_id),
+            parent: parent.map(exec_token),
+            name: call.name.clone(),
+            conclude_turn: {
+                let concluded = concluded.clone();
+                Arc::new(move || concluded.store(true, Ordering::SeqCst))
+            },
+        };
+        match (self.tool.execute)(call.arguments.clone(), &exec) {
+            Ok(value) => ToolOutcome {
+                concludes_turn: concluded.load(Ordering::SeqCst),
+                ..ToolOutcome::success(self.tool.render.clone(), value)
+            },
+            Err(error) => ToolOutcome::failure(error.message(), None),
+        }
+    }
+}
+
+use crate::plugin_host::registries::tools::ToolInvocation;
+
+impl crate::plugin_host::registries::tools::ToolHandler for ScopedToolHandler {
+    fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, crate::plugin_host::registries::tools::ToolOutcome> {
+        let outcome = self.run(&call, None);
+        Box::pin(async move { outcome })
+    }
+    fn execute_in(
+        &self,
+        call: ToolInvocation,
+        scope: crate::plugin_host::registries::tools::ToolScope,
+    ) -> BoxFuture<'static, crate::plugin_host::registries::tools::ToolOutcome> {
+        let outcome = self.run(&call, scope.exec.parent.as_deref());
+        Box::pin(async move { outcome })
+    }
+    fn output_schema(&self) -> Option<Value> {
+        Some(self.tool.output_schema.clone())
+    }
+}
+
+/// The `ToolExec` a policy listener sees for `exec`.
+fn policy_exec(exec: &crate::plugin_host::registries::tools::ToolExecution) -> ToolExec {
+    ToolExec {
+        token: exec_token(&exec.call_id),
+        parent: exec.parent.as_deref().map(exec_token),
+        name: exec.name.clone(),
+        conclude_turn: Arc::new(|| {}),
+    }
+}
+
+impl ChildScope for SpineChildScope {
+    fn register_tool(&self, tool: ScopedTool) -> Result<(), Failure> {
+        use crate::plugin_host::registries::tools::{ToolDefinition, Tools};
+        let tools = self.ctx.get::<Tools>("tools").ok_or_else(|| Failure::Other("the tools service is unavailable".into()))?;
+        let definition = ToolDefinition {
+            name: tool.name.clone(),
+            description: tool.description.clone(),
+            parameters: tool.parameters.clone(),
+            defer_loading: false,
+        };
+        tools.register(&self.ctx, definition, Some(Arc::new(ScopedToolHandler { tool }))).map(drop).map_err(Failure::Other)
+    }
+    fn guard(&self, guard: Arc<dyn Fn(&ToolExec) -> Option<String> + Send + Sync>) -> Result<(), Failure> {
+        // `tools.guard(fn)` as a receiver-scoped `tools/pre-execute` denial.
+        use crate::plugin_host::registries::tools::{PreToolDecision, ToolExecution, ToolsPreExecute};
+        self.ctx
+            .on::<ToolsPreExecute>(Arc::new(move |exec: Arc<ToolExecution>, next| {
+                match guard(&policy_exec(&exec)) {
+                    Some(reason) => Box::pin(async move { Ok(PreToolDecision::Deny { reason, info: None }) }),
+                    None => next(),
+                }
+            }))
+            .map(drop)
+            .map_err(Failure::Other)
+    }
+    fn on_tool_result(&self, listener: Arc<dyn Fn(&ToolExec, bool) + Send + Sync>) -> Result<(), Failure> {
+        use crate::plugin_host::registries::tools::{ToolExecution, ToolOutcome, ToolsResult};
+        self.ctx
+            .on::<ToolsResult>(Arc::new(move |exec: &ToolExecution, outcome: &ToolOutcome| {
+                listener(&policy_exec(exec), outcome.is_error)
+            }))
+            .map(drop)
+            .map_err(Failure::Other)
+    }
+    fn restrict(&self, _restriction: ToolRestriction) -> Result<(), Failure> {
+        Err(Failure::Other(format!("tools.restrict{HOST_UNAVAILABLE_SUFFIX}")))
+    }
+    fn section(&self, name: &str, order: &str, text: &str) -> Result<(), Failure> {
+        use crate::plugin_host::registries::system_prompt::{PromptSection, SystemPrompt, Text};
+        let prompt = self
+            .ctx
+            .get::<SystemPrompt>("systemPrompt")
+            .ok_or_else(|| Failure::Other("the systemPrompt service is unavailable".into()))?;
+        let order = crate::plugins::core::section_order(order).map_err(Failure::Other)?;
+        let section = PromptSection { name: name.to_owned(), order, text: Text::Static(text.to_owned()), interpolate: false };
+        prompt.section(&self.ctx, section).map(drop).map_err(Failure::Other)
+    }
+    fn context(&self, name: &str, order: &str, text: &str) -> Result<(), Failure> {
+        use crate::plugin_host::registries::system_prompt::{PromptContext, SystemPrompt, Text};
+        let prompt = self
+            .ctx
+            .get::<SystemPrompt>("systemPrompt")
+            .ok_or_else(|| Failure::Other("the systemPrompt service is unavailable".into()))?;
+        let order = crate::plugins::core::context_order(order).map_err(Failure::Other)?;
+        let context = PromptContext { name: name.to_owned(), order, text: Text::Static(text.to_owned()), interpolate: false };
+        prompt.context(&self.ctx, context).map(drop).map_err(Failure::Other)
+    }
+    fn has_working_directory(&self) -> bool {
+        crate::plugin_host::registries::working_directory::working_directory(&self.ctx).is_some()
+    }
+    fn set_working_directory(&self, cwd: &str, signal: Signal) -> BoxFuture<'static, Result<(), Failure>> {
+        let service = crate::plugin_host::registries::working_directory::working_directory(&self.ctx);
+        let (agent, cwd) = (self.agent.clone(), cwd.to_owned());
+        Box::pin(async move {
+            let service = service.ok_or_else(|| Failure::Other("the workingDirectory service is unavailable".into()))?;
+            service.set(&agent, &cwd, Some(signal)).await.map(drop).map_err(Failure::Other)
+        })
+    }
+    fn has_agent_presets(&self) -> bool {
+        self.ctx.has("agentPresets")
+    }
+    fn mount_preset(&self, _preset: &str) -> BoxFuture<'static, Result<(), Failure>> {
+        Box::pin(async { Err(unavailable("agentPresets.mount")) })
+    }
+    fn compose_from(&self, _parent: &AgentRc) -> Result<(), Failure> {
+        Err(unavailable("agentPresets.composeFrom"))
+    }
+}
+
+/// A spine agent seen through [`HostAgent`]: the handle of a registered
+/// agent, or of a child inside its `setup` (announced, not yet listed).
 struct SpineAgent {
-    agent: Arc<Agent>,
+    handle: AgentRef,
     /// The service context: `agent/disposed` is dispatched after the
     /// agent's own scope stopped, so its listeners live here.
     host: Context,
@@ -614,19 +963,28 @@ struct SpineAgent {
 
 impl SpineAgent {
     fn h(&self) -> &dyn AgentHandle {
-        &*self.agent
+        &*self.handle
+    }
+
+    /// The registered agent behind this handle (its inbox), also while it
+    /// is inside its creation `setup`.
+    fn live(&self) -> Result<Arc<Agent>, Failure> {
+        self.host
+            .get::<Agents>("agents")
+            .and_then(|agents| agents.registered(&self.handle))
+            .ok_or_else(|| Failure::Other(format!("agent \"{}\" is not registered", self.handle.id())))
     }
 }
 
 impl HostAgent for SpineAgent {
     fn id(&self) -> String {
-        AgentHandle::id(&*self.agent)
+        self.h().id()
     }
     fn header(&self) -> Value {
         self.h().header()
     }
     fn seq(&self) -> u64 {
-        self.agent.seq()
+        self.h().seq()
     }
     fn inherited_event_count(&self) -> u64 {
         self.h().inherited_event_count()
@@ -641,14 +999,13 @@ impl HostAgent for SpineAgent {
         self.h().status() == crate::plugin_host::registries::AgentStatusKind::Idle
     }
     fn when_idle(&self) -> BoxFuture<'static, ()> {
-        let agent = self.agent.clone();
-        Box::pin(async move { agent.when_idle().await })
+        self.h().when_idle()
     }
     fn followup(&self, message: Value) -> Result<(), Failure> {
-        self.agent.followup(message).map_err(Failure::Other)
+        self.h().followup(message).map_err(Failure::Other)
     }
     fn steer(&self, message: Value) -> Result<(), Failure> {
-        self.agent.steer(message).map_err(Failure::Other)
+        self.h().steer(message).map_err(Failure::Other)
     }
     fn inject(&self, message: Value) -> Result<(), Failure> {
         self.h().inject(message).map_err(Failure::Other)
@@ -658,11 +1015,11 @@ impl HostAgent for SpineAgent {
             CancelKind::User => CancelCause::User,
             CancelKind::Parent => CancelCause::Parent,
         };
-        self.agent.cancel(cause, keep_inbox).map_err(Failure::Other)
+        self.h().cancel(cause, keep_inbox).map_err(Failure::Other)
     }
     fn inbox_pending(&self) -> Result<usize, Failure> {
         use crate::session_inbox::InboxTarget;
-        let inbox = self.agent.session().inbox().map_err(Failure::Other)?;
+        let inbox = self.live()?.session().inbox().map_err(Failure::Other)?;
         Ok(inbox.queue(InboxTarget::NextStep).len() + inbox.queue(InboxTarget::NextTurn).len())
     }
     fn run_maintenance(&self, task: MaintenanceTask) -> Result<BoxFuture<'static, Result<(), Failure>>, Failure> {
@@ -705,13 +1062,22 @@ impl HostAgent for SpineAgent {
         }
     }
     fn options(&self) -> Result<AgentOptions, Failure> {
-        Err(unavailable("agent.options (spine ask 7)"))
+        Ok(from_spine_options(&self.h().options()))
     }
     fn model_current(&self) -> Result<Option<ModelSelection>, Failure> {
-        Err(unavailable("agent.model.current (spine ask 7)"))
+        Ok(self.h().model_current().map(|selection| ModelSelection {
+            provider: selection.provider,
+            model: selection.model,
+            reasoning_effort: selection.reasoning_effort,
+        }))
     }
-    fn model_select(&self, _selection: &ModelSelection) -> Result<(), Failure> {
-        Err(unavailable("agent.model.select (spine ask 7)"))
+    fn model_select(&self, selection: &ModelSelection) -> Result<(), Failure> {
+        let selection = crate::plugin_host::registries::agents::ModelSelection {
+            provider: selection.provider.clone(),
+            model: selection.model.clone(),
+            reasoning_effort: selection.reasoning_effort.clone(),
+        };
+        self.h().model_select(&selection).map_err(Failure::Other)
     }
     fn flush(&self) -> BoxFuture<'static, Result<bool, Failure>> {
         // `ctx.sessions.flush(agent.session)`: the agent's own Session.
@@ -730,7 +1096,7 @@ impl HostAgent for SpineAgent {
         // `agent/disposed` comes after that scope stopped, so it is heard
         // from the service context.
         let ctx = if event == AgentEvent::Disposed { self.host.clone() } else { self.h().context() };
-        let target = Arc::as_ptr(&self.agent) as *const () as usize;
+        let target = Arc::as_ptr(&self.handle) as *const () as usize;
         let mine = move |agent: &AgentRef| Arc::as_ptr(agent) as *const () as usize == target;
         let registered = match event {
             AgentEvent::Error => ctx.on::<AgentError>(Arc::new(move |agent: &AgentRef, _: u64, _: u64, _: &str| {
@@ -772,26 +1138,32 @@ impl HostAgent for SpineAgent {
     }
     fn next_step_ids(&self) -> Result<Vec<String>, Failure> {
         use crate::session_inbox::InboxTarget;
-        let inbox = self.agent.session().inbox().map_err(Failure::Other)?;
+        let inbox = self.live()?.session().inbox().map_err(Failure::Other)?;
         Ok(inbox.queue(InboxTarget::NextStep).iter().map(|message| String::from_utf16_lossy(&message.id().0)).collect())
     }
     fn policy_facts(&self) -> Result<PolicyFacts, Failure> {
-        // `parent.ctx.get(..)?.…`: absent services give no override. The
-        // permissions services are not mounted in this crate yet, so a
-        // composed one cannot be read and refuses instead of being skipped.
+        // `captureDelegatedPolicyOverrides(parent)`: `parent.ctx.get(..)?.…`;
+        // an absent service gives no override.
+        use crate::plugins::permissions::{PermissionPresetService, SandboxPolicyService};
         let ctx = self.h().context();
-        if ctx.has("permissionPresets") || ctx.has("sandboxPolicy") {
-            return Err(unavailable("permissionPresets.current and sandboxPolicy.overrideOf for an agent"));
-        }
-        Ok(PolicyFacts { permission_preset: None, sandbox_override: None, has_approval: ctx.has("approval") })
+        let permission_preset = match ctx.get::<PermissionPresetService>("permissionPresets") {
+            Some(presets) => Some(presets.current(&self.handle).map_err(Failure::Other)?),
+            None if ctx.has("permissionPresets") => {
+                return Err(unavailable("permissionPresets.current for a bridged presets service"))
+            }
+            None => None,
+        };
+        let sandbox_override = match ctx.get::<SandboxPolicyService>("sandboxPolicy") {
+            Some(policy) => policy.override_of(&self.handle).map_err(Failure::Other)?.map(|mode| mode.as_str().to_owned()),
+            None if ctx.has("sandboxPolicy") => {
+                return Err(unavailable("sandboxPolicy.overrideOf for a bridged sandbox policy"))
+            }
+            None => None,
+        };
+        Ok(PolicyFacts { permission_preset, sandbox_override, has_approval: ctx.has("approval") })
     }
     fn handle(&self) -> Option<AgentRef> {
-        Some(self.agent.clone() as AgentRef)
-    }
-    fn runtime_subagent_depth(&self) -> Result<Option<u64>, Failure> {
-        // The spine's create/resume take no agent options (spine asks 7 and
-        // 19), so no spine agent carries a runtime subagentDepth.
-        Ok(None)
+        Some(self.handle.clone())
     }
 }
 

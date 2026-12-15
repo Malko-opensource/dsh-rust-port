@@ -1,4 +1,4 @@
 **Verdict: integrate.**
 
-No BLOCKER or SHOULD-FIX in the Round 2 `send()` change. The helper thread owns the pipe handle while `FlushFileBuffers` waits, and `send()` stops waiting after 5 seconds if the owner stays alive but does not serve it. If the owner disconnects after reading, ignoring the flush result is consistent with the existing “write succeeded means sent” contract. A helper-thread spawn failure can still close the pipe immediately, but the accompanying `ERROR_NO_DATA` handling covers that race.
+No BLOCKER or SHOULD-FIX items in the round 3 changes. `open_client` retries the observed `ERROR_PIPE_BUSY` race; `Released` drops the callback before its sender can signal `close()`; and the workflow change is comment only. The new release-order test checks the timing that failed on Linux.
 EXIT 0

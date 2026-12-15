@@ -1635,3 +1635,400 @@ async fn settle_lets_a_request_suspended_on_a_microtask_finish() {
     settler.await.unwrap();
     assert!(done.load(Ordering::SeqCst), "settle abandoned a runnable request");
 }
+
+// ------------------------------------------- image admission (server.spec.ts)
+
+/// An attachment store that records `saveImages` and answers one reference
+/// per image (`{ saveImages }` in server.spec.ts / commands.spec.ts).
+struct RecordingStore {
+    limits: crate::plugins::attachments::ImageLimits,
+    saved: Mutex<Vec<(Vec<u8>, String, Option<String>)>>,
+}
+
+impl RecordingStore {
+    fn provide(ctx: &Context) -> Arc<RecordingStore> {
+        let store = Arc::new(RecordingStore {
+            limits: crate::raster::Settings::default().limits,
+            saved: Mutex::default(),
+        });
+        let service = crate::plugins::attachments::AttachmentsService(store.clone());
+        ctx.provide("attachments", Arc::new(service), None).unwrap();
+        store
+    }
+}
+
+fn image_ref() -> Value {
+    json!({"attachmentId": "sha256:image", "mediaType": "image/png", "bytes": 1, "width": 1, "height": 1, "name": "diagram.png"})
+}
+
+impl crate::plugins::attachments::AttachmentStore for RecordingStore {
+    fn image_limits(&self) -> &crate::plugins::attachments::ImageLimits {
+        &self.limits
+    }
+    fn validate_image(
+        &self,
+        _input: crate::plugins::attachments::ImageInput,
+    ) -> BoxFuture<'_, crate::plugins::attachments::Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn save_image(
+        &self,
+        _input: crate::plugins::attachments::ImageInput,
+    ) -> BoxFuture<'_, crate::plugins::attachments::Result<crate::plugins::attachments::AttachmentRef>> {
+        Box::pin(std::future::pending())
+    }
+    fn save_images(
+        &self,
+        inputs: Vec<crate::plugins::attachments::ImageInput>,
+    ) -> BoxFuture<'_, crate::plugins::attachments::Result<Vec<crate::plugins::attachments::AttachmentRef>>> {
+        Box::pin(async move {
+            let mut refs = Vec::new();
+            for input in inputs {
+                let name = match &input.name {
+                    crate::wire::MaybeMissing::Present(name) => Some(String::from_utf16_lossy(&name.0)),
+                    crate::wire::MaybeMissing::Missing => None,
+                };
+                let media = serde_json::to_value(input.media_type).unwrap().as_str().unwrap().to_owned();
+                self.saved.lock().unwrap().push((input.data, media, name));
+                refs.push(serde_json::from_value(image_ref()).unwrap());
+            }
+            Ok(refs)
+        })
+    }
+    fn read_image(
+        &self,
+        _reference: crate::plugins::attachments::AttachmentRef,
+        _signal: Option<crate::atomic_write::AbortSignal>,
+    ) -> BoxFuture<'_, crate::plugins::attachments::Result<crate::plugins::attachments::StoredImage>> {
+        Box::pin(std::future::pending())
+    }
+}
+
+/// The content of the first user message queued into `id`'s Session.
+fn queued_content(h: &Harness, id: &str) -> Value {
+    h.events(id)
+        .into_iter()
+        .find_map(|event| match event["type"].as_str() {
+            Some("agent/inbox/spliced") => event["data"]["inserted"]
+                .as_array()
+                .and_then(|inserted| inserted.iter().find(|message| message["source"]["kind"] == "user"))
+                .map(|message| message["content"].clone()),
+            Some("user/message") if event["data"]["source"]["kind"] == "user" => Some(event["data"]["content"].clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no user message in {:#?}", h.events(id)))
+}
+
+#[tokio::test]
+async fn admits_sdk_images_before_the_message_enters_the_session() {
+    for entry in ["prompt", "query", "image-only", "whitespace"] {
+        let h = harness(vec![]);
+        let store = RecordingStore::provide(&h.ctx);
+        h.initialize().await;
+        let text = match entry {
+            "image-only" => "",
+            "whitespace" => "  ",
+            _ => "inspect",
+        };
+        let image = json!({"type": "image", "data": "AQ==", "mimeType": "image/png", "name": "diagram.png"});
+        let blocks = if entry == "image-only" {
+            json!([image])
+        } else {
+            json!([{"type": "text", "text": text}, image])
+        };
+        let method = if entry == "prompt" { "session/prompt" } else { "session/query" };
+        h.call(method, json!({"sessionId": "image", "contentBlocks": blocks})).await.unwrap();
+        assert_eq!(
+            *store.saved.lock().unwrap(),
+            [(vec![1u8], "image/png".to_owned(), Some("diagram.png".to_owned()))],
+            "{entry}"
+        );
+        let mut expected = Vec::new();
+        if entry != "image-only" {
+            expected.push(json!({"type": "text", "text": text}));
+        }
+        expected.push(json!({"type": "image", "attachment": image_ref()}));
+        assert_eq!(queued_content(&h, "image"), Value::Array(expected), "{entry}");
+    }
+}
+
+#[tokio::test]
+async fn rejects_inline_sdk_images_when_the_composition_has_no_attachment_store() {
+    let h = harness(vec![]);
+    h.initialize().await;
+    let error = h
+        .call(
+            "session/prompt",
+            json!({"sessionId": "image", "contentBlocks": [{"type": "image", "data": "AQ==", "mimeType": "image/png"}]}),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error, "SDK image prompt requires an attachment store");
+    assert!(!h.events("image").iter().any(|e| e["type"] == "user/message" || e["type"] == "agent/inbox/spliced"));
+}
+
+#[tokio::test]
+async fn non_canonical_sdk_images_fail_admission() {
+    // admitEncodedImages: canonical base64 before `saveImages`.
+    let h = harness(vec![]);
+    let store = RecordingStore::provide(&h.ctx);
+    h.initialize().await;
+    let error = h
+        .call(
+            "session/prompt",
+            json!({"sessionId": "image", "contentBlocks": [{"type": "image", "data": "AQ", "mimeType": "image/png"}]}),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error, "Image upload is not canonical base64.");
+    assert!(store.saved.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn admits_named_images_through_the_native_command_executor() {
+    use crate::plugin_host::registries::commands::{CommandDefinition, CommandResult};
+    for order in ["image-first", "text-first"] {
+        let h = harness(vec![]);
+        h.initialize().await;
+        let store = RecordingStore::provide(&h.ctx);
+        let seen: Arc<Mutex<Vec<(String, Vec<Value>)>>> = Arc::default();
+        let sink = seen.clone();
+        h.ctx
+            .get::<Commands>("commands")
+            .unwrap()
+            .register(
+                &h.ctx,
+                CommandDefinition {
+                    definition_id: Some("@deepseek-ai/dsh-plan-mode".into()),
+                    name: "plan".into(),
+                    description: "Plan".into(),
+                    accepts_attachments: true,
+                    record_input: true,
+                    handler: Arc::new(move |invocation| {
+                        sink.lock().unwrap().push((invocation.raw_input.clone(), invocation.attachments.clone()));
+                        Box::pin(async { Ok(CommandResult::Success { text: None, source_event_seq: None }) })
+                    }),
+                },
+            )
+            .unwrap();
+        let image = json!({"type": "image", "data": "AQ==", "mimeType": "image/png", "name": "diagram.png"});
+        let text = json!({"type": "text", "text": "/plan inspect"});
+        let blocks = if order == "image-first" { json!([image, text]) } else { json!([text, image]) };
+        let response = h.call("session/query", json!({"sessionId": "images", "contentBlocks": blocks})).await.unwrap();
+        assert_eq!(response["kind"], "command", "{order}: {response}");
+        assert_eq!(response["execution"]["result"]["kind"], "success", "{order}: {response}");
+        assert_eq!(
+            *store.saved.lock().unwrap(),
+            [(vec![1u8], "image/png".to_owned(), Some("diagram.png".to_owned()))],
+            "{order}"
+        );
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [(" inspect".to_owned(), vec![json!({"type": "image", "attachment": image_ref()})])],
+            "{order}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_refused_command_attachment_settles_as_an_error_result() {
+    // commands: an AttachmentError during admission settles the command
+    // (`command/done` kind error) before the handler runs.
+    use crate::plugin_host::registries::commands::{CommandDefinition, CommandResult};
+    let h = harness(vec![]);
+    h.initialize().await;
+    RecordingStore::provide(&h.ctx);
+    let ran = Arc::new(AtomicUsize::new(0));
+    let counter = ran.clone();
+    h.ctx
+        .get::<Commands>("commands")
+        .unwrap()
+        .register(
+            &h.ctx,
+            CommandDefinition {
+                definition_id: Some("@deepseek-ai/dsh-plan-mode".into()),
+                name: "plan".into(),
+                description: "Plan".into(),
+                accepts_attachments: true,
+                record_input: true,
+                handler: Arc::new(move |_| {
+                    counter.fetch_add(1, Ordering::SeqCst);
+                    Box::pin(async { Ok(CommandResult::Success { text: None, source_event_seq: None }) })
+                }),
+            },
+        )
+        .unwrap();
+    let blocks = json!([{"type": "text", "text": "/plan inspect"}, {"type": "image", "data": "AQ", "mimeType": "image/png"}]);
+    let response = h.call("session/query", json!({"sessionId": "bad", "contentBlocks": blocks})).await.unwrap();
+    assert_eq!(
+        response["execution"]["result"],
+        json!({"kind": "error", "text": "Image upload is not canonical base64."}),
+        "{response}"
+    );
+    assert_eq!(ran.load(Ordering::SeqCst), 0);
+}
+
+// ------------------------------------- resume permissionMode (resume.spec.ts)
+
+fn mount_permissions(h: &Harness) {
+    mount_permissions_with(h, "danger-full-access", "never");
+}
+
+/// resume.spec.ts `withPermissions`: sandbox policy `mode`, a shell that
+/// reports it, approval `policy`, permission presets.
+fn mount_permissions_with(h: &Harness, mode: &'static str, policy: &str) {
+    struct UnusedShell(&'static str);
+    impl ServiceBridge for UnusedShell {
+        fn project(&self) -> Option<Value> {
+            // `get sandboxMode() { return this.ctx.sandboxPolicy.defaultMode }`
+            Some(json!({"sandboxMode": self.0}))
+        }
+    }
+    h.ctx.provide("shell", Arc::new(()), Some(Arc::new(UnusedShell(mode)))).unwrap();
+    for (name, config) in [
+        ("@deepseek-ai/dsh-sandbox-policy", json!({"mode": mode, "workspaceRoot": h.cwd()})),
+        ("@deepseek-ai/dsh-user-approval", json!({"policy": policy})),
+        ("@deepseek-ai/dsh-permission-presets", json!({})),
+    ] {
+        let plugin = crate::plugins::permissions::plugin(name).unwrap();
+        let fiber = h.ctx.plugin(plugin, config, Default::default()).unwrap();
+        assert_eq!(fiber.state(), FiberState::Active, "{name}: {:?}", fiber.error());
+    }
+}
+
+/// A Session `saved` persisted under `dir` by a server that then shut down.
+async fn saved_session(dir: &Arc<tempfile::TempDir>) {
+    let first = harness_in(dir.clone(), vec![Reply::Text("remembered")]);
+    first.initialize().await;
+    first.prompt("saved", "remember").await.unwrap();
+    first.call("session/wait", json!({"sessionId": "saved"})).await.unwrap();
+    first.call("shutdown", json!({})).await.unwrap();
+    first.ctx.dispose_all().await;
+}
+
+#[tokio::test]
+async fn rejects_unsupported_permission_overrides_before_opening_history_and_permits_retry() {
+    let dir = Arc::new(temp_dir());
+    saved_session(&dir).await;
+    let h = harness_in(dir, vec![]);
+    h.initialize().await;
+    assert_eq!(
+        h.call("session/resume", json!({"sessionId": "saved", "permissionMode": "danger-full-access"})).await.unwrap_err(),
+        "session/resume permissionMode requires the permission-presets service"
+    );
+    mount_permissions(&h);
+    // The preset resolves before history is read: a missing Session with an
+    // unknown preset reports the preset.
+    let missing = h
+        .call("session/resume", json!({"sessionId": "missing", "permissionMode": "unknown"}))
+        .await
+        .unwrap_err();
+    assert!(missing.contains("unknown preset"), "{missing}");
+    let unknown = h
+        .call("session/resume", json!({"sessionId": "saved", "permissionMode": "unknown"}))
+        .await
+        .unwrap_err();
+    assert!(unknown.contains("unknown preset"), "{unknown}");
+    assert!(h.agent("saved").is_none());
+    h.call("session/resume", json!({"sessionId": "saved", "permissionMode": "danger-full-access"})).await.unwrap();
+    assert!(h.agent("saved").is_some());
+}
+
+#[tokio::test]
+async fn applies_an_explicit_permission_preset_before_resumed_execution() {
+    let dir = Arc::new(temp_dir());
+    saved_session(&dir).await;
+    let h = harness_in(dir, vec![]);
+    // Defaults derive workspace-write: only the explicit override yields
+    // danger-full-access.
+    mount_permissions_with(&h, "workspace-write", "ask");
+    h.initialize().await;
+    h.call("session/resume", json!({"sessionId": "saved", "permissionMode": "danger-full-access"})).await.unwrap();
+    let agent: AgentRef = h.agent("saved").unwrap();
+    let presets = h.ctx.get::<PermissionPresetService>("permissionPresets").unwrap();
+    assert_eq!(presets.current(&agent).unwrap(), "danger-full-access");
+    let presets_logged: Vec<Value> = h
+        .events("saved")
+        .into_iter()
+        .filter(|event| event["type"] == "permission/preset")
+        .map(|event| event["data"]["preset"].clone())
+        .collect();
+    assert_eq!(presets_logged.last(), Some(&json!("danger-full-access")), "{presets_logged:?}");
+}
+
+/// server.ts `session/created` → `subagent.started` (only a new Session
+/// whose header is `origin: subagent` with a `parentSession`, before the
+/// child's own setup events) and `subagent/end` → `subagent.finished` (only
+/// `local` runs; `status` from `successStatus`).
+#[tokio::test]
+async fn reports_in_process_subagent_starts_and_finishes() {
+    use crate::plugin_host::registries::agents::{AgentMeta, AgentSetup, CreateAgentOptions};
+    use crate::plugins::subagent::lifecycle::emit_scoped;
+    let h = harness(vec![]);
+    h.initialize().await;
+    let agents = h.ctx.get::<Agents>("agents").unwrap();
+    agents.create("root", &h.cwd(), "mock", "mock").await.unwrap();
+    let setup: AgentSetup = Box::new(|_ctx: Context, agent: AgentRef| {
+        let appended = agent.append("subagent/descriptor", json!({"provider": "spawn"}), None, false).map(drop);
+        Box::pin(async move { appended })
+    });
+    let child = agents
+        .create_with(
+            &h.ctx,
+            CreateAgentOptions {
+                session_id: "child".into(),
+                meta: AgentMeta {
+                    cwd: Some(h.cwd()),
+                    parent_session: Some("root".into()),
+                    origin: Some("subagent".into()),
+                    delegation_depth: 1,
+                    ..AgentMeta::default()
+                },
+                setup: Some(setup),
+                ..CreateAgentOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    // Not a subagent: a parented Session of another origin.
+    agents
+        .create_with(
+            &h.ctx,
+            CreateAgentOptions {
+                session_id: "other".into(),
+                meta: AgentMeta { cwd: Some(h.cwd()), parent_session: Some("root".into()), ..AgentMeta::default() },
+                ..CreateAgentOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    let frames = h.frames();
+    let started: Vec<&Value> = frames.iter().filter(|f| f["method"] == "subagent.started").collect();
+    assert_eq!(started, vec![&json!({"jsonrpc": "2.0", "method": "subagent.started", "params": {"parentSessionId": "root", "childSessionId": "child"}})]);
+    let started_at = frames.iter().position(|f| f["method"] == "subagent.started").unwrap();
+    let descriptor_at = frames
+        .iter()
+        .position(|f| f["params"]["sessionId"] == "child" && f["params"]["event"]["type"] == "subagent/descriptor")
+        .unwrap();
+    assert!(started_at < descriptor_at, "{frames:#?}");
+    let info = |stop: &str, local: bool| {
+        json!({"runId": "r", "provider": "spawn", "parentSessionId": "root", "id": "child", "local": local, "stopReason": stop})
+    };
+    emit_scoped(&h.ctx, false, &info("completed", false), "root");
+    let mut last = info("max-tokens", true);
+    last["lastAssistantMessage"] = json!([{"type": "text", "text": "partial"}]);
+    emit_scoped(&h.ctx, false, &last, "root");
+    emit_scoped(&h.ctx, false, &info("completed", true), "root");
+    let finished: Vec<Value> =
+        h.frames().into_iter().filter(|f| f["method"] == "subagent.finished").map(|f| f["params"].clone()).collect();
+    assert_eq!(
+        finished,
+        vec![
+            json!({"provider": "spawn", "agentId": "child", "parentSessionId": "root", "childSessionId": "child",
+                   "status": "error", "stopReason": "max-tokens", "lastAssistantMessage": [{"type": "text", "text": "partial"}]}),
+            json!({"provider": "spawn", "agentId": "child", "parentSessionId": "root", "childSessionId": "child",
+                   "status": "ok", "stopReason": "completed"}),
+        ]
+    );
+    agents.dispose_agent(&child).await.unwrap();
+}

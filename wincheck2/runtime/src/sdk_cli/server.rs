@@ -47,7 +47,8 @@ mod node_path;
 
 use crate::plugin_host::fiber::{Inject, Plugin};
 use crate::plugin_host::registries::agents::{
-    AgentDisposed, AgentError, AgentStatus, SessionEvent,
+    AgentDisposed, AgentError, AgentOptions, AgentSetup, AgentStatus, ResumeAgentOptions,
+    SessionEvent,
 };
 use crate::plugin_host::registries::commands::Commands;
 use crate::plugin_host::registries::llm::{Llm, LlmStream};
@@ -55,6 +56,7 @@ use crate::plugin_host::registries::working_directory::{working_directory, Worki
 use crate::plugin_host::registries::{AgentHandle, AgentRef, AgentStatusKind, Signal};
 use crate::plugin_host::{Context, Effect, ServiceBridge};
 use crate::plugins::agent_loop::{Agent, Agents};
+use crate::plugins::permissions::permission_presets::PermissionPresetService;
 use crate::plugins::session_persistence_jsonl::SessionPersistence;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -491,6 +493,48 @@ impl SdkServer {
                 );
             },
         ))?);
+        // `subagent.started`: a new in-process child Session (origin
+        // `subagent` with a parent) was created.
+        let weak = Arc::downgrade(self);
+        listeners.push(self.ctx.on::<crate::plugin_host::registries::agents::SessionCreated>(Arc::new(
+            move |agent: &AgentRef| {
+                let Some(server) = weak.upgrade() else { return };
+                let header = agent.header();
+                let Some(parent) = header.get("parentSession").and_then(Value::as_str) else { return };
+                if header.get("origin").and_then(Value::as_str) != Some("subagent") {
+                    return;
+                }
+                server.transport.notify(
+                    "subagent.started",
+                    json!({"parentSessionId": parent, "childSessionId": agent.id()}),
+                );
+            },
+        ))?);
+        // `subagent.finished`: an in-process child's run ended
+        // (`subagent/end` with `local`); out-of-process runs are not reported.
+        let weak = Arc::downgrade(self);
+        listeners.push(self.ctx.on::<crate::plugins::subagent::lifecycle::SubagentEnd>(Arc::new(
+            move |info: &Value| {
+                let Some(server) = weak.upgrade() else { return };
+                if info.get("local").and_then(Value::as_bool) != Some(true) {
+                    return;
+                }
+                let stop = info.get("stopReason").and_then(Value::as_str).unwrap_or_default();
+                let ok = stop == "completed" || (stop == "max-tokens" && server.options.max_tokens_as_success);
+                let mut payload = json!({
+                    "provider": info.get("provider").cloned().unwrap_or(Value::Null),
+                    "agentId": info.get("id").cloned().unwrap_or(Value::Null),
+                    "parentSessionId": info.get("parentSessionId").cloned().unwrap_or(Value::Null),
+                    "childSessionId": info.get("id").cloned().unwrap_or(Value::Null),
+                    "status": if ok { "ok" } else { "error" },
+                    "stopReason": stop,
+                });
+                if let Some(message) = info.get("lastAssistantMessage") {
+                    payload["lastAssistantMessage"] = message.clone();
+                }
+                server.transport.notify("subagent.finished", payload);
+            },
+        ))?);
         *self.listeners.lock().unwrap() = listeners;
         Ok(())
     }
@@ -581,9 +625,7 @@ impl SdkServer {
             return Err("the llm service is unavailable".into());
         }
         // `llm.resolveCallConfig(...)` has no host equivalent yet (spine ask 19).
-        // `awaitStartup`: only the MCP manager reports startup work, and this
-        // build composes none, so the configured wait has nothing to hold.
-        let _ = self.options.startup_wait_ms;
+        self.await_startup().await;
         *self.route.lock().unwrap() = Some(Route {
             cwd,
             provider,
@@ -603,6 +645,28 @@ impl SdkServer {
             Ordering::SeqCst,
         );
         Ok(json!({"serverInfo": {"name": "deepseek-harness-sdk-runtime", "version": "0.0.1"}}))
+    }
+
+    /// `awaitStartup`: wait, for at most `startupWaitMs`, until no MCP
+    /// manager server is in its first connection attempt, so its tools reach
+    /// the first prompt. An exhausted budget logs the servers still pending.
+    async fn await_startup(&self) {
+        use crate::plugins::mcp::manager::McpServerManager;
+        let timeout_ms = self.options.startup_wait_ms;
+        let Some(manager) = self.ctx.get::<McpServerManager>("mcpManager") else {
+            return;
+        };
+        if timeout_ms == 0 {
+            return;
+        }
+        let signal = crate::plugins::mcp::wire::signal::AbortSignal::timeout(timeout_ms);
+        let pending = manager.when_settled(signal).await;
+        if !pending.is_empty() {
+            self.ctx.warn(format!(
+                "sdk-jsonrpc-server: initialize continues after {timeout_ms} ms while MCP servers are still connecting: {}",
+                pending.join(", ")
+            ));
+        }
     }
 
     /// `prompt`: queue one identified prompt.
@@ -626,7 +690,7 @@ impl SdkServer {
         // An agent-loop reload disposes the loop's agents while this record
         // survives: validate it against the live registry before delivery.
         self.assert_live(&record, session_id)?;
-        let content = self.durable_prompt_content(blocks)?;
+        let content = self.durable_prompt_content(blocks).await?;
         self.throw_if_aborted()?;
         self.assert_live(&record, session_id)?;
         let mut source = json!({"kind": "user"});
@@ -642,29 +706,46 @@ impl SdkServer {
     /// `durablePromptContent`: encoded images enter the attachment store.
     /// Malformed `contentBlocks` fail where `blocks.filter(encodedImage)`
     /// throws, with V8's messages.
-    fn durable_prompt_content(&self, blocks: Option<Value>) -> Result<Value, String> {
-        let items = match &blocks {
+    async fn durable_prompt_content(&self, blocks: Option<Value>) -> Result<Value, String> {
+        let items = match blocks {
             None => return Err("Cannot read properties of undefined (reading 'filter')".into()),
             Some(Value::Null) => return Err("Cannot read properties of null (reading 'filter')".into()),
             Some(Value::Array(items)) => items,
             Some(_) => return Err("blocks.filter is not a function".into()),
         };
-        let mut has_images = false;
-        for block in items {
+        // `'data' in block` throws for a primitive whose type is "image",
+        // which JSON cannot produce: only objects carry `type`.
+        let encoded = |block: &Value| block["type"] == "image" && block.get("data").is_some();
+        let mut images = Vec::new();
+        for block in &items {
             if block.is_null() {
                 return Err("Cannot read properties of null (reading 'type')".into());
             }
-            if block["type"] == "image" {
-                // `'data' in block` throws for a primitive whose type is "image",
-                // which JSON cannot produce: only objects carry `type`.
-                has_images |= block.get("data").is_some();
+            if encoded(block) {
+                images.push(encoded_image(block)?);
             }
         }
-        if has_images {
-            // No attachment store service is composed in this build.
-            return Err("SDK image prompt requires an attachment store".into());
+        if images.is_empty() {
+            return Ok(Value::Array(items));
         }
-        Ok(blocks.unwrap_or(Value::Null))
+        let store = crate::plugins::attachments::attachments(&self.ctx)
+            .ok_or("SDK image prompt requires an attachment store")?;
+        let refs = crate::plugins::attachments::admit_encoded_images(store.as_ref(), images)
+            .await
+            .map_err(|failure| crate::plugins::attachments::failure_message(&failure))?;
+        let mut refs = refs.into_iter();
+        items
+            .into_iter()
+            .map(|block| {
+                if !encoded(&block) {
+                    return Ok(block);
+                }
+                let reference = refs.next().ok_or("SDK image prompt: incomplete attachment batch")?;
+                let attachment = serde_json::to_value(&reference).map_err(|error| error.to_string())?;
+                Ok(json!({"type": "image", "attachment": attachment}))
+            })
+            .collect::<Result<Vec<_>, String>>()
+            .map(Value::Array)
     }
 
     /// `session/query`: a recognized native command, else a prompt.
@@ -927,12 +1008,17 @@ impl SdkServer {
         permission_mode: Option<&str>,
     ) -> Result<Arc<Record>, String> {
         let route = self.route()?;
-        if permission_mode.is_some() {
-            // No `permissionPresets` service is composed in this build.
-            return Err(
-                "session/resume permissionMode requires the permission-presets service".into(),
-            );
-        }
+        let permissions = match permission_mode {
+            None => None,
+            Some(mode) => {
+                let permissions = self
+                    .ctx
+                    .get::<PermissionPresetService>("permissionPresets")
+                    .ok_or("session/resume permissionMode requires the permission-presets service")?;
+                permissions.resolve(mode)?;
+                Some((permissions, mode.to_owned()))
+            }
+        };
         let agents = self.agents()?;
         let agent = if resume {
             let origin = self
@@ -949,8 +1035,27 @@ impl SdkServer {
             if origin.as_deref() == Some("subagent") {
                 return Err(format!("subagent session \"{session_id}\" cannot be resumed directly; resume its root session instead"));
             }
+            // An explicit preset is persisted during setup, before the agent
+            // runs; the model selection itself is the agents service's.
+            let setup = permissions.map(|(permissions, mode)| -> AgentSetup {
+                Box::new(move |_ctx: Context, agent: AgentRef| {
+                    Box::pin(async move { permissions.set(&agent, &mode) })
+                })
+            });
             agents
-                .resume(session_id, &route.provider, &route.model)
+                .resume_owned(
+                    None,
+                    ResumeAgentOptions {
+                        session_id: session_id.to_owned(),
+                        agent_options: AgentOptions {
+                            provider: Some(route.provider.clone()),
+                            model: Some(route.model.clone()),
+                            ..AgentOptions::default()
+                        },
+                        signal: None,
+                        setup,
+                    },
+                )
                 .await?
         } else {
             // `fs.processPath(await fs.resolve(cwd))` with an fs service; the
@@ -1435,4 +1540,19 @@ pub(crate) fn pump_input(
         }
     });
     input
+}
+
+/// One SDK encoded image block (`{type, data, mimeType, name?}`) as the
+/// attachment admission input (`{data, mediaType, name?}`).
+fn encoded_image(block: &Value) -> Result<crate::plugins::attachments::EncodedImage, String> {
+    if !block["data"].is_string() || block.get("name").is_some_and(|name| !name.is_string()) {
+        return Err("SDK encoded images require string data, a supported mimeType and an optional string name".into());
+    }
+    let mut input = json!({"data": block["data"], "mediaType": block.get("mimeType").cloned().unwrap_or(Value::Null)});
+    if let Some(name) = block.get("name") {
+        input["name"] = name.clone();
+    }
+    // The original passes any `mimeType` to `saveImages`, whose batch
+    // validation refuses an unaccepted type.
+    serde_json::from_value(input).map_err(|_| "Image type is not accepted by this deployment.".to_owned())
 }

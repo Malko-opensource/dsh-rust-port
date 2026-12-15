@@ -34,3 +34,16 @@ pub fn mask() -> Rgba {
 pub fn panel() -> Rgba {
     rgb(0xffffff)
 }
+pub fn code_background() -> Rgba {
+    rgb(0xf5f6f8)
+}
+/// Code-token colours: the shell is light-only for now, so the light sheet.
+pub fn code_palette() -> &'static crate::model::highlight::Palette {
+    &crate::model::highlight::Palette::LIGHT
+}
+pub fn user_bubble() -> Rgba {
+    rgb(0xeef1f6)
+}
+pub fn warning() -> Rgba {
+    rgb(0xd99a1e)
+}

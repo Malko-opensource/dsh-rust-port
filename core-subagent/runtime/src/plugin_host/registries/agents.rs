@@ -41,7 +41,8 @@ impl Event for AgentCreated {
 pub struct SessionCreated;
 impl Event for SessionCreated {
     const NAME: &'static str = "session/created";
-    type Listener = dyn Fn(&AgentRef) + Send + Sync;
+    /// The same `Fn(&AgentRef)` listener shape as `agent/disposed`.
+    type Listener = <AgentDisposed as Event>::Listener;
 }
 
 /// `session/event` (emit): one event was appended to an agent's Session.

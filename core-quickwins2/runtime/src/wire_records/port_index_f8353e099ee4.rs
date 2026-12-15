@@ -1,0 +1,20 @@
+#![allow(non_camel_case_types)]
+pub use crate::wire_records::port_types_cc1f16e3279f::T_ApprovalRequestParams as T_ApprovalRequestParams;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_ApprovalRequestResult as T_ApprovalRequestResult;
+pub use crate::wire_records::port_types_eb6a68602047::T_CommandExecution as T_CommandExecution;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_HarnessSdkClientRequestMap as T_HarnessSdkClientRequestMap;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_InitializeParams as T_InitializeParams;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_InitializeResult as T_InitializeResult;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SdkEncodedImageBlock as T_SdkEncodedImageBlock;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SdkRunStatus as T_SdkRunStatus;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SdkUserQuestionAnswer as T_SdkUserQuestionAnswer;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SdkUserQuestionCancelled as T_SdkUserQuestionCancelled;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SessionQueryResult as T_SessionQueryResult;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SessionStatusNotification as T_SessionStatusNotification;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SessionPromptResult as T_SessionPromptResult;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SessionResumeParams as T_SessionResumeParams;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SessionWaitParams as T_SessionWaitParams;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SessionWorkingDirectoryParams as T_SessionWorkingDirectoryParams;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SessionWorkingDirectorySetParams as T_SessionWorkingDirectorySetParams;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SessionWorkingDirectoryResult as T_SessionWorkingDirectoryResult;
+pub use crate::wire_records::port_types_cc1f16e3279f::T_SubagentStartedNotification as T_SubagentStartedNotification;

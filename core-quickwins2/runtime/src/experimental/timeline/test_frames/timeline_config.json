@@ -1,0 +1,1184 @@
+[
+ {
+  "input": "__undefined__",
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": null,
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": 42,
+  "issues": [
+   {
+    "path": [],
+    "message": "expected object but got 42"
+   }
+  ]
+ },
+ {
+  "input": "x",
+  "issues": [
+   {
+    "path": [],
+    "message": "expected object but got x"
+   }
+  ]
+ },
+ {
+  "input": [],
+  "issues": [
+   {
+    "path": [],
+    "message": "expected object but got "
+   }
+  ]
+ },
+ {
+  "input": {},
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "maxTasks": 0
+  },
+  "issues": [
+   {
+    "path": [
+     "maxTasks"
+    ],
+    "message": "$.maxTasks expected number >= 1 but got 0"
+   }
+  ]
+ },
+ {
+  "input": {
+   "maxTasks": 1001
+  },
+  "issues": [
+   {
+    "path": [
+     "maxTasks"
+    ],
+    "message": "$.maxTasks expected number <= 1000 but got 1001"
+   }
+  ]
+ },
+ {
+  "input": {
+   "maxTasks": 1.5
+  },
+  "issues": [
+   {
+    "path": [
+     "maxTasks"
+    ],
+    "message": "$.maxTasks expected number multiple of 1 but got 1.5"
+   }
+  ]
+ },
+ {
+  "input": {
+   "maxTasks": "5"
+  },
+  "issues": [
+   {
+    "path": [
+     "maxTasks"
+    ],
+    "message": "$.maxTasks expected number but got 5"
+   }
+  ]
+ },
+ {
+  "input": {
+   "maxTasks": null
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "intervalMs": 59999
+  },
+  "issues": [
+   {
+    "path": [
+     "intervalMs"
+    ],
+    "message": "$.intervalMs expected number >= 60000 but got 59999"
+   }
+  ]
+ },
+ {
+  "input": {
+   "intervalMs": 60000.5
+  },
+  "issues": [
+   {
+    "path": [
+     "intervalMs"
+    ],
+    "message": "$.intervalMs expected number multiple of 1 but got 60000.5"
+   }
+  ]
+ },
+ {
+  "input": {
+   "intervalMs": 3600000,
+   "rollupFactors": [
+    2,
+    2
+   ]
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 3600000,
+   "rollupFactors": [
+    2,
+    2
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "rollupFactors": [
+    1
+   ]
+  },
+  "issues": [
+   {
+    "path": [
+     "rollupFactors",
+     0
+    ],
+    "message": "$.rollupFactors[0] expected number >= 1.0000000000000002 but got 1"
+   }
+  ]
+ },
+ {
+  "input": {
+   "rollupFactors": [
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "issues": [
+   {
+    "path": [
+     "rollupFactors"
+    ],
+    "message": "$.rollupFactors expected array length <= 4 but got 5"
+   }
+  ]
+ },
+ {
+  "input": {
+   "rollupFactors": "x"
+  },
+  "issues": [
+   {
+    "path": [
+     "rollupFactors"
+    ],
+    "message": "$.rollupFactors expected array but got x"
+   }
+  ]
+ },
+ {
+  "input": {
+   "rollupFactors": [
+    2,
+    "x"
+   ]
+  },
+  "issues": [
+   {
+    "path": [
+     "rollupFactors",
+     1
+    ],
+    "message": "$.rollupFactors[1] expected number but got x"
+   }
+  ]
+ },
+ {
+  "input": {
+   "rollupFactors": [
+    10080,
+    10080
+   ]
+  },
+  "issues": [
+   {
+    "path": [
+     "rollupFactors"
+    ],
+    "message": "Timeline report periods must increase and stay within seven days."
+   }
+  ]
+ },
+ {
+  "input": {
+   "rollupFactors": []
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "language": "fr"
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "fr",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "language": "zh-CN"
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "zh-CN",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "language": 5
+  },
+  "issues": [
+   {
+    "path": [
+     "language"
+    ],
+    "message": "$.language expected \"ui\" | \"chat\" | \"en\" | \"zh-CN\" | \"ja\" | \"es\" | \"fr\" | \"de\" | \"ru\" | \"pt\" but got 5"
+   }
+  ]
+ },
+ {
+  "input": {
+   "progressDecimals": 4
+  },
+  "issues": [
+   {
+    "path": [
+     "progressDecimals"
+    ],
+    "message": "$.progressDecimals expected 0 | 1 | 2 | 3 but got 4"
+   }
+  ]
+ },
+ {
+  "input": {
+   "progressDecimals": 1
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 1,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "progressDecimals": "1"
+  },
+  "issues": [
+   {
+    "path": [
+     "progressDecimals"
+    ],
+    "message": "$.progressDecimals expected 0 | 1 | 2 | 3 but got \"1\""
+   }
+  ]
+ },
+ {
+  "input": {
+   "reportsEnabled": "yes"
+  },
+  "issues": [
+   {
+    "path": [
+     "reportsEnabled"
+    ],
+    "message": "$.reportsEnabled expected boolean but got yes"
+   }
+  ]
+ },
+ {
+  "input": {
+   "reportsEnabled": false,
+   "allowTodo": true
+  },
+  "value": {
+   "reportsEnabled": false,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": true,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "taskPrompt": ""
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 0,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "summaryPrompt": ""
+  },
+  "issues": [
+   {
+    "path": [
+     "summaryPrompt"
+    ],
+    "message": "$.summaryPrompt expected string length >= 1 but got 0"
+   }
+  ]
+ },
+ {
+  "input": {
+   "summaryPrompt": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 20000,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "levelPrompts": [
+    "a",
+    "b"
+   ]
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ {
+  "input": {
+   "levelPrompts": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ]
+  },
+  "issues": [
+   {
+    "path": [
+     "levelPrompts"
+    ],
+    "message": "$.levelPrompts expected array length <= 5 but got 6"
+   }
+  ]
+ },
+ {
+  "input": {
+   "levelPrompts": [
+    1
+   ]
+  },
+  "issues": [
+   {
+    "path": [
+     "levelPrompts",
+     0
+    ],
+    "message": "$.levelPrompts[0] expected string but got 1"
+   }
+  ]
+ },
+ {
+  "input": {
+   "reportReasoningEffort": "high"
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "reportReasoningEffort": "high",
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "reportReasoningEffort": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "issues": [
+   {
+    "path": [
+     "reportReasoningEffort"
+    ],
+    "message": "$.reportReasoningEffort expected string length <= 64 but got 65"
+   }
+  ]
+ },
+ {
+  "input": {
+   "reportReasoningEffort": null
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "reportReasoningEffort": null,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "reportMaxTokens": 0,
+   "maxTasks": 0
+  },
+  "issues": [
+   {
+    "path": [
+     "maxTasks"
+    ],
+    "message": "$.maxTasks expected number >= 1 but got 0"
+   }
+  ]
+ },
+ {
+  "input": {
+   "maxTasks": 0,
+   "reportMaxTokens": 0
+  },
+  "issues": [
+   {
+    "path": [
+     "maxTasks"
+    ],
+    "message": "$.maxTasks expected number >= 1 but got 0"
+   }
+  ]
+ },
+ {
+  "input": {
+   "timeoutMs": -1,
+   "intervalMs": 1
+  },
+  "issues": [
+   {
+    "path": [
+     "intervalMs"
+    ],
+    "message": "$.intervalMs expected number >= 60000 but got 1"
+   }
+  ]
+ },
+ {
+  "input": {
+   "reminderIterations": 9007199254740992
+  },
+  "issues": [
+   {
+    "path": [
+     "reminderIterations"
+    ],
+    "message": "$.reminderIterations expected number <= 9007199254740991 but got 9007199254740992"
+   }
+  ]
+ },
+ {
+  "input": {
+   "maxConcurrent": 9,
+   "maxTrees": 0
+  },
+  "issues": [
+   {
+    "path": [
+     "maxTrees"
+    ],
+    "message": "$.maxTrees expected number >= 1 but got 0"
+   }
+  ]
+ },
+ {
+  "input": {
+   "unknown": 1
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "rollupFactors": [
+    null
+   ]
+  },
+  "issues": [
+   {
+    "path": [
+     "rollupFactors"
+    ],
+    "message": "Timeline report periods must increase and stay within seven days."
+   }
+  ]
+ },
+ {
+  "input": {
+   "rollupFactors": [
+    [
+     2
+    ]
+   ]
+  },
+  "issues": [
+   {
+    "path": [
+     "rollupFactors",
+     0
+    ],
+    "message": "$.rollupFactors[0] expected number but got 2"
+   }
+  ]
+ },
+ {
+  "input": {
+   "levelPrompts": [
+    null
+   ]
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": [
+    null
+   ]
+  }
+ },
+ {
+  "input": {
+   "levelPrompts": "a"
+  },
+  "issues": [
+   {
+    "path": [
+     "levelPrompts"
+    ],
+    "message": "$.levelPrompts expected array but got a"
+   }
+  ]
+ },
+ {
+  "input": {
+   "language": null
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ },
+ {
+  "input": {
+   "language": {
+    "a": 1
+   }
+  },
+  "issues": [
+   {
+    "path": [
+     "language"
+    ],
+    "message": "$.language expected \"ui\" | \"chat\" | \"en\" | \"zh-CN\" | \"ja\" | \"es\" | \"fr\" | \"de\" | \"ru\" | \"pt\" but got {\"a\":1}"
+   }
+  ]
+ },
+ {
+  "input": {
+   "progressDecimals": [
+    1
+   ]
+  },
+  "issues": [
+   {
+    "path": [
+     "progressDecimals"
+    ],
+    "message": "$.progressDecimals expected 0 | 1 | 2 | 3 but got [1]"
+   }
+  ]
+ },
+ {
+  "input": {
+   "maxTasks": [
+    5
+   ]
+  },
+  "issues": [
+   {
+    "path": [
+     "maxTasks"
+    ],
+    "message": "$.maxTasks expected number but got 5"
+   }
+  ]
+ },
+ {
+  "input": {
+   "maxTasks": {}
+  },
+  "issues": [
+   {
+    "path": [
+     "maxTasks"
+    ],
+    "message": "$.maxTasks expected number but got [object Object]"
+   }
+  ]
+ },
+ {
+  "input": {
+   "maxTasks": true
+  },
+  "issues": [
+   {
+    "path": [
+     "maxTasks"
+    ],
+    "message": "$.maxTasks expected number but got true"
+   }
+  ]
+ },
+ {
+  "input": {
+   "reportsEnabled": 1
+  },
+  "issues": [
+   {
+    "path": [
+     "reportsEnabled"
+    ],
+    "message": "$.reportsEnabled expected boolean but got 1"
+   }
+  ]
+ },
+ {
+  "input": {
+   "reportsEnabled": [
+    true,
+    [
+     false,
+     null
+    ],
+    {}
+   ]
+  },
+  "issues": [
+   {
+    "path": [
+     "reportsEnabled"
+    ],
+    "message": "$.reportsEnabled expected boolean but got true,false,,[object Object]"
+   }
+  ]
+ },
+ {
+  "input": {
+   "taskPrompt": 7
+  },
+  "issues": [
+   {
+    "path": [
+     "taskPrompt"
+    ],
+    "message": "$.taskPrompt expected string but got 7"
+   }
+  ]
+ },
+ {
+  "input": {
+   "reminderIterations": 0.5
+  },
+  "issues": [
+   {
+    "path": [
+     "reminderIterations"
+    ],
+    "message": "$.reminderIterations expected number >= 1 but got 0.5"
+   }
+  ]
+ },
+ {
+  "input": {
+   "intervalMs": 86400001.5
+  },
+  "issues": [
+   {
+    "path": [
+     "intervalMs"
+    ],
+    "message": "$.intervalMs expected number <= 86400000 but got 86400001.5"
+   }
+  ]
+ },
+ {
+  "input": {
+   "allowTodo": null,
+   "segmentedProgress": "no"
+  },
+  "issues": [
+   {
+    "path": [
+     "segmentedProgress"
+    ],
+    "message": "$.segmentedProgress expected boolean but got no"
+   }
+  ]
+ },
+ {
+  "input": {
+   "reportReasoningEffort": 3
+  },
+  "issues": [
+   {
+    "path": [
+     "reportReasoningEffort"
+    ],
+    "message": "$.reportReasoningEffort expected string but got 3"
+   }
+  ]
+ },
+ {
+  "input": {
+   "levelPrompts": [
+    "😀😀😀"
+   ]
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    4,
+    4
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": [
+    "😀😀😀"
+   ]
+  }
+ },
+ {
+  "input": {
+   "rollupFactors": [
+    1.5,
+    2.5,
+    3
+   ]
+  },
+  "value": {
+   "reportsEnabled": true,
+   "intervalMs": 900000,
+   "rollupFactors": [
+    1.5,
+    2.5,
+    3
+   ],
+   "language": "ui",
+   "uiLanguage": "en",
+   "progressDecimals": 2,
+   "segmentedProgress": true,
+   "allowTodo": false,
+   "autoOpenSidebar": true,
+   "reminderIterations": 24,
+   "maxTasks": 500,
+   "maxTrees": 30,
+   "maxConcurrent": 2,
+   "timeoutMs": 120000,
+   "maxResponseBytes": 65536,
+   "summaryPrompt": 185,
+   "taskPrompt": 302,
+   "reportMaxTokens": 4096,
+   "levelPrompts": []
+  }
+ }
+]

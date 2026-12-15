@@ -142,6 +142,20 @@ struct Registry {
     contexts: Vec<(u64, PromptContext)>,
     variables: Vec<(u64, String, Arc<VariableProvider>)>,
     captured: Vec<Captured>,
+    /// The agent scope (receiver) of each scoped section or context
+    /// registration; an id without an entry is global. A scoped
+    /// registration is visible only to that agent's assemblies, over the
+    /// global layer (the original's `ScopedLayers`).
+    receivers: std::collections::HashMap<u64, String>,
+}
+
+impl Registry {
+    /// Whether registration `id` is visible to an assembly for `agent`.
+    fn visible(&self, id: u64, agent: Option<&str>) -> bool {
+        self.receivers
+            .get(&id)
+            .is_none_or(|receiver| Some(receiver.as_str()) == agent)
+    }
 }
 
 #[derive(Default)]
@@ -230,6 +244,9 @@ impl SystemPrompt {
             registry.next += 1;
             let id = registry.next;
             add(&mut registry, id);
+            if let Some(receiver) = ctx.receiver() {
+                registry.receivers.insert(id, receiver.to_owned());
+            }
             id
         };
         let this = Arc::downgrade(self);
@@ -244,6 +261,7 @@ impl SystemPrompt {
                 }
                 registry.contexts.retain(|(entry, _)| *entry != id);
                 registry.variables.retain(|(entry, _, _)| *entry != id);
+                registry.receivers.remove(&id);
             }
         })
     }
@@ -299,18 +317,22 @@ impl SystemPrompt {
         context: PromptContext,
     ) -> Result<Effect, String> {
         crate::debug_assert_host_thread!();
-        if self
-            .registry
-            .lock()
-            .unwrap()
-            .contexts
-            .iter()
-            .any(|(_, known)| known.name == context.name)
-        {
-            return Err(format!(
-                "prompt context \"{}\" is already registered",
-                context.name
-            ));
+        // Names are unique within one layer: the global one, or one agent's.
+        let scope = ctx.receiver().map(str::to_owned);
+        let taken = {
+            let registry = self.registry.lock().unwrap();
+            registry.contexts.iter().any(|(id, known)| {
+                known.name == context.name && registry.receivers.get(id) == scope.as_ref()
+            })
+        };
+        if taken {
+            return Err(match scope {
+                None => format!("prompt context \"{}\" is already registered", context.name),
+                Some(_) => format!(
+                    "prompt context \"{}\" is already registered in this scope",
+                    context.name
+                ),
+            });
         }
         self.insert(ctx, |registry, id| registry.contexts.push((id, context)))
     }
@@ -364,7 +386,19 @@ impl SystemPrompt {
             let registry = &mut *registry;
             let mut by_name: Vec<Effective> = Vec::new();
             let mut visible: IndexMap<String, Vec<Arc<SectionRegistration>>> = IndexMap::new();
-            for (_, registration) in &registry.sections {
+            let viewer = context.agent.as_ref().map(|agent| agent.id());
+            // Global registrations first, then the viewer's own layer, so a
+            // scoped section of a name wins over the global one.
+            let ordered: Vec<Arc<SectionRegistration>> = registry
+                .sections
+                .iter()
+                .filter(|(id, _)| !registry.receivers.contains_key(id))
+                .chain(registry.sections.iter().filter(|(id, _)| {
+                    registry.receivers.contains_key(id) && registry.visible(*id, viewer.as_deref())
+                }))
+                .map(|(_, registration)| registration.clone())
+                .collect();
+            for registration in &ordered {
                 let name = &registration.section.name;
                 by_name.retain(|known| known.section.name != *name);
                 by_name.push(Effective {
@@ -440,8 +474,19 @@ impl SystemPrompt {
                     captured.shift_remove(&name);
                 }
             }
-            let contexts: Vec<PromptContext> =
-                registry.contexts.iter().map(|(_, c)| c.clone()).collect();
+            // The viewer's scoped context replaces a global one of its name.
+            let mut contexts: Vec<PromptContext> = Vec::new();
+            for (id, entry) in &registry.contexts {
+                if !registry.visible(*id, viewer.as_deref()) {
+                    continue;
+                }
+                let scoped = registry.receivers.contains_key(id);
+                match contexts.iter().position(|known| known.name == entry.name) {
+                    Some(index) if scoped => contexts[index] = entry.clone(),
+                    Some(_) => {}
+                    None => contexts.push(entry.clone()),
+                }
+            }
             let variables: Vec<(String, Arc<VariableProvider>)> = registry
                 .variables
                 .iter()
@@ -690,6 +735,78 @@ mod lifecycle_tests {
         let dir = testkit::scratch("sp-lifecycle");
         let ctx = testkit::root_at(dir.path(), HashMap::new());
         (dir, ctx, SystemPrompt::new())
+    }
+
+    /// An agent-scoped (receiver) registration (`childCtx.systemPrompt`):
+    /// visible only to that agent's assemblies, over the global layer, with
+    /// context names unique per layer, and withdrawn with its scope.
+    #[test]
+    fn scoped_sections_and_contexts_are_seen_only_by_their_agent() {
+        struct Scoped;
+        impl crate::plugin_host::Plugin for Scoped {
+            fn name(&self) -> &str {
+                "scoped"
+            }
+            fn apply(&self, _ctx: &Context, _config: serde_json::Value) -> Result<(), String> {
+                Ok(())
+            }
+        }
+        let (_dir, ctx, prompt) = setup();
+        let scope = |id: &str| {
+            let fiber = ctx
+                .plugin(
+                    Arc::new(Scoped),
+                    serde_json::Value::Null,
+                    crate::plugin_host::context::Scope { receiver: Some(id.into()), ..Default::default() },
+                )
+                .unwrap();
+            (ctx.for_fiber(fiber.clone()), fiber)
+        };
+        let context = |name: &str, text: &str| PromptContext {
+            name: name.into(),
+            order: 1.0,
+            text: Text::Static(text.into()),
+            interpolate: false,
+        };
+        let (child, child_fiber) = scope("child");
+        let (other, _other_fiber) = scope("other");
+        prompt.context(&ctx, context("shared", "global")).unwrap();
+        prompt.context(&child, context("shared", "child override")).unwrap();
+        prompt.context(&child, context("delegation", "delegated")).unwrap();
+        prompt.context(&other, context("delegation", "other delegated")).unwrap();
+        assert_eq!(
+            prompt.context(&child, context("delegation", "again")).err().unwrap(),
+            "prompt context \"delegation\" is already registered in this scope"
+        );
+        assert_eq!(
+            prompt.context(&ctx, context("shared", "again")).err().unwrap(),
+            "prompt context \"shared\" is already registered"
+        );
+        prompt.section(&ctx, section("base", 1.0, fixed("Base."))).unwrap();
+        prompt.section(&child, section("persona", 0.5, fixed("Child persona."))).unwrap();
+        prompt.section(&child, section("base", 1.0, fixed("Child base."))).unwrap();
+        let view = |id: Option<&str>| {
+            let agent = id.map(|id| session(id).agent);
+            let assembly = prompt
+                .assemble(&AssembleContext { agent, provider: "mock".into(), model: "mock".into() })
+                .unwrap();
+            let texts = |rendered: &[Rendered]| rendered.iter().map(|entry| entry.text.clone()).collect::<Vec<_>>();
+            (texts(&assembly.sections), texts(&assembly.contexts))
+        };
+        assert_eq!(view(None), (vec!["Base.".to_owned()], vec!["global".to_owned()]));
+        assert_eq!(view(Some("parent")), (vec!["Base.".to_owned()], vec!["global".to_owned()]));
+        assert_eq!(
+            view(Some("child")),
+            (
+                vec!["Child persona.".to_owned(), "Child base.".to_owned()],
+                vec!["child override".to_owned(), "delegated".to_owned()]
+            )
+        );
+        assert_eq!(view(Some("other")), (vec!["Base.".to_owned()], vec!["global".to_owned(), "other delegated".to_owned()]));
+        child_fiber.stop(&ctx);
+        assert_eq!(view(Some("child")).1, vec!["global".to_owned()]);
+        prompt.context(&ctx, context("delegation", "now global")).unwrap();
+        assert_eq!(view(Some("other")).1, vec!["global".to_owned(), "other delegated".to_owned()]);
     }
 
     #[test]

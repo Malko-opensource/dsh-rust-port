@@ -46,11 +46,16 @@ pub mod zod;
 mod tests;
 #[cfg(test)]
 mod tests_manager;
+#[cfg(test)]
+mod tests_spine;
 
 use crate::plugin_host::fiber::Plugin;
 use std::sync::Arc;
 
 /// The runtime of one subagent-family package, if this build ports it.
 pub fn plugin(name: &str) -> Option<Arc<dyn Plugin>> {
+    if name == session_host_binding::SESSION_QUERY_PACKAGE {
+        return Some(Arc::new(session_host_binding::SessionQueryPlugin));
+    }
     providers::plugin(name)
 }

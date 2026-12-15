@@ -76,13 +76,36 @@ fn release(ctx: &Context, server: &str) {
 /// runs on its own thread, so this never blocks the work it waits for.
 /// When the host gains deferred activation, return the readiness future
 /// instead of blocking here.
-fn await_activation(readiness: &connection::Readiness) -> Option<ErrorValue> {
+/// Wait for the first attempt. A host-thread caller (`apply`) passes its
+/// status cell: host work the attempt hands over (tool registration) runs
+/// here meanwhile, since the host thread cannot serve its mailbox while it
+/// waits.
+fn await_activation(readiness: &connection::Readiness, lane: Option<&status::StatusCell>) -> Option<ErrorValue> {
+    use status::LaneMessage;
     let readiness = readiness.clone();
     let (sender, receiver) = std::sync::mpsc::channel();
+    if let Some(cell) = lane {
+        cell.set_apply_lane(Some(sender.clone()));
+    }
     runtime::spawn(async move {
-        let _ = sender.send(readiness.wait().await);
+        let _ = sender.send(LaneMessage::Settled(readiness.wait().await));
     });
-    receiver.recv().unwrap_or_else(|_| Some(ErrorValue::plain("MCP client disposed")))
+    let settled = loop {
+        match receiver.recv() {
+            Ok(LaneMessage::Job(job)) => job(),
+            Ok(LaneMessage::Settled(settled)) => break settled,
+            Err(_) => break Some(ErrorValue::plain("MCP client disposed")),
+        }
+    };
+    if let Some(cell) = lane {
+        cell.set_apply_lane(None);
+        while let Ok(message) = receiver.try_recv() {
+            if let LaneMessage::Job(job) = message {
+                job();
+            }
+        }
+    }
+    settled
 }
 
 /// The `mcp-client` plugin.
@@ -152,6 +175,8 @@ pub fn apply_config(ctx: &Context, config: Config, hosted: Option<&ReadinessSlot
         ctx.fiber(),
         Arc::new(move |message: &str| warn_ctx.warn(format!("{warn_label}: {message}"))),
     );
+    status.set_route(crate::plugins::mcp::manager::HostRoute::of(ctx));
+    let lane = status.clone();
     {
         let ctx_release = ctx.clone();
         let server = config.server_name.clone();
@@ -186,7 +211,7 @@ pub fn apply_config(ctx: &Context, config: Config, hosted: Option<&ReadinessSlot
         *slot.lock().unwrap() = Some(supervisor.readiness.clone());
         return Ok(());
     }
-    let error = await_activation(&supervisor.readiness);
+    let error = await_activation(&supervisor.readiness, Some(&lane));
     if error.is_some() && config.fail_on_startup_error {
         return Err(format!("{label}: initial connection or tool synchronization failed"));
     }
@@ -270,7 +295,7 @@ impl McpClientHost {
         }
         let attempt = readiness.lock().unwrap().take();
         if let Some(attempt) = attempt {
-            await_activation(&attempt);
+            await_activation(&attempt, None);
         }
         Ok(ServerInstance {
             fiber,

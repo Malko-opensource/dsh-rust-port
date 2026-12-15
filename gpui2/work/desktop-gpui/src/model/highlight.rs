@@ -8,8 +8,10 @@
 //!   a hint it does not list renders plain there. Here such a hint gets one
 //!   more chance through syntect's own name/extension lookup, so every
 //!   language in syntect's default set stays reachable (user, E-220);
-//! - [`syntax_name`]: the original's grammar id → the syntect default syntax
-//!   that covers it (`None`: syntect ships no such syntax → plain text);
+//! - [`syntax_name`]: the original's grammar id → the syntax that covers it:
+//!   syntect's default set plus grammars vendored from bat under
+//!   `grammars/` (packed with the defaults by build.rs; E-221). `None`: no
+//!   grammar → plain text;
 //! - the theme is shiki's `css-variables` theme (scope → token class) and
 //!   [`Palette::LIGHT`]/[`Palette::DARK`] are the `--shiki-token-*` values.
 //!
@@ -72,10 +74,12 @@ pub fn grammar_for_hint(hint: &str) -> Option<&'static str> {
     LANG_ALIASES.iter().find(|(alias, _)| *alias == hint).map(|(_, grammar)| *grammar)
 }
 
-/// The syntect default syntax (by name) that renders an original grammar id.
-/// The JS family uses JavaScript, as the original uses one TypeScript grammar
-/// for all of it; scss/less use CSS and mdx uses Markdown (their base
-/// languages). `None`: syntect's default set has no syntax for it.
+/// The syntax (by name) that renders an original grammar id. The JS family
+/// uses JavaScript, as the original uses one TypeScript grammar for all of
+/// it; scss/less use CSS, mdx uses Markdown (their base languages) and
+/// verilog uses SystemVerilog. `None`: no grammar here (ini/properties, F#,
+/// VB: no redistributable grammar; PowerShell: bat's grammar does not load
+/// with fancy-regex).
 pub fn syntax_name(grammar: &str) -> Option<&'static str> {
     Some(match grammar {
         "typescript" => "JavaScript",
@@ -110,14 +114,41 @@ pub fn syntax_name(grammar: &str) -> Option<&'static str> {
         "perl" => "Perl",
         "make" => "Makefile",
         "groovy" => "Groovy",
+        // Vendored grammars (`grammars/`, bat v0.27.0; E-221).
+        "kotlin" => "Kotlin",
+        "swift" => "Swift",
+        "toml" => "TOML",
+        "fish" => "Fish",
+        "dotenv" => "DotENV",
+        "log" => "log",
+        "csv" => "Separated Values",
+        "http" => "HTTP Request and Response",
+        "asciidoc" => "AsciiDoc (Asciidoctor)",
+        "julia" => "Julia",
+        "dart" => "Dart",
+        "elixir" => "Elixir",
+        // SystemVerilog is a superset of Verilog; no licensed Verilog grammar.
+        "verilog" | "system-verilog" => "SystemVerilog",
+        "graphql" => "GraphQL",
+        "proto" => "Protocol Buffer",
+        "hcl" => "Terraform",
+        "nix" => "Nix",
+        "vue" => "Vue Component",
+        "svelte" => "Svelte",
+        "cmake" => "CMake",
         _ => return None,
     })
 }
 
+/// syntect's default syntaxes plus the vendored grammars, packed by build.rs
+/// in the format of syntect's own default dump (its contexts stay compressed
+/// and are unpacked per syntax on first use).
+static PACKED_SYNTAXES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/syntaxes.packdump"));
+
 /// The syntax set, loaded once (on the highlight thread in the app).
 pub fn syntaxes() -> &'static SyntaxSet {
     static SET: OnceLock<SyntaxSet> = OnceLock::new();
-    SET.get_or_init(SyntaxSet::load_defaults_newlines)
+    SET.get_or_init(|| syntect::dumps::from_uncompressed_data(PACKED_SYNTAXES).expect("packed syntax set"))
 }
 
 /// The syntax a fence language hint highlights with: the original's alias
@@ -591,9 +622,8 @@ mod tests {
         assert_eq!(name("patch"), Some("Diff"));
         assert_eq!(name("makefile"), Some("Makefile"));
         assert_eq!(name("scss"), Some("CSS"));
-        // Listed by the original, absent from syntect's defaults: plain.
-        assert_eq!(name("kotlin"), None);
-        assert_eq!(name("toml"), None);
+        // Listed by the original, no grammar here (VB, F#, ini; E-221): plain.
+        assert_eq!(name("vb"), None);
         // `fs` is F# in the original (no syntax here), never a syntect extension guess.
         assert_eq!(name("fs"), None);
         // `properties` is the original's ini grammar (no syntax here): plain,
@@ -655,7 +685,7 @@ mod tests {
         let spans = classes(&result);
         assert!(spans.contains(&("# build\n", Some(TokenClass::Comment))) || spans.iter().any(|(t, c)| t.starts_with("# build") && *c == Some(TokenClass::Comment)), "{spans:?}");
         assert!(spans.contains(&("if", Some(TokenClass::Keyword))), "{spans:?}");
-        assert_eq!(highlight(Some("toml"), "a = 1"), None);
+        assert_eq!(highlight(Some("ini"), "a = 1"), None);
         assert_eq!(highlight(None, "a = 1"), None);
     }
 
@@ -755,11 +785,93 @@ mod tests {
         assert!(!interim.spans_for(grown).is_empty());
         // A plain hint publishes "no highlighting" once.
         for _ in 0..500 {
-            if request("test.plain", Some("toml"), "a = 1").is_none() && shared().store.lock().unwrap().results.contains_key("test.plain") {
+            if request("test.plain", Some("ini"), "a = 1").is_none() && shared().store.lock().unwrap().results.contains_key("test.plain") {
                 return;
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         panic!("the plain result was never published");
+    }
+
+    /// Samples for the vendored grammars (E-221): fence hint, expected
+    /// syntax, code.
+    const VENDORED: &[(&str, &str, &str)] = &[
+        ("kotlin", "Kotlin", "// note\nfun main() { val x: Int = 42; println(\"hi $x\") }\n"),
+        ("swift", "Swift", "// note\nlet answer: Int = 42\nfunc greet(name: String) -> String { return \"hi\" }\n"),
+        ("toml", "TOML", "# note\n[package]\nname = \"demo\"\nversion = 1\n"),
+        ("fish", "Fish", "# note\nfunction greet\n    echo \"hi $argv\"\nend\n"),
+        ("dotenv", "DotENV", "# note\nAPI_URL=\"https://example.test\"\nDEBUG=true\n"),
+        ("log", "log", "2026-12-15 10:00:00 ERROR failed to connect to 10.0.0.1\n2026-12-15 10:00:01 INFO \"retry\" done\n"),
+        ("csv", "Separated Values", "name,age,city,note\n\"Ann\",42,Seoul,\"x\"\n"),
+        ("http", "HTTP Request and Response", "GET /api/items?id=1 HTTP/1.1\nHost: example.test\nAccept: application/json\n"),
+        ("asciidoc", "AsciiDoc (Asciidoctor)", "= Title\n\nSome *bold* text and a https://example.test[link].\n\n// note\n"),
+        ("julia", "Julia", "# note\nfunction add(x::Int, y) \n    return x + y + 1\nend\ns = \"hi\"\n"),
+        ("dart", "Dart", "// note\nvoid main() { final answer = 42; print('hi $answer'); }\n"),
+        ("elixir", "Elixir", "# note\ndefmodule Demo do\n  def hello(name), do: \"hi #{name}\" <> :ok\nend\n"),
+        ("verilog", "SystemVerilog", "// note\nmodule top(input wire clk);\n  reg [7:0] count = 8'd0;\nendmodule\n"),
+        ("system-verilog", "SystemVerilog", "// note\nmodule top(input logic clk);\n  logic [7:0] count = 8'd0;\nendmodule\n"),
+        ("graphql", "GraphQL", "# note\nquery Item($id: ID!) { item(id: $id) { name count } }\n"),
+        ("proto", "Protocol Buffer", "// note\nsyntax = \"proto3\";\nmessage Item { string name = 1; int32 count = 2; }\n"),
+        ("hcl", "Terraform", "# note\nresource \"aws_s3_bucket\" \"b\" {\n  bucket = \"demo\"\n  count  = 2\n}\n"),
+        ("nix", "Nix", "# note\n{ pkgs ? import <nixpkgs> {} }:\npkgs.mkShell { name = \"demo\"; buildInputs = [ pkgs.hello ]; }\n"),
+        ("vue", "Vue Component", "<template>\n  <div class=\"a\">{{ msg }}</div>\n</template>\n<script>\nexport default { data() { return { msg: 'hi' } } }\n</script>\n"),
+        ("svelte", "Svelte", "<script>\n  let count = 0;\n</script>\n<button on:click={() => count += 1}>Clicked {count}</button>\n"),
+        ("cmake", "CMake", "# note\ncmake_minimum_required(VERSION 3.20)\nproject(demo LANGUAGES CXX)\nset(NAME \"demo\")\n"),
+    ];
+
+    #[test]
+    fn vendored_languages_get_a_syntax_and_colours() {
+        for (hint, name, code) in VENDORED {
+            assert_eq!(syntax_for(Some(hint)).map(|syntax| syntax.name.as_str()), Some(*name), "{hint}");
+            let result = highlight(Some(hint), code).unwrap();
+            let colours: std::collections::HashSet<_> = result.spans.iter().filter_map(|(_, token)| token.class).collect();
+            assert!(colours.len() > 1, "{hint}: {colours:?} in {:?}", classes(&result));
+        }
+        // The original's other aliases for these grammars.
+        let name = |hint: &str| syntax_for(Some(hint)).map(|syntax| syntax.name.as_str());
+        for (hint, syntax) in [
+            ("env", "DotENV"), ("adoc", "AsciiDoc (Asciidoctor)"), ("jl", "Julia"), ("ex", "Elixir"),
+            ("exs", "Elixir"), ("v", "SystemVerilog"), ("sv", "SystemVerilog"), ("systemverilog", "SystemVerilog"),
+            ("svh", "SystemVerilog"), ("gql", "GraphQL"), ("protobuf", "Protocol Buffer"), ("tf", "Terraform"),
+            ("tfvars", "Terraform"), ("KOTLIN", "Kotlin"),
+        ] {
+            assert_eq!(name(hint), Some(syntax), "{hint}");
+        }
+        // Skipped: no redistributable grammar (ini, F#, VB) or not loadable
+        // with fancy-regex (PowerShell): plain, as before.
+        for hint in ["ini", "properties", "fsharp", "fs", "fsi", "fsx", "vb", "vbnet", "powershell", "ps1", "ps"] {
+            assert_eq!(name(hint), None, "{hint}");
+        }
+    }
+
+    #[test]
+    fn the_packed_set_is_the_full_default_set_plus_the_vendored_grammars() {
+        let defaults = SyntaxSet::load_defaults_newlines();
+        let set = syntaxes();
+        for syntax in defaults.syntaxes() {
+            assert!(set.find_syntax_by_name(&syntax.name).is_some(), "{}", syntax.name);
+        }
+        let extras: Vec<_> = set.syntaxes().iter().filter(|s| defaults.find_syntax_by_name(&s.name).is_none()).collect();
+        assert_eq!(set.syntaxes().len(), defaults.syntaxes().len() + extras.len());
+        assert_eq!(extras.len(), 31, "{:?}", extras.iter().map(|s| &s.name).collect::<Vec<_>>());
+        // Every vendored regex compiles with fancy-regex (patterns with
+        // back-references to the begin match are compiled per match), and
+        // every push/set target links.
+        for syntax in set.clone().into_builder().syntaxes() {
+            if defaults.find_syntax_by_name(&syntax.name).is_some() {
+                continue;
+            }
+            for context in syntax.contexts.values() {
+                for pattern in &context.patterns {
+                    if let syntect::parsing::syntax_definition::Pattern::Match(pattern) = pattern {
+                        if !pattern.has_captures {
+                            let regex = pattern.regex.regex_str();
+                            assert!(syntect::parsing::Regex::try_compile(regex).is_none(), "{}: {regex}", syntax.name);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(set.find_unlinked_contexts().is_empty(), "{:?}", set.find_unlinked_contexts());
     }
 }

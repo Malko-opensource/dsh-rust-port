@@ -489,3 +489,86 @@ fn backslash_u_values_quote_as_recorded() {
     assert_eq!(block(c.resolve(KEY)).unwrap().unwrap().value, r##"#\u"##);
     assert_eq!(block(c.resolve(OTHER)).unwrap().unwrap().value, r##"#a\u0000b"##);
 }
+
+/// gpui2b finding (thread policy): with a host mailbox, the worker's change
+/// notifications (a write's and an external edit's) reach the listeners on
+/// the host thread, never on `dsh-credentials-local`
+/// (`Context::listeners` asserts the runtime thread).
+#[test]
+fn change_notifications_run_on_the_host_thread() {
+    let dir = tempfile::Builder::new().prefix("cred-").tempdir_in(scratch()).unwrap();
+    let path = dir.path().join(".credentials.yaml");
+    write_doc(&path, "version: 1\nrefs:\n  DSH_CRED_TEST: one\n");
+    let ctx = Root::new(RootFacts {
+        home: dir.path().to_path_buf(),
+        cwd: String::new(),
+        env: HashMap::new(),
+        platform: "linux",
+        resolve_package: Box::new(|_| None),
+    });
+    let (mailbox, lane) = crate::mailbox::mailbox("test-host");
+    let host_thread = std::thread::Builder::new()
+        .name("test-host".into())
+        .spawn(move || {
+            crate::host_thread::enter();
+            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+            tokio::task::LocalSet::new().block_on(&runtime, lane.run(crate::mailbox::HostCx::new(None)));
+        })
+        .unwrap();
+    ctx.provide("hostMailbox", Arc::new(mailbox.clone()), None).unwrap();
+    let seen: Arc<Mutex<Vec<(String, bool)>>> = Arc::default();
+    let sink = seen.clone();
+    ctx.on::<ReferenceUpdated>(Arc::new(move |r: &str| {
+        sink.lock().unwrap().push((r.to_owned(), crate::host_thread::is_host_thread()));
+    }))
+    .unwrap();
+    let records = seen.clone();
+    ctx.on::<RecordUpdated>(Arc::new(move |k: &str| {
+        records.lock().unwrap().push((k.to_owned(), crate::host_thread::is_host_thread()));
+    }))
+    .unwrap();
+    let fiber = ctx
+        .plugin(Arc::new(LocalCredentialsPlugin), json!({"path": path.to_string_lossy(), "debounceMs": 20}), Scope::default())
+        .unwrap();
+    assert_eq!(fiber.state(), FiberState::Active, "{:?}", fiber.error());
+    let wait_for = |count: usize| {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while seen.lock().unwrap().len() < count {
+            assert!(std::time::Instant::now() < deadline, "{:?}", seen.lock().unwrap());
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    let credentials = ctx.get::<Credentials>("credentials").unwrap();
+    block(credentials.set(KEY, "two")).unwrap();
+    wait_for(1);
+    block(credentials.delete_record("mcp-client/none")).unwrap();
+    block(credentials.modify_record(
+        "mcp-client/srv",
+        Box::new(|_| Box::pin(async { Ok(Some(CredentialRecord::Grant { payload: json!({"token": "t"}) })) })),
+    ))
+    .unwrap();
+    wait_for(2);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    write_doc(&path, "version: 1\nrefs:\n  DSH_CRED_TEST: two\n  DSH_CRED_OTHER: new\n");
+    // The edit changes one reference, adds one and drops the stored record.
+    wait_for(4);
+    let seen = seen.lock().unwrap().clone();
+    let on_host = |subject: &str| (subject.to_owned(), true);
+    assert_eq!(seen, [on_host(KEY), on_host("mcp-client/srv"), on_host(OTHER), on_host("mcp-client/srv")]);
+    fiber.stop(&ctx);
+    mailbox.shutdown();
+    host_thread.join().unwrap();
+}
+
+/// GPT quickwins SHOULD-FIX: notices reach listeners in operation order even
+/// when a later write's future is awaited first.
+#[test]
+fn notices_keep_operation_order_whichever_write_is_awaited_first() {
+    let h = boot(None);
+    let c = h.credentials();
+    let first = c.set(KEY, "one");
+    let second = c.set(OTHER, "two");
+    block(second).unwrap();
+    block(first).unwrap();
+    assert_eq!(*h.seen.lock().unwrap(), [KEY, OTHER]);
+}

@@ -90,8 +90,11 @@ impl Global for ShellApp {}
 /// Register the shell's keys, actions and quit sequence (the app and the
 /// headless tests share this).
 pub fn install(host: Arc<ShellHost>, options: AppOptions, cx: &mut App) {
+    // Load the syntax set on the highlight thread before the first code block.
+    crate::model::highlight::warm_up();
     text_input::bind_keys(cx);
     shell::bind_keys(cx);
+    crate::ui::conversation::bind_keys(cx);
     cx.bind_keys([KeyBinding::new(crate::primary!("q"), Quit, None)]);
     cx.set_quit_mode(QuitMode::Explicit);
     let data = ShellHost::paths(&options.home).data;

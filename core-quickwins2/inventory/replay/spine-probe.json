@@ -1,0 +1,1627 @@
+{
+ "label": "spine-probe",
+ "port": "/Volumes/Backup/dsh-rust-port-checks/rust-spine/wrap-work.mjs",
+ "at": "2026-12-11T19:42:24.040Z",
+ "passed": 1,
+ "failed": 1,
+ "skipped": 321,
+ "total": 323,
+ "scenarios": [
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot scenarios snapshot: handshake matches the expected outputs",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot scenarios snapshot: reject-extra-dirs matches the expected outputs",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot scenarios snapshot: cancel matches the expected outputs",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot scenarios snapshot: cancel-tool-calls matches the expected outputs",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot scenarios snapshot: escalation-approved matches the expected outputs",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot scenarios snapshot: escalation-rejected matches the expected outputs",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot scenarios snapshot: fs-escalation-approved matches the expected outputs",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot scenarios snapshot: fs-same-mode matches the expected outputs",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot scenarios snapshot: image-compaction matches the expected outputs",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot fixtures every scenario directory is registered (no orphans)",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot fixtures every registered scenario has its required fixture files",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot fixtures exactly one scenario pins the request-header content of each header class",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot fixtures every pinning fixture composes one tokenized header sequence with its referenced sidecars",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot fixtures stores each distinct prompt and tool-schema snapshot once",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot fixtures every declared child sidecar is canonical and names a real child",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/acp/acp.snapshot.ts",
+   "name": "snapshot fixtures every committed JSONL has valid tool results and canonical fixture storage",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime restores the retained V3 max-tokens recording after an interrupted next-turn restart",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays account-provider-signout through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays approval through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays background-wait-steer through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays bash-tool through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays command-attachments through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays command-identity through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays cua-run-code through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays desktop-context through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays desktop-ptc-context through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays desktop-ptc-context-scoped through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays dynamic-tool-updates through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays goal-rounds through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays inline-image-prompt through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays manual-compact through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays max-tokens-continue through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays mcp-manager through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays minimal-image-compaction through dsh --profile sdk-minimal",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays multi-turn through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays permission-switch through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays persistent-tools through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays plan-review through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays ptc-cancel through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays ptc-cancel-scoped through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays ptc-turn through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays ptc-turn-scoped through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays serial-created through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays session-resume through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays session-title-after-turn through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays session-title-stability through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-activation-limit through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-continuable through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-continuable-inheritance through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-dsh-sdk-diagnostic through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-dsh-sdk-dynamic-route through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-dsh-sdk-empty-route through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-fork-in-process through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-list-agents through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-mixed through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-send-message through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays subagent-spawn-in-process through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays system-prompt-in-history through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays team-default-enabled through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays team-session-mode through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays text-turn through dsh --profile sdk",
+   "status": "passed"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays tool-error-details through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays tool-error-details-scoped through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/sdk/sdk.snapshot.ts",
+   "name": "TypeScript SDK snapshots over the jsonrpc runtime replays tool-scheduler-recovery through dsh --profile sdk",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots bootstraps only live recordings with no Session files",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots gives every composition and header class exactly one current-writer pin",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots recognizes the supported OS-assigned listener forms",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots binds scenario HTTP fixtures only to OS-assigned ports",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots stores session-owned inputs with typed redaction and no ACP transcript",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots keeps packed chunk rows logically equal to their unpacked recording",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays original inbox mentions before normalized user messages",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots reconstructs reasoning stderr across packed output boundaries",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots reconstructs reasoning stderr from embedded current assistant/message streams",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots reconstructs reasoning stderr from embedded current assistant/attempt streams",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots closes reasoning between embedded Assistant settlements",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots assigns sibling roles by catalog order when the first child timestamp is 10",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots assigns sibling roles by catalog order when the first child timestamp is 20",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots writes header sidecars without replacing a retained Session generation",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots session-reference-spill validates captured generations before adapting its fresh source expectation",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots rejects a native writer that still emits the recorded tool-result wrapper",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays advanced-toolchain through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays advanced-toolchain-runtime through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays advanced-toolchain-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays agent-instructions through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays agent-instructions-budget through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays agent-instructions-budget-chains through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays agent-instructions-group-failure through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays apply-patch-partial through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays apply-patch-rejected through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays apply-patch-update through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays background-confinement-failure through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays background-job-admission through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays background-job-notice through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays bash-same-mode-empty-justification through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays bash-spill through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays bash-startup-timeout through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays bash-tool-turn through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays bash-weaker-mode through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays both-mode-turn through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays both-mode-turn-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays browser-use-chrome-devtools-mcp through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays browser-use-playwright-mcp through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays browser-use-stagehand-native through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays claude-code-mods through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays compaction-output-reserve through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays compaction-recovery through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays compaction-summary-headroom through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays complete-prompt-in-history through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays computer-use-cua-driver-mcp through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays computer-use-cua-driver-mcp-ptc through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays computer-use-cua-driver-mcp-ptc-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays computer-use-cua-driver-native through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays cordis-inspect-jsdoc through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays cordis-inspect-liveness through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays cordis-inspect-timeout through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays cua-native through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays cua-native-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays cua-posttool-block through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays cua-ptc through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays cua-ptc-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays cua-run-code through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays cua-run-code-ptc through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays cua-run-code-ptc-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays cua-run-code-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays deepseek-all-deferred-tools through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays deepseek-content-refusal through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays deepseek-deferred-tools through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays deepseek-fetch through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays deepseek-messages-degraded-replay through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays deepseek-messages-empty-text-history through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays deepseek-messages-input-history through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays deepseek-messages-invalid-tool-history through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays deepseek-messages-replay through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays deepseek-messages-system-prompt through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays deepseek-protocol-system-prompt through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays dingtalk-skills through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays dsh-doc-load through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays dynamic-tool-prompt-updates through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays dynamic-tool-updates through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays empty-response-retry through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays empty-response-retry-current through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays error-finish through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays feishu-skills through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays foreground-confinement-timeout through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays fs-delete-recreate through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays fs-edit through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays fs-glob-sampling through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays fs-policy-reject through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays fs-read through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays fs-read-window through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays fs-same-mode-empty-justification through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays fs-weaker-mode through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays fs-write through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays fs-write-overwrite through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays fs-write-overwrite-bounded through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays headless-auto-review through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays headless-credentials through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-cc-invalid-matcher through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-cc-posttool-block through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-cc-posttool-context through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-cc-pretool-ask through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-cc-pretool-deny through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-cc-promptsubmit-block through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-cc-promptsubmit-context through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-cc-stop-continue through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-codex-invalid-matcher through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-codex-posttool-block through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-codex-posttool-context through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-codex-pretool-block through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-codex-promptsubmit-block through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-codex-promptsubmit-context through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays hook-codex-stop-continue through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays in-history-series-start through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays linear-plugin through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays lsp-definition through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays mcp-empty through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays mcp-empty-ptc through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays mcp-empty-ptc-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays mcp-oauth-error through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays mcp-resources through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays mcp-resources-ptc through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays mcp-resources-ptc-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays mcp-template-error through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays mcp-tool-loading through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays missing-sandbox-runner through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays model-switch-compaction through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays model-switch-notice through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays model-switch-overflow-recovery through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays multimodal-spill-ends through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays multimodal-spill-middle through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays notion-plugin through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays office-authoring-checker through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays office-progressive-native through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays office-progressive-ptc through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays office-progressive-ptc-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays office-render-tools through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays office-render-tools-ptc through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays office-render-tools-ptc-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays office-skills through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays office-skills-no-renderer through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays packed-chunks through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays parallel-tool-calls through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays partial-landlock-child-failure through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays persistence-provider-unload through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays persistent-pwsh-padded-completion through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays persistent-pwsh-tool-turn through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays persona-section-overrides through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays pi-ai-conversation-updates through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays pi-ai-image-limits through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays pi-ai-malformed-tool-arguments through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays pi-ai-replay-metadata through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays plugin-manager through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays plugin-manager-mcp through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays product-subagent-both through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays product-subagent-codex through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays product-subagent-oar through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays product-subagent-result-diagnostic through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays provider-cwd through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-console-enabled through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-console-enabled-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-inspect-image-error through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-inspect-image-error-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-inspect-output through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-inspect-output-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-node-read-only through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-node-read-only-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-node-workspace through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-node-workspace-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-persistent through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-persistent-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-policy-change through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-read-image through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-read-image-attachment-path through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-read-image-attachment-path-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-read-image-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-reset through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-scoped-repl through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-script-fresh through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-script-imports through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-script-retained through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-timeout through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-timeout-fallback through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-tool-call-limit through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-tool-call-limit-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-turn through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-turn-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-workspace-context through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ptc-workspace-context-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays pty-tools-sandbox-backend through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays pwsh-tool-turn through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays ralph-loop through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays read-image through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays read-image-attachment-path through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays read-image-dimension through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays read-image-gif through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays read-image-reencode through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays read-image-text-route through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays repeat-tool-reminder through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays repeat-tool-reminder-ptc through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays repeat-tool-reminder-ptc-scoped through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays repeat-tool-reminder-wait through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays scoped-section-overrides through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays session-list-tools through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays session-query-spill through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays session-reference-spill through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays session-sandbox-root through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays skill-load through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays skill-root-isolation through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays source-task-input through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-acp-diagnostic through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-agent-preset through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-archive-lineage through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-child-question-rejection through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-depth-context-disabled through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-depth-two-rejection through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-durable-model-selection through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-max-tokens-partial through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-multi through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-no-message-tool through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-parallel through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-published-run-failure through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-spawn-in-process through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-structured-parent through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays subagent-tool-filter through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays system-prompt-in-history through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays team-direct-inbox through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays team-historical-records through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays team-session-mode through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays team-targets through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays team-task-diagnostics through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays team-task-inbox through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays team-tree-messages through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays tencent-docs-plugin through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays tencent-meeting-skills through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays terminal-panel-tools through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays text-turn through dsh --profile headless",
+   "status": "failed",
+   "failure": "Error: text-turn headless snapshot exited 1 (expected 0). stdout:"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays timeline-follow-chat through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays timeline-plan through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays todo-update-reminder through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays todo-write through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays tool-call-turn through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays tool-call-turn from retained V3 input through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays toolcall-unused-args through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays web-fetch through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays web-fetch-transport-failure through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays web-search-account-billing through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays web-search-account-signout through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays web-search-api-key-billing through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays web-search-endpoint-guidance through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays web-search-legacy-endpoint-guidance through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays web-search-unconfigured through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays wecom-skills through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays windows-acl-skill through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays workflow-confinement through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays workflow-run through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays working-directory-admission through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays workspace-dependencies through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays workspace-edit through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays worktree through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "snapshots/session/headless.snapshot.ts",
+   "name": "headless recorded-session snapshots replays worktree-commit through dsh --profile headless",
+   "status": "skipped"
+  },
+  {
+   "suite": "scripts/session-snapshot-corpus.corpus.ts",
+   "name": "reserves the snapshot test suffix for recorded-session adapters",
+   "status": "skipped"
+  },
+  {
+   "suite": "scripts/session-snapshot-corpus.corpus.ts",
+   "name": "keeps every recorded session owned, pinned, redacted, and header-scrubbed",
+   "status": "skipped"
+  },
+  {
+   "suite": "scripts/session-snapshot-corpus.corpus.ts",
+   "name": "keeps V3 replay input plus bounded declared historical migration coverage",
+   "status": "skipped"
+  }
+ ]
+}

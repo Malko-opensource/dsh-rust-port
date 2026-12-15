@@ -1,21 +1,22 @@
 --- a/runtime/src/plugin_host/registries/agents.rs
 +++ b/runtime/src/plugin_host/registries/agents.rs
-@@ -35,6 +35,15 @@
+@@ -33,6 +33,16 @@
+ impl Event for AgentCreated {
+     const NAME: &'static str = "agent/created";
      type Listener = dyn Fn(AgentRef) -> BoxFuture<'static, Result<(), String>> + Send + Sync;
- }
- 
++}
++
 +/// `session/created` (emit): `agents.create` materialized a new Session
 +/// (its header and any seed), before `setup` and `agent/created` run.
 +/// Resumed Sessions are not created. Receiver-filtered by the agent's id.
 +pub struct SessionCreated;
 +impl Event for SessionCreated {
 +    const NAME: &'static str = "session/created";
-+    type Listener = dyn Fn(&AgentRef) + Send + Sync;
-+}
-+
++    /// The same `Fn(&AgentRef)` listener shape as `agent/disposed`.
++    type Listener = <AgentDisposed as Event>::Listener;
+ }
+ 
  /// `session/event` (emit): one event was appended to an agent's Session.
- pub struct SessionEvent;
- impl Event for SessionEvent {
 --- a/runtime/src/plugin_host/registries/system_prompt.rs
 +++ b/runtime/src/plugin_host/registries/system_prompt.rs
 @@ -142,8 +142,22 @@
@@ -412,7 +413,7 @@
      }
      fn has_session_query(&self) -> bool {
          self.query().is_some()
-@@ -604,9 +673,292 @@
+@@ -604,9 +673,289 @@
      }
  }
  
@@ -469,8 +470,8 @@
 +}
 +
 +/// A child published under `owner`: if the owner ended while the child was
-+/// being set up (its disposal could not reach the child), dispose the child
-+/// and fail instead of returning an unowned agent.
++/// being set up, the spine refuses to tie them (`own` fails after the child
++/// was published); dispose that child and fail instead of leaving it unowned.
 +async fn adopt_child(
 +    host: Context,
 +    agents: Arc<Agents>,
@@ -494,10 +495,7 @@
 +            return Err(failed.lock().unwrap().take().unwrap_or(Failure::Other(error)));
 +        }
 +    };
-+    if !owner_live(&owner) {
-+        let _ = agents.dispose_agent(&agent).await;
-+        return Err(Failure::Other(OWNER_ENDED.into()));
-+    }
++    // Once the spine tied the child to the owner, the owner's end disposes it.
 +    Ok(owned_child(host, agents, agent))
 +}
 +
@@ -707,7 +705,7 @@
      /// The service context: `agent/disposed` is dispatched after the
      /// agent's own scope stopped, so its listeners live here.
      host: Context,
-@@ -614,19 +966,28 @@
+@@ -614,19 +963,28 @@
  
  impl SpineAgent {
      fn h(&self) -> &dyn AgentHandle {
@@ -739,7 +737,7 @@
      }
      fn inherited_event_count(&self) -> u64 {
          self.h().inherited_event_count()
-@@ -641,14 +1002,13 @@
+@@ -641,14 +999,13 @@
          self.h().status() == crate::plugin_host::registries::AgentStatusKind::Idle
      }
      fn when_idle(&self) -> BoxFuture<'static, ()> {
@@ -757,7 +755,7 @@
      }
      fn inject(&self, message: Value) -> Result<(), Failure> {
          self.h().inject(message).map_err(Failure::Other)
-@@ -658,11 +1018,11 @@
+@@ -658,11 +1015,11 @@
              CancelKind::User => CancelCause::User,
              CancelKind::Parent => CancelCause::Parent,
          };
@@ -771,7 +769,7 @@
          Ok(inbox.queue(InboxTarget::NextStep).len() + inbox.queue(InboxTarget::NextTurn).len())
      }
      fn run_maintenance(&self, task: MaintenanceTask) -> Result<BoxFuture<'static, Result<(), Failure>>, Failure> {
-@@ -705,13 +1065,22 @@
+@@ -705,13 +1062,22 @@
          }
      }
      fn options(&self) -> Result<AgentOptions, Failure> {
@@ -798,7 +796,7 @@
      }
      fn flush(&self) -> BoxFuture<'static, Result<bool, Failure>> {
          // `ctx.sessions.flush(agent.session)`: the agent's own Session.
-@@ -730,7 +1099,7 @@
+@@ -730,7 +1096,7 @@
          // `agent/disposed` comes after that scope stopped, so it is heard
          // from the service context.
          let ctx = if event == AgentEvent::Disposed { self.host.clone() } else { self.h().context() };
@@ -807,7 +805,7 @@
          let mine = move |agent: &AgentRef| Arc::as_ptr(agent) as *const () as usize == target;
          let registered = match event {
              AgentEvent::Error => ctx.on::<AgentError>(Arc::new(move |agent: &AgentRef, _: u64, _: u64, _: &str| {
-@@ -772,27 +1141,33 @@
+@@ -772,27 +1138,33 @@
      }
      fn next_step_ids(&self) -> Result<Vec<String>, Failure> {
          use crate::session_inbox::InboxTarget;

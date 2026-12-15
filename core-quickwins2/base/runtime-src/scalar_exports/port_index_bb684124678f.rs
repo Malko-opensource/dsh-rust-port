@@ -1,0 +1,3 @@
+#![allow(non_upper_case_globals)]
+pub use crate::scalar_functions::port_schema_2e0d759ada2f::C_SESSION_QUERY_SQLITE_APPLICATION_ID as C_SESSION_QUERY_SQLITE_APPLICATION_ID;
+pub use crate::scalar_functions::port_schema_2e0d759ada2f::C_SESSION_QUERY_SQLITE_SCHEMA_VERSION as C_SESSION_QUERY_SQLITE_SCHEMA_VERSION;

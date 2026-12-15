@@ -68,9 +68,11 @@ jobs:
           git checkout --quiet "$CHECKS_REF"
           ls gpui-spike
 
-      # Public-repository standard runners (2026-12-15, run 49499735692): 4 cores, 16 GB, ~145 GB disk on both OSes.
-      # The earlier swap file and page-file steps were for the private 7 GB runners; the first public run built
-      # everything well inside 16 GB, so they are gone. This step only records the specs in the log.
+      # Public-repository standard runners (runs 49499735692 and 49521646078, 2026-12-15): Linux 4 cores, 16 GB,
+      # 2 GB swap, / 145 GB with 87 GB free; Windows 4 cores, 16 GB, 2.9 GB page file, C: 150 GB with only 26 GB free.
+      # The earlier swap file and 16-24 GB page-file steps were for the private 7 GB runners; run 49521646078 built
+      # and tested everything without them (the page file would also have taken most of the free C: space).
+      # This step only records the specs in the log.
       - name: Runner specs
         run: |
           if [ "$RUNNER_OS" = Windows ]; then

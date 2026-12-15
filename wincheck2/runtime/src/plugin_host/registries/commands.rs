@@ -349,12 +349,38 @@ impl Commands {
                 text: format!("/{name} does not accept attachments"),
             });
         }
-        if !attachments.is_empty() && agent.context().get_any("attachments").is_none() {
-            return settle(CommandResult::Error {
-                text: format!(
-                    "/{name}: attachments are unavailable because no attachment store is composed"
-                ),
-            });
+        let mut attachments = attachments;
+        if !attachments.is_empty() {
+            let Some(store) = crate::plugins::attachments::attachments(&agent.context()) else {
+                return settle(CommandResult::Error {
+                    text: format!(
+                        "/{name}: attachments are unavailable because no attachment store is composed"
+                    ),
+                });
+            };
+            let settle_thrown = |error: &str| {
+                let _ = agent.append(
+                    "command/done",
+                    json!({"commandId": command_id, "kind": "error", "text": error}),
+                    None,
+                    false,
+                );
+            };
+            match admit_command_attachments(store.as_ref(), &attachments).await {
+                Ok(blocks) => attachments = blocks,
+                Err(Admission::Refused(text)) => return settle(CommandResult::Error { text }),
+                Err(Admission::Thrown(error)) => {
+                    settle_thrown(&error);
+                    return Err(error);
+                }
+            }
+            // Cancellation is honored before the handler runs: admission may
+            // await slow storage (the committed objects stay unreferenced).
+            if *signal.borrow() {
+                let error = "command aborted".to_owned();
+                settle_thrown(&error);
+                return Err(error);
+            }
         }
         let invocation = CommandInvocation {
             command_id: command_id.clone(),
@@ -381,6 +407,64 @@ impl Commands {
             }
         }
     }
+}
+
+/// Why command attachment admission failed: an `AttachmentError` settles
+/// the command as an error result, anything else is thrown.
+enum Admission {
+    Refused(String),
+    Thrown(String),
+}
+
+/// `admitCommandAttachments`: admit the encoded images as one batch and
+/// restore the submitted order as `{type: 'image', attachment}` blocks. No
+/// file-receipt resolver is composed in this build, so a file attachment is
+/// an unknown receipt.
+async fn admit_command_attachments(
+    store: &dyn crate::plugins::attachments::AttachmentStore,
+    attachments: &[Value],
+) -> Result<Vec<Value>, Admission> {
+    use crate::plugins::attachments as store_api;
+    if attachments.iter().any(|attachment| attachment["type"] == "file") {
+        return Err(Admission::Refused(
+            "File upload receipt is unknown for this session.".into(),
+        ));
+    }
+    let mut images = Vec::new();
+    for attachment in attachments.iter().filter(|attachment| attachment["type"] == "image") {
+        let mut input = json!({"data": attachment["data"], "mediaType": attachment["mediaType"]});
+        if let Some(name) = attachment.get("name").filter(|name| !name.is_null()) {
+            input["name"] = name.clone();
+        }
+        let image: store_api::EncodedImage = serde_json::from_value(input)
+            .map_err(|error| Admission::Thrown(format!("command attachment: {error}")))?;
+        images.push(image);
+    }
+    let refs = if images.is_empty() {
+        Vec::new()
+    } else {
+        store_api::admit_encoded_images(store, images).await.map_err(|failure| {
+            let text = store_api::failure_message(&failure);
+            if store_api::attachment_error_of(&failure).is_some() {
+                Admission::Refused(text)
+            } else {
+                Admission::Thrown(text)
+            }
+        })?
+    };
+    let mut refs = refs.into_iter();
+    attachments
+        .iter()
+        .filter(|attachment| attachment["type"] == "image")
+        .map(|_| {
+            let reference = refs
+                .next()
+                .ok_or_else(|| Admission::Thrown("Image batch returned an incomplete result".into()))?;
+            let attachment = serde_json::to_value(&reference)
+                .map_err(|error| Admission::Thrown(error.to_string()))?;
+            Ok(json!({"type": "image", "attachment": attachment}))
+        })
+        .collect()
 }
 
 #[cfg(test)]

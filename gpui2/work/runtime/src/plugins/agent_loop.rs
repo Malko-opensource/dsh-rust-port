@@ -2534,7 +2534,7 @@ impl Agents {
         self.resume_owned(Some(owner), options).await
     }
 
-    async fn resume_owned(
+    pub(crate) async fn resume_owned(
         &self,
         owner: Option<&Context>,
         options: ResumeAgentOptions,

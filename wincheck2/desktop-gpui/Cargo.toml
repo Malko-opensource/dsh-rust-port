@@ -35,6 +35,7 @@ semver = "=1.0.28"
 yaml-rust2 = { version = "=0.11.1", default-features = false }
 tempfile = "3"
 sys-locale = "0.3"
+syntect = { version = "5.3.0", default-features = false, features = ["default-fancy"] }
 
 # Linux (gpui-migration.md section 11): the GLib pump and the GTK backend
 # choice webview islands need. Same versions wry 0.58.2 pulls in.

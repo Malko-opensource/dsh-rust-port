@@ -1,8 +1,9 @@
 //! The bindings of the subagent family to the session-host package
-//! (plugins/session_host, not yet in the shared tree). This file is mounted
-//! only by the core-subagent check crate until session_host lands; then the
-//! integrator declares it in plugins/subagent/mod.rs.
+//! (plugins/session_host).
 //!
+//! - [`SessionQueryPlugin`]: the `sessionQuery` service the profiles'
+//!   `@deepseek-ai/dsh-session-query-sqlite` row provides (`observeSession`
+//!   only), served through `subagent::plugin`.
 //! - [`observer`]: `sessionQuery.observeSession` for [`SpineHost::with_observer`];
 //!   `SESSION_QUERY_*` codes pass through, so corrupt or conflicting logs
 //!   list as `corrupt` diagnostics.
@@ -54,6 +55,62 @@ pub fn with_identity_unit(registry: ProjectionRegistry) -> ProjectionRegistry {
         SubagentIdentityProjection,
         IdentityState::view,
     )))
+}
+
+/// The `sessionQuery` service of `@deepseek-ai/dsh-session-query-sqlite`
+/// as far as this build ports it: `observeSession` over the session host's
+/// cold/live reads of `sessionPersistence`, with the projection values of
+/// every client-visible unit registered on `sessionProjections` (the
+/// subagent catalog among them). The full-text engine is not ported, so
+/// only a row that never opens it (`openAt: never`, as the shipped bundle
+/// configures it) is served; any other `openAt` (the schema default is
+/// `startup`) fails the row instead of serving a service without search.
+pub struct SessionQueryPlugin;
+
+pub const SESSION_QUERY_PACKAGE: &str = "@deepseek-ai/dsh-session-query-sqlite";
+
+impl crate::plugin_host::Plugin for SessionQueryPlugin {
+    fn name(&self) -> &str {
+        SESSION_QUERY_PACKAGE
+    }
+    fn inject(&self) -> crate::plugin_host::fiber::Inject {
+        crate::plugin_host::fiber::Inject::required(&["sessionPersistence", "sessionProjections"])
+    }
+    fn apply(&self, ctx: &crate::plugin_host::Context, config: serde_json::Value) -> Result<(), String> {
+        use crate::plugin_host::registries::projections::SessionProjections;
+        check_session_query_config(&config)?;
+        use crate::plugins::session_host::SessionHost;
+        use crate::plugins::session_persistence_jsonl::SessionPersistence;
+        let persistence = ctx
+            .get::<SessionPersistence>("sessionPersistence")
+            .ok_or("the sessionPersistence service is unavailable")?;
+        let projections = ctx
+            .get::<SessionProjections>("sessionProjections")
+            .ok_or("the sessionProjections service is unavailable")?;
+        let mut host = SessionHost::new(persistence.store.clone());
+        host.live = Some(persistence.live.clone());
+        host.projections = Some(ProjectionRegistry::configured(|_| false).with_live(projections));
+        ctx.provide("sessionQuery", session_query_service(Arc::new(host)), None)?;
+        Ok(())
+    }
+}
+
+/// The row's config as far as this build serves it: `path` is a string
+/// (required by the original schema) and `openAt` is `never`.
+fn check_session_query_config(config: &serde_json::Value) -> Result<(), String> {
+    if !config.get("path").is_some_and(serde_json::Value::is_string) {
+        return Err(format!("{SESSION_QUERY_PACKAGE}: config.path must be a string"));
+    }
+    match config.get("openAt").map(|open| open.as_str()) {
+        Some(Some("never")) => Ok(()),
+        Some(Some(open)) => Err(format!(
+            "{SESSION_QUERY_PACKAGE}: openAt \"{open}\" needs the SQLite full-text search engine, which this build does not port (only openAt: never is served)"
+        )),
+        None => Err(format!(
+            "{SESSION_QUERY_PACKAGE}: openAt \"startup\" (the default) needs the SQLite full-text search engine, which this build does not port (only openAt: never is served)"
+        )),
+        Some(None) => Err(format!("{SESSION_QUERY_PACKAGE}: config.openAt must be a string")),
+    }
 }
 
 #[cfg(test)]

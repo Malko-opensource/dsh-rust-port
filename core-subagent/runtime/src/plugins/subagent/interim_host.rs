@@ -742,7 +742,9 @@ async fn adopt_child(
             // meanwhile refuses that, leaving the published child behind.
             // The id was unclaimed when creation began, so it is this child.
             if !owner_live(&owner) {
-let _ = &session_id;
+                if let Some(orphan) = agents.get(&session_id) {
+                    let _ = agents.dispose_agent(&orphan).await;
+                }
                 return Err(Failure::Other(OWNER_ENDED.into()));
             }
             return Err(failed.lock().unwrap().take().unwrap_or(Failure::Other(error)));

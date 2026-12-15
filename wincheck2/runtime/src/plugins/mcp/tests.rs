@@ -1646,3 +1646,23 @@ fn legacy_tool_results_default_content_only_for_their_own_family() {
         );
     }
 }
+
+/// quickwins (replay cause 7): a directly configured client's `apply`
+/// blocks the host thread until the first attempt settled, so the host
+/// cannot serve its mailbox meanwhile: the attempt's tool registration runs
+/// in that wait, on the host thread.
+#[test]
+fn a_blocked_apply_registers_its_tools_on_the_host_thread() {
+    let fixture = Fixture::new();
+    let config = fixture.config("fixture", &modern_fixture(None, false), json!({}));
+    bounded("direct client apply", 30, move || {
+        crate::host_thread::enter();
+        let h = host(&[]);
+        // A mailbox nobody serves: work posted there would never run.
+        let (mailbox, _idle) = crate::mailbox::mailbox("idle-host");
+        h.ctx.provide("hostMailbox", Arc::new(mailbox), None).unwrap();
+        h.mount("@deepseek-ai/dsh-mcp-client", config);
+        let names = h.names();
+        assert!(names.contains(&"mcp__fixture__add".to_owned()), "{names:?}");
+    });
+}

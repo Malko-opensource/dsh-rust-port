@@ -552,6 +552,20 @@ mod windows_tests {
         None
     }
 
+    /// A raw client, as `send` opens one: the owner creates the next pipe
+    /// instance only after the previous one connected, so retry while all
+    /// instances are busy (ERROR_PIPE_BUSY).
+    fn open_client(pipe: &str) -> std::fs::File {
+        for _ in 0..100 {
+            match std::fs::OpenOptions::new().write(true).open(pipe) {
+                Ok(file) => return file,
+                Err(error) if error.raw_os_error() == Some(231) => std::thread::sleep(std::time::Duration::from_millis(20)),
+                Err(error) => panic!("open {pipe}: {error}"),
+            }
+        }
+        panic!("open {pipe}: all pipe instances stayed busy")
+    }
+
     #[test]
     fn a_second_launch_hands_its_arguments_to_the_first() {
         let dir = tempfile::tempdir().unwrap();
@@ -561,8 +575,8 @@ mod windows_tests {
         assert_eq!(next(&mut primary).expect("delivered").args, args);
         // A silent client, then a cut line: neither blocks nor counts.
         let (_, pipe) = windows_names(&dunce::canonicalize(dir.path()).unwrap());
-        let _silent = std::fs::OpenOptions::new().write(true).open(&pipe).unwrap();
-        let mut cut = std::fs::OpenOptions::new().write(true).open(&pipe).unwrap();
+        let _silent = open_client(&pipe);
+        let mut cut = open_client(&pipe);
         cut.write_all(b"[\"cut\"]").unwrap();
         drop(cut);
         assert!(matches!(acquire(dir.path(), &["again".to_string()]).unwrap(), Instance::Secondary));

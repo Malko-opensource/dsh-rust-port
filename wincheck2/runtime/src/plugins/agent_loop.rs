@@ -2125,6 +2125,18 @@ impl Agents {
         self.get(id).map(|agent| agent.scope.clone())
     }
 
+    /// Exactly the agent behind `handle` while it is registered, listed or
+    /// still inside its creation `setup` (`setup(agentCtx, agent)` receives
+    /// a usable agent: its inbox is readable before it is listed).
+    pub fn registered(&self, handle: &AgentRef) -> Option<Arc<Agent>> {
+        self.agents
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|agent| std::ptr::addr_eq(Arc::as_ptr(agent), Arc::as_ptr(handle)))
+            .cloned()
+    }
+
     /// Any registered agent under `id`, listed or still being set up.
     fn claimed(&self, id: &str) -> bool {
         self.agents
@@ -2482,6 +2494,11 @@ impl Agents {
             let _ = agent.teardown(self.me()).await;
             return Err(format!("agent \"{id}\" creation aborted"));
         }
+        // `session/created`: the new Session exists, before `setup` appends.
+        let created: AgentRef = agent.clone();
+        for listener in self.ctx.listeners_for::<crate::plugin_host::registries::agents::SessionCreated>(&agent.id) {
+            contained(&self.ctx, crate::plugin_host::registries::agents::SessionCreated::NAME, || listener(&created));
+        }
         self.publish(&agent, false, options.setup).await?;
         if let Some(owner) = owner {
             self.own(owner, &agent)?;
@@ -2534,7 +2551,7 @@ impl Agents {
         self.resume_owned(Some(owner), options).await
     }
 
-    async fn resume_owned(
+    pub(crate) async fn resume_owned(
         &self,
         owner: Option<&Context>,
         options: ResumeAgentOptions,

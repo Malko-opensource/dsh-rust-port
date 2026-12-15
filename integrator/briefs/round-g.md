@@ -103,3 +103,27 @@ Wire `plugins/subagent/interim_host.rs` (`SpineHost`) to the spine, following th
 Behaviour must match the original (`packages/subagent*`). Child logs must match the recorded fixtures.
 
 This is expected to take 2–3 rounds. Deliver this round's slice as a patch that keeps everything green, and name which scenarios pass and what is left. Scenarios that also need JS-bridge listeners (cause 3) may stay failing; name them.
+
+## quickwins2 (Round H, after cycle 26; check crate core-quickwins2, build dir ~/dsh-build/core-quickwins2)
+From handoff/replay-triage.md and the quickwins notes appended to it:
+- **cause 14:** a command RunResult has no `command/run` event (plan-review, and now command-attachments).
+- **session-resume:** append `session/end-seed {}` on restore (original core/session/src/index.ts:429), and re-select the model on resume (`model/selection` plus the model-switch notice). This needs a model-selection seam on the resume setup (`AgentRef`).
+- **cause 8:** `request/header` with reason `series` (goal-rounds), if it is small.
+
+Goal: replay > 15/48, with each newly passing scenario named.
+
+## RULE from 2026-12-15 (user, ledger E-222): GPUI layout parity
+Every GPUI slice must match the original desktop client's layout: structure, spacing, proportions, font sizes and weights, colours, icon placement, element order and empty-state text. Exact pixels are not required.
+
+Every GPUI worker's report must include reference-versus-port screenshot pairs. The integrator checks them before landing.
+
+## gpui-parity (farm gpui2-parity, build dir ~/dsh-build/gpui2)
+1. **Reference captures of the ORIGINAL client** (original-841f76d, Electron/React) for every screen built so far:
+   - sidebar plus the empty state, workspace picker, settings;
+   - welcome/onboarding, the update and mandatory-update screens;
+   - tabs;
+   - transcript (Korean and English), composer, approval card, tool card, code block.
+   If Electron cannot run here, render the original client UI packages in a browser (local dev server from the original's sources and node_modules, no network) with the same fixture data as the GPUI captures. Capture at the same window size and scale.
+2. **Compare** each GPUI screenshot side by side with its reference, and write the differences per screen into handoff/gpui.md (a table per screen).
+3. **Fix the drift** in desktop-gpui (cycles 20, 21, 24, 26): take sizes, paddings, fonts, colours and icons from the original's CSS and tokens. Put the shared values in one theme module.
+4. **Deliver** the pairs as combined images (reference left, port right), one per screen, under gpui2/parity/.

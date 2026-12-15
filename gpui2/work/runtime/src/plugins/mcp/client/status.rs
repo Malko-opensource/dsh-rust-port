@@ -7,6 +7,7 @@ use crate::plugin_host::BoxFuture;
 use crate::plugin_host::{Context, Fiber};
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use crate::plugins::mcp::manager::HostRoute;
 use std::sync::{Arc, Mutex, Weak};
 
 /// `McpConnectionStatus`.
@@ -90,6 +91,20 @@ pub struct StatusCell {
     /// Live registrations by public tool name (definition identity in the original).
     registrations: Mutex<HashMap<String, usize>>,
     warn: Mutex<Arc<dyn Fn(&str) + Send + Sync>>,
+    /// The host thread for registrations made on the MCP thread (thread
+    /// policy): the host's `hostMailbox`, read at `apply`.
+    route: Mutex<HostRoute>,
+    /// While the host thread is blocked in this instance's `apply` waiting
+    /// for the first attempt, host work is handed to that wait instead.
+    apply_lane: Mutex<Option<std::sync::mpsc::Sender<LaneMessage>>>,
+}
+
+/// What an `apply` blocked on its first attempt receives.
+pub(super) enum LaneMessage {
+    /// Host work from the MCP thread.
+    Job(Box<dyn FnOnce() + Send>),
+    /// The first attempt settled.
+    Settled(Option<crate::plugins::mcp::wire::error::ErrorValue>),
 }
 
 impl StatusCell {
@@ -101,7 +116,74 @@ impl StatusCell {
             next: Mutex::new(0),
             registrations: Mutex::default(),
             warn: Mutex::new(warn),
+            route: Mutex::default(),
+            apply_lane: Mutex::default(),
         })
+    }
+
+    /// Route host work through `route` (set at each `apply`).
+    pub fn set_route(&self, route: HostRoute) {
+        *self.route.lock().unwrap() = route;
+    }
+
+    /// The host route host work takes when no `apply` is blocked.
+    pub fn route(&self) -> HostRoute {
+        self.route.lock().unwrap().clone()
+    }
+
+    /// Hand host work to a blocked `apply` through `sender`, or stop (`None`).
+    pub(super) fn set_apply_lane(&self, sender: Option<std::sync::mpsc::Sender<LaneMessage>>) {
+        *self.apply_lane.lock().unwrap() = sender;
+    }
+
+    /// Run `job` where host state may be touched, without blocking the
+    /// calling runtime: here on the host thread; in the host's `apply` while
+    /// it blocks on the first attempt; else on the host thread through its
+    /// mailbox (here when the host composes none: a test root).
+    pub async fn on_host<T: Send + 'static>(&self, job: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+        if crate::host_thread::is_host_thread() {
+            return Ok(job());
+        }
+        let job = match self.to_apply_lane(job) {
+            Ok(answer) => {
+                return answer
+                    .await
+                    .map_err(|_| "mcp-client: the host's activation ended before its work ran".to_owned())
+            }
+            Err(job) => job,
+        };
+        let route = self.route.lock().unwrap().clone();
+        route.run_await(job).await
+    }
+
+    /// Queue `job` for the host thread without waiting (inline there).
+    pub fn post_host(&self, job: impl FnOnce() + Send + 'static) {
+        if crate::host_thread::is_host_thread() {
+            return job();
+        }
+        if let Err(job) = self.to_apply_lane(job) {
+            let route = self.route.lock().unwrap().clone();
+            route.post(job);
+        }
+    }
+
+    /// Hand `job` to a blocked `apply`, or give it back when none waits. The
+    /// lane is cleared under this lock before that `apply` drains and drops
+    /// its receiver, so a handed job always runs.
+    fn to_apply_lane<T: Send + 'static, J: FnOnce() -> T + Send + 'static>(
+        &self,
+        job: J,
+    ) -> Result<tokio::sync::oneshot::Receiver<T>, J> {
+        let lane = self.apply_lane.lock().unwrap();
+        let Some(sender) = lane.as_ref() else {
+            return Err(job);
+        };
+        let (reply, answer) = tokio::sync::oneshot::channel();
+        // A send fails only once the receiver is gone, which the lock rules out.
+        let _ = sender.send(LaneMessage::Job(Box::new(move || {
+            let _ = reply.send(job());
+        })));
+        Ok(answer)
     }
 
     pub fn current(&self) -> Status {
@@ -171,6 +253,12 @@ impl StatusCell {
         definition: ToolDefinition,
         handler: Arc<dyn ToolHandler>,
     ) -> Result<Disposer, String> {
+        // Thread policy: with a host mailbox composed, registrations are made
+        // on the host thread (a test root without one registers in place).
+        debug_assert!(
+            crate::host_thread::is_host_thread() || !self.route.lock().unwrap().has_host(),
+            "mcp-client: tool registration off the host thread"
+        );
         let tools = ctx.get::<Tools>("tools").ok_or("tools service is not available")?;
         let name = definition.name.clone();
         // Known difference (ask 24): the registry has no agent scopes, so a

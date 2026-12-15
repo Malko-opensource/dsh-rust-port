@@ -808,3 +808,23 @@ Use the local cross-check for now (`x86_64-pc-windows-msvc`, fake cl in wincheck
   - Screenshot gpui2/screenshots/gpui-syntect.png.
 - Next: cycle 27 adds the extra grammars (E-221).
 - `~/dsh-build/core-quickwins` can be deleted.
+- 2026-12-15: ~/dsh-build reached 144 GB. Deleted the build dirs of finished workers (integ, sh-landing, sh-b1, desktop-spine*, core-jsbridge/ptc/leaves2/llm/plugin-manager/session-host*/shell/team, expC-term, rust-spine-bins). Kept rust-spine, gpui-core, gpui2, gpui-spike, core-subagent and sccache.
+- 2026-12-15: started gpui-grammars (E-221, cycle 27) and quickwins2 (cause 14, resume seed/model, cause 8). Resources: load 2.5/12, 17 GB free, swap 0, ~/dsh-build 106 GB after cleanup. Workers: ci-verify, subagent-seams, gpui-grammars, quickwins2 (4).
+- 2026-12-15: user warning about GPUI layout drift (ledger E-222). Layout parity is now required for every GPUI slice, with reference-vs-port pairs in each report. Started gpui-parity (reference captures of the original, per-screen differences, fixes for the drift from cycles 20/21/24/26). No new GPUI screens until it lands; gpui-grammars may finish (code-block colours only). Workers: ci-verify, gpui-grammars, quickwins2, gpui-parity.
+
+### 2026-12-15 — cycle 28 landed: subagent-seams (slice 1)
+- SpineHost wired to the spine:
+  - create/resume go through `Agents::create_with/resume_with` under the owner scope;
+  - SpineChildScope covers tools, guard, result, sections and working directory;
+  - SpineAgent provides options and model;
+  - stat/read go through SessionPersistence;
+  - SessionQueryPlugin serves `@deepseek-ai/dsh-session-query-sqlite` (observeSession only, openAt never).
+- Spine changes:
+  - prompt sections and contexts registered from an agent's own context are visible only to that agent;
+  - new `session/created` event;
+  - new `Agents::registered`;
+  - SDK `subagent.started/finished` notifications.
+- Newly passing: subagent-list-agents, team-default-enabled.
+- The 7 remaining cause-1 scenarios are blocked on cause 3, the JS-bridge listeners (`tools/execute`, `session/event`, `agent/pre-step`, `agent/status`, `agent/inbox/inserted`) and a bridged `subagents` service. That is the next round.
+- Checks: lib suite 2506/0/74 with no skips, desktop 0, desktop-core 0, port tests 571/0, thread policy 208, dsh build 0, **replay 17/48**, no orphans.
+- `~/dsh-build/core-subagent` (22 GB) can be deleted.

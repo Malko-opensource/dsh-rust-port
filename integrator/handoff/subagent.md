@@ -306,3 +306,47 @@ Now rewrite the SpineHost/SpineAgent section.
 
 ### assistant 2026-12-11T21:40:21.769Z
 Now the tool_control rework: caller identity, wait_agent refusal/cleanup/keys, codes, message validation.
+
+## 2026-12-15 (new Mac) — subagent-seams, Round H slice 1 (cause 1 of replay-triage)
+
+Worker: subagent-seams. Check crate `~/factory/dsh-rust-port-checks/core-subagent` (the old contents are in `old-2026-12-15/`). runtime/, tools/, desktop-core/, inventory/ are real copies of shared; app, desktop, desktop-gpui, node_modules, upstream, work, package*.json, progress.json, AGENTS.md, rust-toolchain.toml are symlinks. `base/src` is the untouched shared runtime/src. It was cycle 24 (3ad6a424), then rebased (12 files) onto the shared working tree as it stood at about 20:20 (the integrator's uncommitted quick-wins: attachments, mcp, credentials, commands, agent_loop, sdk_cli/server). `c24/` holds cycle 24 plus this patch; it was used only to build the replay "after" binary. Build dir `~/dsh-build/core-subagent` holds the runtime target, desktop-core/, `dsh-before` and `dsh-after`.
+
+### What is wired now (plugins/subagent/interim_host.rs `SpineHost`)
+1. `create_agent`/`resume_agent` go through `Agents::create_with/resume_with` under the manager's `activationOwner` scope. That scope is remembered when `own_listeners` installs it and is cleared when it ends. With no live owner, creation is refused; a child whose owner ended during setup is disposed (`adopt_child`). Other mappings: `meta` becomes `AgentMeta`, the seed and `parentSource` are passed through, `inheritedEventCount` is passed only with a seed (an unseeded `Some(0)` made JSONL refuse with "fork materialization is unavailable"), and `dispose` is `dispose_agent`. A setup failure keeps its own `Failure` and code.
+2. `SpineChildScope` works over the child's agent-scoped `Context`: register_tool, guard (a receiver-scoped `tools/pre-execute` Deny), tools/result, section/context (with `section_order`/`context_order`), and `workingDirectory.set`. `restrict`, `agentPresets.mount` and `composeFrom` still refuse; no scenario uses them.
+3. `SpineAgent` now wraps an `AgentRef`. options and model.current/select go through `AgentHandle`. `policy_facts` reads `PermissionPresetService::current` and `SandboxPolicyService::override_of`. The inbox is read through the new `Agents::registered`, so it also works inside setup.
+4. `stat` and `read_event` use `SessionPersistence::stat/read_events`. The read header gets `type: "session"` so it compares equal to `agent.header()`.
+5. `sessionQuery`: `session_host_binding::SessionQueryPlugin` is served for `@deepseek-ai/dsh-session-query-sqlite` (via `subagent::plugin`). It provides `SessionHost` `observeSession` over sessionPersistence plus the live sessionProjections units. It is served only for `openAt: never` with a string `path` (the bundle's row); any other row fails, because the FTS engine is not ported.
+6. Spine and SDK pieces this needed:
+   - SystemPrompt sections and contexts are now scoped by receiver: per-agent layers over the global one, with context names unique per layer.
+   - New `session/created` event (`SessionCreated`), emitted by `create_owned` before setup.
+   - The SDK server now sends `subagent.started` and `subagent.finished`, as server.ts does.
+
+### Replay (snapshots/sdk, 48)
+- Before: `seams-before` was run with dsh-before (cycle 24): **14/48**.
+- After: `seams-after` was run with dsh-after (cycle 24 plus this patch, built in `c24/`): **16/48**. Newly passing: **subagent-list-agents** (it needed sessionQuery and `subagent.started`) and **team-default-enabled** (it needed `subagent.started/finished`). No regressions; no other scenario changed status.
+- In all nine cause-1 scenarios the children now start, and their logs match the fixtures structurally. What still blocks each of the remaining 7:
+  - spawn-in-process, fork-in-process, mixed, continuable-inheritance: the parent's settlement ordering. These need `subagent-settlement-barrier.ts` (a JS `tools/execute` listener plus `ctx.subagents.waitForTreeWork`). That is cause 3.
+    - fork-in-process also shows a different replayed child reply; recheck it after the barrier works.
+    - continuable-inheritance also lacks the parent's `sandbox/mode read-only` (the session/resume permissionMode work, cause 12).
+  - send-message: `subagent-send-message-fence.ts` (JS `agent/pre-step`, `agent/status`, `agent/inbox/inserted`, `runMaintenance`). Cause 3.
+  - continuable: `subagent-durability-failure.ts` monkey-patches `agents.create`, `sessionPersistence.stat` and `subagents.sendMessage/prompt` from JS, and holds the child's pre-step. Cause 3 (deep).
+  - activation-limit: `subagent-activation-limit.ts` fails to activate ("listener for session/event is not bridged"). Cause 3.
+- Reports: `core-subagent/inventory/replay/seams-{before,after,probe1,probe2}.json`. Per-run stderr and .dsh homes for the probes are in `core-subagent/triage/homes/`; `triage/cmp.py <scenario>` diffs the parent and child logs against the fixtures.
+
+### Checks (last run on the rebased tree)
+- `cargo-q.sh check --offline --lib --tests`: ok, no warnings in the changed files.
+- Lib suite with no filter: 2506 passed, 0 failed, 74 ignored. (On cycle 24 before the rebase: 2494/0/74.)
+- desktop-core `cargo-q.sh test --offline`: 16 passed, 5 ignored.
+- `node --test tools/port.test.mjs`: 615 tests, 571 pass, 0 fail, 44 skipped.
+- Thread policy: 208, equal to the baseline. An earlier `+ Send + Sync` on `SessionCreated` rose by one; it now reuses `AgentDisposed`'s listener type.
+- Mutations (`core-subagent/mutations/mutate.py`, mutants.json; each restored byte for byte and cmp-checked): 17/17 caught. The first M15 targeted an unreachable branch, which survived; that branch was removed and the mutant now targets the orphan disposal.
+- GPT review `reviews/subagent-seams.out`:
+  - Round 1 (`.round1.out`): 1 BLOCKER (session-query served with a narrower contract) and 2 SHOULD-FIX (owner lifetime; child unusable in setup). All three are fixed.
+  - Round 2: no BLOCKER or SHOULD-FIX.
+
+### Known differences / left
+- `tools.guard` is a receiver `tools/pre-execute` listener, not checked after approval as in the original. `tools.restrict` and agentPresets refuse.
+- `sessionQuery` has no `searchSessions`/FTS.
+- The spine ask-19 llm reads (resolveCallConfig, isModelInCatalog, the model catalog) still refuse.
+- Next round: JS-bridge listeners for cause 3 (`tools/execute`, `session/event`, `agent/pre-step`, `agent/status`, `agent/inbox/inserted`) and a bridged `subagents` service.

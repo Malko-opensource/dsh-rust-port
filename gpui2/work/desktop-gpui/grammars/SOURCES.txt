@@ -1,0 +1,43 @@
+Vendored Sublime syntax grammars for code-fence highlighting (E-221)
+====================================================================
+
+Fetched once on 2026-12-15 from bat (https://github.com/sharkdp/bat), tag
+v0.27.0, commit a1a7917e6bdceb8ba0563254b339935df914c9db, directory
+assets/syntaxes/02_Extra (and its git submodules at the commits bat pins).
+Files are unmodified; some are renamed to drop spaces. build.rs packs them
+with syntect's default syntaxes into one dump; nothing is fetched at build.
+
+bat-LICENSE-MIT, bat-LICENSE-APACHE: bat's licence (MIT OR Apache-2.0), for
+the files bat itself wrote or converted (marked "bat" below).
+
+Dir            Files                                   Origin (commit)                                           Licence
+Kotlin/        Kotlin.sublime-syntax                    guille/sublime-kotlin (8c44d40c)                          Unlicense (public domain), LICENSE.md
+Swift/         Swift.sublime-syntax (bat conversion)    quiqueg/Swift-Sublime-Package (fef17119)                  MIT, LICENSE
+TOML/          TOML.sublime-syntax                      jasonwilliams/sublime_toml_highlighting (f5a57e8b)        MIT, LICENSE
+Fish/          fish.sublime-syntax                      Phidica/sublime-fish (ef510fd7)                           MIT, LICENSE
+DotENV/        DotENV.sublime-syntax (bat conversion)   zaynali53/DotENV (58201ba2)                               MIT, LICENSE
+CSV/           CSV, CSV-comma, CSV-pipe, CSV-semi-colon, TSV .sublime-syntax   bat                                MIT OR Apache-2.0 (bat)
+Log/           log.sublime-syntax                       bat                                                       MIT OR Apache-2.0 (bat)
+HTTP/          http-request-response.sublime-syntax     keith-hall/http-request-response-syntax (93b93261)        MIT, LICENSE
+AsciiDoc/      AsciiDoc.sublime-syntax (bat conversion) asciidoctor/sublimetext-asciidoc (e316a0a8)               MIT, LICENSE
+Julia/         Julia.sublime-syntax                     JuliaEditorSupport/Julia-sublime (3366b10b)               MIT, LICENSE
+Dart/          Dart.sublime-syntax (bat conversion)     elMuso/Dartlight (2734901b)                               MIT, LICENSE
+Elixir/        Elixir.sublime-syntax, HTML-EEx.sublime-syntax ("HTML (EEx)")   princemaple/elixir-sublime-syntax (4fb01891)   MIT, LICENSE
+SystemVerilog/ SystemVerilog.sublime-syntax             TheClams/SystemVerilog (b340f1c7)                         Apache-2.0, LICENSE
+GraphQL/       GraphQL.sublime-syntax                   dncrews/GraphQL-SublimeText3 (9b6f6d0a)                   WTFPL v2, LICENSE
+Protobuf/      Protobuf.sublime-syntax, ProtobufText.sublime-syntax           VcamX/protobuf-syntax-highlighting (13653315)  MIT, LICENSE
+Terraform/     Terraform.sublime-syntax, JSON-Terraform.sublime-syntax ("JSON (Terraform)")   alexlouden/Terraform.tmLanguage (54d8350c)   MIT, LICENSE
+Nix/           Nix.sublime-syntax (bat conversion)      wmertens/sublime-nix (48c497c7)                           MIT, LICENSE
+Vue/           Vue-Component.sublime-syntax ("Vue Component")                 vuejs/vue-syntax-highlight (6eb71bc6)          MIT, LICENSE
+Svelte/        Svelte.sublime-syntax                    corneliusio/svelte-sublime (c71f1290)                     MIT, LICENSE
+CMake/         CMake, CMakeCommands, CMakeCache, CMake-C-Header, CMake-CXX-Header .sublime-syntax   zyxar/Sublime-CMakeLists (2560a080)   MIT, LICENSE
+
+Left out
+- INI (clintberry/sublime-text-2-ini), F# (hoest/sublimetext-fsharp), Verilog
+  (pro711/sublime-verilog): no licence in the repository, so no permission to
+  redistribute. Verilog fences use SystemVerilog (a superset).
+- Visual Basic: bat has no grammar for it.
+- PowerShell (PowerShell/EditorSyntax, MIT): does not load with fancy-regex
+  (`\g<1>` subroutine call: "Regex uses currently unimplemented feature").
+- Regular Expressions (Elixir): does not load with fancy-regex ("Target of
+  repeat operator is invalid"); Elixir regex literals stay unscoped inside.

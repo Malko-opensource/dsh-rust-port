@@ -35,6 +35,16 @@ impl Event for AgentCreated {
     type Listener = dyn Fn(AgentRef) -> BoxFuture<'static, Result<(), String>> + Send + Sync;
 }
 
+/// `session/created` (emit): `agents.create` materialized a new Session
+/// (its header and any seed), before `setup` and `agent/created` run.
+/// Resumed Sessions are not created. Receiver-filtered by the agent's id.
+pub struct SessionCreated;
+impl Event for SessionCreated {
+    const NAME: &'static str = "session/created";
+    /// The same `Fn(&AgentRef)` listener shape as `agent/disposed`.
+    type Listener = <AgentDisposed as Event>::Listener;
+}
+
 /// `session/event` (emit): one event was appended to an agent's Session.
 pub struct SessionEvent;
 impl Event for SessionEvent {

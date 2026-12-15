@@ -977,6 +977,11 @@ impl HostRoute {
         HostRoute(ctx.get::<crate::mailbox::Mailbox>("hostMailbox").map(|mailbox| (*mailbox).clone()))
     }
 
+    /// Whether the host composes a mailbox (host work must then reach it).
+    pub fn has_host(&self) -> bool {
+        self.0.is_some()
+    }
+
     fn remote(&self) -> Option<&crate::mailbox::Mailbox> {
         self.0.as_ref().filter(|_| !crate::host_thread::is_host_thread())
     }
@@ -985,6 +990,15 @@ impl HostRoute {
     pub fn run<T: Send + 'static>(&self, job: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
         match self.remote() {
             Some(mailbox) => mailbox.request(move |_| job()).wait().map_err(|error| error.to_string()),
+            None => Ok(job()),
+        }
+    }
+
+    /// Run `job` on the host thread and await its answer without blocking
+    /// the calling runtime (the MCP thread).
+    pub async fn run_await<T: Send + 'static>(&self, job: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+        match self.remote() {
+            Some(mailbox) => mailbox.request(move |_| job()).await.map_err(|error| error.to_string()),
             None => Ok(job()),
         }
     }
