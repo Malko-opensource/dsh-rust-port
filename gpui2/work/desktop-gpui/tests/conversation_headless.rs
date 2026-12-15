@@ -266,9 +266,10 @@ fn a_new_listener_sees_the_requests_still_waiting() {
         let session = host.create_session(None, Some(fixture.home.join("project"))).await.unwrap();
         let mut frames = host.follow(session.clone()).await.unwrap();
         host.prompt(session.clone(), "r1".into(), TOOL_PROMPT.into()).await.unwrap();
-        let Some(ApprovalEvent::Asked(asked)) = first.recv().await else { panic!("no request") };
+        let within = Duration::from_secs(10);
+        let Ok(Some(ApprovalEvent::Asked(asked))) = tokio::time::timeout(within, first.recv()).await else { panic!("no request") };
         let mut second = host.approvals();
-        let Some(ApprovalEvent::Asked(again)) = second.recv().await else { panic!("not shown again") };
+        let Ok(Some(ApprovalEvent::Asked(again))) = tokio::time::timeout(within, second.recv()).await else { panic!("not shown again") };
         assert_eq!(again, asked);
         host.answer_approval(again.key, Answer::AllowedOnce).unwrap();
         assert!(host.answer_approval(again.key, Answer::AllowedOnce).is_err(), "answered twice");

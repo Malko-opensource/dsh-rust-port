@@ -33,16 +33,17 @@ jobs:
   build:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    # Per-OS job limits (user's usage limit, 2026-12-14): Windows 60, Linux 45, macOS 45 if it is ever added.
+    # Per-OS job limits: sized so a cold-cache full run fits (the repo is public since 2026-12-15, so standard
+    # runners are free; the earlier 60/45 limits were cost limits).
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
-            timeout: 60
+            timeout: 150
           - os: ubuntu-latest
-            timeout: 45
+            timeout: 120
     defaults:
       run:
         shell: bash
@@ -113,6 +114,8 @@ jobs:
           workspaces: |
             dsh-rust-port/runtime
             dsh-rust-port/desktop
+            dsh-rust-port/desktop-core
+            dsh-rust-port/desktop-gpui
             dsh-rust-port-checks/gpui-spike
 
       - name: npm ci and UI build (runtime build script, desktop frontendDist)
@@ -125,26 +128,30 @@ jobs:
       # cannot eat the whole job.
       - name: runtime lib tests (build)
         working-directory: dsh-rust-port
-        timeout-minutes: 40
+        timeout-minutes: 60
         run: cargo test --manifest-path runtime/Cargo.toml --lib --no-run
 
-      # Skipped tests (each one hangs or runs for minutes; they still run on the development Mac):
-      # - plugins::agentflow ... external_change_is_never_stranded_on_release: hangs (also locally); owner agentflow.
-      # - experimental::liveshare_protocol::js_json ... deep_text_is_read_and_written_without_recursion: a 100 000-level
-      #   value; hangs or overflows on the runners.
       - name: runtime lib tests (run)
         working-directory: dsh-rust-port
         timeout-minutes: 15
         run: |
-          cargo test --manifest-path runtime/Cargo.toml --lib --no-fail-fast -- \
-            --skip external_change_is_never_stranded_on_release \
-            --skip js_json::tests::deep_text_is_read_and_written_without_recursion \
+          cargo test --manifest-path runtime/Cargo.toml --lib --no-fail-fast \
             2>&1 | tee runtime-tests.log; exit ${PIPESTATUS[0]}
+
+      # Uploaded right away: a job that later hits its time limit cancels the final upload step too.
+      - name: Upload runtime test log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runtime-tests-${{ runner.os }}-${{ github.sha }}
+          retention-days: 14
+          if-no-files-found: ignore
+          path: dsh-rust-port/runtime-tests.log
 
       - name: desktop-core check and tests
         if: ${{ !cancelled() && hashFiles('dsh-rust-port/desktop-core/Cargo.toml') != '' }}
         working-directory: dsh-rust-port
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: cargo test --manifest-path desktop-core/Cargo.toml --no-fail-fast
 
       # tauri.windows.conf.json bundles target/windows-cli/runtime/cli/bin (the Rust dsh.exe + dsh.cmd), and
@@ -160,7 +167,7 @@ jobs:
       - name: desktop check and tests
         if: ${{ !cancelled() }}
         working-directory: dsh-rust-port
-        timeout-minutes: 30
+        timeout-minutes: 50
         run: |
           cargo check --manifest-path desktop/Cargo.toml
           cargo test --manifest-path desktop/Cargo.toml --no-fail-fast
@@ -171,13 +178,13 @@ jobs:
       - name: desktop-gpui tests
         if: ${{ !cancelled() && hashFiles('dsh-rust-port/desktop-gpui/Cargo.toml') != '' }}
         working-directory: dsh-rust-port
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: cargo test --manifest-path desktop-gpui/Cargo.toml --locked --no-fail-fast
 
       - name: gpui-spike release build
         if: ${{ !cancelled() && hashFiles('dsh-rust-port-checks/gpui-spike/Cargo.toml') != '' }}
         working-directory: dsh-rust-port-checks/gpui-spike
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: cargo build --release --locked
 
       # always() on purpose: after a failed, cancelled or timed-out step the test log is what we need.

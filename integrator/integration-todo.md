@@ -726,3 +726,10 @@ Use the local cross-check for now (`x86_64-pc-windows-msvc`, fake cl in wincheck
   - rust-cache workspaces now also cover desktop-core and desktop-gpui.
   - New step "Upload runtime test log" right after the test run, so a job-level timeout cannot lose it again.
   - Swap and pagefile steps kept until the first public run's log shows the runner specs.
+- Round H started 2026-12-15 with 2 workers: ci-verify (public CI on c7cd44d6) and quickwins (replay causes 5/12/7 plus the credentials thread bug). gpui3 is still running. Resources: load 2.6/12, 13 GB free (2 builds running), swap 7 MB, ~/dsh-build 106 GB. Brief: Round H at the bottom of briefs/round-g.md.
+
+### 2026-12-15 — cycle 23 landed: replay-triage (cause table + output schemas for present and plugin_manager)
+- Wrote handoff/replay-triage.md, grouping the 34 failing scenarios into 15 causes. The biggest is the subagent host seams (9 scenarios, more than one round of work).
+- Fix: `present` and `plugin_manager` now declare the original's output schemas (testdata recorded from the original). desktop-ptc-context and desktop-ptc-context-scoped now pass.
+- Checks: lib suite with no skips 2488/0/74, port tests 571/0, thread policy 208, dsh build 0, **replay 14/48**, no orphans.
+- `~/dsh-build/core-replay` can be deleted.

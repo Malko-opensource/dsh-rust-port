@@ -1,0 +1,1 @@
+{"present":{"type":"object","additionalProperties":false,"properties":{"turn":{"type":"integer"},"files":{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{"path":{"type":"string"},"description":{"type":"string"}},"required":["path"]}}},"required":["turn","files"]},"plugin_manager":{"type":"string"}}

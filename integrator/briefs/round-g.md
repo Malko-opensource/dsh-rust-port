@@ -68,3 +68,25 @@ Put UI logic (message folding, markdown block model, tool-card state machine, sc
 
 Screenshots: Korean and English turns, check the md5s.
 No network, no CI.
+
+# Round H (2026-12-15, after cycle 22/23)
+The repo is public now. CI runs on standard runners for free; dispatch with `workflow_dispatch` only, and confirm the commit first. Never commit secrets, .env files or personal data.
+
+## ci-verify (farm: wincheck2, build dir ~/dsh-build/gpui-core)
+1. Dispatch port-ci.yml on the port branch `port/2026-12-12` at the commit the integrator names. No throwaway branch is needed anymore. Before dispatching, confirm with `git ls-remote` that the branch head equals that commit.
+2. Read every job:
+   - minutes per step;
+   - the runner specs (cores, RAM, disk) from the log. Say whether the swap and pagefile steps are still needed;
+   - the runtime test log artifact.
+3. Classify every failure on Windows and Linux: a real bug, or a test that assumes one OS. Fix them the way the original behaves, in a patch.
+4. Rerun until both OSes are green, or until the remaining failures are each explained. There is no fixed run cap anymore, but don't dispatch a rerun without a change that addresses a failure. The "Awaiting CI" list in integration-todo.md is what this round must cover.
+
+## quickwins (new check crate core-quickwins, build dir ~/dsh-build/core-quickwins)
+From handoff/replay-triage.md:
+- cause 5: the SDK server's `durable_prompt_content` should use the `attachments` service (command-attachments, inline-image-prompt);
+- cause 12: `session/resume` with `permissionMode` (session-resume);
+- cause 7: the MCP worker registers tools off the runtime thread (mcp-manager).
+
+Also the gpui2b finding: `credentials::notify_updated` runs listeners from the `dsh-credentials-local` thread, which trips the assert at `plugin_host/events.rs:45`. Move the notification onto the host.
+
+Goal: replay > 14/48, with each newly passing scenario named.

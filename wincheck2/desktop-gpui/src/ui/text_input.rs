@@ -52,7 +52,13 @@ pub struct TextInput {
     last_layout: Option<ShapedLine>,
     last_bounds: Option<Bounds<Pixels>>,
     is_selecting: bool,
+    /// A password field: drawn as bullets, not copied, not exposed to
+    /// accessibility as a value.
+    masked: bool,
 }
+
+/// The bullet a masked input draws per character.
+const MASK: char = '•';
 
 impl TextInput {
     fn left(&mut self, _: &Left, window: &mut Window, cx: &mut Context<Self>) {
@@ -163,14 +169,14 @@ impl TextInput {
     }
 
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
+        if !self.selected_range.is_empty() && !self.masked {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
             ));
         }
     }
     fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
+        if !self.selected_range.is_empty() && !self.masked {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
             ));
@@ -208,7 +214,19 @@ impl TextInput {
         if position.y > bounds.bottom() {
             return self.content.len();
         }
-        line.closest_index_for_x(position.x - bounds.left())
+        let index = line.closest_index_for_x(position.x - bounds.left());
+        if self.masked { self.content_offset(index) } else { index }
+    }
+
+    /// A content offset → the drawn text's offset (bullets when masked).
+    fn display_offset(&self, offset: usize) -> usize {
+        if self.masked { self.content[..offset].chars().count() * MASK.len_utf8() } else { offset }
+    }
+
+    /// A drawn text offset → the content offset.
+    fn content_offset(&self, display: usize) -> usize {
+        let chars = display / MASK.len_utf8();
+        self.content.char_indices().nth(chars).map_or(self.content.len(), |(at, _)| at)
     }
 
     fn select_to(&mut self, offset: usize, window: &Window, cx: &mut Context<Self>) {
@@ -515,12 +533,15 @@ impl Element for TextElement {
     ) -> Self::PrepaintState {
         let input = self.input.read(cx);
         let content = input.content.clone();
-        let selected_range = input.selected_range.clone();
-        let cursor = input.cursor_offset();
+        let selected_range = input.display_offset(input.selected_range.start)..input.display_offset(input.selected_range.end);
+        let cursor = input.display_offset(input.cursor_offset());
+        let marked = input.marked_range.as_ref().map(|range| input.display_offset(range.start)..input.display_offset(range.end));
         let style = window.text_style();
 
         let (display_text, text_color) = if content.is_empty() {
             (input.placeholder.clone(), hsla(0., 0., 0., 0.2))
+        } else if input.masked {
+            (MASK.to_string().repeat(content.chars().count()).into(), style.color)
         } else {
             (content, style.color)
         };
@@ -533,7 +554,7 @@ impl Element for TextElement {
             underline: None,
             strikethrough: None,
         };
-        let runs = if let Some(marked_range) = input.marked_range.as_ref() {
+        let runs = if let Some(marked_range) = marked.as_ref() {
             vec![
                 TextRun {
                     len: marked_range.start,
@@ -647,13 +668,14 @@ impl Element for TextElement {
 
 impl Render for TextInput {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
+        let input = div()
             .flex()
             .id("composer")
             .key_context("TextInput")
-            .role(gpui::Role::TextInput)
-            .aria_label(self.label.clone())
-            .aria_value(self.content.clone())
+            .role(if self.masked { gpui::Role::PasswordInput } else { gpui::Role::TextInput })
+            .aria_label(self.label.clone());
+        let input = if self.masked { input } else { input.aria_value(self.content.clone()) };
+        input
             .aria_placeholder(self.placeholder.clone())
             .on_action(cx.listener(Self::submit))
             .on_action(cx.listener(Self::cancel))
@@ -724,6 +746,21 @@ impl TextInput {
             last_layout: None,
             last_bounds: None,
             is_selecting: false,
+            masked: false,
+        }
+    }
+
+    /// A password input (see `masked`).
+    pub fn masked(mut self) -> Self {
+        self.masked = true;
+        self
+    }
+
+    /// Replace the text (tests and programmatic resets).
+    pub fn set_text(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.reset(window, cx);
+        if !text.is_empty() {
+            gpui::EntityInputHandler::replace_text_in_range(self, None, text, window, cx);
         }
     }
 

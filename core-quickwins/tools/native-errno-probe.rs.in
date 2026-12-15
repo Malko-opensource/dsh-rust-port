@@ -1,0 +1,40 @@
+use ported_runtime::errno_predicates::{ErrnoValue, Kind};
+use serde_json::json;
+use std::{fs::{File,OpenOptions},io};
+const MODES:&[&str]=&["null","undefined","number","string","boolean","symbol","plain","ordinary-error","foreign-error","inherited","function","nonstring","absent","proxy","change","throw-prototype","throw-has","throw-read"];
+struct Sample<'a>{mode:&'a str,code:&'a str,reads:usize,trace:Vec<&'static str>}
+impl<'a> Sample<'a>{
+    fn new(mode:&'a str,code:&'a str)->Self{Self{mode,code,reads:0,trace:Vec::new()}}
+    fn proxy(&self)->bool{matches!(self.mode,"proxy"|"change"|"throw-prototype"|"throw-has"|"throw-read")}
+    fn primitive(&self)->bool{matches!(self.mode,"null"|"undefined"|"number"|"string"|"boolean"|"symbol")}
+}
+impl ErrnoValue for Sample<'_>{
+    type Thrown=&'static str;
+    fn kind(&self)->Kind{match self.mode{
+        "null"=>Kind::Null,"undefined"=>Kind::Undefined,"function"|"number"|"string"|"boolean"|"symbol"=>Kind::Other,_=>Kind::Object}}
+    fn instance_of_error(&mut self)->Result<bool,Self::Thrown>{
+        if self.proxy(){self.trace.push("prototype");if self.mode=="throw-prototype"{return Err("marker");}return Ok(true);}
+        Ok(matches!(self.mode,"ordinary-error"|"nonstring"|"absent"))
+    }
+    fn has_code(&mut self)->Result<bool,Self::Thrown>{
+        if self.primitive(){return Err("TypeError");}
+        if self.proxy(){self.trace.push("has:code");if self.mode=="throw-has"{return Err("marker");}}
+        Ok(self.mode!="absent")
+    }
+    fn code_equals(&mut self,ascii:&str)->Result<bool,Self::Thrown>{
+        if matches!(self.mode,"null"|"undefined"){return Err("TypeError");}
+        if self.proxy(){self.trace.push("get:code");if self.mode=="throw-read"{return Err("marker");}}
+        let current=if self.mode=="change"&&self.reads==0{"X"}else{self.code};
+        self.reads+=1;
+        Ok(!self.primitive()&&!matches!(self.mode,"absent"|"nonstring")&&current==ascii)
+    }
+}
+fn file_errors()->Vec<io::Error>{
+    let root=tempfile::tempdir().unwrap();
+    let file=root.path().join("ordinary");
+    std::fs::write(&file,b"bytes").unwrap();
+    vec![File::open(root.path().join("absent")).unwrap_err(),
+        File::open(root.path().join("absent").join("entry")).unwrap_err(),
+        File::open(file.join("entry")).unwrap_err(),
+        OpenOptions::new().write(true).create_new(true).open(file).unwrap_err()]
+}

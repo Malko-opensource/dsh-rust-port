@@ -734,7 +734,7 @@ impl Parser<'_> {
         if after.is_whitespace() {
             return None;
         }
-        if false {
+        if ch == '_' && text[..at].chars().next_back().is_some_and(char::is_alphanumeric) {
             return None;
         }
         let delimiter: String = std::iter::repeat_n(ch, width).collect();

@@ -645,6 +645,7 @@ mod tests {
         let rows = t.rows();
         assert_eq!(rows.len(), 3, "{rows:?}");
         assert!(matches!(&rows[1], Row::Text { streaming: false, .. }));
+        assert_eq!(rows[2], Row::Working { key: "working".into() });
         t.apply(&stream(json!({"type": "end", "attemptId": attempt, "outcome": {"kind": "committed"}}))).unwrap();
         t.apply(&event(15, "turn/end", json!({"turn": 1, "reason": {"kind": "completed"}}))).unwrap();
         assert_eq!(

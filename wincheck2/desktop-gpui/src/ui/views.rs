@@ -64,7 +64,22 @@ impl Shell {
             .overflow_y_scroll()
             .px_1()
             .children(groups.iter().map(|group| self.render_group(group, cx)));
-        let footer = div().p_2().border_t_1().border_color(theme::border()).child(
+        let update = cx.try_global::<crate::ui::app::ShellApp>().and_then(|_| crate::ui::updates::indicator(cx));
+        let footer = div().p_2().border_t_1().border_color(theme::border()).flex().flex_col().gap_1().children(update.map(|line| {
+            // The optional update status (the original's Web indicator): opens the update prompt.
+            div()
+                .id("update-indicator")
+                .role(Role::Button)
+                .aria_label(SharedString::from(line.clone()))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .cursor_pointer()
+                .text_color(theme::accent())
+                .hover(|style| style.bg(theme::hover()))
+                .child(SharedString::from(format!("⬆ {line}")))
+                .on_click(cx.listener(|_, _, _, cx| crate::ui::updates::open_prompt(false, cx)))
+        })).child(
             div()
                 .id("settings-trigger")
                 .role(Role::Button)

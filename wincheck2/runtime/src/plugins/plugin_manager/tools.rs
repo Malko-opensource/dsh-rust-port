@@ -257,7 +257,18 @@ pub async fn execute(manager: &Arc<PluginManager>, args: &Value) -> Result<Strin
     }
 }
 
+/// `output.schema` as `defineTool` normalizes it.
+pub fn output_schema() -> Value {
+    json!({"type": "string"})
+}
+
 impl ToolHandler for Handler {
+    /// `ToolDefinition.output.schema` (`{ type: 'string' }`): the program
+    /// SDK types `plugin_manager` with it.
+    fn output_schema(&self) -> Option<Value> {
+        Some(output_schema())
+    }
+
     fn execute(&self, call: ToolInvocation) -> BoxFuture<'static, ToolOutcome> {
         Box::pin(Handler::run(self.ctx.clone(), call))
     }
@@ -268,4 +279,36 @@ pub fn apply(ctx: &Context) -> Result<(), String> {
     let tools = ctx.get::<Tools>("tools").ok_or("the tools service is unavailable")?;
     tools.register(ctx, definition(), Some(Arc::new(Handler { ctx: ctx.clone() })))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod output_tests {
+    use super::*;
+
+    /// The output schema is the original's (`{ type: 'string' }`, recorded
+    /// with record/output-schemas.ts in the core-replay check crate) and
+    /// renders the run_code SDK member of the recorded
+    /// snapshots/sdk/desktop-ptc-context system prompt (`plugin_manager: string;`).
+    #[tokio::test]
+    async fn the_output_schema_matches_the_recorded_one_and_its_program_typing() {
+        let recorded: Value =
+            serde_json::from_str(include_str!("../leaves2/testdata/output-schemas.json")).unwrap();
+        let schema = output_schema();
+        assert_eq!(schema, recorded["plugin_manager"]);
+        assert_eq!(crate::plugins::ptc::registry::ts_types::json_schema_to_ts(&schema, 1), "string");
+        // The registered handler declares it (the program SDK reads it from the entry).
+        let dir = tempfile::tempdir_in(crate::plugins::fs::test_scratch()).unwrap();
+        let ctx = crate::plugin_host::Root::new(crate::plugin_host::RootFacts {
+            home: dir.path().to_path_buf(),
+            cwd: dir.path().to_string_lossy().into_owned(),
+            env: std::collections::HashMap::new(),
+            platform: "darwin",
+            resolve_package: Box::new(|_| None),
+        });
+        let tools = crate::plugins::core::plugin("@deepseek-ai/dsh-tools").unwrap();
+        ctx.plugin(tools, json!({}), crate::plugin_host::context::Scope::default()).unwrap();
+        apply(&ctx).unwrap();
+        let entry = ctx.get::<Tools>("tools").unwrap().entry_for("plugin_manager", None).unwrap().unwrap();
+        assert_eq!(entry.handler.unwrap().output_schema(), Some(schema));
+    }
 }
