@@ -198,13 +198,16 @@ fn seam_releases_the_service_on_disposal() {
 
 #[test]
 fn session_dir_is_a_stable_per_session_hash_under_the_root() {
-    let dir = local::session_dir("/spill", "sess-1");
-    assert_eq!(dir, local::session_dir("/spill", "sess-1"));
-    assert_eq!(crate::plugins::fs::paths::dirname(&dir), "/spill");
+    // `join(root, …)`: on Windows `path.win32.join` respells a rooted `/spill`
+    // as `\spill`, so the Windows case uses a native absolute root.
+    let root = if cfg!(windows) { r"C:\spill" } else { "/spill" };
+    let dir = local::session_dir(root, "sess-1");
+    assert_eq!(dir, local::session_dir(root, "sess-1"));
+    assert_eq!(crate::plugins::fs::paths::dirname(&dir), root);
     let base = crate::plugins::fs::paths::basename(&dir);
     assert!(base.starts_with("session-") && base.len() == 20, "{base}");
     assert!(base[8..].bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
-    assert_ne!(local::session_dir("/spill", "sess-2"), dir);
+    assert_ne!(local::session_dir(root, "sess-2"), dir);
 }
 
 #[test]
@@ -406,9 +409,28 @@ async fn service_defaults_the_period_to_30_days() {
 #[test]
 fn the_default_discovery_base_is_the_os_tmpdir() {
     let tmp = local::node_tmpdir();
-    assert!(!tmp.ends_with('/') || tmp == "/");
-    let expected = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".into());
-    assert_eq!(tmp, expected.trim_end_matches('/'));
+    #[cfg(unix)]
+    {
+        assert!(!tmp.ends_with('/') || tmp == "/");
+        // Node reads `TMPDIR`, then `TMP`, then `TEMP`, else `/tmp`.
+        let set = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+        let expected = set("TMPDIR").or_else(|| set("TMP")).or_else(|| set("TEMP")).unwrap_or_else(|| "/tmp".into());
+        assert_eq!(tmp, expected.trim_end_matches('/'));
+    }
+    // Node reads `TEMP`, then `TMP`, else `%SystemRoot%\temp` (or `%windir%`)
+    // on Windows and drops one trailing `\`.
+    #[cfg(windows)]
+    {
+        let set = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+        let expected = set("TEMP").or_else(|| set("TMP")).unwrap_or_else(|| {
+            format!("{}\\temp", set("SystemRoot").or_else(|| set("windir")).unwrap_or_default())
+        });
+        let expected = match expected.strip_suffix('\\') {
+            Some(trimmed) if !trimmed.ends_with(':') => trimmed.to_owned(),
+            _ => expected,
+        };
+        assert_eq!(tmp, expected);
+    }
 }
 
 #[test]

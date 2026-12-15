@@ -6,6 +6,7 @@ use super::*;
 use crate::plugin_host::registries::{AgentHandle, AgentStatusKind};
 use crate::plugin_host::Context;
 use crate::plugins::subprocess_terminal::LocalTerminals;
+#[cfg(unix)]
 use crate::plugins::terminal::{ReadRequest, SessionStatus};
 use serde_json::json;
 
@@ -162,6 +163,9 @@ fn a_confined_mode_without_a_sandbox_fails_before_spawning() {
     });
 }
 
+// Spawns the default `/bin/bash`; the original skips its real-shell suite on
+// win32 (`describe.skipIf(process.platform === 'win32')`).
+#[cfg(unix)]
 #[test]
 fn a_real_bash_session_sends_reads_interrupts_and_closes() {
     run(async {
@@ -199,6 +203,9 @@ fn a_real_bash_session_sends_reads_interrupts_and_closes() {
     });
 }
 
+// Spawns the default `/bin/bash`; the original skips its real-shell suite on
+// win32 (`describe.skipIf(process.platform === 'win32')`).
+#[cfg(unix)]
 #[test]
 fn the_sandbox_mode_fence_refuses_changes_while_terminals_exist() {
     run(async {

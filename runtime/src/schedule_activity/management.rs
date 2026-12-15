@@ -541,7 +541,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[cfg_attr(not(windows), ignore = "Schedule management is verified on Windows")]
     async fn creates_and_retargets_on_both_stores_without_activating_sessions() {
         let root = tempfile::tempdir().unwrap();
         let workspace_path = root.path().join("workspace.json");

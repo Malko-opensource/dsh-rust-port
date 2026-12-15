@@ -128,17 +128,11 @@ jobs:
         timeout-minutes: 40
         run: cargo test --manifest-path runtime/Cargo.toml --lib --no-run
 
-      # Skipped tests (each one hangs or runs for minutes; they still run on the development Mac):
-      # - plugins::agentflow ... external_change_is_never_stranded_on_release: hangs (also locally); owner agentflow.
-      # - experimental::liveshare_protocol::js_json ... deep_text_is_read_and_written_without_recursion: a 100 000-level
-      #   value; hangs or overflows on the runners.
       - name: runtime lib tests (run)
         working-directory: dsh-rust-port
         timeout-minutes: 15
         run: |
-          cargo test --manifest-path runtime/Cargo.toml --lib --no-fail-fast -- \
-            --skip external_change_is_never_stranded_on_release \
-            --skip js_json::tests::deep_text_is_read_and_written_without_recursion \
+          cargo test --manifest-path runtime/Cargo.toml --lib --no-fail-fast \
             2>&1 | tee runtime-tests.log; exit ${PIPESTATUS[0]}
 
       - name: desktop-core check and tests

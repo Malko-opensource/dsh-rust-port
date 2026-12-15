@@ -1183,9 +1183,15 @@ async fn delegation_tools_follow_their_providers_and_share_guidance() {
 #[test]
 fn child_directories_resolve_against_the_host_base() {
     use super::host_paths::{is_absolute, resolve};
-    assert!(is_absolute("/work"));
-    assert_eq!(resolve(&["/work", "sub"]), "/work/sub");
-    assert_eq!(resolve(&["/work", "."]), "/work");
+    // An absolute base on each platform (`path.win32.resolve` gives a rooted
+    // `/work` the current drive).
+    #[cfg(unix)]
+    let (work, sub) = ("/work", "/work/sub");
+    #[cfg(windows)]
+    let (work, sub) = (r"C:\work", r"C:\work\sub");
+    assert!(is_absolute(work));
+    assert_eq!(resolve(&[work, "sub"]), sub);
+    assert_eq!(resolve(&[work, "."]), work);
 }
 
 /// B11: `agent/pre-step` rejects under an archived ancestor only.

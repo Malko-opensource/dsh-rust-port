@@ -25,27 +25,11 @@ pub const RETRIEVAL_HINT: &str = "Use read with offset/limit, or grep this path 
 const MS_PER_DAY: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
 
 /// `os.tmpdir()`: `TMPDIR`/`TMP`/`TEMP` (else `/tmp`) without a trailing
-/// separator on POSIX; the platform temp directory elsewhere.
+/// separator on POSIX; `TEMP`/`TMP` (else `%SystemRoot%\temp`) without a
+/// trailing `\` on Windows, in Node's order (not `GetTempPath`'s, which reads
+/// `TMP` first).
 pub fn node_tmpdir() -> String {
-    #[cfg(unix)]
-    {
-        let env = ["TMPDIR", "TMP", "TEMP"]
-            .iter()
-            .find_map(|key| std::env::var(key).ok().filter(|value| !value.is_empty()));
-        let mut path = env.unwrap_or_else(|| "/tmp".to_owned());
-        if path.len() > 1 && path.ends_with('/') {
-            path.pop();
-        }
-        path
-    }
-    #[cfg(not(unix))]
-    {
-        let mut path = std::env::temp_dir().to_string_lossy().into_owned();
-        if path.len() > 1 && path.ends_with('\\') && !path.ends_with(":\\") {
-            path.pop();
-        }
-        path
-    }
+    crate::plugins::permissions::sandbox::tmpdir()
 }
 
 static DEFAULT_ROOT: OnceLock<Mutex<Option<String>>> = OnceLock::new();
@@ -102,9 +86,37 @@ fn create_dir_private(dir: &Path) -> std::io::Result<()> {
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)
 }
 
+/// `mkdir(dir, { recursive: true })` as Node does it on Windows: an existing
+/// non-directory that is the target itself fails with EEXIST, one above the
+/// target with ENOTDIR (`MKDirpSync`), where `create_dir_all` reports the
+/// ancestor's EEXIST.
 #[cfg(not(unix))]
 fn create_dir_private(dir: &Path) -> std::io::Result<()> {
-    std::fs::create_dir_all(dir)
+    std::fs::create_dir_all(dir).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::AlreadyExists && under_a_non_directory(dir) {
+            std::io::Error::from(std::io::ErrorKind::NotADirectory)
+        } else {
+            error
+        }
+    })
+}
+
+/// Whether `dir` is absent and its nearest existing ancestor is not a
+/// directory (any other inspection failure keeps the original error).
+#[cfg(not(unix))]
+fn under_a_non_directory(dir: &Path) -> bool {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    if !matches!(std::fs::symlink_metadata(dir), Err(e) if matches!(e.kind(), NotFound | NotADirectory)) {
+        return false;
+    }
+    for ancestor in dir.ancestors().skip(1) {
+        match std::fs::metadata(ancestor) {
+            Ok(meta) => return !meta.is_dir(),
+            Err(e) if matches!(e.kind(), NotFound | NotADirectory) => continue,
+            Err(_) => return false,
+        }
+    }
+    false
 }
 
 fn open_exclusive(path: &Path) -> std::io::Result<std::fs::File> {

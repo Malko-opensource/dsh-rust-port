@@ -13,7 +13,9 @@ struct Home {
 
 fn source(text: &str) -> Home {
     let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
+    // The real path as Node's `realpath` spells it (no `\\?\` prefix on Windows), so Include lines name it the way
+    // a user's configuration would.
+    let root = dunce::canonicalize(dir.path()).unwrap();
     let file = root.join("config");
     std::fs::write(&file, text).unwrap();
     Home {
@@ -203,9 +205,18 @@ fn treats_an_absent_optional_file_as_declaring_no_aliases() {
     assert_eq!(discover(&h, &ssh.join("config"), true).unwrap().0, ["home"]);
     std::fs::remove_dir_all(&ssh).unwrap();
     std::fs::write(&ssh, "").unwrap();
+    // A file where a directory should be: POSIX `lstat` fails with ENOTDIR, which the original rethrows. On Windows
+    // libuv reports ENOENT for the same path, so the original treats the file as absent and watches the nearest
+    // existing directory (the root, since `.ssh` itself is a file).
+    #[cfg(unix)]
     assert!(discover(&h, &ssh.join("config"), true)
         .unwrap_err()
         .contains("ENOTDIR"));
+    #[cfg(windows)]
+    assert_eq!(
+        discover(&h, &ssh.join("config"), true).unwrap(),
+        (vec![], set(&[&h.root]))
+    );
 }
 
 #[cfg(unix)]
@@ -262,10 +273,25 @@ fn parses_ssh_config_values_like_ssh_config_5() {
     );
 }
 
+/// An absolute home directory: `path.resolve` keeps it as it is, so the default file is `<home>/.ssh/config` on both
+/// platforms (a rooted `/home/me` would gain the current drive on Windows, as `path.win32.resolve` gives it).
+#[cfg(unix)]
+const HOME: &str = "/home/me";
+#[cfg(windows)]
+const HOME: &str = r"C:\home\me";
+
+fn joined_home(rest: &str) -> String {
+    if cfg!(windows) {
+        format!("{HOME}\\{}", rest.replace('/', "\\"))
+    } else {
+        format!("{HOME}/{rest}")
+    }
+}
+
 // loader-composition.spec.ts: configuration checks, allowlist and handle prefix, reconcile choices.
 #[test]
 fn validates_configuration_and_plans_children() {
-    let home = "/home/me";
+    let home = HOME;
     assert!(
         Config::parse(&json!({ "ssh": { "host": "override" } }), home)
             .unwrap_err()
@@ -309,7 +335,7 @@ fn validates_configuration_and_plans_children() {
 // index.ts `Config` + `configSchema`: schemastery types, then zod; messages recorded with the original.
 #[test]
 fn rejects_malformed_allowlists_and_resolves_the_file() {
-    let home = "/home/me";
+    let home = HOME;
     let null_host = Config::parse(&json!({ "hosts": [null] }), home).unwrap_err();
     assert_eq!(null_host, "[\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"hosts\",\n      0\n    ],\n    \"message\": \"Invalid input: expected string, received null\"\n  }\n]");
     let empty_host = Config::parse(&json!({ "hosts": [""] }), home).unwrap_err();
@@ -329,7 +355,7 @@ fn rejects_malformed_allowlists_and_resolves_the_file() {
         .unwrap_err()
         .contains("\"handlePrefix\""));
     let explicit = Config::parse(&json!({ "file": "~/.ssh/../.ssh/config" }), home).unwrap();
-    assert_eq!(explicit.file, "/home/me/.ssh/config");
+    assert_eq!(explicit.file, joined_home(".ssh/config"));
     assert!(explicit.optional(home));
     assert!(!Config::parse(&json!({ "file": "~/other" }), home)
         .unwrap()

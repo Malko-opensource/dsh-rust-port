@@ -479,6 +479,19 @@ fn sort_utf16(items: &mut [PathBuf]) {
     });
 }
 
+/// `fs.promises.realpath`: the resolved path, spelled as Node spells it (libuv drops the `\\?\` prefix Windows
+/// returns for a final path, and turns `\\?\UNC\` into `\\`).
+fn node_realpath(path: &Path) -> io::Result<PathBuf> {
+    let canonical = std::fs::canonicalize(path)?;
+    #[cfg(windows)]
+    if let Some(text) = canonical.to_str() {
+        return Ok(PathBuf::from(
+            crate::plugins::permissions::sandbox::node_realpath_spelling(text),
+        ));
+    }
+    Ok(canonical)
+}
+
 /// `discoverHosts`: the concrete aliases of `file` and its includes in declaration order; `directories` collects
 /// what to watch, also when discovery fails. `home` is the user's home directory.
 pub fn discover_hosts(
@@ -499,8 +512,7 @@ pub fn discover_hosts(
         directories: &mut BTreeSet<PathBuf>,
     ) -> Result<(), String> {
         directories.insert(existing_directory(path.parent().unwrap_or(path))?);
-        let canonical =
-            std::fs::canonicalize(path).map_err(|e| node_error(&e, "realpath", path))?;
+        let canonical = node_realpath(path).map_err(|e| node_error(&e, "realpath", path))?;
         directories.insert(canonical.parent().unwrap_or(&canonical).to_path_buf());
         if walk.active.contains(&canonical) {
             return Err(format!(

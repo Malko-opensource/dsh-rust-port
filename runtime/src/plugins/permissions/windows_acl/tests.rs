@@ -232,7 +232,11 @@ fn the_constructor_rejects_incoherent_options() {
     let error = |options: AclSandboxOptions| AclSandbox::new(options).err().expect("rejected").to_string();
     assert_eq!(
         error(AclSandboxOptions { writable_dirs: vec![missing.clone()], ..write(Some(None), Some(&sid), None) }),
-        format!("AclSandbox writable dir does not exist or is not a directory: {missing}")
+        // The message names `path.resolve(dir)`, which on Windows respells `/` as `\`.
+        format!(
+            "AclSandbox writable dir does not exist or is not a directory: {}",
+            if cfg!(windows) { missing.replace('/', "\\") } else { missing.clone() }
+        )
     );
     for (options, message) in [
         (write(Some(None), None, None), "AclSandbox workspace-write requires a write SID — derive it from the workspace via workspaceWriteSid()"),
